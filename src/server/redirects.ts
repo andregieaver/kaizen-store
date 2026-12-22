@@ -24,7 +24,7 @@ type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
 
 /**
  * The redirect manager's service (wave 2, second run, D168, `docs/wave-2-redirects.md` 2.2, 5.2): list, add, edit, delete and search a store's redirects.
- * **Only this module and the database's triggers write `commerce.redirects`** (`redirect-writers.test.ts` scans for another writer). Every function takes the
+ * **Only this module and the database's triggers write `commerce.redirects`** (`redirect-writers.scan.test.ts` scans for another writer). Every function takes the
  * member, asks the key itself (`website:read` to read, `website:write` to change) and carries the store id in every statement; another store's redirect is "not
  * found". A change and its activity-log entry are one transaction: an entry that cannot be written means nothing was changed. Every write takes the store's
  * advisory lock (the one `commerce.redirects_no_loop()` takes), so the count against the limit and the loop check cannot be raced, and refreshes the cache tag

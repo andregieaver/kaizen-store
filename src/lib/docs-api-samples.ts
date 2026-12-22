@@ -4,7 +4,7 @@ import { ID_HEADER, SIGNATURE_HEADER, TIMESTAMP_HEADER, TOLERANCE_SECONDS } from
  * The code the docs' generated reference shows (wave 14 unit E4, D442): an example request in curl, JavaScript and Python made from an
  * operation's real method, address and an example body its own zod takes (`exampleFor()`), and the webhook signature check in JavaScript,
  * Python and PHP, the same steps as `verifyWebhook()`. Each is tested by running it: the requests against a local server, the checks against a
- * signature `signWebhook()` made (`docs-api-reference.test.ts`). Pure.
+ * signature `signWebhook()` made (`docs-api-reference.scan.test.ts`). Pure.
  */
 
 /** Where a sample reads its token from: an environment variable, never a token written into code. */

@@ -22,7 +22,7 @@ import { setGiftAction } from "./actions";
  * What is typed is kept on the cart by `setGiftAction()` when a field is left or the tick changes; a text over its limit is refused with how much is over (never cut), and the
  * box says so beside the field. Unticking clears the three fields. Nothing is kept in the browser: no cookie and no storage (the cart's own cookie already exists).
  *
- * This is the cart's own client component, and the cart is a pay route (D158): it imports no zod and no server module (`pay-routes.graph.test.ts`). The checks it makes
+ * This is the cart's own client component, and the cart is a pay route (D158): it imports no zod and no server module (`pay-routes.graph.scan.test.ts`). The checks it makes
  * are `cleanGift()` and `shopperTextLength()` from `@/lib/gift`, the same functions the server runs, so what is counted on the screen is what is refused there.
  */
 export function GiftBox({ store, market, lang, initial }: { store: string; market: string; lang: string; initial: GiftFields }) {

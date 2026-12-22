@@ -55,7 +55,7 @@ The signed-in admin tests (`e2e/signed-in/`) run only with `E2E_SIGNED_IN=1`, in
 the Auth stand-in (`AUTH_STUB_PORT=3912 node e2e/fixtures/auth-stub.mjs`), as CI's `signed-in` job does. With a preinstalled
 Chromium, set `PLAYWRIGHT_CHROMIUM_PATH` instead of running `playwright install`.
 
-Run lint, the type check and the tests before every push.
+Run `pnpm check` before every push: lint, the type check and the tests the change can reach. CI runs the whole unit suite beside the deploy.
 
 ## How a change reaches production
 

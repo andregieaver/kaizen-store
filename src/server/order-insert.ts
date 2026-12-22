@@ -26,7 +26,7 @@ const HOLD_ROW = z.object({ variant_id: col.uuid, location_id: col.uuid, held: c
  * store's gap-free series (`commerce.next_document_number(store, 'order')`) in the SAME transaction that inserts the order, so a number is used only by an order
  * that exists; a transaction that rolls back gives the number back. Four callers use it: `placeOrder()` (a cart), the subscription renewal, `placeDraftOrder()`
  * (a draft order sent or paid outside Kaizen), `processExchange()` (an exchange's order, D239) and `sendReplacement()` (a lost parcel's replacement, D679); `insertHistoryOrder()` writes an order history from
- * another shop as copied orders (`C-…`, D384), outside the series. A unit test (`src/lib/order-numbers.test.ts`) fails for any other file that inserts into `commerce.orders` or numbers an
+ * another shop as copied orders (`C-…`, D384), outside the series. A unit test (`src/lib/order-numbers.scan.test.ts`) fails for any other file that inserts into `commerce.orders` or numbers an
  * order. Orders are never deleted or renumbered (a cancelled one keeps its number): the sequence has no gap.
  *
  * `insertOrderLine()` writes a line with every column an order line has, so the checkout and a draft write them one way; `reserveStock()` holds what was

@@ -8,7 +8,7 @@ export type WordpressPluginRelease = { version: string; released: string };
 /**
  * Every version released, newest first (the first is `WORDPRESS_PLUGIN_VERSION`): each kept as it was last built under its number in
  * `public/downloads/wordpress/` (`wordpressReleaseFile()`) and offered in the download table of the docs' WordPress page
- * (`content/docs/developers/wordpress/_section.en.md`). `wordpress-plugin.test.ts` holds the list, the files and the table together.
+ * (`content/docs/developers/wordpress/_section.en.md`). `wordpress-plugin.scan.test.ts` holds the list, the files and the table together.
  */
 export const WORDPRESS_PLUGIN_RELEASES: readonly WordpressPluginRelease[] = [
   { version: "1.3.6", released: "2026-11-04" },

@@ -169,7 +169,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `src/server/vat-admin.ts`, `/admin/platform/vat`, `/admin/{store}/settings/tax`): VAT categories are rows
   (`commerce.vat_categories`; a product's `vat_category` is a foreign key); rates are `commerce.vat_rates` with validity dates,
   source, checked-on date and a verified flag, written only by `commerce.set_vat_rate()` (audit-logged, never edited in place) and
-  read only through `commerce.vat_rate(country, category, at)` (`vat-readers.test.ts` scans the source); no row means the standard
+  read only through `commerce.vat_rate(country, category, at)` (`vat-readers.scan.test.ts` scans the source); no row means the standard
   rate, and shipping takes the standard rate unless a person verified a country's rule (`shipping-vat.ts`; each country's law and draft rule: `docs/shipping-vat-by-country.md`, D935). Never read `vat_rates`
   or `countries.standard_vat_rate` elsewhere. The store's registration is `store_tax_profile` (settings in `COPY_RULES`;
   `duplicate_store()` blanks the numbers, `clone_store()` copies none). What VAT an order carries is only `vatTreatment()` (pure,
@@ -229,7 +229,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 - **Checkout branding (wave 7 unit C, D337, `docs/wave-7-storefront.md` C)**: Stripe's payment form is drawn only by
   `stripeAppearance()`/`stripeFonts()` (`src/lib/checkout-appearance.ts`: no zod, types only from the theme, held by
-  `pay-routes.graph.test.ts`) from the plain data `checkoutAppearanceFor()` (`src/lib/checkout-look.ts`) works out on the server
+  `pay-routes.graph.scan.test.ts`) from the plain data `checkoutAppearanceFor()` (`src/lib/checkout-look.ts`) works out on the server
   from the theme: each colour set's colours, the body font's stack and our own stylesheet (`/api/fonts/css/{slug}?…&for=stripe`,
   on the page's own origin, never a font host's), the fields' corners from the theme's field corners and the buttons' from its
   button corners, in pixels. The checkout's own choices are `ThemeSettings.checkout` (`CheckoutLook`; the logo's switch is `mark`,
@@ -275,7 +275,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   surface shows it** (after `shown()` for the currency and the VAT display, `withoutVat()` first for a business buyer). It is
   never converted from another currency's unit price and never taken from `referenceMinor`. It is `null` when it equals the price,
   the price is 0 or it rounds to nothing, and it never changes a total. `checkout-kinds.int.test.ts` holds it in every scenario
-  through `expectUnitPrices()`, euro included, and `unit-price-readers.test.ts` keeps the arithmetic in one file.
+  through `expectUnitPrices()`, euro included, and `unit-price-readers.scan.test.ts` keeps the arithmetic in one file.
   `order_lines.measure_*` is a frozen snapshot copied by `placeOrder()`, the subscription renewal and `copy_orders()`, so the
   order page, checkout, emails and subscription page never read the variant; the cart reads the variant live. Naming:
   `unitPriceMinor` is the price per item; the per-measure figure is `unit` or `measure`, never `unitPrice` as a field. Which base
@@ -324,9 +324,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 - **Inventory (wave 3, D172, `docs/wave-3-inventory.md`)**: stock is `inventory_levels` per variant and location, and every change
   of it is an append-only row of `inventory_movements` written by a trigger (reason, source, account, order, return), with the why
   passed by `withStockContext()` (`src/server/stock-context.ts`; `stock-writers.scan.test.ts` fails for a writer without it).
-  Never write a level another way, and never edit or delete a movement (the guard refuses; only `pruneInventoryMovements()`
+  Never write a level another way, nor edit or delete a movement (the guard refuses; only `pruneInventoryMovements()`
   removes any older than 24 months, and the newest of each level stays). Stock is read only through
-  `commerce.variant_availability` (`getVariantStock()`), never `available_stock` directly (`inventory-readers.test.ts`);
+  `commerce.variant_availability` (`getVariantStock()`), never `available_stock` directly (`inventory-readers.scan.test.ts`);
   `in_stock` floors each location at zero as `allocate()` does. A variant with `stock_policy = 'continue'` (physical only,
   `backorder_days` 1 to 90 required) may go below zero and nothing else may (trigger). `placeOrder()` allocates with `allocate()`
   (`src/lib/stock-routing.ts`: keep an order together, else by location rank, the backordered remainder at the first location that
@@ -681,7 +681,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   A writer of payment, checkout-field, quote, back-in-stock, price-break or scheme settings calls `refreshBuyFacts()` after its write has
   committed, and the platform's checkout look `refreshBuyPlatform()` (`buy-writers.scan.test.ts`).
   A file a product page imports never imports `src/server/checkout.ts` statically (bloat review step 2.47): the actions that place an
-  order load it with import(), and `route-load.graph.test.ts` holds it for the product page, a category and the search.
+  order load it with import(), and `route-load.graph.scan.test.ts` holds it for the product page, a category and the search.
 
 ## Payment providers (wave 4 unit E, D292, `docs/wave-4-payments.md` 7, `src/lib/payment-providers.ts`, `src/server/payment-providers/`,…
 
@@ -975,8 +975,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   part or a binding with `source: 'store'`, allowed in headers and footers only
   so) and **customers** and **orders** (`staffGroupProblem()`: groups only for
   those two, no rules, nothing public, no picture, gallery or file; never read
-  on the shopper's side: `field-values-readers.test.ts` lists the modules that
-  may read `field_values` and fails if another does; customer values go with
+  on the shopper's side: `field-values-readers.scan.test.ts` lists the modules that
+  may read `field_values` and fails for others; customer values go with
   the customer, `customerFieldExport()` is the export). A **field loop**
   (`fieldLoop` block, product part `loop`, `src/lib/field-loop.ts`) draws a
   repeater's rows as cards, a list, a grid or columns from slots (picture,

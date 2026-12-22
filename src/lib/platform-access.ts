@@ -99,6 +99,6 @@ export function platformAreaIn(areas: readonly PlatformNavArea[], path: string):
 /**
  * The area of a platform page by its address (after `/admin/platform`, or the whole address): the one its navigation entry names (D851),
  * never the tab or section it sits under. What the page's notice says and what the scan test holds each guard to. An address in no entry
- * is the owners' (`settings`); a page folder in none fails `platform-nav.test.ts` (D877).
+ * is the owners' (`settings`); a page folder in none fails `platform-nav.scan.test.ts` (D877).
  */
 export const platformAreaOfPath = (path: string): PlatformArea => platformAreaIn(PLATFORM_NAV_AREAS, path);

@@ -15,7 +15,7 @@ import { BUDGETS } from "./request-budget";
  * article shows on the next load. The files are read, not imported, so an article is never code; the build traces them into the docs'
  * routes (`outputFileTracingIncludes` in `next.config.ts`) for the addresses drawn at run time (a 404, the feedback route's check).
  *
- * A file with a problem is left out and logged; `src/lib/docs-content.test.ts` compiles every file in CI and fails on any problem, so
+ * A file with a problem is left out and logged; `src/lib/docs-content.scan.test.ts` compiles every file in CI and fails on any problem, so
  * none reaches a deploy. Beside the articles, the generated reference (unit E4): made from unit A's contracts in code, not from files.
  */
 

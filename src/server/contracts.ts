@@ -682,7 +682,7 @@ export async function contractFacts(store: Store, contract: Pick<Contract, "id" 
 }
 
 /** Renders one HTML page to PDF bytes: `renderPdf` from `invoice-pdf.ts`, passed in by the route that sends (Chromium is loaded only by routes
- * listed in `outputFileTracingIncludes`, `document-readers.test.ts`). */
+ * listed in `outputFileTracingIncludes`, `document-readers.scan.test.ts`). */
 export type PdfRenderer = (html: string) => Promise<Uint8Array>;
 export type SendDeps = { render: PdfRenderer; now?: Date; storage?: DocumentStorage | null };
 

@@ -687,7 +687,7 @@ from the page's. No figure is defined here that is not defined above; the file a
 
 - **Registry.** `ANALYTICS_TABLES` (`src/lib/analytics-export.ts`) names every exportable table: its id, the page and view that draw it, its columns (a fixed
   English snake_case header, a kind: text, whole number, amount, percentage, decimal, date) and whether it has amounts. `NOT_EXPORTED` lists the tables that are
-  deliberately not here, each with its reason: the VAT, OSS and IOSS tables keep the four files of D161. `analytics-export-views.test.ts` scans every view and fails
+  deliberately not here, each with its reason: the VAT, OSS and IOSS tables keep the four files of D161. `analytics-export-views.scan.test.ts` scans every view and fails
   for a table or chart with neither an `exportId` in the registry nor `exportable={false}` with a reason in `NOT_EXPORTED`.
 - **The columns.** The table's own columns, then `{column}_previous` for each figure the page compares (the comparison's row lined up with the current one, empty where it
   has none), then `currency` (the store's main currency, where the table has amounts), `period_from` and `period_to` (the last day, inclusive), and `previous_from` and

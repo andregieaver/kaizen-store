@@ -21,7 +21,7 @@ import { summarize } from "./seo";
  * Custom grid items (D155), pure: what the grid draws from the items the owner wrote, and the snapshot that turns
  * what a grid of pages, articles or products shows now into such items. A custom item is never a product: its
  * `priceText` is plain words, and nothing here reaches structured data, feeds, search, recommendations or the chat
- * agent (`custom-grid-isolation.test.ts` scans for it).
+ * agent (`custom-grid-isolation.scan.test.ts` scans for it).
  */
 
 /** Where a link in a custom item goes. */

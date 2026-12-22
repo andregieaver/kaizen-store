@@ -301,7 +301,7 @@ It has no `store_id`, so it is outside `COPY_RULES`, like `vat_rates`. Kept for 
 - `commerce.invoices` and `commerce.credit_notes`: `id, order_id, invoice_id, document_number, supply_date, issued_on, currency, net_minor, tax_minor, total_minor, vat_kind, source`, and from `snapshot` only: `buckets[*]` (`rate`, `basis`, `netMinor`, `vatMinor`, `grossMinor`), `vatMain` (`currency`, `fxRate`), `buyer.type`, `lines[*].kind`. Nothing else of the snapshot is selected (3.5).
 - `commerce.orders`: `market_code`, `copied_from`, `host_id`, `tax_minor`, `placed_at`, `vat_treatment->>'dispatchCountry'` (the new frozen field).
 - `commerce.countries`: `in_eu`. `commerce.store_tax_profile`: `oss_scheme`, `oss_member_state`, `ioss_number`, `ioss_intermediary`, `dispatch_country`, `oss_registered_on`, `ioss_registered_on` (read in application code, never the numbers' check results).
-- **Added to what an order freezes (1.4 point 5):** `OrderVatTreatment` gains `dispatchCountry: string | null` (`src/lib/vat-treatment.ts`: the type, `buildOrderTreatment()` and `parseOrderTreatment()`, additive and optional on read); `TreatmentFacts.dispatchCountry` is filled in `src/server/tax-treatment.ts` from the seller facts it already holds. `vat-readers.test.ts` is unaffected (the TypeScript does not read the column; the SQL function does).
+- **Added to what an order freezes (1.4 point 5):** `OrderVatTreatment` gains `dispatchCountry: string | null` (`src/lib/vat-treatment.ts`: the type, `buildOrderTreatment()` and `parseOrderTreatment()`, additive and optional on read); `TreatmentFacts.dispatchCountry` is filled in `src/server/tax-treatment.ts` from the seller facts it already holds. `vat-readers.scan.test.ts` is unaffected (the TypeScript does not read the column; the SQL function does).
 - **New index** `invoices_supply_idx on invoices (store_id, supply_date)` (the VAT view's range scan); `credit_notes (store_id, issued_on)` and `invoices (store_id, issued_on)` exist.
 
 ### 3.4 The one database reader of documents: `commerce.tax_document_groups()`
@@ -339,7 +339,7 @@ The reports hold no buyer name, address, email, company, organisation number or 
 aggregate. Only the function above opens snapshots, and it names only the paths of 3.3. Held by tests: (a) the function's source
 (`pg_get_functiondef`) contains none of `name`, `company`, `address`, `email`, `vatNumber`, `organisationNumber`, `deliveryPlace`;
 (b) the TypeScript modules of this unit contain no `snapshot` path outside the list, and none of them is under `src/app/s/` (no
-shopper route reads them); (c) `document-readers.test.ts` lists exactly one new reader, `src/server/tax-reconciliation.ts` (it
+shopper route reads them); (c) `document-readers.scan.test.ts` lists exactly one new reader, `src/server/tax-reconciliation.ts` (it
 reads `invoices.order_id`, `supply_date`, `tax_minor`, `currency` only), and the other new modules call the function and name
 neither table; (d) none of the report, sitemap, `llms.txt`, feeds, search, chat agent, recommendations or integration payloads
 imports a tax-report module. The exports and tool answers hold only the aggregate columns of 4.8. The ECB and override tables hold
@@ -552,7 +552,7 @@ Areas: **foundation** (schema, migration, database function, pure libraries and 
 | File | What |
 |---|---|
 | `src/server/tax-reports.ts` | `vatReport(store, period)`, `returnView(store, scheme, period, mode)`: call `commerce.tax_document_groups()` through `setBased()`, then the pure libraries; read the profile; read rates; never name `commerce.invoices` |
-| `src/server/tax-reconciliation.ts` | `reconciliation(store, period)`: the Σ queries of 4.7 over `PAID` (`analytics-sql.ts`), `commerce.invoices` and `commerce.invoice_eligibility()`; **the one TypeScript module of this unit that names `commerce.invoices`** (added to `document-readers.test.ts`'s list); it is not under `analytics-*` because that test forbids analytics modules to read documents |
+| `src/server/tax-reconciliation.ts` | `reconciliation(store, period)`: the Σ queries of 4.7 over `PAID` (`analytics-sql.ts`), `commerce.invoices` and `commerce.invoice_eligibility()`; **the one TypeScript module of this unit that names `commerce.invoices`** (added to `document-readers.scan.test.ts`'s list); it is not under `analytics-*` because that test forbids analytics modules to read documents |
 | `src/server/ecb-rates.ts` | `storeEcbRates({ fetch })` (daily), `fetchRatesForDay(currency, day, { fetch })` (on demand), `ratesFor(store, currencies, lastDay)` (stored, with overrides), the injectable fetch |
 | `src/server/tax-rate-overrides.ts` | `setRateOverride(membership, input)` (owners, audit `analytics.tax_rate_override_set`), `listOverrides()` |
 | `src/server/tax-report-exports.ts` | `logExport()`, `lastExport()`, `driftOf()` (4.7's drift line), the refusal when incomplete, the CSV text through `tax-csv.ts` |
@@ -560,7 +560,7 @@ Areas: **foundation** (schema, migration, database function, pure libraries and 
 | `src/app/api/cron/subscription-reminders/route.ts` | **edit** (the daily route, not `cart-reminders`): `storeEcbRates()` beside `syncStandardRates()`; never throws |
 | `src/server/ecb-fetch.ts` | **added at build**: the only module that asks the ECB (constants only, injectable fetch, timeout, size cap); `ecb-rates.ts` holds the database side |
 | `src/server/tax-reports-fixture.ts` | **added at build**: test support (a store selling from Sweden or Norway, orders paid on a past day by taking invoicing off while they are paid and issuing the waiting invoices afterwards); `invoice-test-fixture.ts` gains a `consent` option |
-| tests | `tax-reports.int.test.ts`, the reconciliation cases are in `tax-reports.int.test.ts` (**no separate file**), `ecb-fetch.test.ts` (injected fetch; replaces `ecb-rates.test.ts`), `ecb-rates.int.test.ts`, `tax-reports.scan.test.ts` (privacy and who reaches a report, added at build), `tax-report-exports.int.test.ts`, `tax-reports-perf.int.test.ts` (an `analytics-perf`-style budget), `src/server/document-readers.test.ts` (**registry edit**), additions to `checkout-kinds.int.test.ts` (the euro scenario, 6.1) |
+| tests | `tax-reports.int.test.ts`, the reconciliation cases are in `tax-reports.int.test.ts` (**no separate file**), `ecb-fetch.test.ts` (injected fetch; replaces `ecb-rates.test.ts`), `ecb-rates.int.test.ts`, `tax-reports.scan.test.ts` (privacy and who reaches a report, added at build), `tax-report-exports.int.test.ts`, `tax-reports-perf.int.test.ts` (an `analytics-perf`-style budget), `src/server/document-readers.scan.test.ts` (**registry edit**), additions to `checkout-kinds.int.test.ts` (the euro scenario, 6.1) |
 
 ### 5.3 Admin
 
@@ -608,7 +608,7 @@ a separate card.
 
 `store-copy-rules.ts`: foundation. `store-nav.ts`, `admin-map.ts`, `permissions.scan.test.ts`: admin. `owner-tool-permissions.ts`,
 `assistant-skills.ts`, control center: analytics-and-ai. `cart-reminders/route.ts`, `tax-treatment.ts`,
-`document-readers.test.ts`: server. **Unchanged, deliberately:** `i18n.ts`, `email-text.ts`, `ui-catalog.ts` (admin is English
+`document-readers.scan.test.ts`: server. **Unchanged, deliberately:** `i18n.ts`, `email-text.ts`, `ui-catalog.ts` (admin is English
 only, no shopper text), `KNOWN_COOKIES` (nothing set or stored), `store-translate.ts`, the sitemap, structured data, `llms.txt`,
 feeds, integration events, `next.config.ts` (no Chromium: the reports render in the admin and the CSV is text).
 
@@ -657,8 +657,8 @@ has no signed-in session (as in 1a and 1b); the pages are held by render tests a
 
 ### 6.4 Cross-cutting tests
 
-- **Permissions.** `permissions.scan.test.ts` (the page by `analyticsContext`, the export route `analytics:write` and mutating, the actions `owner` and in `OWNER_ONLY_EXTRA`), `store-nav.test.ts` and `admin-map.test.ts` fail if the page is not registered, `owner-tool-permissions.test.ts` fails for a tool with no key, `audit.test.ts` for an action with no area (`analytics.` prefixes the new actions: area `analytics`, no new migration of `audit_area_of()`).
-- **Privacy.** `src/db/tax-reports.test.ts` (the function's definition) and `src/server/tax-reports.scan.test.ts` (the modules' sources, who imports them, 3.5), `document-readers.test.ts` (exactly one new reader), no tax-report module imported by a shopper route, the sitemap, feeds, the chat agent or an integration (a scan like the existing ones), no cookie or storage in the new components.
+- **Permissions.** `permissions.scan.test.ts` (the page by `analyticsContext`, the export route `analytics:write` and mutating, the actions `owner` and in `OWNER_ONLY_EXTRA`), `store-nav.scan.test.ts` and `admin-map.scan.test.ts` fail if the page is not registered, `owner-tool-permissions.test.ts` fails for a tool with no key, `audit.scan.test.ts` for an action with no area (`analytics.` prefixes the new actions: area `analytics`, no new migration of `audit_area_of()`).
+- **Privacy.** `src/db/tax-reports.test.ts` (the function's definition) and `src/server/tax-reports.scan.test.ts` (the modules' sources, who imports them, 3.5), `document-readers.scan.test.ts` (exactly one new reader), no tax-report module imported by a shopper route, the sitemap, feeds, the chat agent or an integration (a scan like the existing ones), no cookie or storage in the new components.
 - **Database.** PGlite: the ECB and export tables refuse `UPDATE` and `DELETE`; the function is `STABLE` with `search_path` set and contains no `DELETE`, `TRUNCATE` or `DROP`; the plan-feature row exists once.
 - **Perf.** `tax-reports-perf.int.test.ts`: 5,000 documents (4,000 invoices and 1,000 credit notes, cloned from real ones by
   set-based SQL under the replica role, as `analytics-perf.int.test.ts` seeds, never analysed) in one store, each of the VAT
@@ -782,7 +782,7 @@ Q3). Confirm no other route imports a tax-report module.
 
 Shared files this unit edits (no other lane runs): `src/lib/store-nav.ts`, `src/lib/admin-map.ts`, `src/lib/store-copy-rules.ts`,
 `src/lib/permissions.scan.test.ts`, `src/lib/owner-tools.ts`, `src/lib/owner-tool-permissions.ts`, `src/lib/assistant-skills.ts`,
-`src/lib/control-center.ts`, `src/server/control-center.ts`, `src/server/document-readers.test.ts`, `src/lib/vat-treatment.ts`,
+`src/lib/control-center.ts`, `src/server/control-center.ts`, `src/server/document-readers.scan.test.ts`, `src/lib/vat-treatment.ts`,
 `src/server/tax-treatment.ts`, `src/lib/invoice-retention.ts`, `src/db/schema.ts`, `src/app/api/cron/cart-reminders/route.ts`,
 `docs/analytics.md`, `docs/decisions.md`, `CLAUDE.md`, the migrations directory. Each is edited by one small block at a known
 anchor. The decision number **D161** is proposed; the lead renumbers at the merge.

@@ -45,5 +45,5 @@ patchedDependencies:
   web-push: patches/web-push.patch
   # seek-bzip 2.0.0 (its latest) sizes its buffers with new Buffer(n), which Node deprecates (DEP0005) and warns about in the bundled
   # dispatcher each time it unpacks Lovdata's archive (incident 0229864f); the patch makes them Buffer.alloc(n), the same sizes, zeroed.
-  # Drop it once a release of seek-bzip no longer calls new Buffer() (src/server/legal-unpack.test.ts fails while it does).
+  # Drop it once a release of seek-bzip no longer calls new Buffer() (src/server/legal-unpack.scan.test.ts fails while it does).
   seek-bzip: patches/seek-bzip.patch

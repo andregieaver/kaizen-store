@@ -12,7 +12,7 @@ export { AdminLink, type AdminLinkProps } from "./link";
 // The kit of code review step 1.12 (D818): fields, the empty state, a list's pager and search. Its client part, `ConfirmButton`, is
 // imported from "./confirm-button" itself, never through here: this index is reached by the server code of nearly every admin route,
 // and each client module it names is in all their first scripts. Until D873 it reached the storefront's too, through the AI manager's
-// shipping tool; `ui.test.ts` now holds every route outside the admin off it, `import()` followed. `TextArea`, `fieldClass()` and
+// shipping tool; `ui.scan.test.ts` now holds every route outside the admin off it, `import()` followed. `TextArea`, `fieldClass()` and
 // `pageAddress()` are read from their files by the client parts that use them.
 export { Field, TextInput, Select } from "./field";
 export { EmptyState } from "./empty-state";

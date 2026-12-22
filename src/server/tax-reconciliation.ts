@@ -20,7 +20,7 @@ import { checkRange, documentGroups, sellerFacts, vatReportOf, type TaxRange, ty
  * Finance's VAT is the sum of `tax_minor` of the paid orders (`PAID` of `analytics-sql.ts`: never a copied or a host's order) placed
  * in the range; the report's is the sum of `tax_minor` of the invoices whose supply date is in it. Each difference is a named cause with
  * its orders counted; the bridge is exact, and one that is not says so. THE ONE MODULE OF THIS UNIT THAT NAMES `commerce.invoices`
- * (`document-readers.test.ts` lists it): it reads an invoice's order, supply date, VAT and currency, nothing personal.
+ * (`document-readers.scan.test.ts` lists it): it reads an invoice's order, supply date, VAT and currency, nothing personal.
  *
  * Refinement of the spec's 4.7, found when building it: `not_captured` is an invoice in the range of an order Finance does not count as
  * paid, wherever the order was placed (the spec's wording said "placed in the range", which leaves one case unnamed); and `timing_out` is a

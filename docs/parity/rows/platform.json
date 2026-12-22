@@ -474,7 +474,7 @@
         "src/server/custom-fields-flexible.int.test.ts",
         "src/server/custom-fields-money.int.test.ts",
         "src/server/custom-fields-store.int.test.ts",
-        "src/server/field-values-readers.test.ts",
+        "src/server/field-values-readers.scan.test.ts",
         "src/lib/custom-fields.test.ts",
         "e2e/custom-fields.spec.ts"
       ],
@@ -551,14 +551,14 @@
         "src/lib/permissions.matrix.test.ts",
         "src/lib/permissions.scan.test.ts",
         "src/lib/permissions.test.ts",
-        "src/lib/store-nav.test.ts",
+        "src/lib/store-nav.scan.test.ts",
         "src/server/activity.int.test.ts",
         "src/server/owner-tool-permissions.int.test.ts",
         "src/server/permissions.int.test.ts",
         "src/server/security-jobs.int.test.ts",
         "src/server/security-review.int.test.ts",
         "src/server/store-mcp.int.test.ts",
-        "src/server/store-members-expiry.test.ts",
+        "src/server/store-members-expiry.scan.test.ts",
         "src/server/store-roles.int.test.ts",
         "src/server/two-step.int.test.ts",
         "src/server/limits-enforce.int.test.ts"
@@ -612,7 +612,7 @@
         "src/server/control-center.int.test.ts",
         "src/lib/store-copy-rules.test.ts",
         "src/lib/control-center.test.ts",
-        "src/lib/owner-nav.test.ts"
+        "src/lib/owner-nav.scan.test.ts"
       ],
       "untested": false
     },
@@ -884,7 +884,7 @@
       ],
       "tests": [
         "src/lib/csv.test.ts",
-        "src/lib/csv-writers.test.ts",
+        "src/lib/csv-writers.scan.test.ts",
         "src/lib/customer-csv.test.ts",
         "src/lib/order-csv.test.ts",
         "src/lib/dac7.test.ts",

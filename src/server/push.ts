@@ -37,7 +37,7 @@ const FAILURES_MAX = 5;
 
 /**
  * The phone app's senders (D919), loaded with `import()` when a notice goes out, so the routes that reach this file for its other parts do
- * not carry them (`route-load.graph.test.ts`).
+ * not carry them (`route-load.graph.scan.test.ts`).
  */
 const appPush = () => import("./native-push");
 

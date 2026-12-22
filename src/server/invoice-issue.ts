@@ -45,7 +45,7 @@ async function issueWaiting(storeId: string, limit: number): Promise<number | nu
 /**
  * For the invoices live drill (D406, `invoicesDrill()` in live-drills.ts): of the orders `where` picks (alias `o`), how many there are and
  * how many have their order's invoice. Here, not in the drill, because the readers of commerce.invoices are held to a list
- * (`document-readers.test.ts`).
+ * (`document-readers.scan.test.ts`).
  */
 export async function ordersWithInvoice(where: SQL): Promise<{ orders: number; invoiced: number }> {
   const row = await typedRow(

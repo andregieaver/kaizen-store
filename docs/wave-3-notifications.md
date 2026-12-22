@@ -26,7 +26,7 @@ It builds on what exists (`sendEmail()` and `email_messages`, `renderEmail()`, `
   the AI tools' `notify`), and the confirmation is always sent. There is no per-event switch anywhere.
 - **Email kinds are not all classified**: `EMAIL_KINDS` (`src/lib/personal-data.ts`) has `order.confirmation`, `order.changed`, `order.ready_for_pickup`,
   `order.out_for_delivery` and others, but **not** `order.sent`, `order.refunded`, `order.cancelled`, `return.approved`, `return.declined`, `return.received`,
-  `return.refunded`, because those kinds are passed to `orderNotice()`/`returnMail()` as an argument and the scan in `personal-data.test.ts` only reads `kind:`
+  `return.refunded`, because those kinds are passed to `orderNotice()`/`returnMail()` as an argument and the scan in `personal-data.scan.test.ts` only reads `kind:`
   literals. `emailClassOf()` therefore returns `null` for them (harmless today: a store template takes no orders). The notification catalogue of this run lists
   every kind it covers and the test holds the catalogue to `EMAIL_KINDS` (5.1).
 - **Tracking exists for staff only**: `carrierTracking(storeId, carrier, number)` (`src/server/carrier-tracking.ts`) asks the carrier live on the staff order page
@@ -500,7 +500,7 @@ The four migrations are `20261015001011_notifications`, `20261015001113_notifica
   {place}* takes the newest event's place, else *Ready to collect*. An event with no description shows its phase's words (verified) or the carrier's code.
 - **A parcel Kaizen does not follow** shows its link as before (`m.fulfilment.track`, *Track the parcel*); `m.tracking.followAt` is not used, so the existing
   parcel link and its tests stay as they were.
-- Tests: V `src/components/parcel-tracking.test.ts`, `order-section.test.ts` extended, `pay-routes.graph.test.ts` (the piece reaches no server code, zod,
+- Tests: V `src/components/parcel-tracking.test.ts`, `order-section.test.ts` extended, `pay-routes.graph.scan.test.ts` (the piece reaches no server code, zod,
   script or forbidden extra), E `e2e/parcel-tracking.spec.ts` (Bring events and phase, *no news*, a carrier not followed, a failed check, an unverified code,
   axe in light and dark). `e2e/fulfilment-fixtures.ts`'s `sendParcel()` now returns the shipment's id.
 
@@ -854,7 +854,7 @@ Kinds: **U** unit (`pnpm test`), **P** PGlite (`src/db/*.test.ts`), **I** integr
 
 - `notification-readers.scan.test.ts`: only `notifications.ts` reads `notification_settings`/`email_templates`; only `staff-alerts.ts` reads the alert tables; only
   `record_carrier_delivery()` writes `delivered_source = 'carrier'`; every sender of a catalogue kind calls `notificationOn()` (the scan lists the senders).
-- `personal-data.test.ts`, `privacy.test.ts`, the COPY_RULES test, `audit.test.ts`, `store-nav.test.ts`, `admin-map.test.ts`, `permissions.scan.test.ts`,
+- `personal-data.scan.test.ts`, `privacy.test.ts`, the COPY_RULES test, `audit.scan.test.ts`, `store-nav.scan.test.ts`, `admin-map.scan.test.ts`, `permissions.scan.test.ts`,
   `storefront-bundle.scan.test.ts` and the pay-route scan stay green with the new entries.
 - `checkout-kinds.int.test.ts`: the euro scenario's confirmation subject with `{order_total}` (6.1) and a rule's `total_at_least` in the main currency for the euro order (I).
 

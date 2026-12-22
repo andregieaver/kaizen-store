@@ -596,7 +596,7 @@ Step 2, the components (D218): the type scale and shapes of 5.1 and 5.2 are Tail
 (`text-display`, `text-metric`, `text-title`, `text-body-strong`, `text-caption`, `text-chip`, `text-eyebrow`; `rounded-card`,
 `rounded-panel`, `rounded-pill`, `rounded-tile`), and `src/components/admin/ui/` holds `Button`/`ButtonLink` (5.6), `Chip`,
 `TrendChip`, `CountBadge` (5.7), `Card`, `KpiTile`, `ShareBar`, `ScoreBar`, `InsightPanel`, `List`/`ListRow` with `RowId`,
-`RowText`, `RowDate`, `RowAmount` (5.8) and `PageHeader` (5.5), server components in the roles only (`ui.test.ts` scans them for
+`RowText`, `RowDate`, `RowAmount` (5.8) and `PageHeader` (5.5), server components in the roles only (`ui.scan.test.ts` scans them for
 a colour, an older token or a bold weight). Pages move to them as they are touched.
 Step 3, the `rail` layout for the store level (D219): `src/lib/admin-layouts.ts` (`ADMIN_LAYOUTS`: `classic` and `rail`,
 their regions, `LEVEL_LAYOUTS`) and `AdminFrame`'s `layout`. In `rail` the store's sections are `AdminRail`'s icon tiles (Settings,

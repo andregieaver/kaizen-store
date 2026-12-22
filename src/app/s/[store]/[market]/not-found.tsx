@@ -59,7 +59,7 @@ export default async function MarketNotFound() {
   );
 }
 
-/** The store's top categories in the page's language, loaded only when a 404 is drawn (`route-load.graph.test.ts`: the routes beside it stay lean). */
+/** The store's top categories in the page's language, loaded only when a 404 is drawn (`route-load.graph.scan.test.ts`: the routes beside it stay lean). */
 async function topCategories(storeId: string, locale: string) {
   const [{ siteTerms }, { termsIn }] = await Promise.all([import("@/server/taxonomy"), import("@/lib/term-texts")]);
   const top = (await siteTerms(storeId, "product")).filter((term) => term.kind === "category" && !term.parentId);

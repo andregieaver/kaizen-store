@@ -74,7 +74,7 @@ type Row = Record<string, unknown>;
  * The product import (D165, `docs/wave-2-data.md` 2.2): upload, check (a dry run that writes nothing), apply. The apply goes ONLY through the
  * editor's own door: `loadStored()` reads a product with `getProductForEdit()`, `planProduct()` lays the file over it, and `saveProduct()` writes
  * it, so `commerce.set_price`, `productProblems()`, the unit-price rules and the publishing triggers apply unchanged. No code here writes a
- * product, a variant, a price or stock itself, deletes anything, or changes a handle (`product-import-writers.test.ts` scans for it). Each
+ * product, a variant, a price or stock itself, deletes anything, or changes a handle (`product-import-writers.scan.test.ts` scans for it). Each
  * product is checked again from the store's state when it is written (the dry run is advice), one product at a time, and a product that cannot
  * be saved is listed with the editor's sentence while the others go on. Pictures from other websites are fetched only through `safeFetch()`.
  */

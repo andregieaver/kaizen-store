@@ -616,7 +616,7 @@ export const NOT_PERSONAL: Record<string, string> = {
 export type EmailClass = "shopper" | "staff" | "security" | "evidence";
 
 /**
- * Every kind passed to `sendEmail()` (the scan test in `personal-data.test.ts` fails for one that is not here). `shopper`: sent to the person
+ * Every kind passed to `sendEmail()` (the scan test in `personal-data.scan.test.ts` fails for one that is not here). `shopper`: sent to the person
  * and blanked by erasure; `staff`: sent to the store's people or owners (blanked when linked to the person's orders); `security`: sign-in codes,
  * links, resets and invitations, blanked after 7 days; `evidence`: kept until the order's retention ends (the withdrawal acknowledgement on a
  * durable medium, D153).

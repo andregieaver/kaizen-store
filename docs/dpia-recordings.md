@@ -83,7 +83,7 @@ No id, address or user agent is kept; the totals cannot be traced back to a visi
 ### 3.2 Masking (CNIL M0 to M3)
 
 - M3: every input, select and textarea is masked to nothing.
-- S1: passwords and payment data are never collected (blocked areas, masked fields, no pay route loads the recorder; `pay-routes.graph.test.ts`).
+- S1: passwords and payment data are never collected (blocked areas, masked fields, no pay route loads the recorder; `pay-routes.graph.scan.test.ts`).
 - **M0 and the "balanced" default (Q7).** The CNIL's M0 is to mask all text by default. Kaizena Flow's default, *balanced*, masks text
   people wrote and blocks every area that holds typed or personal data, but shows the store's own text and catalogue pictures unmasked,
   because those are what the store needs to see to find what is hard to use, and they hold no personal data. **This is recorded here as

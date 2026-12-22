@@ -8,7 +8,7 @@
 //                                                 0.1, counts as measured; it refuses to raise any figure unless --first is given
 //
 // The review's own two summers (docs/audits/bloat-review-2026-11/scripts/trace-sizes.mjs and trace-packages.mjs) stay as the record of how
-// the review counted; this is the CI version of both. The summing is pure (`summarise()`, `checkBudgets()`), tested by src/lib/trace-sizes.test.ts.
+// the review counted; this is the CI version of both. The summing is pure (`summarise()`, `checkBudgets()`), tested by src/lib/trace-sizes.scan.test.ts.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,7 +58,7 @@ const CARRIES = {
  * The taxonomy's files reach a function only through Turbopack's own trace of `src/server/product-taxonomy.ts`, which names each file
  * literally (bloat review step 2.23; next.config.ts has no include for them, since in Next 16.4 an exclude cannot take off what an include
  * adds). These routes read the taxonomy on purpose, so each trace must carry every file the reader opens, or the route fails with ENOENT.
- * Each reaches the reader by its imports, which `trace-sizes.test.ts` holds: a trace also carries the files of a module behind any
+ * Each reaches the reader by its imports, which `trace-sizes.scan.test.ts` holds: a trace also carries the files of a module behind any
  * `import()` the route reaches, so carrying them proves nothing. The product feeds were named here and reach no reader: Google's category
  * comes from the words kept on the product's row (`products.standard_shown`), and their trace carried the files only through a dead
  * function's `import()` (D944).

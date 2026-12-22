@@ -430,7 +430,7 @@ the `low` rows with `notified_at is null` (since D370: or equal to `crossed_at`,
   It is **the one reader of stock**: `cart.ts`, `catalog.ts` (a new `getVariantStock()` replaces `getAvailability()`; its callers are
   migrated, so a leftover caller is a compile error), `product-conditions.ts`, `campaigns.ts`, `wishlist-admin.ts`, `standing-orders.ts`,
   the chat agent and the WordPress routes read it, not `available_stock`. `commerce.available_stock` stays for the view and the
-  inventory page's per-location figures. A unit test (`inventory-readers.test.ts`) scans `src` for other readers.
+  inventory page's per-location figures. A unit test (`inventory-readers.scan.test.ts`) scans `src` for other readers.
 - `commerce.inventory_ledger_check(p_store uuid)`: 3.3.1.
 
 ### 3.6 Retention
@@ -490,7 +490,7 @@ The migrations are `20261006081000_inventory.sql` (generated), `20261006081019_i
 
 ### 3.10 As built by the server area (deviations and additions; this paragraph changes the text above)
 
-- **`getAvailability()` is kept** in `catalog.ts` as a number-only wrapper over `variantStockOf()` for two shopper surfaces that wait for their own migration (`product-parts.tsx`, the wishlist section); `inventory-readers.test.ts` lists them and fails for any other caller or for any read of `commerce.available_stock`. `SellableQuantity.available` is the cart's cap (the stock for `deny`, `MAX_LINE_QUANTITY` for `continue`); `inStock` is the real stock.
+- **`getAvailability()` is kept** in `catalog.ts` as a number-only wrapper over `variantStockOf()` for two shopper surfaces that wait for their own migration (`product-parts.tsx`, the wishlist section); `inventory-readers.scan.test.ts` lists them and fails for any other caller or for any read of `commerce.available_stock`. `SellableQuantity.available` is the cart's cap (the stock for `deny`, `MAX_LINE_QUANTITY` for `continue`); `inStock` is the real stock.
 - **`stock-writers.scan.test.ts`** lists `checkout.ts` as the one app module that writes a level without a context: it adds a level of 0 for a `continue` variant that has none (a change of 0 is no movement), so a row exists to lock; the sale itself is written by `draw_order_stock()`.
 - **Interface text and the confirmation email sentence** (`m.backorder.*`, `emailText().backorder`, the `CHOOSING` entries) were written by the server area, not the shopper area, because `placeOrder()`, the order view and the email need them; the shopper area uses them.
 - **The WordPress routes** (`wordpress-shop.ts`) serve a backorder variant on the product page as `out` with a `backorder_days` figure (null for the rest, so a plugin before 1.2 shows it sold out), and a quote line carries `backorder: { units, days } | null`, all read from the same `variantStockOf()`; a quote and a handoff cart accept it up to the cart cap (`sellableQuantity()`).
@@ -513,7 +513,7 @@ The migrations are `20261006081000_inventory.sql` (generated), `20261006081019_i
   `stockNote()` / `canOffer()` (`src/lib/stock-words.ts`): in stock, only n left, **on backorder with the days**, or sold out. A
   `continue` variant whose days are missing (the database makes that impossible) is *not* offered rather than sold without a
   delivery time. The phone's bar and the wishlist use the same `canOffer()`. `getAvailability()` has no caller left
-  (`inventory-readers.test.ts` no longer allowlists the two surfaces); the wrapper and its allowlist entry in `catalog.ts` and
+  (`inventory-readers.scan.test.ts` no longer allowlists the two surfaces); the wrapper and its allowlist entry in `catalog.ts` and
   that test can be deleted.
 - **Structured data**: `productJsonLd()` takes `availability: (variantId) => 'in_stock' | 'backorder' | 'out_of_stock'` instead of `inStock`; `BackOrder` for a variant that keeps selling with nothing in stock.
 - **Cart, slide-out cart and checkout** draw `<BackorderLine>` (`src/components/backorder-note.tsx`, `m.backorder.line()`, not an alert); the **order page and My account** draw `<BackorderOrderLine>` (`m.backorder.order()`). The confirmation email's sentence was written by the server area (`shopper-emails.ts`, from `m.backorder.order()` of the order's language); `backorder-email.int.test.ts` holds it.
@@ -807,9 +807,9 @@ the view, `clone_store()` and `duplicate_store()` copying the new columns (and t
 
 ### 6.5 Cross-cutting tests
 
-- `stock-writers.scan.test.ts` (3.3.2) and `inventory-readers.test.ts` (3.5); `store-copy-rules.test.ts` and `privacy.test.ts` (new tables classified); `admin-map` and `store-nav` tests (the new pages);
-  `owner-tool-permissions.test.ts`; `audit.test.ts` (the new actions have an area); `ui-catalog.test.ts`; `wordpress.int.test.ts` (a backorder variant is served as `out` with days, a quote and a
-  handoff cart accept it) and `wordpress-plugin.test.ts` if the plugin is rebuilt; `product-roundtrip.int.test.ts` (export then import with the three new columns changes nothing; `stock` ignored with a
+- `stock-writers.scan.test.ts` (3.3.2) and `inventory-readers.scan.test.ts` (3.5); `store-copy-rules.test.ts` and `privacy.test.ts` (new tables classified); `admin-map` and `store-nav` tests (the new pages);
+  `owner-tool-permissions.test.ts`; `audit.scan.test.ts` (the new actions have an area); `ui-catalog.test.ts`; `wordpress.int.test.ts` (a backorder variant is served as `out` with days, a quote and a
+  handoff cart accept it) and `wordpress-plugin.scan.test.ts` if the plugin is rebuilt; `product-roundtrip.int.test.ts` (export then import with the three new columns changes nothing; `stock` ignored with a
   warning when several active locations); `standing-orders.int.test.ts` (a `continue` variant with nothing free is left out, not backordered); `campaigns.int.test.ts` (a gift is never backordered);
   `store-copy.int.test.ts` (policy, threshold and priority copied, no movements copied, a copied order draws nothing); `lint`, `typecheck`, `db:check`.
 - Quick unit property tests use fast-check if the repo already has it (`csv` is property-tested); otherwise table-driven.

@@ -17,7 +17,7 @@ What a Claude Code session does when it works the incident log: the scheduled ta
 - **No new secrets, vendors or hosts.** An entry that needs one goes to the owner.
 - **Limits:** at most 3 entries claimed at once, at most 1 approved improvement built per run, at most 3 proposals a night (the API holds
   the first and the last). If you cannot finish an entry, give it back with a note rather than leave it claimed.
-- **The project's rules still apply:** lint, typecheck and the tests before every push; follow the run after a push; while `main` is red,
+- **The project's rules still apply:** `pnpm check` before every push; follow the run after a push; while `main` is red,
   the open `ci-red` issue comes first (D803); migrations only through CI.
 
 ## Reaching the log
@@ -78,7 +78,7 @@ Your session's link names you in every write (`session`): get it from the `get_s
 5. **Work each one.**
    - Read the entry (`GET $API/{id}`) and its history. Find the cause in the code; reproduce it with a test that fails without the fix.
    - In an area of the ground rules' list: `needs-owner` with what you found and the fix you would make. Stop there.
-   - Fix it, run `pnpm lint`, `pnpm typecheck` and the tests the change touches (and `pnpm test:int` for `src/server`), commit with the
+   - Fix it, run `pnpm check` (and `pnpm test:int` for `src/server`), commit with the
      entry's id in the message (`… (incident 1a2b3c4d)`), push to `main`, and follow the run until the deploy reaches production.
    - Then, **only once production runs the fix**, `POST $API/{id}/fixed` with the commit and one plain line of what changed (the owner
      reads it in the email). Production runs it when the commit `GET https://kaizenaflow.com/api/health` reports contains yours:

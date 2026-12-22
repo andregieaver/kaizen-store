@@ -2,7 +2,7 @@
  * Unit price indication (D160, `docs/wave-1d-unit-price.md`): the price per kilogram, litre, metre, square metre or
  * piece beside a price (Price Indication Directive 98/6/EC Art. 3).
  *
- * This file is the ONLY place a price is divided by a measure (`unit-price-readers.test.ts` scans for it). The figure
+ * This file is the ONLY place a price is divided by a measure (`unit-price-readers.scan.test.ts` scans for it). The figure
  * is worked out from the price **as the surface shows it**: the integer count of minor units of the currency shown,
  * after `shown()` has converted it for the market (D109) and after the VAT display (`withoutVat()` first for a business
  * buyer where the store shows prices without VAT). It is never converted from another currency's unit price and never

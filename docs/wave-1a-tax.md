@@ -326,7 +326,7 @@ this patch and the trust lane's compose in either order. `copy_orders()` is patc
 name and address are visible to the store's staff with order access, to the shopper on their own order, in their own email, in the
 store's own Stripe invoice fields; never in analytics exports, integration events (they carry the treatment kind and the VAT
 amount only), the chat agent, search, feeds, sitemap, structured data, `llms.txt`, recommendations or the AI manager's order
-tools. A source-scan test (`vat-readers.test.ts`, like `field-values-readers.test.ts`) lists the modules allowed to read
+tools. A source-scan test (`vat-readers.scan.test.ts`, like `field-values-readers.scan.test.ts`) lists the modules allowed to read
 `carts.vat_number`, `vat_checks` and `orders.vat_treatment` and fails if another does.
 
 ---
@@ -458,7 +458,7 @@ Areas do not share files except through the registries in 5.2.
   `integrations.ts` (treatment kind only), `store-copy.ts` (nothing: SQL does it), the cron route (`pruneVatChecks()`,
   `syncStandardRates()`).
 - Actions: `src/app/s/[store]/[market]/cart/actions.ts` (`vatNumberAction`), `src/app/admin/(gated)/[store]/settings/tax/actions.ts`, `src/app/admin/platform/vat/actions.ts`.
-- Tests: `src/server/vies.test.ts` (injected fetch), `vat-engine.int.test.ts`, `tax-profile.int.test.ts`, `vat-admin.int.test.ts`, additions to `checkout-kinds.int.test.ts`, `src/lib/vat-readers.test.ts` (source scans).
+- Tests: `src/server/vies.test.ts` (injected fetch), `vat-engine.int.test.ts`, `tax-profile.int.test.ts`, `vat-admin.int.test.ts`, additions to `checkout-kinds.int.test.ts`, `src/lib/vat-readers.scan.test.ts` (source scans).
 
 **Shopper**
 - `src/components/vat-number-field.tsx` (client component inside `cart_checkout`; no storage, no cookie), edits to `cart/cart-contents.tsx` (summary rows, field, notices), `checkout/checkout-section.tsx` (totals: relief row and the words), `order/[orderId]/order-section.tsx`, `account/orders/[orderId]/page.tsx`, `src/server/shopper-emails.ts` and `src/lib/email-text.ts` (confirmation and refund blocks), `src/lib/i18n.ts` (`m.vatNumber`, `m.reverseCharge`, `m.ioss`, `m.importNote`).
@@ -509,7 +509,7 @@ Test names are for orientation; the agents choose exact ones. `PG` is the PGlite
 | Criterion (unchanged) | Test | Closed by |
 |---|---|---|
 | 1. An owner puts a product in a reduced-rate category and the cart, order and invoice take that country's rate (a scenario in `checkout-kinds.int.test.ts`) | INT scenario per seeded category: the product in the cart summary, `placeOrder()` order line `tax_rate`, `tax_minor`, order `tax_minor`, in the market's own currency **and** the euro view; a mixed basket (standard + food + exempt); the editor's select saves the category (`products.int.test.ts`); `cartSummary()` equals `placeOrder()` in each. The invoice half is 1b. | 1a (cart, order); 1b (invoice) |
-| 2. Platform admins edit categories and per-country rates in the admin, with history; a rate is only read through `commerce.vat_rate()` | PG: `set_vat_rate()` closes and opens periods, refuses overlap, back-dating, `exempt`; `vat_rate(country, cat, at)` before and after a change date, and across time zones (a midnight change); a rate of a missing row falls back to standard. INT (`vat-admin.int.test.ts`): the actions, audit rows, a non-platform account refused. `vat-readers.test.ts` source scan: no module outside the allowed list reads `vat_rates` or `countries.standard_vat_rate`. | 1a |
+| 2. Platform admins edit categories and per-country rates in the admin, with history; a rate is only read through `commerce.vat_rate()` | PG: `set_vat_rate()` closes and opens periods, refuses overlap, back-dating, `exempt`; `vat_rate(country, cat, at)` before and after a change date, and across time zones (a midnight change); a rate of a missing row falls back to standard. INT (`vat-admin.int.test.ts`): the actions, audit rows, a non-platform account refused. `vat-readers.scan.test.ts` source scan: no module outside the allowed list reads `vat_rates` or `countries.standard_vat_rate`. | 1a |
 | 3. Shipping takes the rate the law requires for the goods, or the standard rate where stated | unit `shipping-vat.test.ts` matrix (each rule, uniform and mixed baskets, exempt goods); INT: a country with a verified `follows_goods` and one with an unverified rule that is ignored; the order's `shipping_tax_rate`; euro view. | 1a |
 | 4. Every seeded rate carries its source and the date it was checked | PG: every row has `source`, `checked_on`, no `verified_at`; the coverage query lists the count per category. | 1a |
 | 5. A VAT report per country and rate, exported as CSV in an OSS return's layout; refunds and credit notes reduce it | none in 1a: **unit 1c** | 1c |
@@ -527,7 +527,7 @@ Also: the check constraint replaced by the foreign key without losing old produc
 | The invoice and order email say "reverse charge" with both numbers | order page and email render tests (nb, sv, da, en) hold the words and both numbers; Stripe invoice custom fields (fake client); **Kaizen's own invoice: unit 1b** | 1a (page, email); 1b (invoice) |
 | Exemption never applies to consumers or to the seller's own country | matrix and INT: private buyer with a number typed (ignored), `same_country`, `own_number`, non-EU seller (Norwegian store), seller number unchecked, a basket with a booking, a subscription, a host's listing, a number of another country than the market, a non-EU buyer number; each charges VAT with its reason. | 1a |
 
-Also: no VAT number appears in anything public (`vat-readers.test.ts`: allowed readers listed; render tests of public routes
+Also: no VAT number appears in anything public (`vat-readers.scan.test.ts`: allowed readers listed; render tests of public routes
 contain no number; integration payload test); VIES unavailable at the shopper's *Check* (injected) shows the "could not be
 checked" message; rate limit (11th live request per cart per hour answers `unavailable`, cache hits do not count); the VAT field
 is not drawn for a private buyer, a booking basket, the seller's own market. **E2E** (`e2e/vat-reverse-charge.spec.ts`): in a test
@@ -550,7 +550,7 @@ form.
 
 ### 6.4 Cross-cutting tests
 
-`checkout-kinds.int.test.ts` gets a new `describe` ("VAT categories and treatments, D157") using the file's existing helpers and the euro view; `src/lib/store-copy-rules.test.ts` (the two entries); `admin-map` and nav tests (new pages registered); `ui-catalog.test.ts` (the legal keys); `parity.test.ts` after the lead re-rates; `pnpm db:check`; `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:int`, `pnpm build`, `pnpm test:e2e`.
+`checkout-kinds.int.test.ts` gets a new `describe` ("VAT categories and treatments, D157") using the file's existing helpers and the euro view; `src/lib/store-copy-rules.test.ts` (the two entries); `admin-map` and nav tests (new pages registered); `ui-catalog.test.ts` (the legal keys); `parity.scan.test.ts` after the lead re-rates; `pnpm db:check`; `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm test:int`, `pnpm build`, `pnpm test:e2e`.
 
 ### 6.5 Criteria changes proposed (no row is edited)
 
@@ -631,7 +631,7 @@ duplicate index.
 
 - VAT and the tax profile (D157, `docs/wave-1a-tax.md`): a product's rate is only `commerce.vat_rate(country, category, at)`
   (`vat_rates` has history and is written only by `set_vat_rate()`; a missing row is the standard rate; never read
-  `countries.standard_vat_rate` or `vat_rates` elsewhere, `vat-readers.test.ts` holds it), categories are
+  `countries.standard_vat_rate` or `vat_rates` elsewhere, `vat-readers.scan.test.ts` holds it), categories are
   `commerce.vat_categories` (platform admins at `/admin/platform/vat`), shipping takes the standard rate unless a verified
   `shipping_vat_rules` entry says otherwise (`src/lib/shipping-vat.ts`). A store's registration is `store_tax_profile`
   (`/admin/{store}/settings/tax`, owners; numbers never copied). Which VAT an order carries is only `vatTreatment()`
@@ -713,8 +713,8 @@ and its form, the order page's treatment panel, the platform VAT pages, the prod
 `vat-admin.ts` refreshes `CATALOG_TAG` only.
 
 **Known red until the admin surface lands:** the two action files sit in the folders of pages that do not exist yet
-(`src/app/admin/(gated)/[store]/settings/tax/` and `src/app/admin/(gated)/platform/vat/`), so `src/lib/store-nav.test.ts`
-("settings/tax is in a sidebar") and `src/lib/platform-nav.test.ts` ("vat is in 0 sections") fail until the admin surface adds the
+(`src/app/admin/(gated)/[store]/settings/tax/` and `src/app/admin/(gated)/platform/vat/`), so `src/lib/store-nav.scan.test.ts`
+("settings/tax is in a sidebar") and `src/lib/platform-nav.scan.test.ts` ("vat is in 0 sections") fail until the admin surface adds the
 nav items, the `ADMIN_PAGES` entries and the `page.tsx` files (5.2). Both are expected and say exactly what is missing; nothing
 else in `pnpm test` fails.
 

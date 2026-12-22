@@ -11,7 +11,7 @@
  * page (`/docs/owners/…#anchor`, written as on Kaizena Flow's own site; `docsPath()` makes it the docs host's when they have one), a heading
  * of the page (`#anchor`), Kaizena Flow's own site (`/status`, `/sign-up`; the admin as `/admin/{store}/…`, checked against the admin map) or
  * an `https://`, `http://` or `mailto:` address. Anything else (`javascript:`, `data:`, `//host`, a relative path) is refused: its words stay,
- * as text, and the problem is reported, so the content check (`docs-content.test.ts`) fails on it.
+ * as text, and the problem is reported, so the content check (`docs-content.scan.test.ts`) fails on it.
  *
  * The tree is drawn by React (`DocsMarkdown`), which escapes every text: nothing here is ever HTML.
  */

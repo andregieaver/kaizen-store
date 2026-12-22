@@ -110,7 +110,7 @@
       ],
       "tests": [
         "src/lib/page-rows.test.ts",
-        "src/lib/page-content.test.ts",
+        "src/lib/page-content.scan.test.ts",
         "src/lib/page-components.test.ts",
         "src/lib/global-parts.test.ts",
         "src/server/global-parts.int.test.ts",
@@ -1345,7 +1345,7 @@
         "src/server/redirect-resolve.int.test.ts",
         "src/server/redirect-import.int.test.ts",
         "src/server/not-found.int.test.ts",
-        "src/server/redirect-writers.test.ts",
+        "src/server/redirect-writers.scan.test.ts",
         "src/proxy.test.ts",
         "src/components/admin/redirects/redirect-views.test.ts",
         "e2e/redirects.spec.ts",

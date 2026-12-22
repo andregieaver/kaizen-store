@@ -12,7 +12,7 @@ type Runner = Pick<ReturnType<typeof db>, "execute">;
  * Reads of the VAT categories and of the rates in force (D157, docs/wave-1a-tax.md sections 3.1 and 3.2). The product editor's
  * select, the platform's coverage page and the order flow's rate hints read through here. A product's rate itself is only ever
  * `commerce.vat_rate(country, category, at)` in SQL; this module is one of the few that also reads `commerce.vat_rates`,
- * to tell a rate that exists from one that is the standard rate by fallback (`src/lib/vat-readers.test.ts` lists them).
+ * to tell a rate that exists from one that is the standard rate by fallback (`src/lib/vat-readers.scan.test.ts` lists them).
  *
  * Not cached: nothing on a shopper's side reads these (the catalogue's cached `PriceView.vat` is refreshed through the
  * catalogue tags when a rate changes), and the admin reads are a few small queries.

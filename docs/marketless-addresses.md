@@ -66,6 +66,6 @@ the store (`no-way`, `om-oss`) is a page.
 
 ## Tests
 
-`src/lib/store-address.test.ts` (shape, links, the decision both ways, the matcher, the market routes),
+`src/lib/store-address.scan.test.ts` (shape, links, the decision both ways, the matcher, the market routes),
 `src/proxy.test.ts`, `src/lib/pay-routes.test.ts`, `src/lib/visit-record.test.ts`,
 `src/server/store-address.int.test.ts` (a store made as sign-up makes it, then switched), `e2e/marketless.spec.ts`.

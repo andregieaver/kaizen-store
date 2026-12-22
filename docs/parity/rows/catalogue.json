@@ -412,7 +412,7 @@
         "src/lib/stock-availability.test.ts",
         "src/lib/stock-words.test.ts",
         "src/lib/ui-catalog.test.ts",
-        "src/lib/inventory-readers.test.ts"
+        "src/lib/inventory-readers.scan.test.ts"
       ],
       "untested": false
     },
@@ -809,11 +809,11 @@
       ],
       "tests": [
         "src/lib/csv.test.ts",
-        "src/lib/csv-writers.test.ts",
+        "src/lib/csv-writers.scan.test.ts",
         "src/lib/product-csv.test.ts",
         "src/lib/product-csv-shopify.test.ts",
         "src/lib/product-import.test.ts",
-        "src/lib/product-import-writers.test.ts",
+        "src/lib/product-import-writers.scan.test.ts",
         "src/lib/data-job.test.ts",
         "src/db/data-jobs.test.ts",
         "src/server/product-export.int.test.ts",
@@ -882,7 +882,7 @@
         "src/components/admin/bulk-views.test.ts",
         "src/server/bulk-edit.int.test.ts",
         "src/server/money-review.int.test.ts",
-        "src/lib/product-import-writers.test.ts",
+        "src/lib/product-import-writers.scan.test.ts",
         "src/server/audit-coverage.int.test.ts",
         "e2e/signed-in/products-bulk.spec.ts",
         "e2e/signed-in/products-grid.spec.ts"

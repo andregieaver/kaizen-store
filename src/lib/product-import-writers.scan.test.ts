@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * scan holds that no module of the import, the export, the bulk editor or the job runner writes `products`, `product_variants`, `prices` or
  * `inventory_levels` itself, calls `commerce.set_price`, or fetches an address a person typed with a plain `fetch` (pictures go through
  * `safeFetch()`). `saveProduct()` (`src/server/products.ts`) is the one that does, so `commerce.set_price` keeps its one caller
- * (`price-audit-scan.test.ts`) and the editor's checks (`productProblems()`, the unit price, the VAT category, the publishing triggers) apply.
+ * (`price-audit.scan.test.ts`) and the editor's checks (`productProblems()`, the unit price, the VAT category, the publishing triggers) apply.
  */
 const ROOT = process.cwd();
 const LIB = path.join(ROOT, "src", "lib");

@@ -371,8 +371,9 @@ jobs:
   # DEPLOY_VIA_CI are "true". PRODUCTION_DATABASE_URL is the Supabase session-pooler connection string of the
   # postgres role. Two jobs, so a push waits for at most two runners:
   #
-  #   no pending migration:  `pending` reads the ledger, runs the quick gate (lint, the type check and the money
-  #                          tests, D526: minutes, in this same job so there is no second runner to wait for)
+  #   no pending migration:  `pending` reads the ledger, runs the quick gate (lint, the type check, the money
+  #                          tests and the tests the push can reach with every scan test, D526 and step 2.43:
+  #                          minutes, in this same job so there is no second runner to wait for)
   #                          and then asks for the deploy (a push that changes only tests is checked and not
   #                          deployed, scripts/deploy-needed.mjs). The full checks run beside it and report; they
   #                          do not hold it back
@@ -398,6 +399,9 @@ jobs:
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID || 'prj_CEAIg2YFQDdqILnMhUz0gwdmZm2I' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The commit before the push is in the clone, so the gate can tell which tests the push reaches (bloat review step 2.43).
+          fetch-depth: 50
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -418,7 +422,7 @@ jobs:
       # The quick gate (D526, code review FH1). Vercel's build skips the type check (D378), so without this a push
       # with a type error, a lint error or broken money arithmetic was live before any check had finished. A
       # failure here deploys nothing: production stays on the commit it has. Skipped when a migration is pending:
-      # `release` then waits for the whole of `static`, which runs the same three and more.
+      # `release` then waits for the whole of `static`, which runs the same and more.
       - name: "Quick gate: lint"
         if: steps.status.outputs.pending == 'false' && vars.DEPLOY_VIA_CI == 'true'
         run: node scripts/timed.mjs gate-lint -- pnpm lint
@@ -431,6 +435,14 @@ jobs:
       - name: "Quick gate: money, cart, checkout and VAT tests"
         if: steps.status.outputs.pending == 'false' && vars.DEPLOY_VIA_CI == 'true'
         run: node scripts/timed.mjs gate-smoke -- pnpm test:smoke
+      # Every unit test the push can reach and every scan test (bloat review step 2.43); the whole suite still runs in `static`. When the
+      # commit before the push is not in the clone it runs the whole suite. The tests get none of this job's keys: a unit test needs no database.
+      - name: "Quick gate: the tests this push can reach"
+        if: steps.status.outputs.pending == 'false' && vars.DEPLOY_VIA_CI == 'true'
+        run: node scripts/timed.mjs gate-related -- node scripts/test-changed.mjs ${{ github.event.before }}
+        env:
+          DATABASE_URL: ""
+          VERCEL_TOKEN: ""
       # Several pushes within minutes each reached the deploy (D710: three builds of 61dcec1 on 17 November 2026). A run whose commit is no
       # longer the head leaves the build and the deploy to the newer push's run, whose deployment includes this commit; a newer commit of
       # words only starts no run, so it does not count.

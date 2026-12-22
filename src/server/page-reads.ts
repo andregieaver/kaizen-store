@@ -19,7 +19,7 @@ import { col, typedRow, typedRows, type Executor } from "./typed-rows";
  * The reads of published pages (bloat review step 2.21): the site's cached reads, the cards of a grid and a blog's feed, and the few
  * helpers they share with the writers. It imports the database client, the tag leaf, the page model, the media library's alt texts and
  * pure src/lib code, never src/server/pages.ts, which keeps the writers, imports these from here and re-exports them for its importers.
- * `route-load.graph.test.ts` holds it to 130 files and forbids it pages.ts, auth.ts, design-presets.ts, page-ai.ts and src/lib/signature.
+ * `route-load.graph.scan.test.ts` holds it to 130 files and forbids it pages.ts, auth.ts, design-presets.ts, page-ai.ts and src/lib/signature.
  */
 
 type Row = Record<string, unknown>;

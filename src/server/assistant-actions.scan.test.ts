@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * The AI manager's two action files load its engine (`@/server/owner-assistant`) inside each action, after the permission check, so
- * the engine is not part of every admin page's server side (bloat review step 0.5). Step 1.8's route-load.graph.test.ts replaces
+ * the engine is not part of every admin page's server side (bloat review step 0.5). Step 1.8's route-load.graph.scan.test.ts replaces
  * this with a walk of what the admin layouts reach.
  */
 const STORE = "src/app/admin/(gated)/[store]/assistant/actions.ts";

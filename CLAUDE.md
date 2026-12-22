@@ -9,9 +9,9 @@ built is in `docs/platform.md`: read it before architectural work (`docs/plan.md
 
 - Commit and push straight to `main`, which deploys to production (D5): no
   feature branches or pull requests. Development is fast and tested in
-  production, so run lint, typecheck and the tests before every push.
+  production, so run `pnpm check` before every push.
 - Production is deployed by CI (`docs/ci-migrations.md`): a push without a new migration deploys after a quick gate
-  (lint, the type check and the money tests, D526) and the full checks report beside it; one with a migration waits for every check,
+  (lint, types, money and reached tests, D1071) and the full checks report beside it; one with a migration waits for every check,
   applies it, then deploys. Pushes
   of `*.md` and `docs/**` alone run nothing, except the docs portal's articles under `content/` (D442), which are
   checked and deployed like code. Each deploy then waits until `/api/health` reports the commit (D389,
@@ -35,8 +35,7 @@ built is in `docs/platform.md`: read it before architectural work (`docs/plan.md
 
 ```bash
 pnpm dev         # local dev server
-pnpm lint
-pnpm typecheck
+pnpm check       # lint, typecheck, test:changed
 pnpm test        # Vitest unit tests (src/**/*.test.ts)
 pnpm test:int    # integration tests against DATABASE_URL (src/**/*.int.test.ts)
 pnpm build

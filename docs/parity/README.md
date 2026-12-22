@@ -35,7 +35,7 @@ rules below disagree.
 }
 ```
 
-### Rules (checked by `src/lib/parity.test.ts` and `pnpm parity:check`)
+### Rules (checked by `src/lib/parity.scan.test.ts` and `pnpm parity:check`)
 
 1. **Full needs evidence.** A `full` row lists at least one existing file in `evidence.files` and either at least one
    existing test in `evidence.tests` or `evidence.untested: true`. The report counts both: *Full with tests* and *Full,

@@ -7,7 +7,7 @@ import { ADMIN, OWNER } from "./accounts";
  * Empty screens with a next step (code review 2.9, D845): an empty list is the kit's `EmptyState`, a title and one thing to do, and a search
  * or filter that matched nothing says so in its own words and offers Clear filters back to the whole list. A fresh store of the owner's own
  * (its demo products put aside) shows it on Products and on the store's custom fields; Kaizena Flow's admin on its docs feedback. The
- * markup is `ui.test.ts`'s and the scan that keeps hand-written empty blocks out is `ratchet.scan.test.ts`'s.
+ * markup is `ui.scan.test.ts`'s and the scan that keeps hand-written empty blocks out is `ratchet.scan.test.ts`'s.
  */
 
 /** A store of the owner's own with nothing in it, so no other spec's products or fields fill it. */

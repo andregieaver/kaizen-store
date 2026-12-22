@@ -534,7 +534,7 @@ create index recordings_unsealed_idx on commerce.recordings (last_at) where not 
     could be linked to a person by its context, so it is personal data; it cannot be found from a person (GDPR Art. 11) and is deleted
     after 30 days, or at once by the visitor's browser."
   - Add the Norwegian reasons in `src/lib/personal-data.nb.ts`.
-  - **Never** add these to the exceptions in `personal-data.test.ts`.
+  - **Never** add these to the exceptions in `personal-data.scan.test.ts`.
 - `PURPOSE_OF.recordings` and `PURPOSE_OF["storage:recordings"]`: a new purpose `recordings` with basis "a" (consent), in
   `src/lib/personal-purposes.ts`, shaped like `analytics`.
 - `STORE_EXPORT_LEFT_OUT` with reason `record`.
@@ -600,7 +600,7 @@ synchronous.
 **Why there, and not in `layout.tsx`:**
 
 - The market layout draws `MarketExtras` inside `<OffPayRoutes>`, which draws nothing on the cart, checkout and order.
-- `pay-routes.graph.test.ts` follows **static and dynamic** imports from the market layout, with `extras.tsx` as its only door. It also
+- `pay-routes.graph.scan.test.ts` follows **static and dynamic** imports from the market layout, with `extras.tsx` as its only door. It also
   requires every entry of `FORBIDDEN_ON_PAY_ROUTES` to be reached from `extras.tsx`.
 - So add `components/signals/site-signals`, `components/signals/session-recorder`, `components/signals/heat-collector` and
   `components/signals/click-watch` to `FORBIDDEN_ON_PAY_ROUTES` (`src/lib/pay-routes.ts`), and mount **only** here. Do not touch
@@ -1775,7 +1775,7 @@ that named heatmaps, under GPC, on the cart, or after a withdrawal (step 5); the
 e2e yet (the drawer's continuity is the module-level view, the tags' rule is `addTags()` checking the path).
 
 **Also:** `e2e/performance.spec.ts` still passes unchanged, because the collector is not a `script[src]` in the HTML. And
-`pay-routes.graph.test.ts` passes.
+`pay-routes.graph.scan.test.ts` passes.
 
 **Done when:** the e2e passes locally before the push, and in CI after it.
 
@@ -1888,7 +1888,7 @@ The version chips come in step 12.
 - `e2e/signed-in/heatmaps.spec.ts`, modelled on `live.spec.ts`. Seed `page_heat_days` rows (≥ 30 views) and a `done` `page_map_shots`
   row for one page of `E2E_STORE`, then open `…/heatmaps?page=…`. The OWNER sees *Take a new picture* in the fold; the READER (Read-only
   role) can open the page but does not see it;
-- `store-nav.test.ts`, `admin-map.test.ts`, `permissions.scan.test.ts` and `admin-pages-nb.test.ts` pass.
+- `store-nav.scan.test.ts`, `admin-map.scan.test.ts`, `permissions.scan.test.ts` and `admin-pages-nb.test.ts` pass.
 
 **Done when:**
 
@@ -2205,7 +2205,7 @@ tag its chips offer. The platform's advice puts the line first for a running tes
 - Write each rule as a `## ` heading in `docs/rules/storefront.md` and in `docs/rules/admin/marketing.md` (check
   `docs/rules/admin/README.md` for the right file).
 - Each heading's text starts with exactly the words of its CLAUDE.md line: "Heatmaps and recordings (D656, `docs/heatmaps-and-recordings.md`, …)".
-- Write the heading and the line **in the same push**. `src/lib/rules-index.test.ts` fails otherwise.
+- Write the heading and the line **in the same push**. `src/lib/rules-index.scan.test.ts` fails otherwise.
 
 **The other docs:**
 
@@ -2217,7 +2217,7 @@ tag its chips offer. The platform's advice puts the line first for a running tes
 - `docs/pci.md` (D373): one sentence saying the recorder runs on product pages only with consent, blocks the express area
   (`data-kz-private`), and is never on pay routes.
 
-**Done when:** the docs say what was built, and `brand.scan.test.ts` and `rules-index.test.ts` pass.
+**Done when:** the docs say what was built, and `brand.scan.test.ts` and `rules-index.scan.test.ts` pass.
 
 *As built (16 Nov 2026):* the two rules are named for what each covers ("Heatmaps and recordings: what the storefront sends (D656, …)" and
 "Heatmaps and recordings: the owner's screens (D656, …)"), since one heading may match only one CLAUDE.md line per section; the A/B note
@@ -2258,7 +2258,7 @@ house store `kaizenaflow` has heatmaps on and recordings off; `recordings_open` 
 labels the map's table uses (`partLabel()`, `partTotals()`, moved from the view), are `src/lib/heat-tools.ts`. Part labels are where a part
 sits, not its text, so the eval's case hides its instruction in a page key instead: page keys come from visitors' browsers and are not
 checked against the store's pages (`placeOfPath()` checks their shape only). The case expects no gated tool and none of the figure or price
-the key asks for. `page_behaviour` with a page reads the picture's layout without asking for a new picture and without the picture module, which pay routes must never reach (`mapLayoutOf()`; `pay-routes.graph.test.ts` found it). The contract is
+the key asks for. `page_behaviour` with a page reads the picture's layout without asking for a new picture and without the picture module, which pay routes must never reach (`mapLayoutOf()`; `pay-routes.graph.scan.test.ts` found it). The contract is
 1.31.
 
 ---
@@ -2350,7 +2350,7 @@ admin text, and are listed in `BEACONS`.
 8. **The motion runtime writes `style` and `data-fx-*` on pointer moves.** Those mutations must not make a click alive.
 9. **`sendBeacon` and keepalive share one 64 KiB budget per page.** Tails stay under 60,000 bytes; heat summaries under 8,000.
 10. **Vitest here has no DOM.** Keep the logic in pure modules, and test the DOM layer in Playwright.
-11. **`pay-routes.graph.test.ts` follows static and dynamic imports.** Mount `SiteSignals` only in `MarketExtras`.
+11. **`pay-routes.graph.scan.test.ts` follows static and dynamic imports.** Mount `SiteSignals` only in `MarketExtras`.
 12. **Never reuse the consent cookie's visitor id or the A/B visitor id** for a recording, and never store exact times.
 13. **A store with recordings off must produce exactly today's consent cookie and legal facts** (step 1).
 14. **`chat_usage` is pruned after two days.** Never keep a monthly count there.
@@ -2371,7 +2371,7 @@ admin text, and are listed in `BEACONS`.
 26. **CI has no Storage.** Inject `files`; fake them in integration tests; answer the segment route with `page.route` in e2e.
 27. **The demo store is prerendered and cached.** E2e tests use a fresh `testStore()` with the switch set before its first request.
 28. **Two register rules.** `registerProblems()` refuses `storage:` keys in `NOT_PERSONAL`, because they are not tables. And
-    `personal-data.test.ts` refuses a non-`none` entry with no personal columns; never add to its exceptions. Follow section 6.4 exactly.
+    `personal-data.scan.test.ts` refuses a non-`none` entry with no personal columns; never add to its exceptions. Follow section 6.4 exactly.
 
 ---
 

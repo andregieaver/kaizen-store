@@ -2,7 +2,7 @@
 
 The storefront's rules in full. CLAUDE.md names this file in its map and keeps no line per rule: find a rule by searching this file for
 the path, component or table you change, or list the rules with a search for lines that start with two hashes. Each heading is unique
-(`src/lib/rules-index.test.ts`). A rule changes here.
+(`src/lib/rules-index.scan.test.ts`). A rule changes here.
 
 ## Kaizen is multi-tenant (`docs/platform.md`)
 
@@ -400,7 +400,7 @@ the path, component or table you change, or list the rules with a search for lin
   both rates (`rateProblem()`), and a missing rate never ends its prices. Prices derive again in
   `saveProduct()`'s transaction (`deriveForProducts()`), on a rule's save, on a currency save and after the ECB's rates, each change logged
   (a product's in its save's entries, a batch as one entry); taking a rule away keeps its prices, fixed. A new writer of base prices or rates
-  calls `deriveForProducts()`; a new caller of `set_price` is in `price-audit-scan.test.ts`. The AI manager's `market_price_rules` and the
+  calls `deriveForProducts()`; a new caller of `set_price` is in `price-audit.scan.test.ts`. The AI manager's `market_price_rules` and the
   gated `set_market_price_rule` (never automatic) go through the same saver.
 
 ## Blogs in depth (wave 7 unit G, D341, `docs/wave-7-storefront.md` G)

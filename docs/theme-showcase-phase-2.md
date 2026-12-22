@@ -101,7 +101,7 @@ than seven days ago.
 which version, or *Being made* (and how many wait), or *Could not be made* with the reason and *Try again* (resets the tries).
 `platform.theme_shots_retried` is audited. Nothing to do for Homer: publishing is enough.
 
-**Tests.** `src/lib/theme-shots.test.ts` (what is wanted: looks, showcases, versions, superseded; the crops' rectangles and sizes),
+**Tests.** `src/lib/theme-shots.scan.test.ts` (what is wanted: looks, showcases, versions, superseded; the crops' rectangles and sizes),
 the PGlite test (the unit unique, its statuses, superseded rows), `src/server/theme-shots.int.test.ts` (queued after Publish and after a
 showcase changes, claimed once, superseded when a newer version is published or the pack is published again, the files and the read
 through an injected photographer and storage, pruned after a week), `src/server/theme-shot-files.test.ts` (sharp's crops and sizes from

@@ -2,7 +2,7 @@
  * A gift message and the cleaning of text a shopper types (wave 3, run 2, D173, `docs/wave-3-orders.md` 2.1 and 4.8).
  *
  * The cart page is a pay route (`/cart`, D158): its client bundle must stay free of zod and of every server module, so this file imports neither `zod` nor
- * `server-only` (`pay-routes.graph.test.ts` holds the cart's gift component to that). It is pure and the same function runs in the browser (the live
+ * `server-only` (`pay-routes.graph.scan.test.ts` holds the cart's gift component to that). It is pure and the same function runs in the browser (the live
  * counter, the refusal) and on the server (`setCartGift()`, `placeOrder()`), so what the shopper sees counted is what is checked.
  *
  * The text is the shopper's own words, never HTML: React escapes it on screens, `renderEmail()` escapes it in the confirmation, the packing slip uses

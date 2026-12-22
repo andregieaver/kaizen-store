@@ -45,7 +45,7 @@ type Row = Record<string, unknown>;
  *
  * The periods are `commerce.retention_rules`, read **only** here (`retentionRules()` for the pure functions, `retentionRule()` for one
  * period through `commerce.retention_rule()`); written only by `commerce.set_retention_rule()` (`changeRetentionRule()`).
- * `retention-readers.test.ts` scans the source for any other reader.
+ * `retention-readers.scan.test.ts` scans the source for any other reader.
  */
 
 export const BATCH = 5000;

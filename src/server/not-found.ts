@@ -31,7 +31,7 @@ type Tx = Parameters<Parameters<ReturnType<typeof db>["transaction"]>[0]>[0];
  * The 404 report (wave 2, second run, D168, `docs/wave-2-redirects.md` 2.3, 3.2, 4.5, 4.6): what shoppers and robots asked for that the store did not have,
  * counted per address and day, with a suggested target and a one-click redirect. It keeps the ADDRESS, the day and counts only: never an IP address, a user
  * agent, a cookie, a referrer or a query string, and never an address that could hold a person's data (`recordablePath()` decides, in `src/lib/not-found.ts`).
- * `recordNotFound()` is the only writer (the one SQL function `commerce.record_not_found()`, `redirect-writers.test.ts` scans for another). A count is a lower
+ * `recordNotFound()` is the only writer (the one SQL function `commerce.record_not_found()`, `redirect-writers.scan.test.ts` scans for another). A count is a lower
  * bound: a request answered from a cache is not seen, and a write that is throttled or dropped is not counted.
  */
 

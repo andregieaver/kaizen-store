@@ -1,5 +1,5 @@
 // One import walker (bloat review step 1.8): which files a server entry reaches, which packages they import and the largest import cycle.
-// Shared by `src/lib/pay-routes.graph.test.ts`, `scripts/lib/route-load.mjs` (so `src/server/route-load.graph.test.ts` and
+// Shared by `src/lib/pay-routes.graph.scan.test.ts`, `scripts/lib/route-load.mjs` (so `src/server/route-load.graph.scan.test.ts` and
 // `scripts/route-load.mjs`), `src/lib/dependencies.scan.test.ts` and `scripts/route-budget.mjs`. Plain Node, no dependency; no function
 // reads process.cwd(), the caller passes the folder. The review's own walker, docs/audits/bloat-review-2026-11/scripts/import-reach.mjs,
 // stays as the record of how the review counted.

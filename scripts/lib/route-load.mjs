@@ -1,5 +1,5 @@
 // What a server entry reaches by static value imports (bloat review step 1.8), shared by `scripts/route-load.mjs` (which writes
-// src/server/route-load.baseline.json) and `src/server/route-load.graph.test.ts` (which holds the code to it). Built on import-walk.mjs.
+// src/server/route-load.baseline.json) and `src/server/route-load.graph.scan.test.ts` (which holds the code to it). Built on import-walk.mjs.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 

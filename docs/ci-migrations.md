@@ -93,7 +93,7 @@ A push to `main` takes one of two paths, chosen by reading production's ledger (
 
 - **No pending migration** (most pushes): the `pending` job builds the commit and deploys it itself, right after reading
   the ledger and passing the quick gate (about fifteen minutes after the push, the build included). The checks run beside it and report on the commit (GitHub emails a failure), but do not
-  hold it back; run lint, typecheck and the tests before pushing, as the workflow in CLAUDE.md says.
+  hold it back; run `pnpm check` before pushing, as the workflow in CLAUDE.md says.
 - **A pending migration** (the push adds a file in `supabase/migrations`, or an earlier one never
   got applied): `release` waits for the `static`, `integration` and `e2e` jobs (side by side, about ten
   minutes once a runner is free), applies the files and then builds the commit and deploys it, all in the GitHub
@@ -171,7 +171,8 @@ way back (the secret `VERCEL_DEPLOY_HOOK_URL`, Vercel → project → Settings �
 
 **The quick gate (D526).** A push without a migration no longer deploys the moment it lands. The `pending` job first runs
 `pnpm lint`, `pnpm typecheck` and `pnpm test:smoke` (the unit tests of money, cart, checkout, discounts and VAT), in the same
-job so there is no second runner to wait for, and asks for the deploy only when all three pass. Vercel's build skips the type
+job so there is no second runner to wait for, then `node scripts/test-changed.mjs <the commit before the push>`: the unit tests the push
+can reach and every scan test (D1071). It asks for the deploy only when all four pass. Vercel's build skips the type
 check (D378), so this is the only type check between a push and production. A failed gate deploys nothing and the job is red;
 production stays on the commit it has. The full checks (`static`, `integration`, `e2e`, `hosts`, `signed-in`) still run beside
 the deploy and report after it. A push with a migration waits for every one of them, `hosts` and `signed-in` included.

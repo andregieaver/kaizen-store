@@ -1,7 +1,7 @@
 /**
  * What the page model and the server check of an Animation (D538, D972): its smallest side, what can play in it and when, and how
  * large a file may be. A leaf with no imports, so a page or a server entry that only reads or checks content carries these few lines,
- * not the player's or the maker's code (`animation.ts`, `animation-vector.ts`; `route-load.graph.test.ts`).
+ * not the player's or the maker's code (`animation.ts`, `animation-vector.ts`; `route-load.graph.scan.test.ts`).
  */
 
 /** An animation's picture is at least this many pixels each way. */

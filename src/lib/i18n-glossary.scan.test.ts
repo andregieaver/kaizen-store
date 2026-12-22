@@ -36,7 +36,7 @@ describe("the Norwegian glossary (D312)", () => {
   it("is written out as docs/i18n/glossary-nb.md", () => {
     const written = glossaryMarkdown();
     if (process.env.WRITE_GLOSSARY) writeFileSync(DOC, written);
-    expect(existsSync(DOC) ? readFileSync(DOC, "utf8") : "", "run WRITE_GLOSSARY=1 pnpm exec vitest run src/lib/i18n-glossary.test.ts").toBe(written);
+    expect(existsSync(DOC) ? readFileSync(DOC, "utf8") : "", "run WRITE_GLOSSARY=1 pnpm exec vitest run src/lib/i18n-glossary.scan.test.ts").toBe(written);
   });
 
   it("has at least one term in each area it covers", () => {

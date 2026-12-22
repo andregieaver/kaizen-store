@@ -116,7 +116,7 @@ dependencies), its installable zip in `public/downloads/kaizen-store-wordpress.z
 ## Testing and shipping
 
 - `src/lib/wordpress.test.ts`, `wordpress-view.test.ts` (rules and the price's words), `src/server/wordpress.int.test.ts` (the whole API against a real database:
-  swap, token, stores, a view, a store that is not theirs, limits, revoke, a member leaving a store), `src/lib/wordpress-plugin.test.ts` (the zip is the
+  swap, token, stores, a view, a store that is not theirs, limits, revoke, a member leaving a store), `src/lib/wordpress-plugin.scan.test.ts` (the zip is the
   plugin as it is, one version everywhere, PHP and JavaScript parse, the plugin asks for routes Kaizen has and speaks the approval's words).
 - Checked by hand on a real WordPress 6.8 (SQLite) against a running Kaizen: connect, approve, swap, save a view in the editor, a page with the
   shortcode as a grid and a carousel, hand-picked order, a phone width, and a revoke. The script is not kept in the repository: it needs a WordPress.
@@ -126,7 +126,7 @@ dependencies), its installable zip in `public/downloads/kaizen-store-wordpress.z
   newest written by the same build, the earlier ones the last build committed under each number (1.0.0 of 5 October, 1.1.0 of 15 October as
   renamed, 1.2.0 of 30 October). A new release adds its entry to `WORDPRESS_PLUGIN_RELEASES` (newest first) and its row to the download table
   at the top of the docs' WordPress section (`content/docs/developers/wordpress/_section.en.md`, at `/developers/wordpress` on the docs' host);
-  `wordpress-plugin.test.ts` fails until the list, the files (each checked by its own header's version) and the table agree, and while a
+  `wordpress-plugin.scan.test.ts` fails until the list, the files (each checked by its own header's version) and the table agree, and while a
   released file differs from the zip the admin links. A released file is never rebuilt.
 
 ## Not done, and why

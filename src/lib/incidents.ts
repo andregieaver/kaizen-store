@@ -1,7 +1,7 @@
 /**
  * The incident log (D895, `docs/audits/incident-autopilot-2026-11.md`): the words of its rows and the moves between its statuses, pure, so
  * the schema's checks, the database's trigger (`platform_incidents_move`), the server (`src/server/incidents.ts`) and the screens read one
- * list. A new status or move goes here first, then in the trigger of a new migration, then in `incidents.test.ts`.
+ * list. A new status or move goes here first, then in the trigger of a new migration, then in `incidents.scan.test.ts`.
  */
 
 export const INCIDENT_KINDS = ["error", "warning", "enhancement"] as const;

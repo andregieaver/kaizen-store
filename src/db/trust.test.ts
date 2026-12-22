@@ -507,7 +507,7 @@ describe("the activity log (1f)", () => {
       expect(wrong).toEqual([]);
     });
 
-    it("names an area in every audit() call's action, so a new action needs a decision (see audit.test.ts for the scan)", () => {
+    it("names an area in every audit() call's action, so a new action needs a decision (see audit.scan.test.ts for the scan)", () => {
       expect(explicitAreaOf("store.page_published")).toBe("website");
       expect(explicitAreaOf("shipping.bring_booked")).toBe("orders");
       expect(explicitAreaOf("nothing.here")).toBeUndefined();

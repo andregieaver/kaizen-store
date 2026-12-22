@@ -201,7 +201,7 @@ commit as the fix.
 | 2.40 | Keep one file per decision, with a generated index | DC-2, AS-8 | M | cheap | 0.41, 1.1 | Done | 19 Nov, f8e36043, D790: 779 decisions one file each, every one word for word; index 83 KB (was 1.67 MB). |
 | 2.41 | Retire the frozen Migration versions list and the order to add to it | DC-10 | S | cheap | 2.40, 2.1, 1.1, 0.43 | Done | 19 Nov, 3fcc3d4e, D791: the ledger is the record; the Migration versions list is frozen. |
 | 2.42 | Shorten the gate's type check | TC-4, TC-9 | M | review | 0.38, 1.20 | In progress | Commit 1: native TS 7 trial in static until 25 Nov. Local: TS 7 via dlx 27 s, 11 errors tsc 6.0.3 lacks; tsc 0. Trial ended 3 Dec (step file). |
-| 2.43 | Add a related test run for the push | TC-6, GAP-build-s4 | S | review | 0.38, 0.39, 1.20, 2.42 | Open | |
+| 2.43 | Add a related test run for the push | TC-6, GAP-build-s4 | S | review | 0.38, 0.39, 1.20, 2.42 | Done | 22 Dec, D1071: `pnpm test:changed` and `pnpm check`; the gate runs the related tests; median 134 files reached of 1,662. |
 | 2.44 | Show by trial whether component and database tests need a fresh worker | GAP-build-3 | S | cheap | 0.38, 0.39, 1.20 | In progress | 19 Nov, 9e6e0502, D789: db tests share a worker (150 to 108 s); components stay isolated; CI's unit ceiling to set. |
 | 2.45 | Cut what the largest paint waits for on a themed page | GAP-shopper-browser-s1 | M | strong | 1.14, 1.6, 1.3, 0.12 | Open | |
 | 2.46 | Keep schemas apart from the helpers beside them, so zod loads only where a screen runs one | GAP-owner-browser-s1 | L | strong | 0.9, 1.4, 1.2 | In progress | D869, live 21 Nov: zod routes 132 to 60, closed list of 61 modules; Work pages -150 KB. Product editor 1.118 MB (1.1 not met). |
@@ -375,6 +375,7 @@ Change log:
   compiled rules; a domain added after the build serves its store, its root files included. The second push waits a day of logs.
 - 18 Dec 2026: step 2.35 Done (D1041): after a day of logs with no `[own-host] proxy` error, the per-store rules, the build's list of
   domains and the deploy request are gone; links read the domains with the store. CI's hosts job holds the rules to a build without any.
+- 22 Dec 2026: step 2.43 Done (D1071): `pnpm check` before a push runs the tests the change reaches and every scan; the deploy gate does too.
 
 
 **Notes on the steps**

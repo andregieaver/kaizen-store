@@ -1372,7 +1372,7 @@ localization, menus, SEO) call `t()` from `src/lib/i18n.ts`. Therefore:
   `src/server/bookings.ts`), the store admin layout tab and group,
   `PageNeeds` (`src/lib/admin-map.ts`: add `"work"`) with its use in
   `src/server/owner-assistant.ts` (`needs` map beside `bookings`/`deliveries`)
-  and `admin-map.test.ts`, and any `Store` object literals in tests
+  and `admin-map.scan.test.ts`, and any `Store` object literals in tests
   (`workOn: false`, done for `products.int.test.ts`).
 * Turning it **off** hides the pages and stops the cron for that store; data is
   kept.
@@ -1406,7 +1406,7 @@ localization, menus, SEO) call `t()` from `src/lib/i18n.ts`. Therefore:
 * **`ADMIN_PAGES`** (`src/lib/admin-map.ts`): one entry per page (below), with
   `needs: "work"`. Extend `PageNeeds` with `"work"` and the option object of
   `pagesFor()`/`findPages()` (as `deliveries: true` today), and update
-  `src/lib/admin-map.test.ts` if it lists needs. The test walks the `page.tsx`
+  `src/lib/admin-map.scan.test.ts` if it lists needs. The test walks the `page.tsx`
   files under `(gated)/[store]`, so it fails until every new page is listed and
   nothing stale remains. Route handlers (`route.ts`) are not pages.
 * **Pages check for themselves** (`requireMember(storeSlug)` in every page and
@@ -2244,7 +2244,7 @@ is still the source of truth for the switch. Only the screens moved, and the per
 * **Tests.** PGlite: `commerce.test.ts` (one timer per person and store, across stores with the entry logged to the first
   store, the unique index, the clean-up of timers from before); `work-time.int.test.ts` (a timer started in another store
   stops and logs the first, `getRunningTimer(account)` names the store, a left store hides it); `work-paths.test.ts`;
-  `admin-map.test.ts`; the Work screen tests use the new addresses.
+  `admin-map.scan.test.ts`; the Work screen tests use the new addresses.
 
 ## As built in WP15 (import from Kaizen Life)
 

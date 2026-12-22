@@ -83,7 +83,7 @@
         "src/server/work-tools.ts"
       ],
       "tests": [
-        "src/lib/admin-map.test.ts",
+        "src/lib/admin-map.scan.test.ts",
         "src/lib/assistant-notices.test.ts",
         "src/lib/autopilot-autonomy.test.ts",
         "src/lib/experiment-tool-catalogue.test.ts",

@@ -606,8 +606,8 @@ desk), `locale` null (null: any), `created_by`, `updated_at`.
 | Permission area | `AREAS` and `WORKING_AREAS` (`src/lib/permission-keys.ts`); the area regex in `src/lib/permissions.ts` (~l.58); `AREA_LABELS`; `ROLE_TEMPLATES` (`read_only` gains `support:read`; a new template *Support agent*: `support:read`, `support:write`, `orders:read`, `customers:read`, `products:read`); `WHEN_NOT_OPEN` (`src/lib/store-closure.ts`: add `support:read`); the counts in `src/lib/permissions.test.ts` and `src/db/trust.test.ts` | area `support` |
 | Store navigation | `src/lib/store-nav.ts`: `StoreSection.key` gains `support`; section *Support* (Inbox `/support`, Requests `/support/requests`, Saved replies `/support/replies`, Reports `/support/reports`, AI assistant `/chat` moved from Settings › Tools, Settings `/support/settings`) | |
 | Admin map | `ADMIN_PAGES` (`src/lib/admin-map.ts`): store, owner and platform pages | |
-| Owner navigation | `src/lib/owner-nav.ts`: tab *Support*; the lists in `owner-nav.test.ts` | |
-| Platform navigation | `src/app/admin/(gated)/platform/layout.tsx`: tab *Support* with its badge; `src/lib/platform-nav.ts`: section *Support* (and `/chat` moves into it); `platform-nav.test.ts` | |
+| Owner navigation | `src/lib/owner-nav.ts`: tab *Support*; the lists in `owner-nav.scan.test.ts` | |
+| Platform navigation | `src/app/admin/(gated)/platform/layout.tsx`: tab *Support* with its badge; `src/lib/platform-nav.ts`: section *Support* (and `/chat` moves into it); `platform-nav.scan.test.ts` | |
 | Audit | `src/lib/audit.ts`: `AUDIT_AREA_KEYS` + `support`, `PREFIXES` `"support.": "support"`; the activity page's area list (`[store]/activity/page.tsx`) | |
 | AI features | `AI_FEATURES` (`src/lib/ai-usage.ts`): `support_tone`, `support_summary`, `support_partner` (AI answers to customers stay `chat_agent`) | |
 | Emails | `EMAIL_KINDS` (`src/lib/personal-data.ts`): `support.reply` (shopper), `support.request_done` (shopper), `support.waiting` (staff) | |
@@ -981,7 +981,7 @@ scan)
 | C15 | The store's agents see only their desk; the owner sees only stores where they hold `support:read`; platform admins see Kaizen's desk and counts only | I, S |
 | C16 | Retention anonymises after `transcript_days` (1 day with support off), deletes after 24 months; export and erasure include support | I `retention.int.test.ts`, `privacy` tests |
 | C17 | No realtime: everything works by polling; with realtime, a ping makes the client fetch | U `use-conversation` choice, E (polling path) |
-| C18 | The widget has no zod; the chat never appears on pay routes | S `storefront-bundle.scan.test.ts`, `pay-routes.graph.test.ts` |
+| C18 | The widget has no zod; the chat never appears on pay routes | S `storefront-bundle.scan.test.ts`, `pay-routes.graph.scan.test.ts` |
 | C19 | Inbox views: list rows, the conversation, cards, tone in words, notes and partner cards marked | V `src/components/admin/support/*.test.ts` |
 | C20 | Mode `people`: every conversation starts in the queue, the widget shows no AI persona or label, and no AI message is ever stored | P, I, E |
 | C21 | The partner runs only when the desk, the agent and the conversation allow it and a text model exists; on by default | U `support-partner.test.ts`, I `support-partner.int.test.ts` |
@@ -1001,9 +1001,9 @@ scan)
 - Every `SUPPORT_TOOLS` entry has a handler, a `needs` and a label for the inbox; every `SUPPORT_ACTIONS` kind has a runner, a
   summary and a test; every `PARTNER_TOOLS` name is a read-only owner tool (no `gate`, a `:read` key) or one of the partner's own.
 
-Existing scans that must stay green: `permissions.scan.test.ts`, `storefront-bundle.scan.test.ts`, `pay-routes.graph.test.ts`,
-`personal-data.test.ts` (`EMAIL_KINDS`), `src/db/privacy.test.ts`, the COPY_RULES test in `src/db/commerce.test.ts`,
-`store-nav.test.ts`, `admin-map.test.ts`, `owner-nav.test.ts`, `platform-nav.test.ts`, `audit.test.ts`.
+Existing scans that must stay green: `permissions.scan.test.ts`, `storefront-bundle.scan.test.ts`, `pay-routes.graph.scan.test.ts`,
+`personal-data.scan.test.ts` (`EMAIL_KINDS`), `src/db/privacy.test.ts`, the COPY_RULES test in `src/db/commerce.test.ts`,
+`store-nav.scan.test.ts`, `admin-map.scan.test.ts`, `owner-nav.scan.test.ts`, `platform-nav.scan.test.ts`, `audit.scan.test.ts`.
 
 ### 6.3 e2e (`e2e/support.spec.ts`)
 

@@ -16,7 +16,7 @@ import type { Store } from "@/server/stores";
  * What the store's pages carry that other sites' code can come in through (wave 1, 1e, `docs/wave-1-trust.md` 2.5, `docs/pci.md`): the
  * store's AI assistant, a friend's referral capture, the business popup, heatmaps' measuring (D656), and the consent banner with the tracking tools and the owner's
  * own code it loads. The market layout draws them inside `OffPayRoutes`, which draws nothing on the cart, checkout and order, where a
- * shopper types a card; this file is the only place that imports them, and a test (`pay-routes.graph.test.ts`) holds that.
+ * shopper types a card; this file is the only place that imports them, and a test (`pay-routes.graph.scan.test.ts`) holds that.
  */
 export function MarketExtras({ store, market }: { store: Store; market: Market }) {
   const m = t(market.lang);

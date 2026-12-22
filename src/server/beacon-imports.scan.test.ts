@@ -1,4 +1,4 @@
-// First guard of the light routes (bloat review step 0.4). Step 1.8's src/server/route-load.graph.test.ts walks the whole import graph and replaces this file.
+// First guard of the light routes (bloat review step 0.4). Step 1.8's src/server/route-load.graph.scan.test.ts walks the whole import graph and replaces this file.
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";

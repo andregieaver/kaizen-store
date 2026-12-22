@@ -10,7 +10,7 @@
  * the button's label repeats that (`downloadLabel()`) and the audit entry records it, so the file never states more than the page.
  *
  * A table, chart or hand-made table in `src/components/admin/analytics/*-view.tsx` gets a Download CSV button through `exportId` (an id in
- * `ANALYTICS_TABLES`) or says `exportable={false}` with an entry in `NOT_EXPORTED`; `analytics-export-views.test.ts` fails for any other.
+ * `ANALYTICS_TABLES`) or says `exportable={false}` with an entry in `NOT_EXPORTED`; `analytics-export-views.scan.test.ts` fails for any other.
  * The VAT, OSS and IOSS tables keep the four files of D161 (their own button and log).
  */
 import { ANALYTICS_CAPTIONS, type AnalyticsCaptionId } from "./analytics-captions";

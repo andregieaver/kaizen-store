@@ -3,7 +3,7 @@
  * made from the address's shape, never a store, an id or a slug, and an allow-list of the screens that may be measured. Default deny: a
  * screen not listed here is never measured, so a new screen is quiet until someone decides it may be. Screens holding shoppers' data or
  * conversations (orders, customers, the inbox and chat, messages and campaigns, documents and invoices, the recordings player, the AI
- * manager) are never on the list (`admin-screens.test.ts`). Pure and browser-safe: the collector computes the key, and the server checks
+ * manager) are never on the list (`admin-screens.scan.test.ts`). Pure and browser-safe: the collector computes the key, and the server checks
  * it again.
  */
 

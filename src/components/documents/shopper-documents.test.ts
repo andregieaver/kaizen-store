@@ -50,7 +50,7 @@ describe("the shopper's documents", () => {
     expect(route).toMatch(/findDocumentByToken\(shop\.store\.id, token\)/);
     expect(page).toMatch(/isDocumentToken\(token\)/);
     expect(route).toMatch(/isDocumentToken\(token\)/);
-    // Chromium is imported by the PDF route only (a source scan of the whole unit holds the rest, `document-readers.test.ts`).
+    // Chromium is imported by the PDF route only (a source scan of the whole unit holds the rest, `document-readers.scan.test.ts`).
     expect(page).not.toMatch(/from "@\/server\/(invoice-pdf|browser)"/);
   });
 });

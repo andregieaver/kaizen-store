@@ -42,7 +42,7 @@ const SCRIPT_GUARDS = [
 ];
 
 const TEST_GUARDS = [
-  { test: "src/server/route-load.graph.test.ts", budget: "src/server/route-load.baseline.json" },
+  { test: "src/server/route-load.graph.scan.test.ts", budget: "src/server/route-load.baseline.json" },
   { test: "src/lib/dependencies.scan.test.ts", budget: null },
 ];
 

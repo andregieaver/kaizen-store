@@ -10,7 +10,7 @@ import type { NavIconName } from "@/components/admin/nav-icons";
 import { advancedIn } from "./admin-view";
 import { WORK_ROOT } from "./work-paths";
 
-/** Expenses' address (D953), written here so the many routes that read this menu load nothing more; `owner-nav.test.ts` holds it to
+/** Expenses' address (D953), written here so the many routes that read this menu load nothing more; `owner-nav.scan.test.ts` holds it to
  * `EXPENSES_ROOT` in `expense-paths.ts`. */
 const EXPENSES_ROOT = "/admin/account/expenses";
 

@@ -3,7 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The admin's words stay out of shoppers' functions (bloat review step 0.7). Ceilings only fall. Step 1.8's route-load.graph.test.ts
+ * The admin's words stay out of shoppers' functions (bloat review step 0.7). Ceilings only fall. Step 1.8's route-load.graph.scan.test.ts
  * later forbids src/lib/admin-messages to the proxy and the beacons outright.
  *
  * Code outside `src/app/admin` and `src/components/admin` never imports the registry `src/lib/admin-text.ts`, which loaded every area in

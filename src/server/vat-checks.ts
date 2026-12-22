@@ -35,7 +35,7 @@ type Runner = Pick<ReturnType<typeof db>, "execute">;
  * 24 hours is only *stale* (VAT is charged) until it is made again.
  *
  * Private: a buyer's number and VIES's answer are read by the cart, the order and the shopper's own pages and email, and
- * by staff with access to the order; `src/lib/vat-readers.test.ts` lists the modules allowed to read them.
+ * by staff with access to the order; `src/lib/vat-readers.scan.test.ts` lists the modules allowed to read them.
  */
 
 export type VatCheck = {

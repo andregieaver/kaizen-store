@@ -136,7 +136,7 @@ export function DataTable<R>({
   footer?: ReactNode;
   /**
    * The table's id in `ANALYTICS_TABLES` (`src/lib/analytics-export.ts`): the table gets a Download CSV button beside it (D165). A table that is not
-   * exportable says `exportable={false}` with an `exportReason` that is in `NOT_EXPORTED`; `analytics-export-views.test.ts` fails for any other.
+   * exportable says `exportable={false}` with an `exportReason` that is in `NOT_EXPORTED`; `analytics-export-views.scan.test.ts` fails for any other.
    */
   exportId?: string;
   exportable?: boolean;

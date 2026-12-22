@@ -2,7 +2,7 @@
  * The Norwegian glossary (D312, `docs/platform-admin-i18n.md` 5): every legal, tax, accounting, payment, consumer and privacy term the site
  * and the admin use in Norwegian, taken from the source that defines it, never translated from the English word. Each entry names its
  * source, quotes it and says when it was read; `docs/i18n/glossary-nb.md` is written from this list (`glossaryMarkdown()`), and
- * `i18n-glossary.test.ts` holds every Norwegian catalogue to it (`forbiddenUses()`): a word an entry forbids may not appear there.
+ * `i18n-glossary.scan.test.ts` holds every Norwegian catalogue to it (`forbiddenUses()`): a word an entry forbids may not appear there.
  *
  * Status: `researched` (read in the source), `checked` (a person who reads Norwegian has checked it), `legal_review` (waits for the lawyer
  * before it may be used in a legal page). A term may be used in the interface once researched; in a legal page only once checked.
@@ -831,7 +831,7 @@ export function glossaryMarkdown(entries: readonly GlossaryEntry[] = GLOSSARY_NB
   const lines = [
     "# Norwegian glossary (D312)",
     "",
-    "Written from `src/lib/i18n-glossary.ts` by its test (`WRITE_GLOSSARY=1 pnpm exec vitest run src/lib/i18n-glossary.test.ts`); never edit it by hand.",
+    "Written from `src/lib/i18n-glossary.ts` by its test (`WRITE_GLOSSARY=1 pnpm exec vitest run src/lib/i18n-glossary.scan.test.ts`); never edit it by hand.",
     "Every term is taken from the source that defines it (`docs/platform-admin-i18n.md` 5). Status: researched, checked by a person, or",
     "waiting for the lawyer (legal review). A term is used in a legal page only once checked.",
     "",

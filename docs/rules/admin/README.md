@@ -2,7 +2,7 @@
 
 The admin's rules in full, split by area. CLAUDE.md names these files in its map and keeps no line per rule: find a rule by searching
 the area's file for the path, component or table you change. Each heading is unique across the rule files, and every file here is in
-the list below (`src/lib/rules-index.test.ts`). A rule changes in its file.
+the list below (`src/lib/rules-index.scan.test.ts`). A rule changes in its file.
 
 The admin's words (bloat review step 2.50): a catalogue file of `src/lib/admin-messages` is imported only by its area module
 (`src/lib/admin-words`), the three words' context files and tests, and a part or a helper takes its words as a required prop or

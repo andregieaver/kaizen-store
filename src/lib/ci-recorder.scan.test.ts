@@ -60,7 +60,7 @@ function gateUnrecorded(text: string): string[] {
   if (!pending) return ["no job named pending"];
   const gate = stepsOf(pending.text).filter((step) => /- name: "Quick gate:/.test(step));
   const problems = gate.filter((step) => !(runOf(step) ?? "").startsWith(RECORDED)).map((step) => runOf(step) ?? "(no command)");
-  return gate.length === 3 ? problems : [...problems, `the quick gate has ${gate.length} steps, not 3`];
+  return gate.length === 4 ? problems : [...problems, `the quick gate has ${gate.length} steps, not 4`];
 }
 
 /** The labels a job's recorded commands use: the word after `scripts/timed.mjs`. */
@@ -76,8 +76,17 @@ describe("CI runs every check through the recorder", () => {
     ).toEqual([]);
   });
 
-  it("records the quick gate's three steps", () => {
+  it("records the quick gate's four steps", () => {
     expect(gateUnrecorded(ci)).toEqual([]);
+  });
+
+  it("runs the tests a push can reach in the quick gate, without the job's keys (bloat review step 2.43)", () => {
+    const pending = jobsOf(ci).find((job) => job.name === "pending")!;
+    const step = stepsOf(pending.text).find((text) => text.includes("the tests this push can reach")) ?? "";
+    expect(runOf(step)).toBe("node scripts/timed.mjs gate-related -- node scripts/test-changed.mjs ${{ github.event.before }}");
+    expect(step).toContain('DATABASE_URL: ""');
+    expect(step).toContain('VERCEL_TOKEN: ""');
+    expect(pending.text).toContain("fetch-depth: 50");
   });
 
   it("would notice a step outside the recorder", () => {

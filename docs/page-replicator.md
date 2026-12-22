@@ -308,7 +308,7 @@ In a sandbox the browser goes through the proxy and must trust its CA: the scrip
 (`--ignore-certificate-errors-spki-list`), so certificate checking stays on for every other certificate. The spec renders both builds through the app's
 preview page at both widths, scores each against the original's photograph with `compareRasters()` as a pass is scored, and calibrates the spacing twice
 as the refine step does. The word rule is checked on the real pages: every word of every item must be a word some box of the capture holds
-(`invented` in the results; also `replicate-real.test.ts`, which runs it on every captured tree kept as a fixture).
+(`invented` in the results; also `replicate-real.scan.test.ts`, which runs it on every captured tree kept as a fixture).
 
 ### The pages and what was found
 
@@ -358,7 +358,7 @@ named under 60 % is rebuilt as columns on the next pass) is the safeguard for th
 broken in both builds for a reason that is not the grid's (its hero's absolutely placed pictures become columns and the text column shrinks), so its figures say
 little.
 
-### Defects the measuring found, fixed (each with a captured tree as a fixture, `src/lib/fixtures/calibrate/`, tested in `src/lib/replicate-real.test.ts`)
+### Defects the measuring found, fixed (each with a captured tree as a fixture, `src/lib/fixtures/calibrate/`, tested in `src/lib/replicate-real.scan.test.ts`)
 
 1. **A bar fixed to the screen, or a sticky header the first section is drawn under, made the whole page "one row of two columns"** (`lines()`): every site with a
    header in the same wrapper as its content (Tailwind CSS and Shopify among these) was never looked at for cards. A fixed bar, and a sticky bar across the line, are a line

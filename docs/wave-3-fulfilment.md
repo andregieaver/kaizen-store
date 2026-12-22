@@ -891,7 +891,7 @@ Areas share files only through the registries of 5.6. **The words come first**: 
   `porterbuddy-shipping.ts`, `helthjem-shipping.ts`: pass `lines` and estimate the weight of the chosen units. `standing-orders.ts`: the box is sent whole.
 - `src/server/order-list-sql.ts` / `order-list.ts`: `ship=partly_sent`, `edit=pending`, *To send* still includes partly sent; the list row carries the fulfilment state and *Edited*.
 - `src/server/invoices.ts` (and every reader of `commerce.invoices` by order: the documents card, the hosted page, the email attachments, the PDF job): read **all** of an order's documents
-  and pick the original with `kind = 'order'` where one is meant; `document-readers.test.ts` lists them. `issueWaitingInvoices()` issues waiting edit documents after the original.
+  and pick the original with `kind = 'order'` where one is meant; `document-readers.scan.test.ts` lists them. `issueWaitingInvoices()` issues waiting edit documents after the original.
 - `src/server/inventory*.ts`: **Owed** by 4.7 (`inventoryCounts().owed`).
 - `src/server/privacy-export.ts`: parcels with their lines and the order's changes. `src/server/store-closure.ts` (or where `closeStore()` lives): cancel awaiting edits.
 - `src/app/api/cron/cart-reminders/route.ts` (the five-minute job): `expireOrderEdits()`, never throwing, per store.
@@ -996,11 +996,11 @@ Expected rating after the run: **full**.
 - **PGlite `src/db/fulfilment.test.ts`**: 3.3 points 1 to 10 one by one; a property test (random sends, withdrawals and edits: Σ shipped ≤ quantity, units to send never negative,
   `order_number_audit()` clean, `orders_total_adds_up` and every line check holding after each step).
 - **Scans**: (a) `applyOrderEdit()` is the only writer that sets `kaizen.order_edit` (`order-edit-writers.scan.test.ts`); (b) shipments are inserted only by `markSent()` and every insert
-  writes lines; (c) `document-readers.test.ts` lists every reader of `commerce.invoices` by order and that it handles `kind`; (d) `payment-readers.scan.test.ts` stays green (a new reader of
+  writes lines; (c) `document-readers.scan.test.ts` lists every reader of `commerce.invoices` by order and that it handles `kind`; (d) `payment-readers.scan.test.ts` stays green (a new reader of
   `payments.provider` has its reason); (e) `stock-writers.scan.test.ts` (the edit's stock changes run under `withStockContext()`); (f) `permissions.scan.test.ts` and its baseline;
-  (g) the audit actions are in `AUDIT_AREAS`; (h) `pay-routes.graph.test.ts`: the order page's parcel component imports no zod and no forbidden module, `/account/change/` is a no-extras path;
+  (g) the audit actions are in `AUDIT_AREAS`; (h) `pay-routes.graph.scan.test.ts`: the order page's parcel component imports no zod and no forbidden module, `/account/change/` is a no-extras path;
   (i) the existing numbering scan.
-- **Registers**: `privacy.test.ts`, `commerce.test.ts` (`COPY_RULES`), `admin-map.test.ts`, `owner-tool-permissions.test.ts`, the email-kinds test, `ui-catalog.test.ts`,
+- **Registers**: `privacy.test.ts`, `commerce.test.ts` (`COPY_RULES`), `admin-map.scan.test.ts`, `owner-tool-permissions.test.ts`, the email-kinds test, `ui-catalog.test.ts`,
   `fulfilment-plan-features.test.ts`, `KNOWN_COOKIES` unchanged.
 - **Regression**: every existing test of checkout, drafts, bulk, returns, invoices, tax reports, stock, standing orders, carriers and the order file stays green.
 

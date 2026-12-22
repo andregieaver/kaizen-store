@@ -587,7 +587,7 @@ the lookup of an address with no country), `not-found-record.ts` (a missing addr
 beside `private-secret.ts` and the cold-start note. The rule: a feature's cached reads and tag names live in a reader file that
 imports the database client, typed-rows, the log, the short memory (`src/server/short-memory.ts`, which shares a read in flight) and
 pure `src/lib` code; the feature file keeps the writes and imports the reader, never the other way; a reader never imports `auth.ts`;
-tag names live in `src/lib/cache-tags.ts`, which imports nothing. `route-load.graph.test.ts` holds the proxy to 120 files and forbids
+tag names live in `src/lib/cache-tags.ts`, which imports nothing. `route-load.graph.scan.test.ts` holds the proxy to 120 files and forbids
 it auth, pages, catalog, stores, seo, stripe, permissions, customers, the page model, the schema, the admin's words, sharp and Stripe.
 
 | The proxy | Before (18 November) | After (19 November, local build) |
@@ -605,7 +605,7 @@ All products and role pages), which imports the database client, the tag leaf, t
 re-exports every read for its tests; a file that only reads pages imports the reader, and one that only needs a tag imports
 `src/lib/cache-tags.ts`. The page renderer (`src/components/page-article.tsx`) may not reach `pages.ts`, `design-presets.ts`,
 `page-ai.ts` or `src/lib/signature/`: the one path it had went through the content types' reads, which now have their own file
-(`src/server/content-types-read.ts`, re-exported by the writer `content-types.ts`). `route-load.graph.test.ts` holds both entries:
+(`src/server/content-types-read.ts`, re-exported by the writer `content-types.ts`). `route-load.graph.scan.test.ts` holds both entries:
 `page-reads` at 130 files or fewer with `pages.ts`, `auth.ts`, `design-presets.ts`, `page-ai.ts` and `src/lib/signature/` forbidden,
 and `page-article` with the four forbidden.
 
@@ -629,7 +629,7 @@ Two rules hold what reading a store loads. A store is read without the Stripe SD
 colour, the per-size overrides and `themeElementSchema`) live in `src/lib/part-styles.ts`, a leaf that imports zod, the
 typography schemas and `src/lib/content-width.ts` and never `page-content.ts`; the role names come from `src/lib/page-role-copy.ts`,
 the reserved addresses from `src/lib/reserved-slugs.ts`, and `mapChildBlocks()` from `src/lib/block-walk.ts` (type-only imports of
-the page model). `page-content.ts` re-exports every moved name. `route-load.graph.test.ts` holds the entry `stores` and the beacons
+the page model). `page-content.ts` re-exports every moved name. `route-load.graph.scan.test.ts` holds the entry `stores` and the beacons
 to it; the speed beacon still reaches the page model through the heat tags' running tests (`signal-tags.ts` imports
 `runningExperiments` through `experiments.ts`), kept as its exception.
 
@@ -715,7 +715,7 @@ about 82 ms. There are 1,018 routing rules of the 1,600 held (Vercel's cap is 2,
 Those timings moved by up to 30% between runs on a shared machine, so they are printed beside the bars (100 ms for a beacon and
 the proxy, 300 for a store page, 450 for an admin page) and not held yet.
 
-- `src/server/route-load.graph.test.ts` with `node scripts/route-load.mjs`: files per entry, the cycle, the forbidden modules and the
+- `src/server/route-load.graph.scan.test.ts` with `node scripts/route-load.mjs`: files per entry, the cycle, the forbidden modules and the
   handlers over 1,500 files, against `src/server/route-load.baseline.json`.
 - `src/lib/dependencies.scan.test.ts`: every direct package has a line saying why it is here, and an importer.
 - `scripts/trace-sizes.mjs` in CI's e2e job, after the build: the traced megabytes and what carries them, against `scripts/trace-budgets.json`.

@@ -13,7 +13,7 @@ export const BUDGET_STEPS = [
   {
     label: "scans",
     needs: "none",
-    command: ["pnpm", "exec", "vitest", "run", "scan.test.ts", "graph.test.ts", "src/lib/store-nav.test.ts", "src/lib/bundle-budget.test.ts", "src/lib/trace-sizes.test.ts"],
+    command: ["pnpm", "exec", "vitest", "run", "scan.test.ts", "graph.test.ts", "src/lib/store-nav.scan.test.ts", "src/lib/bundle-budget.test.ts", "src/lib/trace-sizes.scan.test.ts"],
     what: "every scan test (ratchet, copies, unused, surface, strings, docs, routes' imports) and the menu's size",
   },
   { label: "docs", needs: "none", command: ["node", "scripts/docs-ratchet.mjs", "--check"], what: "the written rules against their baseline" },

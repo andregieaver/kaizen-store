@@ -438,7 +438,7 @@ snapshot only `buckets[*]` (`rate`, `basis`, `netMinor`, `vatMinor`, `grossMinor
 
 Documents hold personal data (a buyer's name, address, email, company and VAT number). They are private: no document, token page or PDF is indexed (`robots: noindex`, `Referrer-Policy: no-referrer`, absent from the
 sitemap, `llms.txt`, structured data, search, feeds, recommendations, the chat agent and every integration event); the AI manager's `list_invoices` shows numbers, dates and amounts, never a buyer's address; a source scan
-(`document-readers.test.ts`, like `vat-readers.test.ts`) lists the modules allowed to read `invoices`, `credit_notes` and their `snapshot` and fails if another does. The VIES answer and VIES's registered name and address
+(`document-readers.scan.test.ts`, like `vat-readers.scan.test.ts`) lists the modules allowed to read `invoices`, `credit_notes` and their `snapshot` and fails if another does. The VIES answer and VIES's registered name and address
 are never in a snapshot. The Stripe invoice option's data is unaffected.
 
 ### 3.6 Retention and the hook of unit 1g
@@ -709,7 +709,7 @@ The table is the plan; these lines are what exists, and they amend it.
 8. **Tests** of this area: `invoice-settings.int.test.ts`, `invoice-issue.int.test.ts`, `invoice-refunds.int.test.ts`,
    `invoice-returns.int.test.ts`, `invoice-documents.int.test.ts` (emails, PDF, CSV, retention), the invoice and credit-note
    scenarios added to `checkout-kinds.int.test.ts` (every kind, euro, campaigns, delivery) and `vat-engine.int.test.ts` (reverse
-   charge, IOSS), `document-readers.test.ts` (who reads and writes documents, where Chromium is loaded), `stripe-refunds.test.ts`;
+   charge, IOSS), `document-readers.scan.test.ts` (who reads and writes documents, where Chromium is loaded), `stripe-refunds.test.ts`;
    the rows are built by `src/server/invoice-test-fixture.ts`.
 
 ### 5.3 Shopper
@@ -717,7 +717,7 @@ The table is the plan; these lines are what exists, and they amend it.
 | File | What |
 |---|---|
 | `src/components/documents/order-document-view.tsx` | `OrderDocumentView({ snapshot })`: the invoice and the credit note drawn from the snapshot, server-rendered, no hooks, black on white, A4 (`DOCUMENT_CSS` is imported from `src/components/work/invoice-document.tsx`; the styles and the helpers `moneyText`, `dayText`, `percentText`, `addressLines` from `src/lib/work-invoice-print.ts` are reused by import, no edit of Work's files except exporting what is not yet exported). It draws text only (no HTML from any field), the VAT table per rate, the footnotes of 4.1, the treatment statements, `vatHome`, the footer note, "page x of y" by CSS |
-| `src/components/documents/order-documents.tsx` | `OrderDocuments({ documents, links })`: the small block of links on the order pages, **imports nothing the pay routes forbid** (`src/lib/pay-routes.ts`'s list; `pay-routes.graph.test.ts` holds it) |
+| `src/components/documents/order-documents.tsx` | `OrderDocuments({ documents, links })`: the small block of links on the order pages, **imports nothing the pay routes forbid** (`src/lib/pay-routes.ts`'s list; `pay-routes.graph.scan.test.ts` holds it) |
 | `src/app/s/[store]/[market]/account/documents/[token]/page.tsx` | the hosted page (`robots` noindex, `referrer: no-referrer`), reads `findDocumentByToken()` and checks the store; **Download PDF** and **Print** links |
 | `src/app/s/[store]/[market]/account/documents/[token]/pdf/route.ts` | the PDF; 404 for an unknown token, a token of another store or an anonymised document; `?` nothing else |
 | `src/app/s/[store]/[market]/order/[orderId]/order-section.tsx` | **edit**: renders `OrderDocuments` with `getOrderDocuments()` (read once per request through `perRequest()`) |
@@ -795,11 +795,11 @@ The table is the plan; these lines are what exists, and they amend it.
    `src/app/admin/(gated)/(print)/[store]/invoices/...` (two print pages), the *Documents* card on `orders/[orderId]/page.tsx`,
    and the Payments page, whose Stripe invoice option is shown disabled (and kept as it was, through a hidden field, because a
    disabled box is not submitted) while Kaizen invoicing is on. One read was added to the allowed module `src/server/invoices.ts`:
-   `failingPdfs(storeId)` (documents whose PDF failed five times), because `document-readers.test.ts` lets only the listed modules
+   `failingPdfs(storeId)` (documents whose PDF failed five times), because `document-readers.scan.test.ts` lets only the listed modules
    name `commerce.invoices`.
 6. **Not built here, by the spec's own split:** the store Home and control-center attention (`src/server/control-center.ts`, `src/lib/control-center.ts`, 5.5, the analytics-and-ai area) and the count in the Orders tab (the navigation has no badges). The invoices page itself shows the counts and the Waiting tab leads the person to what needs doing.
-7. **Existing test changed.** `admin-map.test.ts` asked for "invoice number prefix" to find Work's settings; the store's own invoicing settings now match those words too, so the question says "work invoice number prefix". The assertion (Work's page is found when Work is on) is unchanged.
-8. **Tests:** `src/lib/invoice-admin.test.ts`, `src/components/admin/invoices/*.test.ts` (renderToString), `src/server/invoice-admin.int.test.ts` (the actions, the CSV route, the PDF routes with an injected renderer outcome, the print pages and the settings, against the real guards and a stand-in for the sign-in: read-only member, Orders role, owner, another store's owner and nobody signed in), and the new cases in `admin-map.test.ts`.
+7. **Existing test changed.** `admin-map.scan.test.ts` asked for "invoice number prefix" to find Work's settings; the store's own invoicing settings now match those words too, so the question says "work invoice number prefix". The assertion (Work's page is found when Work is on) is unchanged.
+8. **Tests:** `src/lib/invoice-admin.test.ts`, `src/components/admin/invoices/*.test.ts` (renderToString), `src/server/invoice-admin.int.test.ts` (the actions, the CSV route, the PDF routes with an injected renderer outcome, the print pages and the settings, against the real guards and a stand-in for the sign-in: read-only member, Orders role, owner, another store's owner and nobody signed in), and the new cases in `admin-map.scan.test.ts`.
 
 ### 5.5 Analytics and AI
 
@@ -857,9 +857,9 @@ Test kinds: **unit** (`pnpm test`, pure), **PGlite** (`src/db/invoices.test.ts`,
 
 ### 6.4 Cross-cutting tests
 
-- **Permissions.** `permissions.scan.test.ts` (existing) fails if any new page, route or action lacks a literal guard of the right area; `permissions.matrix.test.ts` and `store-nav.test.ts`, `admin-map.test.ts` fail if a page is not registered; `owner-tool-permissions.test.ts` fails for a tool without a permission; `audit.test.ts` and `audit-coverage.int.test.ts` fail for an action without an area, and a test holds `audit_area_of()` equal to the TypeScript table.
-- **Privacy.** `document-readers.test.ts` (source scan: only listed modules read `invoices`/`credit_notes`/`snapshot`); a test that no integration event, `list_invoices`, chat tool, sitemap or `llms.txt` contains a buyer field; the hosted page's headers (`noindex`, `no-referrer`, `no-store`); no cookie or storage (source scan of the new components and routes).
-- **Pay routes.** `pay-routes.graph.test.ts` fails if the order page's new block imports a module outside the allowed graph; the documents routes are outside `/cart`, `/checkout`, `/order` and need no CSP change.
+- **Permissions.** `permissions.scan.test.ts` (existing) fails if any new page, route or action lacks a literal guard of the right area; `permissions.matrix.test.ts` and `store-nav.scan.test.ts`, `admin-map.scan.test.ts` fail if a page is not registered; `owner-tool-permissions.test.ts` fails for a tool without a permission; `audit.scan.test.ts` and `audit-coverage.int.test.ts` fail for an action without an area, and a test holds `audit_area_of()` equal to the TypeScript table.
+- **Privacy.** `document-readers.scan.test.ts` (source scan: only listed modules read `invoices`/`credit_notes`/`snapshot`); a test that no integration event, `list_invoices`, chat tool, sitemap or `llms.txt` contains a buyer field; the hosted page's headers (`noindex`, `no-referrer`, `no-store`); no cookie or storage (source scan of the new components and routes).
+- **Pay routes.** `pay-routes.graph.scan.test.ts` fails if the order page's new block imports a module outside the allowed graph; the documents routes are outside `/cart`, `/checkout`, `/order` and need no CSP change.
 - **Chromium.** a build-output check (`.nft.json`) that the three routes carry the Chromium files and that no other route imports `invoice-pdf.ts` (a source-scan test like the cookie scan's).
 - **Source scans.** nothing under `src/` inserts into `commerce.invoices` or `commerce.credit_notes`; `orderInvoices` is read only in `checkout.ts` and the payments settings, and `startCheckout()` does not create a Stripe invoice when Kaizen invoicing is on (int, fake Stripe records the session parameters).
 - **Texts.** `invoice-text.test.ts`: the four languages have the same keys, English is the fallback, no string interpolates a free-text field into a statutory sentence, the module is not imported by `i18n.ts` or the AI catalogue.

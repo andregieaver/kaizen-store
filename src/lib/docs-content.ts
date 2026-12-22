@@ -1,6 +1,6 @@
 /**
  * The docs as code (wave 14 unit E2, D442): articles are Markdown files in the repository, compiled here into a typed index when the docs are
- * built. Pure: `src/server/docs.ts` reads the files and hands them over; `docs-content.test.ts` compiles every file in CI and fails on any
+ * built. Pure: `src/server/docs.ts` reads the files and hands them over; `docs-content.scan.test.ts` compiles every file in CI and fails on any
  * problem this finds.
  *
  * The files, under `content/docs/`:

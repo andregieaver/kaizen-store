@@ -132,7 +132,7 @@ and *Shared*, *Dedicated*, *Private cloud*.
 
 Check each of these before you push. Most of them are held by a test that fails if you forget.
 
-- **Before pushing:** `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm test:int` when the step changes SQL or
+- **Before pushing:** `pnpm check` (lint, the type check and `pnpm test:changed`), and `pnpm test:int` when the step changes SQL or
   server code that reads the database (needs `DATABASE_URL` and `node scripts/db-setup.mjs --seed`). Commit and push
   as `CLAUDE.md`'s *Workflow* says.
 - **Schema:** change `src/db/schema.ts`, then `pnpm db:generate`. Functions, triggers, checks Drizzle cannot express
@@ -372,7 +372,7 @@ Status: built.
       migration, and leave out any bucket that does not.
   - `products`: products whose `status` is not `archived` (check the `product_status` enum for the exact values).
   - `staff_seats`: members not disabled, and collaborators whose `expires_at` has not passed.
-    `store-members-expiry.test.ts` holds the rule; read it and use the same condition.
+    `store-members-expiry.scan.test.ts` holds the rule; read it and use the same condition.
   - `custom_domains`: the store's rows in its domains table (find it from `src/server/domains.ts`).
   - `emails` and `marketing_emails`: `email_messages` rows of that UTC day per store, by `created_at`. Count every
     status except one that never reached a provider (check `emailStatus` for the values, and write the reason beside
@@ -846,7 +846,7 @@ Status: built, off until `READ_DATABASE_URL` is set. **Owner gate**: a Supabase 
   - checkout, payments, stock, tax reports (D161 needs its snapshot to tie to the books);
   - support and anything a person just changed.
 - A scan test (`replica-readers.scan.test.ts`) lists the modules allowed to import `replicaDb` and fails for any
-  other, as `field-values-readers.test.ts` does for its table.
+  other, as `field-values-readers.scan.test.ts` does for its table.
 
 ### Step 3.5: connections and compute
 

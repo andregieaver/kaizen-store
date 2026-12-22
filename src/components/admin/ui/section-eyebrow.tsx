@@ -11,7 +11,7 @@ import { currentIndex, type NavLink, type NavPlace } from "@/lib/nav-current";
  * in the browser's address, from the level's own menu: `AdminFrame` puts its tabs and sidebars' addresses around the page
  * (`NavHereProvider`), the same objects the rail draws, and the word is the label of the tab the rail marks (`currentIndex()`), in the
  * account's language. Its only imports are React, the router's address and the pure lookup, so the kit's index stays light: this module is
- * the one client part `page-header.tsx` names (`ui.test.ts` holds it so).
+ * the one client part `page-header.tsx` names (`ui.scan.test.ts` holds it so).
  */
 
 /** A level's tab as the eyebrow reads it: the menu's own link, its label in the account's language; `home` marks the level's Home. */

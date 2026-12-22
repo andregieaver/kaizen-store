@@ -375,7 +375,7 @@ Still open:
 * **The bridge** against `fakeInriver()` (`src/server/inriver-test-support.ts`), which answers as S1's fixtures do: the first copy,
   a sync with one changed Item, a removed link, a renamed Product keeping its handle, a picture not fetched twice, a `401`, a `429`.
   Nothing in CI calls inRiver.
-* **Writers**: a test that the bridge reaches products only through the import (as `product-import-writers.test.ts` does).
+* **Writers**: a test that the bridge reaches products only through the import (as `product-import-writers.scan.test.ts` does).
 * **The prompt**: `prompt-safety.scan.test.ts` holds `UNTRUSTED_TEXT`; the eval's hidden-instruction case.
 * **e2e** (`e2e/signed-in/`): Connect with the fake, the proposal, Bring my products, a locked field in the editor.
 

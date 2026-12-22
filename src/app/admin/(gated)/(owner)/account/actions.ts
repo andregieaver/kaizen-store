@@ -303,7 +303,7 @@ const EMAIL_PAGE = "/admin/account/email";
 
 /**
  * The name and email's server code, loaded when one of these actions runs: every store's admin imports this file for its Basic and
- * Advanced switch (`adminViewAction`), and would otherwise carry it on every route (`route-load.graph.test.ts`).
+ * Advanced switch (`adminViewAction`), and would otherwise carry it on every route (`route-load.graph.scan.test.ts`).
  */
 const emailChange = () => import("@/server/email-change");
 

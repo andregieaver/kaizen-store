@@ -780,7 +780,7 @@ async function overBudgetBetweenRounds(p: Principal, connection: AiConnection): 
  * (they are the ones to top it up).
  */
 async function outOfCreditsWords(adminLocale: string | null, whose: "own" | "kaizena" | "platform"): Promise<string> {
-  // Loaded only when it happens: both languages' words stay out of every route that reaches the AI manager (route-load.graph.test.ts).
+  // Loaded only when it happens: both languages' words stay out of every route that reaches the AI manager (route-load.graph.scan.test.ts).
   const { OUT_OF_CREDITS_WORDS } = await import("@/lib/out-of-credits-words");
   return OUT_OF_CREDITS_WORDS[adminLangOf(adminLocale)][whose];
 }

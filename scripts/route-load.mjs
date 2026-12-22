@@ -1,6 +1,6 @@
 // What each server entry loads (bloat review step 1.8): the files it reaches by static value imports, the largest import cycle in
 // src/server, and the forbidden modules each entry reaches today. The twin of scripts/ratchet.mjs for src/server/route-load.baseline.json,
-// held by src/server/route-load.graph.test.ts.
+// held by src/server/route-load.graph.scan.test.ts.
 //
 //   node scripts/route-load.mjs           print the counts
 //   node scripts/route-load.mjs --write   lower the baseline; it refuses to raise anything (prints the lines, exits 1, writes nothing)

@@ -214,8 +214,8 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   block itself. A custom item's price is plain text (`priceText`), never `<Price>` and never in structured data, sitemap,
   llms.txt, search, feeds, recommendations or the chat agent; words by AI pass `claimsInItem()`; a picture passes
   `custom-picture.ts` everywhere it is read or copied; a link is a menu link by slug. Every reader of `block.source.type` goes
-  through `sourceTraits()` (`grid-source.ts`, a table keyed by every source, so a new source is a compile error) and is listed in
-  `grid-source.test.ts`. A carousel's settings (`carousel?: CarouselSettings` on content grids and testimonials) keep autoplay
+  through `sourceTraits()` (`grid-source.ts`, a table keyed by every source: a new one is a compile error) and is listed in
+  `grid-source.scan.test.ts`. A carousel's settings (`carousel?: CarouselSettings` on content grids and testimonials) keep autoplay
   safe by construction (off by default, never under reduced motion, stops on any interaction, a Pause button always), rewind uses
   the real tiles only, and the track must stay a scrolling row without JavaScript. A grid that lies still on computers but scrolls
   on phones is a carousel at Small only (D179: `display` per screen size in `at.sm`, `carouselOnPhonesOnly()` in
@@ -1729,9 +1729,9 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   an article is a Markdown file `content/docs/{track}/{section}/{slug}.{lang}.md` (the owners' track in `en` and `nb`, the developers' in
   `en`) with the front matter `compileDocs()` reads, its section titled by `_section.{lang}.md` (which may also hold a short body, drawn above the section's pages and checked as an article's: the WordPress plugin's downloads), written from the rules and the code, never
   from memory, naming its decisions in `sources:` and shipped in the same commit as the change it describes. Its body is the docs' Markdown
-  (`docs-markdown.ts`): a subset read into a tree that React draws (`DocsMarkdown`), never HTML; a link goes only to `/docs/…` (written as on
+  (`docs-markdown.ts`): a subset React draws from a tree (`DocsMarkdown`), never HTML; a link goes only to `/docs/…` (written as on
   Kaizena Flow's site, whichever host serves the docs), `#a-heading`, the site's own routes, an admin page as the admin map has it
-  (`/admin/{store}/…`) or `https:`/`http:`/`mailto:`, and a picture only to `public/kaizen/docs/`. `src/lib/docs-content.test.ts` compiles
+  (`/admin/{store}/…`) or `https:`/`http:`/`mailto:`, and a picture only to `public/kaizen/docs/`. `src/lib/docs-content.scan.test.ts` compiles
   every file and fails on any problem: front matter, `DOC_AREAS`, links and anchors, admin addresses, decisions, pictures, features, an
   owners' page in English without its Norwegian page unless `content/docs/missing-nb.json` gives the reason, and operations and tools once
   unit A's registries exist. The files are read from disk by `docsIndex()` alone (traced into the docs' routes, `outputFileTracingIncludes`),
@@ -1916,7 +1916,7 @@ Code: `src/components/admin/settings-panel-parts.tsx`, `src/lib/settings-memory.
   (`StoryBlock`, `story.ts`) are drawn on the server and moved by CSS alone; each one's CSS (`TICKER_CSS`, `TURNS_CSS`, `STORY_CSS`) is a
   `<style href precedence="parts">` drawn with the part, never in the site's stylesheet or `motion.css`, which every page loads (both are
   full, `e2e/performance.spec.ts`). A new rule for them goes in their own sheet. Their views load through one stand-in (`MovingPart`,
-  `moving-parts.tsx`), so a page without them carries none of their files (`route-load.graph.test.ts`) and every store page names one more
+  `moving-parts.tsx`), so a page without them carries none of their files (`route-load.graph.scan.test.ts`) and every store page names one more
   stand-in, not three.
 - Every text is read once by a screen reader: a ticker's copies (`data-copy`) and the stacked words are hidden from it, with the whole
   words in a hidden line; a scroll story draws its stage or each step's own picture, never both. With less motion a ticker is a still,

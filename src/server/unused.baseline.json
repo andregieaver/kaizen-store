@@ -957,7 +957,7 @@
   "testOnlyFiles": {
     "src/db/schema.ts": "drizzle-kit reads it by path (drizzle.config.ts).",
     "src/lib/experiment-legacy.ts": "The old search and recommendations statistics, the reference experiment-parity.test.ts checks the engine against (D148).",
-    "src/lib/i18n-glossary.ts": "The Norwegian glossary (D312): i18n-glossary.test.ts holds every Norwegian catalogue to it and writes docs/i18n/glossary-nb.md.",
+    "src/lib/i18n-glossary.ts": "The Norwegian glossary (D312): i18n-glossary.scan.test.ts holds every Norwegian catalogue to it and writes docs/i18n/glossary-nb.md.",
     "src/lib/legal-wording-nb.ts": "The law's own words for Norwegian legal pages (D312), kept as the checked source of the legal starters.",
     "src/lib/nav-labels.ts": "No importer on 17 Nov 2026; for the reviewer to delete.",
     "src/lib/permission-guards.ts": "The guards permissions.scan.test.ts accepts (wave 1, 1f), pure data for it; src/server/permissions.ts no longer re-exports it, so no route carries the list (D881).",

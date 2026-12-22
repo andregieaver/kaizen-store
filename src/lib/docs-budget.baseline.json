@@ -1,10 +1,10 @@
 {
   "claudeOutsideIndex": 13164,
   "claude": {
-    "bytes": 10491,
-    "lines": 136
+    "bytes": 10495,
+    "lines": 135
   },
-  "loaded": 11170,
+  "loaded": 11174,
   "imports": [
     "AGENTS.md"
   ],
@@ -122,27 +122,27 @@
     "docs/rules/storefront.md#Support (D216, `docs/support.md`, built in steps; §11 says what each step found)": 11188,
     "docs/rules/admin/ai.md#The AI manager (D94, D103; `src/server/owner-assistant.ts`, `AiManagerChat`, `AiManagerLauncher`)": 8022,
     "docs/rules/admin/ai.md#The Dream Factory (D409, `docs/dream-factory.md`, `src/lib/dream-factory.ts`, `src/server/dream-factory.ts`)": 4613,
-    "docs/rules/admin/commerce.md#Inventory (wave 3, D172, `docs/wave-3-inventory.md`)": 4597,
+    "docs/rules/admin/commerce.md#Inventory (wave 3, D172, `docs/wave-3-inventory.md`)": 4596,
     "docs/rules/admin/commerce.md#Request a quote and price on request (D431, `src/lib/quotes.ts`, `src/server/quote-requests.ts`, `src/lib/product-question.ts`, `src/server/product-questions.ts`)": 6153,
     "docs/rules/admin/commerce.md#Fulfilment and order editing (wave 3, D174, `docs/wave-3-fulfilment.md`)": 4323,
     "docs/rules/admin/commerce.md#Custom fields (D118, `docs/custom-fields.md`, `src/lib/custom-fields.ts`, `src/server/custom-fields.ts`)": 6017,
     "docs/rules/admin/commerce.md#Work (D122, D123, `docs/work.md`, module `work` switched on per store in the owner's Work settings, at the store OWNER's level": 4419,
     "docs/rules/admin/commerce.md#Bookings (D65, `docs/bookings.md`)": 5680,
-    "docs/rules/admin/integrations.md#The Admin API (wave 9 unit B, D355, `src/lib/admin-api.ts`, `src/server/api-tokens.ts`, `src/server/admin-api.ts`)": 11490,
+    "docs/rules/admin/integrations.md#The Admin API (wave 9 unit B, D355, `src/lib/admin-api.ts`, `src/server/api-tokens.ts`, `src/server/admin-api.ts`)": 11487,
     "docs/rules/admin/integrations.md#Kaizena Flow's authorization server and the open owner MCP (wave 14 unit B, D439, `src/lib/oauth.ts`, `src/server/oauth.ts`, `src/server/oauth-clients.ts`)": 4595,
     "docs/rules/admin/integrations.md#Moving from Shopify (D445, `docs/moving-from-shopify.md`, `src/lib/old-shop.ts`, `src/lib/shopify.ts`, `src/server/shopify-connect.ts`)": 6678,
     "docs/rules/admin/integrations.md#Tripletex (D453, `docs/tripletex.md`, `src/lib/tripletex*.ts`, `src/server/tripletex.ts`, `src/server/tripletex-client.ts`, `src/server/tripletex-sync.ts`)": 5599,
     "docs/rules/admin/integrations.md#Kaizen Life (D95, `src/server/kaizen-life.ts`; the account link and Work summary D511, `docs/life-work-summary.md`; the assistants together D517, D519 and D521, `docs/assistants-together.md`)": 8553,
     "docs/rules/admin/integrations.md#Bank statements in the books (B4, D486, `src/lib/bank-statement.ts`, `src/lib/xml-read.ts`, `src/server/bank-statements.ts`)": 5317,
     "docs/rules/admin/marketing.md#A/B tests of pages (D148, `docs/ab-testing.md`, `src/lib/experiments.ts`, `src/server/experiments.ts`, `experiment-admin.ts`,…": 9057,
-    "docs/rules/admin/platform.md#The admin's look (D149, D217–D232, `src/app/admin/admin.css`, `docs/admin-style.md`)": 6174,
-    "docs/rules/admin/platform.md#Store features (D178, `docs/store-features.md`, `src/lib/store-features.ts`, `src/server/store-features.ts`, `/admin/{store}/settings/features`)": 7025,
+    "docs/rules/admin/platform.md#The admin's look (D149, D217–D232, `src/app/admin/admin.css`, `docs/admin-style.md`)": 6173,
+    "docs/rules/admin/platform.md#Store features (D178, `docs/store-features.md`, `src/lib/store-features.ts`, `src/server/store-features.ts`, `/admin/{store}/settings/features`)": 7024,
     "docs/rules/admin/website.md#Pages (`/admin/platform/pages` for Kaizen, `/admin/{store}/pages` for a store; decisions D42, D53)": 11314,
-    "docs/rules/admin/website.md#Custom grid items and the carousel (D155, `docs/content-grid-custom-items.md`, `src/lib/custom-grid.ts`, `src/lib/custom-picture.ts`,…": 4030,
+    "docs/rules/admin/website.md#Custom grid items and the carousel (D155, `docs/content-grid-custom-items.md`, `src/lib/custom-grid.ts`, `src/lib/custom-picture.ts`,…": 4029,
     "docs/rules/admin/website.md#Editing words where they are (D191, D192, D193)": 6896,
     "docs/rules/admin/website.md#The page builder's sandbox (D457, `docs/builder-sandbox.md`, `src/lib/sandbox.ts`, `src/server/sandbox.ts`, `/admin/try`)": 4554,
     "docs/rules/admin/website.md#Kaizena Flow's own site in more than one language (D312, `docs/platform-admin-i18n.md`, `src/lib/platform-lang.ts`)": 9967,
-    "docs/rules/admin/website.md#The docs portal (wave 14 unit E, D442, `src/lib/docs-content.ts`, `src/lib/docs-host.ts`, `src/server/docs.ts`, `content/docs/`)": 5075
+    "docs/rules/admin/website.md#The docs portal (wave 14 unit E, D442, `src/lib/docs-content.ts`, `src/lib/docs-host.ts`, `src/server/docs.ts`, `content/docs/`)": 5070
   },
   "bigDecisions": {
     "D108": 4483,

@@ -19,7 +19,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   key, label, icon, start, hub, intro, area, groups of items each naming its area); its tabs with their counts, sidebars, pages of cards
   and permission areas are derived from it (`platformNav()`, `platformNavAreas()`), so the layout lists none by hand. A new platform page
   goes in one section's items, under an item's or a section's address, or in Home's (`PLATFORM_HOME_PATHS`), and in `ADMIN_PAGES`;
-  `platform-nav.test.ts` fails on a page folder in none. The shell takes them as `areas` (`NavArea`) with `wide`. The store (D147) and the owner's level are built the same way: `src/lib/store-nav.ts` (a new store page goes in one
+  `platform-nav.scan.test.ts` fails on a page folder in none. The shell takes them as `areas` (`NavArea`) with `wide`. The store (D147) and the owner's level are built the same way: `src/lib/store-nav.ts` (a new store page goes in one
   section's items, or Home's, and in `ADMIN_PAGES` (D881); Marketing, Website and Settings open on a page of their own) and
   `src/lib/owner-nav.ts`; pages use the whole width, so no `max-w-*xl` on a page's root. The owner's overview is `controlCenter()`
   (`src/server/control-center.ts`, pure
@@ -67,7 +67,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   else redirects to itself.
 - The kit's index brings every piece into a client bundle that imports it: a client part, and any file one reaches by static import,
   takes the pieces from their files (`@/components/admin/ui/button`, `./ui/card`), the boundaries and the pages before sign-in too; only
-  server code imports the index, and no route outside the signed-in admin and the builder's sandbox reaches it (`ui.test.ts` holds both).
+  server code imports the index, and no route outside the signed-in admin and the builder's sandbox reaches it (`ui.scan.test.ts` holds both).
 
 ## The phone's menu: a section pressed shows its pages (D940, `AreaMenu` in `src/components/admin/store-admin-nav.tsx`)
 
@@ -113,9 +113,9 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   (`bg-canvas`, `bg-card`, `bg-sunken`, `text-ink`, `text-ink-2`, `border-edge`, `bg-brand text-brand-ink`,
   `bg-{signal}-soft text-{signal}-text`). A new role goes in `ADMIN_ROLES`, every scheme and the `@theme`. Step 2 (D218): the
   admin's components are `src/components/admin/ui/` (`Button`/`ButtonLink`, `Chip`, `TrendChip`, `CountBadge`, `Card`, `KpiTile`,
-  `ShareBar`, `ScoreBar`, `InsightPanel`, `List`/`ListRow`, `PageHeader`) with the type scale and shapes as Tailwind names
-  (`text-display`, `text-title`, `text-body-strong`, `text-caption`, `text-eyebrow`, `rounded-card`, `rounded-pill`, …); a new
-  admin page uses them, and they stay in the roles only (`ui.test.ts`). Step 3 (D219): layouts are `ADMIN_LAYOUTS`
+  `ShareBar`, `ScoreBar`, `InsightPanel`, `List`/`ListRow`, `PageHeader`) with type scale and shapes as Tailwind names
+  (`text-display`, `text-title`, `text-body-strong`, `text-caption`, `text-eyebrow`, `rounded-card`, `rounded-pill`, …); new
+  admin pages use them, and they stay in the roles only (`ui.scan.test.ts`). Step 3 (D219): layouts are `ADMIN_LAYOUTS`
   (`src/lib/admin-layouts.ts`, `classic` and `rail`) chosen per level by `LEVEL_LAYOUTS` and drawn by `AdminFrame`'s `layout`,
   which renders only a layout's regions; a store's admin, the platform (`platformTabs()`) and the owner's level (`ownerTabs()`)
   are `rail` (`AdminRail`: the sections as icon tiles, Settings or Account at the foot by `foot`; D220), hosting `classic`; a new
@@ -176,7 +176,7 @@ under *What the router fetches ahead*.
   asking, `cancel` where *Cancel* would read as the action's own. Never `window.confirm`.
 - All but `ConfirmButton` hold no state, so server pages and client parts draw them; its dialog loads on the first hover, focus or press.
   Their words are the server area `kit` handed as props, and `common.form.cancel`. Import `ConfirmButton` from `ui/confirm-button`: the
-  kit's index is reached by every route's server code, the storefront's included, so it names no client part but the link (`ui.test.ts`).
+  kit's index is reached by every route's server code, the storefront's included, so it names no client part but the link (`ui.scan.test.ts`).
 - The ratchet (`src/server/ratchet.scan.test.ts`) lists hand-written field boxes and pill links per file (`adminFiles`) and counts the
   files calling `confirm(` (`confirmFiles`) in `src/app/admin`, the platform's and the owner's pages included, and `src/components/admin`;
   none may rise. `docs/admin-style.md` 5.10 has the look.
@@ -193,8 +193,8 @@ under *What the router fetches ahead*.
   sidebar then shows it (`shownIn()`). While Basic is on, each sidebar's foot and each page of cards that follows the view say it once, in one line
   (D938): how many pages Advanced adds here, which is the press that shows them (`BasicViewHint`, a button, no paragraph); no Home says
   it and nothing else explains the view. A Settings page of cards lists every setting in either view (D597; the platform's too). A new page chooses:
-  `basic: true` only for what most people at that level use every week (`store-nav.test.ts`, `platform-nav.test.ts` and
-  `owner-nav.test.ts` keep Basic under half the pages, at most 12 a section, some in every sidebar, and list each section's by name). A
+  `basic: true` only for what most people at that level use every week (`store-nav.scan.test.ts`, `platform-nav.scan.test.ts` and
+  `owner-nav.scan.test.ts` keep Basic under half the pages, at most 12 a section, some in every sidebar, and list each section's by name). A
   sidebar of many pages is in groups under headings, as a store's: the platform's Settings in six (Site, Money and tax, AI, Apps and
   connections, Privacy and law, Running the platform) and the owner's Account in three (Personal, Billing and usage, Apps and themes); a
   new page goes in the group a person would look in, and a new heading needs its Norwegian (`admin-nav-words.test.ts`). Every page in a
@@ -547,7 +547,7 @@ needs no plan and no subscription, with nothing written: the rule follows the ro
   markers). A row is Full only with existing evidence files and a test (or `untested: true`, counted as debt), a rating change
   needs a `history` entry, a claim about Shopify is `fetched: true` only when the page was read (with its date), and a new Shopify
   feature is one row, never repeated in two domains. A finished feature updates its rows in the same change and runs
-  `pnpm parity:write`; `pnpm parity:check` and `src/lib/parity.test.ts` hold it. Waves start from
+  `pnpm parity:write`; `pnpm parity:check` and `src/lib/parity.scan.test.ts` hold it. Waves start from
   `.claude/workflows/parity-wave.js`.
 
 ## Accessibility (D158)
@@ -602,7 +602,7 @@ needs no plan and no subscription, with nothing written: the rule follows the ro
   `staff:write` and `billing:write` are owner-held. Roles are `store_roles` made by
   `ensureStoreRoles()`; a custom-role member has the enum `admin` and a `role_id`. A new page: one nav item with its `area`,
   `ADMIN_PAGES`, a guard with that area's key. A new owner tool: a row in `TOOL_PERMISSIONS`. Collaborators are members with `kind = 'collaborator'` and
-  `expires_at`: any reader of `commerce.store_members` ignores an expired one (`store-members-expiry.test.ts`), and Home and the
+  `expires_at`: any reader of `commerce.store_members` ignores an expired one (`store-members-expiry.scan.test.ts`), and Home and the
   control center show only the figures a member's role may read (`StoreFigures.hides`).
 
 ## The platform's team and its roles (C1, D471, D510, `src/lib/platform-access.ts`, `src/server/platform-team.ts`)
@@ -767,8 +767,8 @@ needs no plan and no subscription, with nothing written: the rule follows the ro
   removed in bloat review step 0.37), and `stores_features_sync()` only keeps the features list distinct and sorted. Only owners switch, through
   `setFeature()` (needs enforced, `featureBlockers()` refuse where customers would be hit, `featureWarnings()` need `confirmed`,
   audited `store.feature`); nothing is deleted, history and shoppers' after-sale links stay. Off means hidden in the admin (a
-  `feature` on its `STORE_SECTIONS` item and `ADMIN_PAGES` entry, held equal by `store-nav.test.ts`;
-  `requireFeature(member, feature)` from `components/admin/feature-off.tsx` after a gated page's permission check; `TOOL_FEATURES`
+  `feature` on its `STORE_SECTIONS` item and `ADMIN_PAGES` entry, held equal by `store-nav.scan.test.ts`;
+  `requireFeature(member, feature)` from `components/admin/feature-off.tsx` after a page's permission check; `TOOL_FEATURES`
   for AI manager tools, refused in `runOwnerTool()` and listed per store over MCP), and, from later steps, in the storefront and
   refused by the server. A new feature is an id in `FEATURE_IDS` and an entry in `STORE_FEATURES` (needs transitively complete),
   the `stores_features` check and `commerce.feature_needs()` in a migration, a backfill for stores that use it, its counts in

@@ -11,8 +11,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `src/server/data-job-store.ts`, deleted after 7 days by `pruneDataJobs()`, which lists the job's folder `{store}/{job}/` instead
   of trusting the row and sweeps folders no row names). Every CSV is written and read only by `src/lib/csv.ts` (`writeCsv()`,
   OWASP's formula characters escaped; amounts by `amountCell()` from integer minor units, never `decimalAmount()`, which is the
-  D161 files'; Excel (Nordic) is a dialect); never join cells by hand (`csv-writers.test.ts`). A product import goes only through
-  `getProductForEdit()` and `saveProduct()` (`product-import-writers.test.ts`), after the picture fetches and the term creation,
+  D161 files'; Excel (Nordic) is a dialect); never join cells by hand (`csv-writers.scan.test.ts`). A product import goes only through
+  `getProductForEdit()` and `saveProduct()` (`product-import-writers.scan.test.ts`), after the picture fetches and the term creation,
   reading the store again immediately before saving; it never deletes, never changes a handle, never imports a compare-at price,
   never turns `Vendor` into a manufacturer or `Charge tax` into the exempt VAT category, and fetches pictures only through
   `safeFetch()`. A product's `price_on_request` and its words around the price (`price_words`, `price_prefix[:locale]`,
@@ -27,7 +27,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   the end of a date range is the store's next local midnight (the date plus one, never an interval on a timestamptz); the customer
   file's `marketing_consent` is `not_recorded` until wave 5 records consent. Main-currency columns are indicative and blank
   without a rate; a new money read here needs a euro scenario in `checkout-kinds.int.test.ts`. Every analytics table is in
-  `ANALYTICS_TABLES` with a CSV button (`analytics-export-views.test.ts` fails for a table with none); its figures come from the
+  `ANALYTICS_TABLES` with a CSV button (`analytics-export-views.scan.test.ts` fails for a table with none); its figures come from the
   page's own loaders, and the VAT, OSS and IOSS tables keep D161's files. New tables are `never` in `COPY_RULES`.
 
 ## The WordPress plugin (D169, `docs/wordpress-plugin.md`, `wordpress-plugin/kaizen-store/`, `public/downloads/kaizen-store-wordpress.zip`)
@@ -42,7 +42,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   grid's own read) and its prices are written by `wordpressPrice()` from `<Price>`'s rules, so the plugin never works out a price,
   a VAT label, a reduction or a unit price. A view with nothing chosen shows nothing, never everything. Nothing private (orders,
   customers, settings) is ever served there, and a new route reads only what a shopper can see. The zip is built by
-  `node scripts/build-wordpress-plugin.mjs` to the same bytes every time, and `src/lib/wordpress-plugin.test.ts` fails when it is
+  `node scripts/build-wordpress-plugin.mjs` to the same bytes every time, and `src/lib/wordpress-plugin.scan.test.ts` fails when it is
   not the plugin as it is: change the plugin, rebuild, commit both. **Product page and cart (D170)**: a cart held on the site is
   priced by `quoteCart()` (`src/server/wordpress-shop.ts`, live price, stock and words, a subtotal and nothing else) and handed
   over by `createHandoffCart()` (`src/server/cart-handoff.ts`): the same checks as adding in the store (`sellableQuantity()`),
@@ -102,8 +102,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   `customers:manage`, `content:write`, or a power); a new read may sit under its area's read scope. What an owner tool asks the owner's
   yes for (`gate` `public`, `send` or `spend` in `OWNER_TOOLS`) is a power (`API_POWERS`: `products:publish`, `orders:send`,
   `orders:refund`, `customers:email`, `discounts:publish`, `gift_cards:write`, `content:publish`, `webhooks:write`), offered on the token
-  screen under *Customise*; `admin-api-routes.test.ts` holds the registry to both. Every scope of an area reads it (`grants()`). Each
-  scope's words say exactly what it allows: the token screen's (`scopeWords`, every language) and the contract's (`SCOPE_TEXT`). Powers
+  screen under *Customise*; `admin-api-routes.scan.test.ts` holds the registry to both. Every scope of an area reads it (`grants()`). Each
+  scope's words say what it allows: the token screen's (`scopeWords`, every language) and the contract's (`SCOPE_TEXT`). Powers
   are the Admin API's only: no OAuth level grants one, and before `kfa_` tokens reach this API (unit D) each power must be checked against
   the person's permission at every call.
   **Its breadth (wave 14 unit C, D440, `docs/wave-14-developer-platform.md` C1 to C4):** each slice's entries live in their own file

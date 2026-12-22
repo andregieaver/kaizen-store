@@ -208,7 +208,8 @@ This report is a working document: the plan below is the list of work, and this 
 **Step 0.2.** 9 Nov 2026, D526: the gate is built (lint, type check and `pnpm test:smoke` in the `pending` job before the deploy
 hook). Seen working on CI run 1160 (commit 15eb8ec): lint, type check and smoke tests took 5 min 11 s, then the deploy went out
 and `/api/health` reported the commit. Still open: going back by itself when a full check fails after a deploy. It needs a Vercel
-token as a repository secret and a check that production still runs the failing commit.
+token as a repository secret and a check that production still runs the failing commit. 22 Dec 2026, D1071: the gate also runs the
+unit tests the push can reach and every scan test (bloat review step 2.43).
 
 **Step 0.3.** 10 Nov 2026, D532: 774 snapshots deleted (1.1 GB to 2.7 MB in the working tree); `pnpm db:check` passes and a new
 migration generates from the one left. `pnpm db:generate` prunes; a scan test fails at more than five; `.vercelignore` added.

@@ -9,7 +9,7 @@ are true, and what is left for people.
 
 - **Card details go only to Stripe's own form.** The checkout draws Stripe's Payment Element (`CheckoutForm`,
   `@stripe/react-stripe-js`), served from `js.stripe.com`. No Kaizen route receives, logs or stores a card number, expiry
-  or code, and no Kaizen page has an input for one: `src/lib/no-card-fields.test.ts` scans `src/app` and `src/components`
+  or code, and no Kaizen page has an input for one: `src/lib/no-card-fields.scan.test.ts` scans `src/app` and `src/components`
   for card inputs (`cc-number`, `cc-csc`, `cc-exp`, `name="card…"`) and for routes that read such fields.
 - **Direct charges on the store's connected account** (D16, D17): every Stripe call carries `{ stripeAccount }`
   (`checkout-stripe.int.test.ts`).
@@ -103,7 +103,7 @@ a friend's referral capture and the business popup. Still drawn, because they ar
 the header and footer, the visit counter (its checkout-reached count feeds the analytics funnel), the A/B test machinery and
 marker (a test of the checkout page, D148), the link back to the admin, the cart drawer.
 
-`src/lib/pay-routes.graph.test.ts` fails if the market layout or a pay route imports a module in `FORBIDDEN_ON_PAY_ROUTES` or uses a name that draws one.
+`src/lib/pay-routes.graph.scan.test.ts` fails if the market layout or a pay route imports a module in `FORBIDDEN_ON_PAY_ROUTES` or uses a name that draws one.
 
 **Every entry into a pay route is a full page load**, because a script that the consent manager or the chat widget added to the
 document on an earlier page stays there after a client-side navigation. The cart's checkout button, the drawer's, and any

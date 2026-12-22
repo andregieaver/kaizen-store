@@ -161,7 +161,7 @@
         "e2e/signed-in/products-bulk.spec.ts",
         "src/lib/market-prices.test.ts",
         "src/server/market-prices.int.test.ts",
-        "src/server/price-audit-scan.test.ts",
+        "src/server/price-audit.scan.test.ts",
         "e2e/signed-in/markets-in-depth.spec.ts"
       ],
       "untested": false
@@ -523,7 +523,7 @@
         "src/lib/legal-passages.test.ts",
         "src/lib/legal-roles.test.ts",
         "src/lib/legal-sources.test.ts",
-        "src/lib/legal-starters.test.ts",
+        "src/lib/legal-starters.scan.test.ts",
         "src/lib/legal-writer.test.ts",
         "src/server/checkout-terms.int.test.ts",
         "src/server/legal-sources.int.test.ts",
@@ -544,7 +544,7 @@
         "on": "2026-10-03",
         "from": "missing",
         "to": "partial",
-        "why": "Read src/lib/legal-starters/{nb,sv,da,en}.ts, src/lib/checkout-terms.ts, src/server/checkout-terms.ts and the order page; ran legal-starters.test.ts, checkout-terms.test.ts, legal-roles.test.ts, src/db/trust.test.ts, legal-starters.int.test.ts, checkout-terms.int.test.ts (all pass). All four criteria are built and held by tests; kept Partial because every text is hand-written and unreviewed (docs/wave-1-trust.md section 8) and the checkout sentence was never run against a live Stripe checkout"
+        "why": "Read src/lib/legal-starters/{nb,sv,da,en}.ts, src/lib/checkout-terms.ts, src/server/checkout-terms.ts and the order page; ran legal-starters.scan.test.ts, checkout-terms.test.ts, legal-roles.test.ts, src/db/trust.test.ts, legal-starters.int.test.ts, checkout-terms.int.test.ts (all pass). All four criteria are built and held by tests; kept Partial because every text is hand-written and unreviewed (docs/wave-1-trust.md section 8) and the checkout sentence was never run against a live Stripe checkout"
       }
     ]
   },
@@ -598,7 +598,7 @@
       ],
       "tests": [
         "src/db/privacy.test.ts",
-        "src/lib/personal-data.test.ts",
+        "src/lib/personal-data.scan.test.ts",
         "src/lib/privacy-export.test.ts",
         "src/lib/privacy-request.test.ts",
         "src/lib/retention.test.ts",
@@ -693,7 +693,7 @@
         "src/server/returns-money-review.int.test.ts",
         "src/lib/withdrawal.test.ts",
         "src/lib/withdraw-form.test.ts",
-        "src/lib/withdraw-no-storage.test.ts",
+        "src/lib/withdraw-no-storage.scan.test.ts",
         "src/lib/return-refund.test.ts",
         "src/lib/return-status.test.ts",
         "src/app/s/[store]/[market]/(shop)/withdraw/actions.int.test.ts",
@@ -997,7 +997,7 @@
         "src/lib/product-input.test.ts",
         "src/lib/structured-data.test.ts",
         "src/lib/unit-price-editor.test.ts",
-        "src/lib/unit-price-readers.test.ts",
+        "src/lib/unit-price-readers.scan.test.ts",
         "src/lib/unit-price-rules.test.ts",
         "src/lib/unit-price-text.test.ts",
         "src/lib/unit-price-tools.test.ts",
@@ -1130,7 +1130,7 @@
       "was": "full"
     },
     "weight": 5,
-    "gap": "Criteria 1 to 4 are built and held by tests at the level of the header, the import graph and the components; Partial because the attestation is the company's (bucket D) and the policy was never run against a live payment. src/lib/csp.ts sends an enforced Content-Security-Policy on cart, checkout and order of every address shape (no unsafe-eval; Stripe's origins as its guide lists them), OffPayRoutes draws no consent manager, owner code, chat widget or affiliate capture there, the pages are entered by full page loads (PayRouteGuard), the checkout page may not hold an HTML or embedded-video block, and no-card-fields.test.ts scans for card inputs. The earlier zod violation on the pay routes is fixed: PayRouteGuard imports the import-free src/lib/affiliate-address.ts and pay-routes.test.ts and storefront-bundle.scan.test.ts keep zod out. Mollie (D292) adds no origin: its page is hosted and nothing of Mollie's is framed on a pay route (docs/pci.md). The migrations are applied in production. Missing: (1) the SAQ A attestation and whether Kaizena Flow as platform has PCI duties of its own (docs/pci.md; the company's); (2) the manual test-mode payment through to the order page with the console open and an axe run is not recorded (the table in docs/pci.md is empty), so Stripe's form, redirect methods and address autocomplete are not seen working under the enforced policy (CSP_ENFORCE = false is the fallback); (3) script-src keeps 'unsafe-inline' because the prerendered shell cannot carry a nonce.",
+    "gap": "Criteria 1 to 4 are built and held by tests at the level of the header, the import graph and the components; Partial because the attestation is the company's (bucket D) and the policy was never run against a live payment. src/lib/csp.ts sends an enforced Content-Security-Policy on cart, checkout and order of every address shape (no unsafe-eval; Stripe's origins as its guide lists them), OffPayRoutes draws no consent manager, owner code, chat widget or affiliate capture there, the pages are entered by full page loads (PayRouteGuard), the checkout page may not hold an HTML or embedded-video block, and no-card-fields.scan.test.ts scans for card inputs. The earlier zod violation on the pay routes is fixed: PayRouteGuard imports the import-free src/lib/affiliate-address.ts and pay-routes.test.ts and storefront-bundle.scan.test.ts keep zod out. Mollie (D292) adds no origin: its page is hosted and nothing of Mollie's is framed on a pay route (docs/pci.md). The migrations are applied in production. Missing: (1) the SAQ A attestation and whether Kaizena Flow as platform has PCI duties of its own (docs/pci.md; the company's); (2) the manual test-mode payment through to the order page with the console open and an axe run is not recorded (the table in docs/pci.md is empty), so Stripe's form, redirect methods and address autocomplete are not seen working under the enforced policy (CSP_ENFORCE = false is the fallback); (3) script-src keeps 'unsafe-inline' because the prerendered shell cannot carry a nonce.",
     "bucket": "D",
     "wave": null,
     "criteria": [
@@ -1159,8 +1159,8 @@
         "src/lib/csp.test.ts",
         "src/lib/next-config-headers.test.ts",
         "src/lib/pay-routes.test.ts",
-        "src/lib/pay-routes.graph.test.ts",
-        "src/lib/no-card-fields.test.ts",
+        "src/lib/pay-routes.graph.scan.test.ts",
+        "src/lib/no-card-fields.scan.test.ts",
         "src/components/off-pay-routes.test.ts",
         "src/components/pay-route-guard.test.ts",
         "src/server/page-checks.int.test.ts",
@@ -1302,10 +1302,10 @@
         "src/server/audit-coverage.int.test.ts",
         "src/server/activity-export.int.test.ts",
         "src/server/security-jobs.int.test.ts",
-        "src/lib/audit.test.ts",
+        "src/lib/audit.scan.test.ts",
         "src/lib/activity-text.test.ts",
         "src/server/product-audit.test.ts",
-        "src/server/price-audit-scan.test.ts",
+        "src/server/price-audit.scan.test.ts",
         "src/components/admin/activity-and-legal.test.ts",
         "src/db/trust.test.ts"
       ],
@@ -1319,7 +1319,7 @@
         "on": "2026-10-03",
         "from": "partial",
         "to": "full",
-        "why": "Read src/server/audit.ts, src/server/activity.ts, the activity page and export route; ran activity.int.test.ts, audit-coverage.int.test.ts, activity-export.int.test.ts, security-jobs.int.test.ts, audit.test.ts, activity-text.test.ts, src/db/trust.test.ts (all pass): each filter, paging, visibility by permission and store isolation, an entry with allowlisted fields for product, price, page, discount, shipping, staff and payment changes, owner-only formula-safe CSV, edits refused and deletion only after 24 months"
+        "why": "Read src/server/audit.ts, src/server/activity.ts, the activity page and export route; ran activity.int.test.ts, audit-coverage.int.test.ts, activity-export.int.test.ts, security-jobs.int.test.ts, audit.scan.test.ts, activity-text.test.ts, src/db/trust.test.ts (all pass): each filter, paging, visibility by permission and store isolation, an entry with allowlisted fields for product, price, page, discount, shipping, staff and payment changes, owner-only formula-safe CSV, edits refused and deletion only after 24 months"
       },
       {
         "on": "2026-10-03",
@@ -1413,7 +1413,7 @@
         "src/lib/invoice-text.test.ts",
         "src/server/checkout-kinds.int.test.ts",
         "src/server/checkout-stripe.int.test.ts",
-        "src/server/document-readers.test.ts",
+        "src/server/document-readers.scan.test.ts",
         "src/server/einvoices.int.test.ts",
         "src/server/invoice-documents.int.test.ts",
         "src/server/invoice-issue.int.test.ts",
