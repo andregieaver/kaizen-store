@@ -37,6 +37,13 @@ export const HANGING = {
   top: 0.3, // and its upper edge the ceiling by this
 };
 
+/**
+ * What changes for works hung by hand when every plaque hangs under its work and none beside it (D1077): two works that belong
+ * together may hang 2 cm apart, a work may hang as near the corner at its right as the one at its left, and its lower edge stays
+ * high enough for the plaque, and a sold work's sticker under that, to clear the floor.
+ */
+export const HUNG_CLOSE = { end: 0.15, between: 0.02, low: 0.4 } satisfies Partial<typeof HANGING>;
+
 // What a frame adds around a work. `mat` is the width of the card border inside the frame.
 export const FRAMES = {
   black: { label: "Black", bar: 0.02, depth: 0.034, mat: 0 },
@@ -49,6 +56,8 @@ export const FRAMES = {
 export const BARE: Frame = { label: "", bar: 0, depth: 0.02, mat: 0 };
 
 export type HangingSettings = typeof HANGING;
+/** What a work hung by hand is kept within on its wall, as one plan was made: by whoever moves a work on that plan's walls. */
+export type HandLimits = Pick<HangingSettings, "edge" | "end" | "between" | "low" | "top">;
 /** `atLeast`: the rooms are never narrower than this, so walls hung by hand stay as long as they were (D1068). */
 /**
  * Which of a room's two outer corners are glass, each by itself: the first room's at the entrance end (the south-west and the
@@ -91,7 +100,7 @@ export interface PlanWindow { room: number; x: number; z0: number; z1: number; h
  */
 export interface PlanCorner { room: number; side: "west" | "east"; x: number; z: number; sign: number; end: 1 | -1; wide: number; h: number; flank: boolean }
 /** `windows`: the glass walls, the first room's first. `corners`: the corner windows. */
-export interface HangingPlan { rooms: PlanRoom[]; passage: Passage | null; runs: HangingRun[]; placements: HungWork[]; focal: number | null; windows: PlanWindow[]; corners: PlanCorner[] }
+export interface HangingPlan { rooms: PlanRoom[]; passage: Passage | null; runs: HangingRun[]; placements: HungWork[]; focal: number | null; windows: PlanWindow[]; corners: PlanCorner[]; hand: HandLimits }
 export type FloorPlan = Pick<HangingPlan, "rooms" | "passage"> & { corners?: readonly PlanCorner[] };
 export interface Pose { x: number; y: number; z: number; tx: number; ty: number; tz: number }
 export interface Standpoint extends Pose { distance: number }
@@ -343,8 +352,10 @@ export function planHanging(items: readonly Work[], options: HangingOptions = {}
       placements[i] = hungAt(i, item, run, s, Math.max(o.eyeHeight, item.h / 2 + o.minBottom));
     });
   });
-  return { rooms, passage, runs, placements, focal, ...glassOf(rooms, o, h) };
+  return { rooms, passage, runs, placements, focal, ...glassOf(rooms, o, h), hand: handOf(o) };
 }
+
+const handOf = (o: HangingSettings): HandLimits => ({ edge: o.edge, end: o.end, between: o.between, low: o.low, top: o.top });
 
 // The glass a plan has: the window walls, and the corner windows. A room's corner windows are at its end away
 // from the passage: the first room's south end, the second room's north end.
@@ -480,7 +491,7 @@ function planByHand(items: readonly Work[], o: Laid, two: boolean, atLeast: numb
     });
     // The work on the line of sight through the passage, where one hangs in the middle of that wall.
     const seen = axis < 0 ? undefined : placements.find((p) => p.room === runs[axis].room && p.run === runs[axis].name && Math.abs(p.s - (runs[axis].axis ?? runs[axis].length / 2)) < 0.05);
-    return { rooms, passage, runs, placements, focal: seen ? seen.index : null, ...glassOf(rooms, o, h) };
+    return { rooms, passage, runs, placements, focal: seen ? seen.index : null, ...glassOf(rooms, o, h), hand: handOf(o) };
   }
   return null;
 }

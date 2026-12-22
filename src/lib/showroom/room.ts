@@ -4,11 +4,11 @@
 
 
 import * as THREE from "three";
-import { arrival, BARE, FRAMES, HANGING, inRoom, lookingOut, onFloor, outerSize, planHanging, regionOf, roundedPath, route, standpoint } from "./hanging";
+import { arrival, BARE, FRAMES, HANGING, HUNG_CLOSE, inRoom, lookingOut, onFloor, outerSize, planHanging, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { pictureLoader } from "./pictures";
 import { cloudPass } from "./sky";
@@ -456,7 +456,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
-  let plaqueTop = 0; // how high a plaque's upper edge hangs
+  let plaqueHigh = 0; // a plaque's own height
   const sold = new Set<string>(); // the works that are sold, by key (`setSold()`)
   let floorMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null; // the floor, which is not in the picture a mirror floor shows
   let overCeiling: THREE.Object3D[] = []; // the ceilings, the glass over them and its bars, which are not in a mirror ceiling's
@@ -479,7 +479,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   const tools = shapeTools(keep);
   const { placed, at } = tools;
 
-  // A sold work's sticker hangs on the wall over its plaque, from the plaque's left edge.
+  // A sold work's sticker hangs on the wall over its plaque, from the plaque's left edge; under it where the plaque hangs under its work.
   function hangStickers() {
     const mesh = stickers;
     if (!mesh || !stickerPicture || !plan) return;
@@ -489,8 +489,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     plan.placements.forEach((p, i) => {
       if (!sold.has(shown[i].key)) return;
       placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      const left = outer[i].w / 2 + PLAQUE.off - PLAQUE.wide / 2;
-      mesh.setMatrixAt(hung, at(left + wide / 2, plaqueTop + STICKER.gap + high / 2 - p.y, 0.006, wide, high, 1));
+      const plaque = plaquePlace(options.plaques, outer[i].w, outer[i].h, p.y, plaqueHigh);
+      const off = (plaqueHigh / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
+      mesh.setMatrixAt(hung, at(plaque.x - PLAQUE.wide / 2 + wide / 2, plaque.y + off, 0.006, wide, high, 1));
       hung += 1;
     });
     mesh.count = hung;
@@ -507,7 +508,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     });
     const frame = FRAMES[options.frames];
     const items = shown.map((work, i): Work => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin }));
-    plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glazing() });
+    // With every plaque under its work, works hung by hand may hang close (D1077).
+    plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glazing(), ...(options.plaques === "below" ? HUNG_CLOSE : {}) });
     clearBuild();
     // The walls and what hangs on them are built in `room-build.ts`, of what this room is made of.
     const kit: Building = {
@@ -525,7 +527,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     };
     ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
     outStale = true;
-    ({ glareMesh, stickers, outer, plaqueTop } = buildHanging(kit, plan, shown, benches, items, frame));
+    ({ glareMesh, stickers, outer, plaqueHigh } = buildHanging(kit, plan, shown, benches, items, frame));
     hangStickers();
     placeGarden();
     applyBlinds();
@@ -1587,6 +1589,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     for (const key of FINISH_KEYS) delete patch[key];
     delete patch.hang;
     delete patch.atLeast;
+    delete patch.plaques;
     for (const key of [...BLIND_KEYS, ...GARDEN_KEYS]) delete patch[key];
     Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices(asked), blindChoices(asked), gardenChoices(asked));
     const changed = (key: keyof RoomOptions) => patch[key] !== undefined && patch[key] !== options[key];
@@ -1596,7 +1599,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
     const rebuild = changed("count") || changed("frames") || changed("passage") || (regarden && garden !== null);
     // The works hung another way (D1068): the room is built again round a visitor who stays where they stand.
-    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast"));
+    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("plaques"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");

@@ -934,8 +934,9 @@ export const ON_UNLESS_OFF: ReadonlySet<string> = new Set([
   "hint",
   // A locked page's email box offering the newsletter beside it (D974).
   "news",
-  // A showroom's sticker on a work that is sold (D1052).
+  // A showroom's sticker on a work that is sold (D1052), and the list of its works under the door (D1077).
   "sticker",
+  "list",
 ]);
 
 /** Merges settings in; one set to undefined or false is taken out, so the page stays as small as it can (`false` stays for the settings that are on unless off). */

@@ -10,6 +10,7 @@ export const daShowroom: ShowroomMessages = {
   workMany: "{n} værker på væggene",
   twoRooms: "{n} værker i to rum",
   list: "Alle værkerne",
+  listOpen: "Se værkerne som liste",
   room: "Showroomet i 3D",
   canvas: "Rummet i 3D. Træk for at se dig omkring; piletasterne går fra værk til værk.",
   loading: "Hænger værkerne op …",

@@ -10,6 +10,7 @@ export const nbShowroom: ShowroomMessages = {
   workMany: "{n} verk på veggene",
   twoRooms: "{n} verk i to rom",
   list: "Alle verkene",
+  listOpen: "Se verkene som liste",
   room: "Visningsrommet i 3D",
   canvas: "Rommet i 3D. Dra for å se deg rundt; piltastene går fra verk til verk.",
   loading: "Henger opp verkene …",

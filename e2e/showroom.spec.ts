@@ -393,3 +393,42 @@ test("in a browser without 3D the door says so and the works stay in the list un
   await expect(page.getByRole("heading", { level: 3, name: "Alle verkene" })).toBeVisible();
   await expect(page.locator(".kfs-list ~ * a[href*='/p/']").first()).toBeVisible();
 });
+
+test("a showroom whose list is switched off shows the door alone: a link opens the list, and a browser without 3D gets it unasked (D1077)", async ({ page }) => {
+  const url = await storePageWith("visningsrom-uten-liste", [{ ...showroom("visning"), list: false }]);
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return /webgl/i.test(kind) ? null : (real as (...given: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof real;
+  });
+
+  await page.goto(url);
+  const { door, enter } = parts(page);
+  await expect(page.locator("[data-showroom][data-ready]")).toBeAttached({ timeout: STEP_MS });
+  // The works are in the page, for a reader without scripts and for search, and not shown.
+  const heading = page.getByRole("heading", { level: 3, name: "Alle verkene" });
+  const tile = page.locator("[data-showroom-list] a[href*='/p/']").first();
+  await expect(tile).toBeAttached();
+  await expect(heading).toBeHidden();
+  await expect(tile).toBeHidden();
+
+  // Whoever would rather read a list asks for it, and puts it away again.
+  const asList = door.getByRole("button", { name: "Se verkene som liste" });
+  await asList.scrollIntoViewIfNeeded();
+  await shot(page, "list-off-1-door");
+  await expect(asList).toHaveAttribute("aria-expanded", "false");
+  await asList.click();
+  await expect(asList).toHaveAttribute("aria-expanded", "true");
+  await expect(heading).toBeVisible();
+  await expect(tile).toBeVisible();
+  await shot(page, "list-off-2-asked");
+  await asList.click();
+  await expect(heading).toBeHidden();
+
+  // The room cannot be shown here: the door's line points to the list, so the list is shown.
+  await enter.click();
+  await expect(door.locator(".kfs-note")).toHaveText("Denne nettleseren kan ikke vise rommet i 3D. Alle verkene står i listen under.", { timeout: ROOM_MS });
+  await expect(heading).toBeVisible();
+  await expect(tile).toBeVisible();
+});

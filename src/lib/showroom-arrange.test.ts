@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { roomHanging } from "./showroom";
 import { cornersOf, hangingOf, hangKey, onPlane, onWall, quadMatrix, runOf, scaleLimits, scalesOf, wallAt } from "./showroom-arrange";
 import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE } from "./showroom-choices";
-import { FRAMES, HANGING, outerSize, planHanging } from "./showroom/hanging";
+import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging } from "./showroom/hanging";
 
 /**
  * Hanging by hand (D1068), between the screen, a wall and the page: what the room hangs is what the page keeps and what the room
@@ -97,6 +97,13 @@ describe("a pointer on a wall", () => {
     expect(onWall(north, high, 0.6, 0.8, far)).toEqual({ s: north.length - 0.3 - HANGING.end, y: 1.5 });
     expect(onWall(north, high, 0.6, 0.8, { s: 1, y: 0 }).y).toBeCloseTo(0.4 + HANGING.low, 9);
     expect(onWall(north, high, 0.6, 0.8, { s: 1, y: 99 }).y).toBeCloseTo(high - 0.4 - HANGING.top, 9);
+    // Where the plaques hang under the works (D1077) the plan's own limits hold: nearer the right corner, and higher over the floor.
+    const close = planHanging(Array.from({ length: 6 }, () => outerSize(0.6, 0.8, FRAMES.black)), HUNG_CLOSE).hand;
+    expect(onWall(north, high, 0.6, 0.8, far, close)).toEqual({ s: north.length - 0.3 - HUNG_CLOSE.end, y: 1.5 });
+    expect(onWall(north, high, 0.6, 0.8, { s: 1, y: 0 }, close).y).toBeCloseTo(0.4 + HUNG_CLOSE.low, 9);
+    // A tall work has less wall to grow on, since its plaque needs the wall under it.
+    expect(scaleLimits(0.5, 2, north, high, close).max).toBeCloseTo(Math.min(SHOWROOM_SCALE.max, 1.5, (high - HUNG_CLOSE.low - HANGING.top - 0.1) / 2), 9);
+    expect(scaleLimits(0.5, 2, north, high, close).max).toBeLessThanOrEqual(scaleLimits(0.5, 2, north, high).max);
     expect(onPlane(north, eye, { x: 0, y: 0, z: 1 })).toBeNull();
   });
 

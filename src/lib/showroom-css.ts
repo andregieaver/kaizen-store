@@ -46,6 +46,9 @@ border:max(3px,.5cqi) solid var(--kfs-frame);background:var(--kfs-frame);box-sha
 .kfs-note{margin:.2rem 0 0;max-width:40rem;font-size:.92em}
 .kfs-note:empty{display:none}
 .kfs-list{margin:2.5rem 0 1rem;font-size:1.3em;line-height:1.2}
+.kfs-aslist{min-height:2.75rem;padding:.4rem .6rem;border:0;background:none;color:inherit;font:inherit;font-size:.92em;text-decoration:underline;text-underline-offset:.2em;cursor:pointer}
+.kfs-under{display:none}
+.kfs[data-list=shown]~.kfs-under{display:block}
 
 html:has(dialog.kfs-room[open]){overflow:hidden}
 dialog.kfs-room{--kfs-ink:#efe8dd;--kfs-soft:#b9afa1;--kfs-line:rgba(239,232,221,.18);

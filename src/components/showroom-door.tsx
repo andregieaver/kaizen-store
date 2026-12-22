@@ -47,6 +47,8 @@ export type ShowroomDoorProps = {
   edit?: ShowroomEditAt | null;
   /** It may be on the first screen: the still picture's works load at once. */
   eager?: boolean;
+  /** The list of the same works shows under the door; false (D1077): it is there but not shown until asked for, or the room cannot be shown. */
+  listed?: boolean;
 };
 
 /**
@@ -54,13 +56,14 @@ export type ShowroomDoorProps = {
  * all in the server's HTML. The 3D room is fetched only on a press (`ShowroomRoom`, then Three.js as it opens), so a page with a showroom
  * loads no 3D until a visitor asks for it. A link to one work (`#showroom=moon-jar`, copied from its label) opens the room in front of it.
  * Where the room cannot be shown (no 3D in the browser, a fetch that failed, graphics memory taken back) a line says so and points to the
- * list of the same works under the door, which is always there.
+ * list of the same works under the door, which is always there: where the owner switched the list off (D1077) the door has a link that
+ * shows it, and shows it itself when the room cannot be shown.
  *
  * The works' stock is asked here and never kept (`/api/shop/tiles`): once as the still picture is first seen, where a sold work gets a
  * sticker (D1052), and each time the room opens, for its labels. A showroom with dates its works can be bought between (D1053) says them
  * under its words, by the visitor's own clock; whether a work can be bought is the answer's, never the door's.
  */
-export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, edit = null, eager = false }: ShowroomDoorProps) {
+export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, edit = null, eager = false, listed = true }: ShowroomDoorProps) {
   const root = useRef<HTMLDivElement>(null);
   // What the door says of its dates now: when buying opens, the last moment to buy, or that the works are no longer for sale.
   const state = useBuyingState(dates);
@@ -70,6 +73,8 @@ export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, ti
   const [at, setAt] = useState<{ start: string | null; customise: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  // The list under the door, where it is not shown as the page comes: asked for, or the room could not be shown.
+  const [listShown, setListShown] = useState(false);
   const [facts, setFacts] = useState<TileFactsAnswer | null>(null);
   const asked = useRef(0);
 
@@ -123,6 +128,7 @@ export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, ti
     } catch {
       setBusy(false);
       setNote(words.failed);
+      setListShown(true);
     }
   };
 
@@ -157,11 +163,13 @@ export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, ti
     setAt(null);
     setBusy(false);
     setNote(why === "no3d" ? words.no3d : why === "lost" ? words.lost : why === "failed" ? words.failed : "");
+    // The note points to the list: it is shown.
+    if (why === "no3d" || why === "lost" || why === "failed") setListShown(true);
   };
   const warm = () => void loadRoom().catch(() => {});
 
   return (
-    <div ref={root} className="kfs" data-showroom="">
+    <div ref={root} className="kfs" data-showroom="" data-list={!listed && listShown ? "shown" : undefined}>
       <ShowroomStill
         look={look}
         works={works.map((work) => ({ key: work.key, url: work.pictures[0].url, aspect: work.aspect, only: work.only, bare: work.bare, sold: isSold(facts?.facts[work.id]) }))}
@@ -184,6 +192,11 @@ export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, ti
         <p className="kfs-note" role="status">
           {note}
         </p>
+        {!listed && (
+          <button type="button" className="kfs-aslist" aria-expanded={listShown} onClick={() => setListShown((shown) => !shown)}>
+            {words.listOpen}
+          </button>
+        )}
       </div>
       {Room && (
         <Room

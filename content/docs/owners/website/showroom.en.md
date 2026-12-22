@@ -39,8 +39,16 @@ product, under its details, and shown on the label.
 
 **Customise** holds the rest: the light, the walls, the ceiling and the floor with their own colour, shine and grain, the frames (or
 none: every work as a stretched canvas, for paintings), what a canvas's sides show (the picture carried round them, white or
-black), whether a work is behind glass or on canvas, the three lamps with their
+black), whether a work is behind glass or on canvas, where the labels hang, the three lamps with their
 brightness and colour, and a second room joined by a passage when there are more works than one room holds.
+
+**Works that belong together.** A label hangs beside its work, which keeps two works a label apart. Under **Customise**,
+**Frames**, set **Labels hang** to **Below the work**: each label moves under its work, and works you place yourself (**Arrange on
+the walls**, or **The works** inside the room) can hang 2 cm apart, as a pair or a series does.
+
+**The list under the door.** The same products are listed under the room. Untick **List the works under the door** to show the
+door alone: a small link, *See the works as a list*, opens the list for whoever prefers it, and a browser that cannot show the room
+gets the list by itself.
 
 ## Windows and a garden
 

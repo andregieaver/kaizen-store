@@ -1038,7 +1038,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   `SHOWROOM_HUNG_MAX` works, each id a uuid. Without `hang` the room hangs them (`planHanging()`).
 - The plan decides what fits, never the page or the tool: `roomHanging()` hands the room pins and scales in metres, and
   `planByHand()` settles them. On one wall the work to the left keeps its place and the others move along; nothing crosses a
-  corner (`HANGING.edge` at the left, `HANGING.end` at the right, where the plaque hangs), the floor or the ceiling; the rooms
+  corner (`HANGING.edge` at the left, `HANGING.end` at the right, where the plaque hangs; `HUNG_CLOSE` with the plaques under the works), the floor or the ceiling; the rooms
   grow until every wall holds its works and are never narrower than when first hung (`atLeast`); a work without a pin, or with one
   on a wall the rooms no longer have, goes on wall left free. A new part of the room that takes wall (a window, a door) is taken
   out of the plan's runs there, so every door to the tool obeys it.
@@ -1064,6 +1064,25 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   door's words.
 - Neither a visitor's room nor the builder's first scripts carry the tool or its styles (`kfsa-`, `SHOWROOM_PANEL_CSS`):
   `e2e/signed-in/showroom-customise.spec.ts` reads every script a visitor fetched for them.
+
+## Showroom: plaques under the works, and the list under the door (D1077, `PLAQUES`, `HUNG_CLOSE`, `plaquePlace()`, `HangingPlan.hand`, `docs/showroom.md` S15)
+
+- A look's `plaques` (`SHOWROOM_PLAQUES`, the engine's `PLAQUES`) says where every work's plaque hangs: `beside` (left out of a
+  look) or `below`. It is one choice for the room. `plaquePlace()` is the one place that says where a plaque is; the plaque
+  (`room-build.ts`) and a sold work's sticker (`hangStickers()`: over a plaque beside its work, under one under it) both ask it.
+  Anything else hung by a plaque asks it too.
+- With the plaques under the works the plan is made with `HUNG_CLOSE`: works hung by hand may hang 2 cm apart, as near the right
+  corner as the left, and no lower than a plaque and a sticker need over the floor. It is the room's one call of `planHanging()`
+  that passes it, and the choice is checked with the hanging (`hangChoices()`), so a change builds the room again round the
+  visitor (`set()`'s `rehang`) and the lacquer's picture is taken again.
+- A plan says what it kept works hung by hand within (`HangingPlan.hand`), and `onWall()` and `scaleLimits()` take it: whoever
+  moves or resizes a work asks the plan it is on, never `HANGING` itself, so the tool and the room agree.
+- A page keeps each work's place as it was put (`ShowroomBlock.hang`); changing where the plaques hang rewrites none of them.
+- `ShowroomBlock.list` is only ever kept as `false`: the list of the same works is then in the page but not shown
+  (`.kfs-under`, `data-showroom-list`). `ShowroomDoor` (`listed`) has a button that shows and hides it (`.kfs-aslist`,
+  `listOpen` in the showroom's words, by `data-list` on the door, which the stylesheet reads), and shows it itself whenever it says
+  the room could not be shown; a `noscript` style shows it without scripts. The list is never left out of the page: where the
+  room does not open at all (`showroomHung()` without works), the list is all there is, whatever the switch says.
 
 ## Showroom: glass on a garden (D1069, D1070, `src/lib/showroom/garden.ts`, `wantGarden()`, `withGlass()`, `SHOWROOM_GLASS`, `docs/showroom.md`)
 

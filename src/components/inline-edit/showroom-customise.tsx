@@ -34,6 +34,7 @@ import {
   SHOWROOM_FRAMES,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
+  SHOWROOM_PLAQUES,
   SHOWROOM_SEASONS,
   SHOWROOM_SKYLIGHTS,
   SHOWROOM_SURFACES,
@@ -391,7 +392,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
    * One of the look's named choices as its pills take it: the room's own while it is unset, and unset again when the room's own is
    * chosen. `also` is what choosing takes away with it (a paint's own colour).
    */
-  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "passage" | "season", U extends string>(
+  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "plaques" | "passage" | "season", U extends string>(
     key: K,
     usualName: U,
     also: Partial<ShowroomLook> = {},
@@ -547,6 +548,9 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
                   {canvasHangs && (
                     <Choices legend={w.canvasEdge} name="canvasEdge" options={SHOWROOM_CANVAS_EDGES.map((value) => ({ value, label: w.canvasEdges[value] }))} {...named("canvasEdge", "picture")} />
                   )}
+                  {/* Where the plaques hang (D1077): under the works, those that belong together can hang close. */}
+                  <Choices legend={w.plaques} name="plaques" options={SHOWROOM_PLAQUES.map((value) => ({ value, label: w.plaqueNames[value] }))} {...named("plaques", "beside")} />
+                  <p>{w.plaquesHint}</p>
                 </Part>
 
                 <Part name="lamps" title={w.lamps}>

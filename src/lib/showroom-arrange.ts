@@ -5,7 +5,7 @@
  */
 import { roomHanging } from "./showroom";
 import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, type ShowroomHanging, type ShowroomHung } from "./showroom-choices";
-import { HANGING, sees, type HangingPlan, type HangingRun, type HungWork, type Vec3 } from "./showroom/hanging";
+import { HANGING, sees, type HandLimits, type HangingPlan, type HangingRun, type HungWork, type Vec3 } from "./showroom/hanging";
 import type { Room } from "./showroom/options";
 
 export type ScreenPoint = { x: number; y: number };
@@ -97,12 +97,15 @@ export function wallAt(plan: HangingPlan, origin: Vec3, direction: Vec3): (WallP
   return best && { run: best.run, s: best.s, y: best.y };
 }
 
-/** A work's middle on a wall, kept clear of the wall's ends, the floor and the ceiling as the plan keeps a work hung by hand. */
-export function onWall(run: HangingRun, high: number, w: number, h: number, place: WallPlace): WallPlace {
+/**
+ * A work's middle on a wall, kept clear of the wall's ends, the floor and the ceiling as the plan keeps a work hung by hand: `hand` is
+ * the plan's own (`HangingPlan.hand`), which differs where the plaques hang under the works (D1077).
+ */
+export function onWall(run: HangingRun, high: number, w: number, h: number, place: WallPlace, hand: HandLimits = HANGING): WallPlace {
   const within = (value: number, low: number, top: number) => Math.min(Math.max(low, top), Math.max(low, value));
   return {
-    s: within(place.s, w / 2 + HANGING.edge, run.length - w / 2 - HANGING.end),
-    y: within(place.y, h / 2 + HANGING.low, high - h / 2 - HANGING.top),
+    s: within(place.s, w / 2 + hand.edge, run.length - w / 2 - hand.end),
+    y: within(place.y, h / 2 + hand.low, high - h / 2 - hand.top),
   };
 }
 
@@ -122,9 +125,9 @@ export function cornersOf(run: HangingRun, place: WallPlace, w: number, h: numbe
  * The least and the most a work may be resized to on a wall, as a share of the size it comes in (`width` and `height`, in metres,
  * without its frame): within what a page keeps, never a longest side under 10 cm or over 3 m, and never larger than the wall.
  */
-export function scaleLimits(width: number, height: number, run: HangingRun, high: number): { min: number; max: number } {
+export function scaleLimits(width: number, height: number, run: HangingRun, high: number, hand: HandLimits = HANGING): { min: number; max: number } {
   const longest = Math.max(width, height);
-  const max = Math.min(SHOWROOM_SCALE.max, SIDE.max / longest, (run.length - HANGING.edge - HANGING.end - 0.1) / width, (high - HANGING.low - HANGING.top - 0.1) / height);
+  const max = Math.min(SHOWROOM_SCALE.max, SIDE.max / longest, (run.length - hand.edge - hand.end - 0.1) / width, (high - hand.low - hand.top - 0.1) / height);
   const min = Math.min(Math.max(SHOWROOM_SCALE.min, SIDE.min / longest), max);
   return { min, max };
 }

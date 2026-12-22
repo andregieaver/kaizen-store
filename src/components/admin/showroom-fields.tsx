@@ -33,6 +33,7 @@ import {
   SHOWROOM_FRAMES,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
+  SHOWROOM_PLAQUES,
   SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
   SHOWROOM_SKYLIGHTS,
@@ -308,6 +309,8 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
 
       <TextField label={w.title} hint={w.wordsHint} value={block.title} max={SHOWROOM_TEXT_MAX} placeholder={w.titleExample} onChange={(title) => onChange({ title })} />
       <TextField label={w.text} value={block.text} max={SHOWROOM_TEXT_MAX} placeholder={w.textExample} multiline onChange={(text) => onChange({ text })} />
+      {/* The same works as a list under the door (D1077): there unless switched off, and always where the room cannot be shown. */}
+      <Check label={w.list} hint={w.listHint} checked={block.list !== false} onChange={(on) => onChange({ list: on ? undefined : false })} />
 
       <details className="group rounded-md border border-line">
         <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">{w.selling}</summary>
@@ -508,6 +511,14 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             options={SHOWROOM_CANVAS_EDGES.map((value) => ({ value, label: w.canvasEdges[value] }))}
             value={look.canvasEdge ?? "picture"}
             onChange={(value) => setLook({ canvasEdge: value === "picture" ? undefined : value })}
+          />
+          {/* Where the plaques hang (D1077): under the works, those that belong together can hang close. */}
+          <Choices
+            legend={w.plaques}
+            hint={w.plaquesHint}
+            options={SHOWROOM_PLAQUES.map((value) => ({ value, label: w.plaqueNames[value] }))}
+            value={look.plaques ?? "beside"}
+            onChange={(value) => setLook({ plaques: value === "beside" ? undefined : value })}
           />
 
           <fieldset className="flex flex-col gap-4">

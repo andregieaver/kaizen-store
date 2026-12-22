@@ -14,6 +14,7 @@ export const enShowroom = {
   workMany: "{n} works on the walls",
   twoRooms: "{n} works in two rooms",
   list: "All the works",
+  listOpen: "See the works as a list",
   room: "The showroom in 3D",
   canvas: "The room in 3D. Drag to look around; the arrow keys walk from work to work.",
   loading: "Hanging the works …",

@@ -44,6 +44,7 @@ import {
   SHOWROOM_FRAMES,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
+  SHOWROOM_PLAQUES,
   SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
   SHOWROOM_SKYLIGHTS,
@@ -79,6 +80,8 @@ import {
   MOODS,
   PASSAGES,
   PLAQUE,
+  plaquePlace,
+  PLAQUES,
   SEASONS,
   SKYLIGHTS,
   STICKER,
@@ -102,6 +105,7 @@ describe("a showroom's names are the room's own (D1047)", () => {
     expect(sorted(SHOWROOM_FRAMES)).toEqual(keys(FRAMES));
     expect(sorted(SHOWROOM_SURFACES)).toEqual(keys(SURFACES));
     expect(sorted(SHOWROOM_CANVAS_EDGES)).toEqual(keys(CANVAS_EDGES));
+    expect(sorted(SHOWROOM_PLAQUES)).toEqual(keys(PLAQUES));
     expect(sorted(SHOWROOM_PASSAGES)).toEqual(keys(PASSAGES));
     expect(sorted(SHOWROOM_LAMPS)).toEqual(keys(LAMPS));
     // The glass on a garden (D1069): the roof's, the seasons outside, the blinds, and each switch as the room names it.
@@ -210,6 +214,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     frames: "black",
     surface: "glass",
     canvasEdge: "picture",
+    plaques: "beside",
     passage: "black",
     glow: true,
     garden: false,
@@ -235,6 +240,8 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     ...finishChoices(asked),
     ...gardenChoices(asked),
     ...blindChoices(asked),
+    // Where the plaques hang (D1077) is checked with the hanging.
+    ...hangChoices({ plaques: asked.plaques }),
   });
   const openedWith = (look: ShowroomLook | undefined) => ({ ...AS_BUILT, ...taken(roomChoices(look, 12)) });
 
@@ -248,6 +255,9 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     // A room of frameless canvases with their sides left white (D1076), and one with black frames where an unframed work's are black.
     { frames: "canvas", canvasEdge: "white" },
     { canvasEdge: "black" },
+    // The plaques under the works (D1077), alone and in a room with a look of its own.
+    { plaques: "below" },
+    { mood: "evening", frames: "oak", plaques: "below", passage: "none" },
     { ceiling: "ink", ceilingColour: "#102030", ceilingShine: 0.8, ceilingGrain: 1, floor: "oak", floorColour: "#aa8855", floorShine: 0.9, floorGrain: 0 },
     { floor: "marble", strips: 0, stripsColour: "#ff0000", halo: 1, haloColour: "#00ff00", spots: 0.15, spotsColour: "#0000ff", glow: false, lens: false },
     { skylight: "tinted", garden: true, season: "winter", blinds: "vertical", blindTurn: 0.1, blindColour: "#334455", blindSheer: 0.9 },
@@ -276,6 +286,20 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     // A paint's and a floor's own colour, and a floor's own shine and grain, come back with their name: said only where the look has its own.
     for (const key of ["wallColour", "ceilingColour", "floorColour", "floorShine", "floorGrain"]) expect(all).not.toHaveProperty(key);
     expect(roomSettings({ floorShine: 0.2 }, 3)).toMatchObject({ floor: "concrete", floorShine: 0.2 });
+  });
+
+  it("hangs the plaques beside the works unless a look says below (D1077), and takes no other name", () => {
+    expect(roomSettings(undefined, 3)).toMatchObject({ plaques: "beside" });
+    expect(roomSettings({ plaques: "below" }, 3)).toMatchObject({ plaques: "below" });
+    expect(roomChoices({ plaques: "below" }, 3)).toMatchObject({ plaques: "below" });
+    expect(hangChoices({ plaques: "below" })).toEqual({ plaques: "below" });
+    expect(hangChoices({ plaques: "above" } as unknown as RoomChoices)).toEqual({});
+    // Beside: a plaque's middle is to the right of its work, at the height every plaque hangs. Below: under the work's left end.
+    const [w, h, y, high] = [0.6, 0.9, 1.5, 0.1];
+    expect(plaquePlace("beside", w, h, y, high)).toEqual({ x: w / 2 + PLAQUE.off, y: PLAQUE.y - y });
+    const under = plaquePlace("below", w, h, y, high);
+    expect(under.x - PLAQUE.wide / 2).toBeCloseTo(-w / 2);
+    expect(under.y + high / 2).toBeCloseTo(-h / 2 - PLAQUE.under);
   });
 
   it("takes a canvas's sides by name (D1076): the picture carried round unless a look says white or black", () => {
@@ -436,6 +460,11 @@ describe("a showroom on a page", () => {
     const sided = pageBlockSchema.safeParse({ ...block, look: { frames: "canvas", canvasEdge: "black" } });
     expect(sided.success && sided.data.type === "showroom" && sided.data.look).toEqual({ frames: "canvas", canvasEdge: "black" });
     expect(pageBlockSchema.safeParse({ ...block, look: { canvasEdge: "gold" } }).success).toBe(false);
+    // Where the plaques hang (D1077) is one of two names; the list under the door is only ever kept as off.
+    const close = pageBlockSchema.safeParse({ ...block, look: { plaques: "below" }, list: false });
+    expect(close.success && close.data.type === "showroom" && [close.data.look, close.data.list]).toEqual([{ plaques: "below" }, false]);
+    expect(pageBlockSchema.safeParse({ ...block, look: { plaques: "above" } }).success).toBe(false);
+    expect(pageBlockSchema.safeParse({ ...block, list: true }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, look: { wallColour: "red" } }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, limit: SHOWROOM_WORKS_MAX + 1 }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, sideCm: 5 }).success).toBe(false);

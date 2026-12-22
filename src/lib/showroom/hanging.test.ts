@@ -4,6 +4,7 @@ import {
   BARE,
   FRAMES,
   HANGING,
+  HUNG_CLOSE,
   arrival,
   builtStretch,
   clearWalk,
@@ -245,6 +246,30 @@ describe("works hung by hand", () => {
     expect(edgesOf(first)[0] - edgesOf(second)[1]).toBeGreaterThanOrEqual(HANGING.between - 1e-9);
     expect(wallOf(hung, 0, "west").length - edgesOf(far)[1]).toBeCloseTo(HANGING.end, 6);
     expect(edgesOf(second)[0]).toBeGreaterThanOrEqual(HANGING.edge - 1e-9);
+  });
+
+  it("lets works that belong together hang close where the plaques hang under them (D1077)", () => {
+    // Three works put on top of one another on one wall, and one put at the wall's far end and at the floor.
+    const pinned = six.map((item, i) => (i < 3 ? { ...item, pin: { room: 0, wall: "north" as const, s: 0, y: 1.5 } } : i === 3 ? { ...item, pin: { room: 0, wall: "west" as const, s: 99, y: 0 } } : item));
+    const beside = planHanging(pinned);
+    const close = planHanging(pinned, HUNG_CLOSE);
+    const gaps = (plan: typeof plain) => [0, 1].map((i) => edgesOf(plan.placements[i + 1])[0] - edgesOf(plan.placements[i])[1]);
+    // A plaque beside each work keeps them a plaque apart; under them, 2 cm.
+    for (const gap of gaps(beside)) expect(gap).toBeCloseTo(HANGING.between, 6);
+    for (const gap of gaps(close)) expect(gap).toBeCloseTo(HUNG_CLOSE.between, 6);
+    expect(HUNG_CLOSE.between).toBeLessThan(0.05);
+    // The first stays where it was put: the others move, in the order they were put.
+    expect(close.placements[0].s).toBeCloseTo(wallOf(close, 0, "north").length / 2, 6);
+    // No plaque hangs at its right, so a work may hang as near that corner as the other; and its lower edge leaves room for the
+    // plaque, and a sold work's sticker under it, over the floor.
+    expect(wallOf(beside, 0, "west").length - edgesOf(beside.placements[3])[1]).toBeCloseTo(HANGING.end, 6);
+    expect(wallOf(close, 0, "west").length - edgesOf(close.placements[3])[1]).toBeCloseTo(HANGING.edge, 6);
+    expect(close.placements[3].y - close.placements[3].h / 2).toBeCloseTo(HUNG_CLOSE.low, 6);
+    expect(HUNG_CLOSE.low).toBeGreaterThan(HANGING.low + 0.2);
+    // A plan says what it kept its hand-hung works within, for whoever moves one on its walls.
+    expect(beside.hand).toEqual({ edge: HANGING.edge, end: HANGING.end, between: HANGING.between, low: HANGING.low, top: HANGING.top });
+    expect(close.hand).toEqual({ edge: HANGING.edge, top: HANGING.top, ...HUNG_CLOSE });
+    expect(plain.hand).toEqual(beside.hand);
   });
 
   it("keeps a work clear of the floor and the ceiling", () => {

@@ -138,6 +138,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     frames: "black",
     surface: "glass",
     canvasEdge: "picture",
+    plaques: "beside",
     strips: usual.lamps.strips,
     stripsColour: usual.lampColour,
     halo: usual.lamps.halo,

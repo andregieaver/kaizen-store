@@ -103,7 +103,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
   const run = plan && placed ? runOf(plan, placed) : undefined;
   const scale = chosen !== null && hang && Object.hasOwn(hang.works, chosen) ? (hang.works[chosen].scale ?? 1) : 1;
   const own = index >= 0 ? room.workAtIndex(index) : undefined;
-  const limits = plan && run && own ? scaleLimits(own.width / scale, own.height / scale, run, plan.rooms[run.room]?.h ?? 3.6) : null;
+  const limits = plan && run && own ? scaleLimits(own.width / scale, own.height / scale, run, plan.rooms[run.room]?.h ?? 3.6, plan.hand) : null;
 
   const wallName = (wall: Pick<HangingRun, "room" | "name">) => (wall.room === 1 ? fillWords(words.second, { wall: words.walls[wall.name] }) : words.walls[wall.name]);
 
@@ -264,7 +264,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
     const on = over ?? onPlane(wall, ray.origin, ray.direction);
     if (!on) return;
     now.run = wall;
-    now.at = { ...onWall(wall, made.rooms[wall.room]?.h ?? 3.6, now.w, now.h, { s: on.s - now.grab.s, y: on.y - now.grab.y }), ratio: 1 };
+    now.at = { ...onWall(wall, made.rooms[wall.room]?.h ?? 3.6, now.w, now.h, { s: on.s - now.grab.s, y: on.y - now.grab.y }, made.hand), ratio: 1 };
   });
 
   const lift = useEffectEvent((event: PointerEvent) => {

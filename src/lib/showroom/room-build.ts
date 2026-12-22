@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { BARE, builtStretch, matWidth, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
-import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, BLIND, CORNER_BLIND, WINDOW } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, BLIND, CORNER_BLIND, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
@@ -561,12 +561,11 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     fixture(lampsFirst + i * 3 + 1, at(0, (under + joint) / 2 - p.y, RAIL_OFFSET, 0.012, under - joint + 0.006, 0.012), 1);
     fixture(lampsFirst + i * 3 + 2, at(0, joint - p.y, RAIL_OFFSET, 0.04, 0.018, 0.02), 1.15);
 
-    // The plaque to the right of the work, all plaques in one shape.
+    // The plaque beside the work or under it (D1077), all plaques in one shape.
     const cell = plaqueSheet.cells[i];
     const pw = PLAQUE.wide;
     const ph = pw / plaqueSheet.aspect;
-    const px = item.w / 2 + PLAQUE.off;
-    const py = PLAQUE.y - p.y;
+    const { x: px, y: py } = plaquePlace(options.plaques, item.w, item.h, p.y, ph);
     [
       [px - pw / 2, py - ph / 2, cell.u0, cell.v0],
       [px + pw / 2, py - ph / 2, cell.u1, cell.v0],
@@ -641,7 +640,6 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
   hanging.add(shadows, fixtures, heads, new THREE.Mesh(plaqueShape, plaqueMat), glareMesh);
 
   // The stickers of the works that are sold: one shape, drawn once however many there are.
-  const plaqueTop = PLAQUE.y + PLAQUE.wide / plaqueSheet.aspect / 2;
   const stickers = stickerPicture ? instanced(unitPlane, stickerMat, count) : null;
   if (stickers) {
     stickers.renderOrder = 12;
@@ -661,5 +659,5 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     sign.renderOrder = 12;
     hanging.add(sign);
   }
-  return { glareMesh, stickers, outer: items, plaqueTop };
+  return { glareMesh, stickers, outer: items, plaqueHigh: PLAQUE.wide / plaqueSheet.aspect };
 }

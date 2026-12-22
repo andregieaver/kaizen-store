@@ -66,6 +66,7 @@ import {
   SHOWROOM_FRAMES,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
+  SHOWROOM_PLAQUES,
   SHOWROOM_HUNG_MAX,
   SHOWROOM_SCALE,
   SHOWROOM_SEASONS,
@@ -2280,6 +2281,11 @@ export type ShowroomBlock = PartBase & {
   hang?: ShowroomHanging;
   /** A work that is sold keeps hanging, with a sticker (D1052); `false` hangs none. */
   sticker?: false;
+  /**
+   * The same works as a list under the door (D1077); `false` keeps the page to the door, with a link that opens the list. Where the room
+   * cannot be shown the list is there whatever this says.
+   */
+  list?: false;
   /** The sticker's words, the owner's own ("Acquired"); none: the page language's "Sold". */
   stickerText?: string;
   /**
@@ -4551,6 +4557,7 @@ const showroomBlock = z
         frames: showroomName(SHOWROOM_FRAMES),
         surface: showroomName(SHOWROOM_SURFACES),
         canvasEdge: showroomName(SHOWROOM_CANVAS_EDGES),
+        plaques: showroomName(SHOWROOM_PLAQUES),
         passage: showroomName(SHOWROOM_PASSAGES),
         strips: showroomShare,
         stripsColour: showroomColour,
@@ -4603,6 +4610,7 @@ const showroomBlock = z
       .optional()
       .transform((hang) => (hang && Object.keys(hang.works).length > 0 ? hang : undefined)),
     sticker: showroomOff,
+    list: showroomOff,
     stickerText: z.string().trim().max(SHOWROOM_STICKER_MAX, `Keep the sticker's words under ${SHOWROOM_STICKER_MAX} characters.`).optional().transform((v) => v || undefined),
     buyFrom: showroomMoment("when the works can first be bought"),
     buyUntil: showroomMoment("when the works can last be bought"),

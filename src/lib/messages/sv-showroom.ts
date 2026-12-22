@@ -10,6 +10,7 @@ export const svShowroom: ShowroomMessages = {
   workMany: "{n} verk på väggarna",
   twoRooms: "{n} verk i två rum",
   list: "Alla verk",
+  listOpen: "Se verken som lista",
   room: "Visningsrummet i 3D",
   canvas: "Rummet i 3D. Dra för att se dig omkring; piltangenterna går från verk till verk.",
   loading: "Hänger verken …",

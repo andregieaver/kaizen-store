@@ -42,6 +42,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     stats: false,
     glow: true,
     hang: [] as RoomOptions["hang"],
+    plaques: "beside",
     atLeast: 0,
     garden: false,
     cornerWest: false,

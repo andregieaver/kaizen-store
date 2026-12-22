@@ -118,6 +118,12 @@ export function ShowroomStandIn({ block, grid }: { block: ShowroomBlock; grid: G
               {site.enter}
             </span>
           )}
+          {/* The list switched off (D1077): the door's link to it stands where a visitor finds it. */}
+          {site && block.list === false && (
+            <span aria-hidden className="kfs-aslist">
+              {site.listOpen}
+            </span>
+          )}
         </div>
       </div>
     </div>

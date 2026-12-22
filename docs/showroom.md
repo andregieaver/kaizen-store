@@ -31,7 +31,7 @@ designs come later.
   tinted. A second room has the same three of its own (D1070): its right-hand wall, and a corner window at its far end on each
   side. One garden lies along the whole house.
 - **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
-  as an ordinary product list under it. In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
+  as an ordinary product list under it (or, where the owner switched the list off, a link on the door that shows it, D1077). In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
   the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
   work's sticker), *Add to cart* or *View product*, *Copy link*. Escape steps back from a work, then leaves.
 - **Kaizena Flow's own pages.** The same component with a store and a market chosen first; its labels link to the product in its store.
@@ -169,6 +169,7 @@ designs come later.
 | S12 | Blinds of their own at the corner windows, hung and turned apart from the window wall's, in the same cloth; and the passage's lacquer mirrors a corner window's garden (the owner, 22 December 2026; D1072) | none |
 | S13 | A sky of three layers of cloud that form and fade, a skylight of real glazing bars, and *None: a stretched canvas* among the frames (the owner, 22 December 2026; D1074) | none |
 | S14 | Heaped clouds with height, seen from the side at a slant; the small high clouds as separate cloudlets that come and go one by one; and what a canvas's sides show: the picture, white or black (the owner, 22 December 2026; D1076) | none |
+| S15 | The works' labels beside them or under them: under, works that belong together hang 2 cm apart; and the list of the same works under the door switched off, with a link on the door that shows it (the owner, 22 December 2026; D1077) | none |
 
 S8's tests: `src/server/page-showroom-edit.int.test.ts` (who may, each refusal, the draft that follows or keeps its own, the version,
 the audit), `src/app/api/platform/editor/showroom/route.test.ts`, `src/db/page-version-kinds.test.ts`,
@@ -180,6 +181,12 @@ S9's tests: `src/lib/showroom/hanging.test.ts` (the plan with works hung by hand
 arithmetic), `src/server/page-showroom-edit.int.test.ts` (the hanging saved with the look, left, taken away and refused) and
 `e2e/signed-in/showroom-arrange.spec.ts` (a work dragged, pulled by a corner and set by its fields in the room, saved and hung
 evenly again; the builder's room: Cancel, Done, published, and evenly again from the settings).
+
+S15's tests: `src/lib/showroom/hanging.test.ts` (works put on one spot settle a plaque apart, and 2 cm apart with the plaques
+under them; the plan says its limits), `src/lib/showroom-arrange.test.ts` (the tool keeps a work within the plan's own limits),
+`src/lib/showroom.test.ts` (the names, the schema, a room set to and from them, where a plaque hangs), `e2e/showroom.spec.ts` (a
+showroom whose list is off: the door alone, the link, and the list unasked where the room cannot be shown) and
+`e2e/signed-in/showroom.spec.ts` (the builder's two settings).
 
 S14's tests: `src/lib/showroom/sky.test.ts` (the heaps' height is the code's, and the shader asks how small a dot is only at the
 top of `skyClouds`), `src/lib/showroom.test.ts` (a canvas's sides by name: the room's own names, the schema, a room set to and from

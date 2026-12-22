@@ -73,6 +73,12 @@ export async function ShowroomSection({
       : edit && place.pageId
         ? { store: own ? store.slug : null, page: place.pageId, block: block.id, admin: own ? adminOrigin(store.slug) : "" }
         : null;
+  const under = (
+    <>
+      <h3 className="kfs-list font-heading">{s.list}</h3>
+      <ContentGridSection block={list} place={place} />
+    </>
+  );
   return (
     <>
       <style href="kf-showroom" precedence="medium">
@@ -97,9 +103,22 @@ export async function ShowroomSection({
         track={tagged ? currency : null}
         edit={editAt}
         eager={eager}
+        listed={block.list !== false}
       />
-      <h3 className="kfs-list font-heading">{s.list}</h3>
-      <ContentGridSection block={list} place={place} />
+      {block.list === false ? (
+        // The list switched off (D1077): the page shows the door alone. The same works are still here for whoever asks for them (the
+        // door's link), for a browser the room cannot be shown in (the door shows them itself) and for one without scripts.
+        <>
+          <noscript>
+            <style>{".kfs-under{display:block}.kfs-aslist{display:none}"}</style>
+          </noscript>
+          <div className="kfs-under" data-showroom-list="">
+            {under}
+          </div>
+        </>
+      ) : (
+        under
+      )}
     </>
   );
 }

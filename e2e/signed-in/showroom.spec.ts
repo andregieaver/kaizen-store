@@ -69,6 +69,14 @@ test.describe("in a store's builder", () => {
     await panel.getByRole("textbox", { name: "Heading", exact: true }).fill("Vårens utstilling");
     await expect(block.locator(".kfs-title")).toHaveText("Vårens utstilling");
 
+    // The same works as a list under the door (D1077): there as it comes, and the owner's to switch off and on again.
+    const listed = panel.getByRole("checkbox", { name: "List the works under the door" });
+    await expect(listed).toBeChecked();
+    await listed.uncheck();
+    await expect(listed).not.toBeChecked();
+    await shot(page, "showroom-builder-list-off");
+    await listed.check();
+
     // Selling: a work that is sold keeps hanging with a sticker (D1052). It is on as it comes; its words are the owner's to give.
     await panel.locator("details > summary").filter({ hasText: "Selling" }).first().click();
     const sticker = panel.getByRole("checkbox", { name: "A sticker on a work that is sold" });
@@ -111,6 +119,14 @@ test.describe("in a store's builder", () => {
     await shot(page, "showroom-builder-frameless");
     await sides.getByText("The picture", { exact: true }).click();
     await frames.getByText("Black", { exact: true }).click();
+    // Where the labels hang (D1077): beside each work as it comes, or under it so works that belong together can hang close.
+    const labels = panel.locator("fieldset").filter({ has: page.locator("legend", { hasText: "Labels hang" }) });
+    await expect(labels.getByRole("radio", { name: "Beside the work", exact: true })).toBeChecked();
+    await labels.getByText("Below the work", { exact: true }).click();
+    await expect(labels.getByRole("radio", { name: "Below the work", exact: true })).toBeChecked();
+    await labels.scrollIntoViewIfNeeded();
+    await shot(page, "showroom-builder-labels");
+    await labels.getByText("Beside the work", { exact: true }).click();
     await expect(panel.getByText("A work is seen", { exact: true })).toBeVisible();
     await expect(still.locator(".kfs-spot:not([data-bare])").first()).toBeVisible();
     // Glass on a garden outside (D1069): each piece a switch of its own, off until it is pressed; the season comes with the first, and
