@@ -1123,6 +1123,28 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   dimmed (the owner, 22 December 2026). A setting tried only as the room is made hides this: try it on a room already up.
 - With the switch off nothing may change: compare the engine's pictures with the released engine's before a release.
 
+## Showroom: the sky and a frameless canvas (D1074, `src/lib/showroom/sky.ts`, `cloudForm()`, `SKY_CLOUDS`, `GLAZING`, `FRAMES`, `docs/showroom.md` S13)
+
+- Where the clouds stand is told once, in `sky.ts`: `cloudForm()` and `cloudPass()` in code, and the same word for word for the
+  shaders (`CLOUD_FORM`). The roof glass (`SKY_CLOUDS`), the garden's cloud shadows (`gCloud()`) and the sun through the garden's
+  glass (`cloudOver()`) and through the roof (`cloudOwn()`) all ask it: the cloud seen crossing the sun is the one that takes
+  the light off the floor. Change a number in both forms or in neither; `sky.test.ts` runs the shader's words against the code's.
+- The clouds go by the place and by the clock, so they grow, merge and fade. A new part of the sky does the same, and is tried
+  at several moments of the clock, never at one.
+- Both clocks start at 108 seconds (`OPENS_AT`, `roofClock`), in a clear spell: a room opens with the sun on its floor. A
+  change to `cloudForm()` keeps that, and `sky.test.ts` holds it.
+- The roof glass draws three layers, the lowest worked out first: where a heap hides the sky, nothing above it is asked for,
+  and a size of cloud smaller than a dot is not worked out. A shader asks how small a thing is on the screen (`fwidth`) outside
+  any choice, never inside one. Shader text holds no backtick, in a comment either: it would end the text.
+- The skylight's bars are one table (`GLAZING`): their shapes in `ceilings()` and their shadow on the floor (`uRoofBars`) are
+  both made from it. They are the rails' metal (`barMat`), lit by the sky on their sides (`BAR_LIT`).
+- `SHOWROOM_FRAMES` holds `canvas`, the engine's `FRAMES.canvas` with no bar: every work hangs at its own size as a canvas on
+  its stretcher (`stretched()`), with the weave and no glass whatever the look's `surface` says. Both panels leave *A work is
+  seen* out while it is chosen, and the still picture draws no frame (`stillOf()`, `frameless`). A single work sold without a
+  frame (`BARE`, D1050) hangs the same way in a framed room, a little nearer the wall.
+- A new frame is added to `FRAMES`, `FRAME_LOOKS`, `SHOWROOM_FRAMES`, the still picture's colours in `showroom.ts` and the
+  words in both languages; `showroom.test.ts` holds the names to the room's own.
+
 ## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 
 A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; the

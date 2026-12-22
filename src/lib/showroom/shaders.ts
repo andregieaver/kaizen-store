@@ -1,7 +1,8 @@
 // The room's shaders: the GLSL each surface is drawn with, as strings three.js compiles. The uniforms they name are filled by the
 // room (`room.ts`); nothing here runs in JavaScript.
 
-import { BLIND, CLOUD_HIGH, RAIL_OFFSET, RAIL_WIDE, SEAT_HIGH } from "./options";
+import { BLIND, RAIL_OFFSET, RAIL_WIDE, SEAT_HIGH } from "./options";
+import { SKY_CLOUDS } from "./sky";
 
 // One flat shape used for both painted lights and painted shadows: it is told its own size in metres so the
 // softness stays the same whatever the size of the work behind it.
@@ -936,6 +937,7 @@ varying vec3 vWorkAt;
 varying vec3 vWorkMiddle;
 varying vec3 vWorkFace;
 varying vec2 vWorkUv;
+varying vec2 vWorkEdge;
 uniform vec2 uWorkSize;
 uniform vec2 uGlass;
 uniform float uCanvas;
@@ -948,8 +950,11 @@ uniform sampler2D uDetail;`;
 export const WORK_PLACE = `
 vWorkAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
 vWorkMiddle = ( modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
-vWorkFace = normalize( mat3( modelMatrix ) * vec3( 0.0, 0.0, 1.0 ) );
-vWorkUv = uv;`;
+vWorkFace = normalize( mat3( modelMatrix ) * normal );
+vWorkUv = uv;
+// A canvas has sides (shapes.ts, stretched): how far back from its face a place on one is, and how much of the
+// lamp's light that side gets: nearly all of it on top, less down the sides, little underneath.
+vWorkEdge = vec2( -position.z, normal.z > 0.5 ? 1.0 : normal.y > 0.5 ? 0.96 : normal.y < -0.5 ? 0.46 : 0.74 );`;
 
 export const WORK_SURFACE = `
 {
@@ -968,6 +973,8 @@ export const WORK_SURFACE = `
   float lipSide = 1.0 - clamp( workEdge / uLip.y, 0.0, 1.0 );
   float lipFoot = 1.0 - clamp( workFoot / uLip.z, 0.0, 1.0 );
   outgoingLight *= 1.0 - uLip.w * max( lipTop * lipTop, max( 0.7 * lipSide * lipSide, 0.45 * lipFoot * lipFoot ) );
+  // Round the edge of a canvas the picture goes on, darker the nearer the wall: no light gets in behind it.
+  outgoingLight *= vWorkEdge.y * ( 1.0 - 0.34 * smoothstep( 0.008, 0.04, vWorkEdge.x ) );
   if ( uWorkOn > 0.5 ) {
     // Under the floor (in the floor's mirror picture) the work hangs upside down: it is turned back first.
     float workSide = vWorkAt.y < 0.0 ? -1.0 : 1.0;
@@ -1066,46 +1073,7 @@ uniform vec3 uSeenWell;
 uniform float uWellDeep;
 ${ROOM_SEEN}
 varying vec3 vAt;
-float skyChance( vec2 p ) {
-  return fract( sin( dot( mod( p, 251.0 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-}
-float skyNoise( vec2 p ) {
-  vec2 cell = floor( p );
-  vec2 f = fract( p );
-  vec2 u = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( skyChance( cell ), skyChance( cell + vec2( 1.0, 0.0 ) ), u.x ), mix( skyChance( cell + vec2( 0.0, 1.0 ) ), skyChance( cell + vec2( 1.0, 1.0 ) ), u.x ), u.y );
-}
-// How thick the cloud is over a place. The big shapes are the garden's own gCloud (garden-shaders.ts), word
-// for word: they are what dims the sun. Smaller and smaller shapes break them up, each drifting a little on
-// its own, so a cloud changes as it goes. A shape smaller than a pixel is left out: it would only glitter.
-float skyCloud( vec2 q, float pixel, int most ) {
-  float thick = 0.5 + 0.27 * sin( q.x * 1.7 + 1.3 * sin( q.y * 1.3 + 0.5 ) ) + 0.23 * sin( q.y * 2.3 - q.x * 0.9 + 2.0 + 0.8 * sin( q.x * 0.7 ) );
-  vec2 p = q * 0.9;
-  float share = 0.5;
-  float fine = 0.9;
-  for ( int i = 0; i < most; i ++ ) {
-    thick += 1.35 * share * ( skyNoise( p + uRoofCloud.y * vec2( 0.006, -0.004 ) * float( i + 1 ) ) - 0.5 ) * ( 1.0 - smoothstep( 0.25, 0.7, pixel * fine ) );
-    p = mat2( 0.8, 0.6, -0.6, 0.8 ) * p * 2.03 + 7.3;
-    fine *= 2.03;
-    share *= 0.5;
-  }
-  return thick + ( uRoofCloud.x - 0.42 ) * 0.7;
-}
-// The small shapes that fray a cloud's edge: four sizes of them, each half the last and each drifting a
-// little on its own. Between -0.47 and 0.47.
-float skyFray( vec2 q, float pixel ) {
-  vec2 p = mat2( 0.28, 0.96, -0.96, 0.28 ) * q * 3.7 + 21.9;
-  float share = 0.5;
-  float fine = 3.7;
-  float sum = 0.0;
-  for ( int i = 0; i < 4; i ++ ) {
-    sum += share * ( skyNoise( p + uRoofCloud.y * vec2( 0.011, -0.007 ) * float( i + 1 ) ) - 0.5 ) * ( 1.0 - smoothstep( 0.25, 0.7, pixel * fine ) );
-    p = mat2( 0.8, 0.6, -0.6, 0.8 ) * p * 2.03 + 7.3;
-    fine *= 2.03;
-    share *= 0.5;
-  }
-  return sum;
-}
+${SKY_CLOUDS}
 void main() {
   // Under the floor (in the floor's mirror picture) the glass lies upside down: it is turned back first.
   float side = vAt.y < 0.0 ? -1.0 : 1.0;
@@ -1125,45 +1093,8 @@ void main() {
     float star = ( 1.0 - smoothstep( 0.0, size, distance( fract( dome ), where ) ) ) * max( pick - 0.7, 0.0 ) * 3.3 * min( 1.0, 0.045 / size );
     sky += vec3( 0.86, 0.92, 1.0 ) * star * uStars;
   }
-  float hidden = 0.0;
-  if ( uRoofCloud.x > 0.003 ) {
-    // Where this look meets the clouds, counted as the place on the ground their shadow falls: the garden
-    // counts its cloud shadows the same way.
-    vec2 over = eye.xz + look.xz * ( ${CLOUD_HIGH.toFixed(1)} / up ) - uRoofSunWay.xz * ( ${CLOUD_HIGH.toFixed(1)} / max( uRoofSunWay.y, 0.2 ) );
-    vec2 q = over * 0.011 - uRoofCloud.zw * uRoofCloud.y * 0.085;
-    float pixel = length( fwidth( q ) );
-    // High over the heaped clouds a thin veil of ice drifts, combed out along the wind and slower than they.
-    vec2 comb = vec2( dot( q, uRoofCloud.zw ) + uRoofCloud.y * 0.05, dot( q, vec2( -uRoofCloud.w, uRoofCloud.z ) ) ) * 0.42;
-    if ( pixel < 0.12 ) {
-      vec2 bend = vec2( skyNoise( comb * 0.24 + 5.0 ), skyNoise( comb * 0.24 + 31.0 ) );
-      comb += 2.6 * ( bend - 0.5 );
-      float veil = skyNoise( comb * vec2( 1.3, 3.3 ) + 3.0 ) * skyNoise( comb * vec2( 2.9, 7.1 ) + 11.0 );
-      veil = smoothstep( 0.14, 0.62, veil ) * smoothstep( 0.38, 0.7, 0.5 * ( bend.x + bend.y ) ) * ( 1.0 - smoothstep( 0.04, 0.12, pixel ) );
-      sky = mix( sky, uCloudLit, veil * 0.11 * smoothstep( 0.0, 0.3, uRoofCloud.x ) );
-    }
-    // A heaped cloud: its big shapes, and an edge the air has frayed. Small shapes eat into it, drawn out
-    // and curled, and leave wisps behind; its middle stays whole. Thin cloud lets the sky through.
-    float bulk = skyCloud( q, pixel, 2 );
-    vec2 curl = vec2( skyNoise( q * 1.9 + 3.1 ), skyNoise( q * 1.9 + 17.7 ) ) - 0.5;
-    float fray = skyFray( q + curl * 0.22, pixel );
-    float thick = max( bulk - 0.52 + fray * ( 0.34 - 0.5 * clamp( bulk - 0.52, 0.0, 0.4 ) ), 0.0 );
-    float cloud = 1.0 - exp( -5.5 * thick * ( 1.0 + 6.0 * thick ) );
-    if ( cloud > 0.001 ) {
-      // A cloud is brightest along its thin edge and on the side the sun is on, and grey underneath where
-      // its bulk is thick; its edge lights up as it nears the sun. The bulk is the cloud without its frayed
-      // edge, so the grey lies broad and even under it.
-      vec2 sunward = uRoofSunWay.xz / max( length( uRoofSunWay.xz ), 0.001 );
-      float deep = smoothstep( 0.58, 1.02, bulk );
-      float facing = clamp( 0.5 + ( bulk - skyCloud( q + sunward * 0.35, pixel, 2 ) ) * 1.3, 0.0, 1.0 );
-      // The small heaps on it stand proud into the light; the hollows between them are greyer.
-      vec3 body = mix( uCloudLit, uCloudDark, clamp( deep * 0.56 + ( 0.5 - facing ) * 0.5 - fray * 0.5, 0.0, 0.8 ) );
-      body += uSunGlow * pow( toSun, 10.0 ) * ( 1.0 - deep ) * 1.6;
-      // Far off the clouds pale into the sky.
-      float far = pow( 1.0 - up, 6.0 );
-      sky = mix( sky, mix( body, uSkyRim, far ), cloud * ( 1.0 - 0.5 * far ) );
-      hidden = cloud;
-    }
-  }
+  float hidden;
+  sky = skyClouds( sky, eye.xz, look.xz / up, up, toSun, hidden );
   // The sun's disc, drawn a little larger than it is so that it shows from across a room, and its glare.
   sky += uSunSeen * ( smoothstep( 0.99986, 0.99995, toSun ) + 0.03 * pow( toSun, 2500.0 ) + 0.004 * pow( toSun, 300.0 ) ) * ( 1.0 - 0.94 * hidden );
   // What the glass mirrors: the ray goes down the well, and meets one of its sides or leaves it for the room.
@@ -1188,6 +1119,15 @@ export const FIXTURE_SHEEN = `
   vec3 fixtureFace = inverseTransformDirection( normal, viewMatrix );
   float fixtureAlong = 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) );
   totalEmissiveRadiance += uStrip * ( 0.05 * ( 1.0 - abs( fixtureFace.y ) ) + 0.1 * fixtureAlong * fixtureAlong * fixtureAlong );
+}`;
+
+// A glazing bar under a skylight. Anodised metal is not a mirror: it gives back the light that falls on it,
+// broadly. The sky is on a bar's sides and not underneath it, and the sun on whatever is turned to it.
+export const BAR_LIT = `
+{
+  vec3 barFace = inverseTransformDirection( normal, viewMatrix );
+  float barSide = 1.0 - abs( barFace.y );
+  totalEmissiveRadiance += diffuseColor.rgb * ( uBarSky * ( 0.75 * barSide + 0.4 ) + uRoofSun * 0.7 * max( dot( barFace, uRoofSunWay ), 0.0 ) );
 }`;
 
 // The lacquer panels of the passage. They mirror a picture of everything around the middle of the passage,

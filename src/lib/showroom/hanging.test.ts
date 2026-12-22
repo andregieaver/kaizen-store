@@ -193,6 +193,14 @@ describe("the hanging plan", () => {
     expect(Object.values(FRAMES)).not.toContain(BARE);
   });
 
+  it("hangs a room of frameless canvases at the works' own sizes, deeper off the wall than any frame's glass (D1074)", () => {
+    expect(FRAMES.canvas.bar).toBe(0);
+    expect(outerSize(0.5, 0.7, FRAMES.canvas)).toEqual({ w: 0.5, h: 0.7 });
+    expect(outerSize(1.6, 1.1, FRAMES.canvas)).toEqual({ w: 1.6, h: 1.1 });
+    // A stretcher is thicker than the 2 cm a single unframed work stands off the wall of a framed room.
+    expect(FRAMES.canvas.depth).toBeGreaterThan(BARE.depth);
+  });
+
   it("gives a larger room to more works, never a lower one", () => {
     const sized = (count: number) => planHanging(Array.from({ length: count }, (_, i) => outerSize(SIZES_CM[i % 10][0] / 100, SIZES_CM[i % 10][1] / 100, FRAMES.black))).rooms[0];
     const [ten, thirty] = [sized(10), sized(30)];

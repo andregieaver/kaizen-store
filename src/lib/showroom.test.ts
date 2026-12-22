@@ -347,7 +347,7 @@ describe("how a work hangs", () => {
 
 describe("the still picture", () => {
   it("is the gallery by day: chalk over concrete, black frames, no lamp's pool", () => {
-    expect(stillOf(undefined)).toEqual({ wall: "#eeeae3", floor: "#a9a59e", frame: "#161514", mount: false, pool: 0, lamp: "#ffe6cc" });
+    expect(stillOf(undefined)).toEqual({ wall: "#eeeae3", floor: "#a9a59e", frame: "#161514", mount: false, frameless: false, pool: 0, lamp: "#ffe6cc" });
   });
 
   it("darkens with the light and pools a lamp on each work", () => {
@@ -362,6 +362,9 @@ describe("the still picture", () => {
     expect(stillOf({ wallColour: "#102030", floorColour: "#AABBCC", spotsColour: "#ff0000" })).toMatchObject({ wall: "#102030", floor: "#aabbcc", lamp: "#ff0000" });
     expect(stillOf({ wallColour: "red" }).wall).toBe("#eeeae3");
     expect(stillOf({ frames: "white" }).mount).toBe(true);
+    // A room of frameless canvases (D1074) paints no frame and no mount round a work.
+    expect(stillOf({ frames: "canvas" })).toMatchObject({ frameless: true, mount: false });
+    expect(stillOf({ frames: "oak" }).frameless).toBe(false);
   });
 
   it("mixes two colours by a share", () => {

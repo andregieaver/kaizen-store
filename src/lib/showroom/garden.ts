@@ -15,6 +15,7 @@ import { GARDEN_DEEP, GROUNDS, cardShapes, halvesFor, layGarden } from "./garden
 import type { CardsHow, Card, GardenHouse, Laid, PartName, Quad } from "./garden-layout";
 import { clamp, ease, lerp } from "./garden-plants";
 import type { Pair, Triple } from "./options";
+import { cloudPass } from "./sky";
 
 /** The garden's four seasons: the names in `YEAR`. */
 export type GardenSeason = "spring" | "summer" | "autumn" | "winter";
@@ -863,10 +864,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     const amount = U.uCloud.value.x;
     if (amount < 0.001) return 1;
     const wind = U.uWind.value;
-    const qx = U.uOrigin.value.x * 0.011 - wind.x * clock * 0.085;
-    const qy = U.uOrigin.value.z * 0.011 - wind.y * clock * 0.085;
-    const n = 0.5 + 0.27 * Math.sin(qx * 1.7 + 1.3 * Math.sin(qy * 1.3 + 0.5)) + 0.23 * Math.sin(qy * 2.3 - qx * 0.9 + 2.0 + 0.8 * Math.sin(qx * 0.7));
-    return 1 - amount * ease(clamp((n - 0.5) / 0.35, 0, 1));
+    return cloudPass(U.uOrigin.value.x * 0.011 - wind.x * clock * 0.085, U.uOrigin.value.z * 0.011 - wind.y * clock * 0.085, clock, amount);
   }
 
   function change(instant: boolean) {

@@ -5,14 +5,14 @@ import * as THREE from "three";
 
 import { BLIND_LOOK, FIXTURE_COLOUR, MOUNT_COLOUR } from "./options";
 import type { Shader } from "./options";
-import { FIXTURE_SHEEN, FRAME_JOINT, FRAME_PLACE, SLAT_BEGIN, SLAT_CLOTH, SLAT_LIT, SLAT_PARS, SLAT_PARS_FRAGMENT, SLAT_PLACE, SLAT_TURN } from "./shaders";
+import { BAR_LIT, FIXTURE_SHEEN, FRAME_JOINT, FRAME_PLACE, SLAT_BEGIN, SLAT_CLOTH, SLAT_LIT, SLAT_PARS, SLAT_PARS_FRAGMENT, SLAT_PLACE, SLAT_TURN } from "./shaders";
 
 /**
  * Made once for a room and kept from one build to the next, so no shader is compiled twice. `strip` is the room's own measure of the LED
  * strips' light on what is beside them: handed over as it is, so a dimmer or a colour wheel reaches the metal too. `sunlit` gives a
  * material the sun through the roof glass, on top of the light it has.
  */
-export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>, sunlit: (shader: Shader) => void) {
+export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>, sunlit: (shader: Shader) => void, overhead: Record<string, THREE.IUniform>) {
   // The lamp rails and the spots are black anodised metal, which shows a sheen: it mirrors the room, dimly.
   function fixtureMetal(name: string, more: (shader: Shader) => void = () => {}) {
     const made = new THREE.MeshStandardMaterial({ color: FIXTURE_COLOUR, roughness: 0.5, metalness: 0.85, envMapIntensity: 1.4 });
@@ -41,6 +41,14 @@ export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>, sunlit: (
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - clamp( vGlow * 4.0, 0.0, 1.0 );\ndiffuseColor.rgb *= 1.0 - 0.8 * clamp( vGlow * 4.0, 0.0, 1.0 );")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uLens * vGlow * vGlow;");
   });
+  // A skylight's glazing bars are the same metal, and hang right under the glass: the sky lights their sides
+  // and the sun the side turned to it (BAR_LIT). `overhead` is that sky and that sun.
+  const barMat = fixtureMetal("a glazing bar", (shader) => {
+    Object.assign(shader.uniforms, overhead);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uBarSky;\nuniform vec3 uRoofSun;\nuniform vec3 uRoofSunWay;")
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${BAR_LIT}`);
+  });
   const frameMat = new THREE.MeshStandardMaterial({ metalness: 0 });
   const frameJoint = { value: 0.4 };
   frameMat.onBeforeCompile = (shader) => {
@@ -63,7 +71,7 @@ export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>, sunlit: (
     sunlit(shader);
   };
   mountMat.customProgramCacheKey = () => "a mount";
-  return { trackMat, headGlow, headMat, frameMat, frameJoint, mountMat };
+  return { trackMat, headGlow, headMat, barMat, frameMat, frameJoint, mountMat };
 }
 
 /** What stands in a window on the garden, made once for a room. `win` is the room's own uniforms of the window wall (`WINDOW_PARS`). */

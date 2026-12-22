@@ -293,7 +293,7 @@ export const STILL_FLOORS: Record<(typeof SHOWROOM_FLOORS)[number], string> = {
   parquet: "#b99670",
   mirror: "#b8b8b4",
 };
-const STILL_FRAMES: Record<(typeof SHOWROOM_FRAMES)[number], string> = { black: "#161514", oak: "#a98556", white: "#f1eee8" };
+const STILL_FRAMES: Record<(typeof SHOWROOM_FRAMES)[number], string> = { black: "#161514", oak: "#a98556", white: "#f1eee8", canvas: "#e2dccf" };
 
 /**
  * The room as it comes, for the settings that show what an unset key is (`showroom.test.ts` holds each to the room's own tables): a
@@ -343,6 +343,8 @@ export type ShowroomStill = {
   frame: string;
   /** The frames hold a mount round each work (the white ones). */
   mount: boolean;
+  /** No work has a frame (D1074): each hangs as a canvas, as one sold without a frame does in any room. */
+  frameless: boolean;
   /** How strongly a spot pools on each work, 0 to 1: nothing by day. */
   pool: number;
   /** The lamps' colour. */
@@ -360,6 +362,7 @@ export function stillOf(look: ShowroomLook | undefined): ShowroomStill {
     floor: mixColours(own(look?.floorColour, STILL_FLOORS[look?.floor ?? "concrete"]), STILL_DARK, (1 - light.wall) * 0.8),
     frame: STILL_FRAMES[frames],
     mount: frames === "white",
+    frameless: frames === "canvas",
     pool: Math.min(1, light.pool * spots),
     lamp: own(look?.spotsColour, "#ffe6cc"),
   };

@@ -8,9 +8,10 @@ import { arrival, BARE, FRAMES, HANGING, inRoom, lookingOut, onFloor, outerSize,
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { pictureLoader } from "./pictures";
+import { cloudPass } from "./sky";
 import { pointerInput } from "./pointer";
 import { GARDEN_GLASS } from "./shaders";
 import { shapeTools } from "./shapes";
@@ -136,11 +137,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // How much of the room's own sun gets past its clouds just now: the garden's cloudOver (`garden.ts`), over
   // the middle of the first room.
   function cloudOwn() {
-    const qx = -ROOF_SUN.wind[0] * roofClock * 0.085;
-    const qy = -ROOF_SUN.wind[1] * roofClock * 0.085;
-    const n = 0.5 + 0.27 * Math.sin(qx * 1.7 + 1.3 * Math.sin(qy * 1.3 + 0.5)) + 0.23 * Math.sin(qy * 2.3 - qx * 0.9 + 2.0 + 0.8 * Math.sin(qx * 0.7));
-    const t = clamp((n - 0.5) / 0.35, 0, 1);
-    return 1 - ROOF_SUN.cloud * t * t * (3 - 2 * t);
+    return cloudPass(-ROOF_SUN.wind[0] * roofClock * 0.085, -ROOF_SUN.wind[1] * roofClock * 0.085, roofClock, ROOF_SUN.cloud);
   }
   // The room's own clouds drift on by the time that has passed; a garden's go by the garden's clock.
   function driftOn(now: number) {
@@ -193,11 +190,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     roof.uRoofSun.value.multiply(look.roofTone).multiplyScalar(look.roofSun);
     skyGlass.uRoofCloud.value.set(cover, roofClock, windX, windZ);
 
-    // The lower the sun, the wider the shadow of a glazing bar (4 cm wide, 5.5 cm under the glass) and of a
-    // bench's seat (5 cm thick).
+    // The lower the sun, the wider the shadow of a glazing bar (its flange, or its stem and how far that hangs
+    // under the glass: GLAZING) and of a bench's seat (5 cm thick).
     const slant = 1 / Math.max(way.y, 0.05);
-    roof.uRoofBars.value.y = 0.02 + 0.0275 * slant * Math.abs(way.x);
-    roof.uRoofBars.value.z = 0.02 + 0.0275 * slant * Math.abs(way.z);
+    const barShade = (hangs: number, lean: number) => Math.max(GLAZING.flange, GLAZING.stem + hangs * slant * Math.abs(lean)) / 2;
+    roof.uRoofBars.value.y = barShade(GLAZING.slim, way.x);
+    roof.uRoofBars.value.z = barShade(GLAZING.deep, way.z);
     const seats = roofBuilt ? roofBuilt.seats : [];
     roof.uRoofBench.value.forEach((seat, n) => {
       if (seats[n]) seat.set(seats[n][0], seats[n][1], seats[n][2] + 0.025 * slant * Math.abs(way.x), seats[n][3] + 0.025 * slant * Math.abs(way.z));
@@ -261,13 +259,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     ceil.uCeilGrain.value = options.ceilingGrain;
     ceil.uCeilShine.value.set(options.ceilingShine, lerp(0.3, 0.035, options.ceilingShine));
     lamp.uGlow.value = options.glow ? 1 : 0;
-    const glass = options.surface === "glass";
-    surface.uGlass.value.set(glass ? GLASS_SHARE[0] : 0, glass ? GLASS_SHARE[1] : 0);
-    surface.uCanvas.value = options.surface === "canvas" ? 1 : 0;
     const frame = FRAMES[options.frames];
+    // Without frames (D1074) every work is a canvas, whatever the room says a work is seen through: no glass
+    // lies over a canvas.
+    const glass = options.surface === "glass" && frame.bar > 0;
+    surface.uGlass.value.set(glass ? GLASS_SHARE[0] : 0, glass ? GLASS_SHARE[1] : 0);
+    surface.uCanvas.value = options.surface === "canvas" || !frame.bar ? 1 : 0;
     // The shade of the frame's lip on the work: wide along the top, a hairline elsewhere. Round a mount it
-    // is the mount that takes it, and the work only has the edge of the card's window.
-    if (frame.mat) surface.uLip.value.set(0.0035, 0.0018, 0.0015, surface.uLip.value.w);
+    // is the mount that takes it, and the work only has the edge of the card's window. No frame, no lip.
+    if (!frame.bar) surface.uLip.value.set(1e-6, 1e-6, 1e-6, surface.uLip.value.w);
+    else if (frame.mat) surface.uLip.value.set(0.0035, 0.0018, 0.0015, surface.uLip.value.w);
     else surface.uLip.value.set(0.013, 0.0045, 0.003, surface.uLip.value.w);
     frameJoint.value = FRAME_LOOKS[options.frames].joint;
     if (glareMesh) glareMesh.visible = options.glow;

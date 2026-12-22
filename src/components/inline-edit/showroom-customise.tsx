@@ -237,7 +237,7 @@ function RoomSwatch({ look }: { look: ShowroomLook }) {
   return (
     <span aria-hidden="true" className="kfsc-swatch">
       <i style={{ backgroundColor: still.wall }}>
-        <b style={{ borderColor: still.frame }} />
+        <b style={still.frameless ? { borderColor: still.frame, backgroundColor: still.frame } : { borderColor: still.frame }} />
       </i>
       <u style={{ backgroundColor: still.floor }} />
     </span>
@@ -536,7 +536,10 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
 
                 <Part name="frames" title={w.frames}>
                   <Choices quiet legend={w.frames} name="frames" options={SHOWROOM_FRAMES.map((value) => ({ value, label: w.frameKinds[value] }))} {...named("frames", "black")} />
-                  <Choices legend={w.surface} name="surface" options={SHOWROOM_SURFACES.map((value) => ({ value, label: w.surfaces[value] }))} {...named("surface", "glass")} />
+                  {/* A canvas without a frame has no glass to choose (D1074). */}
+                  {look.frames !== "canvas" && (
+                    <Choices legend={w.surface} name="surface" options={SHOWROOM_SURFACES.map((value) => ({ value, label: w.surfaces[value] }))} {...named("surface", "glass")} />
+                  )}
                 </Part>
 
                 <Part name="lamps" title={w.lamps}>

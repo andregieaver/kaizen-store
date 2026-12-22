@@ -25,7 +25,8 @@ export const SHOWROOM_WALLS = ["chalk", "clay", "ink"] as const;
 export const SHOWROOM_CEILINGS = ["white", "clay", "ink", "mirror"] as const;
 export const SHOWROOM_FLOORS = ["concrete", "oak", "stone", "marble", "tiles", "parquet", "mirror"] as const;
 export const SHOWROOM_TINTS = ["clear", "smoke", "amber", "gold"] as const;
-export const SHOWROOM_FRAMES = ["black", "oak", "white"] as const;
+/** What holds a work (D1074): a frame, or `canvas` for none, where every work hangs as a canvas on its stretcher and no glass lies over it. */
+export const SHOWROOM_FRAMES = ["black", "oak", "white", "canvas"] as const;
 export const SHOWROOM_SURFACES = ["glass", "canvas"] as const;
 export const SHOWROOM_PASSAGES = ["black", "slats", "none"] as const;
 /** The glass in the roof (D1069): clear as it comes, or a grey glass that keeps most of the sun out. */

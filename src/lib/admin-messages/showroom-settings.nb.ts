@@ -58,7 +58,7 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   shine: "{part}: glans",
   grain: "{part}: struktur",
   frames: "Rammer",
-  frameKinds: { black: "Svart", oak: "Eik", white: "Hvit med passepartout" },
+  frameKinds: { black: "Svart", oak: "Eik", white: "Hvit med passepartout", canvas: "Ingen: lerret på blindramme" },
   surface: "Et verk ses",
   surfaces: { glass: "Bak glass", canvas: "På lerret" },
   passage: "Et rom til",

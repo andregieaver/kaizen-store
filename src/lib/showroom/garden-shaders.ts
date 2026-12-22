@@ -3,6 +3,8 @@
 // All of it works in the garden's own space (metres, y up, as the room's), whichever way up it is drawn:
 // in the picture the room's floor mirrors, the garden is drawn upside down and `uFlip` says so.
 
+import { CLOUD_FORM } from "./sky";
+
 export const PARS = `
 precision highp sampler2DShadow;
 precision highp sampler3D;
@@ -130,11 +132,12 @@ vec3 gMirrored( vec3 from, vec3 way, float blurred ) {
 }
 
 // Clouds cross the sun: their shadows drift over the garden with the wind, a few hundred metres across.
+// Where they stand, and how they grow and thin as they go, is the sky's own telling (sky.ts).
+${CLOUD_FORM}
 float gCloud( vec3 p ) {
   if ( uCloud.x < 0.001 ) return 1.0;
   vec2 q = ( p.xz - uSunWay.xz * ( ( p.y - uOrigin.y ) / max( uSunWay.y, 0.2 ) ) ) * 0.011 - uWind.xy * uTime * 0.085;
-  float n = 0.5 + 0.27 * sin( q.x * 1.7 + 1.3 * sin( q.y * 1.3 + 0.5 ) ) + 0.23 * sin( q.y * 2.3 - q.x * 0.9 + 2.0 + 0.8 * sin( q.x * 0.7 ) );
-  return 1.0 - uCloud.x * smoothstep( 0.5, 0.85, n );
+  return cloudPass( q, uTime, uCloud.x );
 }
 // How much of the sky a place sees: all of it in the open, less at the foot of a hedge or a planter, little
 // under a tree's crown. Read from the picture of the garden from above, at three widths: whatever stands

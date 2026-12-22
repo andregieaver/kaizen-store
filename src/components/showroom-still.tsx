@@ -46,7 +46,7 @@ export function ShowroomStill({
     <>
       <span className="kfs-wall">
         {works.slice(0, STILL_WORKS).map((work) => (
-          <span key={work.key} className={work.only ? `kfs-spot ${work.only}` : "kfs-spot"} data-drawn={isDrawing(work.url) ? "" : undefined} data-bare={work.bare ? "" : undefined}>
+          <span key={work.key} className={work.only ? `kfs-spot ${work.only}` : "kfs-spot"} data-drawn={isDrawing(work.url) ? "" : undefined} data-bare={work.bare || still.frameless ? "" : undefined}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the owner's own picture in its own shape, the file the list under it shows */}
             <img
               src={work.url}

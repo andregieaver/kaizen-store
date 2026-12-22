@@ -4,7 +4,7 @@
 import * as THREE from "three";
 
 import type { Frame, HangingPlan } from "./hanging";
-import { PROUD, REVEAL, WELL_DEEP } from "./options";
+import { GASKET_SHADE, GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
 import type { BandSide, Box, Disposable, Gatherer, Pair, Triple } from "./options";
 
 /**
@@ -186,6 +186,21 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
     }
   }
 
+  // A canvas on its stretcher, a work `w` by `h` metres standing `deep` off the wall: its face one unit square
+  // (the work's own size stretches it) and its four sides, which carry the picture on round the edge, each a
+  // strip of it as wide as the stretcher is deep, turned over.
+  function stretched(w: number, h: number, deep: number) {
+    const into = gathered();
+    const u = deep / w;
+    const v = deep / h;
+    into.face([[-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0]], [0, 0, 1], unmoved, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+    into.face([[-0.5, 0.5, 0], [0.5, 0.5, 0], [0.5, 0.5, -deep], [-0.5, 0.5, -deep]], [0, 1, 0], unmoved, [[0, 1], [1, 1], [1, 1 - v], [0, 1 - v]]);
+    into.face([[0.5, -0.5, 0], [-0.5, -0.5, 0], [-0.5, -0.5, -deep], [0.5, -0.5, -deep]], [0, -1, 0], unmoved, [[1, 0], [0, 0], [0, v], [1, v]]);
+    into.face([[0.5, -0.5, 0], [0.5, -0.5, -deep], [0.5, 0.5, -deep], [0.5, 0.5, 0]], [1, 0, 0], unmoved, [[1, 0], [1 - u, 0], [1 - u, 1], [1, 1]]);
+    into.face([[-0.5, -0.5, -deep], [-0.5, -0.5, 0], [-0.5, 0.5, 0], [-0.5, 0.5, -deep]], [-1, 0, 0], unmoved, [[u, 0], [0, 0], [0, 1], [u, 1]]);
+    return into.shape();
+  }
+
   // The seat of a bench: a slab with its upper edges planed off, the grain running its length.
   function seatShape(wx: number, wy: number, wz: number, c: number) {
     const into = gathered();
@@ -233,7 +248,7 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
   function ceilings(rooms: HangingPlan["rooms"], first: HangingPlan["rooms"][number]) {
     const slab = gathered({ uv1: 2, aWell: 3 });
     const panes = gathered();
-    const barList: number[][] = []; // the glazing bars, each a box: where its middle is and how big it is
+    const barList: number[][] = []; // the glazing bars' parts, each a box: where its middle is, how big it is and how dark
     const paneCount = Math.max(4, Math.round((first.z * 0.62) / 1.3));
     const onSlab: Triple[] = [[-1, 0, 0], [-1, 0, 0], [-1, 0, 0], [-1, 0, 0]];
     for (const room of rooms) {
@@ -263,17 +278,25 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
       }
       const lap = 0.03;
       panes.face([point(-a - lap, -b - lap, glassAt), point(a + lap, -b - lap, glassAt), point(a + lap, b + lap, glassAt), point(-a - lap, b + lap, glassAt)], [0, -1, 0], unmoved);
-      // The glazing: a frame in the corner between the well and the glass, one bar down the middle and a
-      // bar between every two panes, all of them metal with a thickness.
+      // The glazing (GLAZING): a frame in the corner between the well and the glass, a bar between every two
+      // panes and a slimmer one down the middle. A bar is a T: the gasket against the glass, the flange under
+      // it and the stem that hangs from that. `along` is 1 for a bar that runs the room's depth.
       const barTop = glassAt + 0.004;
-      barList.push(
-        [room.cx - a + 0.02, barTop - 0.035, room.cz, 0.06, 0.07, 2 * b + 0.02],
-        [room.cx + a - 0.02, barTop - 0.035, room.cz, 0.06, 0.07, 2 * b + 0.02],
-        [room.cx, barTop - 0.035, room.cz - b + 0.02, 2 * a + 0.02, 0.07, 0.06],
-        [room.cx, barTop - 0.035, room.cz + b - 0.02, 2 * a + 0.02, 0.07, 0.06],
-        [room.cx, barTop - 0.0275, room.cz, 0.04, 0.055, 2 * b],
-      );
-      for (let k = 1; k < paneCount; k += 1) barList.push([room.cx, barTop - 0.0275, room.cz - b + (k * 2 * b) / paneCount, 2 * a, 0.055, 0.04]);
+      const { stem, deep, slim, flange, plate, gasket, rubber, edge } = GLAZING;
+      const bar = (x: number, z: number, long: number, along: number, hangs: number, wide = stem, lip = flange, seal = gasket) => {
+        const part = (across: number, high: number, top: number, shade: number) =>
+          barList.push([room.cx + x, top - high / 2, room.cz + z, along ? across : long, high, along ? long : across, shade]);
+        part(seal, rubber, barTop, GASKET_SHADE);
+        part(lip, plate, barTop - rubber, 1);
+        part(wide, hangs - rubber - plate, barTop - rubber - plate, 1);
+      };
+      // The frame's stem lies against the plaster; its gasket shows on the side of the glass only.
+      for (const side of [-1, 1]) {
+        bar(side * (a - edge / 2), 0, 2 * b + 0.02, 1, deep, edge, edge + 0.006, edge + 0.024);
+        bar(0, side * (b - edge / 2), 2 * a + 0.02, 0, deep, edge, edge + 0.006, edge + 0.024);
+      }
+      bar(0, 0, 2 * b, 1, slim);
+      for (let k = 1; k < paneCount; k += 1) bar(0, -b + (k * 2 * b) / paneCount, 2 * a, 0, deep);
     }
     const slabShape = slab.shape();
     // A side of a well is lit as the ceiling is, from the room below, and then by how far up it is: for
@@ -314,5 +337,5 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
     return plasterShape;
   }
 
-  return { sheet, stretch, trimmed, placed, local, spot, turn, size, noTurn, quarterRound, at, instanced, gathered, frameBars, band, seatShape, doorway, ceilings, doorwayPlaster };
+  return { sheet, stretch, trimmed, placed, local, spot, turn, size, noTurn, quarterRound, at, instanced, gathered, stretched, frameBars, band, seatShape, doorway, ceilings, doorwayPlaster };
 }

@@ -37,9 +37,9 @@ owner*. Every extension, and what it costs, is under **Account**, **Extensions**
 That is all a room needs. Each work hangs in its picture's own shape. A product's width, height and whether it is framed are set on the
 product, under its details, and shown on the label.
 
-**Customise** holds the rest: the light, the walls, the ceiling and the floor with their own colour, shine and grain, the frames,
-whether a work is behind glass or on canvas, the three lamps with their brightness and colour, and a second room joined by a passage
-when there are more works than one room holds.
+**Customise** holds the rest: the light, the walls, the ceiling and the floor with their own colour, shine and grain, the frames (or
+none: every work as a stretched canvas, for paintings), whether a work is behind glass or on canvas, the three lamps with their
+brightness and colour, and a second room joined by a passage when there are more works than one room holds.
 
 ## Windows and a garden
 

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { FRAMES } from "./hanging";
 import { fittingMaterials, windowMaterials } from "./materials";
-import { BAR_COLOUR, CEILING_COLOUR, CEILING_FINISH, CEILINGS, finishChoices, FLOOR_GRAIN, hangChoices, FLOORS, HEAD_PROFILE, LAMP_NAMES, lampChoices, LAMPS, MOODS, PANEL_WIDTH, PASSAGES, RoomError, WALL_FINISH, WALLS, WELL_DEEP, BLIND, BLIND_LOOK, blindChoices, gardenChoices, WINDOW } from "./options";
+import { CEILING_COLOUR, GLAZING, CEILING_FINISH, CEILINGS, finishChoices, FLOOR_GRAIN, hangChoices, FLOORS, HEAD_PROFILE, LAMP_NAMES, lampChoices, LAMPS, MOODS, PANEL_WIDTH, PASSAGES, RoomError, WALL_FINISH, WALLS, WELL_DEEP, BLIND, BLIND_LOOK, blindChoices, gardenChoices, WINDOW } from "./options";
 import type { Choice, FloorKey, LampColourKey, LampKey, OpeningKey, RoomOptions, RoomSetup, Shader, TextureOptions } from "./options";
 import { CEILING_PAINT, CEILING_PARS, DECAL_VERTEX, FLOOR_MIRROR, FLOOR_PAINT, FLOOR_PARS, GLARE_FRAGMENT, GLARE_VERTEX, GLASS_FRAGMENT, GLASS_VERTEX, LACQUER_FRAGMENT, LACQUER_VERTEX, LAMP_ON, LAMP_PARS, LAMP_PLACE, ROOF_PARS, ROOM_SEEN, SHADOW_FRAGMENT, SUN_ON, SUN_PLACE, WALL_PAINT, WINDOW_PARS } from "./shaders";
 import type { LampSurface } from "./shaders";
@@ -226,7 +226,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     uRoofSunWay: { value: new THREE.Vector3(0.25, 0.85, 0.47) },
     uRoofSun: { value: new THREE.Color(0, 0, 0) },
     uRoofGlass: { value: new THREE.Vector4(1, 1, 3.6, WELL_DEEP) },
-    uRoofBars: { value: new THREE.Vector4(1.3, 0.02, 0.02, 0.05) },
+    uRoofBars: { value: new THREE.Vector4(1.3, GLAZING.flange / 2, GLAZING.flange / 2, GLAZING.edge) },
     uRoofRooms: { value: new THREE.Vector4(-1e5, 0, 1e5, 0) },
     uRoofDoor: { value: new THREE.Vector2(0, 0) },
     uRoofBench: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
@@ -351,9 +351,8 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     uWellDeep: { value: WELL_DEEP },
   };
   const glassMat = new THREE.ShaderMaterial({ uniforms: { ...seen, ...skyGlass }, vertexShader: GLASS_VERTEX, fragmentShader: GLASS_FRAGMENT });
-  const barMat = new THREE.MeshLambertMaterial({ color: BAR_COLOUR });
-  // The lamp rails and the spots, a frame's bars and a mount, and what stands in a window on the garden (`materials.ts`).
-  const { trackMat, headGlow, headMat, frameMat, frameJoint, mountMat } = fittingMaterials(lamp.uStrip, sunlit);
+  // The lamp rails and the spots, a skylight's glazing bars, a frame's bars and a mount, and what stands in a window on the garden (`materials.ts`).
+  const { trackMat, headGlow, headMat, barMat, frameMat, frameJoint, mountMat } = fittingMaterials(lamp.uStrip, sunlit, { uBarSky: skyWell, uRoofSun: roof.uRoofSun, uRoofSunWay: roof.uRoofSunWay });
   const { glassEdgeMat, blindMat, cornerBlindMat, cornerTurn, railMat, wandShape } = windowMaterials(win);
   const plaqueMat = new THREE.MeshLambertMaterial({ emissive: "#ffffff", emissiveIntensity: 0 });
   plaqueMat.onBeforeCompile = sunlit;

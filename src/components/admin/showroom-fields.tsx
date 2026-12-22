@@ -491,12 +491,15 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             value={look.frames ?? "black"}
             onChange={(value) => setLook({ frames: value === "black" ? undefined : value })}
           />
-          <Choices
-            legend={w.surface}
-            options={SHOWROOM_SURFACES.map((value) => ({ value, label: w.surfaces[value] }))}
-            value={look.surface ?? "glass"}
-            onChange={(value) => setLook({ surface: value === "glass" ? undefined : value })}
-          />
+          {/* A canvas without a frame has no glass to choose (D1074). */}
+          {look.frames !== "canvas" && (
+            <Choices
+              legend={w.surface}
+              options={SHOWROOM_SURFACES.map((value) => ({ value, label: w.surfaces[value] }))}
+              value={look.surface ?? "glass"}
+              onChange={(value) => setLook({ surface: value === "glass" ? undefined : value })}
+            />
+          )}
 
           <fieldset className="flex flex-col gap-4">
             <legend className="float-left mb-2 w-full text-sm font-medium">{w.lamps}</legend>
@@ -591,7 +594,7 @@ function Dot({ colour }: { colour: string }) {
 /** A room's little picture: its wall over its floor with a frame on it, in the colours its still picture is painted in. */
 function RoomSwatch({ look }: { look: ShowroomLook }) {
   const still = stillOf(look);
-  const frame: CSSProperties = { borderColor: still.frame, backgroundColor: "#f6f3ec" };
+  const frame: CSSProperties = { borderColor: still.frame, backgroundColor: still.frameless ? still.frame : "#f6f3ec" };
   return (
     <span aria-hidden className="flex h-5 w-7 flex-col overflow-hidden rounded-sm border border-line">
       <span className="flex flex-1 items-center justify-center" style={{ backgroundColor: still.wall }}>

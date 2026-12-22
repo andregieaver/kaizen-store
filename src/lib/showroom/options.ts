@@ -288,7 +288,7 @@ export const ROOF_SUN: { round: number; high: number; light: Triple; cloud: numb
 // sun is on it and its underside, how much of the sky the clouds take, the sun's own disc (the moon's at
 // night), the glow round it, and how brightly the stars show. By day it is the garden's summer sky (`garden.ts`).
 export const ROOF_SKIES: Record<"day" | "dusk" | "night", RoofSky> = {
-  day: { high: [0.3, 0.43, 0.575], rim: [0.6, 0.68, 0.757], lit: [1.8, 1.77, 1.7], dark: [0.58, 0.62, 0.7], cover: 0.42, disc: [70, 64, 52], glow: [1.1, 1.0, 0.86], stars: 0 },
+  day: { high: [0.3, 0.43, 0.575], rim: [0.6, 0.68, 0.757], lit: [1.8, 1.77, 1.7], dark: [0.46, 0.5, 0.58], cover: 0.42, disc: [70, 64, 52], glow: [1.1, 1.0, 0.86], stars: 0 },
   dusk: { high: [0.178, 0.213, 0.306], rim: [0.59, 0.46, 0.42], lit: [0.95, 0.52, 0.42], dark: [0.15, 0.15, 0.22], cover: 0.45, disc: [0, 0, 0], glow: [0.5, 0.26, 0.16], stars: 0.12 },
   night: { high: [0.0065, 0.0195, 0.036], rim: [0.018, 0.023, 0.031], lit: [0.03, 0.035, 0.05], dark: [0.008, 0.01, 0.016], cover: 0, disc: [2.4, 2.5, 2.7], glow: [0.012, 0.015, 0.022], stars: 1 },
 };
@@ -391,6 +391,7 @@ export const FRAME_LOOKS: Record<FrameKey, FrameLook> = {
   black: { colour: "#161514", rough: 0.42, grain: false, joint: 0.35 },
   oak: { colour: "#ffffff", rough: 0.62, grain: true, joint: 0.5 },
   white: { colour: "#f1eee8", rough: 0.5, grain: false, joint: 0.45 },
+  canvas: { colour: "#f1eee8", rough: 0.9, grain: false, joint: 0 }, // no bars to give a look to
 };
 export const FRAME_SINK = 0.008; // a work lies this far behind the face of its frame
 export const MOUNT_CARD = 0.0015; // a mount is card this thick, cut on the slant round its window
@@ -400,7 +401,13 @@ export const WELL_DEEP = 0.28; // the glass of a skylight lies this far above th
 export const RAIL_WIDE = 0.036; // the lamp rail, a metal profile that lies against the ceiling
 export const RAIL_HIGH = 0.034;
 export const FIXTURE_COLOUR = "#555452"; // the rails and the spots: black anodised metal, as light as it mirrors
-export const BAR_COLOUR = "#8f9092"; // the glazing bars of the skylights
+// The glazing of a skylight, seen from below: T-bars of the black anodised metal the lamp rails and the window
+// frames are of. A bar's stem is `stem` wide and hangs `deep` under the glass (`slim` for the one down the
+// middle, which only steadies the bars across); the flange the panes lie on is `flange` wide and `plate` thick,
+// and between it and the glass lies a rubber gasket, `gasket` wide and `rubber` thick: a black line along both
+// sides of every bar. `edge` is how far the frame round the well stands in from the plaster.
+export const GLAZING = { stem: 0.032, deep: 0.085, slim: 0.06, flange: 0.054, plate: 0.009, gasket: 0.074, rubber: 0.005, edge: 0.045 };
+export const GASKET_SHADE = 0.1; // how dark the rubber is beside the metal
 // A spot's head as it is turned on a lathe, each point its radius, how far along the head it is (the lens
 // end is the lower one) and how much of the lens's light it has: from the middle of the lens out, down the
 // baffle to the rim, back along the body with its two cooling grooves, and over the back to the middle.

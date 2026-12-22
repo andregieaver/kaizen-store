@@ -37,8 +37,9 @@ utvidelsene, og hva de koster, finner du under **Konto**, **Utvidelser**.
 Mer trenger ikke et rom. Hvert verk henger i bildets egen form. Bredden, høyden og om verket har ramme, setter du på produktet, under
 detaljene, og de vises på etiketten.
 
-**Tilpass** har resten: lyset, veggene, taket og gulvet med egen farge, glans og struktur, rammene, om et verk er bak glass eller på
-lerret, de tre lampene med lysstyrke og farge, og et rom til med en passasje når det er flere verk enn ett rom rommer.
+**Tilpass** har resten: lyset, veggene, taket og gulvet med egen farge, glans og struktur, rammene (eller ingen: hvert verk som lerret
+på blindramme, for malerier), om et verk er bak glass eller på lerret, de tre lampene med lysstyrke og farge, og et rom til med en
+passasje når det er flere verk enn ett rom rommer.
 
 ## Vinduer og hage
 

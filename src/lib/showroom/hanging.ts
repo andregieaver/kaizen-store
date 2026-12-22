@@ -42,6 +42,8 @@ export const FRAMES = {
   black: { label: "Black", bar: 0.02, depth: 0.034, mat: 0 },
   oak: { label: "Oak", bar: 0.034, depth: 0.04, mat: 0 },
   white: { label: "White, with mount", bar: 0.022, depth: 0.034, mat: 0.07 },
+  // No frame at all (D1074): every work is a canvas on a deep stretcher, its picture carried on round its edges.
+  canvas: { label: "Frameless canvas", bar: 0, depth: 0.038, mat: 0 },
 } satisfies Record<string, Frame>;
 /** A work sold without a frame (D1050) hangs as it is, whatever frame the room gives the others: a canvas on its stretcher, 2 cm deep. */
 export const BARE: Frame = { label: "", bar: 0, depth: 0.02, mat: 0 };

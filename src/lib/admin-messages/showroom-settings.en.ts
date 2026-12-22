@@ -63,7 +63,7 @@ export const showroomSettingsEn = {
   shine: "{part}: shine",
   grain: "{part}: grain",
   frames: "Frames",
-  frameKinds: { black: "Black", oak: "Oak", white: "White with a mount" },
+  frameKinds: { black: "Black", oak: "Oak", white: "White with a mount", canvas: "None: a stretched canvas" },
   surface: "A work is seen",
   surfaces: { glass: "Behind glass", canvas: "On canvas" },
   passage: "A second room",
