@@ -162,3 +162,21 @@ describe("a product priced on request in a bundle", () => {
     ]);
   });
 });
+
+describe("a bundle whose products are sold only together (D1078)", () => {
+  it("is kept as the editor saves it, on a new bundle and on one that was sold beside its products", async () => {
+    const store = await bundleStore("bundle-together");
+    const { live, context, id, input } = await editorOf(store, "demo-kaffepakke");
+    expect(input.bundle?.together).toBe(false);
+    const kept = async (productId: string) => (await getProductForEdit(live, context, productId))?.bundle?.together;
+    expect(await saveProduct(live, context, id, { ...input, bundle: { ...input.bundle!, together: true } })).toEqual({ ok: true, productId: id });
+    expect(await kept(id)).toBe(true);
+    expect(await saveProduct(live, context, id, { ...input, bundle: { ...input.bundle!, together: false } })).toEqual({ ok: true, productId: id });
+    expect(await kept(id)).toBe(false);
+
+    const variants = input.variants.map((v) => ({ ...v, id: null, sku: "DEMO-SETT-2", gtin: null }));
+    const made = await saveProduct(live, context, null, { ...input, handle: "demo-sett-2", variants, bundle: { ...input.bundle!, together: true } });
+    expect(made.ok ? [] : made.problems).toEqual([]);
+    expect(made.ok && (await kept(made.productId))).toBe(true);
+  });
+});

@@ -9,8 +9,8 @@ features: []
 plans: []
 admin: /admin/{store}/products/new
 order: 40
-checked: 2026-11-04
-sources: [D322, D433]
+checked: 2026-12-22
+sources: [D322, D433, D1078]
 ---
 
 ## Make a bundle
@@ -54,6 +54,15 @@ marks that product in the bundle's list and says what to do: bring it back, give
 change the products themselves: the bundle simply waits until it is put right.
 
 The bundle is not sold in a country where one of its products is not sold.
+
+### Sell the products only together
+
+As it comes, the products in a bundle are also sold one by one. Tick **Sell these products only together** to stop that: while the
+bundle is on sale, none of them can be bought alone, in any size or colour. Each one keeps its page, which says which bundle sells it.
+Take the bundle off sale, or untick the box, and they are sold one by one again.
+
+A bundle also waits for its products: when one of them can only be bought from a date, or is being sold by auction in a
+[showroom](/docs/owners/website/showroom), the bundle cannot be bought until all of them can.
 
 ### The bundle's own details
 

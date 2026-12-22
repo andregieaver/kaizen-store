@@ -32,6 +32,8 @@ export const showroomSettingsEn = {
   stickerText: "The sticker's words",
   stickerExample: "Sold",
   stickerTextHint: "Empty says Sold, in each visitor's language.",
+  sets: "Works sold as a set",
+  setsHint: "Make a bundle of them under Products: each work's label then offers the set beside the work, or in its place when the bundle sells them only together.",
   dates: "When the works can be bought",
   datesHint: "Empty means always. Outside these times the room stays open to look at, and its works cannot be bought anywhere in your store. Times are in your store's time zone, {zone}.",
   datesNeedWorks: "First choose a category or a tag under Which works hang: times on a room of every product would close your whole store.",

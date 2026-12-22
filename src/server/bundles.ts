@@ -92,7 +92,7 @@ export async function searchComponents(reader: Runner, storeId: string, query: s
 /** A bundle's pricing and components as kept (D322), for the editor; null for a product that is not a bundle. */
 export async function bundleForEdit(reader: Runner, storeId: string, productId: string): Promise<BundleInput | null> {
   const [product] = await reader.execute<Row>(sql`
-    select bundle_pricing, bundle_percent_off from commerce.products where store_id = ${storeId}::uuid and id = ${productId}::uuid and kind = 'bundle'
+    select bundle_pricing, bundle_percent_off, bundle_together from commerce.products where store_id = ${storeId}::uuid and id = ${productId}::uuid and kind = 'bundle'
   `);
   if (!product) return null;
   const rows = await reader.execute<Row>(sql`
@@ -106,6 +106,7 @@ export async function bundleForEdit(reader: Runner, storeId: string, productId: 
     pricing: product.bundle_pricing === "computed" ? "computed" : "fixed",
     percentOff: Number(product.bundle_percent_off ?? 0),
     components: rows.map((r) => ({ variantId: String(r.component_variant_id), quantity: Number(r.quantity) })),
+    together: Boolean(product.bundle_together),
   };
 }
 

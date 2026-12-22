@@ -1063,6 +1063,17 @@ async function VariantsWithStock({
     // its dates hold with no date to say.
     const auction = maybeOnAuction(dates) ? await (await import("./auction-panel")).auctionPanel({ store, market, product }) : null;
     if (auction) return auction;
+    // Or it is sold only together with others (D1078): the bundle that sells it, linked.
+    const set = maybeOnAuction(dates) ? (await (await import("@/server/sold-together")).togetherSaid(store.id, market, [product.id])).get(product.id) : null;
+    if (set) {
+      return (
+        <p className="text-sm" data-buying-dates="closed">
+          <Link href={marketPath(store.slug, market.slug, `/p/${set.handle}`)} className="underline">
+            {set.text}
+          </Link>
+        </p>
+      );
+    }
     return (
       <p className="text-sm" data-buying-dates="closed">
         {datesSaid}

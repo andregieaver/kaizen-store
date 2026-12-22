@@ -267,3 +267,106 @@ describe("whether a work can be bought now (commerce.buying_dates, D1053)", () =
     await drop(show);
   });
 });
+
+describe("bundles, and products sold only together (D1078)", () => {
+  /** A bundle made of the products' own variants: active, or as it is left. */
+  async function bundle(parts: string[], { together = false, active = true }: { together?: boolean; active?: boolean } = {}): Promise<string> {
+    const id = await product();
+    await db.query("update commerce.products set kind = 'bundle', bundle_pricing = 'fixed', bundle_together = $2 where id = $1", [id, together]);
+    await activate(id);
+    if (!active) await db.query("update commerce.products set status = 'draft' where id = $1", [id]);
+    for (const part of parts) {
+      await db.query(
+        `insert into commerce.bundle_components (store_id, bundle_variant_id, component_variant_id, quantity)
+         select $1, (select id from commerce.product_variants where product_id = $2), (select id from commerce.product_variants where product_id = $3), 1`,
+        [store, id, part],
+      );
+    }
+    return id;
+  }
+  async function work(): Promise<string> {
+    const id = await product();
+    await activate(id);
+    return id;
+  }
+  const saying = async (id: string) => {
+    const said = (await dates([id])).get(id);
+    return said ? { open: said.open, opens: said.opens, until: said.until } : null;
+  };
+  const CLOSED = { open: false, opens: null, until: null };
+
+  it("has no answer for a bundle whose products have none, nor for them", async () => {
+    const [a, b] = [await work(), await work()];
+    const set = await bundle([a, b]);
+    expect((await dates([a, b, set])).size).toBe(0);
+  });
+
+  it("holds a bundle while a work in it is outside its showroom's dates, and opens it with the last of them", async () => {
+    const [one, two] = [await term("category"), await term("category")];
+    const [a, b, free] = [await work(), await work(), await work()];
+    await place(a, one);
+    await place(b, two);
+    const set = await bundle([a, b, free]);
+    const [soon, later, end] = [inDays(1), inDays(3), inDays(9)];
+    const first = await page([showroom("b1", { categories: [one], buyFrom: soon })]);
+    expect(await saying(set)).toEqual({ open: false, opens: soon, until: null });
+    const second = await page([showroom("b1", { categories: [two], buyFrom: later })]);
+    expect(await saying(set)).toEqual({ open: false, opens: later, until: null });
+    // Each work still answers for itself, asked with the bundle or without it.
+    const both = await dates([a, set, free]);
+    expect([both.get(a)?.opens, both.get(set)?.opens, both.has(free)]).toEqual([soon, later, false]);
+    // Both open: until the first of them ends.
+    await republish(first, [showroom("b1", { categories: [one], buyFrom: inDays(-1), buyUntil: end })]);
+    await republish(second, [showroom("b1", { categories: [two], buyUntil: inDays(20) })]);
+    expect(await saying(set)).toEqual({ open: true, opens: null, until: end });
+    // One that would have ended before the other opens: there is no day to promise.
+    await republish(second, [showroom("b1", { categories: [two], buyFrom: inDays(12) })]);
+    expect(await saying(set)).toEqual(CLOSED);
+    await drop(first);
+    await drop(second);
+  });
+
+  it("holds a bundle while a work in it is sold by auction", async () => {
+    const category = await term("category");
+    const [a, b] = [await work(), await work()];
+    await place(a, category);
+    const set = await bundle([a, b]);
+    const sale = await page([{ ...showroom("b1", { categories: [category], buyFrom: inDays(-1), buyUntil: inDays(1) }), auction: true }]);
+    expect(await saying(set)).toEqual(CLOSED);
+    expect(await saying(b)).toBeNull();
+    await drop(sale);
+    expect(await saying(set)).toBeNull();
+  });
+
+  it("holds each product that an active bundle sells only together, and never the bundle", async () => {
+    const [a, b, free] = [await work(), await work(), await work()];
+    const set = await bundle([a, b], { together: true });
+    expect(await saying(a)).toEqual(CLOSED);
+    expect(await saying(b)).toEqual(CLOSED);
+    expect(await saying(set)).toBeNull();
+    expect(await saying(free)).toBeNull();
+    const { rows } = await db.query("select product_id, bundle_id from commerce.sold_together($1, $2::uuid[])", [store, `{${[a, free].join(",")}}`]);
+    expect(rows).toEqual([{ product_id: a, bundle_id: set }]);
+    // With a showroom's dates in the store: one answer each, the bundle's by its works' dates.
+    const category = await term("category");
+    await place(a, category);
+    const open = await page([showroom("b1", { categories: [category], buyFrom: inDays(-1) })]);
+    const { rows: all } = await db.query<Dates>("select * from commerce.buying_dates($1, $2::uuid[])", [store, `{${[a, b, set].join(",")}}`]);
+    expect(all).toHaveLength(3);
+    expect(await saying(a)).toEqual(CLOSED);
+    expect(await saying(set)).toEqual({ open: true, opens: null, until: null });
+    await drop(open);
+    // Taken off sale, or sold one by one again, the products are free.
+    await db.query("update commerce.products set status = 'draft' where id = $1", [set]);
+    expect(await saying(a)).toBeNull();
+    await db.query("update commerce.products set status = 'active', bundle_together = false where id = $1", [set]);
+    expect(await saying(a)).toBeNull();
+  });
+
+  it("keeps a bundle to its own store", async () => {
+    const [a, b] = [await work(), await work()];
+    await bundle([a, b], { together: true });
+    const other = (await one<{ id: string }>("insert into commerce.stores (slug, name, country) values ('other-bundles', 'Other', 'NO') returning id")).id;
+    expect((await dates([a], other)).size).toBe(0);
+  });
+});

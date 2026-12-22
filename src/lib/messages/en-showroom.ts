@@ -3,7 +3,7 @@
  * notes. Not in `t()`: only a page with a showroom loads them (`showroomText()`, so the store layout's catalogue stays within its budget),
  * and the server hands the room its words as plain strings (D212). Written by hand in nb, sv, da and en; another language's come from its
  * AI translation, key by key (`ui:showroom.*`). `{n}` and `{i}` are numbers and `{name}` the work's title, filled in; `{date}` is a moment its
- * works can be bought from or until (D1053), written in the store's time zone (`momentWords()`).
+ * works can be bought from or until (D1053), written in the store's time zone (`momentWords()`); `{title}` is the set's a work is sold in (D1078).
  */
 export const enShowroom = {
   title: "Step into the showroom",
@@ -38,6 +38,11 @@ export const enShowroom = {
   buyFrom: "Can be bought from {date}",
   buyUntil: "Can be bought until {date}",
   buyEnded: "No longer for sale",
+  setToo: "Also sold as a set",
+  setOnly: "Sold only as a set",
+  setWorks: "{n} works together",
+  addSet: "Add the set to cart",
+  onlyInSet: "Sold only as part of “{title}”",
   worksFrom: "The works can be bought from {date}",
   worksUntil: "The works can be bought until {date}",
   worksEnded: "The works are no longer for sale",

@@ -52,7 +52,7 @@ export async function ShowroomSection({
   }
   const hung = await showroomHung(block, place);
   if (!hung) return null;
-  const { store, own, list, data, m, s, pictured, tagged, works, sized } = hung;
+  const { store, own, list, data, m, s, pictured, tagged, works, sized, sets, setCards } = hung;
   // The room does not open here, or nothing has a picture to hang: the grid alone (the same works, read once: a grid's read is kept by
   // what it asks for, not by where its tiles' titles stand), which says what a grid says of an empty collection.
   if (works.length === 0) return <ContentGridSection block={showroomList(block, own, false)} place={place} eager={eager} />;
@@ -62,6 +62,9 @@ export async function ShowroomSection({
     if (item.price) prices[item.id] = <Price price={item.price.view} locale={data.locale} m={m} from={item.price.from} />;
     else if (item.priceOnRequest) prices[item.id] = <p>{m.quotes.priceOnRequest}</p>;
   }
+  // The sets its works are sold in (D1078) beside them. A work sold only so names no price of its own.
+  for (const card of setCards) prices[card.id] = <Price price={card.price} locale={data.locale} m={m} from={card.priceVaries} />;
+  for (const work of works) if (work.together) delete prices[work.id];
   const currency = pictured.find((item) => item.price)?.price?.view.currency ?? null;
   const twoRooms = showroomPassage(block.look, works.length) !== "none";
   // The dates the works can be bought between (D1053) are a store's own: a showroom on Kaizena Flow's page, which sells nothing, says none.
@@ -86,6 +89,7 @@ export async function ShowroomSection({
       </style>
       <ShowroomDoor
         works={works}
+        sets={sets}
         prices={prices}
         look={block.look}
         sideCm={block.sideCm}

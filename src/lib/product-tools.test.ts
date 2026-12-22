@@ -273,6 +273,19 @@ describe("mergeProduct", () => {
     expect(!same.ok && same.problems[0]).toContain("Nothing to change");
   });
 
+  it("keeps a bundle's goods sold only together through a change that says nothing of it (D1078)", () => {
+    const sku = [{ sku: "SHIRT-S", quantity: 2 }];
+    const parts = { components: [{ variantId: "00000000-0000-4000-8000-000000000010", quantity: 2 }] };
+    const made = toProductInput(create({ title: "Pair", bundle: { components: sku, percent_off: 10, only_together: true } }), base(), STORE, parts);
+    if (!made.ok) throw new Error(made.problems.join());
+    expect(made.input.bundle).toEqual({ pricing: "computed", percentOff: 10, together: true, ...parts });
+    const change = (bundle: object) => mergeProduct(made.input, updateProductInput.parse({ product: "pair", bundle: { components: sku, ...bundle } }), STORE, parts);
+    expect(change({ percent_off: 20 })).toMatchObject({ ok: true, input: { bundle: { percentOff: 20, together: true } } });
+    expect(change({ only_together: false })).toMatchObject({ ok: true, input: { bundle: { together: false } } });
+    // A new bundle that says nothing sells its goods one by one too.
+    expect(toProductInput(create({ title: "Pair", bundle: { components: sku } }), base(), STORE, parts)).toMatchObject({ ok: true, input: { bundle: { together: false } } });
+  });
+
   it("replaces or adds pictures, without the same picture twice", () => {
     const one = pictureItem("https://x.example/a.webp", null, "A");
     const two = pictureItem("https://x.example/b.webp", null, "B");

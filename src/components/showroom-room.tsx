@@ -7,7 +7,7 @@ import { editPassActive } from "@/lib/edit-link";
 import type { ShowroomMessages } from "@/lib/messages/en-showroom";
 import { LIST_ITEMS_MAX, trackShop } from "@/lib/shop-events";
 import type { TileFact, TileFactsAnswer } from "@/lib/shop-tiles";
-import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, roomHanging, roomSettings, SHOWROOM_GLASS, SHOWROOM_HASH, type ShowroomEditAt, type ShowroomGlass, type ShowroomWork } from "@/lib/showroom";
+import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, roomHanging, roomSettings, setsOf, SHOWROOM_GLASS, SHOWROOM_HASH, type ShowroomEditAt, type ShowroomGlass, type ShowroomSet, type ShowroomWork } from "@/lib/showroom";
 import type { ArrangeScene } from "@/lib/showroom-arrange";
 import { SHOWROOM_STICKER_RED, type ShowroomHanging, type ShowroomLook } from "@/lib/showroom-choices";
 import type { Room } from "@/lib/showroom/options";
@@ -17,6 +17,7 @@ import { onStaff } from "./back-to-admin";
 import { BlockLink } from "./block-link";
 import type { ShowroomCustomiseProps } from "./inline-edit/showroom-customise";
 import { TrackContext } from "./shop-track";
+import { ShowroomSetOffer, type SetOffer } from "./showroom-set-offer";
 import { useCart } from "./shopper-own";
 
 /** The room's words in the page's language: the showroom's own, and the site's for a product's link, the cart and Add to cart. */
@@ -33,7 +34,9 @@ export type ShowroomRoomProps = {
   /** The work to stand before as the room opens, by its key; the door otherwise. */
   start: string | null;
   works: readonly ShowroomWork[];
-  /** Each work's price as the store shows it, drawn by the server, by product id. */
+  /** The bundles that sell works of the room together (D1078); the page builder's room, which sells nothing, is given none. */
+  sets?: readonly ShowroomSet[];
+  /** Each work's and each set's price as the store shows it, drawn by the server, by product id. */
   prices: Record<string, ReactNode>;
   look: ShowroomLook | undefined;
   sideCm: number | undefined;
@@ -82,6 +85,7 @@ type Hung = { work: ShowroomWork; aspect: number; /** A drawing's picture with a
 type Drawing = { url: string; aspect: number };
 
 /** A wide screen keeps the label as a card beside the work; a phone, and a window taller than wide, as a sheet under it (`showroom-css.ts`). */
+const NO_SETS: readonly ShowroomSet[] = [];
 const WIDE = "(min-width: 900px) and (min-aspect-ratio: 1/1)";
 /** How long the room waits for the shape of a picture the library does not know, before it hangs the others. */
 const SHAPES_WAIT_MS = 9000;
@@ -212,7 +216,7 @@ function grainPicture(): { image: string; size: string } {
  * opens and never cached); any other work links to its page. A work that is sold keeps hanging: its label says so in the owner's words,
  * and the same sticker hangs over its plaque (D1052). Escape steps back from a work first and leaves next; the arrow keys walk the works.
  */
-export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideCm, hang: pageHang, name, line, words, shop, facts, sticker, track, edit, customise, tool, onShown, onClose }: ShowroomRoomProps) {
+export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look: pageLook, sideCm, hang: pageHang, name, line, words, shop, facts, sticker, track, edit, customise, tool, onShown, onClose }: ShowroomRoomProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLElement>(null);
@@ -506,6 +510,17 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
   // gone with `fact.buy`); within them, the last moment to buy stands under its stock. In the store's language, so only where the label sells.
   const dates = shop && !sold && fact?.buying?.text ? fact.buying : null;
   const size = work?.sizeText ?? "";
+  // The sets this work is sold in (D1078): offered while one can be bought, and always named where the work is sold only so.
+  const offers: SetOffer[] =
+    work && shop
+      ? setsOf(sets, work.id).flatMap((set) => {
+          const said = facts?.facts[set.id];
+          return said?.buy?.canBuy || (set.only && !sold) ? [{ set, buy: said?.buy ?? null, when: said?.buying?.text ?? "" }] : [];
+        })
+      : [];
+  // Its set's own block says that it is sold only so: the sentence that names the set is for the tiles and the product page.
+  const inSet = work?.together === true && offers.some(({ set }) => set.only);
+  const setOffers = shop && offers.map((offer) => <ShowroomSetOffer key={offer.set.id} offer={offer} price={prices[offer.set.id]} shop={shop} words={words} track={track} />);
 
   return (
     <dialog
@@ -598,11 +613,12 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
               {size && <p className="kfs-meta">{size}</p>}
               {prices[work.id] && <div className="kfs-price">{prices[work.id]}</div>}
               {sold ? <p className="kfs-sold">{sticker}</p> : (!dates || dates.open) && stock && <p className="kfs-stock">{stock}</p>}
-              {dates && (
+              {dates && !inSet && (
                 <p className="kfs-stock" data-dates={dates.open ? "open" : "closed"}>
                   {dates.text}
                 </p>
               )}
+              {inSet && setOffers}
               <div className="kfs-acts">
                 {tool ? null : shop && buy ? (
                   <TrackContext.Provider
@@ -610,12 +626,12 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
                   >
                     <AddToCart key={work.id} store={shop.store} market={shop.market} cartHref={shop.cart} redraw={shop.redraw} variantId={buy.variantId} disabled={!buy.canBuy} labels={words.buy} />
                   </TrackContext.Provider>
-                ) : (
+                ) : inSet ? null : (
                   <BlockLink href={work.href} className="button-primary kfs-go">
                     {words.view}
                   </BlockLink>
                 )}
-                {shop && buy && (
+                {shop && (buy || inSet) && (
                   <BlockLink href={work.href} className="kfs-link">
                     {words.view}
                   </BlockLink>
@@ -636,6 +652,7 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
                   {words.around}
                 </button>
               </div>
+              {!inSet && setOffers}
             </>
           ) : (
             <>

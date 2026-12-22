@@ -9,8 +9,8 @@ features: [shop]
 plans: []
 admin: /admin/{store}/pages
 order: 35
-checked: 2026-12-21
-sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063, D1067, D1069]
+checked: 2026-12-22
+sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063, D1067, D1069, D1078]
 ---
 
 ## What it is
@@ -78,6 +78,11 @@ Under **Selling**:
   own words, such as *Acquired*, or leave it empty for *Sold*. How many there are of a work is its product's stock: 1 for a one-off.
 - **When the works can be bought**: a **From** and an **Until** on your store's clock. Outside them the room stays open to look at, and
   its works cannot be bought anywhere in your store. Choose a category or a tag first.
+
+**Works sold as a set.** Make a [bundle](/docs/owners/products/bundles) of works that hang in the room. Each work's label then offers the
+set under the work's own button, with its price and **Add the set to cart**. To sell the works only as a set, tick **Sell these products
+only together** on the bundle: the set takes the place of each work's own price and button. Set the bundle's price, or a percentage off,
+on the bundle.
 
 ## Sell by auction
 

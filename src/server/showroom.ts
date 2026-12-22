@@ -25,9 +25,16 @@ export type ShowroomFacts = {
   sizes: Record<string, { widthMm: number; heightMm: number }>;
   /** Whether a product comes framed, by product id, where every variant on sale says the same. */
   framed: Record<string, boolean>;
+  /** The bundles its works are sold in (D1078), oldest first. */
+  sets: ShowroomSetFacts[];
 };
 
-const CLOSED: ShowroomFacts = { open: false, shapes: {}, tagIds: {}, sizes: {}, framed: {} };
+/** A bundle that sells works of the room together: the works of the room in it, how many goods it holds in all, and whether they are sold only so. */
+export type ShowroomSetFacts = { id: string; works: string[]; units: number; only: boolean; tagId: string };
+
+const CLOSED: ShowroomFacts = { open: false, shapes: {}, tagIds: {}, sizes: {}, framed: {}, sets: [] };
+/** The most bundles a room asks about: with its works, no more than one ask of `/api/shop/tiles` may name (`TILE_FACTS_MAX`). */
+const SETS_MAX = 24;
 /** The `hours` cache profile's revalidate, in seconds. */
 const HOUR_SECONDS = 3600;
 
@@ -47,6 +54,8 @@ const HOUR_SECONDS = 3600;
  * - `sizes` and `framed` (D1050), from the same read of the products' variants on sale: the size the room hangs a work at and names on
  *   its label, and whether it comes framed. A product whose variants differ (a print in three sizes) states neither: the room hangs it by
  *   its picture's shape, and its own page says which size is which.
+ * - `sets` (D1078): the active bundles (D322) with at least two of the works in them, or whose goods are sold only together, which a work's
+ *   label offers beside the work or in its place. Whether one can be bought now is asked with the works' stock, never kept.
  *
  * The shapes, the ids and the sizes are kept with the catalogue, for the hour its cards are kept: saving a product refreshes them.
  */
@@ -70,7 +79,7 @@ export async function showroomFacts(storeId: string, gated: boolean, urls: reado
   else cacheLife("hours");
   const asked = [...new Set(urls)].filter(Boolean);
   const ids = [...new Set(productIds)];
-  const [media, variants] = await Promise.all([
+  const [media, variants, sets] = await Promise.all([
     asked.length === 0
       ? []
       : typedRows(
@@ -109,6 +118,25 @@ export async function showroomFacts(storeId: string, gated: boolean, urls: reado
           `,
           readDb(),
         ),
+    ids.length === 0
+      ? []
+      : typedRows(
+          z.object({ id: col.uuid, only: col.bool, tag_id: col.text, units: col.int, works: z.array(z.string()) }),
+          sql`
+            select b.id, b.bundle_together as only, coalesce(nullif(min(bv.sku), ''), min(bv.id::text)) as tag_id, sum(bc.quantity)::int as units,
+                   array_agg(distinct cv.product_id::text) filter (where cv.product_id = any(${uuidList(ids)})) as works
+              from commerce.products b
+              join commerce.product_variants bv on bv.store_id = b.store_id and bv.product_id = b.id and bv.active
+              join commerce.bundle_components bc on bc.store_id = bv.store_id and bc.bundle_variant_id = bv.id
+              join commerce.product_variants cv on cv.store_id = bc.store_id and cv.id = bc.component_variant_id
+             where b.store_id = ${storeId}::uuid and b.kind = 'bundle' and b.status = 'active'
+             group by b.id, b.bundle_together, b.created_at
+            having count(distinct cv.product_id) filter (where cv.product_id = any(${uuidList(ids)})) >= case when b.bundle_together then 1 else 2 end
+             order by b.created_at, b.id
+             limit ${SETS_MAX}
+          `,
+          readDb(),
+        ),
   ]);
   return {
     open: true,
@@ -118,5 +146,6 @@ export async function showroomFacts(storeId: string, gated: boolean, urls: reado
       variants.flatMap((row) => (row.width_mm !== null && row.height_mm !== null ? [[row.product_id, { widthMm: row.width_mm, heightMm: row.height_mm }]] : [])),
     ),
     framed: Object.fromEntries(variants.flatMap((row) => (row.framed === null ? [] : [[row.product_id, row.framed]]))),
+    sets: sets.map((row) => ({ id: row.id, works: row.works, units: row.units, only: row.only, tagId: row.tag_id })),
   };
 }

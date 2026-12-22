@@ -8,13 +8,20 @@ areas: [api, webhooks, mcp]
 features: []
 plans: []
 order: 1000
-checked: 2026-12-17
-sources: [D1066, D1037, D1032, D1025, D1018, D1016, D1015, D1009, D1004, D1002, D1001, D1000, D995, D993, D990, D988, D954, D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
+checked: 2026-12-22
+sources: [D1078, D1066, D1037, D1032, D1025, D1018, D1016, D1015, D1009, D1004, D1002, D1001, D1000, D995, D993, D990, D988, D954, D952, D357, D438, D439, D440, D441, D458, D464, D511, D512, D585, D599, D606, D618, D621, D632, D635, D640, D653, D656, D673, D678, D679, D691, D694, D695, D705, D712, D713, D715, D718, D730, D732, D757, D785, D810, D852, D855, D865, D868, D870, D882, D898, D900, D901, D902, D903, D904, D905, D912, D917, D922, D923, D942]
 ---
 
 Every change to a published contract gets a version here, newest first: the Admin API (`/api/admin/v1/openapi.json`), the storefront API
 (`/api/storefront/v1/openapi.json`), the webhook topics (`/api/webhooks/v1/topics.json`) and the MCP catalogues (`/api/mcp/catalogue.json`,
 `/api/ucp/catalogue.json`). Within a major version nothing a caller relies on is renamed or removed; answers and payloads may gain fields.
+
+## 1.98 — 2026-12-22
+
+Goods sold only as a bundle, in the MCP tools (D1078). `create_product` and `update_product` take an optional `only_together` inside
+`bundle`: with `true`, none of the bundle's goods can be bought alone while the bundle is on sale. Left out it stays as it is, or `false`
+for a new bundle. `get_product` says it on a bundle. A bundle can now be bought only while everything in it can: one that holds a
+product outside its dates, or one on auction, is closed as that product is. Nothing was renamed or removed.
 
 ## 1.97 — 2026-12-19
 

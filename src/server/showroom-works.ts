@@ -10,11 +10,13 @@ import type { ShowroomBlock } from "@/lib/page-content";
 import { LARGEST_PICTURE_WIDTH, MEDIUM_COPY_WIDTH, SMALL_COPY_WIDTH } from "@/lib/picture-sizes";
 import { isPlatformLang, PLATFORM_LANG_FACTS, type PlatformLang } from "@/lib/platform-lang";
 import { majorAmount } from "@/lib/shop-events";
-import { resized, sizeWords, type ShowroomWork } from "@/lib/showroom";
+import { marketPath } from "@/lib/paths";
+import { resized, sizeWords, type ShowroomSet, type ShowroomWork } from "@/lib/showroom";
 import { borrowedWorks, showroomList } from "@/lib/showroom-choices";
 import { showroomText } from "@/lib/showroom-text";
 import { featureOn } from "@/lib/store-features";
 
+import { listGridProducts } from "./catalog";
 import { gridData, storeAndMarket, type GridPlace } from "./content-grid";
 import { showroomFacts, type ShowroomFacts } from "./showroom";
 
@@ -56,7 +58,10 @@ function workOf(item: GridItem, facts: ShowroomFacts, tagged: boolean, m: Messag
   const frame = facts.framed[item.id];
   const plaque = [sized].filter(Boolean);
   // The plaque is painted in the room and cannot follow the shopper's kind: it names a price only where every shopper is shown the same one.
-  if (item.price && item.price.view.vat.shown === "incl") {
+  // A work sold only together with others (D1078) says so where its price would stand.
+  const together = facts.sets.some((set) => set.only && set.works.includes(item.id));
+  if (together) plaque.push(s.setOnly);
+  else if (item.price && item.price.view.vat.shown === "incl") {
     const { view, from } = item.price;
     const free = !from && view.free !== false && view.amountMinor === 0;
     plaque.push(free ? m.freeGift : `${from ? `${m.fromPrice} ` : ""}${formatMoney(view.amountMinor, view.currency, locale, { decimals: view.decimals })}`);
@@ -75,7 +80,8 @@ function workOf(item: GridItem, facts: ShowroomFacts, tagged: boolean, m: Messag
     ...(frame === false ? { bare: true as const } : {}),
     plaque,
     ...(only === "for-private" || only === "for-business" ? { only } : {}),
-    amount: item.price ? majorAmount(item.price.view.amountMinor, item.price.view.currency) : null,
+    ...(together ? { together: true as const } : {}),
+    amount: item.price && !together ? majorAmount(item.price.view.amountMinor, item.price.view.currency) : null,
     ...(tagged && facts.tagIds[item.id] ? { sku: facts.tagIds[item.id] } : {}),
   };
 }
@@ -122,7 +128,27 @@ export async function showroomHung(block: ShowroomBlock, place: GridPlace) {
   );
   const works = facts.open ? pictured.flatMap((item) => workOf(item, facts, tagged, m, s, data.locale) ?? []) : [];
   const sized = works.every((work) => work.size !== null && !resized(block.hang, work.id));
-  return { store, own, list, data, m, s, pictured, tagged, works, sized };
+  // The bundles that sell its works together (D1078), as the catalogue's cards say them: one not offered in this market is not among them.
+  // Kaizena Flow's own page sells nothing, so it offers none.
+  const ids = own && works.length > 0 ? facts.sets.map((set) => set.id) : [];
+  const cards = ids.length > 0 ? await listGridProducts(store.id, market, { categoryIds: [], tagIds: [], ids, sort: "given", limit: ids.length }) : [];
+  const offered = cards.flatMap((card) => {
+    const set = facts.sets.find((one) => one.id === card.id);
+    return set && !card.priceOnRequest ? [{ set, card }] : [];
+  });
+  const sets = offered.map(
+    ({ set, card }): ShowroomSet => ({
+      id: card.id,
+      title: card.title,
+      href: marketPath(store.slug, market.slug, `/p/${card.handle}`),
+      works: set.works,
+      units: set.units,
+      only: set.only,
+      amount: majorAmount(card.price.amountMinor, card.price.currency),
+      ...(tagged ? { sku: set.tagId } : {}),
+    }),
+  );
+  return { store, own, list, data, m, s, pictured, tagged, works, sized, sets, setCards: offered.map(({ card }) => card) };
 }
 
 /** The room's words in the page's language: the showroom's own, and the site's for a product's link, the cart and Add to cart. */

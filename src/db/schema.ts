@@ -3287,6 +3287,11 @@ export const products = commerce.table(
     /** A computed bundle's whole percent off its components' sum, 0 to 90; null otherwise. */
     bundlePercentOff: integer("bundle_percent_off"),
     /**
+     * A bundle's goods are sold only together (D1078): while it is active, `commerce.sold_together()` names it for each product in it and
+     * `commerce.buying_dates()` holds that product closed. False for every other kind.
+     */
+    bundleTogether: boolean("bundle_together").notNull().default(false),
+    /**
      * The standard product taxonomy's category (wave 6 unit I, D327): Shopify's stable id (`aa-1-1`), apart from the store's own
      * categories and the tax code; null for none. Checked against the release by `standardProblems()` in `saveProduct()`.
      */

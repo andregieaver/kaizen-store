@@ -237,7 +237,25 @@ export type ShowroomWork = {
   amount: number | null;
   /** What the store's tags call it, as its product page and the feeds do: its one variant's SKU, else that variant's id. Only in a store with a tag. */
   sku?: string;
+  /** It is sold only together with others (D1078): its label offers its set, and neither the label nor its plaque names a price of its own. */
+  together?: true;
 };
+
+/**
+ * A bundle that sells works of the room together (D1078), as a work's label offers it: the works of the room in it, how many goods it
+ * holds, and whether they are sold only so. Its price is drawn by the server beside the works' (`prices`), and whether it can be bought now
+ * is asked with their stock.
+ */
+export type ShowroomSet = { id: string; title: string; href: string; works: string[]; units: number; only: boolean; amount: number | null; sku?: string };
+
+/** The most sets one work's label offers. */
+export const SHOWROOM_SETS_SHOWN = 2;
+
+/** The sets a work's label offers: the ones that sell it only so first, since nothing else does; two at most. */
+export function setsOf(sets: readonly ShowroomSet[], workId: string): ShowroomSet[] {
+  const its = sets.filter((set) => set.works.includes(workId) && set.id !== workId);
+  return [...its.filter((set) => set.only), ...its.filter((set) => !set.only)].slice(0, SHOWROOM_SETS_SHOWN);
+}
 
 /**
  * Which showroom of which page a door is (D1067), for staff who may change its look from inside the room: the page's store as its

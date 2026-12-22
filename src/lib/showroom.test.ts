@@ -25,7 +25,9 @@ import {
   SHOWROOM_ROOMS,
   showroomPassage,
   showroomRoomOf,
+  setsOf,
   sizeWords,
+  type ShowroomSet,
   stickerWords,
   STILL_FLOORS,
   STILL_WALLS,
@@ -640,5 +642,20 @@ describe("whose works a showroom on a store's page hangs (D1063)", () => {
     expect(borrowedWorks({ from: { ...from, storeId: house } }, house, true)).toBeNull();
     // The platform's own pages have no owner: they read `from` as before.
     expect(borrowedWorks({ from }, null, false)).toBeNull();
+  });
+});
+
+describe("the sets a work is sold in (D1078)", () => {
+  const set = (id: string, works: string[], only = false): ShowroomSet => ({ id, title: id, href: `/p/${id}`, works, units: works.length, only, amount: 100 });
+
+  it("are the ones that hold it, those that sell it only so first, and two at most", () => {
+    const sets = [set("a", ["w1", "w2"]), set("b", ["w2", "w3"]), set("c", ["w1", "w3"], true), set("d", ["w1", "w2", "w3"])];
+    expect(setsOf(sets, "w1").map((s) => s.id)).toEqual(["c", "a"]);
+    expect(setsOf(sets, "w2").map((s) => s.id)).toEqual(["a", "b"]);
+    expect(setsOf(sets, "w9")).toEqual([]);
+  });
+
+  it("leave out the set itself where it hangs as a work", () => {
+    expect(setsOf([set("a", ["a", "w1"])], "a")).toEqual([]);
   });
 });

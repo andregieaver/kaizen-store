@@ -100,6 +100,19 @@ padding:.9rem calc(.4rem + env(safe-area-inset-right)) calc(.95rem + env(safe-ar
 .kfs-go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.6rem 1.3rem;font-size:.875rem;font-weight:500;text-decoration:none;cursor:pointer}
 .kfs-link{padding:.6rem .1rem;border:0;background:none;color:var(--kfs-ink);font:inherit;font-size:.86rem;text-decoration:underline;text-underline-offset:.22em;text-decoration-color:rgba(239,232,221,.4);cursor:pointer}
 .kfs-link:hover{text-decoration-color:currentColor}
+.kfs-set{margin-top:.8rem;padding-top:.8rem;border-top:1px solid rgba(239,232,221,.18)}
+.kfs-set p{margin:0}
+.kfs-set-said{font-size:.86rem;color:var(--kfs-soft)}
+.kfs-set-title{font-size:1.08rem;font-weight:600;line-height:1.25;text-wrap:balance}
+.kfs-set-title a{color:inherit;text-decoration:underline 1px rgba(239,232,221,.4);text-underline-offset:.2em}
+.kfs-set-title a:hover{text-decoration-color:currentColor}
+.kfs-set-facts{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:0 .8rem;font-size:.88rem;color:var(--kfs-soft)}
+.kfs-set-facts .kfs-price{color:var(--kfs-ink)}
+.kfs-set form{margin-top:.6rem;align-items:center}
+.kfs-set form>div{justify-content:center}
+.kfs-set form p:empty{display:none}
+.kfs-set[data-set=too] form button{background:transparent;color:var(--kfs-ink);box-shadow:inset 0 0 0 1px rgba(239,232,221,.55)}
+.kfs-set[data-set=too] form button:hover{background:rgba(239,232,221,.12)}
 @media (min-width:900px) and (min-aspect-ratio:1/1){
 .kfs-label{left:calc(1.25rem + env(safe-area-inset-left));right:auto;bottom:calc(1.25rem + env(safe-area-inset-bottom));width:23rem;grid-template-columns:minmax(0,1fr) 48px 48px;gap:0 .25rem;align-items:start;padding:1.25rem 1rem 1.2rem 1.4rem;border-width:1px;border-radius:18px}
 .kfs-body{grid-column:1/-1;grid-row:1;text-align:left}
@@ -112,6 +125,8 @@ padding:.9rem calc(.4rem + env(safe-area-inset-right)) calc(.95rem + env(safe-ar
 .kfs-acts{justify-content:flex-start}
 .kfs-acts form{align-items:flex-start}
 .kfs-acts form>div{justify-content:flex-start}
+.kfs-set-facts,.kfs-set form>div{justify-content:flex-start}
+.kfs-set form{align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){
 .kfs-grain{animation:none}

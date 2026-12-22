@@ -170,6 +170,7 @@ designs come later.
 | S13 | A sky of three layers of cloud that form and fade, a skylight of real glazing bars, and *None: a stretched canvas* among the frames (the owner, 22 December 2026; D1074) | none |
 | S14 | Heaped clouds with height, seen from the side at a slant; the small high clouds as separate cloudlets that come and go one by one; and what a canvas's sides show: the picture, white or black (the owner, 22 December 2026; D1076) | none |
 | S15 | The works' labels beside them or under them: under, works that belong together hang 2 cm apart; and the list of the same works under the door switched off, with a link on the door that shows it (the owner, 22 December 2026; D1077) | none |
+| S16 | Works sold as a set: a bundle of works that hang in the room is offered on each one's label, beside the work or in its place where the bundle sells them only together (the owner, 22 December 2026; D1078) | additive (`products.bundle_together`, `sold_together()`, `buying_dates()`) |
 
 S8's tests: `src/server/page-showroom-edit.int.test.ts` (who may, each refusal, the draft that follows or keeps its own, the version,
 the audit), `src/app/api/platform/editor/showroom/route.test.ts`, `src/db/page-version-kinds.test.ts`,
@@ -181,6 +182,10 @@ S9's tests: `src/lib/showroom/hanging.test.ts` (the plan with works hung by hand
 arithmetic), `src/server/page-showroom-edit.int.test.ts` (the hanging saved with the look, left, taken away and refused) and
 `e2e/signed-in/showroom-arrange.spec.ts` (a work dragged, pulled by a corner and set by its fields in the room, saved and hung
 evenly again; the builder's room: Cancel, Done, published, and evenly again from the settings).
+
+S16's tests: `src/db/buying-dates.test.ts` (a bundle through its parts: dates, an auction, sold only together, another store),
+`src/server/buying-dates.int.test.ts` (the cart, the tile, `placeOrder()`, the room's facts and the words), `src/server/bundles.int.test.ts`
+(the editor's save), `src/lib/showroom.test.ts` (which sets a label offers) and `e2e/showroom.spec.ts` (both ways, on a computer and a phone).
 
 S15's tests: `src/lib/showroom/hanging.test.ts` (works put on one spot settle a plaque apart, and 2 cm apart with the plaques
 under them; the plan says its limits), `src/lib/showroom-arrange.test.ts` (the tool keeps a work within the plan's own limits),

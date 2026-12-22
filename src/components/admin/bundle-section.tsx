@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition } from "reac
 
 import { bundleComponentFactsAction, searchBundleComponentsAction } from "@/app/admin/(gated)/[store]/products/actions";
 import { useAdminText } from "@/components/admin/admin-text";
+import { Check } from "@/components/admin/check-field";
 import { countWords, fillWords } from "@/lib/admin-fill";
 import { withoutVat } from "@/lib/b2b";
 import { bundleStock, computedBundlePrice, type BundlePart } from "@/lib/bundles";
@@ -23,7 +24,7 @@ const card = "rounded-lg border border-line bg-card p-5";
 const field = "input min-h-10 rounded-md border border-line bg-card px-3";
 
 /** A bundle's starting point (D322): nothing in it yet, priced from its products at 10 % off, the choice most owners make. */
-export const NEW_BUNDLE: BundleInput = { pricing: "computed", percentOff: 10, components: [] };
+export const NEW_BUNDLE: BundleInput = { pricing: "computed", percentOff: 10, components: [], together: false };
 
 /**
  * What a bundle is made of and how it is priced (wave 6 unit D, D322): its components found by name or SKU, how many of each, the stock that
@@ -130,7 +131,7 @@ export function BundleSection({
               const name = fact?.title ?? component.variantId;
               return (
                 <li key={component.variantId} className="flex flex-wrap items-center gap-3 p-3 text-sm">
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-0 flex-1 basis-48">
                     <span className="block font-medium">{name}</span>
                     {fact && (
                       <span className="block text-muted">
@@ -225,6 +226,9 @@ export function BundleSection({
           {countWords(stock, w.stock)}
         </p>
         {bundleUnits(bundle) < 2 && <p className="mt-1 text-sm text-muted">{w.unitsNeeded}</p>}
+        <div className="mt-4">
+          <Check label={w.together} hint={w.togetherHint} checked={bundle.together} onChange={(together) => setBundle((b) => ({ ...b, together }))} />
+        </div>
       </section>
 
       <section aria-labelledby={`${id}-price`} className={card}>

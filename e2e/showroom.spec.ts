@@ -192,7 +192,7 @@ test("a link to one work opens the room in front of it, and its label says its s
 
   // The work the link names is in front, with its price as the store shows it.
   await expect(label.getByRole("heading", { level: 2 })).toHaveText("Demo: Handlenett i lerret");
-  await expect(label.locator(".kfs-price")).toContainText("kr");
+  await expect(label.locator(".kfs-body > .kfs-price")).toContainText("kr");
   // Its own size and frame as its product says them, the decimal as Norwegian writes it; with a size on every work the door promises one.
   await expect(label.locator(".kfs-meta")).toHaveText("38 × 42,5 cm · Uten ramme");
   await expect(door).toContainText("med tittel, mål og pris på veggen");
@@ -431,4 +431,75 @@ test("a showroom whose list is switched off shows the door alone: a link opens t
   await expect(door.locator(".kfs-note")).toHaveText("Denne nettleseren kan ikke vise rommet i 3D. Alle verkene står i listen under.", { timeout: ROOM_MS });
   await expect(heading).toBeVisible();
   await expect(tile).toBeVisible();
+});
+
+/**
+ * A store's page whose showroom hangs the two works its demo bundle is made of (Demo: Kaffepakke: the mug and the tote bag), put in a
+ * category of their own, sold one by one and together, or only together (D1078).
+ */
+async function setShowroom(name: string, together: boolean) {
+  const url = await storePageWith(name, [showroom("visning")]);
+  const slug = url.split("/")[2];
+  const sql = testDb();
+  try {
+    const [store] = await sql`select id from commerce.stores where slug = ${slug}`;
+    const [term] = await sql`
+      insert into commerce.terms (store_id, content_type, kind, name, slug) values (${store.id}, 'product', 'category', 'Par', 'par') returning id`;
+    await sql`
+      insert into commerce.product_terms (store_id, product_id, term_id)
+      select store_id, id, ${term.id} from commerce.products where store_id = ${store.id} and handle in ('demo-keramikkopp', 'demo-handlenett')`;
+    const block = sql.json({ ...showroom("visning"), categories: [term.id] });
+    await sql`
+      update commerce.pages
+         set draft = jsonb_set(draft, '{rows,0,columns,0,blocks,0}', ${block}::jsonb), published = jsonb_set(published, '{rows,0,columns,0,blocks,0}', ${block}::jsonb)
+       where store_id = ${store.id} and slug = 'side'`;
+    if (together) await sql`update commerce.products set bundle_together = true where store_id = ${store.id} and handle = 'demo-kaffepakke'`;
+  } finally {
+    await sql.end();
+  }
+  return { url: `${url}#showroom=demo-handlenett`, product: `/s/${slug}/p/demo-handlenett` };
+}
+
+test("a work sold alone and in a set offers both on its label, and the set goes in the cart as one (D1078)", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { url } = await setShowroom("visningsrom-sett", false);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(url);
+  const { room, label } = parts(page);
+  await expect(room.locator(".kfs-veil[data-gone]")).toBeAttached({ timeout: ROOM_MS });
+  await expect(label.getByRole("heading", { level: 2 })).toHaveText("Demo: Handlenett i lerret", { timeout: STEP_MS });
+  // The work's own button, and under it the set: its name linked to its page, its price and its own button.
+  await expect(label.getByRole("button", { name: "Legg i handlekurven" })).toBeEnabled({ timeout: STEP_MS });
+  const set = label.locator(".kfs-set");
+  await expect(set).toHaveCount(1);
+  await expect(set.getByText("Selges også samlet")).toBeVisible();
+  await expect(set.getByRole("link", { name: "Demo: Kaffepakke" })).toHaveAttribute("href", /\/p\/demo-kaffepakke$/);
+  await expect(set.locator(".kfs-price")).toContainText("kr");
+  await shot(page, "showroom-set-too");
+  await set.getByRole("button", { name: "Legg settet i handlekurven" }).click();
+  await expect(room.locator(".kfs-top b")).toHaveText("1", { timeout: STEP_MS });
+});
+
+test("a work sold only in a set shows the set in place of its own price and button, and its own page says which set sells it (D1078)", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { url, product } = await setShowroom("visningsrom-samlet", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  const { room, label } = parts(page);
+  await expect(room.locator(".kfs-veil[data-gone]")).toBeAttached({ timeout: ROOM_MS });
+  await expect(label.getByRole("heading", { level: 2 })).toHaveText("Demo: Handlenett i lerret", { timeout: STEP_MS });
+  const set = label.locator(".kfs-set");
+  await expect(set.getByText("Selges bare samlet")).toBeVisible();
+  await expect(set.getByRole("button", { name: "Legg settet i handlekurven" })).toBeEnabled({ timeout: STEP_MS });
+  await expect(label.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
+  // The only price on the label is the set's.
+  await expect(label.locator(".kfs-price")).toHaveCount(1);
+  await expect(set.locator(".kfs-price")).toHaveCount(1);
+  await shot(page, "showroom-set-only");
+
+  await page.goto(product);
+  const closed = page.locator("[data-buying-dates=closed]");
+  await expect(closed).toHaveText("Selges bare som del av «Demo: Kaffepakke»");
+  await expect(closed.getByRole("link")).toHaveAttribute("href", /\/p\/demo-kaffepakke$/);
+  await expect(page.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
 });

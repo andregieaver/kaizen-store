@@ -742,7 +742,7 @@ async function getProductTool({ store }: OwnerToolContext, { product }: OwnerToo
   const bundle =
     head.kind === "bundle"
       ? await (async () => {
-          const [pricing] = await db().execute<Row>(sql`select bundle_pricing, bundle_percent_off from commerce.products where store_id = ${store.id}::uuid and id = ${id}::uuid`);
+          const [pricing] = await db().execute<Row>(sql`select bundle_pricing, bundle_percent_off, bundle_together from commerce.products where store_id = ${store.id}::uuid and id = ${id}::uuid`);
           const parts = await db().execute<Row>(sql`
             select cv.sku, bc.quantity, coalesce(tl.title, p.handle) as title
             from commerce.bundle_components bc
@@ -761,6 +761,7 @@ async function getProductTool({ store }: OwnerToolContext, { product }: OwnerToo
             pricing: pricing?.bundle_pricing === "computed" ? `its components' prices less ${Number(pricing.bundle_percent_off ?? 0)}%` : "a price of its own",
             components: parts.map((c) => ({ sku: String(c.sku), title: String(c.title), quantity: Number(c.quantity) })),
             in_stock: Number(stock?.n ?? 0),
+            only_together: Boolean(pricing?.bundle_together),
           };
         })()
       : null;

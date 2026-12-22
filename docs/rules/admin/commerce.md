@@ -1240,6 +1240,8 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
   is computed (`ComponentFacts.priceOnRequest`), and the database refuses both at commit (`bundle_components_on_request`, `products_bundle_on_request`,
   `bundle_on_request_problem()`): the one change to a component that is refused, since a computed bundle would show and charge its list price. A new
   writer of `bundle_pricing` or `price_on_request` goes through `saveProduct()`.
+- **Sold only together (D1078)**: a bundle's `bundle_together` keeps each product in it from being bought alone while the bundle is active.
+  `commerce.buying_dates()` answers it, for a bundle through its parts too: ask that gate, never the column (`docs/rules/storefront.md`).
 
 ## Quantity rules (wave 6 unit E1, D323, `docs/wave-6-catalogue.md` E.1, `src/lib/quantity-rules.ts`)
 

@@ -27,6 +27,8 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   stickerText: "Teksten på lappen",
   stickerExample: "Solgt",
   stickerTextHint: "Tomt gir Solgt, på hver besøkendes språk.",
+  sets: "Verk som selges samlet",
+  setsHint: "Lag en pakke av dem under Produkter: etiketten til hvert verk tilbyr da settet ved siden av verket, eller i stedet for det når pakken selger dem bare samlet.",
   dates: "Når verkene kan kjøpes",
   datesHint: "Tomt betyr alltid. Utenfor disse tidene er rommet åpent for å se, og verkene i det kan ikke kjøpes noe sted i butikken. Tidene er i butikkens tidssone, {zone}.",
   datesNeedWorks: "Velg først en kategori eller et stikkord under Hvilke verk som henger: tider på et rom med alle produktene ville stengt hele butikken.",

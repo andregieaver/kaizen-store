@@ -1146,6 +1146,8 @@ async function resolveOperator(tx: Tx, storeId: string, choice: OperatorChoice):
 /** A bundle's pricing columns (D322): null for every other kind; a percentage only for a computed price. */
 const bundlePricing = (input: ProductInput): string | null => (input.kind === "bundle" ? (input.bundle?.pricing ?? "fixed") : null);
 const bundlePercent = (input: ProductInput): number | null => (input.kind === "bundle" && input.bundle?.pricing === "computed" ? input.bundle.percentOff : null);
+/** Whether a bundle's goods are sold only together (D1078): false for every other kind. */
+const bundleTogether = (input: ProductInput): boolean => input.kind === "bundle" && (input.bundle?.together ?? false);
 
 async function upsertProduct(
   tx: Tx,
@@ -1177,7 +1179,7 @@ async function upsertProduct(
         vat_category = ${input.vatCategory}, kind = ${input.kind}, host_id = ${hostOf(storeId, input)},
         product_layout_id = ${input.layoutId}::uuid, sold_by_measure = ${input.soldByMeasure && input.kind === "goods"}, updated_at = now(),
         price_on_request = ${input.priceOnRequest && input.kind === "goods"},
-        bundle_pricing = ${bundlePricing(input)}, bundle_percent_off = ${bundlePercent(input)},
+        bundle_pricing = ${bundlePricing(input)}, bundle_percent_off = ${bundlePercent(input)}, bundle_together = ${bundleTogether(input)},
         shipping_profile_id = ${input.shippingProfileId === undefined ? sql`shipping_profile_id` : sql`(select sp.id from commerce.shipping_profiles sp where sp.store_id = ${storeId}::uuid and sp.id = ${input.shippingProfileId ?? null}::uuid)`},
         standard_category = ${input.standardCategory === undefined ? sql`standard_category` : sql`${input.standardCategory}`},
         standard_attributes = ${input.standardCategory === undefined ? sql`standard_attributes` : sql`${JSON.stringify(input.standardAttributes ?? {})}::jsonb`},
@@ -1196,7 +1198,7 @@ async function upsertProduct(
       store_id, handle, status, manufacturer_id, responsible_person_id, tax_code, withdrawal_exclusion,
       delivery, download_limit, download_days, subscription_only, audience, vat_category, kind, host_id, product_layout_id,
       sold_by_measure, shipping_profile_id, bundle_pricing, bundle_percent_off, standard_category, standard_attributes, standard_shown, price_words,
-      price_on_request, zero_free, skip_cart
+      price_on_request, zero_free, skip_cart, bundle_together
     ) values (
       ${storeId}::uuid, ${input.handle}, 'draft', ${manufacturerId}::uuid, ${responsibleId}::uuid,
       ${input.taxCode}, ${input.withdrawalExclusion}, ${input.delivery}, ${input.downloadLimit}, ${input.downloadDays},
@@ -1204,7 +1206,7 @@ async function upsertProduct(
       ${input.layoutId}::uuid, ${input.soldByMeasure && input.kind === "goods"}, (select sp.id from commerce.shipping_profiles sp where sp.store_id = ${storeId}::uuid and sp.id = ${input.shippingProfileId ?? null}::uuid),
       ${bundlePricing(input)}, ${bundlePercent(input)}, ${input.standardCategory ?? null},
       ${JSON.stringify(input.standardCategory ? (input.standardAttributes ?? {}) : {})}::jsonb, ${shownJson}::jsonb,
-      ${priceWordsValue(input.priceWords ?? INHERIT_WORDS)}, ${input.priceOnRequest && input.kind === "goods"}, ${input.zeroFree ?? null}, ${input.skipCart ?? null}
+      ${priceWordsValue(input.priceWords ?? INHERIT_WORDS)}, ${input.priceOnRequest && input.kind === "goods"}, ${input.zeroFree ?? null}, ${input.skipCart ?? null}, ${bundleTogether(input)}
     )
     returning id
   `);

@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState, type ComponentType, type R
 import type { DoorDates } from "@/lib/buying-dates";
 import { showroomAim, takeEditAim } from "@/lib/edit-link";
 import type { TileFactsAnswer } from "@/lib/shop-tiles";
-import { isSold, workInHash, type ShowroomEditAt, type ShowroomWork } from "@/lib/showroom";
+import { isSold, workInHash, type ShowroomEditAt, type ShowroomSet, type ShowroomWork } from "@/lib/showroom";
 import type { ShowroomHanging, ShowroomLook } from "@/lib/showroom-choices";
 
 import { useBuyingState } from "./buying-state";
@@ -20,7 +20,9 @@ const loadRoom = () => import("./showroom-room").then((m) => m.ShowroomRoom);
 
 export type ShowroomDoorProps = {
   works: readonly ShowroomWork[];
-  /** Each work's price as the store shows it, drawn by the server, by product id. */
+  /** The bundles that sell works of the room together (D1078). */
+  sets: readonly ShowroomSet[];
+  /** Each work's and each set's price as the store shows it, drawn by the server, by product id. */
   prices: Record<string, ReactNode>;
   look: ShowroomLook | undefined;
   sideCm: number | undefined;
@@ -63,7 +65,7 @@ export type ShowroomDoorProps = {
  * sticker (D1052), and each time the room opens, for its labels. A showroom with dates its works can be bought between (D1053) says them
  * under its words, by the visitor's own clock; whether a work can be bought is the answer's, never the door's.
  */
-export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, edit = null, eager = false, listed = true }: ShowroomDoorProps) {
+export function ShowroomDoor({ works, sets, prices, look, sideCm, hang, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, edit = null, eager = false, listed = true }: ShowroomDoorProps) {
   const root = useRef<HTMLDivElement>(null);
   // What the door says of its dates now: when buying opens, the last moment to buy, or that the works are no longer for sale.
   const state = useBuyingState(dates);
@@ -83,7 +85,7 @@ export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, ti
     if (!stockAt || works.length === 0) return;
     asked.current += 1;
     const mine = asked.current;
-    const query = new URLSearchParams({ store: stockAt.store, market: stockAt.market, ids: works.map((work) => work.id).join(",") });
+    const query = new URLSearchParams({ store: stockAt.store, market: stockAt.market, ids: [...works, ...sets].map((one) => one.id).join(",") });
     fetch(`/api/shop/tiles?${query}`, { headers: { accept: "application/json" } })
       .then((response) => (response.ok ? (response.json() as Promise<TileFactsAnswer>) : null))
       .then(
@@ -203,6 +205,7 @@ export function ShowroomDoor({ works, prices, look, sideCm, hang, name, line, ti
           open={at !== null}
           start={at?.start ?? null}
           works={works}
+          sets={sets}
           prices={prices}
           look={look}
           sideCm={sideCm}

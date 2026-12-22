@@ -23,8 +23,11 @@ vi.mock("next/headers", () => ({
 
 const { changeLine, getCart } = await import("./cart");
 const { cartSummary } = await import("./cart-summary");
+const { bundleForEdit } = await import("./bundles");
 const { getBuyingDates, getVariantStock } = await import("./catalog");
 const { tileFacts } = await import("./shop-tiles");
+const { showroomFacts } = await import("./showroom");
+const { togetherSaid } = await import("./sold-together");
 
 type Row = Record<string, unknown>;
 
@@ -163,6 +166,64 @@ describe("after the last moment", () => {
     await db().execute(sql`update commerce.pages set published = null, published_at = null where id = ${pageId}::uuid`);
     expect((await getBuyingDates(fx.storeId, [work.variantId])).size).toBe(0);
     expect((await getCart(shop())).lines.map((l) => l.status)).toEqual(["ok"]);
+    expect((await tile(work.productId)).buy).not.toBeNull();
+  });
+});
+
+/** The demo catalogue's coffee set (`demo-kaffepakke`) sells the white mug and the tote together. */
+describe("works sold together (D1078)", () => {
+  let set: { productId: string; variantId: string };
+  const together = (on: boolean) => db().execute(sql`update commerce.products set bundle_together = ${on} where id = ${set.productId}::uuid`);
+
+  beforeAll(async () => {
+    const [row] = await db().execute<Row>(sql`
+      select p.id as product_id, v.id from commerce.products p join commerce.product_variants v on v.product_id = p.id
+       where p.store_id = ${fx.storeId}::uuid and p.kind = 'bundle' and p.handle = 'demo-kaffepakke'`);
+    set = { productId: String(row.product_id), variantId: String(row.id) };
+    await db().execute(sql`update commerce.inventory_levels set on_hand = on_hand + 100 where store_id = ${fx.storeId}::uuid`);
+  });
+
+  // Two mugs and a tote: three goods, two works.
+  it("sells a set beside its works, and the room's facts name it for the works that hang there", async () => {
+    jar.clear();
+    expect(await changeLine(shop(), set.variantId, 1, "add")).toMatchObject({ outcome: "added" });
+    expect(await changeLine(shop(), work.variantId, 1, "add")).toMatchObject({ outcome: "added" });
+    const both = await showroomFacts(fx.storeId, false, [], [work.productId, mug.productId]);
+    expect(both.sets).toEqual([{ id: set.productId, works: [work.productId, mug.productId].sort(), units: 3, only: false, tagId: expect.any(String) }]);
+    // One of its works alone in the room is no set to offer there.
+    expect((await showroomFacts(fx.storeId, false, [], [work.productId])).sets).toEqual([]);
+    expect(await togetherSaid(fx.storeId, no, [work.productId])).toEqual(new Map());
+  });
+
+  it("refuses a set while a work in it is outside its showroom's dates, as the work is refused", async () => {
+    const from = inDays(2);
+    await db().execute(sql`update commerce.pages set published = ${showroom({ buyFrom: from })}::jsonb, published_at = now() where id = ${pageId}::uuid`);
+    jar.clear();
+    expect(await changeLine(shop(), set.variantId, 1, "add")).toMatchObject({ outcome: "unavailable" });
+    expect(await tile(set.productId)).toMatchObject({ buy: null, buying: { open: false, text: buyingSentence({ open: false, opens: from, until: null }, nbShowroom, "nb-NO", zone) } });
+    await db().execute(sql`update commerce.pages set published = null, published_at = null where id = ${pageId}::uuid`);
+    expect(await changeLine(shop(), set.variantId, 1, "add")).toMatchObject({ outcome: "added" });
+  });
+
+  it("refuses each work sold only so, says which set sells it, and sells the set", async () => {
+    await together(true);
+    try {
+      jar.clear();
+      expect(await changeLine(shop(), work.variantId, 1, "add")).toMatchObject({ outcome: "unavailable" });
+      await expect(paidOrder(fx, [[WORK, 1]])).rejects.toThrow(/placeOrder: unavailable/);
+      const said = (await togetherSaid(fx.storeId, no, [work.productId])).get(work.productId)!;
+      expect(said.handle).toBe("demo-kaffepakke");
+      expect(said.text).toBe(nbShowroom.onlyInSet.replace("{title}", said.title));
+      expect(await tile(work.productId)).toMatchObject({ buy: null, buying: { open: false, text: said.text } });
+      expect((await tile(set.productId)).buy).not.toBeNull();
+      expect(await changeLine(shop(), set.variantId, 1, "add")).toMatchObject({ outcome: "added" });
+      expect((await getCart(shop())).lines.map((l) => l.status)).toEqual(["ok"]);
+      // The room offers it on its one work there too: nothing else sells the work.
+      expect((await showroomFacts(fx.storeId, false, [], [work.productId])).sets).toMatchObject([{ id: set.productId, only: true }]);
+      expect(await bundleForEdit(db(), fx.storeId, set.productId)).toMatchObject({ together: true });
+    } finally {
+      await together(false);
+    }
     expect((await tile(work.productId)).buy).not.toBeNull();
   });
 });

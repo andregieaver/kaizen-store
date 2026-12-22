@@ -332,6 +332,13 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
               </span>
             </div>
           )}
+          {/* Works sold as a set (D1078) are a bundle of the store's: made where products are, and offered here by itself. */}
+          {own && (
+            <div className="flex flex-col gap-0.5 text-sm">
+              <p className="font-medium">{w.sets}</p>
+              <p className="text-xs text-muted">{w.setsHint}</p>
+            </div>
+          )}
           {zone && (
             <fieldset className="flex flex-col gap-3" data-showroom-dates="">
               <legend className="float-left w-full text-sm font-medium">{w.dates}</legend>

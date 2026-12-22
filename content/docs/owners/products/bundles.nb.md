@@ -9,8 +9,8 @@ features: []
 plans: []
 admin: /admin/{store}/products/new
 order: 40
-checked: 2026-11-04
-sources: [D322, D433]
+checked: 2026-12-22
+sources: [D322, D433, D1078]
 ---
 
 ## Lag en pakke
@@ -53,6 +53,15 @@ Redigeringen merker produktet i pakkens liste og sier hva du kan gjøre: hente d
 kan fortsatt endre selve produktene: pakken venter bare til det er rettet.
 
 Pakken selges ikke i et land der et av produktene i den ikke selges.
+
+### Selg produktene bare samlet
+
+Til å begynne med selges produktene i en pakke også hver for seg. Kryss av for **Selg disse produktene bare samlet** for å stoppe det: så
+lenge pakken er til salgs, kan ingen av dem kjøpes alene, uansett størrelse eller farge. Hvert produkt beholder siden sin, som sier hvilken
+pakke som selger det. Ta pakken ut av salg, eller fjern krysset, så selges de hver for seg igjen.
+
+En pakke venter også på produktene sine: når et av dem først kan kjøpes fra en dato, eller selges ved auksjon i et
+[visningsrom](/docs/owners/website/showroom), kan ikke pakken kjøpes før alle kan det.
 
 ### Pakkens egne opplysninger
 

@@ -178,11 +178,12 @@ const bundleArgs = z
       .array(z.object({ sku: z.string().trim().min(1).max(64), quantity: z.number().int().min(1).max(BUNDLE_QUANTITY_MAX).default(1) }))
       .min(1)
       .max(BUNDLE_COMPONENTS_MAX)
-      .describe("The goods in it, by SKU (from get_product or list_products), with how many of each go in one bundle; at least two units in all."),
-    pricing: z.enum(BUNDLE_PRICINGS).default("computed").describe("computed: its components' prices less percent_off, kept up to date; fixed: its own prices."),
-    percent_off: z.number().int().min(0).max(BUNDLE_PERCENT_MAX).default(0).describe("For a computed price: whole percent off the components' sum."),
+      .describe("The goods in it, by SKU, with how many of each; at least two units in all."),
+    pricing: z.enum(BUNDLE_PRICINGS).default("computed").describe("computed: its components' prices less percent_off, kept up to date; fixed: its own."),
+    percent_off: z.number().int().min(0).max(BUNDLE_PERCENT_MAX).default(0).describe("computed only: whole percent off their sum."),
+    only_together: z.boolean().optional().describe("None of its goods is sold alone while it is on sale. Left out: unchanged."),
   })
-  .describe("Makes it a bundle of other goods of the store, sold together as one product: its stock is what its components allow, so it has no stock of its own.");
+  .describe("Makes it a bundle of the store's goods, sold as one product: its stock is what they allow.");
 
 export const createProductInput = z.object({
   title: z.string().trim().min(1).max(200).describe("The product's name in the store's main language."),
@@ -246,7 +247,7 @@ export const updateProductInput = z.object({
   vat_category: z.string().trim().regex(VAT_CATEGORY_CODE).optional(),
   manufacturer: operatorArgs.optional(),
   responsible_person: operatorArgs.optional(),
-  bundle: bundleArgs.optional().describe("A bundle's components and pricing as they should be (they replace the ones there); only for a bundle."),
+  bundle: bundleArgs.optional().describe("Only for a bundle: its goods and pricing."),
   not_sold_in: notSoldIn.optional().describe("Countries the whole product is not sold in, as they should be (they replace the list there); its prices there are kept."),
   price_on_request: z
     .boolean()
@@ -520,9 +521,10 @@ export function toProductInput(args: CreateProductInput, base: ProductInput, sto
   };
 }
 
-/** A bundle's components and pricing from the tool's arguments (D322), with the variant ids the server found for its SKUs. */
-function bundleOf(args: z.output<typeof bundleArgs>, resolved: Resolved): BundleInput {
-  return { pricing: args.pricing, percentOff: args.pricing === "computed" ? args.percent_off : 0, components: resolved.components ?? [] };
+/** A bundle's components and pricing from the tool's arguments (D322), with the variant ids the server found for its SKUs; what the arguments
+ * leave out about selling the goods only together (D1078) stays as the stored bundle has it. */
+function bundleOf(args: z.output<typeof bundleArgs>, resolved: Resolved, stored?: BundleInput | null): BundleInput {
+  return { pricing: args.pricing, percentOff: args.pricing === "computed" ? args.percent_off : 0, components: resolved.components ?? [], together: args.only_together ?? stored?.together ?? false };
 }
 
 /** The change's fields, in words for the answer and the approval ("the title", "the prices of LINEN-M"). */
@@ -655,7 +657,7 @@ export function mergeProduct(stored: ProductInput, change: UpdateProductInput, s
   if (change.bundle) {
     if (stored.kind !== "bundle") problems.push("Only a bundle has components: make a new product with `bundle` instead.");
     else {
-      bundle = bundleOf(change.bundle, resolved);
+      bundle = bundleOf(change.bundle, resolved, stored.bundle);
       mark("bundle");
     }
   }

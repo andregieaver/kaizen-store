@@ -104,6 +104,7 @@ export type OperatorChoice = z.infer<typeof operatorSchema>;
 /**
  * What a bundle is made of and how it is priced (D322): its components (goods variants of the store, each with how many go in one bundle) and
  * `fixed` (its own prices, typed as any product's) or `computed` (the components' prices less `percentOff`, worked out by the database).
+ * `together` (D1078): its goods are sold only together, so none of them can be bought by itself while the bundle is on sale.
  */
 export const bundleInput = z.object({
   pricing: z.enum(BUNDLE_PRICINGS).default("fixed"),
@@ -122,6 +123,7 @@ export const bundleInput = z.object({
     )
     .max(BUNDLE_COMPONENTS_MAX, `A bundle has at most ${BUNDLE_COMPONENTS_MAX} components.`)
     .default([]),
+  together: z.boolean().default(false),
 });
 
 export type BundleInput = z.infer<typeof bundleInput>;

@@ -1084,6 +1084,19 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   the room could not be shown; a `noscript` style shows it without scripts. The list is never left out of the page: where the
   room does not open at all (`showroomHung()` without works), the list is all there is, whatever the switch says.
 
+## Showroom: works sold as a set (D1078, `setsOf()`, `showroomFacts().sets`, `ShowroomSetOffer`, `togetherSaid()`, `docs/showroom.md` S16)
+
+- A set is a bundle (D322) and nothing else: a new way to sell works together changes bundles, never the showroom alone.
+- `showroomFacts()` reads the active bundles that hold at least two of the works hung, or whose products are sold only together, and
+  `showroomHung()` gives each the store's own card (title, link, price), so one with no price in the market is not offered. The door asks
+  the sets' stock with the works' (`/api/shop/tiles`, at most `TILE_FACTS_MAX` ids in all); a set is offered only while the answer says
+  it can be bought, except where it is all that sells the work: then it is named whatever the answer.
+- `products.bundle_together` is answered by `commerce.buying_dates()` alone, by way of `commerce.sold_together()`. A place that sells asks
+  that gate (`WITHIN_BUYING_DATES`, `getBuyingDates()`), never the column. It is by product: every variant is held.
+- A place that says why something cannot be bought asks, for an answer that is closed with no date, first the auction
+  (`auctionSaid()`), then `togetherSaid()`, then the dates' own sentence. Both are loaded with `import()` there.
+- A bundle's own answer is its parts': open while all of them are, `opens` the last part's (none where one has no date), `until` the first's.
+
 ## Showroom: glass on a garden (D1069, D1070, `src/lib/showroom/garden.ts`, `wantGarden()`, `withGlass()`, `SHOWROOM_GLASS`, `docs/showroom.md`)
 
 - A room has glass only where its look says so, each `true` or left out: `garden` (the first room's right-hand wall as a

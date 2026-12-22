@@ -9,8 +9,8 @@ features: [shop]
 plans: []
 admin: /admin/{store}/pages
 order: 35
-checked: 2026-12-21
-sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063, D1067, D1069]
+checked: 2026-12-22
+sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063, D1067, D1069, D1078]
 ---
 
 ## Hva det er
@@ -79,6 +79,11 @@ Under **Salg**:
   et unikt verk.
 - **Når verkene kan kjøpes**: en **Fra** og en **Til** etter butikkens klokke. Utenfor disse tidene er rommet åpent for å se, og verkene
   i det kan ikke kjøpes noe sted i butikken. Velg en kategori eller et stikkord først.
+
+**Verk som selges samlet.** Lag en [pakke](/docs/owners/products/bundles) av verk som henger i rommet. Etiketten til hvert verk tilbyr da
+settet under verkets egen knapp, med pris og **Legg settet i handlekurven**. Vil du selge verkene bare samlet, krysser du av for **Selg
+disse produktene bare samlet** på pakken: settet tar da plassen til verkets egen pris og knapp. Prisen, eller en prosent avslag, setter du
+på pakken.
 
 ## Selg ved auksjon
 

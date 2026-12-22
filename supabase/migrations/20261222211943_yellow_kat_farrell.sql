@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."products" ADD COLUMN "bundle_together" boolean DEFAULT false NOT NULL;
