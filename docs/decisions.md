@@ -1074,6 +1074,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1069 | **Showroom: a garden outside, seen through a window wall and corner windows** | 2026-12-21 | [text](decisions/D1069.md) |
 | D1070 | **Showroom: each room's own window wall and corner windows** | 2026-12-22 | [text](decisions/D1070.md) |
 | D1071 | **Before a push: pnpm check, with the tests the change can reach; the deploy gate runs them too (step 2.43)** | 2026-12-22 | [text](decisions/D1071.md) |
+| D1072 | **Showroom: the corner windows get blinds of their own, and the passage's lacquer mirrors them** | 2026-12-22 | [text](decisions/D1072.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
