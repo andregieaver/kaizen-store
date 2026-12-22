@@ -14,7 +14,8 @@ vi.mock("next/server", () => ({ connection: async () => {}, after: () => {} }));
 vi.mock("./fonts", async (original) => ({ ...(await original<typeof import("./fonts")>()), installFonts: async () => ({ ok: true }) }));
 
 const { passMembership } = await import("./auth");
-const { advanceDreamRuns, agreeReworkPlan, applyRework, askReworkChange, keptChanges, latestDreamRun, startDreamRework, startDreamRun, stopDreamRun } = await import("./dream-factory");
+const { advanceDreamRuns, agreeReworkPlan, applyRework, askReworkChange, keptChanges, latestDreamRun, startDreamRework, stopDreamRun } = await import("./dream-factory");
+const { startDreamRun } = await import("./dream-start");
 const { reworkPrepared } = await import("./dream-showcase");
 const { keepForApproval } = await import("./owner-assistant");
 const { addOwnLook, liveLook } = await import("./theme-installs");

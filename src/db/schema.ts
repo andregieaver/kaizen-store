@@ -22477,7 +22477,7 @@ export const drillStores = commerce.table(
 /**
  * The Dream Factory (D409, `docs/dream-factory.md`): one run from an owner's description to a store ready to open. Its steps and their needs
  * are code (`DREAM_STEPS` in `src/lib/dream-factory.ts`); `steps` keeps each one's state (status, tries, times, what its check found) and is
- * written only by `src/server/dream-factory.ts`. One run in progress a store. A test run (`test`, an owner at the drills' test address) stays
+ * written only by `src/server/dream-factory.ts` and `dream-start.ts`. One run in progress a store. A test run (`test`, an owner at the drills' test address) stays
  * private and ends ready to open. `claimed_until` lets one cron run work on it at a time. `kind` (D527): `build` makes a store before it
  * opens; `rework` changes a store that exists and ends `applied`, once its owner made the prepared changes live.
  */

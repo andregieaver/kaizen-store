@@ -19,9 +19,9 @@ import {
   retryDreamStep,
   startDreamOver,
   startDreamRework,
-  startDreamRun,
   stopDreamRun,
 } from "@/server/dream-factory";
+import { startDreamRun } from "@/server/dream-start";
 import { startAppearance } from "@/server/page-looks";
 import { closeStore } from "@/server/store-closure";
 import { NO_ACCESS, checkPermission } from "@/server/permissions";

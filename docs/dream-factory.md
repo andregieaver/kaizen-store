@@ -9,7 +9,7 @@ model's word, so a run can be scored the same way every time.
 
 ## How it is built
 
-- **The run:** `commerce.dream_runs`, one in progress a store, written only by `src/server/dream-factory.ts`; the steps, their needs, the
+- **The run:** `commerce.dream_runs`, one in progress a store, written only by `src/server/dream-factory.ts` (its first row by `src/server/dream-start.ts`, which sign-up loads without the AI manager); the steps, their needs, the
   brief, the AI steps' words and tools and the scorecard are pure in `src/lib/dream-factory.ts`.
 - **The conductor:** `/api/cron/dream-factory` every minute claims the runs due one at a time and moves each on: the steps waiting on
   background work or the owner are looked at again, then the ones whose needs have passed are started, at most one AI turn a run a minute.

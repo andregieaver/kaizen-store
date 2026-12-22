@@ -81,12 +81,13 @@ import type { SaveResult } from "./settings";
 import { setFeature } from "./store-features";
 import { createStoreForOwner } from "./platform";
 import { catalogTag } from "./catalog";
+import { startDreamRun, type StartResult } from "./dream-start";
 import { deleteRedirects } from "./redirects";
 import { addOwnLook, listInstalls, liveLook, switchToInstall } from "./theme-installs";
 import { refreshTag } from "./refresh";
 import { archiveDemoProducts, getSetupProgress, saveStoreDetails } from "./setup";
 import { checkupFindings } from "./store-checkup";
-import { grantTrial, trialEndOf } from "./store-trial";
+import { trialEndOf } from "./store-trial";
 import { discardDraft, draftStore, openDraft, publishDraft } from "./store-drafts";
 import { storeSlugOf, storeTag, type Store } from "./stores";
 import { col, typedRow, typedRows } from "./typed-rows";
@@ -98,7 +99,7 @@ import { skipWhilePaused } from "./ai-pause";
  * them: the AI's as a turn of the AI manager in the owner's name, limited to the step's tools and at *Just do it* for the areas a store being
  * set up needs (nothing reaches the public before it opens); code's by the screens' own functions; the owner's wait for their press. Every
  * step then meets a check made here against the store's rows, never the model's word: a check that fails three times becomes a question
- * for the owner (a test run fails instead). The run is written only here.
+ * for the owner (a test run fails instead). The run is written only here, its first row by `startDreamRun()` in dream-start.ts.
  */
 
 type Row = Record<string, unknown>;
@@ -181,38 +182,6 @@ function toRun(row: z.output<typeof runRow>): DreamRun {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Starting, the owner's presses, reading
 // ---------------------------------------------------------------------------------------------------------------------------------
-
-export type StartResult = { ok: true; id: string } | { ok: false; problem: string };
-
-/**
- * Starts a run for a store from its owner's description: refused for anyone but an owner, a store already open, a description of the
- * wrong length, or while another run of the store is going. The description is the owner's first press. A run whose owner is at the drills' test address is a test.
- */
-export async function startDreamRun(member: Pick<Membership, "account" | "store" | "role" | "permissions" | "kind">, prompt: string): Promise<StartResult> {
-  if (!memberCan(member, "owner")) return { ok: false, problem: "Only an owner of the store can start the Dream Factory." };
-  // The run's AI works at its own levels, which act without asking, on the promise that nothing reaches the public before opening.
-  const [opened] = await typedRows(z.object({ open: col.bool }), sql`select setup_completed_at is not null as open from commerce.stores where id = ${member.store.id}::uuid`);
-  if (opened?.open) return { ok: false, problem: "This store is already open: describe what to change instead, and the Dream Factory prepares it for you to look at before anything goes live." };
-  const text = prompt.trim();
-  if (text.length < PROMPT_MIN || text.length > PROMPT_MAX) {
-    return { ok: false, problem: `Describe the store in ${PROMPT_MIN} to ${PROMPT_MAX} characters.` };
-  }
-  const test = isTestOwner(member.account.email);
-  const [row] = await db().execute<Row>(sql`
-    insert into commerce.dream_runs (store_id, account_id, prompt, test, steps)
-    values (${member.store.id}::uuid, ${member.account.id}::uuid, ${text}, ${test}, ${JSON.stringify(initialSteps())}::jsonb)
-    on conflict do nothing
-    returning id
-  `);
-  if (!row) return { ok: false, problem: "The Dream Factory is already building this store." };
-  const id = String(row.id);
-  await audit(member.account.id, member.store.id, "store.dream_started", { run: id, test }, { area: "website", target: { type: "store", id: member.store.id } });
-  // Every Dream Factory store has the free trial (D420): the owner looks, changes and may open it before choosing a plan. A store that had
-  // a trial or is on a plan keeps what it has.
-  await grantTrial(member.store.id, member.account.id, "dream_factory");
-  log("info", "dream_factory.started", { run: id, test });
-  return { ok: true, id };
-}
 
 export type StartStoreResult = { ok: true; slug: string; run: StartResult } | { ok: false; problems: string[] };
 

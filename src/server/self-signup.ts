@@ -17,7 +17,7 @@ import { slugProblem, suggestSlug } from "@/lib/slug";
 import { audit, passMembership, type Account } from "./auth";
 import { afterAnswer } from "./after-answer";
 import { offerLinkByEmail } from "./kaizen-life-accounts";
-import { startDreamRun } from "./dream-factory";
+import { startDreamRun } from "./dream-start";
 import { log } from "./log";
 import { TRIAL_DAYS, writeTrial } from "./store-trial";
 import { col, typedRow } from "./typed-rows";

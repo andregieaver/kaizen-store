@@ -9,7 +9,8 @@ vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {}, updateTa
 
 const { activeAccount, passMembership } = await import("./auth");
 const { featureOn } = await import("@/lib/store-features");
-const { advanceDreamRuns, answerDreamBrief, confirmDreamBrief, latestDreamRun, startDreamRun, startDreamStore, stopDreamRun } = await import("./dream-factory");
+const { advanceDreamRuns, answerDreamBrief, confirmDreamBrief, latestDreamRun, startDreamStore, stopDreamRun } = await import("./dream-factory");
+const { startDreamRun } = await import("./dream-start");
 
 /** The Dream Factory's conductor (D409) against the database: the brief, the owner's presses, the lanes, the checks and a test run's end. */
 

@@ -621,7 +621,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 ## The Dream Factory (D409, `docs/dream-factory.md`, `src/lib/dream-factory.ts`, `src/server/dream-factory.ts`)
 
 - **The Dream Factory (D409, `docs/dream-factory.md`, `src/lib/dream-factory.ts`, `src/server/dream-factory.ts`)**: a run from an owner's
-  description to a store ready to open, in `commerce.dream_runs` (one in progress a store) written only by `src/server/dream-factory.ts`. The
+  description to a store ready to open, in `commerce.dream_runs` (one in progress a store) written only by it and `dream-start.ts`. The
   steps, their needs and lanes are `DREAM_STEPS`; a new step goes there with its check in the conductor, and every step ends on a check of
   the store's rows, never the model's word. The brief keeps business details only where the owner's words hold them (`ownBusiness()`): a run
   never sets a company name, number, address or email the owner did not write. The AI's steps are AI manager turns limited to `STEP_TOOLS`

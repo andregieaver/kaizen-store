@@ -124,7 +124,7 @@
     "src/server/draft-emails.ts": 1,
     "src/server/draft-pay.ts": 5,
     "src/server/draft-sessions.ts": 1,
-    "src/server/dream-factory.ts": 6,
+    "src/server/dream-factory.ts": 5,
     "src/server/ecb-rates.ts": 6,
     "src/server/email-events.ts": 2,
     "src/server/email-filing.ts": 3,
