@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { testDb } from "../db";
 import { E2E_STORE, OWNER } from "./accounts";
 import { openBlockSettings } from "./builder-tools";
-import { enterRoom, middleOf, parts, ROOM_MS, shot, showroomPage, SOFTWARE_3D, steadyOutline, STEP_MS, watch, widthOf } from "./showroom-room";
+import { enterRoom, middleOf, parts, ROOM_MS, ROOM_TEST_MS, shot, showroomPage, SOFTWARE_3D, steadyOutline, STEP_MS, watch, widthOf } from "./showroom-room";
 
 /**
  * A showroom's works hung by hand (D1068). From *Customise* inside the room on the live site: a work is dragged along its wall and
@@ -16,6 +16,7 @@ import { enterRoom, middleOf, parts, ROOM_MS, shot, showroomPage, SOFTWARE_3D, s
  */
 
 test.use(SOFTWARE_3D);
+test.describe.configure({ timeout: ROOM_TEST_MS });
 
 const RUN = Date.now().toString(36);
 // A page of its own for each of the two, so neither finds the other's room.

@@ -311,7 +311,9 @@ jobs:
   signed-in:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The limit stops a run that hangs; it is not the run's budget. The job takes 19 to 20 minutes, a slow runner adds a fifth,
+    # and a long test tried again adds two or three more: run 2533 was cancelled at 25 with twelve tests left (ci-red #185).
+    timeout-minutes: 35
     # In Playwright's image, as the e2e job: Chromium and its libraries come with it, so no apt mirror can hold the job up.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble

@@ -186,7 +186,10 @@ steps: the test browser draws in software, which costs by the dot (ci-red #184).
 itself that takes long: the sharper picture at rest keeps to `REST_MOST`, and the clouds and the garden stand still on a device
 that takes longer than `LIVE_MOST` over a picture. The signed-in specs that open the room are three files and not one
 (`showroom-customise`, `showroom-arrange`, `showroom-glass`, sharing `e2e/signed-in/showroom-room.ts`), so two workers share
-them at the suite's end, and the test that draws the garden is alone in its file: no room opens in a browser that has just drawn one.
+them, and the test that draws the garden is alone in its file: no room opens in a browser that has just drawn the garden. Their
+tests have their limit from the start (`ROOM_TEST_MS`, `test.describe.configure()`), not only from their body: on a slow runner a
+browser that has just drawn a room took over 30 seconds to hand the next test its context, the test failed before it began, and
+the job ran out of its 25 minutes trying it again (ci-red #185). The job's limit is 35 minutes since: it stops a run that hangs.
 
 S11's tests: `src/lib/showroom/hanging.test.ts` (the second room's plan is the first room's in a mirror: nothing on its glass,
 each corner by itself, where to stand), `src/lib/showroom.test.ts` (`SHOWROOM_GLASS_BY_ROOM`, `withGlass()` with either room's

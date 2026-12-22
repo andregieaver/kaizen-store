@@ -27,6 +27,12 @@ export const SOFTWARE_3D = {
 
 // Software 3D is slow: a room that a phone opens in a second takes this browser many.
 export const ROOM_MS = 90_000;
+// A test's own limit (`test.setTimeout()` in its body) starts with its body. Until then, while its browser context is made, the
+// limit is the suite's 30 seconds, and a browser that has just drawn a room in software, beside another that is drawing one, can
+// take longer than that to hand a context out on a slow runner (ci-red #184 and #185: both times the test after a room's waited
+// over 30 seconds for its context, failed there and was run again). So each of the three files gives its tests this limit from
+// their start (`test.describe.configure()`): the wait is then part of the test, which says in its body how long it may take.
+export const ROOM_TEST_MS = 540_000;
 export const STEP_MS = 30_000;
 
 /** With `E2E_SHOTS` set to a folder, a step is kept there as a picture, drawn at twice the pixels. */

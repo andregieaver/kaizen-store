@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { testDb } from "../db";
 import { E2E_STORE, OWNER } from "./accounts";
-import { enterRoom, parts, ROOM_MS, shot, showroomPage, SOFTWARE_3D, STEP_MS } from "./showroom-room";
+import { enterRoom, parts, ROOM_MS, ROOM_TEST_MS, shot, showroomPage, SOFTWARE_3D, STEP_MS } from "./showroom-room";
 
 /**
  * Glass on a garden outside (D1069), from *Customise* inside the room: under *Windows and garden* a corner window by itself, the
@@ -15,6 +15,7 @@ import { enterRoom, parts, ROOM_MS, shot, showroomPage, SOFTWARE_3D, STEP_MS } f
  */
 
 test.use(SOFTWARE_3D);
+test.describe.configure({ timeout: ROOM_TEST_MS });
 
 const SLUG = `hage-${Date.now().toString(36)}`;
 const ADDRESS = `/s/${E2E_STORE}/${SLUG}`;

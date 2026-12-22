@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { testDb } from "../db";
 import { E2E_STORE, OWNER, READER } from "./accounts";
-import { enterRoom, parts, ROOM_MS, shot, showroomPage, SOFTWARE_3D, STEP_MS, wall, watch } from "./showroom-room";
+import { enterRoom, parts, ROOM_MS, ROOM_TEST_MS, shot, showroomPage, SOFTWARE_3D, STEP_MS, wall, watch } from "./showroom-room";
 
 /**
  * *Customise* inside a showroom's room on the live site (D1067), as the store's owner uses it: a chip beside Leave that visitors and
@@ -15,6 +15,7 @@ import { enterRoom, parts, ROOM_MS, shot, showroomPage, SOFTWARE_3D, STEP_MS, wa
  */
 
 test.use(SOFTWARE_3D);
+test.describe.configure({ timeout: ROOM_TEST_MS });
 
 const SLUG = `rom-${Date.now().toString(36)}`;
 const ADDRESS = `/s/${E2E_STORE}/${SLUG}`;
