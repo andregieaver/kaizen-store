@@ -392,7 +392,7 @@ test("a download needs no stock or shipping", async ({ page }) => {
 
   await page.getByRole("button", { name: "Legg i handlekurven" }).click();
   await openCart(page, page.getByRole("link", { name: "Gå til handlekurven" }));
-  await expect(page.getByText("Digital nedlasting").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText("Digital levering").filter({ visible: true })).toBeVisible();
   const summary = page.getByRole("complementary");
   await expect(summary).toContainText("99,00");
   await expect(summary).not.toContainText("Frakt");

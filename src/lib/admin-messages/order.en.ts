@@ -79,7 +79,7 @@ export const orderEn = {
     sku: "SKU",
     qty: "Qty",
     total: "Total",
-    digital: "Digital download",
+    digital: "Digital delivery",
     customItem: "Custom item",
     customPrice: "Custom price {price} (list price {list})",
     heldUntilPaid: "held until paid",

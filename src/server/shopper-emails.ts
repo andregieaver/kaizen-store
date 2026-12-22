@@ -38,7 +38,6 @@ import { orderUpdateWords, type OrderUpdate } from "@/lib/order-update-email";
 
 import { sendEmail, type OutgoingEmail, type SendOutcome } from "./email";
 import { documentBlocks, emailsCarryInvoice, recordDocumentDeliveries, type DocumentBlocks, type DocumentWant } from "./invoice-emails";
-import { deliveredByStore } from "@/lib/digital-delivery-text";
 import { firstNameOf, notificationOn, templatedSlots } from "./notifications";
 import { ensureUi } from "./ui-text-read";
 import { withdrawalInfoBlocks, withdrawBlocks } from "./withdraw-link";
@@ -341,6 +340,7 @@ export async function sendOrderConfirmation(
   const address = addressText(order, store.timeZone, m);
   // Files to download, and what the store delivers itself (D1073).
   const digital = order.lines.some((line) => line.delivery === "digital" && line.variantId !== null) ? await digitalDelivery(storeId, orderId) : null;
+  const byStore = digital?.direct.length ? (await import("@/lib/digital-delivery-text")).deliveredByStore(ctx.lang) : null;
   const booked = bookedLines(order);
   // The invoice (D159): its number and a link, issued in the payment's own transaction; nothing when there is none (waiting, test, copied).
   const documents = await documentsFor(storeId, order, store, market, { invoice: true }, { switchable: true });
@@ -376,7 +376,7 @@ export async function sendOrderConfirmation(
     // How it reaches the buyer (D237): a method's transit time, the pickup place, or the local area with the buyer's own note.
     ...confirmationDeliveryBlocks(deliveryEmailText(order.locale.split("-")[0]), order.deliveryKept, order.deliveryNote),
     ...(digital?.files ? [{ type: "paragraph" as const, text: text.downloadsReady }] : []),
-    ...(digital?.direct.length ? [{ type: "paragraph" as const, text: `${digital.direct.join(", ")}:\n${deliveredByStore(ctx.lang)}` }] : []),
+    ...(digital && byStore ? [{ type: "paragraph" as const, text: `${digital.direct.join(", ")}:\n${byStore}` }] : []),
     // The buyer's own gift message (D173), to the buyer only: the store sends nothing to a recipient. Plain text, escaped by the renderer.
     ...(order.gift && hasGiftText(order.gift) ? [{ type: "paragraph" as const, text: giftParagraph(order.gift, text.giftMessage) }] : []),
     // Appointments (D65): where and when again, and the calendar file.

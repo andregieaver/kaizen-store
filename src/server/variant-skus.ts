@@ -8,6 +8,8 @@ import { madeSkuBase, withSkus } from "@/lib/variant-skus";
 
 import { col, typedRows } from "./typed-rows";
 
+export { variantFieldsKey } from "@/lib/variant-skus";
+
 const SKU_ROW = z.object({ id: col.uuid, sku: col.text, options: z.record(z.string(), z.string()), own: col.bool });
 
 /** The product's variants with the SKUs left empty filled (`withSkus()`), free in the store. */

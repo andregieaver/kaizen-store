@@ -370,7 +370,7 @@ export const bookingsEn = {
       product: "Product",
       qty: "Qty",
       total: "Total",
-      digital: "Digital download",
+      digital: "Digital delivery",
       shipping: "Shipping per delivery",
       perRenewal: "Total per renewal",
       vat: "VAT included",

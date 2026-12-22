@@ -36,7 +36,6 @@ import { unitPriceProblems } from "@/lib/unit-price-rules";
 import { limitRefusal } from "@/lib/usage-format";
 import { LIMIT_REFUSALS } from "@/lib/usage-labels";
 import { featureOn, kindFeature } from "@/lib/store-features";
-import { variantFieldsKey } from "@/lib/variant-skus";
 import { featureOffText } from "@/lib/feature-labels";
 import { FEATURE_COMMON_EN } from "@/lib/feature-common-labels";
 import { MEDIA_KINDS, mediaFileOk, type MediaItemKind, type VideoSource } from "@/lib/product-media";
@@ -59,7 +58,6 @@ import { listVatCategories, ratesNow } from "./vat-categories";
 import type { Store } from "./stores";
 import { withStockContext } from "./stock-context";
 import { listTerms, scopedTermIds } from "./taxonomy";
-import { filledSkus } from "./variant-skus";
 import { categoryMarks } from "./unit-price-gaps";
 import { standardShownOf, taxonomy } from "./product-taxonomy";
 import { deriveForProducts, marketPriceRules } from "./market-prices";
@@ -811,6 +809,7 @@ export async function saveProduct(
   // A SKU left empty is made here (D1073), before anything finds a variant by it.
   const unnamed = input.variants.flatMap((v, index) => (v.sku === "" ? [index] : []));
   if (unnamed.length > 0) {
+    const { filledSkus, variantFieldsKey } = await import("./variant-skus");
     input.variants = await filledSkus(store.id, productId, input);
     if (isFieldsByVariant(variantFields)) {
       variantFields = Object.fromEntries(

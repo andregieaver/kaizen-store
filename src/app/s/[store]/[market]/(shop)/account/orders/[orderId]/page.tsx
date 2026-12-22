@@ -27,7 +27,6 @@ import { shopperFulfilment } from "@/server/fulfilment";
 import { parcelTrackingFor } from "@/server/shipment-tracking";
 import { getOrderDocuments } from "@/server/invoices";
 import { getOrderAdmin } from "@/server/order-admin";
-import { deliveredByStore } from "@/lib/digital-delivery-text";
 import { digitalDelivery, getOrderDownloads } from "@/server/orders";
 import { listOrderReturns } from "@/server/returns";
 import { reviewableLines } from "@/server/reviews";
@@ -200,7 +199,7 @@ async function AccountOrder({ params }: { params: Props["params"] }) {
         <section aria-labelledby="direct-heading" className="rounded-lg border border-border p-4">
           <h2 id="direct-heading" className="mb-2 font-medium">{m.digitalDelivery}</h2>
           <p>{delivery.direct.join(", ")}</p>
-          <p className="text-sm text-muted">{deliveredByStore(market.lang)}</p>
+          <p className="text-sm text-muted">{(await import("@/lib/digital-delivery-text")).deliveredByStore(market.lang)}</p>
         </section>
       )}
 

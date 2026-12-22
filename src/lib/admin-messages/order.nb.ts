@@ -71,7 +71,7 @@ export const orderNb: OrderMessages = {
     sku: "Varenummer",
     qty: "Antall",
     total: "Sum",
-    digital: "Digital nedlasting",
+    digital: "Digital levering",
     customItem: "Egendefinert vare",
     customPrice: "Egen pris {price} (listepris {list})",
     heldUntilPaid: "holdt av til betalt",

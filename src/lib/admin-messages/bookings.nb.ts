@@ -370,7 +370,7 @@ export const bookingsNb: BookingsMessages = {
       product: "Produkt",
       qty: "Antall",
       total: "Sum",
-      digital: "Digital nedlasting",
+      digital: "Digital levering",
       shipping: "Frakt per levering",
       perRenewal: "Sum per fornyelse",
       vat: "Herav mva.",
