@@ -38,6 +38,7 @@ import {
 } from "./showroom";
 import {
   SHOWROOM_BLINDS,
+  SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
@@ -64,6 +65,7 @@ import {
   blindChoices,
   BLINDS,
   CEILING_FINISH,
+  CANVAS_EDGES,
   CEILINGS,
   finishChoices,
   gardenChoices,
@@ -99,6 +101,7 @@ describe("a showroom's names are the room's own (D1047)", () => {
     expect(sorted(SHOWROOM_TINTS)).toEqual(keys(TINTS));
     expect(sorted(SHOWROOM_FRAMES)).toEqual(keys(FRAMES));
     expect(sorted(SHOWROOM_SURFACES)).toEqual(keys(SURFACES));
+    expect(sorted(SHOWROOM_CANVAS_EDGES)).toEqual(keys(CANVAS_EDGES));
     expect(sorted(SHOWROOM_PASSAGES)).toEqual(keys(PASSAGES));
     expect(sorted(SHOWROOM_LAMPS)).toEqual(keys(LAMPS));
     // The glass on a garden (D1069): the roof's, the seasons outside, the blinds, and each switch as the room names it.
@@ -206,6 +209,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     floorTint: "clear",
     frames: "black",
     surface: "glass",
+    canvasEdge: "picture",
     passage: "black",
     glow: true,
     garden: false,
@@ -241,6 +245,9 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     { ...SHOWROOM_ROOMS.dark },
     { mood: "evening", walls: "clay", wallColour: "#445566", wallShine: 0.6, wallGrain: 0.1, frames: "white", surface: "canvas", passage: "slats" },
     { ceiling: "mirror", ceilingTint: "gold", floor: "mirror", floorTint: "smoke", passage: "none" },
+    // A room of frameless canvases with their sides left white (D1076), and one with black frames where an unframed work's are black.
+    { frames: "canvas", canvasEdge: "white" },
+    { canvasEdge: "black" },
     { ceiling: "ink", ceilingColour: "#102030", ceilingShine: 0.8, ceilingGrain: 1, floor: "oak", floorColour: "#aa8855", floorShine: 0.9, floorGrain: 0 },
     { floor: "marble", strips: 0, stripsColour: "#ff0000", halo: 1, haloColour: "#00ff00", spots: 0.15, spotsColour: "#0000ff", glow: false, lens: false },
     { skylight: "tinted", garden: true, season: "winter", blinds: "vertical", blindTurn: 0.1, blindColour: "#334455", blindSheer: 0.9 },
@@ -269,6 +276,17 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     // A paint's and a floor's own colour, and a floor's own shine and grain, come back with their name: said only where the look has its own.
     for (const key of ["wallColour", "ceilingColour", "floorColour", "floorShine", "floorGrain"]) expect(all).not.toHaveProperty(key);
     expect(roomSettings({ floorShine: 0.2 }, 3)).toMatchObject({ floor: "concrete", floorShine: 0.2 });
+  });
+
+  it("takes a canvas's sides by name (D1076): the picture carried round unless a look says white or black", () => {
+    expect(roomSettings(undefined, 3)).toMatchObject({ canvasEdge: "picture" });
+    expect(roomSettings({ frames: "canvas", canvasEdge: "white" }, 3)).toMatchObject({ frames: "canvas", canvasEdge: "white" });
+    expect(finishChoices({ canvasEdge: "black" })).toEqual({ canvasEdge: "black" });
+    // A name the room does not know is left out, so the sides stay as they were.
+    expect(finishChoices({ canvasEdge: "gold" } as unknown as RoomChoices)).toEqual({});
+    // Only a side with a colour of its own is painted; the picture's has none.
+    expect(CANVAS_EDGES.picture.colour).toBeNull();
+    for (const side of ["white", "black"] as const) expect(CANVAS_EDGES[side].colour).toMatch(/^#[0-9a-f]{6}$/);
   });
 });
 
@@ -414,6 +432,10 @@ describe("a showroom on a page", () => {
       expect(pageBlockSchema.safeParse({ ...block, look }).success).toBe(false);
     }
     expect(pageBlockSchema.safeParse({ ...block, look: { wallShine: 2 } }).success).toBe(false);
+    // A canvas's sides (D1076) are one of three names.
+    const sided = pageBlockSchema.safeParse({ ...block, look: { frames: "canvas", canvasEdge: "black" } });
+    expect(sided.success && sided.data.type === "showroom" && sided.data.look).toEqual({ frames: "canvas", canvasEdge: "black" });
+    expect(pageBlockSchema.safeParse({ ...block, look: { canvasEdge: "gold" } }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, look: { wallColour: "red" } }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, limit: SHOWROOM_WORKS_MAX + 1 }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, sideCm: 5 }).success).toBe(false);

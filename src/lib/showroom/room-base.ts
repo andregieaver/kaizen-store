@@ -35,6 +35,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     floorTint: "clear",
     frames: "black",
     surface: "glass",
+    canvasEdge: "picture",
     passage: "black",
     count: setup.works.length,
     quality: "auto",
@@ -246,6 +247,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   const surface = {
     uGlass: { value: new THREE.Vector2(0, 0) },
     uCanvas: { value: 0 },
+    uEdge: { value: new THREE.Vector4(0, 0, 0, 0) }, // the colour a canvas's sides are painted, and (w) whether they are
     uLip: { value: new THREE.Vector4(0.012, 0.004, 0.003, 0.4) },
     uSheen: { value: new THREE.Color(0, 0, 0) },
     uWorkGain: { value: 1 },

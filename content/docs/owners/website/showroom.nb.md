@@ -38,7 +38,8 @@ Mer trenger ikke et rom. Hvert verk henger i bildets egen form. Bredden, høyden
 detaljene, og de vises på etiketten.
 
 **Tilpass** har resten: lyset, veggene, taket og gulvet med egen farge, glans og struktur, rammene (eller ingen: hvert verk som lerret
-på blindramme, for malerier), om et verk er bak glass eller på lerret, de tre lampene med lysstyrke og farge, og et rom til med en
+på blindramme, for malerier), hva sidene på et lerret viser (bildet som går rundt kanten, hvitt eller svart), om et verk er bak
+glass eller på lerret, de tre lampene med lysstyrke og farge, og et rom til med en
 passasje når det er flere verk enn ett rom rommer.
 
 ## Vinduer og hage

@@ -35,6 +35,7 @@ export type SkylightKey = keyof typeof SKYLIGHTS;
 export type SeasonKey = keyof typeof SEASONS;
 export type BlindKey = keyof typeof BLINDS;
 export type SurfaceKey = keyof typeof SURFACES;
+export type CanvasEdgeKey = keyof typeof CANVAS_EDGES;
 export type FloorKey = "concrete" | "oak" | "stone" | "marble" | "tiles" | "parquet" | "mirror";
 export type Quality = "auto" | "high" | "low";
 export type LampSettings = { [K in LampKey]: number } & { [K in LampColourKey]: string };
@@ -57,6 +58,7 @@ export type RoomOptions = LampSettings & {
   floorTint: TintKey;
   frames: FrameKey;
   surface: SurfaceKey;
+  canvasEdge: CanvasEdgeKey;
   passage: PassageKey;
   count: number;
   quality: Quality;
@@ -355,6 +357,14 @@ export const SURFACES = {
   canvas: { label: "On canvas" },
 } satisfies Record<string, Choice>;
 
+// What the sides of a canvas without a frame show: the picture carried round them (a gallery wrap), or the
+// cloth left as it was primed, or painted black. A side with a colour of its own is given `colour`.
+export const CANVAS_EDGES = {
+  picture: { label: "The picture, carried round", colour: null },
+  white: { label: "White", colour: "#efebe2" },
+  black: { label: "Black", colour: "#191817" },
+} satisfies Record<string, Choice & { colour: string | null }>;
+
 // How much of the daylight has a direction with `day` at 1: so much more under the skylight, so much less in a corner.
 export const DAY_SHARE = 0.13;
 // How much of its colour one surface throws on the next.
@@ -535,7 +545,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
 // The same for the colour and finish of the walls, the ceiling and the floor, the works' surface and the
 // glow: whatever is not a choice is left out. Choosing a paint again without a colour puts the wall (or the
 // ceiling) back to that paint's colour; choosing a floor puts its colour, shine and grain back to its own.
-export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "skylight", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "glow"];
+export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "skylight", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "canvasEdge", "glow"];
 export function finishChoices(from: RoomChoices): RoomChoices {
   const found: RoomChoices = {};
   const known = (key: keyof RoomOptions, table: Record<string, Choice>) => typeof from[key] === "string" && Object.hasOwn(table, from[key]);
@@ -562,6 +572,7 @@ export function finishChoices(from: RoomChoices): RoomChoices {
   for (const key of ["ceilingTint", "floorTint"] as const) if (known(key, TINTS)) found[key] = from[key];
   if (known("skylight", SKYLIGHTS)) found.skylight = from.skylight;
   if (known("surface", SURFACES)) found.surface = from.surface;
+  if (known("canvasEdge", CANVAS_EDGES)) found.canvasEdge = from.canvasEdge;
   if (typeof from.glow === "boolean") found.glow = from.glow;
   return found;
 }

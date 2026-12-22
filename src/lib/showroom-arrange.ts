@@ -13,7 +13,7 @@ export type ScreenPoint = { x: number; y: number };
  * A room that is open, for whoever hangs its works by hand: the room, the canvas it is drawn on, and the works it hangs, in its order,
  * each with its product's id, its title and its smallest picture.
  */
-export type ArrangeScene = { room: Room; stage: HTMLCanvasElement; works: readonly { id: string; title: string; picture: string }[] };
+export type ArrangeScene = { room: Room; stage: HTMLCanvasElement; works: readonly { id: string; title: string; picture: string; bare?: boolean }[] };
 /** A place on a wall: how far along it from its left end as a visitor faces it, and how high. */
 export type WallPlace = { s: number; y: number };
 

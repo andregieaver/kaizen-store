@@ -1123,7 +1123,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   dimmed (the owner, 22 December 2026). A setting tried only as the room is made hides this: try it on a room already up.
 - With the switch off nothing may change: compare the engine's pictures with the released engine's before a release.
 
-## Showroom: the sky and a frameless canvas (D1074, `src/lib/showroom/sky.ts`, `cloudForm()`, `SKY_CLOUDS`, `GLAZING`, `FRAMES`, `docs/showroom.md` S13)
+## Showroom: the sky and a frameless canvas (D1074, D1076, `src/lib/showroom/sky.ts`, `cloudForm()`, `SKY_CLOUDS`, `GLAZING`, `FRAMES`, `CANVAS_EDGES`, `docs/showroom.md` S13, S14)
 
 - Where the clouds stand is told once, in `sky.ts`: `cloudForm()` and `cloudPass()` in code, and the same word for word for the
   shaders (`CLOUD_FORM`). The roof glass (`SKY_CLOUDS`), the garden's cloud shadows (`gCloud()`) and the sun through the garden's
@@ -1136,12 +1136,19 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - The roof glass draws three layers, the lowest worked out first: where a heap hides the sky, nothing above it is asked for,
   and a size of cloud smaller than a dot is not worked out. A shader asks how small a thing is on the screen (`fwidth`) outside
   any choice, never inside one. Shader text holds no backtick, in a comment either: it would end the text.
+- A heap stands `HEAP_TALL` over its flat base (D1076): a look at a slant is followed up a few heights and meets the heap's
+  side beyond its base. At each height only `cloudForm()` is asked again; the smaller shapes (`skyLumps()`) are the base's.
+  Asking everything again cost a third more for nothing seen. Straight up nothing more is asked. The small high clouds are
+  separate puffs (`skyPuffs()`), each coming and going by itself.
 - The skylight's bars are one table (`GLAZING`): their shapes in `ceilings()` and their shadow on the floor (`uRoofBars`) are
   both made from it. They are the rails' metal (`barMat`), lit by the sky on their sides (`BAR_LIT`).
 - `SHOWROOM_FRAMES` holds `canvas`, the engine's `FRAMES.canvas` with no bar: every work hangs at its own size as a canvas on
   its stretcher (`stretched()`), with the weave and no glass whatever the look's `surface` says. Both panels leave *A work is
   seen* out while it is chosen, and the still picture draws no frame (`stillOf()`, `frameless`). A single work sold without a
   frame (`BARE`, D1050) hangs the same way in a framed room, a little nearer the wall.
+- A canvas's sides are the look's `canvasEdge` (`SHOWROOM_CANVAS_EDGES`, the engine's `CANVAS_EDGES`, D1076): the picture
+  carried round, white or black, for every work that hangs without a frame. The builder always offers it (it does not know the
+  works); *Customise* inside the room offers it while a work hangs without a frame or once it is set.
 - A new frame is added to `FRAMES`, `FRAME_LOOKS`, `SHOWROOM_FRAMES`, the still picture's colours in `showroom.ts` and the
   words in both languages; `showroom.test.ts` holds the names to the room's own.
 

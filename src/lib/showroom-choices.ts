@@ -28,6 +28,8 @@ export const SHOWROOM_TINTS = ["clear", "smoke", "amber", "gold"] as const;
 /** What holds a work (D1074): a frame, or `canvas` for none, where every work hangs as a canvas on its stretcher and no glass lies over it. */
 export const SHOWROOM_FRAMES = ["black", "oak", "white", "canvas"] as const;
 export const SHOWROOM_SURFACES = ["glass", "canvas"] as const;
+/** What the sides of a canvas without a frame show (D1076): the picture carried round them as it comes, or left white, or painted black. */
+export const SHOWROOM_CANVAS_EDGES = ["picture", "white", "black"] as const;
 export const SHOWROOM_PASSAGES = ["black", "slats", "none"] as const;
 /** The glass in the roof (D1069): clear as it comes, or a grey glass that keeps most of the sun out. */
 export const SHOWROOM_SKYLIGHTS = ["clear", "tinted"] as const;
@@ -62,6 +64,8 @@ export type ShowroomLook = {
   floorTint?: (typeof SHOWROOM_TINTS)[number];
   frames?: (typeof SHOWROOM_FRAMES)[number];
   surface?: (typeof SHOWROOM_SURFACES)[number];
+  /** The sides of a work that hangs without a frame (D1076): every work under `frames: "canvas"`, else a product that comes unframed. */
+  canvasEdge?: (typeof SHOWROOM_CANVAS_EDGES)[number];
   /** What lines the way to a second room, or `none` for one room; left out, a second room opens once one is full (`SHOWROOM_ONE_ROOM_MAX`). */
   passage?: (typeof SHOWROOM_PASSAGES)[number];
   strips?: number;

@@ -137,6 +137,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     floorTint: "clear",
     frames: "black",
     surface: "glass",
+    canvasEdge: "picture",
     strips: usual.lamps.strips,
     stripsColour: usual.lampColour,
     halo: usual.lamps.halo,

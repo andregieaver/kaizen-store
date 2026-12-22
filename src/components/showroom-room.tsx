@@ -324,7 +324,7 @@ export function ShowroomRoom({ open, start, works, prices, look: pageLook, sideC
         });
         room.current = made;
         setHung(hanging);
-        if (edit || tool) setScene({ room: made, stage: canvas, works: hanging.map(({ work, drawing }) => ({ id: work.id, title: work.title, picture: drawing ?? work.pictures[0].url })) });
+        if (edit || tool) setScene({ room: made, stage: canvas, works: hanging.map(({ work, drawing }) => ({ id: work.id, title: work.title, picture: drawing ?? work.pictures[0].url, bare: work.bare })) });
         setRooms(made.rooms());
         await Promise.race([made.ready, wait(READY_WAIT_MS)]);
         if (!live()) return;

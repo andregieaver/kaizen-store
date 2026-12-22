@@ -28,6 +28,7 @@ import {
   type ShowroomRoomKey,
 } from "@/lib/showroom";
 import {
+  SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
@@ -390,7 +391,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
    * One of the look's named choices as its pills take it: the room's own while it is unset, and unset again when the room's own is
    * chosen. `also` is what choosing takes away with it (a paint's own colour).
    */
-  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "floor" | "floorTint" | "frames" | "surface" | "passage" | "season", U extends string>(
+  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "passage" | "season", U extends string>(
     key: K,
     usualName: U,
     also: Partial<ShowroomLook> = {},
@@ -412,6 +413,9 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
   const usual = SHOWROOM_AS_IT_COMES;
   // A second room's own glass is offered while the works fill two rooms (the room is open: it knows how many hang).
   const twoRooms = !scene || showroomPassage(look, scene.works.length) !== "none";
+  // A canvas's sides (D1076) are a choice while a work hangs without a frame: every work in a room without frames, else a product that
+  // comes unframed (the open room knows). One already made stays in reach.
+  const canvasHangs = look.frames === "canvas" || look.canvasEdge !== undefined || !scene || scene.works.some((work) => work.bare);
 
   return (
     <>
@@ -539,6 +543,9 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
                   {/* A canvas without a frame has no glass to choose (D1074). */}
                   {look.frames !== "canvas" && (
                     <Choices legend={w.surface} name="surface" options={SHOWROOM_SURFACES.map((value) => ({ value, label: w.surfaces[value] }))} {...named("surface", "glass")} />
+                  )}
+                  {canvasHangs && (
+                    <Choices legend={w.canvasEdge} name="canvasEdge" options={SHOWROOM_CANVAS_EDGES.map((value) => ({ value, label: w.canvasEdges[value] }))} {...named("canvasEdge", "picture")} />
                   )}
                 </Part>
 

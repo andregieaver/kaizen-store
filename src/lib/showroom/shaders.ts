@@ -941,6 +941,7 @@ varying vec2 vWorkEdge;
 uniform vec2 uWorkSize;
 uniform vec2 uGlass;
 uniform float uCanvas;
+uniform vec4 uEdge;
 uniform vec4 uLip;
 uniform vec3 uSheen;
 uniform float uWorkGain;
@@ -973,7 +974,9 @@ export const WORK_SURFACE = `
   float lipSide = 1.0 - clamp( workEdge / uLip.y, 0.0, 1.0 );
   float lipFoot = 1.0 - clamp( workFoot / uLip.z, 0.0, 1.0 );
   outgoingLight *= 1.0 - uLip.w * max( lipTop * lipTop, max( 0.7 * lipSide * lipSide, 0.45 * lipFoot * lipFoot ) );
-  // Round the edge of a canvas the picture goes on, darker the nearer the wall: no light gets in behind it.
+  // Round the edge of a canvas the picture goes on, unless its sides are left white or painted black; darker
+  // the nearer the wall: no light gets in behind it.
+  if ( uEdge.w > 0.5 && vWorkEdge.y < 0.99 ) outgoingLight = diffuse * uEdge.rgb;
   outgoingLight *= vWorkEdge.y * ( 1.0 - 0.34 * smoothstep( 0.008, 0.04, vWorkEdge.x ) );
   if ( uWorkOn > 0.5 ) {
     // Under the floor (in the floor's mirror picture) the work hangs upside down: it is turned back first.

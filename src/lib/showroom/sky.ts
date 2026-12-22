@@ -4,6 +4,9 @@
 
 import { CLOUD_HIGH } from "./options";
 
+/** How far a heaped cloud's top stands over its flat base at its middle, in metres. */
+export const HEAP_TALL = 170;
+
 // How thick the heaped clouds stand over a place `q` (a hundred metres or so to the unit, already carried on by
 // the wind) at the moment `t`, in seconds: under 0.5 the sky is open there. The first two waves are the heaps
 // themselves. The other three are slower and wider and go by the clock as well as by the place: where they
@@ -62,8 +65,8 @@ ${CLOUD_FORM}
 // How thick the heaped clouds are over a place: their big shapes (cloudForm: they are what dims the sun) and
 // so many sizes of smaller ones (most), each drifting a little on its own. A shape smaller than a pixel is left out:
 // it would only glitter.
-float skyHeap( vec2 q, float pixel, int most ) {
-  float thick = cloudForm( q, uRoofCloud.y );
+float skyLumps( vec2 q, float pixel, int most ) {
+  float thick = 0.0;
   vec2 p = q * 0.9;
   float share = 0.5;
   float fine = 0.9;
@@ -74,7 +77,10 @@ float skyHeap( vec2 q, float pixel, int most ) {
     fine *= 2.03;
     share *= 0.5;
   }
-  return thick + ( uRoofCloud.x - 0.42 ) * 0.7;
+  return thick;
+}
+float skyHeap( vec2 q, float pixel, int most ) {
+  return cloudForm( q, uRoofCloud.y ) + skyLumps( q, pixel, most ) + ( uRoofCloud.x - 0.42 ) * 0.7;
 }
 // What a cloud's edge is made of, four sizes of it, each half the last and each drifting a little on its own:
 // round heads with creases between them (x), as a cloud has while it grows, and the rags the air pulls out of
@@ -94,6 +100,31 @@ vec2 skyEdge( vec2 q, float pixel ) {
     share *= 0.5;
   }
   return sum;
+}
+// A field of little clouds: each is a soft round puff in its own square of a grid, a little out of place in
+// it and no two the same size. Each grows and goes by the clock, by itself, and where the field is thin
+// (field) fewer stand. x is how much cloud is over the place p; y is how far that place is over on the side of
+// its puff that is turned from the sun (sunward, told along the grid).
+vec2 skyPuffs( vec2 p, float field, float clock, vec2 sunward ) {
+  vec2 corner = floor( p - 0.5 );
+  vec3 found = vec3( 0.0 );
+  for ( int j = 0; j < 2; j ++ ) {
+    for ( int i = 0; i < 2; i ++ ) {
+      vec2 square = corner + vec2( float( i ), float( j ) );
+      float a = skyChance( square + 3.7 );
+      float b = skyChance( square + 41.3 );
+      float c = fract( a * 7.31 + b * 3.17 );
+      vec2 to = p - ( square + 0.5 + vec2( 0.42, 0.26 ) * ( vec2( a, b ) - 0.5 ) );
+      float stands = smoothstep( c - 0.2, c + 0.2, field * 1.35 - 0.1 + 0.26 * sin( clock * ( 0.021 + 0.03 * a ) + b * 6.283 ) );
+      float size = ( 0.44 + 0.22 * a ) * ( 0.5 + 0.5 * stands );
+      float near = 1.0 - min( dot( to, to ) / ( size * size ), 1.0 );
+      float puff = stands * near * near * ( 0.6 + 0.4 * b );
+      // Where two stand close they run together; the nearer one says which side is turned from the sun.
+      found.x += puff;
+      if ( puff > found.z ) found.yz = vec2( -dot( to, sunward ) / size, puff );
+    }
+  }
+  return vec2( min( found.x, 1.0 ), found.y );
 }
 // The sky with its clouds drawn over it, and (hidden) how much of what is behind them they hide. The look
 // starts at a place (from), goes so far along for each metre it goes up (slope), rises so steeply (up) and
@@ -120,36 +151,63 @@ vec3 skyClouds( vec3 sky, vec2 from, vec2 slope, float up, float toSun, out floa
   vec2 heapAt = q + push * 0.85;
   // How old the cloud is: a young one is firm and round-headed, an old one thins and goes to rags.
   float old = smoothstep( 0.42, 0.8, skyTurning( q * 0.36 + 40.0, clock * 0.014 ) );
-  float bulk = skyHeap( heapAt, pixel, 2 );
-  float inside = bulk - 0.56 - 0.16 * old;
-  // A heap stands a hundred metres over its flat base, and narrows as it rises. Seen at a slant its side
-  // shows beyond the base, on the far side of it, white where the base is grey: looked for at one height
-  // over the base, further along the look.
-  float side = -1.0;
-  if ( up < 0.97 ) side = skyHeap( heapAt + slope * min( 1.0, 2.4 / length( slope ) ) * 0.011 * 85.0, pixel, 2 ) - 0.16 * old - 0.67;
-  if ( max( inside, side ) > -0.3 ) {
+  // How thick the sky's cloud must be over a place for a heap to stand there, and how thick it is.
+  float foot = 0.56 + 0.16 * old;
+  float lumps = skyLumps( heapAt, pixel, 2 ) + ( uRoofCloud.x - 0.42 ) * 0.7;
+  float bulk = cloudForm( heapAt, clock ) + lumps;
+  float inside = bulk - foot;
+  // A heap has a flat base and stands ${HEAP_TALL.toFixed(1)} metres over it at its middle, steep at the edge and round on
+  // top: at each height it is as wide as the sky's cloud is thick enough for. So a look that rises through
+  // the heaps at a slant is followed up, a few heights at a time: beyond a heap's base it meets the heap's
+  // side, and the side stands white over the grey base. Straight up there is only the base to meet. Only the
+  // big shapes are asked again at each height (the steps are too far apart to tell the smaller ones).
+  vec2 across = slope * min( 1.0, 1.7 / max( length( slope ), 0.001 ) ) * ( 0.011 * ${HEAP_TALL.toFixed(1)} );
+  float reach = length( across );
+  float most = inside; // the most cloud the look goes through
+  float mostAt = 0.0; // and how high up the heap that is, from 0 at its base to 1 at its top
+  float met = inside > 0.0 ? 0.0 : -1.0; // how high up the look first goes into a heap
+  if ( reach > 0.06 ) {
+    int heights = int( clamp( ceil( reach / 0.5 ), 1.0, 6.0 ) );
+    float before = inside;
+    float beforeAt = 0.0;
+    for ( int i = 1; i <= 6; i ++ ) {
+      if ( i > heights ) break;
+      float at = float( i ) / float( heights );
+      float here = cloudForm( heapAt + across * at, clock ) + lumps - foot - 0.22 * at * at;
+      if ( met < 0.0 && here > 0.0 ) met = mix( beforeAt, at, clamp( before / ( before - here ), 0.0, 1.0 ) );
+      if ( here > most ) {
+        most = here;
+        mostAt = at;
+      }
+      before = here;
+      beforeAt = at;
+    }
+  }
+  if ( most > -0.3 ) {
     vec2 curl = vec2( skyNoise( q * 1.9 + 3.1 ), skyNoise( q * 1.9 + 17.7 ) ) - 0.5;
     vec2 edge = skyEdge( q + curl * 0.22, pixel );
     float worn = mix( edge.x, edge.y, 0.25 + 0.75 * old );
-    float thick = max( inside + worn * ( 0.5 - 0.6 * clamp( inside, 0.0, 0.45 ) ), 0.0 );
-    float cloud = 1.0 - exp( -( 7.0 - 3.5 * old ) * thick * ( 1.0 + 6.0 * thick ) );
-    float stands = max( side + worn * 0.45, 0.0 );
-    float tall = 1.0 - exp( -6.0 * stands * ( 1.0 + 6.0 * stands ) );
-    float whole = max( cloud, tall );
+    float thick = max( most + worn * ( 0.5 - 0.6 * clamp( most, 0.0, 0.45 ) ), 0.0 );
+    float whole = 1.0 - exp( -( 7.0 - 3.5 * old ) * thick * ( 1.0 + 6.0 * thick ) );
     if ( whole > 0.001 ) {
-      // From underneath a cloud is grey where it is thick, for the sun is on its other side, and bright along
-      // its thin edge, where the light comes through; brightest on the side the sun is on. Its heads stand
-      // lighter than the hollows between them.
-      // Where its side goes on up behind it, the base is grey to its very edge.
-      float deep = smoothstep( 0.02, 0.36, max( inside + 0.5 * worn, min( stands * 2.0, inside + 0.3 ) ) );
+      // How high up the heap the look meets it: its base, or so far up its side.
+      float highUp = met < 0.0 ? mostAt : met;
+      float sideways = smoothstep( 0.02, 0.22, highUp );
+      // From underneath a cloud is grey, for the sun is on its other side, and bright along its thin edge,
+      // where the light comes through; brightest on the side the sun is on. Its heads stand lighter than the
+      // hollows between them.
+      float deep = smoothstep( 0.0, 0.26, inside + 0.5 * worn );
       float facing = clamp( 0.5 + ( bulk - skyHeap( heapAt + sunward * 0.4, pixel, 2 ) ) * 1.5, 0.0, 1.0 );
-      float shade = clamp( deep * ( 0.8 - 0.3 * old ) + ( 0.5 - facing ) * 0.4 - edge.x * 0.45, 0.0, 0.92 );
+      float shade = clamp( deep * ( 0.84 - 0.3 * old ) + ( 0.5 - facing ) * 0.4 - edge.x * 0.45, 0.0, 0.92 );
       vec3 base = mix( uCloudLit, uCloudDark, shade );
       base += uSunGlow * pow( toSun, 10.0 ) * ( 1.0 - deep ) * 1.6;
-      // Its side is in the sun, or turned from it.
-      vec3 flank = mix( uCloudLit, uCloudDark, clamp( 0.36 - 0.34 * facing - edge.x * 0.4, 0.0, 1.0 ) );
-      vec3 body = mix( flank, base, cloud / max( whole, 0.001 ) );
-      heap = vec4( mix( body, uSkyRim, far ), whole );
+      // Its side is turned to whoever looks. The sun stands high, so the top of the side is in it and white;
+      // lower down the side is in the sun only when the sun is behind whoever looks, and else in the heap's
+      // own shade, darkening to the base.
+      float sunOn = clamp( 0.5 - 0.5 * dot( sunward, slope / max( length( slope ), 0.001 ) ), 0.0, 1.0 );
+      float inSun = clamp( highUp * 1.5 + ( mix( facing, sunOn, 0.6 ) - 0.5 ) * 0.9 - 0.05, 0.0, 1.0 );
+      vec3 flank = mix( uCloudLit, uCloudDark, clamp( 0.7 - 0.7 * inSun - edge.x * 0.5, 0.0, 0.9 ) );
+      heap = vec4( mix( mix( base, flank, sideways ), uSkyRim, far ), whole );
     }
   }
   // The wind up where the small clouds are has backed, and their place is counted from it. (How small they
@@ -172,19 +230,21 @@ vec3 skyClouds( vec3 sky, vec2 from, vec2 slope, float up, float toSun, out floa
     // the sky for being higher, and the wind up there has backed; it stands in patches that come and go.
     {
       float patches = skyTurning( m * 0.06 + 9.0, clock * 0.012 ) + 0.4 * ( skyNoise( m * 0.19 + 3.0 ) - 0.5 ) + ( uRoofCloud.x - 0.42 ) * 0.6;
-      float field = smoothstep( 0.46, 0.78, patches );
+      float field = smoothstep( 0.42, 0.76, patches );
       if ( field > 0.002 ) {
-        // Rows across the wind, each broken into lumps: a little cloud, soft all round, with sky between it and
-        // the next, and no two the same size. Where the field is thick they run together.
+        // Rows across the wind, and the rows wander; each little cloud's outline is its own.
         vec2 rows = vec2( dot( m, high ), dot( m, vec2( -high.y, high.x ) ) );
         rows += 1.5 * ( vec2( skyNoise( m * 0.3 + 14.0 ), skyNoise( m * 0.3 + 51.0 ) ) - 0.5 );
-        float lump = 0.5 + 0.34 * sin( rows.x * 1.55 ) * sin( rows.y * 1.15 ) + 0.4 * ( skyTurning( rows * 0.8 + 2.0, clock * 0.02 ) - 0.5 ) + 0.2 * ( skyNoise( rows * 2.9 + 8.0 ) - 0.5 );
+        rows += 0.38 * ( vec2( skyNoise( rows * 1.9 + 8.0 ), skyNoise( rows * 1.9 + 31.0 ) ) - 0.5 );
+        vec2 puffs = skyPuffs( rows * vec2( 0.56, 0.42 ), field, clock, vec2( dot( sunward, high ), dot( sunward, vec2( -high.y, high.x ) ) ) );
         // Too far off to tell one from the next, they are one pale sheet.
-        float told = 1.0 - smoothstep( 0.12, 0.4, small );
-        float sheet = mix( 0.3, smoothstep( 0.55 - 0.16 * field, 0.9 - 0.16 * field, lump ), told );
-        float thin = sheet * ( 0.3 + 0.7 * field ) * smoothstep( 0.0, 0.25, field ) * 0.72;
-        // A small cloud is lit right through, and only a little greyer in its middle.
-        vec3 pale = mix( uCloudLit, uCloudDark, 0.16 + 0.26 * told * smoothstep( 0.62, 0.84, lump ) ) * 0.9 + uSunGlow * pow( toSun, 8.0 ) * 0.8;
+        float told = 1.0 - smoothstep( 0.1, 0.34, small );
+        // Its edge is ragged, as far as a dot of the screen can tell.
+        float ragged = 0.5 * skyNoise( rows * 2.3 + 5.0 ) + 0.34 * skyNoise( rows * 6.1 + 17.0 ) * ( 1.0 - smoothstep( 0.03, 0.09, small ) );
+        float thin = mix( 0.3 * field, smoothstep( 0.05, 0.75, puffs.x * ( 0.62 + ragged ) ), told ) * 0.58;
+        // A small cloud is lit right through: a little greyer in its middle and on the side turned from the sun.
+        float grey = 0.1 + told * puffs.x * ( 0.22 * puffs.x + 0.16 * clamp( puffs.y, -1.0, 1.0 ) );
+        vec3 pale = mix( uCloudLit, uCloudDark, clamp( grey, 0.0, 1.0 ) ) * 0.92 + uSunGlow * pow( toSun, 8.0 ) * 0.8;
         sky = mix( sky, mix( pale, uSkyRim, far ), thin * ( 1.0 - 0.6 * far ) );
         hidden = thin * 0.7;
       }

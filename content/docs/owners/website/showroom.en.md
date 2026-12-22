@@ -38,7 +38,8 @@ That is all a room needs. Each work hangs in its picture's own shape. A product'
 product, under its details, and shown on the label.
 
 **Customise** holds the rest: the light, the walls, the ceiling and the floor with their own colour, shine and grain, the frames (or
-none: every work as a stretched canvas, for paintings), whether a work is behind glass or on canvas, the three lamps with their
+none: every work as a stretched canvas, for paintings), what a canvas's sides show (the picture carried round them, white or
+black), whether a work is behind glass or on canvas, the three lamps with their
 brightness and colour, and a second room joined by a passage when there are more works than one room holds.
 
 ## Windows and a garden

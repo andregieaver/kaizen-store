@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ROOF_SUN } from "./options";
-import { CLOUD_FORM, cloudForm, cloudPass, SKY_CLOUDS } from "./sky";
+import { CLOUD_FORM, cloudForm, cloudPass, HEAP_TALL, SKY_CLOUDS } from "./sky";
 
 /** The shader's `cloudForm`, read from its text and run here: the words the garden's shadows and the roof glass go by. */
 function shaderForm(): (qx: number, qy: number, t: number) => number {
@@ -66,5 +66,27 @@ describe("the sky's clouds (D1074)", () => {
   it("are written without a backtick, which would end the shader's text", () => {
     expect(SKY_CLOUDS).not.toContain("`");
     for (const part of ["skyClouds", "skyHeap", "skyTurning", "cloudForm"]) expect(SKY_CLOUDS).toContain(part);
+  });
+
+  it("stand as tall as the code says, and ask how small a dot is only where every dot asks (D1076)", () => {
+    // The heaps' height is written into the shader from the one number.
+    expect(HEAP_TALL).toBeGreaterThan(60);
+    expect(HEAP_TALL).toBeLessThan(400);
+    expect(SKY_CLOUDS).toContain(`0.011 * ${HEAP_TALL.toFixed(1)}`);
+    // fwidth is only defined where every dot of the screen gets to it: at the top of skyClouds, inside no branch and no loop, and in
+    // none of the parts skyClouds calls from inside one.
+    const from = SKY_CLOUDS.indexOf("vec3 skyClouds(");
+    expect(from).toBeGreaterThan(0);
+    expect(SKY_CLOUDS.slice(0, from)).not.toContain("fwidth");
+    const body = SKY_CLOUDS.slice(from);
+    let depth = 0;
+    const asked: number[] = [];
+    for (let i = 0; i < body.length; i += 1) {
+      if (body[i] === "{") depth += 1;
+      else if (body[i] === "}") depth -= 1;
+      else if (body.startsWith("fwidth(", i)) asked.push(depth);
+    }
+    expect(asked.length).toBeGreaterThan(1);
+    expect(asked.every((at) => at === 1)).toBe(true);
   });
 });

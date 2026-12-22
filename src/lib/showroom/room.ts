@@ -8,7 +8,7 @@ import { arrival, BARE, FRAMES, HANGING, inRoom, lookingOut, onFloor, outerSize,
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { pictureLoader } from "./pictures";
 import { cloudPass } from "./sky";
@@ -251,6 +251,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   }
 
   // The finish of the walls and the ceiling and the surface of the works: numbers only, nothing is built again.
+  const edgeColour = new THREE.Color();
   function applyFinish() {
     const shine = options.wallShine;
     lamp.uGrain.value = options.wallGrain;
@@ -265,6 +266,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const glass = options.surface === "glass" && frame.bar > 0;
     surface.uGlass.value.set(glass ? GLASS_SHARE[0] : 0, glass ? GLASS_SHARE[1] : 0);
     surface.uCanvas.value = options.surface === "canvas" || !frame.bar ? 1 : 0;
+    // A canvas's sides: the picture carried round them, or a colour of their own.
+    const edge = CANVAS_EDGES[options.canvasEdge].colour;
+    if (edge) surface.uEdge.value.set(edgeColour.set(edge).r, edgeColour.g, edgeColour.b, 1);
+    else surface.uEdge.value.w = 0;
     // The shade of the frame's lip on the work: wide along the top, a hairline elsewhere. Round a mount it
     // is the mount that takes it, and the work only has the edge of the card's window. No frame, no lip.
     if (!frame.bar) surface.uLip.value.set(1e-6, 1e-6, 1e-6, surface.uLip.value.w);
@@ -1596,7 +1601,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");
     const repaint = (changed("wallColour") || changed("ceilingColour")) && !relight;
-    const refinish = (["wallShine", "wallGrain", "ceilingShine", "ceilingGrain", "surface", "glow", "frames"] as const).some(changed);
+    const refinish = (["wallShine", "wallGrain", "ceilingShine", "ceilingGrain", "surface", "canvasEdge", "glow", "frames"] as const).some(changed);
     const refloor = changed("floor");
     const repolish = !refloor && (["floorColour", "floorShine", "floorGrain", "floorTint"] as const).some(changed);
     const requality = changed("quality");

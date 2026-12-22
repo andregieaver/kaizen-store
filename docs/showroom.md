@@ -23,7 +23,8 @@ designs come later.
 - **Lisa's depth**, under *Customise*: the order and how many works, when a second room opens, how large a work hangs, the light, the
   walls, the ceiling and the floor (material, own colour, shine and grain; a mirror its tint), the frames and what a work is seen
   through, each lamp's dimmer and colour, the glow, the camera's lens, and *Back to the room as it comes*. *Frames* has *None: a
-  stretched canvas* (D1074) for paintings: every work hangs as a canvas on its stretcher, with no frame and no glass.
+  stretched canvas* (D1074) for paintings: every work hangs as a canvas on its stretcher, with no frame and no glass. *A canvas's
+  sides show* (D1076) the picture carried round them, white or black, for every work that hangs without a frame.
 - **Windows and a garden** (D1069), under *Windows and garden* in *Customise*: the first room's right-hand wall as a window from
   floor to ceiling, a corner window by the door on the left and one on the right, each switched on by itself. Outside is a living
   garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider, and the corner windows blinds of their own (D1072). The roof's glass is clear, or
@@ -167,6 +168,7 @@ designs come later.
 | S11 | The second room's own glass: its right-hand wall as a window and a corner window at its far end on each side, each by itself; one garden along the whole house, one season and one set of blinds (the owner, 21 December 2026; D1070) | none |
 | S12 | Blinds of their own at the corner windows, hung and turned apart from the window wall's, in the same cloth; and the passage's lacquer mirrors a corner window's garden (the owner, 22 December 2026; D1072) | none |
 | S13 | A sky of three layers of cloud that form and fade, a skylight of real glazing bars, and *None: a stretched canvas* among the frames (the owner, 22 December 2026; D1074) | none |
+| S14 | Heaped clouds with height, seen from the side at a slant; the small high clouds as separate cloudlets that come and go one by one; and what a canvas's sides show: the picture, white or black (the owner, 22 December 2026; D1076) | none |
 
 S8's tests: `src/server/page-showroom-edit.int.test.ts` (who may, each refusal, the draft that follows or keeps its own, the version,
 the audit), `src/app/api/platform/editor/showroom/route.test.ts`, `src/db/page-version-kinds.test.ts`,
@@ -178,6 +180,10 @@ S9's tests: `src/lib/showroom/hanging.test.ts` (the plan with works hung by hand
 arithmetic), `src/server/page-showroom-edit.int.test.ts` (the hanging saved with the look, left, taken away and refused) and
 `e2e/signed-in/showroom-arrange.spec.ts` (a work dragged, pulled by a corner and set by its fields in the room, saved and hung
 evenly again; the builder's room: Cancel, Done, published, and evenly again from the settings).
+
+S14's tests: `src/lib/showroom/sky.test.ts` (the heaps' height is the code's, and the shader asks how small a dot is only at the
+top of `skyClouds`), `src/lib/showroom.test.ts` (a canvas's sides by name: the room's own names, the schema, a room set to and from
+them) and `e2e/signed-in/showroom.spec.ts` (the builder's choice).
 
 S13's tests: `src/lib/showroom/sky.test.ts` (the shader's clouds stand where the code's do, they form and fade, the room opens
 with the sun out), `hanging.test.ts` (a frameless canvas hangs at the work's own size) and `src/lib/showroom.test.ts` (the still

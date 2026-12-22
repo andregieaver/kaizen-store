@@ -60,6 +60,7 @@ import type { ShopTiles } from "./shop-tiles";
 import { SHOP_PART_KEYS, type ShopPart } from "./store-parts";
 import {
   SHOWROOM_BLINDS,
+  SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
@@ -4549,6 +4550,7 @@ const showroomBlock = z
         floorTint: showroomName(SHOWROOM_TINTS),
         frames: showroomName(SHOWROOM_FRAMES),
         surface: showroomName(SHOWROOM_SURFACES),
+        canvasEdge: showroomName(SHOWROOM_CANVAS_EDGES),
         passage: showroomName(SHOWROOM_PASSAGES),
         strips: showroomShare,
         stripsColour: showroomColour,

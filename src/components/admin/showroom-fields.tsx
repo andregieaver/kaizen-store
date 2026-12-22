@@ -27,6 +27,7 @@ import {
   type ShowroomRoomKey,
 } from "@/lib/showroom";
 import {
+  SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
@@ -500,6 +501,14 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
               onChange={(value) => setLook({ surface: value === "glass" ? undefined : value })}
             />
           )}
+          {/* The sides of a canvas (D1076). Always offered: a product that comes unframed hangs as one in any room, and the builder does not know the works. */}
+          <Choices
+            legend={w.canvasEdge}
+            hint={w.canvasEdgeHint}
+            options={SHOWROOM_CANVAS_EDGES.map((value) => ({ value, label: w.canvasEdges[value] }))}
+            value={look.canvasEdge ?? "picture"}
+            onChange={(value) => setLook({ canvasEdge: value === "picture" ? undefined : value })}
+          />
 
           <fieldset className="flex flex-col gap-4">
             <legend className="float-left mb-2 w-full text-sm font-medium">{w.lamps}</legend>

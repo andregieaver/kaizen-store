@@ -26,6 +26,8 @@ export const SHOWROOM_LIVE_KEYS = [
   "frameKinds",
   "surface",
   "surfaces",
+  "canvasEdge",
+  "canvasEdges",
   "passage",
   "passageHint",
   "passages",
