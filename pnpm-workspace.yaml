@@ -25,8 +25,11 @@ overrides:
   # injection on Windows; fixed in 7.1.0, same major). We run on Linux, but the audit gates every migration's release (ci-red #88).
   cross-spawn: "^7.1.0"
   # sanitize-html (an email's own HTML block) > htmlparser2 12 takes any domutils 4; 4.0.2 and older are under GHSA-42h4-gpjh-8xhf (high,
-  # excessive CPU on deeply nested documents; fixed in 4.1.0, same major).
-  domutils: "^4.1.0"
+  # excessive CPU on deeply nested documents; fixed in 4.1.0, same major). Held at 4.1.1: 4.1.2 asks for dom-serializer 3.2, whose entities 9
+  # would stand beside htmlparser2's entities 8 in the server bundle (25 KB more on every page that writes an email; the route budget
+  # says so). Drop both lines once htmlparser2 takes entities 9.
+  domutils: "4.1.1"
+  "domutils>dom-serializer": "3.1.1"
 # Next.js's router loads a page in full when its request for the page fails, and Safari's engine cancels that request as the visitor
 # leaves, so the visitor was taken to that page and not where they asked (D423); the patch waits instead. Applied to whichever Next.js
 # is installed, so its updates go on as before; where a new Next.js changes the lines it patches, pnpm refuses the install, and the
