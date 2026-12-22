@@ -91,6 +91,9 @@ export type ShowroomLook = {
   blindTurn?: number;
   blindColour?: string;
   blindSheer?: number;
+  /** Blinds of their own before the corner windows (D1072): a switch and a turn by themselves, in the same cloth (`blindColour`, `blindSheer`). */
+  cornerBlinds?: (typeof SHOWROOM_BLINDS)[number];
+  cornerBlindTurn?: number;
 };
 
 /** The walls a work can be hung on by hand (D1068), as a compass names them: north is the wall a visitor faces as they arrive. */

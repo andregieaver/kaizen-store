@@ -25,7 +25,7 @@ designs come later.
   through, each lamp's dimmer and colour, the glow, the camera's lens, and *Back to the room as it comes*.
 - **Windows and a garden** (D1069), under *Windows and garden* in *Customise*: the first room's right-hand wall as a window from
   floor to ceiling, a corner window by the door on the left and one on the right, each switched on by itself. Outside is a living
-  garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider. The roof's glass is clear, or
+  garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider, and the corner windows blinds of their own (D1072). The roof's glass is clear, or
   tinted. A second room has the same three of its own (D1070): its right-hand wall, and a corner window at its far end on each
   side. One garden lies along the whole house.
 - **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
@@ -164,6 +164,7 @@ designs come later.
 | S9 | The works hung by hand: each dragged to its place and pulled to its size on the wall, or set by its fields, from *Customise* inside the room on the live site and from *Arrange on the walls* in the page builder; *Hang them all evenly again* gives the hanging back to the room (the owner, 21 December 2026; D1068) | none |
 | S10 | Glass on a garden outside: the first room's right-hand wall as a window, a corner window by the door on each side, each by itself and off until switched on; the season, blinds at the window wall, and a clear or tinted roof (the owner, 21 December 2026; D1069) | none |
 | S11 | The second room's own glass: its right-hand wall as a window and a corner window at its far end on each side, each by itself; one garden along the whole house, one season and one set of blinds (the owner, 21 December 2026; D1070) | none |
+| S12 | Blinds of their own at the corner windows, hung and turned apart from the window wall's, in the same cloth; and the passage's lacquer mirrors a corner window's garden (the owner, 22 December 2026; D1072) | none |
 
 S8's tests: `src/server/page-showroom-edit.int.test.ts` (who may, each refusal, the draft that follows or keeps its own, the version,
 the audit), `src/app/api/platform/editor/showroom/route.test.ts`, `src/db/page-version-kinds.test.ts`,
@@ -191,6 +192,11 @@ S11's tests: `src/lib/showroom/hanging.test.ts` (the second room's plan is the f
 each corner by itself, where to stand), `src/lib/showroom.test.ts` (`SHOWROOM_GLASS_BY_ROOM`, `withGlass()` with either room's
 window wall, the schema) and `e2e/signed-in/showroom.spec.ts` (the builder's switches for the second room, published). The
 engine's pictures of looks that existed before were compared with the released engine's, dot for dot; the new looks were looked at.
+
+S12's tests: `src/lib/showroom.test.ts` (`withBlinds()`, `hasCornerWindow()`, `blindsHang()`, the corner windows' blinds going
+with the last corner window, the schema, a room set to and from a look with them) and `e2e/signed-in/showroom.spec.ts` (the
+builder's switch and slider, published). The engine's pictures with the switch off were compared with the released engine's, dot
+for dot; the blinds and the lacquer's mirror were looked at, in both rooms, beside a window wall, by day and at dusk.
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on
 the product's own page, in the product file and from the AI manager's product tools.

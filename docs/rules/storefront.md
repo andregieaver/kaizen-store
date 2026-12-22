@@ -1103,6 +1103,23 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   itself keeps to these. The browser tests of the glass keep a small page and few steps (software draws by the dot), and
   the signed-in one is alone in its file: no room opens in a browser that has just drawn a garden.
 
+## Showroom: blinds at the glass (D1072, `withBlinds()`, `blindsHang()`, `hasCornerWindow()`, `src/lib/showroom/room-glass.ts`, `docs/showroom.md` S12)
+
+- Two kinds of blinds, each a switch and a turn of its own in a look: the window wall's (`blinds`, `blindTurn`) and the corner
+  windows' (`cornerBlinds`, `cornerBlindTurn`). One cloth for every row (`blindColour`, `blindSheer`). Each kind serves both rooms.
+- A kind is offered only while its glass is there (`hasWindowWall()`, `hasCornerWindow()`), and the cloth only while blinds hang
+  (`blindsHang()`). Both panels hang and take down through `withBlinds()`, and switch glass through `withGlass()`: a look never
+  keeps a turn or a cloth that nothing shows. A new setting of the blinds is dropped there with what it belongs to.
+- The rows are hung whether or not they are asked for and only shown (`applyBlinds()` in `room-glass.ts`), so they come and go
+  at once. A corner window's rows are placed by `rowSpan()` and `CORNER_BLIND`; the shaders are told the same two rows
+  (`uCornerRows`), so the sun's stripes on the floor start at the slats' feet. Change where a row hangs in both or in neither.
+- One slat shader serves every row (`SLAT_PLACE`): it reads the way to the glass and along the row from where the slat is put.
+  A row at a new kind of glass is placed with its first axis out towards its glass, never given a shader of its own.
+- The passage's lacquer mirrors the rooms from one picture and the garden from another (`uPicture`, `uPictureOut`): the rooms'
+  picture is open where glass is. Whatever stands in the room before glass must be drawn into the rooms' picture as a shape
+  (the blinds are), or the lacquer shows the garden through it.
+- With the switch off nothing may change: compare the engine's pictures with the released engine's before a release.
+
 ## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 
 A showroom that says `auction` beside an end date and chosen works sells them to the highest bidder. The database decides; the

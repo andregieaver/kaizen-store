@@ -46,6 +46,8 @@ export const SHOWROOM_LIVE_KEYS = [
   "blindsOn",
   "blindTurn",
   "blindSheer",
+  "cornerBlindsOn",
+  "cornerBlindTurn",
   "asItComes",
   "live",
   "hang",

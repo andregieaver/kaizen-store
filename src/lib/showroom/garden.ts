@@ -178,6 +178,11 @@ export interface Garden {
   shadows(must?: boolean): void;
   /** The garden upside down, for the picture the floor mirrors; or the right way up again. */
   flip(on: boolean): void;
+  /**
+   * The garden by itself as an eye of the room's sees it, in that eye's own picture, drawn as the garden's
+   * picture of itself for the room's mirrors is. False while the garden is not laid out: nothing is drawn.
+   */
+  picture(eye: THREE.CubeCamera): boolean;
   /** The picture the pool mirrors: the floor's own, when there is one this frame. */
   mirror(texture: THREE.Texture | null, otherWayUp?: boolean, size?: THREE.Vector2): void;
   /** Where the sky is hung: round the visitor's own eye. */
@@ -1162,14 +1167,11 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     }
   }
 
-  // Takes the picture the room's mirrors look the garden up in (see `seenPicture`).
-  function takeSeen() {
-    seenStale = false;
-    takeRoof();
-    shadows(true);
-    const o = U.uOrigin.value;
+  // Draws the garden by itself six ways from where `eye` stands, as a mirror indoors shows it: all of it, the
+  // sun out, its leaves cut out hard, and without what moves from one moment to the next.
+  function drawSeen(eye: THREE.CubeCamera) {
     const cloud = U.uCloud.value.x;
-    U.uCloud.value.x = 0; // the mirrors show the garden with the sun out
+    U.uCloud.value.x = 0;
     const shown = group.visible;
     const flipped = U.uFlip.value;
     const cut = U.uCut.value;
@@ -1178,22 +1180,31 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     group.visible = true;
     U.uFlip.value = 1;
     U.uCut.value = 1;
-    setup.inside.seen.value = null; // a picture cannot be looked at while it is being taken
-    U.uOwnPicture.value = null;
-    seenCamera.position.set(o.x + 0.6, o.y + 1.6, o.z);
-    hang(seenCamera.position);
+    hang(eye.position);
     const target = renderer.getRenderTarget();
-    seenCamera.update(renderer, group);
+    eye.update(renderer, group);
     renderer.setRenderTarget(target);
-    setup.inside.seen.value = seenPicture.texture;
-    U.uOwnPicture.value = seenPicture.texture;
-    U.uOwnPictureAt.value.set(seenCamera.position.x, seenCamera.position.y, seenCamera.position.z, seenSide / 512);
-    setup.inside.seenAt.value.set(seenCamera.position.x, seenCamera.position.y, seenCamera.position.z, seenSide / 512);
     U.uCut.value = cut;
     U.uFlip.value = flipped;
     U.uCloud.value.x = cloud;
     group.visible = shown;
     for (const mesh of hidden) mesh.visible = true;
+  }
+
+  // Takes the picture the room's mirrors look the garden up in (see `seenPicture`).
+  function takeSeen() {
+    seenStale = false;
+    takeRoof();
+    shadows(true);
+    const o = U.uOrigin.value;
+    setup.inside.seen.value = null; // a picture cannot be looked at while it is being taken
+    U.uOwnPicture.value = null;
+    seenCamera.position.set(o.x + 0.6, o.y + 1.6, o.z);
+    drawSeen(seenCamera);
+    setup.inside.seen.value = seenPicture.texture;
+    U.uOwnPicture.value = seenPicture.texture;
+    U.uOwnPictureAt.value.set(seenCamera.position.x, seenCamera.position.y, seenCamera.position.z, seenSide / 512);
+    setup.inside.seenAt.value.set(seenCamera.position.x, seenCamera.position.y, seenCamera.position.z, seenSide / 512);
     seenTaken += 1;
     setup.onPicture?.();
   }
@@ -1324,6 +1335,12 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
       group.scale.y = on ? -1 : 1;
       U.uFlip.value = on ? -1 : 1;
       U.uCut.value = on ? 1 : 0;
+    },
+    picture(eye) {
+      if (laidFor === null) return false;
+      eye.layers.enableAll(); // every part of the garden, whichever the visitor's own eye looks at just now
+      drawSeen(eye);
+      return true;
     },
     /** The picture the pool mirrors: the floor's own, when there is one this frame. */
     mirror(texture, otherWayUp, size) {

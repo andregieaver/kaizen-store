@@ -83,16 +83,37 @@ export const SHOWROOM_GLASS = [...SHOWROOM_GLASS_BY_ROOM[0], ...SHOWROOM_GLASS_B
 export type ShowroomGlass = (typeof SHOWROOM_GLASS)[number];
 /** Whether a look has a window wall, in either room: blinds hang at those. */
 export const hasWindowWall = (look: ShowroomLook | undefined): boolean => Boolean(look?.garden || look?.garden2);
+/** Whether a look has a corner window, in either room: those have blinds of their own (D1072). */
+export const hasCornerWindow = (look: ShowroomLook | undefined): boolean => Boolean(look?.cornerWest || look?.cornerEast || look?.corner2West || look?.corner2East);
+/** Whether any blinds hang in a look: their cloth (colour, light through it) is one setting for both kinds. */
+export const blindsHang = (look: ShowroomLook | undefined): boolean =>
+  (hasWindowWall(look) && look?.blinds === "vertical") || (hasCornerWindow(look) && look?.cornerBlinds === "vertical");
+
+// A look without the blinds that have no glass left to hang at, and without their cloth once none hang.
+function withoutIdleBlinds(look: ShowroomLook): ShowroomLook {
+  const next = { ...look };
+  if (!hasWindowWall(next) || next.blinds !== "vertical") Object.assign(next, { blinds: undefined, blindTurn: undefined });
+  if (!hasCornerWindow(next) || next.cornerBlinds !== "vertical") Object.assign(next, { cornerBlinds: undefined, cornerBlindTurn: undefined });
+  if (!blindsHang(next)) Object.assign(next, { blindColour: undefined, blindSheer: undefined });
+  return next;
+}
 
 /**
  * A look with one piece of glass switched on or off (D1069). What only that glass shows goes with it: the blinds with the last window
- * wall they hang at, and the season with the last piece of glass.
+ * wall they hang at, the corner windows' own with the last corner window, and the season with the last piece of glass.
  */
 export function withGlass(look: ShowroomLook, glass: ShowroomGlass, on: boolean): ShowroomLook {
-  const next: ShowroomLook = { ...look, [glass]: on ? true : undefined };
-  if (!hasWindowWall(next)) Object.assign(next, { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined });
+  const next = withoutIdleBlinds({ ...look, [glass]: on ? true : undefined });
   if (!SHOWROOM_GLASS.some((one) => next[one])) next.season = undefined;
   return next;
+}
+
+/**
+ * A look with the window wall's blinds, or the corner windows' own (D1072), hung or taken down. Blinds taken down take their turn with
+ * them, and the cloth's settings go with the last blinds.
+ */
+export function withBlinds(look: ShowroomLook, which: "blinds" | "cornerBlinds", on: boolean): ShowroomLook {
+  return withoutIdleBlinds({ ...look, [which]: on ? "vertical" : undefined });
 }
 
 /**
@@ -133,6 +154,8 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     blindTurn: usual.blinds.turn,
     blindColour: usual.blinds.colour,
     blindSheer: usual.blinds.sheer,
+    cornerBlinds: "none",
+    cornerBlindTurn: usual.blinds.turn,
     ...roomChoices(look, works),
   } satisfies Omit<ShowroomLook, "lens" | "glow" | "passage" | ShowroomGlass> & Record<ShowroomGlass, boolean> & { glow: boolean; passage: string; count: number; stats: boolean };
 }

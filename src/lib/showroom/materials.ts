@@ -71,21 +71,30 @@ export function windowMaterials(win: Record<string, THREE.IUniform>) {
   // Where two panes of a corner window meet: the edge of the glass itself, dark and a little green.
   const glassEdgeMat = new THREE.MeshBasicMaterial({ color: 0x1c2a26, transparent: true, opacity: 0.55, depthWrite: false });
   // The blinds' cloth, lit from both sides (SLAT_LIT), and the pale rail and wand they hang from.
-  const blindMat = new THREE.MeshLambertMaterial({ color: BLIND_LOOK.colour, side: THREE.DoubleSide, dithering: true });
-  blindMat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, win);
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>\n${SLAT_PARS}`)
-      .replace("#include <beginnormal_vertex>", SLAT_TURN)
-      .replace("#include <begin_vertex>", SLAT_BEGIN)
-      .replace("#include <project_vertex>", `#include <project_vertex>\n${SLAT_PLACE}`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>\n${SLAT_PARS_FRAGMENT}`)
-      .replace("#include <map_fragment>", `#include <map_fragment>\n${SLAT_CLOTH}`)
-      .replace("#include <aomap_fragment>", `#include <aomap_fragment>\n${SLAT_LIT}`);
+  // A corner window's slats are the same cloth, turned by themselves (D1072): theirs is `cornerTurn`, and
+  // SLAT_CORNER says the sun comes to them through the corner's glass.
+  const cornerTurn = { value: new THREE.Vector4(1, 0, BLIND_LOOK.sheer, 3) };
+  const slatMaterial = (corner: boolean) => {
+    const cloth = new THREE.MeshLambertMaterial({ color: BLIND_LOOK.colour, side: THREE.DoubleSide, dithering: true });
+    if (corner) cloth.defines = { SLAT_CORNER: "" };
+    cloth.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, win, corner ? { uBlindTurn: cornerTurn } : null);
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", `#include <common>\n${SLAT_PARS}`)
+        .replace("#include <beginnormal_vertex>", SLAT_TURN)
+        .replace("#include <begin_vertex>", SLAT_BEGIN)
+        .replace("#include <project_vertex>", `#include <project_vertex>\n${SLAT_PLACE}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>\n${SLAT_PARS_FRAGMENT}`)
+        .replace("#include <map_fragment>", `#include <map_fragment>\n${SLAT_CLOTH}`)
+        .replace("#include <aomap_fragment>", `#include <aomap_fragment>\n${SLAT_LIT}`);
+    };
+    cloth.customProgramCacheKey = () => (corner ? "a slat of a corner window's blinds" : "a slat of the blinds");
+    return cloth;
   };
-  blindMat.customProgramCacheKey = () => "a slat of the blinds";
+  const blindMat = slatMaterial(false);
+  const cornerBlindMat = slatMaterial(true);
   const railMat = new THREE.MeshLambertMaterial({ color: "#dedcd6", dithering: true });
   const wandShape = new THREE.CylinderGeometry(0.0045, 0.0045, 1, 10).translate(0, -0.5, 0);
-  return { glassEdgeMat, blindMat, railMat, wandShape };
+  return { glassEdgeMat, blindMat, cornerBlindMat, cornerTurn, railMat, wandShape };
 }

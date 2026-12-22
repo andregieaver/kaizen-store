@@ -9,7 +9,10 @@ import { forgetEditPass, grantUrl, rememberEditAim, showroomAim } from "@/lib/ed
 import { hangKey, hangRoom, type ArrangeScene } from "@/lib/showroom-arrange";
 import {
   fillWords,
+  blindsHang,
+  hasCornerWindow,
   hasWindowWall,
+  withBlinds,
   SHOWROOM_AS_IT_COMES,
   SHOWROOM_GLASS,
   SHOWROOM_GLASS_BY_ROOM,
@@ -564,18 +567,20 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
                   {SHOWROOM_GLASS.some((glass) => look[glass]) && (
                     <Choices legend={w.season} name="season" options={SHOWROOM_SEASONS.map((value) => ({ value, label: w.seasons[value] }))} {...named("season", "summer")} />
                   )}
-                  {/* Blinds hang at a window wall: offered with one, and their settings once they hang. */}
-                  {hasWindowWall(look) && (
-                    <Check
-                      label={w.blindsOn}
-                      name="blinds"
-                      checked={look.blinds === "vertical"}
-                      onChange={(on) => change(on ? { blinds: "vertical" } : { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined })}
-                    />
-                  )}
+                  {/* Blinds hang at a window wall, and the corner windows have their own (D1072): each offered with its glass and turned by itself. */}
+                  {hasWindowWall(look) && <Check label={w.blindsOn} name="blinds" checked={look.blinds === "vertical"} onChange={(on) => setLook(withBlinds(look, "blinds", on))} />}
                   {hasWindowWall(look) && look.blinds === "vertical" && (
+                    <Share label={w.blindTurn} name="blindTurn" value={look.blindTurn} usual={usual.blinds.turn} step={1} onChange={(blindTurn) => change({ blindTurn })} />
+                  )}
+                  {hasCornerWindow(look) && (
+                    <Check label={w.cornerBlindsOn} name="cornerBlinds" checked={look.cornerBlinds === "vertical"} onChange={(on) => setLook(withBlinds(look, "cornerBlinds", on))} />
+                  )}
+                  {hasCornerWindow(look) && look.cornerBlinds === "vertical" && (
+                    <Share label={w.cornerBlindTurn} name="cornerBlindTurn" value={look.cornerBlindTurn} usual={usual.blinds.turn} step={1} onChange={(cornerBlindTurn) => change({ cornerBlindTurn })} />
+                  )}
+                  {/* One cloth for every row that hangs. */}
+                  {blindsHang(look) && (
                     <>
-                      <Share label={w.blindTurn} name="blindTurn" value={look.blindTurn} usual={usual.blinds.turn} step={1} onChange={(blindTurn) => change({ blindTurn })} />
                       <Colour label={fillWords(w.ownColour, { part: w.blinds })} name="blindColour" value={look.blindColour} usual={usual.blinds.colour} reset={w.live.reset} onChange={(blindColour) => change({ blindColour })} />
                       <Share label={w.blindSheer} name="blindSheer" value={look.blindSheer} usual={usual.blinds.sheer} onChange={(blindSheer) => change({ blindSheer })} />
                     </>

@@ -17,7 +17,10 @@ import {
   SHOWROOM_ROOMS,
   STILL_FLOORS,
   STILL_WALLS,
+  blindsHang,
+  hasCornerWindow,
   hasWindowWall,
+  withBlinds,
   showroomRoomOf,
   stillOf,
   withGlass,
@@ -532,16 +535,17 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             {SHOWROOM_GLASS.some((glass) => look[glass]) && (
               <Choices legend={w.season} options={SHOWROOM_SEASONS.map((value) => ({ value, label: w.seasons[value] }))} value={look.season ?? "summer"} onChange={(value) => setLook({ season: value === "summer" ? undefined : value })} />
             )}
-            {hasWindowWall(look) && (
-              <Check
-                label={w.blindsOn}
-                checked={look.blinds === "vertical"}
-                onChange={(on) => setLook(on ? { blinds: "vertical" } : { blinds: undefined, blindTurn: undefined, blindColour: undefined, blindSheer: undefined })}
-              />
-            )}
-            {hasWindowWall(look) && look.blinds === "vertical" && (
+            {/* Blinds at a window wall, and the corner windows' own (D1072): each offered with its glass and turned by itself, in one cloth. */}
+            {hasWindowWall(look) && <Check label={w.blindsOn} checked={look.blinds === "vertical"} onChange={(on) => setLook(withBlinds(look, "blinds", on))} />}
+            {hasCornerWindow(look) && <Check label={w.cornerBlindsOn} checked={look.cornerBlinds === "vertical"} onChange={(on) => setLook(withBlinds(look, "cornerBlinds", on))} />}
+            {blindsHang(look) && (
               <div className="flex flex-col gap-3 rounded-md bg-sunken p-3">
-                <Share label={w.blindTurn} value={look.blindTurn} usual={SHOWROOM_AS_IT_COMES.blinds.turn} step={1} onChange={(blindTurn) => setLook({ blindTurn })} />
+                {hasWindowWall(look) && look.blinds === "vertical" && (
+                  <Share label={w.blindTurn} value={look.blindTurn} usual={SHOWROOM_AS_IT_COMES.blinds.turn} step={1} onChange={(blindTurn) => setLook({ blindTurn })} />
+                )}
+                {hasCornerWindow(look) && look.cornerBlinds === "vertical" && (
+                  <Share label={w.cornerBlindTurn} value={look.cornerBlindTurn} usual={SHOWROOM_AS_IT_COMES.blinds.turn} step={1} onChange={(cornerBlindTurn) => setLook({ cornerBlindTurn })} />
+                )}
                 <ColorField
                   label={fillWords(w.ownColour, { part: w.blinds })}
                   value={look.blindColour ?? SHOWROOM_AS_IT_COMES.blinds.colour}

@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { BARE, builtStretch, matWidth, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
-import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, BLIND, WINDOW } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, BLIND, CORNER_BLIND, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
@@ -38,9 +38,17 @@ export type Building = RoomBase & ReturnType<typeof shapeTools> & {
 /** What is made once and kept from one build to the next: the passage's slats, and the picture its lacquer mirrors with the eye that takes it. */
 export interface ShellKept { slatMap: THREE.CanvasTexture | null; passagePicture: THREE.WebGLCubeRenderTarget | null; pictureCamera: THREE.CubeCamera | null }
 
+// How far from the corner a corner window's row of blinds runs: a little past its pane's far jamb.
+const rowEnd = (wide: number) => wide + CORNER_BLIND.past;
+// A row from so far to so far from the corner: a whole number of slats evenly spread, as a window wall's row is.
+function rowSpan(from: number, to: number) {
+  const count = Math.max(2, Math.round((to - from) / BLIND.apart));
+  return { from, pitch: (to - from) / count, count };
+}
+
 /** Builds the rooms themselves. Gives back the benches, where the blinds hang (a row for each window wall), the floor, what lies over the ceiling, and what is kept for the next build. */
 export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
-  const { aroundBox, aroundGlass, at, barMat, below, benchLegMat, benchTopMat, blindMat, blindParts, ceilingMat, ceilings, cornerBoxes, windowBoxes, doorway, doorwayPlaster, floorMat, glassEdgeMat, glassMat, instanced, keep, lacquer, lacquerMat, lacquerMatBelow, lamp, local, noTurn, options, pictureOptions, placed, quarterRound, railMat, retakePassage, revealMat, roof, roofIs, seatShape, seen, sharp, sheet, shell, size, slatMat, spot, stretch, stripMat, textureOf, trackMat, trimmed, unitBox, view, wallMaterial, wandShape, win } = kit;
+  const { aroundBox, aroundGlass, at, barMat, below, benchLegMat, benchTopMat, blindMat, blindParts, ceilingMat, ceilings, cornerBlindMat, cornerBlindParts, cornerBoxes, windowBoxes, doorway, doorwayPlaster, floorMat, glassEdgeMat, glassMat, instanced, keep, lacquer, lacquerMat, lacquerMatBelow, lamp, local, noTurn, options, pictureOptions, placed, quarterRound, railMat, retakePassage, revealMat, roof, roofIs, seatShape, seen, sharp, sheet, shell, size, slatMat, spot, stretch, stripMat, textureOf, trackMat, trimmed, unitBox, view, wallMaterial, wandShape, win } = kit;
   let { slatMap, passagePicture, pictureCamera } = kept;
   const blindRows: BlindRow[] = [];
 
@@ -137,6 +145,24 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   seen.uSeenOut.value.set(glassA.window ? 1 : 0, glassB.window ? 1 : 0);
   seen.uSeenGlass.value.set(east, first.cz - first.z / 2, first.cz + first.z / 2, first.h);
 
+  // A slat of the blinds hangs a little off its neighbours, each by a number of its own.
+  const chance = (n: number) => {
+    const far = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return far - Math.floor(far);
+  };
+  // One row's slats as a shape: each slat's own small twist, how far apart the row's slats hang, and its own number (`aHang`).
+  const slatStrip = (count: number, pitch: number, seed: number) => {
+    const strip = keep(new THREE.PlaneGeometry(BLIND.wide, 1, 4, 1).translate(0, 0.5, 0));
+    const hang = new Float32Array(count * 3);
+    const own: number[] = [];
+    for (let k = 0; k < count; k += 1) {
+      own.push((chance(seed + k) + chance(seed + k + 0.37) - 1) * BLIND.twist);
+      hang.set([own[k], pitch, chance(seed + k + 0.71)], k * 3);
+    }
+    strip.setAttribute("aHang", new THREE.InstancedBufferAttribute(hang, 3));
+    return { strip, own };
+  };
+
   // A window wall: slim metal mullions from the floor to the ceiling, a head under the ceiling and a sill
   // on the floor. The glass between them is not a shape of its own: the garden is drawn as seen through it.
   windowBoxes.length = 0;
@@ -174,20 +200,9 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     const pitch = (z1 - z0) / slatCount;
     const line = glazed.x - BLIND.inside;
     const top = glazed.h - BLIND.rail + 0.002;
-    const row: BlindRow = { x: line, z: z0 + pitch / 2, z0, z1, pitch, top, own: [], turn, across };
+    const { strip, own } = slatStrip(slatCount, pitch, 0);
+    const row: BlindRow = { x: line, z: z0 + pitch / 2, z0, z1, pitch, top, own, turn, across };
     blindRows.push(row);
-    const strip = keep(new THREE.PlaneGeometry(BLIND.wide, 1, 4, 1).translate(0, 0.5, 0));
-    const chance = (n: number) => {
-      const far = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-      return far - Math.floor(far);
-    };
-    const hang = new Float32Array(slatCount * 3);
-    for (let k = 0; k < slatCount; k += 1) {
-      const own = (chance(k) + chance(k + 0.37) - 1) * BLIND.twist;
-      row.own.push(own);
-      hang.set([own, 0, chance(k + 0.71)], k * 3);
-    }
-    strip.setAttribute("aHang", new THREE.InstancedBufferAttribute(hang, 3));
     for (const group of [shell, below]) {
       const slats = instanced(strip, blindMat, slatCount);
       for (let k = 0; k < slatCount; k += 1) {
@@ -262,6 +277,48 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
       });
       group.add(frame, joint);
     }
+
+    // Blinds of their own before each pane (D1072), hung whether or not they are asked for, as a window
+    // wall's are. A row hangs inside its pane, from just clear of the corner to a little past the pane's
+    // far jamb. Where two rows meet in the corner, the end wall's runs to it and the side wall's stops
+    // short of that one's slats; beside a window wall, whose own row runs to the corner, the end wall's
+    // stops short instead. `out` is the way from a row to its glass and `along` the way it runs from the
+    // corner: a slat stands square to its pane when open (SLAT_PLACE reads both from where a slat is put).
+    const far = rowEnd(corners[0].wide);
+    const spans = { whole: rowSpan(CORNER_BLIND.clear, far), short: rowSpan(CORNER_BLIND.short, far) };
+    win.uCornerRows.value.set(spans.whole.from, spans.whole.pitch, spans.short.from, spans.short.pitch);
+    corners.forEach((corner, c) => {
+      const top = corner.h - BLIND.rail + 0.002;
+      const rows = [{ x: corner.x, z: corner.z - corner.end * BLIND.inside, out: [0, corner.end], along: [corner.sign, 0], span: corner.flank ? spans.whole : spans.short }];
+      if (corner.flank) rows.push({ x: corner.x + corner.sign * BLIND.inside, z: corner.z, out: [-corner.sign, 0], along: [0, -corner.end], span: spans.short });
+      rows.forEach((row, r) => {
+        const { from, pitch, count } = row.span;
+        const { strip } = slatStrip(count, pitch, 100 + c * 40 + r * 20);
+        const [ox, oz] = row.out;
+        const [ax, az] = row.along;
+        // A rail runs on to the wall, or to the rail of the row it meets.
+        const railFrom = row.span === spans.whole ? 0 : BLIND.inside + BLIND.railWide / 2;
+        const railMiddle = (railFrom + far) / 2;
+        for (const group of [shell, below]) {
+          const slats = instanced(strip, cornerBlindMat, count);
+          for (let k = 0; k < count; k += 1) {
+            const run = from + (k + 0.5) * pitch;
+            local.set(ox, 0, ax, row.x + ax * run, 0, top - BLIND.foot, 0, BLIND.foot, oz, 0, az, row.z + az * run, 0, 0, 0, 1);
+            slats.setMatrixAt(k, local);
+          }
+          slats.renderOrder = -1;
+          const rail = new THREE.Mesh(unitBox, railMat);
+          rail.position.set(row.x + ax * railMiddle, corner.h - BLIND.rail / 2, row.z + az * railMiddle);
+          rail.scale.set(ax !== 0 ? far - railFrom : BLIND.railWide, BLIND.rail, az !== 0 ? far - railFrom : BLIND.railWide);
+          // The wand hangs at the row's far end, on the room's side.
+          const wand = new THREE.Mesh(wandShape, railMat);
+          wand.position.set(row.x + ax * (far - 0.07) - ox * 0.05, corner.h - BLIND.rail, row.z + az * (far - 0.07) - oz * 0.05);
+          wand.scale.y = Math.min(1.5, corner.h * 0.4);
+          group.add(slats, rail, wand);
+          cornerBlindParts.push(slats, rail, wand);
+        }
+      });
+    });
   }
 
   // One floor under everything: the rectangle around all the rooms. The part of it beside the passage lies

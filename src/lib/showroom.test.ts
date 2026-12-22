@@ -30,7 +30,10 @@ import {
   STILL_FLOORS,
   STILL_WALLS,
   stillOf,
+  withBlinds,
   withGlass,
+  blindsHang,
+  hasCornerWindow,
   workInHash,
 } from "./showroom";
 import {
@@ -133,8 +136,8 @@ describe("a showroom's names are the room's own (D1047)", () => {
     expect(choices).not.toHaveProperty("lens");
     expect(roomChoices(undefined, 3)).toEqual({ glow: true, passage: "none", count: 3, stats: false });
     // Glass on a garden (D1069) is handed on only where the look has it: a room without it never asks for a garden.
-    const glazed: RoomChoices = roomChoices({ garden: true, cornerWest: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, skylight: "tinted" }, 3);
-    expect(glazed).toMatchObject({ garden: true, cornerWest: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, skylight: "tinted" });
+    const glazed: RoomChoices = roomChoices({ garden: true, cornerWest: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, cornerBlinds: "vertical", cornerBlindTurn: 0.9, skylight: "tinted" }, 3);
+    expect(glazed).toMatchObject({ garden: true, cornerWest: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, cornerBlinds: "vertical", cornerBlindTurn: 0.9, skylight: "tinted" });
     for (const glass of SHOWROOM_GLASS) expect(roomChoices({ mood: "evening" }, 3)).not.toHaveProperty(glass);
   });
 
@@ -154,6 +157,30 @@ describe("a showroom's names are the room's own (D1047)", () => {
     expect(kept(withGlass({ corner2West: true, season: "spring" }, "corner2West", false))).toEqual({});
     expect(SHOWROOM_GLASS).toEqual(SHOWROOM_GLASS_BY_ROOM.flat());
     expect(kept(withGlass(hung, "cornerEast", false))).toEqual({ mood: "evening", garden: true, season: "winter", blinds: "vertical", blindTurn: 0.2, blindColour: "#112233", blindSheer: 0.5 });
+  });
+
+  it("hangs the corner windows' own blinds by themselves, in the cloth every row shares (D1072)", () => {
+    const kept = (look: ShowroomLook) => Object.fromEntries(Object.entries(look).filter(([, value]) => value !== undefined));
+    const glazed: ShowroomLook = { garden: true, cornerEast: true, corner2West: true };
+    expect(hasCornerWindow(glazed)).toBe(true);
+    expect(hasCornerWindow({ garden: true, garden2: true })).toBe(false);
+    expect(blindsHang(glazed)).toBe(false);
+    // Each kind is its own switch.
+    const corner = withBlinds(glazed, "cornerBlinds", true);
+    expect(kept(corner)).toEqual({ ...glazed, cornerBlinds: "vertical" });
+    expect(blindsHang(corner)).toBe(true);
+    const both: ShowroomLook = { ...withBlinds(corner, "blinds", true), blindTurn: 0.3, cornerBlindTurn: 0.9, blindColour: "#112233", blindSheer: 0.5 };
+    // One kind taken down takes its own turn with it, and the cloth stays for the other.
+    expect(kept(withBlinds(both, "blinds", false))).toEqual({ ...glazed, cornerBlinds: "vertical", cornerBlindTurn: 0.9, blindColour: "#112233", blindSheer: 0.5 });
+    expect(kept(withBlinds(both, "cornerBlinds", false))).toEqual({ ...glazed, blinds: "vertical", blindTurn: 0.3, blindColour: "#112233", blindSheer: 0.5 });
+    // The cloth goes with the last blinds.
+    expect(kept(withBlinds(withBlinds(both, "blinds", false), "cornerBlinds", false))).toEqual(glazed);
+    // The corner windows' blinds go with the last corner window, in either room; the window wall's stay.
+    const oneLeft = withGlass(both, "cornerEast", false);
+    expect(kept(oneLeft)).toMatchObject({ corner2West: true, cornerBlinds: "vertical", cornerBlindTurn: 0.9 });
+    expect(kept(withGlass(oneLeft, "corner2West", false))).toEqual({ garden: true, blinds: "vertical", blindTurn: 0.3, blindColour: "#112233", blindSheer: 0.5 });
+    // And the window wall's with the last window wall, the corner windows' staying.
+    expect(kept(withGlass(both, "garden", false))).toEqual({ cornerEast: true, corner2West: true, cornerBlinds: "vertical", cornerBlindTurn: 0.9, blindColour: "#112233", blindSheer: 0.5 });
   });
 });
 
@@ -192,6 +219,8 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     blindTurn: BLIND_LOOK.turn,
     blindColour: BLIND_LOOK.colour,
     blindSheer: BLIND_LOOK.sheer,
+    cornerBlinds: "none",
+    cornerBlindTurn: BLIND_LOOK.turn,
     ...Object.fromEntries(SHOWROOM_LAMPS.flatMap((lamp) => [[lamp, LAMPS[lamp].level], [`${lamp}Colour`, LAMPS[lamp].colour]])),
   };
   const taken = (asked: RoomChoices) => ({
@@ -218,6 +247,8 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     { cornerWest: true, cornerEast: true, season: "spring" },
     { garden2: true, corner2West: true, blinds: "vertical", season: "autumn" },
     { garden: true, corner2East: true },
+    { cornerWest: true, corner2East: true, cornerBlinds: "vertical", cornerBlindTurn: 0.35, blindColour: "#223344" },
+    { garden: true, cornerEast: true, blinds: "vertical", blindTurn: 0.6, cornerBlinds: "vertical", cornerBlindTurn: 1, blindSheer: 0.1 },
   ];
 
   it("leaves the room as one opened with that look, whatever look it had: a setting taken away goes back to the room's own", () => {
@@ -374,9 +405,9 @@ describe("a showroom on a page", () => {
     expect(pageBlockSchema.safeParse(block).success).toBe(true);
     expect(pageBlockSchema.safeParse({ ...block, look: { mood: "midnight" } }).success).toBe(false);
     // Glass on a garden (D1069): each switch is kept only as on, and the season, the blinds and the roof's glass by their names.
-    const glazed = { ...block, look: { garden: true, cornerWest: true, cornerEast: true, garden2: true, corner2West: true, corner2East: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, blindColour: "#aabbcc", blindSheer: 0.2, skylight: "tinted" } };
+    const glazed = { ...block, look: { garden: true, cornerWest: true, cornerEast: true, garden2: true, corner2West: true, corner2East: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, blindColour: "#aabbcc", blindSheer: 0.2, cornerBlinds: "vertical", cornerBlindTurn: 0.8, skylight: "tinted" } };
     expect(pageBlockSchema.parse(glazed)).toEqual(glazed);
-    for (const look of [{ garden: false }, { cornerWest: "yes" }, { garden2: false }, { corner2East: 1 }, { season: "monsoon" }, { blinds: "roller" }, { blindTurn: 1.5 }, { blindColour: "grey" }, { skylight: "frosted" }]) {
+    for (const look of [{ garden: false }, { cornerWest: "yes" }, { garden2: false }, { corner2East: 1 }, { season: "monsoon" }, { blinds: "roller" }, { blindTurn: 1.5 }, { blindColour: "grey" }, { cornerBlinds: "roller" }, { cornerBlindTurn: -0.1 }, { skylight: "frosted" }]) {
       expect(pageBlockSchema.safeParse({ ...block, look }).success).toBe(false);
     }
     expect(pageBlockSchema.safeParse({ ...block, look: { wallShine: 2 } }).success).toBe(false);

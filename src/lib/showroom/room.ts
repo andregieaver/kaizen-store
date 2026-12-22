@@ -8,7 +8,7 @@ import { arrival, BARE, FRAMES, HANGING, inRoom, lookingOut, onFloor, outerSize,
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { pictureLoader } from "./pictures";
 import { pointerInput } from "./pointer";
@@ -43,7 +43,7 @@ type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What the room is made of (`room-base.ts`).
   const base = roomBase(canvas, setup);
-  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, roomGlowFull, glassVeil, roomGlow, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
+  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
 
   // The garden outside the window wall, once its code and its pictures are here. Until then, and whenever
   // the owner has not asked for one, that wall is a wall.
@@ -67,6 +67,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let slatMap: THREE.CanvasTexture | null = null;
   let passagePicture: THREE.WebGLCubeRenderTarget | null = null;
   let passageStale = false; // the picture is to be taken again
+  // The garden alone as the eye that takes the passage's picture sees it: the lacquer mirrors a corner window's
+  // garden from it. Taken again when the garden has taken a new picture of itself, or the rooms are rebuilt.
+  let outPicture: THREE.WebGLCubeRenderTarget | null = null;
+  let outCamera: THREE.CubeCamera | null = null;
+  let outStale = true;
   let pictureCamera: THREE.CubeCamera | null = null;
   let aroundTarget: THREE.WebGLRenderTarget | null = null;
 
@@ -459,6 +464,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   function clearBuild() {
     blindRows = [];
     blindParts.length = 0;
+    cornerBlindParts.length = 0;
     for (const group of [shell, hanging, below]) group.clear();
     for (const thing of built.splice(0)) thing.dispose();
   }
@@ -512,6 +518,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       },
     };
     ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
+    outStale = true;
     ({ glareMesh, stickers, outer, plaqueTop } = buildHanging(kit, plan, shown, benches, items, frame));
     hangStickers();
     placeGarden();
@@ -521,7 +528,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // ---------------------------------------------------------------- the glass on the garden
 
   // The blinds before a window wall and which of the glass is in the picture (`room-glass.ts`).
-  const { applyBlinds, blindAngle, blindShares, blindsHung, blindsLetSee, cornerInView, gardenParts, windowInView } = roomGlass(base, {
+  const { applyBlinds, blindAngle, blindShares, blindsHung, blindsLetSee, cornerBlindAngle, cornerBlindsHung, cornerInView, gardenParts, windowInView } = roomGlass(base, {
     plan: () => plan,
     rows: () => blindRows,
     garden: () => garden,
@@ -581,6 +588,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
           onChange: invalidate,
           // The garden has taken a new picture of itself: the passage's own picture has the garden in its floor.
           onPicture: () => {
+            outStale = true;
             retakePassage();
             invalidate();
           },
@@ -1129,13 +1137,32 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   }
 
   // Takes the picture the lacquer mirrors: all six ways from the middle of the passage, with the panels
-  // themselves left plain black in it.
+  // themselves left plain black in it. The garden is not in it, and where a room's glass is the picture is
+  // left open (nothing drawn, and marked so): there the lacquer looks the garden up in the garden's own
+  // picture (GARDEN_SEEN), which need not be taken again each time a lamp is dimmed.
   function takePassagePicture() {
     if (!pictureCamera || !passagePicture) return;
     const ringShown = ringMesh.visible;
     const mirrored = mirrorOn.value;
     const gardenThere = garden ? garden.group.visible : false;
-    if (garden) garden.group.visible = false; // the lacquer looks the garden up in the garden's own picture (GARDEN_SEEN)
+    const solid = renderer.getClearAlpha();
+    if (outStale) {
+      outStale = false;
+      lacquer.uOutThere.value = 0;
+      // Only a corner window is mirrored from it: a window wall has its own lines.
+      if (garden && plan && plan.corners.length > 0) {
+        outPicture ??= new THREE.WebGLCubeRenderTarget(PASSAGE_PICTURE, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, colorSpace: THREE.SRGBColorSpace });
+        outCamera ??= new THREE.CubeCamera(0.3, 480, outPicture);
+        outCamera.position.copy(pictureCamera.position);
+        lacquer.uPictureOut.value = null; // a picture cannot be looked at while it is being taken
+        if (garden.picture(outCamera)) {
+          lacquer.uPictureOut.value = outPicture.texture;
+          lacquer.uOutThere.value = 1;
+        }
+      }
+    }
+    if (garden) garden.group.visible = false;
+    renderer.setClearAlpha(0);
     ringMesh.visible = false;
     mirrorOn.value = 0; // the floor's mirror picture belongs to the visitor's own view, not to this one
     floorLook.uMirrorStand.value = FLOORS[options.floor].mirror ? 1 : 0;
@@ -1143,6 +1170,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     lacquer.uFlat.value = 1;
     lacquer.uPicture.value = null; // a picture cannot be looked at while it is being taken
     pictureCamera.update(renderer, scene);
+    renderer.setClearAlpha(solid);
     lacquer.uPicture.value = passagePicture.texture;
     lacquer.uFlat.value = 0;
     mirrorOn.value = mirrored;
@@ -1412,6 +1440,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
             gardenDrawn: gardenShown,
           }
         : null,
+      cornerBlinds: cornerBlindsHung()
+        ? {
+            slats: cornerBlindParts.reduce((sum, part) => sum + (part instanceof THREE.InstancedMesh && part.parent === shell ? part.count : 0), 0),
+            turned: Math.round((cornerBlindAngle() * 180) / Math.PI),
+            sky: Number((1 - blind.uCornerDim.value).toFixed(3)),
+          }
+        : null,
     };
   }
 
@@ -1677,6 +1712,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     glassEdgeMat.dispose();
     blindMat.dispose();
+    cornerBlindMat.dispose();
     railMat.dispose();
     wandShape.dispose();
     for (const material of wallMats) material.dispose();
@@ -1685,6 +1721,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     for (const map of [plasterMap, grainMap, plankMap, detailMap, ringMap, ...Object.values(floorMaps)]) map.dispose();
     if (aroundTarget) aroundTarget.dispose();
     if (passagePicture) passagePicture.dispose();
+    if (outPicture) outPicture.dispose();
     if (slatMap) slatMap.dispose();
     mirror.dispose();
     overhead.dispose();

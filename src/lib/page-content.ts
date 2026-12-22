@@ -4570,6 +4570,9 @@ const showroomBlock = z
         blindTurn: showroomShare,
         blindColour: showroomColour,
         blindSheer: showroomShare,
+        // The corner windows' own blinds (D1072).
+        cornerBlinds: showroomName(SHOWROOM_BLINDS),
+        cornerBlindTurn: showroomShare,
       })
       .optional(),
     sideCm: z

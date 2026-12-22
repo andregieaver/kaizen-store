@@ -47,7 +47,9 @@ alle er av til du slår en på:
 
 - **Høyre vegg som vindu**: hele den høyre veggen i det første rommet. Den kan få **lamellgardiner**, med en glidebryter for hvor
   lukket de er, stoffets farge og hvor mye lys som slipper gjennom det.
-- **Hjørnevindu ved døren**, til venstre eller til høyre: to glassflater som møtes uten stolpe mellom seg.
+- **Hjørnevindu ved døren**, til venstre eller til høyre: to glassflater som møtes uten stolpe mellom seg. Hjørnevinduene har
+  **egne lamellgardiner**, med sin egen glidebryter, i det samme stoffet: den ene typen kan henge uten den andre, eller stå åpen
+  mens den andre er lukket.
 
 Et visningsrom med **et rom til** har de samme tre bryterne for det rommet, under **Det andre rommet**: rommets høyre vegg som
 vindu, og et hjørnevindu innerst i rommet til venstre eller til høyre. Slik kan ett rom ha glassveggen og det andre bare

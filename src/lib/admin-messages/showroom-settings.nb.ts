@@ -91,6 +91,8 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   blindsOn: "Lamellgardiner foran vindusveggen",
   blindTurn: "Gardiner: hvor lukket",
   blindSheer: "Gardiner: lys gjennom stoffet",
+  cornerBlindsOn: "Lamellgardiner foran hjørnevinduene",
+  cornerBlindTurn: "Hjørnegardiner: hvor lukket",
   asItComes: "Tilbake til rommet slik det kommer",
   live: {
     intro: "Endre rommet og se det med en gang. Besøkende ser det når du lagrer.",

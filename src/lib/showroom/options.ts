@@ -80,6 +80,9 @@ export type RoomOptions = LampSettings & {
   blindTurn: number;
   blindColour: string;
   blindSheer: number;
+  /** Blinds of their own before the corner windows (D1072): whether they hang and how far they are turned. Their cloth is the window wall's (`blindColour`, `blindSheer`). */
+  cornerBlinds: BlindKey;
+  cornerBlindTurn: number;
 };
 /** One work hung by hand: where its middle is (`Pin`), and its size beside the size it comes in (1 is as it comes). */
 export interface RoomHang { pin?: Pin; scale?: number }
@@ -108,6 +111,8 @@ export interface RoomStats {
   tuned: { level: string; ms: number } | null;
   sky: { ticks: number; every: number; sun: number; cover: number; clock: number; glass: SkylightKey };
   blinds: { slats: number; turned: number; colour: string; sheer: number; sky: number; sun: number; gardenDrawn: boolean } | null;
+  /** The corner windows' own blinds (D1072): how many slats hang in the room itself, how far they are turned, and how much of the sky's light they let past. */
+  cornerBlinds: { slats: number; turned: number; sky: number } | null;
 }
 export interface RoomMeasure extends RoomStats { frames: number; seconds: number; average: number; usual: number; slow: number; slowest: number; card: string; screenRatio: number; parts: { whole: number; garden: number; leaves: number; room: number } | null }
 export interface RoomSetup {
@@ -241,6 +246,10 @@ export const WINDOW = { pane: 1.75, wide: 0.05, deep: 0.13, head: 0.09, sill: 0.
 // far a slat hangs off from its neighbours, at most. Turned all the way (`most`, in degrees from standing
 // square to the glass) they lie over one another like shingles and nothing is seen between them.
 export const BLIND = { wide: 0.089, apart: 0.079, inside: 0.125, rail: 0.034, railWide: 0.046, foot: 0.014, hem: 0.045, twist: 0.024, bow: 0.0022, most: 87 };
+// A corner window's two rows of blinds, one before each pane. A row starts `clear` from the corner and runs
+// `past` beyond the pane's far jamb; where two rows meet, one runs to the corner and the other stops `short`
+// of it, clear of the first row's slats however they are turned.
+export const CORNER_BLIND = { clear: 0.01, past: 0.05, short: BLIND.inside + BLIND.wide / 2 + 0.006 };
 export const BLINDS = {
   none: { label: "None" },
   vertical: { label: "Vertical blinds" },
@@ -551,11 +560,14 @@ export function finishChoices(from: RoomChoices): RoomChoices {
 }
 
 // The same for the blinds: whether they hang, how far they are turned, their cloth's colour and how much light it lets through.
-export const BLIND_KEYS: (keyof RoomOptions)[] = ["blinds", "blindTurn", "blindColour", "blindSheer"];
+// The corner windows' blinds are a choice of their own, turned by themselves (D1072).
+export const BLIND_KEYS: (keyof RoomOptions)[] = ["blinds", "blindTurn", "blindColour", "blindSheer", "cornerBlinds", "cornerBlindTurn"];
 export function blindChoices(from: RoomChoices): RoomChoices {
   const found: RoomChoices = {};
-  if (typeof from.blinds === "string" && Object.hasOwn(BLINDS, from.blinds)) found.blinds = from.blinds;
-  for (const key of ["blindTurn", "blindSheer"] as const) {
+  for (const key of ["blinds", "cornerBlinds"] as const) {
+    if (typeof from[key] === "string" && Object.hasOwn(BLINDS, from[key])) found[key] = from[key];
+  }
+  for (const key of ["blindTurn", "blindSheer", "cornerBlindTurn"] as const) {
     if (typeof from[key] === "number" && Number.isFinite(from[key])) found[key] = clamp(from[key], 0, 1);
   }
   if (typeof from.blindColour === "string" && HEX.test(from.blindColour)) found.blindColour = from.blindColour.toLowerCase();

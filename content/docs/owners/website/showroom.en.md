@@ -48,7 +48,9 @@ its own switch, and all are off until you turn one on:
 
 - **The right-hand wall as a window**: the whole right-hand wall of the first room. It can have **vertical blinds**, with a slider
   for how far shut they are, the cloth's colour and how much light comes through it.
-- **A corner window by the door**, on the left or on the right: two panes of glass that meet with no post between them.
+- **A corner window by the door**, on the left or on the right: two panes of glass that meet with no post between them. The
+  corner windows have **vertical blinds of their own**, with their own slider, in the same cloth: one kind can hang without the
+  other, or stand open while the other is shut.
 
 A showroom with **a second room** has the same three switches for that room, under **The second room**: its right-hand wall as a
 window, and a corner window at its far end on the left or on the right. So one room can have the wall of glass and the other only

@@ -98,6 +98,9 @@ export const showroomSettingsEn = {
   blindsOn: "Vertical blinds at the window wall",
   blindTurn: "Blinds: how far shut",
   blindSheer: "Blinds: light through the cloth",
+  // The corner windows' own blinds (D1072): the same cloth, hung and turned by themselves.
+  cornerBlindsOn: "Vertical blinds at the corner windows",
+  cornerBlindTurn: "Corner blinds: how far shut",
   asItComes: "Back to the room as it comes",
   /** *Customise* inside the room on the live site (D1067), for staff who may change the website: answered by `/api/platform/editor/showroom`. */
   live: {
