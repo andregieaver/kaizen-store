@@ -48,7 +48,7 @@ CLAUDE.md names this file in its map; find a rule by searching for the path, com
 
 ## Digital goods the store delivers itself (D1075, `src/server/store-delivered.ts`, `src/lib/digital-delivery-text.ts`)
 
-- A digital line sold without a file (`STORE_DELIVERS`) is `order_lines.store_delivers`, set by `placeOrder()` and never changed. Its
+- A digital line sold without a file (`STORE_DELIVERS` in `product-conditions.ts`) is `order_lines.store_delivers`, set by `placeOrder()` and never changed. Its
   buyer ticked that the right of withdrawal ends once delivery begins, so its `withdrawal_exclusion` is `none` until staff press *Mark
   as delivered* (`setStoreDelivered()`: `digital_content` and `store_delivered_at`; *Undo* takes both back), refused while the buyer is
   withdrawing. Until then the right lasts 14 days from the order (`lineEligibility()`). A download still loses it with its own tick.

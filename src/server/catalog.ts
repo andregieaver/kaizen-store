@@ -26,9 +26,8 @@ import { CATALOG_TAG, catalogTag } from "@/lib/cache-tags";
 import { shownRegistrationNumbers, type ShownRegistration } from "./producer-registrations";
 import { bundleItemsOf } from "./bundles";
 import { fieldsTag, shownFieldsFor, shownFieldsForVariants } from "./custom-fields";
-import { OFFERED, STORE_AUDIENCE, inTerms, manualPlace, plansOffered } from "./product-conditions";
+import { OFFERED, STORE_AUDIENCE, STORE_DELIVERS, inTerms, manualPlace, plansOffered } from "./product-conditions";
 import { perRequest } from "./request-memo";
-import { STORE_DELIVERS } from "./store-delivers-sql";
 import { col, typedRow, typedRows } from "./typed-rows";
 
 export { CATALOG_TAG, catalogTag } from "@/lib/cache-tags";
@@ -610,7 +609,7 @@ export async function getProduct(storeId: string, market: Market, handle: string
       ),
       measure: shownMeasure(v, market),
       delivery: parseDelivery(v.delivery),
-      storeDelivers: v.store_delivers,
+      storeDelivers: v.store_delivers === true,
       rentalPeriod: parseRentalPeriod(v.rental_period),
       image: v.image_url ? { url: str(v.image_url), thumbnailUrl: str(v.image_thumbnail_url ?? v.image_url), alt: str(v.image_alt) } : null,
       rule: ruleForKind(product.kind, v),

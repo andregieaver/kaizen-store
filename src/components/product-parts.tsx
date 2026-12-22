@@ -376,11 +376,8 @@ export function ProductPartView({ block, ctx }: { block: ProductBlock; ctx: Prod
         </>
       );
     case "withdrawal": {
-      // What the store delivers itself (D1075) says its own, after the downloads' when the product has both.
-      const downloads = product.variants.some((v) => v.delivery === "digital" && !v.storeDelivers);
-      const text = product.variants.some((v) => v.storeDelivers)
-        ? (await import("@/lib/digital-delivery-text")).storeDeliversWithdrawal(downloads ? m.digitalWithdrawal : null, ctx.market.lang)
-        : withdrawalText(product, m);
+      if (product.variants.some((v) => v.storeDelivers)) return <StoreDeliversWithdrawal product={product} m={m} lang={ctx.market.lang} />;
+      const text = withdrawalText(product, m);
       return text ? <p className="text-sm">{text}</p> : null;
     }
     case "safety":
@@ -689,6 +686,13 @@ function withdrawalText(product: ProductDetail, m: Messages): string | null {
       : product.withdrawalExclusion !== "none"
         ? m.noWithdrawal
         : null;
+}
+
+/** The same for what the store delivers itself (D1075), after the downloads' line when the product has both. */
+async function StoreDeliversWithdrawal({ product, m, lang }: { product: ProductDetail; m: Messages; lang: string }) {
+  const downloads = product.variants.some((v) => v.delivery === "digital" && !v.storeDelivers);
+  const { storeDeliversWithdrawal } = await import("@/lib/digital-delivery-text");
+  return <p className="text-sm">{storeDeliversWithdrawal(downloads ? m.digitalWithdrawal : null, lang)}</p>;
 }
 
 /** Products like this one (D79), as the store's product cards. */

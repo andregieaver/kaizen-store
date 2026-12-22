@@ -24,11 +24,10 @@ import { attachVisitToCart } from "./analytics-visits";
 import { audit, type Membership } from "./auth";
 import { getCustomer } from "./customers";
 import { markMine } from "./mine-marker";
-import { LIST_PRICED, STORE_AUDIENCE, WITHIN_BUYING_DATES, offeredTo, plansOffered } from "./product-conditions";
+import { LIST_PRICED, STORE_AUDIENCE, STORE_DELIVERS, WITHIN_BUYING_DATES, offeredTo, plansOffered } from "./product-conditions";
 import { checkRange, linePrice, rangePricing } from "./ranges";
 import { refreshTag } from "./refresh";
 import { perRequest } from "./request-memo";
-import { STORE_DELIVERS } from "./store-delivers-sql";
 import { storeTag } from "./stores";
 import { col, typedRow, typedRows } from "./typed-rows";
 import { checkCartVatNumber, type CartVatDeps, type CartVatOutcome } from "./vat-checks";
@@ -445,7 +444,7 @@ export async function getCart(
         status,
         delivery: parseDelivery(row.delivery),
         withdrawalExclusion: String(row.withdrawal_exclusion ?? "none"),
-        storeDelivers: row.store_delivers,
+        storeDelivers: row.store_delivers === true,
         pass: row.kind === "pass",
         audience: parseProductAudience(row.audience),
         vatRate: Number(row.vat_rate ?? 0),

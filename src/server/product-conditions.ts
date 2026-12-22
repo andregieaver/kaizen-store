@@ -162,3 +162,13 @@ export function convertedSql(amount: SQL, market: { conversion: { factor: number
  * `commerce.line_price()` (a price list's price and a product's price breaks, D323) in the cart and checkout alike.
  */
 export const LIST_PRICED = sql`(cl.selling_plan_id is null and p.kind in ('goods', 'appointment', 'bundle'))`;
+
+/**
+ * Digital goods with no file to download (D1075), on `commerce.product_variants v` and `commerce.products p`: the store delivers them itself.
+ * Read by the product's page, the cart and `placeOrder()`, so the words agreed to are the ones the order keeps. No `server-only`: it is only a
+ * fragment of SQL.
+ */
+export const STORE_DELIVERS = sql`(v.delivery = 'digital' and p.kind = 'goods' and not exists (
+  select 1 from commerce.product_files f
+  where f.store_id = p.store_id and f.product_id = p.id and (f.variant_id is null or f.variant_id = v.id) and f.removed_at is null
+))`;

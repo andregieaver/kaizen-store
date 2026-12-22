@@ -52,7 +52,7 @@ import { refreshStaleCartCheck } from "./vat-checks";
 import { bookable, cartLinesFirst } from "./cart";
 import { checkoutPhoneRequired } from "./checkout-contact";
 import { askedFields, checkoutRuleOutcome } from "./checkout-rules";
-import { STORE_AUDIENCE, WITHIN_BUYING_DATES, offeredTo, plansOffered, LIST_PRICED } from "./product-conditions";
+import { STORE_AUDIENCE, WITHIN_BUYING_DATES, offeredTo, plansOffered, LIST_PRICED, STORE_DELIVERS } from "./product-conditions";
 import { ensureStorePaymentMethods, getCheckoutUi } from "./connect";
 import { memberDiscountFor } from "./customer-tiers";
 import { flagDeliveryMismatch, resolveDelivery } from "./delivery-options";
@@ -66,7 +66,6 @@ import { openPaymentSession, paymentConnection } from "./payment-session";
 import { prepareCapture } from "./payment-capture";
 import { decideTerms, recordOrderTerms, termsFacts } from "./payment-terms";
 import { buyerFacts } from "./company-locations";
-import { STORE_DELIVERS } from "./store-delivers-sql";
 import { col, typedRow, typedRows } from "./typed-rows";
 
 type Row = Record<string, unknown>;
@@ -1084,7 +1083,7 @@ export async function placeOrder(
         taxCode: String(p.line.tax_code),
         // What the store delivers itself keeps the right until it does (D1075, `markStoreDelivered()`).
         withdrawalExclusion: p.line.store_delivers ? "none" : lineWithdrawal(p.delivery, String(p.line.withdrawal_exclusion)),
-        storeDelivers: p.line.store_delivers,
+        storeDelivers: p.line.store_delivers === true,
         delivery: p.delivery,
         sellingPlanId: p.recurring ? String(p.line.selling_plan_id) : null,
         planInterval: p.recurring ? String(p.line.interval) : null,
