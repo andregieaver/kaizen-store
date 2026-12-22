@@ -56,6 +56,7 @@ test.describe("the store's owner", () => {
     const east = panel.getByRole("checkbox", { name: "A corner window by the door, on the right" });
     const glassWall = panel.getByRole("checkbox", { name: "The right-hand wall as a window" });
     const blinds = panel.getByRole("checkbox", { name: "Vertical blinds at the window wall" });
+    const cornerBlinds = panel.getByRole("checkbox", { name: "Vertical blinds at the corner windows" });
     const season = panel.locator('[data-setting="season"]');
 
     // A room without glass has no garden: nothing of one was fetched, and nothing is offered that only glass shows.
@@ -64,6 +65,7 @@ test.describe("the store's owner", () => {
     for (const glass of [west, east, glassWall]) await expect(glass).not.toBeChecked();
     await expect(season).toHaveCount(0);
     await expect(blinds).toHaveCount(0);
+    await expect(cornerBlinds).toHaveCount(0);
     expect(fetched).toEqual([]);
     expect(await room.getAttribute("data-garden")).toBeNull();
 
@@ -80,6 +82,11 @@ test.describe("the store's owner", () => {
     await expect(glassWall).not.toBeChecked();
     await expect(season.getByRole("radio", { name: "Summer" })).toBeChecked();
     await expect(blinds).toHaveCount(0);
+    // The corner window has blinds of its own (D1072), offered with it and not with a window wall: hung, they bring their own
+    // slider, and the room hangs a row before each of the corner's two panes.
+    await cornerBlinds.check();
+    await expect(panel.locator('[data-setting="cornerBlindTurn"] [data-value]')).toHaveText("76 %");
+    await expect(panel.locator('[data-setting="blindTurn"]')).toHaveCount(0);
     await shot(page, "windows-1-corner");
 
     // The window wall too, with blinds half shut, in autumn.
@@ -93,7 +100,7 @@ test.describe("the store's owner", () => {
     const save = panel.getByRole("button", { name: "Save", exact: true });
     await save.click();
     await expect(panel.locator(".kfsc-note")).toHaveText("Saved. Visitors see this room now.", { timeout: STEP_MS });
-    const kept = { cornerWest: true, garden: true, blinds: "vertical", blindTurn: 0.4, season: "autumn", skylight: "tinted" };
+    const kept = { cornerWest: true, cornerBlinds: "vertical", garden: true, blinds: "vertical", blindTurn: 0.4, season: "autumn", skylight: "tinted" };
     const sql = testDb();
     try {
       const [row] = await sql`select published #> '{rows,0,columns,0,blocks,0,look}' as live from commerce.pages where id = ${pageId}`;

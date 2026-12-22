@@ -194,8 +194,9 @@ window wall, the schema) and `e2e/signed-in/showroom.spec.ts` (the builder's swi
 engine's pictures of looks that existed before were compared with the released engine's, dot for dot; the new looks were looked at.
 
 S12's tests: `src/lib/showroom.test.ts` (`withBlinds()`, `hasCornerWindow()`, `blindsHang()`, the corner windows' blinds going
-with the last corner window, the schema, a room set to and from a look with them) and `e2e/signed-in/showroom.spec.ts` (the
-builder's switch and slider, published). The engine's pictures with the switch off were compared with the released engine's, dot
+with the last corner window, the schema, a room set to and from a look with them) `e2e/signed-in/showroom.spec.ts` (the
+builder's switch and slider, published) and `e2e/signed-in/showroom-glass.spec.ts` (the switch in *Customise* inside the room,
+offered with a corner window, saved beside the window wall's). The engine's pictures with the switch off were compared with the released engine's, dot
 for dot; the blinds and the lacquer's mirror were looked at, in both rooms, beside a window wall, by day and at dusk.
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on
