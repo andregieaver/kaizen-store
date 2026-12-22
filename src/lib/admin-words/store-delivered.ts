@@ -2,10 +2,12 @@ import type { AdminLang } from "../admin-lang";
 
 /** What staff read on an order with digital goods the store delivers itself (D1073, D1075), in the admin's languages. */
 const en = {
+  title: "Digital goods",
+  consent: "On {when} the customer agreed that the right of withdrawal ends once you deliver.",
   deliverYourself: "{products}: no file to download, so deliver it to the customer yourself.",
   mark: "Mark as delivered",
   markNamed: "Mark {product} as delivered",
-  ends: "Press when you have delivered it. The customer can withdraw from the purchase until then, for up to 14 days after ordering.",
+  ends: "Press when you have delivered it. Until then the customer can withdraw, for up to 14 days after ordering.",
   delivered: "{product}: delivered {when}.",
   undo: "Undo",
   undoNamed: "Undo the delivery of {product}",
@@ -19,10 +21,12 @@ const en = {
 export type StoreDeliveredWords = typeof en;
 
 const nb: StoreDeliveredWords = {
+  title: "Digitale varer",
+  consent: "{when} samtykket kunden i at angreretten faller bort når du leverer.",
   deliverYourself: "{products}: ingen fil å laste ned, så lever det til kunden selv.",
   mark: "Merk som levert",
   markNamed: "Merk {product} som levert",
-  ends: "Trykk når du har levert. Kunden kan angre kjøpet frem til da, i inntil 14 dager etter bestillingen.",
+  ends: "Trykk når du har levert. Frem til da kan kunden angre kjøpet, i inntil 14 dager etter bestillingen.",
   delivered: "{product}: levert {when}.",
   undo: "Angre",
   undoNamed: "Angre leveringen av {product}",

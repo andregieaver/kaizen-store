@@ -1112,8 +1112,10 @@ export default async function OrderPage({ params }: PageProps<"/admin/[store]/or
           {order.gift && <GiftCard gift={order.gift} slipHref={paid && order.ships && !order.copied ? `/admin/${store.slug}/orders/${order.id}/packing-slip` : null} words={words.gift} />}
           {order.digitalConsentAt && (
             <section aria-labelledby="downloads" className={`${card} text-sm`}>
-              <h2 id="downloads" className="mb-2 text-title text-ink">{w.downloads}</h2>
-              <p className="mb-2 text-muted">{fillWords(w.consent, { when: when(order.digitalConsentAt) })}</p>
+              <h2 id="downloads" className="mb-2 text-title text-ink">{delivery.lines.length > 0 ? STORE_DELIVERED_WORDS[lang].title : w.downloads}</h2>
+              {/* Each kind's own consent: a download's took the right at once, the store's own delivery ends it (D1075). */}
+              {(delivery.files || delivery.lines.length === 0) && <p className="mb-2 text-muted">{fillWords(w.consent, { when: when(order.digitalConsentAt) })}</p>}
+              {delivery.lines.length > 0 && <p className="mb-2 text-muted">{fillWords(STORE_DELIVERED_WORDS[lang].consent, { when: when(order.digitalConsentAt) })}</p>}
               {/* What has no file (D1073) is the store's to deliver, and to mark as delivered (D1075). */}
               <StoreDeliveredList
                 delivery={delivery}
