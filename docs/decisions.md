@@ -1080,6 +1080,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1075 | **Digital goods the store delivers itself: Mark as delivered, and the right of withdrawal ends then** | 2026-12-22 | [text](decisions/D1075.md) |
 | D1076 | **Showroom: clouds with height, a field of small clouds, a canvas's sides** | 2026-12-22 | [text](decisions/D1076.md) |
 | D1077 | **Showroom: a label under its work so works that belong together hang close, and the list under the door optional** | 2026-12-22 | [text](decisions/D1077.md) |
+| D1078 | **Showroom: works sold together as a package, beside or instead of one by one** | 2026-12-22 | [text](decisions/D1078.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
