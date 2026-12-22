@@ -1073,6 +1073,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1068 | **Showroom: the works hung by hand, each moved and resized on the wall, inside the room and from the page builder** | 2026-12-21 | [text](decisions/D1068.md) |
 | D1069 | **Showroom: a garden outside, seen through a window wall and corner windows** | 2026-12-21 | [text](decisions/D1069.md) |
 | D1070 | **--help** | 2026-12-22 | [text](decisions/D1070.md) |
+| D1071 | **Before a push: lint, the type check and the tests the change can reach; the deploy gate runs them too (bloat review step** | 2026-12-22 | [text](decisions/D1071.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
