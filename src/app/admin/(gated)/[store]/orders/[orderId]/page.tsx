@@ -282,7 +282,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/[store]/or
 
   // History: the order's events and its emails, newest first.
   const history: { at: string; node: ReactNode }[] = [
-    ...events.map((event) => ({ at: event.createdAt, node: <EventLine event={event} money={money} currency={order.currency} base={`/admin/${store.slug}`} locationNames={locationNames} words={words} /> })),
+    ...events.map((event) => ({ at: event.createdAt, node: <EventLine event={event} money={money} currency={order.currency} base={`/admin/${store.slug}`} locationNames={locationNames} words={words} more={STORE_DELIVERED_WORDS[lang].events} /> })),
     ...emails.map((email) => ({
       at: email.createdAt,
       node: (
@@ -1153,9 +1153,9 @@ function takenFrom(variantId: string | null, byVariant: Map<string, { taken: { l
   return history ? takenFromWords(history.taken, locations) : "";
 }
 
-function EventLine({ event, money, currency, base, locationNames, words }: { event: OrderEvent; money: (minor: number) => string; currency: string; base: string; locationNames: Record<string, string>; words: OrderMessages }) {
+function EventLine({ event, money, currency, base, locationNames, words, more }: { event: OrderEvent; /** Events named by their own feature. */ more: Record<string, string>; money: (minor: number) => string; currency: string; base: string; locationNames: Record<string, string>; words: OrderMessages }) {
   const w = words.page;
-  const label = words.events[event.type] ?? event.type;
+  const label = words.events[event.type] ?? more[event.type] ?? event.type;
   const data = event.data as Record<string, unknown>;
   // A withdrawal or return's own steps (D153), in words, with a link to the return.
   if (isReturnEvent(event.type)) {

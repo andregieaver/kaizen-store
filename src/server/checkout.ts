@@ -1081,7 +1081,7 @@ export async function placeOrder(
         taxMinor: taxOfLine.get(String(i))?.taxMinor ?? 0,
         taxRate: p.rate,
         taxCode: String(p.line.tax_code),
-        // What the store delivers itself keeps the right until it does (D1075, `markStoreDelivered()`).
+        // What the store delivers itself keeps the right until it does (D1075, `setStoreDelivered()`).
         withdrawalExclusion: p.line.store_delivers ? "none" : lineWithdrawal(p.delivery, String(p.line.withdrawal_exclusion)),
         storeDelivers: p.line.store_delivers === true,
         delivery: p.delivery,

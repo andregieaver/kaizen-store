@@ -13,6 +13,8 @@ const en = {
   undone: "No longer marked as delivered. The customer has the right of withdrawal again until you deliver.",
   gone: "This can no longer be changed. Reload the page to see the order as it is now.",
   withdrawing: "The customer is withdrawing from this purchase, so it cannot be marked as delivered now.",
+  /** The order's history. */
+  events: { "order.digital_delivered": "Digital goods marked as delivered", "order.digital_undelivered": "Digital goods no longer marked as delivered" } as Record<string, string>,
 };
 export type StoreDeliveredWords = typeof en;
 
@@ -28,6 +30,7 @@ const nb: StoreDeliveredWords = {
   undone: "Ikke lenger merket som levert. Kunden har angrerett igjen til du leverer.",
   gone: "Dette kan ikke endres lenger. Last siden på nytt for å se ordren slik den er nå.",
   withdrawing: "Kunden er i ferd med å angre dette kjøpet, så det kan ikke merkes som levert nå.",
+  events: { "order.digital_delivered": "Digitale varer merket som levert", "order.digital_undelivered": "Digitale varer ikke lenger merket som levert" },
 };
 
 export const STORE_DELIVERED_WORDS: Record<AdminLang, StoreDeliveredWords> = { en, nb };

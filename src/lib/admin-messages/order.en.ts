@@ -199,8 +199,6 @@ export const orderEn = {
     "order.restocked": "Put back in stock",
     "order.cancelled_by_staff": "Cancelled and refunded",
     "order.edited": "Customer details changed",
-    "order.digital_delivered": "Digital goods marked as delivered",
-    "order.digital_undelivered": "Digital goods no longer marked as delivered",
     "order.delivery_reopened": "Receipt date cleared",
     "note.added": "Note",
     "subscription.renewed": "Subscription renewed",
