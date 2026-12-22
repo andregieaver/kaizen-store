@@ -8,7 +8,7 @@ import { arrival, BARE, FRAMES, HANGING, inRoom, lookingOut, onFloor, outerSize,
 import type { Garden } from "./garden";
 import type { HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { pictureLoader } from "./pictures";
 import { pointerInput } from "./pointer";
@@ -998,12 +998,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let frameAsked = 0;
   let lastFrame = 0;
   let level = options.quality === "low" ? LEVELS.length - 1 : 0;
-  let atRest = false; // the picture on show is the one drawn at rest, as sharp as it comes
+  let atRest = false; // the picture on show is the one drawn at rest, as sharp as this device draws one in good time
+  let restLevel = 0; // the step that picture was drawn at
+  let costs = { whole: 0, alone: 0 }; // milliseconds a picture takes at the step "Auto" settled on: of the heaviest thing on show, and of the room alone
   let restTimer = 0;
   let skyTimer = 0; // a room at rest is to be drawn again: the clouds over it have moved on
   let skyDrawn = 0; // the sun's strength through the roof in the picture on show
   let skyTicks = 0; // how many pictures were drawn for the clouds alone
-  let restCost = 0; // milliseconds one picture of the room alone takes, as sharp as it comes, once "Auto" has timed it
+  let restCost = 0; // milliseconds one picture of the room alone takes as it is drawn at rest, once "Auto" has timed it
   let walked = 0; // milliseconds from one frame to the next while the visitor last moved
   const roofBox = new THREE.Box3();
   let tuneAsked = true; // "Auto" is to time this device before the next frame
@@ -1057,7 +1059,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   // Gives the picture its size, and the mirrors' pictures theirs: at rest (see `rest`) as sharp as it comes.
   function sizeDrawing() {
-    const ratio = ratioAt(LEVELS[atRest ? 0 : level]);
+    const ratio = ratioAt(LEVELS[atRest ? restLevel : level]);
     if (Math.abs(renderer.getPixelRatio() - ratio) < 0.001 && sized.w === view.w && sized.h === view.h) return;
     sized.w = view.w;
     sized.h = view.h;
@@ -1148,26 +1150,42 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     Object.assign(eye, before);
     placeCamera();
-    // What one more picture of the room alone costs at this step, and so (a picture is mostly dots) as sharp
-    // as it comes: it says how often the clouds over the roof glass can be drawn again at rest (skyWait).
+    // What one more picture of the room alone costs at this step, and so (a picture is mostly dots) as it is
+    // drawn at rest: it says how often the clouds over the roof glass can be drawn again at rest (skyWait).
     let alone = took;
     if (garden && glassy()) {
       gardenShown = false;
       garden.group.visible = false;
       alone = Math.max(0, timed() - asking);
     }
-    restCost = alone * (ratioAt(LEVELS[0]) / ratioAt(LEVELS[level])) ** 2;
+    costs = { whole: took, alone };
+    restCost = costAt(restStep(alone), alone);
     if (garden) garden.group.visible = shown;
     recent = [];
     lastFrame = 0;
     setup.onLevel?.(describe());
   }
 
-  // At rest there is all the time in the world. A room that stepped down to walk smoothly is drawn once
-  // more, as sharp as it comes, a moment after it has come to a stop, and steps down again when it moves.
+  // What a picture is reckoned to cost at a step when it costs so much at the step "Auto" settled on: a
+  // picture is mostly dots.
+  function costAt(step: number, here: number) {
+    return here * (ratioAt(LEVELS[step]) / ratioAt(LEVELS[level])) ** 2;
+  }
+  // The step a room at rest is drawn at: the sharpest whose picture takes no longer than `REST_MOST`. A
+  // device that draws without a graphics card would be held still for seconds by a picture at the best step.
+  function restStep(here: number) {
+    let step = 0;
+    while (step < level && costAt(step, here) > REST_MOST) step += 1;
+    return step;
+  }
+  // At rest there is time. A room that stepped down to walk smoothly is drawn once more, as sharp as this
+  // device draws a picture in good time, a moment after it has come to a stop, and steps down again when it moves.
   function rest() {
     restTimer = 0;
-    if (frameAsked || !active || !plan || gone || options.quality !== "auto" || level === 0) return;
+    if (frameAsked || !active || !plan || gone || options.quality !== "auto") return;
+    const step = restStep(gardenShown ? costs.whole : costs.alone);
+    if (step >= level) return;
+    restLevel = step;
     atRest = true;
     sizeDrawing();
     placeCamera();
@@ -1177,19 +1195,22 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // A room at rest is still drawn again now and then while clouds drift over its roof glass: often enough
   // for them to glide while the glass is in view, and otherwise only once a cloud has changed the sun's
   // patch. Each of those pictures is as sharp as the one it takes the place of, and together they take no
-  // more than a quarter of the graphics card's time. Nothing moves for a visitor who asked for stillness.
+  // more than a quarter of the graphics card's time. Nothing moves for a visitor who asked for stillness,
+  // nor on a device that takes longer than `LIVE_MOST` over one such picture: its sky stands still.
   function skyWait() {
     clearTimeout(skyTimer);
     skyTimer = 0;
-    if (!active || !plan || gone || setup.reducedMotion) return;
+    if (!active || !plan || gone || setup.reducedMotion || skyCost() > LIVE_MOST) return;
     if (skyGlass.uRoofCloud.value.x < 0.003) return; // a sky without clouds stands still
     skyTimer = window.setTimeout(skyTick, skyEvery());
   }
   // How long to wait between two such pictures: four times what one costs. "Auto" has timed the room; on a
   // fixed setting the frames of the last walk tell (a walk is drawn as sharp as the room at rest there).
+  function skyCost() {
+    return options.quality === "auto" ? restCost || walked : walked || restCost;
+  }
   function skyEvery() {
-    const cost = options.quality === "auto" ? restCost || walked : walked || restCost;
-    return clamp((cost || 20) * 4, 83, 400);
+    return Math.max(83, (skyCost() || 20) * 4);
   }
   function skyTick() {
     skyTimer = 0;
@@ -1457,12 +1478,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     placeCamera();
     driftOn(now);
     // The garden lives: while any of it is in view the room is drawn again and again, as it is on a walk.
+    // Not on a device that takes longer than `LIVE_MOST` over one such picture: there the garden is drawn
+    // when the visitor moves, and stands still between.
     if (garden && glassy()) {
       gardenShown = windowInView() && (cornerInView() || blindsLetSee());
       garden.group.visible = gardenShown;
       gardenParts();
       const lively = garden.update(now);
-      if ((gardenShown && lively) || garden.fading()) moving = true;
+      if ((gardenShown && lively && costs.whole <= LIVE_MOST) || garden.fading()) moving = true;
     }
     skyOverhead();
     blindShares();

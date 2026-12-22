@@ -1091,11 +1091,12 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   `BLINDS`) are held to the look's names by `showroom.test.ts`.
 - The garden is drawn by the engine as the prototype drew it. Change how it looks in `garden.ts` and its shaders, and compare
   pictures before and after: it has no unit test of its look.
-- **The room's trial of this device (`tune()` in `room.ts`) holds the page still while it draws**, so it tries its lowest step
-  first and stays there where even that is not smooth; only a device that draws it smoothly is tried from the sharpest step down.
-  Without a graphics card the sharper trials held the page for over a minute when the garden came (ci-red #184). The browser
-  tests of the glass keep a small page and few steps for the same reason: a picture drawn in software costs by the dot, and the
-  signed-in suite has minutes to spare. What needs no browser is tested without one (`withGlass()` in `showroom.test.ts`).
+- **A picture nobody asked for holds the page still while it is drawn** (ci-red #184: without a graphics card the garden's
+  coming held the page over a minute, and every room at rest drew for its clouds all the time). So the room's trial of the
+  device (`tune()` in `room.ts`) tries its lowest step first and stays there where that is not smooth; the one sharper picture
+  at rest is drawn at the sharpest step that takes no longer than `REST_MOST` (`restStep()`); and a device that takes longer
+  than `LIVE_MOST` over a picture shows a still sky and a still garden (`skyWait()`, `frame()`). A new thing that draws by
+  itself keeps to these. The browser tests of the glass keep a small page and few steps: software draws by the dot.
 
 ## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 

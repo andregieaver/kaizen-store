@@ -428,6 +428,12 @@ export const MOST_DOTS = 3840 * 2160;
 export const LEAST_DOTS = 2560 * 1440;
 export const SMOOTH_DRAW = 12; // milliseconds a frame may take to draw for a walk at sixty frames a second
 export const REST_WAIT = 220; // milliseconds of stillness before a room that had stepped down is drawn once at its best
+// A picture nobody asked for holds the page still while it is drawn, so it may only take so long. The one
+// sharper picture of a room at rest: `REST_MOST` milliseconds, and it is drawn at the sharpest step that keeps
+// to it. A picture drawn only because something drifts (the clouds over the roof glass, the garden's life):
+// `LIVE_MOST`, and a device that takes longer over one shows a still sky and a still garden.
+export const REST_MOST = 250;
+export const LIVE_MOST = 100;
 export const LEVELS = [
   { share: 1, mirror: true, name: "full" },
   { share: 0.75, mirror: true, name: "three quarters" },

@@ -178,7 +178,9 @@ S10's tests: `src/lib/showroom/hanging.test.ts` (no work on glass, each corner b
 `e2e/signed-in/showroom-customise.spec.ts` (a room without glass fetches no garden; a corner by itself, the window wall with
 blinds, the season and a tinted roof, saved), `e2e/showroom.spec.ts` (a visitor's room saved with glass opens on its garden) and
 `e2e/signed-in/showroom.spec.ts` (the builder's switches, published). The two that draw the garden keep a small page and few
-steps: the test browser draws in software, which costs by the dot (ci-red #184).
+steps: the test browser draws in software, which costs by the dot (ci-red #184). For the same reason a room draws nothing by
+itself that takes long: the sharper picture at rest keeps to `REST_MOST`, and the clouds and the garden stand still on a device
+that takes longer than `LIVE_MOST` over a picture.
 
 Later: objects on plinths, AR, room styles sold as designs, sound; a size chosen on the label for a print in several, and the size on
 the product's own page, in the product file and from the AI manager's product tools.
