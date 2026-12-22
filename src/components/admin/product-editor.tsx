@@ -1568,7 +1568,7 @@ function VariantsSection({
         <table
           ref={listRef}
           aria-rowcount={large ? shown.length + 1 : undefined}
-          className={`w-full ${context.markets.length === 1 ? "min-w-[32rem]" : "min-w-[40rem]"} text-left text-sm max-sm:block max-sm:min-w-0`}
+          className={`w-full ${context.markets.length > 1 ? "min-w-[40rem]" : single ? "" : "min-w-[32rem]"} text-left text-sm max-sm:block max-sm:min-w-0`}
         >
           <caption className="sr-only">
             {allDigital ? w.variants.captionDigital : w.variants.caption}
