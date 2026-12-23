@@ -46,10 +46,13 @@ vec3 uncurve(vec3 y) {
   vec3 over = max(v - SUNNY, 0.0);
   return deepened(v + TAKEN * (pow(1.0 + over / (5.0 * TAKEN), vec3(5.0)) - 1.0) - over, 1.0 / uDeep);
 }
-// The middle one of a colour's three, put where it was between the other two.
+// The middle one of a colour's three, put where it was between the other two, by steps as the eye takes them: about the root of the light.
 vec3 sameHue(vec3 was, vec3 now) {
-  float low = min(was.r, min(was.g, was.b)), high = max(was.r, max(was.g, was.b)), least = min(now.r, min(now.g, now.b)), most = max(now.r, max(now.g, now.b));
-  return high - low < 1e-5 ? now : least + (most - least) * (was - low) / (high - low);
+  vec3 a = sqrt(max(was, 0.0)), b = sqrt(max(now, 0.0));
+  float low = min(a.r, min(a.g, a.b)), high = max(a.r, max(a.g, a.b)), least = min(b.r, min(b.g, b.b)), most = max(b.r, max(b.g, b.b));
+  if (high - low < 1e-4) return now;
+  a = least + (most - least) * (a - low) / (high - low);
+  return a * a;
 }
 const float KEPT = 0.08;
 // How much of each is mixed into the others. It goes by all three together, which mixing leaves as they are, so that a work's own colours can be reckoned back.

@@ -38,7 +38,7 @@ describe("the words of Customise inside the room", () => {
       expect(named(words.skylights, SHOWROOM_SKYLIGHTS)).toBe(true);
       expect(named(words.glass, SHOWROOM_GLASS)).toBe(true);
       expect(named(words.seasons, SHOWROOM_SEASONS)).toBe(true);
-      expect(named({ photo: words.photo, ...words.photoNotes }, ["photo", "off", "save", "publish", "working", "slow", "on", "other", "failed", "floor", "ceiling"])).toBe(true);
+      expect(named({ photo: words.photo, ...words.photoNotes }, ["photo", "off", "save", "publish", "working", "slow", "on", "other", "failed"])).toBe(true);
       expect(named(words.live, ["intro", "save", "saving", "saved", "savedDraftKept", "undo", "close", "reset", "failed", "builder"])).toBe(true);
       // The sentences that take a name still have its place.
       for (const key of ["ownColour", "shine", "grain"] as const) expect(words[key]).toContain("{part}");

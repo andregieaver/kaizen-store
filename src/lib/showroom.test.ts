@@ -13,7 +13,6 @@ import {
   isDrawing,
   isSold,
   mixColours,
-  photoWaits,
   pictureSteps,
   roomChoices,
   resized,
@@ -627,20 +626,6 @@ describe("a work that is sold (D1052)", () => {
 });
 
 describe("the photoreal look (D1080)", () => {
-  it("says what it does not draw yet: a mirror underfoot or overhead", () => {
-    const some: ShowroomLook[] = [
-      {},
-      ...SHOWROOM_FLOORS.map((floor) => ({ floor })),
-      ...SHOWROOM_CEILINGS.map((ceiling) => ({ ceiling })),
-      ...SHOWROOM_PASSAGES.map((passage) => ({ passage })),
-      ...SHOWROOM_GLASS.map((glass) => ({ [glass]: true })),
-      { mood: "spotlight", walls: "ink", ceiling: "ink", skylight: "tinted", frames: "canvas", plaques: "below" },
-    ];
-    for (const look of some) expect([look, photoWaits(look)]).toEqual([look, look.floor === "mirror" ? "floor" : look.ceiling === "mirror" ? "ceiling" : null]);
-    // What it names is the setting to change.
-    expect([photoWaits({ floor: "mirror", ceiling: "mirror" }), photoWaits({ ceiling: "mirror", garden: true }), photoWaits(undefined)]).toEqual(["floor", "ceiling", null]);
-  });
-
   it("is how a room is drawn, not which room it is: it stays on when another room is chosen", () => {
     expect(showroomRoomOf({ photo: true })).toBe("gallery");
     expect(showroomRoomOf({ ...SHOWROOM_ROOMS.dark, photo: true })).toBe("dark");

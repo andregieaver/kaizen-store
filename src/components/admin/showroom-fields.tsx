@@ -20,7 +20,6 @@ import {
   blindsHang,
   hasCornerWindow,
   hasWindowWall,
-  photoWaits,
   withBlinds,
   showroomRoomOf,
   startFrom,
@@ -432,10 +431,10 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             value={look.mood ?? "daylight"}
             onChange={(value) => setLook({ mood: value === "daylight" ? undefined : value })}
           />
-          {/* The photoreal look (D1080): what it is, else what it waits for. */}
+          {/* The photoreal look (D1080): what it is, else how its light comes. */}
           <Check
             label={w.photo}
-            hint={w.photoNotes[look.photo ? (photoWaits(look) ?? "publish") : "off"]}
+            hint={w.photoNotes[look.photo ? "publish" : "off"]}
             checked={look.photo === true}
             onChange={(on) => setLook({ photo: on ? true : undefined })}
           />

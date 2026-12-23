@@ -86,8 +86,7 @@ export type ShowroomLook = {
   lens?: false;
   /**
    * The photoreal look (D1080): the room's light worked out beforehand for just this room (`src/server/showroom-light.ts`), and every
-   * reflection followed as light goes. Off unless set; until its light is there, and where the look cannot draw the room yet
-   * (`photoWaits()`), the room has its ordinary look.
+   * reflection followed as light goes. Off unless set; until its light is there the room has its ordinary look.
    */
   photo?: true;
   /**

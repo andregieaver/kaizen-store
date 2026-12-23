@@ -18,7 +18,6 @@ import {
   SHOWROOM_GLASS_BY_ROOM,
   SHOWROOM_LAMPS,
   SHOWROOM_ROOMS,
-  photoWaits,
   showroomPassage,
   showroomRoomOf,
   startFrom,
@@ -437,13 +436,11 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   const usual = SHOWROOM_AS_IT_COMES;
   // A second room's own glass is offered while the works fill two rooms (the room is open: it knows how many hang).
   const twoRooms = !scene || showroomPassage(look, scene.works.length) !== "none";
-  // What the photoreal look (D1080) says for itself: what it cannot draw yet, else how the light stands. Saved and not there: it is being
-  // worked out.
+  // What the photoreal look (D1080) says for itself: how its light stands. Saved and not there: it is being worked out.
   const photoSays =
     look.photo !== true
       ? "off"
-      : (photoWaits(look) ??
-        (light === "on" || light === "failed" ? light : light === "waiting" || light === "coming" ? "working" : dirty ? "save" : light === "other" ? "other" : "working"));
+      : light === "on" || light === "failed" ? light : light === "waiting" || light === "coming" ? "working" : dirty ? "save" : light === "other" ? "other" : "working";
   // A canvas's sides (D1076) are a choice while a work hangs without a frame: every work in a room without frames, else a product that
   // comes unframed (the open room knows). One already made stays in reach.
   const canvasHangs = look.frames === "canvas" || look.canvasEdge !== undefined || !scene || scene.works.some((work) => work.bare);

@@ -13,7 +13,9 @@ vi.mock("./replicate-fetch", () => ({
 vi.mock("./catalog", () => ({ catalogTag: (id: string) => `catalog:${id}` }));
 
 import type { ShowroomBlock } from "@/lib/page-content";
+import { SHOWROOM_GLASS } from "@/lib/showroom";
 import type { ShowroomWork } from "@/lib/showroom";
+import { SHOWROOM_CEILINGS, SHOWROOM_FLOORS, SHOWROOM_PASSAGES } from "@/lib/showroom-choices";
 import type { ShowroomLook } from "@/lib/showroom-choices";
 
 import { lightAddress, roomLight, shapedWorks } from "./showroom-light";
@@ -80,6 +82,9 @@ describe("the light of a room", () => {
       key({ floorColour: "#665544" }),
       key({ floor: "oak" }),
       key({ floor: "marble" }),
+      key({ floor: "mirror" }),
+      key({ ceiling: "mirror" }),
+      key({ floor: "mirror", ceiling: "mirror" }),
       key({ frames: "oak" }),
       key({ frames: "white" }),
       key({ frames: "canvas" }),
@@ -104,6 +109,16 @@ describe("the light of a room", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it("is there whatever an owner chooses: the look draws every floor, ceiling, passage and window", () => {
+    const all: ShowroomLook[] = [
+      ...SHOWROOM_FLOORS.map((floor) => ({ floor })),
+      ...SHOWROOM_CEILINGS.map((ceiling) => ({ ceiling })),
+      ...SHOWROOM_PASSAGES.map((passage) => ({ passage })),
+      ...SHOWROOM_GLASS.map((glass) => ({ [glass]: true })),
+    ];
+    for (const look of all) expect([look, key(look) === null]).toEqual([look, false]);
+  });
+
   it("is that of the room a visitor enters: works for business buyers alone are not in it", () => {
     expect(key({}, [...works, work(5, { only: "for-business" })])).toBe(key({}));
     expect(key({}, [...works, work(5, { only: "for-private" })])).not.toBe(key({}));
@@ -114,7 +129,6 @@ describe("the light of a room", () => {
     expect(roomLight({ look: {}, hang: undefined, sideCm: undefined }, works)).toBeNull();
     expect(roomLight({ look: undefined, hang: undefined, sideCm: undefined }, works)).toBeNull();
     expect(key({}, [])).toBeNull();
-    for (const look of [{ floor: "mirror" }, { ceiling: "mirror" }] satisfies ShowroomLook[]) expect(key(look)).toBeNull();
     expect(key({}, [...works, work(5, { aspect: null })])).toBeNull();
   });
 

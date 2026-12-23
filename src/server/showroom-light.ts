@@ -8,7 +8,7 @@ import { publicEnv, showroomLightUrl } from "@/lib/env";
 import { drawingSize, imageSize, shownTurned } from "@/lib/image-size";
 import type { ShowroomBlock } from "@/lib/page-content";
 import { absoluteUrl } from "@/lib/seo";
-import { hungSize, isDrawing, photoWaits, roomChoices, roomHanging, type ShowroomWork } from "@/lib/showroom";
+import { hungSize, isDrawing, roomChoices, roomHanging, type ShowroomWork } from "@/lib/showroom";
 import { lightJob, type LightJob } from "@/lib/showroom/light-job";
 import { siteUrl } from "@/lib/site";
 
@@ -28,14 +28,14 @@ const TRACER = 4;
 export type RoomLight = { key: string; job: LightJob };
 
 /**
- * The light of a showroom hung with these works. Null where it has the ordinary look, where the photoreal one cannot draw its room yet
- * (`photoWaits()`), and where a picture's shape is not known: how large that work hangs is then found out only in the browser. A work for
- * business buyers alone is left out, as it is from the room everyone else enters.
+ * The light of a showroom hung with these works. Null where it has the ordinary look, and where a picture's shape is not known: how large
+ * that work hangs is then found out only in the browser. A work for business buyers alone is left out, as it is from the room everyone else
+ * enters.
  */
 export function roomLight(block: Pick<ShowroomBlock, "look" | "hang" | "sideCm">, all: readonly Pick<ShowroomWork, "id" | "size" | "aspect" | "bare" | "only">[]): RoomLight | null {
   if (!block.look?.photo) return null;
   const works = all.filter((work) => work.only !== "for-business");
-  if (works.length === 0 || photoWaits(block.look) !== null || works.some((work) => work.aspect === null)) return null;
+  if (works.length === 0 || works.some((work) => work.aspect === null)) return null;
   const job = lightJob(
     works.map((work) => ({ ...hungSize(work.size, work.aspect, block.sideCm), bare: work.bare })),
     {

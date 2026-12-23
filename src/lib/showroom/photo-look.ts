@@ -49,7 +49,7 @@ interface Mood {
  * evening it is all theirs.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.9, 1.8, 1.65], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.002 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
+  daylight: { sky: [2.3, 2.3, 2.3], sun: [2, 1.8, 1.5], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.002 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
   evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.26, halo: 0.006 }, white: 0.62, bright: 1.42, deep: 1.1, glow: 0.04, corners: 0.05 },
   spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.005 }, white: 0.62, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
@@ -151,7 +151,8 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
   const plain = hangsIn(photoLook({ ...options, ...colours }), felt);
   const [light, white, start] = [now, plain, hangsIn(photoLook({ ...options, ...colours, ...levels }), felt)].map(brightness);
   const pale = gives(options);
-  const further = Math.min(2.3, -0.5 * Math.log2(pale));
+  // By day the sky in the roof and the sun on the floor keep it from opening as far.
+  const further = Math.min(2.3, -0.5 * Math.log2(pale)) * (look.sun[1] > 0 ? 0.7 : 1);
   const sunny = brightness(by(look.lights.sun, felt.sun ?? FELT.sun)) / light;
   const taken = plain.map((c, i) => 1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) as Triple;
   const left = plain.map((c) => (c / white / (1 + (c / white - 1) * look.white)) ** SHARED) as Triple;
@@ -198,6 +199,12 @@ export function clothOf(options: Pick<RoomOptions, "blindColour" | "blindSheer">
   });
   return { back: made.map(([r]) => r) as Triple, through: made.map(([, t]) => t) as Triple };
 }
+
+/**
+ * A number of a showroom's own, from its measures and those of what hangs in it: its floor's boards, veins and stains go by it, so no two
+ * showrooms have the same. In steps of 64, for the shader counts on from it.
+ */
+export const ownNumber = (measures: readonly number[]): number => 64 * (measures.reduce((sum, v) => Math.imul(sum ^ Math.round(v * 1000), 16777619) >>> 0, 2166136261) % 4093);
 
 /** The floors by the number the shader knows each by. */
 export const LAID = Object.keys(FLOORS) as FloorKey[];
