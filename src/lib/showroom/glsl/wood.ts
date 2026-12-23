@@ -49,17 +49,20 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   float panel = floor(q.x / ${f(PANEL_WIDTH)}), in_ = q.x - panel * ${f(PANEL_WIDTH)}, side = over ? 3.0 : n.x > 0.0 ? 1.0 : 2.0;
   float seam = min(in_, ${f(PANEL_WIDTH)} - in_);
   vec3 a = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -n.x), b = over ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+  // Seen along the passage a dot covers far more of a panel than its breadth: a joint is told by that, or it breaks up into dashes.
+  vec3 V = normalize(uEye - p);
+  float slant = V.z / max(dot(V, n), 0.02), covers = near ? wide * sqrt(1.0 + slant * slant) : wide;
   // No two of them hang in one plane, and each is a little hollow: a line mirrored in them steps at every joint.
   vec2 hung = chance(uvec2(uint(panel + 8.0), uint(side))) - 0.5, lean = vec2(0.0065, 0.004) * hung + vec2(0.003 * (in_ / ${f(PANEL_WIDTH)} - 0.5), 0.0);
   if (near) {
     // The skin of sprayed and polished lacquer: waves of a finger's breadth and less, a thousandth of a millimetre high, over broader ones.
     lean += 0.0022 * (texture(uPlaster, q / 1.75 + 0.29 * side).rg - 0.5) + 0.009 * (texture(uPlaster, q / 4.3 + 0.13 * side).ba - 0.5);
     // The edges at a joint are eased, and close by they catch a line of light.
-    lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.4 * (1.0 - smoothstep(0.0006, 0.002, seam)) * (1.0 - smoothstep(0.0006, 0.0016, wide));
+    lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.4 * (1.0 - smoothstep(0.0006, 0.002, seam)) * (1.0 - smoothstep(0.0006, 0.0016, covers));
   }
   s.n = normalize(n + lean.x * a + lean.y * b);
   // Between two panels is nothing but dark.
-  float gap = (1.0 - smoothstep(0.0006, 0.0006 + max(0.0006, wide), seam)) * min(1.0, 0.0012 / max(wide, 0.0012));
+  float gap = (1.0 - smoothstep(0.0006, 0.0006 + max(0.0006, covers), seam)) * min(1.0, 0.0012 / max(covers, 0.0012));
   s.f0 *= 1.0 - gap;
   s.tone *= 1.0 - gap;
   s.rough = mix(s.rough, 1.0, gap);

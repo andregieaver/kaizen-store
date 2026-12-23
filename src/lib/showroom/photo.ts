@@ -376,7 +376,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     add(seen.filter((p) => p.work < 0), roomMaterial, dullMaterial);
     sky.glaze(traced.pieces.filter((p) => p.stuff === "pane"), roof, room.plan.passage?.h ?? 0);
     // The works' small pictures, for the floor and the lacquer to show.
-    const side = plan.small(room.works.length);
+    const side = plan.small(room.works.length, silvered);
     const map = once(new THREE.DataArrayTexture(new Uint8Array(side * side * 4 * Math.max(1, room.works.length)).fill(120), side, side, Math.max(1, room.works.length)));
     map.colorSpace = THREE.SRGBColorSpace;
     map.generateMipmaps = true;
