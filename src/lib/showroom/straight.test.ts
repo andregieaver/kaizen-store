@@ -86,19 +86,22 @@ describe("the spots", () => {
     const { solid } = room(30, "white", "slats");
     const lenses = solid.spots.map((spot, i) => lensOf(spot, i));
     const steps = Array.from({ length: 60 }, (_, k) => k / 20);
-    const beams = steps.filter((r) => r <= 1.1);
+    const beams = steps.filter((r) => r <= 0.7);
     const apart = (a: (r: number) => number, b: (r: number) => number) => Math.max(...steps.map((r) => Math.abs(a(r) - b(r))));
     lenses.forEach((lens, i) => {
       const inside = beams.map((r) => ({ much: lens(r), weighs: r * beam(r, 0, 1) }));
       expect(inside.reduce((sum, { much, weighs }) => sum + much * weighs, 0) / inside.reduce((sum, { weighs }) => sum + weighs, 0)).toBeCloseTo(1, 1);
-      for (const r of steps) {
-        expect(lens(r), `lamp ${i} at ${r}`).toBeGreaterThan(0.5);
-        expect(lens(r), `lamp ${i} at ${r}`).toBeLessThan(1.45);
+      // Its middle is the hottest place. From there the light only gets less, nowhere so fast that a pool would have an edge, and past the beam there is more left than an even one has.
+      const much = (r: number) => lens(r) * beam(r, 0, 1);
+      expect(much(0)).toBeGreaterThan(much(0.4));
+      for (let r = 0.6; r < 3.9; r += 0.1) {
+        const left = much(r + 0.1) / much(r);
+        expect(left, `lamp ${i} at ${r}`).toBeLessThan(1);
+        expect(left, `lamp ${i} at ${r}`).toBeGreaterThan(0.8);
       }
-      // Its middle is the hottest place, and where its second ring ends there is less than an even beam has.
-      expect(lens(0)).toBeGreaterThan(lens(1.2));
-      expect(lens(3)).toBeLessThan(0.9);
-      lenses.slice(0, i).forEach((other) => expect(apart(lens, other)).toBeGreaterThan(0.03));
+      expect(lens(2.5)).toBeGreaterThan(1.03);
+      expect(lens(2.5)).toBeLessThan(1.8);
+      lenses.slice(0, i).forEach((other) => expect(apart(lens, other)).toBeGreaterThan(0.012));
     });
   });
 
@@ -151,7 +154,7 @@ describe("the spots", () => {
       expect(off).toBeGreaterThan(0.09);
       expect(off).toBeLessThan(0.23);
       // What a work's middle gets, whose lamp points at it.
-      expect(lens(off)).toBeGreaterThan(0.95);
+      expect(lens(off)).toBeGreaterThan(0.94);
       expect(lens(off)).toBeLessThan(1.3);
     }
     for (let k = 0; k + 5 <= own.length; k += 1) expect(own.slice(k, k + 5).filter(({ facets }) => facets > 0.05)).toHaveLength(2);

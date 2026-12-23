@@ -3,7 +3,7 @@
 // itself all come from this one place.
 
 import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS, TINTS } from "./options";
-import type { FloorKey, LampKey, MoodKey, RoomOptions, Triple } from "./options";
+import type { FloorKey, LampKey, MoodKey, Pair, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
 
@@ -35,8 +35,8 @@ interface Mood {
    * the room as a sky that gives this light is. Later: its own colour straight up, and what is left along the horizon where the sun went down.
    */
   seen: number | { up: Triple; low: Triple };
-  /** How strong the lamps are beside it: a spot gives the middle of its work 1 where a white wall in the sky's light gets about 0.1. */
-  lamps: Record<LampKey, number>;
+  /** How strong the lamps are beside it, as each starts out and turned all the way up: a spot gives the middle of its work 1 where a white wall in the sky's light gets about 0.1. */
+  lamps: Record<LampKey, Pair>;
   /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, and how much darker its corners are. */
   white: number;
   bright: number;
@@ -50,19 +50,16 @@ interface Mood {
  * and a bench that stands in it throws a shadow. In the evening it is all the lamps'.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.01, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0085, 0.0115, 0.0162], low: [0.022, 0.0165, 0.019] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0019], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.004, 0.24], halo: [0, 0.0095] }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.01, corners: 0.03 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0088, 0.0111, 0.0148], low: [0.021, 0.0165, 0.018] }, lamps: { spots: [1, 1.56], strips: [0.015, 0.3], halo: [0, 0.028] }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
-
-/** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
-const WHITES: Record<LampKey, Triple> = { spots: [1, 1, 1], strips: [0.9, 1, 1.15], halo: [0.9, 1, 1.15] };
-/** And by day the spots are nearer to the daylight, as in a gallery with a glass roof: a frame's shadow, where only they are missing, would be blue. */
-const BY_DAY: Triple = [0.88, 1, 1.18];
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
 const SUN: Triple = [3.008, 3.075, 3.041];
 export const SUN_WAY: Triple = [Math.sin(2.35) * Math.cos(0.8345), Math.sin(0.8345), -Math.cos(2.35) * Math.cos(0.8345)];
+/** Of what floor and walls throw about of the sun so much is always there: more than a veiled sun would give, and less than a bare one. It is on the sheets, which are not mixed anew as clouds go by. */
+const THROWN = 0.2;
 /** And what of the sky's own light it lets in: `SKY` times the same glass. */
 const SKY: Triple = [1.35, 1.38, 1.365];
 
@@ -89,20 +86,24 @@ export interface PhotoLook {
 }
 
 /**
- * How strong each light is just now: a dimmer is felt evenly when the light goes by its square, and 1 is a lamp as it starts out. What is
- * behind the frames starts out dark: a gallery's frames throw a shadow, and a breath of light in it only made that pale. It comes as it is turned up.
+ * How strong each light is just now: a dimmer is felt evenly when the light goes by its square, and past the place it starts out at once more so,
+ * up to all its lamp can give. What is behind the frames starts out dark: a gallery's frames throw a shadow, and a breath of light in it only
+ * made that pale. And the strips under the ceiling hardly shine: with a band of light all round it the ceiling is as bright as the walls, and
+ * that is a shop's or a hotel's. A gallery's lies in the half dark, over walls that its lamps light. Both come as they are turned up.
  */
 export function photoLook(options: RoomOptions): PhotoLook {
   const mood = MOODS[options.mood];
   const roof = SKYLIGHTS[options.skylight];
   const tone = amounts(roof.tone);
-  const up = (key: LampKey) => options[key] / LAMPS[key].level;
-  const lamp = (key: LampKey) => by(by(amounts(options[`${key}Colour`]), key === "spots" && mood.sun[1] > 0 ? BY_DAY : WHITES[key]), mood.lamps[key] * (key === "halo" ? Math.max(0, up(key) ** 3 - 1) : up(key) ** 2));
+  const lamp = (key: LampKey) => {
+    const [{ level }, [first, most]] = [LAMPS[key], mood.lamps[key]];
+    return by(amounts(options[`${key}Colour`]), first * Math.min(1, options[key] / level) ** 2 + (most - first) * Math.max(0, (options[key] - level) / (1 - level)) ** 2);
+  };
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
   return {
-    lights: { sky, sun, spots, strips, halo },
+    lights: { sky, sun: by(sun, THROWN), spots, strips, halo },
     sun: by(sun, SUN),
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
     haze: mood.haze,
@@ -186,9 +187,6 @@ const SHARED = 0.5;
  * Among dark walls it opens further, as an eye does that has got used to them: they stay dark, but there is a room to be seen. What hangs
  * there would then be too bright: `works` is how much of the light on it counts, as who hangs a dark room turns its spots down. And `usual`,
  * the light that comes out as a well lit white wall, is then so much less.
- *
- * Where the sun comes in by whole windows, most of the light is what floor and walls throw about of it, and the walls beside them get far more
- * of that than the works do: it closes a little for those, or they would be as white as the sun's own patch.
  */
 export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): { open: number; white: Triple; usual: number; deep: number; dim: number; works: number; cast: Triple } {
   const colours = Object.fromEntries(LAMP_NAMES.map((key) => [`${key}Colour`, LAMPS[key].colour])) as Partial<RoomOptions>;
@@ -200,19 +198,18 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): {
   const pale = gives(options);
   // By day the sky in the roof and the sun on the floor keep it from opening as far.
   const further = Math.min(2.3, -0.5 * Math.log2(pale)) * (look.sun[1] > 0 ? 0.5 : 1);
-  const sunny = brightness(by(look.lights.sun, felt.sun ?? FELT.sun)) / light;
   const usual = light / 2 ** further;
   const paint = look.sun[1] > 0 ? paleOf(madeOf(options).wall.tone) : [1, 1, 1];
   const taken = plain.map((c, i) => (1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) * paint[i]) as Triple;
   const left = plain.map((c) => (c / white / (1 + (c / white - 1) * look.white)) ** SHARED) as Triple;
   return {
-    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.08),
+    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further,
     white: taken,
     usual,
     // Shadows are deepened only where there are pale walls for them to lie on; a dark room is all shadow, and there they are opened.
     deep: OPENED + (look.deep - OPENED) * pale,
-    // Whether it is dark away from the works, from 0 to 1, by what the room gives back there of the light that hits it. By day it never is.
-    dim: look.sun[1] > 0 ? 0 : Math.min(1, Math.max(0, 1 - 0.5 * Math.log2((pale * (light - brightness(look.lens))) / usual / 0.008))),
+    // Whether it is dark away from the works, from 0 to 1, by what the room gives back there of the light that hits it. By day it never is, nor with the spots off.
+    dim: look.sun[1] > 0 || look.lens[1] <= 0 ? 0 : Math.min(1, Math.max(0, 1 - 0.5 * Math.log2((pale * (light - brightness(look.lens))) / usual / 0.008))),
     works: 2 ** (-0.85 * further),
     cast: by(left, 1 / brightness(left)),
   };

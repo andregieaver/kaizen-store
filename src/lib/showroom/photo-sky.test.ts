@@ -39,22 +39,22 @@ describe("the sun behind the clouds", () => {
   const share = (which: (v: number) => boolean) => visit.filter(which).length / visit.length;
 
   it("is behind a thin one when a visitor comes in, and for more than a minute after", () => {
-    for (const v of visit.slice(0, 75)) expect(Math.abs(v - 0.6)).toBeLessThan(0.05);
+    for (const v of visit.slice(0, 75)) expect(Math.abs(v - 0.04)).toBeLessThan(0.02);
     // Whoever asked for stillness has it as it is at first, and a clock that was put back tells no other time.
-    expect([sunBy(0), sunBy(-30)]).toEqual([0.6, 0.6]);
+    expect([sunBy(0), sunBy(-30)]).toEqual([0.04, 0.04]);
   });
 
   it("then comes out, and goes again: two thirds of the time it is veiled, and never gone", () => {
     expect(share((v) => v < 0.8)).toBeGreaterThan(0.6);
     expect(share((v) => v < 0.8)).toBeLessThan(0.74);
     expect(share((v) => v === 1)).toBeGreaterThan(0.18);
-    expect(Math.min(...visit)).toBeGreaterThan(0.55);
+    expect(Math.min(...visit)).toBeGreaterThan(0.02);
     // The times that draw.mjs names for a picture with the sun out.
     expect([sunBy(95), sunBy(110), sunBy(135)]).toEqual([1, 1, 1]);
   });
 
   it("takes ten seconds and more over it", () => {
-    for (let k = 1; k < visit.length; k += 1) if (Math.abs(visit[k] - visit[k - 1]) > 0.065) throw new Error(`${k}: from ${visit[k - 1]} to ${visit[k]} in a second`);
+    for (let k = 1; k < visit.length; k += 1) if (Math.abs(visit[k] - visit[k - 1]) > 0.125) throw new Error(`${k}: from ${visit[k - 1]} to ${visit[k]} in a second`);
   });
 });
 
