@@ -98,9 +98,12 @@ designs come later.
   size, so that some slabs are nearly empty and none is the twin of another. A visitor fetches only the one of the floor that lies there, 285 to 385 kB.
 - **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
-  view and something moves. By day two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away and form
-  again; after sunset the sky is still, and the glass mirrors the room twice, as two panes do. Reflections show a smooth average sky, and
-  clouds never dim the sun, whose light is part of the picture at rest. Windows on the garden are traced like the rest of the room: panes, frames
+  view and something moves. By day and at dusk two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away
+  and form again; at night the sky is still. By lamplight the glass mirrors the room twice, as two panes do. On it lie a film of dust, the tracks of
+  dried rain, silt along its lower edges and a leaf or two (`ON_GLASS` in `glsl/sky.ts`). Reflections show a smooth average sky. The sun's patch is
+  drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
+  looked up wherever the sun can fall. For some minutes in ten a thin cloud takes up to two thirds of the sun, slowly (`sunBy()`); a picture at rest
+  keeps the sun it was begun with. Windows on the garden are traced like the rest of the room: panes, frames
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
