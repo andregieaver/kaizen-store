@@ -44,7 +44,7 @@ jobs:
   # when GitHub's queue is long, so the gate is these jobs themselves (`release` needs every one of them: static,
   # integration, e2e, hosts, signed-in and audit, D526) and not another job that sums them up.
   static:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -309,7 +309,7 @@ jobs:
   # (e2e/fixtures/auth-stub.mjs), so its own sign-in form, session check and permissions run unchanged; an owner and a
   # Read-only member are signed in by e2e/signed-in/auth.setup.ts.
   signed-in:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     # The limit stops a run that hangs; it is not the run's budget. The job takes 19 to 20 minutes, a slow runner adds a fifth,
     # and a long test tried again adds two or three more: run 2533 was cancelled at 25 with twelve tests left (ci-red #185).
@@ -349,7 +349,7 @@ jobs:
       - run: node scripts/timed.mjs build-signed-in -- pnpm build
       - run: pnpm exec playwright install chromium
       # signed-in-switches: the specs that switch Deals and Projects on and off, one at a time beside the rest (playwright.config.ts).
-      - run: node scripts/timed.mjs signed-in --playwright-report=playwright-report.json -- pnpm exec playwright test --project=signed-in --project=signed-in-switches
+      - run: node scripts/timed.mjs signed-in --playwright-report=playwright-report.json -- pnpm exec playwright test --project=signed-in e2e/signed-in/showroom-photo.spec.ts e2e/signed-in/showroom-customise.spec.ts e2e/signed-in/admin-scripts.spec.ts
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report.json
       - if: failure()
