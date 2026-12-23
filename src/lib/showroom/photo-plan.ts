@@ -9,7 +9,7 @@ const PICTURES = { phone: 110, computer: 200 } as const;
 /** After the first ones, which take the walk's place, a device that runs on its battery draws one so many milliseconds after the last: it stays cool, and a visitor who walks on has spent less of it. */
 const GENTLY = 45;
 /** The dots each way the garden behind the windows is drawn with, as a share of the page's: it lies far off and behind glass, and takes as much memory as the room does. */
-const GARDEN = { phone: 0.75, computer: 1 } as const;
+const GARDEN = { phone: 0.72, computer: 1 } as const;
 /** The sky over the roof is soft: half as many dots each way do, but for a computer's picture of fewer dots than this, whose own are large enough to tell. */
 const SKY_WHOLE = 2.2e6;
 /** Once the room is finished only the clouds, and what else is seen through its glass, are drawn anew: so many milliseconds after the last time, on a battery and off one. */
@@ -47,7 +47,8 @@ export function planFor(phone: boolean): DevicePlan {
 /**
  * The bytes on the graphics card of the pictures the room is drawn into: `walk` dots on the move, `page` dots at rest. `adds`: the card adds up
  * into fine numbers by itself (EXT_float_blend), so the sum need not be held twice. `garden`: the dots that what is behind the windows is drawn
- * with, and the looks at each; a room without any draws only the sky over its roof, with `sky` of the page's dots each way.
+ * with, and the looks at each (it is drawn by itself, then softened into the panes); a room without any draws only the sky over its roof, with
+ * `sky` of the page's dots each way.
  */
 export function drawnBytes({ page, walk, edges, adds, garden = null, sky }: { page: number; walk: number; edges: number; adds: boolean; garden?: { dots: number; edges: number } | null; sky: number }) {
   const colour = 8; // four half-precise numbers
@@ -60,7 +61,7 @@ export function drawnBytes({ page, walk, edges, adds, garden = null, sky }: { pa
     shot: page * (colour + depth),
     sum: page * 16 * (adds ? 1 : 2),
     glow: page * colour * (1 / 4 + 1 / 16 + 1 / 64 + 1 / 256 + 1 / 1024),
-    outside: garden ? garden.dots * ((colour + depth) * garden.edges + colour) : page * sky * sky * (colour + depth),
+    outside: garden ? garden.dots * ((colour + depth) * garden.edges + 2 * colour) : page * sky * sky * (colour + depth),
   };
 }
 /** The bytes of what is read: the light, the materials and the works' small pictures. The works' own come on top, as the ordinary look holds them too. */
