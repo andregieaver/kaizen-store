@@ -105,14 +105,14 @@ Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   Face s = plainFace(stuff, n);
   if ((UNDER || MET) && stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
-  else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) paintFace(s, stuff, p, n);
+  else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) paintFace(s, stuff, p, n, wide);
   else if (MET && stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
-  else if ((THING || MET) && stuff == ${id("plate")}) plateFace(s, p, n, at, wide, near);
+  else if ((THING || MET) && stuff == ${id("plate")}) plateFace(s, at, wide);
   else if ((HOLLOW || MET) && stuff == ${id("gap")}) gapFace(s, p, wide);
   else if ((THING || MET) && stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
 #ifdef BENCHES
-  else if ((THING || MET) && stuff == ${id("seat")}) seatFace(s, at, wide, near);
-  else if ((THING || MET) && stuff == ${id("steel")}) steelFace(s, p, n, wide, near);
+  else if ((THING || MET) && stuff == ${id("seat")}) seatFace(s, p, n, wide, near);
+  else if ((THING || MET) && stuff == ${id("steel")}) steelFace(s, p);
 #endif
 #ifdef SLATS
   else if ((THING || MET) && stuff == ${id("slat")}) slatFace(s, p, at, wide, near);
@@ -286,6 +286,11 @@ void main() {
   if (!SILVERY || silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, wide);
+    else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
+#ifdef BENCHES
+    else if (${is("seat")}) seatNear(s, vPlace, N, wide);
+    else if (${is("steel")}) steelNear(s, vPlace, N, wide);
+#endif
   } else {
     // A mirror: what is seen of it itself is what lies on it.
     plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
@@ -337,7 +342,7 @@ void main() {
   if (${is("seat", "steel")} || ${is("plate")} && vHole < 0.0 || ${is("ceiling")} && min(vSize.x, vSize.y) < 0.15 || ${is("slat")} && wide < 0.006) {
     // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
-    float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : 0.0014, reach = max(round_, wide);
+    float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
     vec3 U = normalize(cross(abs(N.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), N)), W = cross(N, U);
     // Which of the two the piece's first edge runs along is told by how its place changes over the screen.
     vec3 along = normalize(dFdx(vPlace) * dFdx(vDisc.x) + dFdy(vPlace) * dFdy(vDisc.x) + 1e-9 * U);
@@ -346,8 +351,8 @@ void main() {
     b *= sign(dot(b, dFdx(vPlace) * dFdx(vDisc.y) + dFdy(vPlace) * dFdy(vDisc.y)) + 1e-12);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
     s.n = normalize(s.n + a * sign(vDisc.x) * off.x + b * sign(vDisc.y) * off.y);
-    // Wood is touched most along its edges: rubbed smooth there, and paler.
-    float rubbed = OF == ${id("seat")} || OF == ${id("slat")} ? max(off.x, off.y) : 0.0;
+    // A slat is touched most along its edges: rubbed smooth there, and paler.
+    float rubbed = OF == ${id("slat")} ? max(off.x, off.y) : 0.0;
     s.tone *= 1.0 + 0.2 * rubbed;
     s.rough *= 1.0 - 0.25 * rubbed;
   }
@@ -414,14 +419,15 @@ void main() {
     // Seen from a lit room at night, the glass in the roof is a mirror, and shows all twice: two panes with air between them, each a little askew.
     bool outer = !window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
     if (outer) outward = 0.02;
-    s.f0 = window_ ? 0.075 : 0.15;
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
+    // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts).
+    s.f0 = window_ ? 0.075 : 0.15 + 0.36 * pow(1.0 - dot(V, N), 2.0);
   }
   bool matt = plaster || afar || ${is("slat", "seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
   // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
-  // What goes astray on a mirror's grease or its ground edges is held as short as what a dark wall mirrors.
+  // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
 #ifdef WORK
   // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on.
@@ -529,9 +535,17 @@ void main() {
     if (!first && !there) {
       // Out through glass.
       vec3 beyond = vec3(0.0);
-      if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
+#ifdef MIRRORS
+      if (mirrored) {
+        if (stuff == ${id("pane")}) beyond = skySeen(d);
 #ifdef GARDEN
-      else beyond = mirrored ? gardenSeen(q, d, shown) : gardenAt(q, d, max(rough * rough, uDot));
+        else beyond = gardenSeen(q, d, shown);
+#endif
+      } else
+#endif
+      if (stuff == ${id("pane")}) beyond = skyAt(d);
+#ifdef GARDEN
+      else beyond = gardenAt(q, d, max(rough * rough, uDot));
 #endif
       got = mix(min(beyond, vec3(most)), around, lost);
       sum += through * takes * got;
@@ -580,14 +594,6 @@ void main() {
       }
       if (first) {
         sunny = back * straight;
-        // The camera holds a patch of sun by how bright it is as a whole, as whoever develops a photograph does. A white wall is all but burnt out there, oak and concrete are not: what the sun falls on can still be told.
-        vec3 self = ${is("floor")} ? uTone[OF].rgb : s.tone;
-        if (${is("floor")} && TILED) self = tileOf(self, uFine[OF].y, s.tone.g > self.g);
-        float pale = dot(self, vec3(0.3333)), high = pale * dot(L + uSunLit * bright, vec3(0.3333)) / uUsual;
-        pale = 0.05 + 0.6 * pale;
-        if (silver < 0 && high > 0.7) { high = mix(1.0, (0.7 + pale * (1.0 - exp((0.7 - high) / pale))) / high, min(8.0 * sunny, 1.0)); L *= high; bright *= high; }
-        // And it falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
-        if (${is("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / max(dot(self, vec3(1.0)), 1e-4), 0.4, 1.8);
         if (${is("wall")}) bleached = uSunLit * bright * bleach(s.tone);
         L += uSunLit * bright + reached * spots + others;
       }
@@ -595,6 +601,7 @@ void main() {
       else {
         vec3 falls = uSunLit * bright;
         light += falls;
+#ifdef MIRRORS
         if (next >= 0) {
           // Another mirror, or this one again by way of something else.
           silver = next;
@@ -604,7 +611,9 @@ void main() {
           // Two mirrors that face each other: what the last of them would show is much as all the room is.
           if (k == GOES) sum += through * plate.leaves * around;
           p = q; v = -d; n = plate.n;
-        } else {
+        } else
+#endif
+        {
           Face o = surface(stuff, q, fn, on, cone, false);
           bool painted = stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5;  // the picture itself, or carried round a canvas's sides
           if (painted) {
@@ -612,20 +621,26 @@ void main() {
             if (stuff == ${id("side")}) { vec2 rim = min(on, 1.0 - on); on = mix(on, step(0.5, on), 0.8 * vec2(lessThanEqual(rim, rim.yx))); }
             o.tone = textureLod(uSmall, vec3(on, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)) - (mirrored ? 0.5 : 0.0), 0.0)).rgb;
           }
+#ifdef MIRRORS
           if (mirrored && stuff == ${id("card")} && at.z > 0.5) {
             // Its lettering, the wrong way round as in any mirror.
             vec2 cell = texelFetch(uHung, ivec2(6, work), 0).zw;
             o.tone = 0.9 * textureLod(uCard, cell + on * uCardWide, max(log2(max(cone / ${PLAQUE.wide.toFixed(3)} * uCardWide.x * float(textureSize(uCard, 0).x), 1e-4)) - 0.5, 0.0)).rgb;
           }
+#endif
           light += spots;
           if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
+          vec3 rad = o.tone * light;
+#ifdef MIRRORS
           // A work has its own colours in a mirror, too. They are made to be seen whole, though: a twentieth of them, in a pane or on a frame's inner edge, would be yellow where its paper is cream.
-          vec3 rad = painted && mirrored ? ownColour(o.tone, light) : o.tone * light;
+          // And they are made for the light that comes to the eye: a mirror takes a fifth of it, and pink in the sun, less a fifth, would come out orange.
+          if (painted && mirrored) rad = ownColour(o.tone, light * through.g) / max(through.g, 0.01);
+#endif
           if (stuff == ${id("wall")} && !counted) rad += falls * bleach(o.tone);
           bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
           // Matt paint has its faint bloom in a mirror as it has beside it.
           if (mirrored && dull && o.rough >= 0.35) rad += 0.8 * light * bloom(o.f0, o.rough, max(-dot(o.n, d), 0.0));
-#if defined(SLATS) && !defined(WORK)
+#if defined(SLATS) && defined(MIRRORS) && !defined(WORK)
           if (mirrored && (stuff == ${id("slat")} || stuff == ${id("felt")})) {
             vec3 lining_, theirs, way;
             float part = together(q, -d, cone, lining_, theirs, way);
@@ -669,13 +684,16 @@ void main() {
     again = by;
     by = false;
     if (again) passed++;
+#ifdef MIRRORS
     else if (silver >= 0) {
       d = reflect(-v, n);
       if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
       through *= plate.leaves;
       passed++;
       shown = first ? silver : 2;
-    } else
+    }
+#endif
+    else
 #endif
     {
       clear = clear && k == passed;

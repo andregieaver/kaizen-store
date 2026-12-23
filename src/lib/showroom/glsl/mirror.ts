@@ -14,7 +14,7 @@ const THICK = { floor: 0.009, ceiling: 0.004 };
 /** How much light bends on its way into it. */
 const BENDS = 1.5;
 /** What so thick a glass leaves of each colour beside what `SILVER` says of a thin one: who lays a floor of it takes the clear kind, that has only a breath of green left. */
-const CLEAR = [0.925, 0.93, 0.94];
+const CLEAR = [0.94, 0.935, 0.945];
 /** Where it is cut and ground it is green all the same: what such an edge throws back of the light on it, and what it leaves of what is mirrored there. */
 const EDGE = { tone: [0.1, 0.14, 0.125], leaves: [0.68, 0.86, 0.79] };
 /** How far out of true a plate lies at most, each way, as a slope (0.0035 is a fifth of a degree): they are laid by hand, and on a ceiling hung. */
@@ -25,15 +25,32 @@ const ROLLED = 0.0006;
 /** Half the joint between two plates, and how wide the edge beside it is ground off, in metres. */
 const JOINT = 0.0008;
 const GROUND = 0.0024;
-/** The picture of a week's wear (`FLOOR_SCANS`) shows a square so wide. */
+/** The picture of a week's wear (`FLOOR_SCANS`) shows a square so wide, and this much of it lies everywhere: a floor that is wiped every morning is clear between the marks. */
 const WORN = 2.6;
+const EVERYWHERE = 0.05;
 /** How often a ray goes on in a room without a mirror, and in one with a mirror: between two of them it would never end. */
 export const BOUNCES = { plain: 3, mirror: 7 };
 
+/**
+ * Where the joints run: how far from the middle of the building one of them lies, along x and along z, for the floor and for the ceiling. Whoever
+ * lays plates tries them out first, and moves them all until none that has to be cut at a wall is a sliver. `rooms`: left, right, far, near.
+ */
+export function platesLaid(rooms: readonly (readonly number[])[]): [number, number, number, number] {
+  const best = (size: number, from: 0 | 2) => {
+    const there = rooms.filter((room) => room[1] > room[0]);
+    // How wide the plate is that ends at a wall: from there to the first joint on the room's side.
+    const wide = (to: number) => (to % size + size) % size || size;
+    const least = (at: number) => Math.min(...there.flatMap((room) => [wide(at - room[from]), wide(room[from + 1] - at)]));
+    return Array.from({ length: 50 }, (_, i) => (i / 50) * size).reduce((a, b) => (least(b) > least(a) + 1e-6 ? b : a));
+  };
+  return [best(PLATES.floor[0], 0), best(PLATES.floor[1], 2), best(PLATES.ceiling[0], 0), best(PLATES.ceiling[1], 2)];
+}
+
 /** How the plates lie: the letters on a wall go by it, too, where a mirror shows them. */
 export const PLATES_LIE = /* glsl */ `
+uniform vec4 uLaid;                  // where the joints run (platesLaid)
 vec2 plateSize(int mirror) { return mirror == 0 ? vec2(${PLATES.floor.map(f).join(", ")}) : vec2(${PLATES.ceiling.map(f).join(", ")}); }
-vec2 inPlates(int mirror, vec2 p) { return p + (mirror == 0 ? vec2(0.0, 0.55) : vec2(0.625)); }
+vec2 inPlates(int mirror, vec2 p) { return p - (mirror == 0 ? uLaid.xy : uLaid.zw); }
 // How far out of true the plate at q of them lies.
 vec2 leanOf(int mirror, vec2 q) { return (specks(q / plateSize(mirror), 23 + 10 * mirror) - 0.5) * (mirror == 0 ? ${f(2 * LEAN.floor)} : ${f(2 * LEAN.ceiling)}); }
 // The same with all that is not flat in it: it bellies a little, or is hollow, and the furnace's rollers left their waves in it.
@@ -75,9 +92,10 @@ const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
 ${PLATES_LIE}${SKY_IN_MIRROR}
 // The sky by way of a mirror: with its clouds, and past the two panes of the roof (sky.ts, PANE_FRAGMENT).
 vec3 skySeen(vec3 d) {
-  if (uSunLit.g <= 0.0) return eveSky(d);
+  vec3 c = cloudySky(d);
+  if (uSunLit.g <= 0.0) return c;
   float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
-  return daySky(d) * uBare * past + 0.7 * (1.0 - past) * uUsual;
+  return c * uBare * past + 0.7 * (1.0 - past) * uUsual;
 }
 
 #ifdef GARDEN
@@ -121,41 +139,38 @@ Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
 // What visitors leave on a mirror floor in a week, from 0 to 1: the mop's strokes, dust, and the marks of shoes, most where they walk along the works and stand about a bench. off: how far off the wall is.
 float wornAt(vec2 p, float off) {
   float trod = smoothstep(0.1, 0.8, off) * (1.0 - 0.4 * smoothstep(1.7, 3.0, off));
-  for (int i = 0; i < 2; i++) { float by = length(max(abs(p - uStands[i].xy) - uStands[i].zw, 0.0)) - 0.55; trod = max(trod, 1.3 * exp(-9.0 * by * by)); }
+  for (int i = 0; i < 2; i++) { float by = length(max(abs(p - uStands[i].xy) - abs(uStands[i].zw), 0.0)) - 0.55; trod = max(trod, 1.3 * exp(-9.0 * by * by)); }
   // Read twice, turned and at two sizes that never line up: here the one is seen and there the other, so no shoe is met again.
   vec2 a = (p + uOwn) / ${f(WORN)}, x = dFdx(p) / ${f(WORN)}, y = dFdy(p) / ${f(WORN)};
   mat2 other = mat2(0.654, 0.511, -0.511, 0.654);
-  return trod * mix(textureGrad(uFloor, a, x, y).r, textureGrad(uFloor, other * a, other * x, other * y).r, smoothstep(0.42, 0.58, field(p * 0.8 + uOwn, 6.0)));
+  return trod * max(mix(textureGrad(uFloor, a, x, y).r, textureGrad(uFloor, other * a, other * x, other * y).r, smoothstep(0.42, 0.58, field(p * 0.8 + uOwn, 6.0))) - ${f(EVERYWHERE)}, 0.0);
 }
 // A place on a mirror that is looked at from the way v. r: two numbers of chance. At rest each picture follows one of all the ways the light may have come, as often as it does.
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   bool rest = uRest > 0.5;
-  float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, blurred = 0.01;
+  float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, blurred = 0.0;
   vec3 up = vec3(-v.x, 0.0, -v.z) * aside(mirror, c);
   float off = toWall(p.xz + up.xz);
-  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); blurred = 0.02 + 0.45 * smoothstep(0.15, 0.7, worn); }
+  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); blurred = 0.45 * smoothstep(0.1, 0.65, worn); }
   else worn = 0.1 * field(p.xz * 1.1, 2.0);
   vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), to = min(on, size - on), lean = slopeOf(mirror, q);
   // At rest a dot is looked at in two hundred places: a joint thinner than the dot would still be a row of dashes, if each of them found all of it or nothing.
   vec2 line = onLine(to, ${f(JOINT)}, rest ? 0.35 * foot : foot), cut_ = rest ? step(${f(JOINT)}, to) * step(to, vec2(${f(JOINT + GROUND)})) : onLine(to, ${f(JOINT + GROUND)}, foot) - line;
   float seam = max(line.x, line.y), ground = min(max(cut_.x, cut_.y), 1.0 - seam);
   // A thin veil hides more of what is behind it the flatter it is looked at.
-  float veil = 1.0 - exp(-(0.002 + 0.14 * worn) / max(c, 0.1));
-  Plate made = Plate(n, face + silverOf(mirror, c), vec3(0.5 * veil), up, 0.0);
+  float veil = 1.0 - exp(-(0.002 + 0.13 * worn) / max(c, 0.1));
+  // Where a sole left its grease the glass is dull, and shows no more than how light the walls are.
+  Plate made = Plate(n, (1.0 - blurred) * (face + silverOf(mirror, c)), 0.5 * veil + 0.8 * blurred * uTone[${id("wall")}].rgb, up, 0.0);
   if (rest) {
     // From the glass's upper face, or from the silver under it. Both weigh as much, so nothing is left to chance where both show the same.
     float both = made.leaves.g;
+    face *= 1.0 - blurred;
     if (r.x * both < face) { made.leaves = vec3(both); made.up = vec3(0.0); }
     else made.leaves = (made.leaves - face) * both / (both - face);
-    // Where a sole left its grease the glass is dull: some of the light goes astray.
-    if (r.y < blurred) { float a = 384.0 * r.x, w = r.y / blurred; lean += 0.1 * sqrt(w / (1.08 - w)) * vec2(cos(a), sin(a)); made.soft = 0.3; }
     // A ground edge faces the joint, and shows, dull as it is, what lies across it and overhead. Of a plate that ends towards the eye it is hidden, and the next one's is seen.
     vec2 edge = 0.9 * sign(on - 0.5 * size) * cut_;
     lean += dot(v, n + vec3(edge.x, 0.0, edge.y)) > 0.0 ? edge : -edge;
-    made.soft = max(made.soft, 0.3 * ground);
-  } else {
-    made.leaves *= 1.0 - blurred;
-    made.dust += 0.6 * blurred;
+    made.soft = 0.3 * ground;
   }
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   // What would come up under a wall is dark.
@@ -202,7 +217,7 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
   if (facing > 0.0) straight = facing * roofLets(p, wide, up);
   if (under > 0.0) {
     back = under * roofLets(q, blur, on);
-    vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(q.xz + vec2(0.0, 0.55), plate), line = onLine(min(at, plate - at), ${f(JOINT + 0.3 * GROUND)}, vec2(1.4 * blur));
+    vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(inPlates(0, q.xz), plate), line = onLine(min(at, plate - at), ${f(JOINT + 0.3 * GROUND)}, vec2(1.4 * blur));
     waves = (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (field(q.xz * 3.1, 8.0) + 0.6 * field(q.xz * 7.7, 9.0) - 0.8));
   }
 #ifdef GARDEN
@@ -223,10 +238,6 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
 #else
 const int GOES = ${BOUNCES.plain};
 int mirrorOf(int stuff, vec3 p, vec3 n) { return -1; }
-vec3 skySeen(vec3 d) { return skyAt(d); }
-#ifdef GARDEN
-vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenAt(p, d, uDot); }
-#endif
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) { return Plate(n, vec3(0.0), vec3(0.0), vec3(0.0), 0.0); }
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) { return plateOf(mirror, p, n, 1.0, foot); }
 vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) { straight = sunAt(p, n, wide, r, roof); return vec3(straight); }

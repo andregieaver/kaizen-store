@@ -8,7 +8,7 @@ import type { LitRoom, Piece } from "./light-map";
 import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
 import type { Pair, RoomBench, Triple } from "./options";
 import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
-import type { HungBox, SpotLamp, Stuff } from "./solid";
+import type { HungBox, Leaf, SpotLamp, Stuff } from "./solid";
 
 /** What a spot's light falls straight on: walls, works and what is on the walls. Everywhere else that light is on the sheet, with the rest (`LIVE` in `services/light/trace.py`). */
 export const LIVE: readonly Stuff[] = ["wall", "frame", "mount", "work", "side", "card", "plate"];
@@ -112,10 +112,44 @@ function halves(piece: DrawnPiece, lies: boolean): DrawnPiece[] {
   }));
 }
 
-/** Dots each work takes in the picture of numbers that says how it hangs and is lit. */
-export const HUNG_DOTS = 7;
+/** What a lamp's lens makes of its beam is told in rings: so many to a width of the beam, and so many in all. */
+export const RINGS = { each: 7, all: 28 };
 /**
- * Seven dots a work: where its lamp's light starts and its power; where it points, and its beam's width to the side; the way across it, and its
+ * How much more than the even beam (`beam`) a lamp throws, by how far from its middle a place is, in widths of the beam. No two lenses are alike,
+ * though they come out of one box: each has a middle hotter than all the rest, a rim one can make out, a second, faint ring where the light ends
+ * that goes past the reflector, and between them fine rings of a few parts in a hundred. What falls on a work is as much as it was.
+ */
+export function lensOf(spot: Pick<SpotLamp, "at">, i: number): (r: number) => number {
+  const lot = (k: number) => {
+    const v = Math.sin(spot.at[0] * 91.7 + spot.at[2] * 57.3 + i * 12.9898 + k * 78.233) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const past = (r: number, edge: number, soft: number) => 1 / (1 + Math.exp((edge - r) / soft));
+  const [core, rim, ring] = [0.35 + 0.3 * lot(0), 1 + 0.5 * lot(1), 1.8 + 0.8 * lot(2)];
+  const [hot, step, faint, fine] = [0.05 + 0.15 * lot(3), 0.06 + 0.14 * lot(4), 0.1 + 0.3 * lot(5), 0.01 + 0.025 * lot(6)];
+  const [soft, often, turn] = [0.03 + 0.06 * lot(7), 1.6 + lot(8), 6.28 * lot(9)];
+  const made = (r: number) =>
+    (1 + hot * Math.exp(-((r / core) ** 2))) *
+    (1 - step * past(r, rim, soft)) *
+    (1 + faint * past(r, ring - 0.4, 0.1) - (faint + 0.18) * past(r, ring, 0.07)) *
+    (1 + (fine * Math.sin(6.2832 * often * r + turn)) / (1 + 0.3 * r * r));
+  const all = [0.1, 0.3, 0.5, 0.7, 0.9, 1.1].map((r) => ({ r, weighs: r * beam(r, 0, 1) }));
+  const mean = all.reduce((sum, { r, weighs }) => sum + weighs * made(r), 0) / all.reduce((sum, { weighs }) => sum + weighs, 0);
+  return (r) => made(r) / mean;
+}
+/** The same for the shader: from each ring to the next a curve of its own that joins the one before it, as the four numbers of a cubic. */
+export function ringsOf(lens: (r: number) => number): Four[] {
+  const at = (k: number) => lens(Math.min(Math.abs(k), RINGS.all - 1) / RINGS.each);
+  return Array.from({ length: RINGS.all }, (_, k): Four => {
+    const [a, b, c, d] = [at(k - 1), at(k), at(k + 1), at(k + 2)];
+    return [(3 * (b - c) + d - a) / 2, a - 2.5 * b + 2 * c - d / 2, (c - a) / 2, b];
+  });
+}
+
+/** Dots each work takes in the picture of numbers that says how it hangs and is lit: seven, and then its lamp's rings. */
+export const HUNG_DOTS = 7 + RINGS.all;
+/**
+ * The seven: where its lamp's light starts and its power; where it points, and its beam's width to the side; the way across it, and its
  * height; the work's middle on its wall, and half its width; its right (x and z) and half its height; where it starts and ends out from the
  * wall, and half its frame's opening (nothing where it has none); its plaque's middle. After the works a row for each lit strip: its middle and how
  * wide it is, half its length along the way it runs, and the way it faces.
@@ -123,7 +157,10 @@ export const HUNG_DOTS = 7;
 export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = []): Float32Array<ArrayBuffer> {
   const lamps = Math.max(works.length, spots.length);
   const made = new Float32Array(Math.max(1, lamps + strips.length) * HUNG_DOTS * 4);
-  spots.forEach((spot, i) => made.set([...spot.at, spot.power, ...spot.aim, spot.wide[0], ...spot.side, spot.wide[1]], i * HUNG_DOTS * 4));
+  spots.forEach((spot, i) => {
+    made.set([...spot.at, spot.power, ...spot.aim, spot.wide[0], ...spot.side, spot.wide[1]], i * HUNG_DOTS * 4);
+    made.set(ringsOf(lensOf(spot, i)).flat(), (i * HUNG_DOTS + 7) * 4);
+  });
   works.forEach(({ at, x, half, deep, open, card }, i) => made.set([...at, half[0], x[0], x[2], half[1], 0, ...deep, ...(open?.half ?? [0, 0]), ...card, 0, 0], (i * HUNG_DOTS + 3) * 4));
   strips.forEach((strip, i) => {
     const [run, wide] = long(strip.u) > long(strip.v) ? [strip.u, strip.v] : [strip.v, strip.u];
@@ -171,6 +208,13 @@ export function standNumbers(benches: readonly RoomBench[]): Four[] {
   });
   while (made.length < 4) made.push([1e5, 1e5, BENCH.loops, 0]);
   return made;
+}
+
+/** Where the service door's leaf is (`leafOf` in `solid.ts`): its middle at the foot of the wall, and the way from there to its lever, along x and along z. Where there is none it stands far off. */
+export function leafNumbers(leaf: Leaf | null): Four {
+  if (!leaf) return [1e5, 1e5, 1, 0];
+  const { wall, at, hinge } = leaf;
+  return [wall.ox + at * wall.dx, wall.oz + at * wall.dz, -hinge * wall.dx, -hinge * wall.dz];
 }
 
 /** What a camera sees: where it is, its way ahead, to the right and up, and half its picture's width and height a metre off. */

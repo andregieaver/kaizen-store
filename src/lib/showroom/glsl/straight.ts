@@ -3,7 +3,7 @@
 
 import { PLAQUE } from "../options";
 import { CARD, FALLS, SPILL, STUFFS } from "../solid";
-import { LEAST, LIVE } from "../straight";
+import { LEAST, LIVE, RINGS } from "../straight";
 import { f } from "./words";
 
 /** How large a spot's lens is, and the sun as it is seen: a half of each (`SPOT_SIZE` in `trace.py`). The sun is half as large again as it is in a clear sky: some haze is always round it, and softens its shadows. */
@@ -118,21 +118,21 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     float z = -dot(d, aim.xyz);
     if (z < 0.1) continue;
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
-    // Where its reflector ends, a beam has a second edge, soft and faint, on some lamps plain to see, and never quite round.
-    vec2 lot = chance(uvec2(i, 31));
-    float ring = dot(q, q), odd = float(i);
-    float beam = ${BEAM} + (0.015 + 0.05 * lot.x * lot.x) * (1.0 - smoothstep(0.88, 1.12, sqrt(ring) * (1.0 + 0.1 * (q.x * q.x - q.x * q.y) / (ring + 0.1)) / (2.0 + 0.6 * lot.y)));
-    float much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
+    float ring = dot(q, q), odd = float(i), beam = ${BEAM}, much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
     if (much <= 0.0) continue;
     for (int j = 0; j < 3; j++) {
       int work = ((list.w >> (8 * j)) & 255) - 1;
       if (work < 0) break;
-      much *= past(p, at.xyz, work, work == own, wide);
+      // No shadow is black: some of a lamp's light comes from beside its lens, from the glass's own dust and the lit inside of its tube.
+      much *= mix(0.06, 1.0, past(p, at.xyz, work, work == own, wide));
     }
-    // No lens throws an even light: there are faint rings in it and it leans a little to one side, on each lamp another way.
-    much *= 1.0 + (0.05 * sin(3.1 * ring + 1.7 * odd) + 0.06 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd)) / (1.0 + 0.1 * ring);
+    // What its lens makes of the beam (straight.ts, lensOf): it is never quite round, and leans a little to one side, on each lamp another way.
+    float out_ = ${f(RINGS.each)} * sqrt(ring) * (1.0 + 0.06 * (q.x * q.x - q.x * q.y) / (ring + 0.1)), k_ = min(floor(out_), ${f(RINGS.all - 1)});
+    vec4 lens = texelFetch(uHung, ivec2(7 + int(k_), i), 0);
+    out_ = min(out_ - k_, 1.0);
+    much *= (((lens.x * out_ + lens.y) * out_ + lens.z) * out_ + lens.w) * (1.0 + 0.06 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd) / (1.0 + 0.1 * ring));
     // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
-    float warm = 0.03 * (fract(lot.x * 57.31) - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
+    float warm = 0.03 * (fract(dot(at.xz, vec2(91.7, 57.3))) - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
     if (f0 > 0.0) mirrored += much * far / facing * sheen(v, d, n, rough * rough, f0);
   }
