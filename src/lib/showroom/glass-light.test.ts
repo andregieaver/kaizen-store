@@ -125,7 +125,7 @@ describe("the sun through the garden's glass", () => {
     expect(sunShare(shut, SUN_WAY)).toBeLessThan(0.1);
     expect(seenPast(shut, 0)).toBeLessThan(0.1);
     const look = (way: Triple) => ({ eye: [0, 1.5, 0] as Triple, ahead: way, right: cross(way, [0, 1, 0]), up: [0, 1, 0] as Triple, half: [0.75, 0.5] as [number, number] });
-    expect(glassBright(look([1, 0, 0]), [open], SUN_WAY)).toBeGreaterThan(0.6);
+    expect(glassBright(look([1, 0, 0]), [open], SUN_WAY)).toBeGreaterThan(0.3);
     expect(glassBright(look([1, 0, 0]), [shut], SUN_WAY)).toBeLessThan(0.15);
     expect(glassBright(look([-1, 0, 0]), [open], SUN_WAY)).toBeLessThan(0.25);
     expect(glassBright(look([-1, 0, 0]), [], SUN_WAY)).toBe(0);

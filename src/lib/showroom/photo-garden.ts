@@ -6,6 +6,7 @@ import * as THREE from "three";
 
 import type { Piece } from "./light-map";
 import type { MoodKey, Triple } from "./options";
+import { PALER } from "./glsl/windows";
 import type { GardenSeen, Outside } from "./photo";
 import { SUN_WAY } from "./photo-look";
 
@@ -19,18 +20,33 @@ const VERTEX = /* glsl */ `
 in vec3 position;
 uniform mat4 projectionMatrix, viewMatrix;
 void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
-/** Laid over the garden as it was drawn: it makes it as bright as this look has it. What the glass mirrors away at each angle the garden has taken off itself. */
+/**
+ * What a pane shows: the garden as it was drawn, as bright as this look has it. A camera set for a room some metres deep has what lies far
+ * outside a hair out of focus, and its greens come out paler the brighter they are. What the glass mirrors away the garden has taken off itself.
+ */
 const FRAGMENT = /* glsl */ `
 precision highp float;
+precision highp sampler2D;
 out vec4 outColor;
+uniform sampler2D uFrom;
 uniform vec3 uLit;
-void main() { outColor = vec4(uLit, 1.0); }`;
+uniform vec2 uStep;
+${PALER}
+void main() {
+  vec2 at = gl_FragCoord.xy * uStep, off = max(vec2(0.55), 0.00055 / uStep) * uStep;
+  vec3 c = texture(uFrom, at + off * vec2(0.35, 1.0)).rgb + texture(uFrom, at + off * vec2(-1.0, 0.35)).rgb + texture(uFrom, at + off * vec2(-0.35, -1.0)).rgb + texture(uFrom, at + off * vec2(1.0, -0.35)).rgb;
+  outColor = vec4(paler(0.25 * c) * uLit, 1.0);
+}`;
 
 interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3 }
 
 export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively }: Pick<GardenSeen, "made" | "lively">) {
   const lit = { value: new THREE.Vector3() };
-  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uLit: lit }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, side: THREE.DoubleSide });
+  const uniforms = { uLit: lit, uFrom: { value: null as THREE.Texture | null }, uStep: { value: new THREE.Vector2() } };
+  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  // The garden is all edges: they are smoothed as the ordinary look has them.
+  const own = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
+  uniforms.uFrom.value = own.texture;
   const scene = new THREE.Scene();
   const panes: Pane[] = [];
   const seenFrom = new THREE.Matrix4();
@@ -77,16 +93,17 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
       if (!made) return;
       const { x, y, z: w, w: h } = stretch(camera, target);
       if (w < 1 || h < 1) return;
+      if (own.width !== target.width || own.height !== target.height) own.setSize(target.width, target.height);
+      uniforms.uStep.value.set(1 / own.width, 1 / own.height);
       // There is one sun: the roof's patches of it and the garden's shadows go the same way.
       made.sun(SUN_WAY);
-      target.scissor.set(x, y, w, h);
-      target.scissorTest = true;
-      renderer.setRenderTarget(target);
+      own.scissor.set(x, y, w, h);
+      own.scissorTest = true;
+      renderer.setRenderTarget(own);
+      renderer.clear();
       made.drawn(camera);
-      renderer.render(scene, camera);
-      target.scissorTest = false;
-      target.scissor.set(0, 0, target.width, target.height);
       renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
     },
   };
 
@@ -117,6 +134,7 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     dispose() {
       clear();
       material.dispose();
+      own.dispose();
     },
   };
 }

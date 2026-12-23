@@ -6,6 +6,9 @@ import { SILL_DEEP, SLAT_STEP } from "../glass-pieces";
 import { BLIND, WINDOW } from "../options";
 import { f } from "./words";
 
+/** A camera lets a colour go as it nears what is too bright for it: the ordinary look's garden is drawn for a screen, and is greener than one photographed through a window. */
+export const PALER = /* glsl */ `vec3 paler(vec3 c) { return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 0.7); }`;
+
 export const WINDOWS = /* glsl */ `
 #ifdef GARDEN
 uniform vec4 uGlassAt[${SUNNY}], uGlassWay[${SUNNY}], uGlassBars[${SUNNY}], uGlassRow[${SUNNY}];  // the stretches the sun stands before (glass-light.ts)
@@ -61,13 +64,14 @@ float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) {
   return 0.0;
 }
 
+${PALER}
 uniform samplerCube uGarden;         // the garden, taken six ways from just outside the glass
 uniform vec4 uGardenAt;              // where, and how fine it is: 1 for 512 dots a side
 uniform vec3 uGardenLit;             // its light in this look's measure, as the glass lets it through; none while it is not here
 // The garden along a ray that leaves the room at p. blur: how far the mirror spreads it, for each metre.
 vec3 gardenAt(vec3 p, vec3 d, float blur) {
   vec3 there = p + d * (d.y < -0.0005 ? min(p.y / -d.y, 45.0) : 45.0);
-  return textureLod(uGarden, there - uGardenAt.xyz, log2(max(blur, 0.0031 / uGardenAt.w) * 326.0 * uGardenAt.w)).rgb * uGardenLit;
+  return paler(textureLod(uGarden, there - uGardenAt.xyz, log2(max(blur, 0.0031 / uGardenAt.w) * 326.0 * uGardenAt.w)).rgb) * uGardenLit;
 }
 #else
 float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) { return 0.0; }

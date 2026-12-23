@@ -29,8 +29,8 @@ const CLOTH = 0.001;
 export const SLAT_STEP = 0.25;
 /** The edge of the glass where two panes meet with no post between them. */
 const JOINT_WIDE = 0.012;
-/** How many samples of light a metre is given: of a frame; of a slat down its length, and across it. */
-const FINE = { frame: 40, slat: 16, across: 110 };
+/** How many samples of light a metre is given: of a frame, which is as good as black; of a rail; of a slat down its length, and across it, where its neighbours shade it. */
+const FINE = { frame: 14, rail: 24, slat: 9, across: 70 };
 
 // A slat hangs a little off its neighbours, each by a number of its own (`room-build.ts`).
 const chance = (n: number) => {
@@ -168,10 +168,10 @@ export function glassSheets(glasses: readonly Glass[]): { sheets: GlassSheet[]; 
     const rail: Pair = [line - BLIND.railWide / 2, line + BLIND.railWide / 2];
     // The shader draws sockets and switches by where a plate's pattern is told from: a rail has none.
     const bare = { at: [0, 0, 0, 0] as [number, number, number, number] };
-    box("plate", row.rail, [g.high - BLIND.rail, g.high], rail, ["in", "out", "from", "to", "under"], FINE.frame, bare);
+    box("plate", row.rail, [g.high - BLIND.rail, g.high], rail, ["in", "out", "from", "to", "under"], FINE.rail, bare);
     touches.push({ o: placeAt(g, row.rail[0], g.high, rail[0]), u: times(g.along, row.rail[1] - row.rail[0]), v: times(g.out, BLIND.railWide) });
     const drop = Math.min(1.5, g.high * 0.4);
-    box("plate", [row.wand - 0.0045, row.wand + 0.0045], [g.high - BLIND.rail - drop, g.high - BLIND.rail], [line - 0.0545, line - 0.0455], ["in", "out", "from", "to", "under"], FINE.frame, bare);
+    box("plate", [row.wand - 0.0045, row.wand + 0.0045], [g.high - BLIND.rail - drop, g.high - BLIND.rail], [line - 0.0545, line - 0.0455], ["in", "out", "from", "to", "under"], FINE.rail, bare);
   }
 }
 
