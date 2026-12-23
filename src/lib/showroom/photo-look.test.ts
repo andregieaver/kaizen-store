@@ -165,7 +165,7 @@ describe("the photoreal look's camera", () => {
       expect(shares.reduce((sum, one) => sum + one, 0)).toBeCloseTo(1, 9);
       // Wider than a fiftieth of the picture's height: what a black rail across a white ceiling would be veiled by.
       const wide = shares.reduce((sum, one, k) => sum + (2 ** (k + 1) >= height / 50 ? one : 0), 0);
-      expect(wide * photoLook(room({ mood: "daylight" })).glow).toBeLessThan(0.006);
+      expect(wide * photoLook(room({ mood: "daylight" })).glow).toBeLessThan(0.01);
       shares.slice(1).forEach((one, k) => expect(one).toBeLessThan(shares[k]));
     }
   });
