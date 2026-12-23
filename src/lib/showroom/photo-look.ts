@@ -136,7 +136,8 @@ const SHARED = 0.5;
  * is that of the lamps' first colours: one that made up for pink lamps would turn the daylight beside them green.
  *
  * Among dark walls it opens further, as an eye does that has got used to them: they stay dark, but there is a room to be seen. What hangs
- * there would then be too bright: `works` is how much of the light on it counts, as who hangs a dark room turns its spots down.
+ * there would then be too bright: `works` is how much of the light on it counts, as who hangs a dark room turns its spots down. And `usual`,
+ * the light that comes out as a well lit white wall, is then so much less.
  *
  * Where the sun comes in by whole windows, most of the light is what floor and walls throw about of it, and the walls beside them get far more
  * of that than the works do: it closes a little for those, or they would be as white as the sun's own patch.
@@ -155,7 +156,7 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
   return {
     open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.3),
     white: taken,
-    usual: light,
+    usual: light / 2 ** further,
     // Shadows are deepened only where there are pale walls for them to lie on.
     deep: 1 + (look.deep - 1) * pale,
     works: 2 ** (-0.85 * further),
