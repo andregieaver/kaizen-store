@@ -3,7 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { BLOCK, BOARD, CUTS, HERRINGBONE, SAND, SLAB } from "./glsl/floor";
+import { BLOCK, BOARD, CUTS, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
 import { FLOORS } from "./options";
 import { FLOOR_SCANS, floorMirrors, floorRough, LAID, ownNumber } from "./photo-look";
 
@@ -93,10 +93,23 @@ describe("what is laid", () => {
 });
 
 describe("a slab of marble", () => {
-  it("reads nothing past the marble's half of the scan, however it was turned in the block", () => {
-    const turned = SLAB.lean + SLAB.more;
-    expect(SLAB.finest * (SLAB.long + turned * SLAB.wide)).toBeLessThanOrEqual(SLAB.scan);
-    expect(SLAB.finest * (SLAB.wide + turned * SLAB.long)).toBeLessThanOrEqual(SLAB.scan);
+  it("has no twin beside it: the next one of the same picture lies all but two metres off", () => {
+    const which = run(`float k = ${WHICH_SLAB};`, ["i", "j"], "k");
+    // A row lies half a slab further along than the one before it.
+    const at = (i: number, j: number) => [(i - 0.5 * (((j % 2) + 2) % 2)) * SLAB.long, j * SLAB.wide];
+    const used = new Set<number>();
+    for (let i = -9; i < 9; i += 1) {
+      for (let j = -9; j < 9; j += 1) {
+        const [mine] = which(i, j);
+        used.add(mine);
+        for (let a = -4; a <= 4; a += 1) {
+          for (let b = -4; b <= 4; b += 1) {
+            if ((a || b) && which(i + a, j + b)[0] === mine) expect(Math.hypot(at(i + a, j + b)[0] - at(i, j)[0], b * SLAB.wide)).toBeGreaterThan(1.8);
+          }
+        }
+      }
+    }
+    expect([...used].toSorted((a, b) => a - b)).toEqual(Array.from({ length: MARBLES.many }, (_, k) => k));
   });
 });
 
@@ -140,24 +153,33 @@ describe("the pictures floors are drawn from", () => {
     for (let i = 0; i < wood.data.length; i += 1) sum += light[wood.data[i]];
     expect((2 * sum) / wood.data.length).toBeCloseTo(1, 1);
 
-    const stone = await dots("stones.webp");
+    const stone = await dots("limestone.webp");
     const times = Float64Array.from({ length: 256 }, (_, v) => {
       const c = Math.min(0.948, Math.max(0.052, v / 255)) * 2 - 1;
       return 2 ** ((0.5 * c) / (1 - Math.abs(c)));
     });
-    const { width, height, channels } = stone.info;
-    const [halves, blue] = [[0, 0], [0, 0]];
-    for (let i = 0; i < width * height; i += 1) {
-      const half = i % width < width / 2 ? 0 : 1;
-      halves[half] += times[stone.data[i * channels]];
-      blue[half] += times[stone.data[i * channels + 2]];
-    }
-    const [white, dark] = halves.map((all) => all / (width * height * 0.5));
-    expect(white / 0.98).toBeCloseTo(1, 1);
-    // The marble's clouds are in blue, apart from its veins; the limestone has none of its own.
-    expect(blue[0] / (width * height * 0.5)).toBeCloseTo(1, 1);
-    expect(blue[1] / halves[1]).toBeCloseTo(1, 1);
+    let dark = 0;
+    for (let i = 0; i < stone.data.length; i += stone.info.channels) dark += times[stone.data[i]];
+    dark /= stone.data.length / stone.info.channels;
     expect(dark).toBeGreaterThan(0.95);
     expect(dark).toBeLessThan(1.12);
+
+    // The marble: eight slabs of one block, none much lighter than the rest, and in the last field, at the top right, what a week leaves on a floor.
+    const marble = await dots("marble.webp");
+    const { width, height, channels } = marble.info;
+    expect([width, height]).toEqual([MARBLES.wide, MARBLES.high]);
+    const [wide, high] = [width / 3, height / 3];
+    const fields = Array.from({ length: 9 }, () => 0);
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) fields[Math.floor(y / high) * 3 + Math.floor(x / wide)] += (2 * light[marble.data[(y * width + x) * channels + 1]]) / (wide * high);
+    const slabs = fields.filter((_, k) => k !== 2);
+    expect(slabs.reduce((all, one) => all + one, 0) / slabs.length).toBeCloseTo(1, 1);
+    slabs.forEach((one) => expect(Math.abs(one - 1)).toBeLessThan(0.08));
+    expect(fields[2] / 2).toBeLessThan(0.15);
+    // The rim round the week's wear is its own other side, so a mop's stroke goes on where the square ends.
+    const at = (x: number, y: number) => light[marble.data[(y * width + 2 * wide + x) * channels]];
+    const square = high - 2 * MARBLES.rim;
+    let off = 0;
+    for (let k = 0; k < square; k += 1) off += Math.abs(at(MARBLES.rim - 4, MARBLES.rim + k) - at(MARBLES.rim - 4 + square, MARBLES.rim + k)) + Math.abs(at(MARBLES.rim + k, MARBLES.rim - 4) - at(MARBLES.rim + k, MARBLES.rim - 4 + square));
+    expect(off / (2 * square)).toBeLessThan(0.012);
   });
 });

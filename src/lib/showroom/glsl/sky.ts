@@ -7,6 +7,8 @@ import { f } from "./words";
 /** How far from straight up the picture of the sky goes, and how many dots it has each way. It lies in a corner of the picture that also has the sun's patch (`patch.ts`). */
 const SKY_WIDE = (75 * Math.PI) / 180;
 export const SKY_SIDE = 64;
+/** The other's dots, each way, that it lies over. */
+export const UNDER_SKY = 256;
 
 /** How the panes of the roof lean, for what they mirror at night. */
 export const ASKEW = /* glsl */ `
@@ -35,9 +37,8 @@ export const SKY = /* glsl */ `${LATE}
 // The sky's light by the way it comes from, without its clouds' edges: by day a disc round the point straight up, in stops.
 vec3 skyAt(vec3 d) {
   if (uSunLit.g <= 0.0) return lateSky(d);
-  vec2 at = 0.5 + 0.5 * d.xz / max(length(d.xz), 1e-5) * min(acos(clamp(d.y, 0.0, 1.0)) / ${f(SKY_WIDE)}, 1.0);
-  ivec2 size = textureSize(uSkyLow, 0);
-  vec3 t = exp2(textureLod(uSkyLow, (clamp(at * ${f(SKY_SIDE)}, 0.5, ${f(SKY_SIDE - 0.5)}) + vec2(0, size.y - ${SKY_SIDE})) / vec2(size), 0.0).rgb);
+  vec2 at = normalize(d.xz + 1e-5) * min(acos(clamp(d.y, 0.0, 1.0)) * ${f((SKY_SIDE / 2 - 0.5) / SKY_WIDE)}, ${f(SKY_SIDE / 2 - 0.5)});
+  vec3 t = exp2(textureLod(uSkyLow, (at + vec2(${f(SKY_SIDE / 2)}, ${f(UNDER_SKY + SKY_SIDE / 2)})) / vec2(${f(UNDER_SKY)}, ${f(UNDER_SKY + SKY_SIDE)}), 0.0).rgb);
   return mix(t, vec3(0.98, 1.0, 1.02) * dot(t, vec3(0.2126, 0.7152, 0.0722)), uHaze) * uSkyLit;
 }
 `;

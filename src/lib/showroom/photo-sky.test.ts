@@ -35,19 +35,26 @@ describe("the clouds over the photoreal room", () => {
 });
 
 describe("the sun behind the clouds", () => {
-  const day = Array.from({ length: 86_400 }, (_, clock) => sunBy(clock));
-  const share = (which: (v: number) => boolean) => day.filter(which).length / day.length;
+  const visit = Array.from({ length: 4 * 3600 }, (_, since) => sunBy(since));
+  const share = (which: (v: number) => boolean) => visit.filter(which).length / visit.length;
 
-  it("shines most of the time, and is never gone", () => {
-    expect(share((v) => v > 0.97)).toBeGreaterThan(0.5);
-    expect(share((v) => v < 0.75)).toBeGreaterThan(0.1);
-    expect(Math.min(...day.slice(0, 10_000))).toBeGreaterThan(0.33);
-    // Whoever asked for stillness has it as it is at the clock's beginning.
-    expect(sunBy(0)).toBe(1);
+  it("is behind a thin one when a visitor comes in, and for more than a minute after", () => {
+    for (const v of visit.slice(0, 75)) expect(Math.abs(v - 0.6)).toBeLessThan(0.05);
+    // Whoever asked for stillness has it as it is at first, and a clock that was put back tells no other time.
+    expect([sunBy(0), sunBy(-30)]).toEqual([0.6, 0.6]);
   });
 
-  it("comes and goes too slowly for anybody to see it change", () => {
-    for (let k = 1; k < day.length; k += 1) if (Math.abs(day[k] - day[k - 1]) > 0.03) throw new Error(`${k}: from ${day[k - 1]} to ${day[k]} in a second`);
+  it("then comes out, and goes again: two thirds of the time it is veiled, and never gone", () => {
+    expect(share((v) => v < 0.8)).toBeGreaterThan(0.6);
+    expect(share((v) => v < 0.8)).toBeLessThan(0.74);
+    expect(share((v) => v === 1)).toBeGreaterThan(0.18);
+    expect(Math.min(...visit)).toBeGreaterThan(0.55);
+    // The times that draw.mjs names for a picture with the sun out.
+    expect([sunBy(95), sunBy(110), sunBy(135)]).toEqual([1, 1, 1]);
+  });
+
+  it("takes ten seconds and more over it", () => {
+    for (let k = 1; k < visit.length; k += 1) if (Math.abs(visit[k] - visit[k - 1]) > 0.065) throw new Error(`${k}: from ${visit[k - 1]} to ${visit[k]} in a second`);
   });
 });
 

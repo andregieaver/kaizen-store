@@ -2,11 +2,11 @@
 // lies on the glass (`sky.ts`). First as sharp as it is, then as the sun's own breadth blurs it on the way down, and as the haze does where a thin
 // cloud is before the sun. The floor, the walls and all that stands in the room look it up there: one look, whatever there is on the roof.
 
-import { CHANCE, ON_GLASS, SKY_SIDE } from "./sky";
+import { CHANCE, ON_GLASS, SKY_SIDE, UNDER_SKY } from "./sky";
 import { f } from "./words";
 
 /** The picture's dots: the two openings from above beside one another, each half as wide as the picture is, and over them, in a corner, the sky's own small picture. */
-export const PATCH = { wide: 256, long: 256, high: 256 + SKY_SIDE } as const;
+export const PATCH = { wide: UNDER_SKY, long: UNDER_SKY, high: UNDER_SKY + SKY_SIDE } as const;
 /** So far round an opening it goes, in metres. What little strays further is let go softly, or its end would be a line on the floor. */
 const MARGIN = 0.5;
 /** The sharp one, of both openings, has so many dots each way. */
@@ -14,26 +14,32 @@ export const LETS_SIDE = 512;
 /** How far the sun's light spreads on its way, for each metre of it: by its disc, half as large again as in the clearest air, and in the haze of a thin cloud. */
 export const SUN_DISC = 0.007;
 const HAZE = 0.032;
+/** Through the roof's two panes, that bend it a little each their own way, its edge is so much softer than its disc alone would make it. */
+const BENT = 1.6;
 
 /**
- * For the room's own programs. uSkyLow: that picture. uHazy: how much of the light that reaches the floor comes by way of the haze: none while the sun is out. Its patch has an edge
- * then, soft by the breadth of a finger or two and no more. A soft and glowing one was taken for a game's by all who were asked.
+ * For the room's own programs. uSkyLow: that picture. uHazy: how much of the light that reaches the floor comes by way of the haze: little while the sun is out. Its patch has an edge
+ * then, soft by the breadth of a hand and no more: a glowing one was taken for a game's by all who were asked, and one as sharp as a stencil by most. uPasses: by how much the cloud's
+ * rim, broader than a room, makes one side of the patch brighter than the other, and how far it has gone on.
  */
 export const ROOF_LETS = /* glsl */ `
 uniform float uHazy;
+uniform vec2 uPasses;
+// How wide the sun is where a ray looks for it: all else in the room throws softer shadows, too, while the sky is hazy.
+float sunWide() { return ${f(SUN_DISC)} + ${f(2.5 * SUN_DISC)} * uHazy; }
+// Where only a part of it is seen its light is a little warmer.
+vec3 sunny(float much) { return pow(vec3(much), vec3(0.93, 1.0, 1.12)); }
 // How much of the sun the roof lets in to a place, whatever else stands in the room. far: how long the sun's way is from the glass to there. Near the glass its edges are twice as sharp as on
 // the floor, and what is thrown back by a mirror has come further than that. Up in the well itself a ray has to tell.
 float roofLets(vec3 p, float far, float wide) {
   vec2 q = p.xz + uSunWay.xz * far;
   int i = abs(q.y - uRoof[1].y) < uRoof[1].w + ${f(MARGIN)} ? 1 : 0;
-  bool high = p.y > uHigh.y - 0.0005;
-  vec2 at = q - uRoof[i].xy, past = abs(at) - uRoof[i].zw;
-  if (max(past.x, past.y) > (high ? 0.1 : ${f(0.96 * MARGIN)})) return 0.0;
-  if (high) return 1.0;
-  at /= uRoof[i].zw + ${f(MARGIN)};
-  vec3 lets = textureLod(uSkyLow, vec2(0.5 * float(i) + 0.25 + 0.25 * at.x, (0.5 + 0.5 * at.y) * ${f(PATCH.long / PATCH.high)}), 0.0).rgb;
-  float soft = (far + ${f(0.5 / SUN_DISC)} * wide) * uSunWay.y / uHigh.x;
-  return mix(mix(lets.g, lets.r, clamp(2.0 * soft - 1.0, 0.0, 1.0)), lets.b, min(uHazy * soft, 1.0));
+  vec2 at = (q - uRoof[i].xy) / (uRoof[i].zw + ${f(MARGIN)});
+  if (max(abs(at.x), abs(at.y)) > 0.98) return 0.0;
+  if (p.y > uHigh.y - 0.0005) return 1.0;
+  vec3 lets = textureLod(uSkyLow, vec2(0.5 * float(i), 0.0) + (at + 1.0) * vec2(0.25, ${f((0.5 * PATCH.long) / PATCH.high)}), 0.0).rgb;
+  float soft = min(1.0 - p.y / uHigh.x + 12.0 * wide, 1.0);
+  return mix(mix(lets.g, lets.r, soft), lets.b, uHazy * soft) * (1.0 + uPasses.x * sin(q.x - 0.6 * q.y + uPasses.y));
 }
 `;
 
@@ -59,7 +65,7 @@ void main() {
   if (lets > 0.0) {
     // Each pane is as clean as it is.
     vec2 dirt = dirtAt(at, 0.013);
-    lets *= (1.0 - 1.2 * dirt.x) * (1.0 - dirt.y) * (1.0 - 0.9 * leafAt(at, 0.013));
+    lets *= (1.0 - 2.0 * dirt.x) * (1.0 - dirt.y) * (1.0 - 0.9 * leafAt(at, 0.013)) * (0.9 + 0.3 * noise(vec3(at * 1.7, 31.0)));
   }
   outColor = vec4(max(lets, 0.0));
 }`;
@@ -90,7 +96,7 @@ void main() {
   vec3 a = normalize(cross(uSunWay, vec3(0.0, 1.0, 0.0))), b = cross(a, uSunWay), sum = vec3(0.0);
   for (int k = 0; k < 64; k++) {
     float share = (float(k) + 0.5) / 64.0, round_ = 2.39996 * float(k);
-    vec3 way = cos(round_) * a + sin(round_) * b, d = uSunWay + way * ${f(SUN_DISC)} * sqrt(share), e = uSunWay + way * ${f(HAZE)} * sqrt(-2.0 * log(1.0 - 0.97 * share));
+    vec3 way = cos(round_) * a + sin(round_) * b, d = uSunWay + way * ${f(BENT * SUN_DISC)} * sqrt(share), e = uSunWay + way * ${f(HAZE)} * sqrt(-2.0 * log(1.0 - 0.97 * share));
     // How far aside of the sun's middle each comes through the glass, for the floor under it.
     vec2 near = (d.xz / d.y - uSunWay.xz / uSunWay.y) * uHigh.x, wide = (e.xz / e.y - uSunWay.xz / uSunWay.y) * uHigh.x;
     sum += vec3(letsAt(i, at + near, 0.3), letsAt(i, at + 0.5 * near, 0.0), letsAt(i, at + wide, 3.0));

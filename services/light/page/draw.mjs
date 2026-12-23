@@ -1,5 +1,5 @@
 // draw.mjs <page's folder> <views.json> <number of the view> <out folder> : draws one view of a room and writes <its name>.png. A view:
-// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, at?: 40000, angle?: "d3d11", walk?: { from: { x, z, yaw, pitch }, pictures?: 6 } }.
+// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, at?: 40000, angle?: "d3d11", clock?: true, calm?: true, only?: "GLOSS", walk?: { from: { x, z, yaw, pitch }, pictures?: 6 } }.
 // With `walk` the visitor comes to the pose from there: each picture on the way is written as it is seen on the move (<its name>-1.png and on, the last
 // of them from the pose itself), and then the one at rest. Drawn without a graphics card, so minutes a view. On Windows the browser hands the shaders
 // to Direct3D and on a Mac to Metal, as it does on visitors' own machines: how long they take to be made there is said for each view.
@@ -35,8 +35,19 @@ page.on("pageerror", (error) => wrong.push(error.message));
 page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
 const more = JSON.stringify({ ...(view.scale > 1 ? {} : { quality: "low" }), ...view.more });
 const clock = view.clock ? await listen(page) : null;
-// Every picture at the same time of the clock (`at`, in seconds), so that two of them differ by nothing but what was changed: the clouds are where they were, and none is before the sun.
-await page.addInitScript((at) => void (Date.now = () => at * 1000), view.at ?? 40_000);
+// Every picture at the same time of the clock (`at`, in seconds), so that two of them differ by nothing but what was changed: the clouds are where they were. The visitor came
+// in at 40,000: a thin one is before the sun, as it is then for everybody (photo-sky.ts, sunBy). From 40,095 to 40,135 it is out.
+await page.addInitScript((at) => {
+  Date.now = () => at * 1000;
+  Object.defineProperty(performance, "timeOrigin", { get: () => 40_000_000 - performance.now() });
+}, view.at ?? 40_000);
+// Without a graphics card the page's drawing takes the processor from the programs that are being made: `calm` lets it draw only twice a second until all of
+// the walk's are there, and so tells how long they take where a card does the drawing.
+if (view.calm)
+  await page.addInitScript(() => {
+    const ask = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) => (window.room?.describe().photo?.mirrored > 0 ? ask(draw) : window.setTimeout(() => ask(draw), 500));
+  });
 const opened = Date.now();
 await page.goto(`http://localhost:${server.address().port}/index.html?room=${view.room}&more=${encodeURIComponent(more)}${view.light ? `&light=${view.light}` : ""}`);
 const card = await page.evaluate(() => {
@@ -44,7 +55,7 @@ const card = await page.evaluate(() => {
   return gl ? gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL) : "no graphics card that knows WebGL 2";
 });
 console.log(`${view.name}: drawn by ${card}`);
-const told = async () => console.log(`${view.name}: ${JSON.stringify(await page.evaluate(() => window.when))}\n${await said(page, clock)}\n${await alone(browser, page, view.only)}`);
+const told = async () => console.log(`${view.name}: ${JSON.stringify(await page.evaluate(() => window.when))}\n${await said(page, clock)}`);
 /** Waits for the page, and says what the page said where it does not come. */
 const until = (there, timeout) =>
   page.waitForFunction(there, null, { timeout, polling: 250 }).catch(async (error) => {
@@ -55,12 +66,12 @@ await until(() => window.room, 120_000);
 await page.evaluate(() => window.room.ready);
 await until(() => ["on", "other", "failed"].includes(window.heard.at(-1)), 900_000);
 const look = Math.round((Date.now() - opened) / 1000);
-if (clock) await told();
 const state = await page.evaluate(() => window.heard.at(-1));
 if (state !== "on") throw new Error(`The room did not take its light: ${state}. ${wrong.join(" ")}`);
 // What the room mirrors comes in a little later, when its programs are made: no picture is taken before that.
 await until(() => window.room.describe().photo.mirrored === 1, 900_000);
 const mirrors = Math.round((Date.now() - opened) / 1000);
+if (clock) await told();
 if (view.set) await page.evaluate((options) => window.room.set(options), view.set);
 const began = Date.now();
 page.setDefaultTimeout(0);
@@ -79,5 +90,6 @@ const { picture, samples } = await page.evaluate(([pose, most]) => window.take(p
 if (missing.length > 0) throw new Error(`Not there: ${[...new Set(missing)].join(", ")}`);
 written(view.name, picture);
 console.log(`${view.name}: the look was there after ${look} s and what it mirrors after ${mirrors} s, ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
+if (clock) console.log(await alone(browser, page, view.only));
 await browser.close();
 server.close();
