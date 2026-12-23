@@ -50,9 +50,10 @@ uniform vec2 uHigh;                  // how high the roof's glass lies, and the 
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
 // Whether this is one of the pictures at rest or the walk's. Each has programs of its own: what only the other needs is left out before they are made.
 #ifdef STILL
-const float uRest = 1.0;
+const float uRest = 1.0, uMirrored = 1.0;
 #else
 const float uRest = 0.0;
+uniform float uMirrored;             // how much of what a surface mirrors is seen in it, over the light around: the programs that look for it come later, and it comes in softly
 #endif
 uniform float uFrame, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for

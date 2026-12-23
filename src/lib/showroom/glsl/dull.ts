@@ -49,7 +49,7 @@ vec3 dullSeen(vec3 around) { return around; }  // a mirror floor is not dull, an
 #else
 uniform sampler2D uDull;             // what the dull mirrors in the picture show, already as blurred as they are, and where there is one
 uniform vec2 uDullDot;               // one dot of this picture, as a share of that one
-vec3 dullSeen(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 ? there.rgb / there.a : around; }
+vec3 dullSeen(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 ? mix(around, there.rgb / there.a, uMirrored) : around; }
 #endif
 #endif
 bool dullFloor(int stuff) { return stuff == ${id("floor")} && !SILVERED && uTone[stuff].a >= ${f(DULL_FROM)}; }
