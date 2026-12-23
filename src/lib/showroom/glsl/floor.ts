@@ -189,7 +189,12 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // A few boards of every floor are a good deal darker than the rest, and browner.
     float dark = step(0.93, own(l, 8.0));
     tone = (1.25 * a - 0.25) * (1.0 + 0.22 * shade - 0.24 * dark) / 0.983 * vec3(0.97 + 0.06 * some.x + 0.03 * dark, 1.0, 1.04 - 0.08 * some.x - 0.07 * dark);
-    s.rough *= (1.0 + 0.3 * shine) * mix(1.25, 0.9, clamp(a.g, 0.0, 1.0));
+    // No board is one tone from end to end: heartwood runs into paler sapwood, and the years' lines stand close here and wide there. The scan has
+    // this only as fine grain, which is gone a few steps off.
+    if (near) tone *= 1.0 + 0.26 * (field(vec2(at.x * 1.6, at.y * 13.0) + 61.0 * some, 31.0) - 0.5) + 0.13 * (field(vec2(at.x * 2.3, at.y * 62.0) + 97.0 * some, 32.0) - 0.5);
+    // One board took more of the oil than the next. And what is seen flat shines: there the light no longer finds the small roughness of the finish.
+    s.rough *= (1.0 + 0.7 * shine) * mix(1.25, 0.9, clamp(a.g, 0.0, 1.0));
+    if (near) s.rough *= 1.0 - 0.42 * smoothstep(0.40, 0.12, normalize(uEye - p).y);
     gap = 0.0003; bevel = 0.0012; dirt *= 0.16;
   } else {
     float dark = TILED ? mod(l.one.x + l.one.y, 2.0) : MARBLE ? 0.0 : 1.0;
