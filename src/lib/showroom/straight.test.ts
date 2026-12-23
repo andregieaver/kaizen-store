@@ -160,7 +160,8 @@ describe("the sun", () => {
     const { plan } = room(20);
     const numbers = roofNumbers(plan.rooms, SUN_WAY);
     plan.rooms.forEach((_, i) => {
-      const alone = { ...numbers, roof: [numbers.roof[i]] };
+      // Its own opening alone: the other room's lies where nothing falls through it.
+      const alone: typeof numbers = { ...numbers, roof: [numbers.roof[i], [1000, 1000, 0, 0]] };
       for (const spread of [0.05, 0.4, 1.5]) {
         let [sharp, soft] = [0, 0];
         // Over a stretch of floor so wide that all of the blurred patch lies on it, walls or not.
