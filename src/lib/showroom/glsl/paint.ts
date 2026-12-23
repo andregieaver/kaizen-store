@@ -25,19 +25,21 @@ float cornerAt(vec3 p, vec3 n, out vec3 to) {
 // comes out (reckoned from what the sheets hold), to the ceiling from the strips along its edges, so low that every unevenness shows.
 vec3 comes(vec3 p, vec3 n, vec3 L) {
   vec4 w = wallsAt(p);
-  if (n.y < -0.5) {
+  if (n.y < -0.5 && p.y > uHigh.y - 0.01) {
     vec4 off = max(vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z) - ${f(COVE.off)}, 0.0), way = 1.3 * off / (off * off + ${f(COVE.under ** 2)}) / (1.0 + 0.25 * off);
     vec3 low = min(uStripLit.g / 60.0 / max(L.g, 1e-4), 3.0) * vec3(way.y - way.x, 0.0, way.w - way.z);
     return low / max(1.0, 0.25 * length(low));
   }
-  if (n.y > 0.5) return vec3(0.0);
+  if (abs(n.y) > 0.5) return vec3(0.0);
   vec3 aside = vec3(0.5 * (w.x + w.y) - p.x, 0.0, 0.5 * (w.z + w.w) - p.z);
   return vec3(0.0, 0.95, 0.0) + 0.12 * (aside - n * dot(aside, n));
 }
 // How much more or less of the stored light something gets that is turned from the way its piece faces (n) to another (to). What lies flat gets its light from all over, and loses little of it.
+// Nor does the ledge, over which the strips shine: its eased edge is as light as something between its front and its underside, and no dark line.
 float turnedTo(vec3 p, vec3 n, vec3 to, vec3 L) {
   float much = dot(to, n + comes(p, n, L));
-  return n.y > 0.5 ? 0.65 + 0.35 * much : max(much, 0.15);
+  bool ledge = abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick / 2)} - p.y) < ${f(LEDGE.thick / 2 + 0.001)};
+  return n.y > 0.5 || ledge ? 0.65 + 0.35 * much : max(much, 0.15);
 }
 // How much of the roof's sun lies where a way through the bare rooms ends, in the colour of what is there. Nothing that stands or hangs in them is asked for, nor the passage's own sides.
 vec3 sunAlong(vec3 p, vec3 d) {
@@ -178,7 +180,8 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     float chip = noise(vec3(p.xz * 60.0, p.y * 45.0)), edge_ = max(0.0028, 1.2 * wide);
     s.n += (1.0 - smoothstep(0.0, edge_, door)) * min(1.0, 0.0028 / edge_) * out_;
     float worn = (1.0 - smoothstep(0.0, max(0.0022, wide), door - 0.002 * chip)) * smoothstep(0.45, 0.8, chip) * min(1.0, 0.0022 / max(wide, 0.0022));
-    s.tone = mix(s.tone, vec3(0.42, 0.40, 0.37), 0.4 * worn);
+    // What shows there is plaster, but on a dark wall never much paler than the paint: in the sun it would be a row of white dashes.
+    s.tone = mix(s.tone, min(vec3(0.42, 0.40, 0.37), 1.5 * s.tone), 0.4 * worn);
   }
   // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening.
   float foot = exp(-p.y / 0.09), busy = door < 9.0 ? exp(-door / 0.8) : 0.0;
