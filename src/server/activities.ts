@@ -235,8 +235,7 @@ export async function runActivityPushes(now: Date = new Date(), send: Parameters
     const due = await typedRows(
       z.object({ id: col.uuid, store_id: col.uuid, assignee_id: col.uuid.nullable() }),
       sql`
-        update commerce.activities a set notified_at = ${now.toISOString()}::timestamptz
-        where a.id in (
+        with due as materialized (
           select id from commerce.activities
           where timed and done_at is null and notified_at is null
             and commerce.extension_on(store_id, 'deals')
@@ -244,6 +243,8 @@ export async function runActivityPushes(now: Date = new Date(), send: Parameters
           order by due_at limit ${PUSHES_PER_RUN}
           for update skip locked
         )
+        update commerce.activities a set notified_at = ${now.toISOString()}::timestamptz
+        from due where a.id = due.id
         returning a.id, a.store_id, a.assignee_id
       `,
     );

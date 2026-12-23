@@ -187,11 +187,11 @@ export function shareOf(corners: readonly Triple[], { eye, ahead, right, up, hal
 
 /**
  * How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in
- * any photograph of a room. `mirrors`: whether the floor is one, and the ceiling. A mirror shows all that is bright a second time, and the sun
- * that falls on a mirror floor goes on to the walls.
+ * any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). `mirrors`: whether the floor is
+ * one, and the ceiling. A mirror shows all that is bright a second time, and the sun that falls on a mirror floor goes on to the walls.
  */
-export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, mirrors: readonly [boolean, boolean] = [false, false]): number {
-  let bright = 0;
+export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, besides = 0, mirrors: readonly [boolean, boolean] = [false, false]): number {
+  let bright = besides;
   const twin = (shape: readonly Triple[], up: number) => shape.map(([x, y, z]): Triple => [x, 2 * up - y, z]);
   const seen = (shape: readonly Triple[], overhead = false) => shareOf(shape, view) + (mirrors[0] ? 0.8 * shareOf(twin(shape, 0), view) : 0) + (mirrors[1] && !overhead ? 0.8 * shareOf(twin(shape, high[1]), view) : 0);
   roof.forEach(([x, z, a, b], i) => {

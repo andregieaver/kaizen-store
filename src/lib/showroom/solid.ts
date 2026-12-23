@@ -139,7 +139,7 @@ const times = (a: Triple, k: number): Triple => [a[0] * k, a[1] * k, a[2] * k];
 export const dot = (a: Triple, b: Triple) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: Triple, b: Triple): Triple => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const long = (a: Triple): number => Math.hypot(a[0], a[1], a[2]);
-const unit = (a: Triple): Triple => times(a, 1 / (long(a) || 1));
+export const unit = (a: Triple): Triple => times(a, 1 / (long(a) || 1));
 
 /** Three axes at right angles and where they start: a work's own, a bench's, or the room's. */
 interface Place { o: Triple; x: Triple; y: Triple; z: Triple }
@@ -278,10 +278,11 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     box(p, "ceiling", [first ? 0 : LEDGE.deep, last ? span : span - LEDGE.deep], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, ["z+"]);
     box(p, "ceiling", [first ? 0 : end, last ? span : span - end], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, ["y-", "y+"]);
     if (first || last) box(p, "ceiling", [0, span], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, [...(first ? (["x-"] as const) : []), ...(last ? (["x+"] as const) : [])]);
-    // It comes in lengths, each a little weaker than the one before it: it is fed from one end.
+    // It shines more out into the room than up, or all of its light would lie in a band along the wall: so it thins out over a metre and more of the
+    // ceiling, and the track throws its shadow there. It comes in lengths, each a little weaker than the one before it: it is fed from one end.
     const [lengths, run] = [3, span - 0.12];
     for (let k = 0; k < lengths; k += 1) {
-      const strip: StripLamp = { at: placeIn(p, 0.06 + (run * (k + 0.5)) / lengths, LEDGE.thick + 0.009, 0.04), half: times(p.x, run / lengths / 2 - 0.004), wide: 0.012, way: unit(add(times(p.z, 0.8), [0, 0.6, 0])), spread: 2, power: 1.05 - 0.05 * k, group: "strips" };
+      const strip: StripLamp = { at: placeIn(p, 0.06 + (run * (k + 0.5)) / lengths, LEDGE.thick + 0.009, 0.04), half: times(p.x, run / lengths / 2 - 0.004), wide: 0.012, way: unit(add(times(p.z, 0.95), [0, 0.32, 0])), spread: 2, power: 1.05 - 0.05 * k, group: "strips" };
       strips.push(strip);
       // A mirror overhead shows what lies on the ledge: there the strip itself is seen.
       if (choices.ceiling === "mirror") {

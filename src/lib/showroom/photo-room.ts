@@ -7,7 +7,7 @@ import * as THREE from "three";
 import type { HangingPlan } from "./hanging";
 import { PHOTO_BASE } from "./options";
 import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./options";
-import type { Photo } from "./photo";
+import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
 import type { HungBox } from "./solid";
 import { plaques, printed } from "./textures";
@@ -33,6 +33,8 @@ export interface PhotoHost {
   parts: () => PhotoParts | null;
   pictures: Map<string, Picture>;
   changed: () => void;
+  /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
+  garden: GardenSeen;
   /** The photoreal look has taken the room over, or given it back. */
   turned: () => void;
   /** It is known now whether the light the room opened with is there. */
@@ -44,11 +46,12 @@ export interface PhotoHost {
 interface Held {
   address: string;
   photo: Photo;
-  /** Whether this look draws a room with these choices at all. */
-  draws: (options: RoomOptions) => boolean;
   /** What hangs in the room as it is now, as solid things; null where the light is another room's. */
   fits: (parts: PhotoParts) => readonly HungBox[] | null;
 }
+
+/** What the look is drawn with, fetched once however often it is asked for. */
+const drawing = () => Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
 
 export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let held: Held | null = null;
@@ -57,7 +60,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let turn = 0; // each light asked for makes the one before it late
   let due = false;
   let on = false;
-  let drawn = false; // whether the room's choices were ones this look draws, when it last looked
   let changes = 0;
   let customising = false;
   const over = new THREE.Scene();
@@ -86,8 +88,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   function hung() {
     const parts = room.parts();
     if (!held || !parts) return;
-    drawn = held.draws(room.options);
-    const boxes = drawn ? held.fits(parts) : null;
+    const boxes = held.fits(parts);
     if (boxes) {
       const { canvas, cells } = plaques(parts.shown.map(({ title, lines }) => ({ title, lines })), room.fonts, printed(parts.shown.length));
       const decals = [];
@@ -113,9 +114,9 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   }
 
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
-    const [code, solid, map, look] = await Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
+    const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, mirrors: look.hasMirror(room.options), sharp: room.sharp, calm: room.calm, changed: room.changed });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, mirrors: look.hasMirror(room.options), sharp: room.sharp, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
     try {
       await photo.ready;
       // The owner may be at the dimmers while it comes.
@@ -131,7 +132,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     return {
       address: url,
       photo,
-      draws: look.photoDraws,
       fits: ({ plan, shown }) => {
         const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
         const things = solid.solidRoom(plan, works, room.options);
@@ -159,6 +159,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     }
     if (state === "off") due = true;
     void (async () => {
+      // It comes beside the light's own note, not after it: a visitor waits at the door until both are here.
+      void drawing().catch(() => null);
       const there = await fetch(`${url}/done.json`)
         .then((answer) => (answer.ok ? (answer.json() as Promise<{ felt?: Felt }>) : null))
         .catch(() => null);
@@ -209,9 +211,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       customising ||= dragged;
       changes += 1;
       if (!held) return;
-      // Another floor or ceiling may be one this look does not draw, or one it does again.
-      if (held.draws(room.options) !== drawn) hung();
-      else if (!lamps) held.photo.paint(room.options);
+      if (!lamps) held.photo.paint(room.options);
       void held.photo.wear(room.options, customising);
     },
     /** One picture on the move. */

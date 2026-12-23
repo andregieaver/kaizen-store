@@ -95,18 +95,24 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) {
     s = normalize(s + ${f(SUN_DISC)} * sqrt(r.x) * (cos(round_) * a + sin(round_) * b));
   }
   vec3 down = vec3(s.x, -s.y, s.z);
-  float up = 0.0, on = 0.0, back = 0.0, facing = dot(n, uSunWay), under = dot(n, down), far = p.y / s.y;
+  float up = 0.0, on = 0.0, back = 0.0, facing = dot(n, uSunWay), under = p.y > 0.002 && uMirror[0].a > 0.5 ? dot(n, down) : 0.0, far = p.y / s.y, blur = wide + ${f(2 * SUN_DISC)} * far, waves = 1.0;
   vec3 q = vec3(p.x + down.x * far, 0.0, p.z + down.z * far);
   if (facing > 0.0) straight = facing * roofLets(p, wide, up);
-  if (under > 0.0 && uMirror[0].a > 0.5 && p.y > 0.002) {
-    float blur = wide + ${f(2 * SUN_DISC)} * far;
+  if (under > 0.0) {
     back = under * roofLets(q, blur, on);
     vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(q.xz + vec2(0.0, 0.55), plate), line = onLine(min(at, plate - at), ${f(1.6 * JOINT)}, vec2(1.4 * blur));
-    back *= (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (noise(vec3(q.xz * 3.1, 8.0)) + 0.6 * noise(vec3(q.xz * 7.7, 9.0)) - 0.8));
+    waves = (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (noise(vec3(q.xz * 3.1, 8.0)) + 0.6 * noise(vec3(q.xz * 7.7, 9.0)) - 0.8));
   }
+  bool side = false;
+#ifdef GARDEN
+  // What does not come by the roof may come by a window (windows.ts), which looks for itself whether its way is clear.
+  if (straight < 0.002 && facing > 0.0) { straight = facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r); up = 0.0; }
+  if (back < 0.002 && under > 0.0) { back = under * windowSun(q, vec3(0.0, 1.0, 0.0), ${f(SUN_DISC)}, blur, r); side = true; }
+#endif
+  back *= waves;
   // Up to the roof from here; down to the floor; and from there up to the roof.
   for (int i = 0; i < 3; i++) {
-    if ((i == 0 ? straight : back) < 0.002) continue;
+    if ((i == 0 ? straight : back) < 0.002 || i == 2 && side) continue;
     float most = i == 0 ? up : i == 1 ? far - 0.004 : on;
     Met met;
     if (most > 0.002 && meets(i == 2 ? q + vec3(0.0, 0.0008, 0.0) : p + n * 0.0008, i == 1 ? down : s, most, true, met)) { if (i == 0) straight = 0.0; else back = 0.0; }

@@ -1470,9 +1470,8 @@ export async function sendBookingStaffNotices(storeId: string, orderId: string):
  * get none: their confirmation has just told them.
  */
 export async function sendDueBookingReminders(limit = 100): Promise<number> {
-  const due = await db().execute<Row>(sql`
-    update commerce.bookings set reminded_at = now()
-    where id in (
+  const due = await typedRows(z.object({ id: col.uuid, store_id: col.uuid }), sql`
+    with due as materialized (
       select b.id from commerce.bookings b
       join commerce.stores s on s.id = b.store_id
       join commerce.orders o on o.store_id = b.store_id and o.id = b.order_id
@@ -1490,11 +1489,13 @@ export async function sendDueBookingReminders(limit = 100): Promise<number> {
       limit ${limit}
       for update of b skip locked
     )
-    returning id, store_id
+    update commerce.bookings b set reminded_at = now()
+    from due where b.id = due.id
+    returning b.id, b.store_id
   `);
   let sent = 0;
   for (const row of due) {
-    const outcome = await sendBookingReminder(String(row.store_id), String(row.id));
+    const outcome = await sendBookingReminder(row.store_id, row.id);
     if (outcome === "sent" || outcome === "logged") sent += 1;
   }
   return sent;
