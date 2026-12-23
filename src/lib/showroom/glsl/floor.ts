@@ -42,6 +42,8 @@ uniform vec2 uOwn;       // two whole numbers of this showroom's own (photo-look
 struct Laid { vec2 at; vec2 size; vec2 along; vec2 one; };
 const vec2 SLANT = vec2(0.70710678);
 float own(Laid l, float k) { return speck(vec3(l.one + uOwn, k)); }
+// Four at one look. All but the first are the first ones of its neighbours: each of the four is for something else.
+vec4 owns(Laid l, int k) { return drawn(ivec2(l.one + uOwn), k); }
 
 float cut(float row, float i) { return 0.32 * (speck(vec3(vec2(i, row) + uOwn, 11.0)) - 0.5); }
 Laid boards(vec2 p) {
@@ -64,7 +66,7 @@ Laid slabs(vec2 p, vec2 size, float moved, vec2 along) {
 }
 
 // How much of a dot that is w wide, its middle d off a line, the strip from a to b on this side of that line takes.
-vec2 strip(vec2 d, float a, float b, vec2 w) { return clamp((b - d) / w + 0.5, 0.0, 1.0) - clamp((a - d) / w + 0.5, 0.0, 1.0); }
+vec2 strip(vec2 d, vec2 a, vec2 b, vec2 w) { return clamp((b - d) / w + 0.5, 0.0, 1.0) - clamp((a - d) / w + 0.5, 0.0, 1.0); }
 
 // The scan of two stones: how much lighter a place is than the stone taken as a whole, in stops. Of the marble it has the veins, and apart from
 // them the clouds. dark: the limestone, which has no clouds of its own.
@@ -100,6 +102,22 @@ float toWall(vec2 q) {
   return far;
 }
 
+// Where people walk: before the works, a good step off the walls, and straight on through the opening. There the polish goes first.
+float walked(vec2 q, float off) {
+  float a = (off - 1.3) / 0.55, way = exp(-a * a), far = max(max(q.y - uWalls[0].z, uWalls[1].w - q.y), 0.0);
+  if (uWalls[1].y > uWalls[1].x) way = max(way, exp(-q.x * q.x / 0.28 - 0.14 * far * far));
+  return way * (0.45 + 0.8 * field(q * 1.7 + uOwn, 61.0));
+}
+// What a day leaves: here and there the streak of a heel, bent and broken, and a drop that dried dull. x: how dark, y: how dull.
+vec2 marks(vec2 q) {
+  vec2 cell = floor(q / 1.3), one = cell + uOwn, a = specks(one, 63), b = specks(one, 64), c = q - 1.3 * (cell + 0.2 + 0.6 * a);
+  float round_ = 6.2831853 * b.x, s = dot(c, vec2(cos(round_), sin(round_))), t = dot(c, vec2(-sin(round_), cos(round_))) + (6.0 * b.y - 3.0) * s * s;
+  float heel = b.y > 0.62 ? 0.0 : (1.0 - smoothstep(0.0012, 0.0045, abs(t))) * (1.0 - smoothstep(0.02, 0.03 + 0.06 * a.y, abs(s))) * smoothstep(0.3, 0.7, field(vec2(s * 90.0, t * 500.0), 65.0));
+  cell = floor(q / 0.9); a = specks(cell + uOwn, 66);
+  float r = length(q - 0.9 * (cell + 0.1 + 0.8 * a)) / (0.004 + 0.022 * a.x * a.y);
+  return vec2(0.3 * heel, 1.0 - smoothstep(0.8, 1.05, r));
+}
+
 // A hairline crack across a panel between the saw's cuts: some have one. It wanders, and here and there it closes. at: how many panels in, and which.
 float crackAt(vec2 at, vec2 panel, vec2 mine, float wide) {
   vec2 which = floor(at), one = which + mine;
@@ -113,7 +131,7 @@ float crackAt(vec2 at, vec2 panel, vec2 mine, float wide) {
   if (abs(t) > 0.03 + wide) return 0.0;
   t += 0.018 * (wave(s * 24.0, other + 2.0) - 0.5) + 0.004 * (wave(s * 130.0, other + 3.0) - 0.5);
   float open = 0.0002 + 0.0005 * wave(s * 3.1, other + 4.0);
-  return strip(vec2(abs(t)), -open, open, vec2(wide)).x * smoothstep(0.22, 0.5, wave(s * 1.3, other + 5.0));
+  return strip(vec2(abs(t)), vec2(-open), vec2(open), vec2(wide)).x * smoothstep(0.22, 0.5, wave(s * 1.3, other + 5.0));
 }
 
 void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool near) {
@@ -160,7 +178,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   if (pair) e.y = min(e.y, min(abs(p.z - uWalls[0].z), abs(p.z - uWalls[1].w)));
   // The saw's cut, its edges a little worn.
   vec2 half_ = near && min(e.x, e.y) < 0.02 ? vec2(0.0014 + 0.0011 * smoothstep(0.4, 0.95, field(q * 17.0, 21.0))) : vec2(0.0017);
-  vec2 line = vec2(strip(e, -half_.x, half_.x, w));
+  vec2 line = strip(e, -half_.xx, half_.xx, w);
   float seam = 1.0 - (1.0 - line.x) * (1.0 - line.y);
   if (near && dot_ < 0.02) seam = max(seam, 0.75 * crackAt(at, panel, mine, dot_));
   s.tone *= 1.0 - 0.86 * seam;
@@ -184,44 +202,49 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   dx = vec2(dot(dx, l.along), dot(dx, across));
   dy = vec2(dot(dy, l.along), dot(dy, across));
   vec2 w = max(abs(dx) + abs(dy), 1e-4);
-  vec2 turn = vec2(own(l, 1.0) < 0.5 ? -1.0 : 1.0, own(l, 2.0) < 0.5 ? -1.0 : 1.0);
+  vec4 lot = owns(l, 1), lot2 = owns(l, 2);
+  vec2 turn = vec2(lot.x < 0.5 ? -1.0 : 1.0, lot.y < 0.5 ? -1.0 : 1.0);
   if (MARBLE) turn.y = turn.x;  // turned half round its veins still run the way of all the others: turned over they would not
-  vec2 at = mix(l.size - l.at, l.at, step(0.0, turn)), some = vec2(own(l, 3.0), own(l, 4.0));
-  float shade = own(l, 5.0) - 0.5, shine = own(l, 6.0) - 0.5, gap, bevel, pale = 0.0;
+  vec2 at = mix(l.size - l.at, l.at, step(0.0, turn)), some = lot.zw;
+  float shade = lot2.x - 0.5, shine = lot2.y - 0.5, bevel = 0.0012, pale = 0.0;
+  vec2 gap, lies = l.at;  // half as wide as the joints along the piece and across it are; and the place as the piece itself lies
   vec3 tone, beside = s.tone, dirt = s.tone;  // of the piece itself, of those beside it, and of what lies in the joints
   if (WOOD) {
-    float row = floor(${f(BOARD.rows)} * own(l, 7.0));
+    float row = floor(${f(BOARD.rows)} * lot2.z);
     vec2 per = vec2(1.0 / ${f(BOARD.scan)}, 236.0 / (${f(BOARD.wide)} * 2048.0));
     vec2 from = vec2(0.02 + (${f(BOARD.scan - 0.04)} - l.size.x) * some.x, (${f(BOARD.wide)} - l.size.y) * some.y);
     vec3 a = 2.0 * textureGrad(uFloor, (from + at) * per + vec2(0.0, (row * 256.0 + 10.0) / 2048.0), dx * turn * per, dy * turn * per).rgb;
     // Some boards of every floor are darker than the rest, and browner: the fewer the darker.
-    float dark = smoothstep(0.80, 1.0, own(l, 8.0)) * 0.8;
+    float dark = smoothstep(0.80, 1.0, lot2.w) * 0.8;
     tone = (1.25 * a - 0.25) * (1.0 + 0.22 * shade - 0.24 * dark) / 0.983 * vec3(0.97 + 0.06 * some.x + 0.03 * dark, 1.0, 1.04 - 0.08 * some.x - 0.07 * dark);
     // No board is one tone from end to end: heartwood runs into paler sapwood, and the years' lines stand close here and wide there. The scan has
     // this only as fine grain, which is gone a few steps off.
     if (near) tone *= 1.0 + 0.26 * (field(vec2(at.x * 1.6, at.y * 13.0) + 61.0 * some, 31.0) - 0.5) + 0.13 * (field(vec2(at.x * 2.3, at.y * 62.0) + 97.0 * some, 32.0) - 0.5);
-    // One board took more of the oil than the next. And what is seen flat shines: there the light no longer finds the small roughness of the finish.
+    // One board took more of the oil than the next.
     s.rough *= (1.0 + 0.7 * shine) * mix(1.25, 0.9, clamp(a.g, 0.0, 1.0));
-    if (near) s.rough *= 1.0 - 0.42 * smoothstep(0.40, 0.12, normalize(uEye - p).y);
     // Wood works: one joint is shut, the next stands open, and each comes and goes along the board.
     float open = own(l, 21.0);
-    gap = 0.00012 + (0.00012 + 0.0009 * open * open * open) * (near ? 0.4 + 1.2 * field(vec2(l.at.x * 2.7, 4.0) + 53.0 * some, 33.0) : 1.0);
-    bevel = 0.0012; dirt *= 0.16;
+    gap = vec2(0.00012 + (0.00012 + 0.0009 * open * open * open) * (near ? 0.4 + 1.2 * field(vec2(l.at.x * 2.7, 4.0) + 53.0 * some, 33.0) : 1.0));
+    dirt *= 0.16;
   } else {
     float dark = TILED ? mod(l.one.x + l.one.y, 2.0) : MARBLE ? 0.0 : 1.0;
     vec2 gx = dx * turn, gy = dy * turn;
+    float deep = 1.0 + 1.6 * lot2.z * lot2.z;
     if (MARBLE) {
       // Slabs of one block: its veins run the same way through them all, give or take a few degrees, and still no two are alike. Some are nearly
       // empty, some have one strong vein, some hardly more than clouds. The bold veins, the fine ones and the clouds are each read from another
       // place and at another size, so none of them meets the same company twice.
-      float lean = ${f(2 * SLAB.lean)} * (own(l, 2.0) - 0.5), few = own(l, 9.0), size_ = 0.78 + 0.5 * own(l, 7.0), much = few < 0.36 ? 0.10 + 0.5 * few : 0.6 + 1.5 * own(l, 8.0);
+      vec4 a = owns(l, 7), b = owns(l, 8), c = owns(l, 9);
+      float lean = ${f(2 * SLAB.lean)} * (a.x - 0.5), few = a.y, size_ = 0.78 + 0.5 * a.z, much = few < 0.4 ? 0.3 * few : 0.16 + 0.75 * a.w * c.x;
+      // In one slab the veins lie at the face, in the next a finger deep: none is as sharp as the one beside it, and few are sharp at all.
+      gx = gx * deep + vec2(0.012 * deep - 0.012, 0.0); gy = gy * deep + vec2(0.0, 0.012 * deep - 0.012);
       vec2 bold = sawn(at, l.size, some, lean, size_, gx, gy);
-      vec2 thin = sawn(at, l.size, vec2(own(l, 13.0), own(l, 14.0)), lean + ${f(2 * SLAB.more)} * (own(l, 15.0) - 0.5), ${f(SLAB.finest)}, gx, gy);
-      vec2 soft = sawn(at, l.size, vec2(own(l, 16.0), own(l, 17.0)), lean, 0.62, gx, gy);
-      float veins = much * bold.x + (0.15 + 0.75 * own(l, 18.0)) * thin.x;
-      float vein = 1.0 - exp2(min(veins, 0.0)), rust = step(0.86, own(l, 19.0));
-      tone = exp2(veins + soft.y * (0.4 + 1.8 * own(l, 20.0))) * (1.0 + 0.07 * shade) * (1.0 - vein * mix(vec3(0.07, 0.03, -0.02), vec3(-0.10, 0.02, 0.20), rust))
-        * (1.0 + 0.4 * (some.x - 0.5) * vec3(0.02, 0.0, -0.05)) / 0.97;
+      vec2 thin = sawn(at, l.size, b.xy, lean + ${f(2 * SLAB.more)} * (c.y - 0.5), ${f(SLAB.finest)}, gx, gy);
+      vec2 soft = sawn(at, l.size, b.zw, lean, 0.62, gx, gy);
+      float veins = much * bold.x + (0.08 + 0.4 * c.z) * thin.x;
+      float vein = 1.0 - exp2(min(veins, 0.0)), rust = step(0.86, lot2.w);
+      tone = exp2(veins + soft.y * (0.4 + 1.4 * c.w)) * (1.0 + 0.17 * shade) * (1.0 - vein * mix(vec3(0.07, 0.03, -0.02), vec3(-0.10, 0.02, 0.20), rust))
+        * (1.0 + 0.4 * (some.x - 0.5) * vec3(0.03, 0.0, -0.07)) / 0.985;
       s.rough *= (1.0 + 0.8 * vein) * (1.0 + 0.5 * shine);
       // An owner's black marble has white veins, as in the ordinary look (floors.ts): nothing seeps out of those, so they are only what stands out
       // from the two centimetres round it.
@@ -232,27 +255,39 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       }
     } else {
       // Each is sawn from a place of its own, and laid either way up. Some of the pale tiles' veins run across the others'.
-      bool upright = dark < 0.5 && own(l, 7.0) < 0.3;
+      vec4 a_ = owns(l, 7);
+      bool upright = dark < 0.5 && a_.x < 0.3;
       vec2 size = upright ? l.size.yx : l.size, place = 0.03 + (2.34 - size) * some;
       vec2 scan = stoneAt(place + (upright ? at.yx : at), dark, upright ? gx.yx : gx, upright ? gy.yx : gy);
       if (dark > 0.5) {
         // Only a few slabs have a bold vein, and where the stone is paler it takes less of a polish.
         float a = exp2(scan.x);
-        a = min(a, 1.25) + max(a - 1.25, 0.0) * smoothstep(0.25, 0.9, own(l, 9.0));
-        tone = vec3(a * (1.0 + 0.12 * shade));
+        a = min(a, 1.25) + max(a - 1.25, 0.0) * smoothstep(0.25, 0.9, a_.y);
+        tone = TILED ? a * exp2(1.5 * shade) / 1.05 * (1.0 + 0.16 * (some.x - 0.5) * vec3(1.0, 0.0, -1.0)) : vec3(a * (1.0 + 0.2 * shade));
+        // Black tiles are of a black marble, and what runs through that is white: thin in one, hardly there in the next.
+        if (TILED) {
+          float vein = stoneAt(place + at, 0.0, gx, gy).x - stoneAt(place + at, 0.0, 4.0 * gx + vec2(0.02, 0.0), 4.0 * gy + vec2(0.0, 0.02)).x;
+          pale = 0.75 * a_.z * smoothstep(0.12, 0.8, -vein * min(grain, 1.0));
+        }
         s.rough *= 1.0 + 1.3 * (min(a, 1.3) - 1.0);
       } else {
         // Small tiles come out of many blocks, some a little greyer or creamier than others.
-        float a = 1.0 + (exp2(scan.x + scan.y) - 1.0) * (0.45 + 0.9 * own(l, 9.0)), vein = clamp(1.0 - a, 0.0, 1.0);
-        tone = a * (1.0 + 0.14 * shade) * (1.0 - vein * vec3(0.10, 0.04, -0.06)) * (1.0 + (some.x - 0.5) * vec3(0.02, 0.0, -0.05)) / 0.98;
+        float a = 1.0 + (exp2(scan.x + scan.y) - 1.0) * (0.15 + 0.6 * a_.y), vein = clamp(1.0 - a, 0.0, 1.0);
+        tone = a * (1.0 + 0.26 * shade) * (1.0 - vein * vec3(0.10, 0.04, -0.06)) * (1.0 + (some.x - 0.5) * vec3(0.02, 0.0, -0.05)) / 0.98;
         s.rough *= 1.0 + 0.8 * vein;
       }
-      s.rough *= 1.0 + 0.25 * shine;
+      s.rough *= exp2(1.3 * shine);
     }
     // Close by the scan runs out of dots: the crystals of the marble and the grain of the limestone go on, in no two pieces the same.
     float fine = !near ? 0.0 : uRest > 0.5 ? 1.0 : 1.0 - smoothstep(0.0006, 0.0017, max(w.x, w.y));
     if (fine > 0.0) tone *= 1.0 + fine * mix(0.11, 0.20, dark) * (0.6 * field(l.at * 820.0 + 41.0 * l.one, 51.0) + 0.4 * field(l.at * 310.0 + 41.0 * l.one, 52.0) - 0.5);
-    gap = TILED ? 0.0012 : 0.0008; bevel = 0.0012; dirt *= 0.44;
+    // Laid by hand, each a hair out of its place and askew, so no joint is quite as wide as the next. And here and there an edge has lost a splinter.
+    vec4 off = owns(l, 23) - 0.5;
+    lies += (TILED ? 0.0019 : 0.0014) * off.xy + 0.0036 * off.z * (l.at.yx - 0.5 * l.size.yx) * vec2(1.0, -1.0);
+    gap = vec2(TILED ? 0.0016 : 0.0011);
+    vec2 to = min(l.at, l.size - l.at);
+    if (near) gap += 0.004 * smoothstep(0.86, 1.0, field(vec2((to.x < to.y ? l.at.y : l.at.x) * 21.0 + 60.0 * off.w, l.one.x + 2.0 * l.one.y), 25.0));
+    dirt = 0.46 * dirt + 0.02;
     if (TILED) {
       vec3 whole = s.tone;
       s.tone = tileOf(whole, grain, dark < 0.5);
@@ -261,7 +296,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   }
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), vec3(0.57, 0.555, 0.51), pale);
   // A dot on the edge of a piece takes some of the next one, too: the one picture there is on the move would show steps there.
-  vec2 e = min(l.at, l.size - l.at), over = clamp(0.5 - e / w, 0.0, 0.5);
+  vec2 e = min(lies, l.size - lies), over = clamp(0.5 - e / w, 0.0, 0.5);
   s.tone = mix(s.tone, beside, over.x + over.y - 2.0 * over.x * over.y);
   // The joint, and the edges beside it, which are taken off a little: this piece's own, and across the joint the next one's.
   vec2 out_ = mix(vec2(1.0), vec2(-1.0), step(l.at, l.size - l.at));
@@ -270,14 +305,29 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   s.tone = mix(s.tone * (1.0 - 0.18 * side), dirt, seam);
   s.rough = mix(s.rough, 1.0, seam);
   s.f0 *= 1.0 - 0.9 * seam;
-  // Feet, mops and years: nowhere does a floor shine quite as it does a step further on, and least of all along the walls.
-  float dull = near ? 1.0 - smoothstep(0.0, 0.16, toWall(p.xz)) : 0.0;
-  s.rough = min(s.rough * (0.86 + 0.28 * field(p.xz * 1.9 + uOwn, 3.0)) * (1.0 + 0.5 * dull), 1.0);
-  s.tone *= 1.0 - 0.07 * dull;
+  // By the joints the mop leaves its grey behind, and the polish is worn off first.
+  if (!WOOD && near) {
+    float reach_ = max(0.005, 0.5 * max(w.x, w.y)), rim = 0.005 / reach_ * exp(-max(min(e.x, e.y), 0.0) / reach_) * (1.0 - seam) * (0.4 + 1.2 * field(p.xz * 3.1 + uOwn, 27.0));
+    s.tone = mix(s.tone, dirt, 0.22 * rim);
+    s.rough *= 1.0 + 0.8 * rim;
+  }
+  // Feet, mops and years: nowhere does a floor shine quite as it does a step further on, and least of all along the walls, where dust lies: pale on
+  // black stone, grey on white.
+  float off = near ? toWall(p.xz) : 9.0, dull = 1.0 - smoothstep(0.0, 0.06 + 0.2 * field(p.xz * 5.0, 7.0), off), way = near ? walked(p.xz, off) : 0.0;
+  s.rough = min(s.rough * (0.78 + 0.44 * field(p.xz * 1.9 + uOwn, 3.0)) * (1.0 + 0.9 * dull + 0.55 * way), 1.0);
+  s.tone = mix(s.tone * (0.97 + 0.06 * field(p.xz * 0.9 + uOwn, 4.0)), vec3(0.30, 0.29, 0.27), 0.12 * dull + 0.05 * way);
   if (near) {
-    // No two pieces lie quite level, and none is quite flat.
-    vec2 lean = 0.0052 * (vec2(own(l, 10.0), own(l, 11.0)) - 0.5) + 0.45 * out_ * (mine - next);
-    if (WOOD) lean.y += 0.004 * (l.at.y / l.size.y - 0.5);
+    // What is seen flat shines: there the light no longer finds the small roughness of a finish.
+    s.rough *= 1.0 - (WOOD ? 0.42 : 0.5) * smoothstep(0.40, 0.12, normalize(uEye - p).y);
+    vec2 left = marks(p.xz);
+    s.tone = mix(s.tone, vec3(0.17, 0.165, 0.16), left.x);
+    s.rough = min(s.rough * (1.0 + 1.2 * left.y), 1.0);
+    // No two pieces lie quite level, and none is quite flat: ground by hand or machine, its edges are a hair lower than its middle.
+    vec2 lean = (TILED ? 0.011 : 0.0078) * (owns(l, 10).xy - 0.5) + 0.0035 * (l.at / l.size - 0.5) + 0.45 * out_ * (mine - next);
+    // Nor is the ground they lie on a plane: what the whole of it mirrors bends slowly.
+    vec2 c = p.xz * 1.1 + uOwn;
+    float h = field(c, 13.0);
+    n -= 0.02 * vec3(field(c + vec2(0.12, 0.0), 13.0) - h, 0.0, field(c + vec2(0.0, 0.12), 13.0) - h);
     s.n = normalize(n + vec3(l.along.x, 0.0, l.along.y) * lean.x + vec3(across.x, 0.0, across.y) * lean.y);
     if (WOOD) {
       // Wood shines across its grain: seen along it, it is darker than seen from the side. And its fibres come out of the board at a slant, so
