@@ -176,12 +176,15 @@ export function litRoom(solid: Solid, size = LIGHT_SIZE): LitRoom {
 const round = (value: number) => Math.round(value * 1e5) / 1e5 || 0;
 const flat = (...parts: (Triple | number)[]) => parts.flat().map(round);
 
+/** The stuffs every room was written with before one could have glass on the garden: a room without any is still written so, and keeps the light it has. */
+const FIRST_STUFFS = STUFFS.slice(0, STUFFS.indexOf("window"));
+
 /** The room as it is written down: rows of numbers, a hundredth of a millimetre fine. */
 export function writeRoom(room: LitRoom) {
   return {
     version: room.version,
     size: room.size,
-    stuffs: STUFFS,
+    stuffs: room.pieces.every((p) => FIRST_STUFFS.includes(p.stuff)) ? FIRST_STUFFS : [...STUFFS],
     pieces: room.pieces.map((p) => [STUFFS.indexOf(p.stuff), p.work, round(p.hole), ...flat(p.o, p.u, p.v, ...p.at), ...(p.rect ?? [])]),
     shut: room.shut.map(({ o, u, v }) => flat(o, u, v)),
     touches: room.touches.map(({ o, u, v }) => flat(o, u, v)),

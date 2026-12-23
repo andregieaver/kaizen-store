@@ -27,7 +27,6 @@ export const HERRINGBONE = /* glsl */ `
 
 export const FLOOR = /* glsl */ `
 uniform int uLaid;       // which floor lies here (photo-look.ts, LAID)
-uniform vec4 uWalls[2];  // each room's walls: left, right, far, near
 
 // One piece of a floor: where on it a place is, along it and across from its corner, its size, the way it lies, and a pair of numbers no other has.
 struct Laid { vec2 at; vec2 size; vec2 along; vec2 one; };
