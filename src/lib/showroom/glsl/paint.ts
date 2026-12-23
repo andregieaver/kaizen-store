@@ -2,7 +2,7 @@
 
 import { MARKS } from "../marks";
 import { RAIL_OFFSET } from "../options";
-import { LEAF, LEDGE, LEVER } from "../solid";
+import { JOINT, LEAF, LEDGE, LEVER } from "../solid";
 import { f, id } from "./words";
 
 /** How far under the ceiling the strips lie that light it, and how far from their wall (`ledge` in `solid.ts`). */
@@ -246,6 +246,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     s.tone *= 1.0 + 0.09 * hand * (stroke.x + 0.5 * stroke.y);
     s.rough *= 1.0 - 0.12 * hand * stroke.y;
   }
+  // And it dries uneven, a thumb's breadth high here and low there: where a lamp stands close over a wall, that is what one sees of its paint from across the room.
+  lean += 0.045 * roll * texture(uPlaster, q / 2.3 + 0.41 * side).rg - 0.0225 * roll;
   // No wall is plane: over a metre or two it swells by a millimetre.
   lean += 0.03 * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
   // Behind the paint are boards, and where two meet the filler lies a hair higher, two hands wide: light along the wall shows it, if anything does.
@@ -282,10 +284,12 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     vec2 high = p.y - vec2(1.1, 0.72);
     s.tone *= 1.0 - (0.05 * exp(-door / 0.07 - 12.0 * high.x * high.x) + 0.034 * exp(-30.0 * high.y * high.y) * (1.0 - smoothstep(0.4, 0.8, abs(abs(p.x) - 0.5 * (uDoor.x + wallsAt(p).y))))) * (0.5 + 5.0 * abs(cloud.x));
   }
-  // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening.
-  float foot = exp(-p.y / 0.09), busy = door < 9.0 ? exp(-door / 0.8) : 0.0;
+  // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening and the door, where what is carried through leaves some at the height of a hip.
+  float foot = exp(-p.y / 0.09), busy = max(door < 9.0 ? exp(-door / 0.8) : 0.0, exp(3.0 * min(in_, 0.0)));
   s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * foot - 0.012 * exp(-p.y / 0.5);
-  if (p.y < 0.75) s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.22 * mark(q, vec2(0.62, 0.25), 0.10 + 0.3 * busy, 54 + int(side), 0.0011, wide));
+  // Nor does its paint end over the joint in a ruler's line.
+  if (p.y < 0.03) s.tone *= 1.0 - 0.88 * (1.0 - edge(p.y - ${f(JOINT.high)} - 0.006 * max(textureLod(uPlaster, vec2(q.x / 1.9, 0.7 + side), 1.0).a - 0.5, 0.0), 0.0004 + 0.5 * wide));
+  if (p.y < 0.75 + 0.35 * busy) s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.22 * mark(q, vec2(0.62, 0.25), 0.10 + 0.3 * busy, 54 + int(side), 0.0011, wide));
   s.n = normalize(s.n);
 }
 // How far a place is from a stroke with round ends.
