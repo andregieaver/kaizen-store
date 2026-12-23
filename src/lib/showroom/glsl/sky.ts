@@ -157,7 +157,7 @@ in vec2 vAside;
 flat in vec3 vHalf;
 out vec4 outColor;
 uniform vec3 uEye;
-uniform float uBare, uUsual;  // uBare: how many times brighter the sky itself is than what mirrors it shows
+uniform float uBare, uUsual, uHeld;  // uBare: how many times brighter the sky itself is than what mirrors it shows; uHeld: less the darker the walls are (cameraFor)
 ${SKY_LIVE}
 // How far a place on the opening is from the middle of the bars beside it: along the ridge or the edge, and across.
 vec2 toBars(vec2 at) { return vec2(min(abs(at.x), vHalf.x - abs(at.x)), 0.5 * vHalf.z - abs(mod(at.y + vHalf.y, vHalf.z) - 0.5 * vHalf.z)); }
@@ -178,16 +178,17 @@ float dirtAt(vec2 at) {
 void main() {
   vec3 d = normalize(vPlace - uEye);
   vec3 c = min(liveSky(d), vec3(200.0));
+  float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   if (uSunLit.g > 0.0) {
     c *= uBare;
     // Two panes, four faces: a look that slants meets more of the room in them and less of the sky.
     float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0), dirt = dirtAt(vAside);
-    c = c * past * (1.0 - 0.6 * dirt) + (0.7 * (1.0 - past) + 0.15 * dirt) * uUsual * vec3(1.0, 0.99, 0.96);
+    c = c * past * (1.0 - 0.6 * dirt) + (0.7 * (1.0 - past) + 0.15 * dirt) * room * vec3(1.0, 0.99, 0.96);
   }
   // The two panes are held apart by a strip of dull metal along their edges: a look that slants meets it above the rubber, and just inside it the green of the glass.
   vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);
   float in_ = min(there.x, there.y) - ${f(GLAZING.gasket / 2 + 0.004)}, wide = max(0.7 * fwidth(vAside.x) + 0.7 * fwidth(vAside.y), 0.0004);
   c *= mix(vec3(0.80, 0.95, 0.90), vec3(1.0), smoothstep(0.0, 0.010, in_));
-  c = mix(vec3(0.05, 0.05, 0.052) * uUsual, c, smoothstep(-wide, wide, in_));
+  c = mix((uSunLit.g > 0.0 ? vec3(0.05, 0.05, 0.052) : vec3(0.020, 0.017, 0.013)) * room, c, smoothstep(-wide, wide, in_));
   outColor = vec4(c, 1.0);
 }`;
