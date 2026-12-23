@@ -396,9 +396,10 @@ void main() {
     // Seen from a lit room at night, the glass in the roof is a mirror, and shows all twice: two panes with air between them, each a little askew.
     bool outer = !window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
     if (outer) outward = 0.02;
-    s.f0 = window_ ? 0.075 : 0.15;
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
+    // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts).
+    s.f0 = window_ ? 0.075 : 0.15 + 0.36 * pow(1.0 - dot(V, N), 2.0);
   }
   bool matt = plaster || afar || OF == ${id("slat")} || OF == ${id("seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif

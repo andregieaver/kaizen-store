@@ -92,9 +92,10 @@ const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
 ${PLATES_LIE}${SKY_IN_MIRROR}
 // The sky by way of a mirror: with its clouds, and past the two panes of the roof (sky.ts, PANE_FRAGMENT).
 vec3 skySeen(vec3 d) {
-  if (uSunLit.g <= 0.0) return eveSky(d);
+  vec3 c = cloudySky(d);
+  if (uSunLit.g <= 0.0) return c;
   float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
-  return daySky(d) * uBare * past + 0.7 * (1.0 - past) * uUsual;
+  return c * uBare * past + 0.7 * (1.0 - past) * uUsual;
 }
 
 #ifdef GARDEN
