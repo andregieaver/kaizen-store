@@ -150,6 +150,16 @@ describe("the room as solid things", () => {
     expect(one.slice(0, 5).every((lamp, i) => Math.abs(lamp.beside - other[i].beside) < 0.02)).toBe(false);
   });
 
+  it("hangs one lamp, and not two in one place, over a large work that hangs beyond the rail's end", () => {
+    for (const count of [6, 9, 11, 12]) {
+      const hung = Array.from({ length: count }, (): SolidWork => ({ width: 0.6, height: 1.2, bare: false }));
+      const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: 1 });
+      const { spots } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside" });
+      expect(spots.length).toBeGreaterThan(count);
+      spots.forEach((a, i) => spots.slice(0, i).forEach((b) => expect(long([a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]])).toBeGreaterThan(0.12)));
+    }
+  });
+
   it("lays the strips on the ledges in lengths, with a dark joint between two and more dark in a corner, none much weaker than the next", () => {
     const { plan, solid } = room(6);
     const [one] = plan.rooms;

@@ -41,8 +41,9 @@ const PHOTO_WAIT = 4000;
 const MADE_WAIT = 9000;
 // A picture that never comes keeps the photoreal look waiting for so many milliseconds after the room was first drawn, and no longer.
 const FIRST_WAIT = 3000;
-/** Behind the door's veil the garden and the clouds are drawn no oftener than after so many milliseconds. */
+/** Behind the door's veil the garden and the clouds are drawn no oftener than after so many milliseconds; and it is gone after so many, whatever has come. */
 const UNSEEN_GAP = 250;
+const VEIL_GONE = 12000;
 type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 
 /**
@@ -910,6 +911,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let drawn = false; // the room has been drawn at all
   let firstLate = 0; // the timer of `FIRST_WAIT`
   let entered = false; // the visitor sees the room
+  const opened = performance.now();
   let kept: THREE.Texture | null = null; // the ordinary look's last picture, until the photoreal one draws its first
   function readyIf(late = false) {
     if (!whole || (!late && photo.due())) return;
@@ -1144,7 +1146,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // How long what moves by itself waits for its next picture at least: while the programs of the photoreal look are made on a device that has to
   // do both by itself, and as long as nobody sees the room.
   function calm() {
-    return Math.max(entered ? 0 : UNSEEN_GAP, photo.making() ? restraint(costs.whole || walked) : 0);
+    return Math.max(entered || performance.now() - opened > VEIL_GONE ? 0 : UNSEEN_GAP, photo.making() ? restraint(costs.whole || walked) : 0);
   }
   function skyTick() {
     skyTimer = 0;

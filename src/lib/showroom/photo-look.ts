@@ -168,6 +168,7 @@ function gives(options: RoomOptions): number {
  */
 const PALE = 0.5;
 function paleOf(paint: Triple): Triple {
+  if (Math.max(...paint) <= 0) return [1, 1, 1]; // pitch black has no colour to be taken for white
   const own = by(paint, 1 / brightness(paint));
   const colour = Math.max(...own) - Math.min(...own);
   return own.map((c) => c ** (PALE * Math.min(1, Math.max(0, 2 - 5 * colour)))) as Triple;
