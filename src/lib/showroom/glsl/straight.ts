@@ -4,7 +4,7 @@
 import { PLAQUE } from "../options";
 import { CARD, FALLS, SPILL, STUFFS } from "../solid";
 import { LEAST, LIVE, RINGS } from "../straight";
-import { ROOF_LETS, SUN_DISC } from "./patch";
+import { ROOF_LETS } from "./patch";
 import { f } from "./words";
 
 /** How large a spot's lens is: a half of it (`SPOT_SIZE` in `trace.py`). */
@@ -23,16 +23,14 @@ float sunAt(vec3 p, vec3 n, float wide, vec2 r, bool roof) {
   if (facing <= 0.0 || uSunLit.g <= 0.0) return 0.0;
   bool high = p.y > uHigh.y - 0.0005;
   float far = (uHigh.x - p.y) / uSunWay.y, seen = roof ? roofLets(p, far, wide) : 0.0;
-  // To just short of the ceiling: where that ends is reckoned above, softly, and a ray would cut it off short.
-  float up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
+  float up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - BELOW;
   // What does not come by the roof may come by a window (glsl/windows.ts).
-  if (seen < 0.002) seen = windowSun(p, ${f(SUN_DISC)}, wide, up);
+  if (seen < 0.002) seen = windowSun(p, sunWide(), wide, up);
   if (seen >= 0.002 && up > 0.002) {
     vec3 d = uSunWay;
     if (uRest > 0.5) {
-      vec3 a = normalize(cross(d, vec3(0.0, 1.0, 0.0))), b = cross(a, d);
       float round_ = 6.2831853 * r.y;
-      d = normalize(d + ${f(SUN_DISC)} * sqrt(r.x) * (cos(round_) * a + sin(round_) * b));
+      d.xz += 1.2 * sunWide() * sqrt(r.x) * vec2(cos(round_), sin(round_));
     }
     Met met;
     if (meets(p + n * 0.0008, d, up, true, met)) return 0.0;

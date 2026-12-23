@@ -183,6 +183,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uAfter: { value: new THREE.Vector3() },
     uSunLit: { value: new THREE.Vector3() },
     uHazy: { value: 0 },
+    uPasses: { value: new THREE.Vector2() },
     uSunWay: { value: new THREE.Vector3(...SUN_WAY) },
     uRoof: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uPanes: { value: new THREE.Vector2(1, 1) },
@@ -625,6 +626,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSkyLit.value.set(...look.seenSky);
     uniforms.uAfter.value.set(...look.afterglow);
     sky.uniforms.uBare.value = inMirror.uBare.value = look.bare;
+    // Whoever comes in by day, or makes the evening one, has the first of the clouds before the sun.
+    if (look.sun[1] > 0 && uniforms.uSunLit.value.y <= 0) [came, shone] = [performance.timeOrigin + performance.now(), -1];
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood, options.season);
@@ -641,7 +644,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
     film.uniforms.uGlow.value = look.glow;
     film.uniforms.uCorners.value = look.corners;
-    return Promise.all([mixLights(), options.mood === "spotlight" ? null : clouds()]).then(() => undefined);
+    return Promise.all([mixLights(), options.mood === "spotlight" ? null : clouds(), look.sun[1] > 0 ? dawns() : null]).then(() => undefined);
   }
 
   /** A work's picture as the room holds it just now, sharper or duller as the visitor comes and goes. */
@@ -972,14 +975,21 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     film.uniforms.uLines.value.set(...look!.lines).multiplyScalar(2 ** -more);
   }
 
-  let [through, shone] = [1, 0]; // how much of the sun the clouds let by, and when that was last asked
-  /** The clouds take some of the sun and give it back. The picture at rest keeps what it was begun with; who walks on after it sees the sun come to what it is by now. */
+  let [came, shone] = [0, -1]; // when the visitor came into this day, and how many seconds later it was last asked how the sun shines
+  let [through, passed] = [1, 0]; // how much of it the clouds let by, and how far their rims have gone on
+  /**
+   * The clouds take some of the sun and give it back. The picture at rest keeps what it was begun with; who walks on after it sees the sun come to what it is by now,
+   * no faster than it ever does. Some haze there always is, and a cloud is nowhere as thick as beside it: least evenly while its rim goes by.
+   */
   function shines() {
-    const [now, wanted] = [performance.now(), sunBy(clock())];
-    through = shone === 0 ? wanted : through + (wanted - through) * (1 - Math.exp(-Math.min(now - shone, 100) / 1500));
-    shone = now;
+    const now = setup.calm() ? 0 : (Date.now() - came) / 1000;
+    const [wanted, step] = [sunBy(now), Math.min(Math.max(now - shone, 0), 0.1)];
+    through = shone < 0 ? wanted : through + Math.min(Math.max(wanted - through, -0.05 * step), 0.05 * step);
+    passed += step;
+    shone = Math.max(now, 0);
     uniforms.uSunLit.value.set(...look!.sun).multiplyScalar(through);
-    uniforms.uHazy.value = 1 - through;
+    uniforms.uHazy.value = 0.12 + 0.7 * (1 - through);
+    uniforms.uPasses.value.set(0.12 + 1.2 * Math.max(0, 1 - through) * Math.max(0, through - 0.64), 0.17 * passed);
   }
 
   let mirrored: (() => number) | null = null;
@@ -1094,20 +1104,34 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     scans.set(scan.file, map);
     return map;
   }
-  /** The sky's small picture: how bright each part of it is, in stops, finer than a picture file holds. */
-  async function smoothSky() {
-    const answer = await fetch(`${setup.materials}sky-disc.bin`);
-    if (!answer.ok) throw new Error("The sky did not come");
-    const three = new Uint16Array(await answer.arrayBuffer());
-    const side = Math.sqrt(three.length / 3);
-    const four = new Uint16Array(side * side * 4);
-    for (let i = 0; i < side * side; i += 1) four.set(three.subarray(i * 3, i * 3 + 3), i * 4);
-    const map = keep(new THREE.DataTexture(four, side, side, THREE.RGBAFormat, THREE.HalfFloatType));
-    map.needsUpdate = true;
-    await passes;
-    patch.uniforms.uDisc.value = map;
-    castSun();
-  }
+  /**
+   * What there is by day alone, fetched and made once it is day: the sky's small picture, how bright each part of it is, in stops, finer than a
+   * picture file holds, and the programs that draw the sun's patch.
+   */
+  let dawning: Promise<void> | null = null;
+  const dawns = () => {
+    const disc = async () => {
+      const answer = await fetch(`${setup.materials}sky-disc.bin`);
+      if (!answer.ok) throw new Error("The sky did not come");
+      return new Uint16Array(await answer.arrayBuffer());
+    };
+    return (dawning ??= Promise.all([disc(), passes.then(() => programs.make([lets, patch]))]).then(
+      ([three]) => {
+        if (gone) return;
+        const four = new Uint16Array((three.length / 3) * 4);
+        for (let i = 0; i < three.length / 3; i += 1) four.set(three.subarray(i * 3, i * 3 + 3), i * 4);
+        const map = keep(new THREE.DataTexture(four, S.SKY_SIDE, S.SKY_SIDE, THREE.RGBAFormat, THREE.HalfFloatType));
+        map.needsUpdate = true;
+        patch.uniforms.uDisc.value = map;
+        castSun();
+        setup.changed();
+      },
+      (error) => {
+        dawning = null;
+        throw error;
+      },
+    ));
+  };
   /** What the roof lets by of the sun (`patch.ts`), drawn when both the room and the sky's small picture are there, and again when the roof is another one. */
   let [cast, casting]: [THREE.WebGLRenderTarget | null, string] = [null, ""];
   function castSun() {
@@ -1122,6 +1146,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.setRenderTarget(null);
     sharp.dispose();
     uniforms.uSkyLow.value = cast.texture;
+    stale = true;
   }
   /** The clouds, asked for by day and at dusk, for at night nobody would see them: their three pictures, put into one that goes on where it ends. Where they do not come the sky is clear. */
   let coming: Promise<void> | null = null;
@@ -1147,7 +1172,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       () => void (coming = null),
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
-  const passes = setup.first.then(() => programs.make([mix, plaster, cloudy, lets, patch, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = setup.first.then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {
     const answer = await fetch(`${setup.light}/room.json`);
@@ -1186,7 +1211,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       there = 1;
       mirrored = () => 1;
     });
-    const [floor, oak] = await Promise.all([scanOf(setup.options.floor), material("oak.webp", true), smoothSky(), lit(), walked]);
+    const [floor, oak] = await Promise.all([scanOf(setup.options.floor), material("oak.webp", true), lit(), walked]);
     Object.assign(uniforms.uFloor, { value: floor });
     Object.assign(uniforms.uOak, { value: oak });
   })();

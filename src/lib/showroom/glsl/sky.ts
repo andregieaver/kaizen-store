@@ -7,18 +7,18 @@ import { f } from "./words";
 /** How far from straight up the picture of the sky goes, and how many dots it has each way. It lies in a corner of the picture that also has the sun's patch (`patch.ts`). */
 const SKY_WIDE = (75 * Math.PI) / 180;
 export const SKY_SIDE = 64;
+/** That picture's dots, across and up. */
+export const SHARED = [192, 256] as const;
 
 /** How the panes of the roof lean, for what they mirror at night. */
 export const ASKEW = /* glsl */ `
 // No pane lies quite level, and the air shut in between two bends both, the one in and the other out: what they mirror bows towards their edges.
 vec3 askew(vec3 p, vec3 n, bool outer) {
-  int i = all(lessThan(abs(p.xz - uRoof[1].xy), uRoof[1].zw)) ? 1 : 0;
-  vec2 at = p.xz - uRoof[i].xy, half_ = vec2(0.5 * uRoof[i].z, 0.5 * (i == 0 ? uPanes.x : uPanes.y)), many = floor((at + uRoof[i].zw) / (2.0 * half_));
-  vec2 q = (at + uRoof[i].zw) / half_ - 2.0 * many - 1.0;
-  float any = float(i * 2) + (outer ? 1.0 : 0.0);
-  vec2 lean = 0.006 * (vec2(speck(vec3(many, 20.0 + any)), speck(vec3(many, 30.0 + any))) - 0.5);
-  lean += (outer ? 0.0045 : -0.003) * q * (1.0 - q * q) / max(half_, 0.2) * 0.6;
-  return normalize(n + vec3(lean.x, 0.0, lean.y));
+  int i = abs(p.z - uRoof[1].y) < uRoof[1].w ? 1 : 0;
+  vec2 half_ = 0.5 * vec2(uRoof[i].z, i == 0 ? uPanes.x : uPanes.y), q = (p.xz - uRoof[i].xy + uRoof[i].zw) / half_, many = floor(0.5 * q);
+  q -= 2.0 * many + 1.0;
+  q = (outer ? 0.0027 : -0.0018) * q * (1.0 - q * q) / max(half_, 0.2) + 0.006 * specks(many, 20 + 2 * i + int(outer)) - 0.003;
+  return normalize(n + vec3(q.x, 0.0, q.y));
 }
 `;
 
@@ -35,9 +35,8 @@ export const SKY = /* glsl */ `${LATE}
 // The sky's light by the way it comes from, without its clouds' edges: by day a disc round the point straight up, in stops.
 vec3 skyAt(vec3 d) {
   if (uSunLit.g <= 0.0) return lateSky(d);
-  vec2 at = 0.5 + 0.5 * d.xz / max(length(d.xz), 1e-5) * min(acos(clamp(d.y, 0.0, 1.0)) / ${f(SKY_WIDE)}, 1.0);
-  ivec2 size = textureSize(uSkyLow, 0);
-  vec3 t = exp2(textureLod(uSkyLow, (clamp(at * ${f(SKY_SIDE)}, 0.5, ${f(SKY_SIDE - 0.5)}) + vec2(0, size.y - ${SKY_SIDE})) / vec2(size), 0.0).rgb);
+  vec2 at = normalize(d.xz + 1e-5) * min(acos(clamp(d.y, 0.0, 1.0)) * ${f((SKY_SIDE / 2 - 0.5) / SKY_WIDE)}, ${f(SKY_SIDE / 2 - 0.5)});
+  vec3 t = exp2(textureLod(uSkyLow, (at + vec2(${f(SKY_SIDE / 2)}, ${f(SHARED[1] - SKY_SIDE / 2)})) / vec2(${f(SHARED[0])}, ${f(SHARED[1])}), 0.0).rgb);
   return mix(t, vec3(0.98, 1.0, 1.02) * dot(t, vec3(0.2126, 0.7152, 0.0722)), uHaze) * uSkyLit;
 }
 `;
@@ -85,7 +84,6 @@ void heapsAt(vec2 at, float clearing, float soft, out vec2 much, out vec2 light,
   deep = vec2(one.r, two.r);
   deep += (0.06 + 0.75 * wear) * rags * smoothstep(0.02, 0.3, deep);
   much = clamp((deep - 0.03 - 1.05 * wear) / (0.70 + 0.3 * wear), 0.0, 1.0);
-  much *= 2.0 - much;
   light = (vec2(one.g, two.g) - 0.5) * 3.2;
 }
 // How much of the light the roof's two panes give back, by how straight they are looked through: each of their four faces a little, and aslant far more than any one face would.
@@ -106,6 +104,8 @@ vec3 cloudySky(vec3 d) {
     at = along;
   } else c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * highAt(at));
   heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), late ? 2.6 : 0.0, much, light, deep);
+  // How much was measured by its colour. By day a cloud is twice as bright as the blue behind it, so where it looks half white it hides no more than a third.
+  much *= late ? 2.0 - much : 1.0 / (2.0 - much);
   for (int k = 0; k < 2; k++) {
     float a = k == 0 ? much.x : much.y, l = k == 0 ? light.x : light.y, h = k == 0 ? deep.x : deep.y;
     if (a < 0.003) continue;

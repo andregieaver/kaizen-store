@@ -35,8 +35,12 @@ page.on("pageerror", (error) => wrong.push(error.message));
 page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
 const more = JSON.stringify({ ...(view.scale > 1 ? {} : { quality: "low" }), ...view.more });
 const clock = view.clock ? await listen(page) : null;
-// Every picture at the same time of the clock (`at`, in seconds), so that two of them differ by nothing but what was changed: the clouds are where they were, and none is before the sun.
-await page.addInitScript((at) => void (Date.now = () => at * 1000), view.at ?? 40_000);
+// Every picture at the same time of the clock (`at`, in seconds), so that two of them differ by nothing but what was changed: the clouds are where they were. The visitor came
+// in at 40,000: a thin one is before the sun, as it is then for everybody (photo-sky.ts, sunBy). From 40,095 to 40,135 it is out.
+await page.addInitScript((at) => {
+  Date.now = () => at * 1000;
+  Object.defineProperty(performance, "timeOrigin", { get: () => 40_000_000 - performance.now() });
+}, view.at ?? 40_000);
 // Without a graphics card the page's drawing takes the processor from the programs that are being made: `calm` lets it draw only twice a second until all of
 // the walk's are there, and so tells how long they take where a card does the drawing.
 if (view.calm)

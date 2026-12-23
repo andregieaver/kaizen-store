@@ -1,5 +1,6 @@
 // Test support for the photoreal look (D1080): the memory it takes on the graphics card, which photo-plan.ts's numbers are chosen by. Not imported by the app.
 
+import { PATCH } from "./glsl/patch";
 import { ROUND } from "./glsl/round";
 
 /**
@@ -33,6 +34,7 @@ export function readBytes({ light, works, small, clouds }: { light: number; work
     oak: 1024 * 1024 * 4 * mips,
     plaster: 1024 * 1024 * 4 * mips,
     clouds: clouds * clouds * 4 * mips,
+    patch: PATCH.wide * PATCH.high * 8,
     works: works * small * small * 4 * mips,
   };
 }
