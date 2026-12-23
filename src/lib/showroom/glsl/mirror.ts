@@ -139,7 +139,7 @@ Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
 // What visitors leave on a mirror floor in a week, from 0 to 1: the mop's strokes, dust, and the marks of shoes, most where they walk along the works and stand about a bench. off: how far off the wall is.
 float wornAt(vec2 p, float off) {
   float trod = smoothstep(0.1, 0.8, off) * (1.0 - 0.4 * smoothstep(1.7, 3.0, off));
-  for (int i = 0; i < 2; i++) { float by = length(max(abs(p - uStands[i].xy) - abs(uStands[i].zw), 0.0)) - 0.55; trod = max(trod, 1.3 * exp(-9.0 * by * by)); }
+  for (int i = 0; i < 4; i++) { float by = length(max(abs(p - uStands[i].xy) - abs(uStands[i].zw), 0.0)) - 0.55; trod = max(trod, 1.3 * exp(-9.0 * by * by)); }
   // Read twice, turned and at two sizes that never line up: here the one is seen and there the other, so no shoe is met again.
   vec2 a = (p + uOwn) / ${f(WORN)}, x = dFdx(p) / ${f(WORN)}, y = dFdy(p) / ${f(WORN)};
   mat2 other = mat2(0.654, 0.511, -0.511, 0.654);

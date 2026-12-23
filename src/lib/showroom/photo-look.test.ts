@@ -25,6 +25,10 @@ describe("the photoreal look's camera", () => {
     expect(Math.abs(pinkBlue / blue - 1)).toBeLessThan(0.15);
   });
 
+  it("has a light to take for white in a room of any paint, pitch black too", () => {
+    for (const wallColour of ["#000000", "#010101", "#ff0000", "#ffffff"]) for (const part of camera({ mood: "daylight", wallColour }).white) expect(part).toBeGreaterThan(0.01);
+  });
+
   it.each(MOOD_NAMES)("shows a dimmed room darker, but by less than its light went down (%s)", (mood) => {
     const [first, dimmed] = [camera({ mood }), camera({ mood, ...all(0.3) })];
     expect(dimmed.usual).toBeLessThan(first.usual);

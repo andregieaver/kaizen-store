@@ -15,11 +15,12 @@ describe("what the photoreal room takes of a device's memory", () => {
   };
 
   it("stays under two hundred megabytes on a phone, whatever the pace of its walk", () => {
-    // Points of the page at two dots each way: an iPhone, the owner's Android, a large one.
-    for (const [w, h] of [[393, 852], [412, 915], [448, 998]]) for (const share of [1, 0.89, 0.7, 0.45]) {
-      expect(taken(true, w * h * 4, share, 12), `${w} x ${h} at ${share}`).toBeLessThan(200);
-      expect(taken(true, w * h * 4, share, 12, true), `${w} x ${h} at ${share}, with a garden`).toBeLessThan(232); // the clouds' picture is counted in it
-      for (const mirror of ["floor", "ceiling"] as const) expect(taken(true, w * h * 4, share, 12, true, mirror), `${w} x ${h} at ${share}, with a garden and a mirror ${mirror}`).toBeLessThan(232);
+    // Points of the page at two dots each way, from a small phone's to the largest's: one that just still has four looks at each edge takes more than one a little larger.
+    for (let page = 360 * 780; page <= 448 * 998; page += 1000) for (const share of [1, 0.89, 0.7, 0.45]) {
+      const on = `${page} points at ${share}`;
+      expect(taken(true, page * 4, share, 12), on).toBeLessThan(200);
+      expect(taken(true, page * 4, share, 12, true), `${on}, with a garden`).toBeLessThan(232); // the clouds' picture is counted in it
+      for (const mirror of ["floor", "ceiling"] as const) expect(taken(true, page * 4, share, 12, true, mirror), `${on}, with a garden and a mirror ${mirror}`).toBeLessThan(232);
     }
   });
 
