@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+
+import { FRAMES, outerSize, planHanging } from "./hanging";
+import { MARK_KINDS, MARKS, markNumbers, marksOf } from "./marks";
+import { PLAQUE, plaquePlace } from "./options";
+import { CARD, LEAF, leafOf } from "./solid";
+
+/** What was mended on a gallery's walls (D1080): a place gone over again beside a work is a sign of life, one behind its plaque a fault. */
+
+const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
+const planOf = (count: number, rooms: 1 | 2) => planHanging(Array.from({ length: count }, (_, i) => outerSize(SIZES[i % 5][0], SIZES[i % 5][1], FRAMES.black)), { rooms });
+
+describe("what was mended on the walls", () => {
+  it.each([[4, 1, "beside"], [10, 1, "below"], [14, 2, "beside"], [30, 2, "below"]] as const)("leaves %i works in %i rooms alone, their plaques %s them, the door and the way through", (count, rooms, plaques) => {
+    const plan = planOf(count, rooms);
+    for (const own of [[3, 250], [17, 91], [200, 0]] as const) {
+      const marks = marksOf(plan, plaques, own);
+      expect(marks.length).toBeGreaterThan(rooms * 4);
+      expect(marks.length).toBeLessThanOrEqual(MARKS);
+      const leaf = leafOf(plan, plaques);
+      for (const { wall, s, y, kind, lot } of marks) {
+        const [a, b] = MARK_KINDS[kind].half;
+        expect(s - a).toBeGreaterThan(0.3);
+        expect(s + a).toBeLessThan(wall.length - 0.3);
+        expect(y - b).toBeGreaterThan(0.2);
+        expect(lot > 0 && lot < 1).toBe(true);
+        const clear = (x: number, high: number, w: number, h: number) => Math.abs(x - s) > a + w / 2 || Math.abs(high - y) > b + h / 2;
+        for (const p of plan.placements.filter((one) => one.nx === wall.nx && one.nz === wall.nz && Math.abs((one.x - wall.ox) * wall.nx + (one.z - wall.oz) * wall.nz) < 0.1)) {
+          const along = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
+          const label = plaquePlace(plaques, p.w, p.h, p.y, CARD.high);
+          expect(clear(along, p.y, p.w, p.h)).toBe(true);
+          expect(clear(along + label.x, p.y + label.y, PLAQUE.wide, CARD.high)).toBe(true);
+        }
+        if (leaf?.wall.ox === wall.ox && leaf.wall.oz === wall.oz && leaf.wall.name === wall.name) expect(clear(leaf.at, LEAF.high / 2, LEAF.wide, LEAF.high)).toBe(true);
+        const { passage } = plan;
+        if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(z - wall.oz) < 1e-6)) expect(clear(wall.length / 2, passage.h / 2, passage.x, passage.h)).toBe(true);
+      }
+    }
+  });
+
+  it("is on every bare stretch of three metres or so, differs from showroom to showroom and stays the same in one", () => {
+    const plan = planOf(4, 1);
+    const marks = marksOf(plan, "beside", [17, 91]);
+    const [room] = plan.rooms;
+    expect(marks.length).toBeGreaterThan((2 * (room.x + room.z)) / 3.2);
+    expect(marksOf(plan, "beside", [17, 91])).toEqual(marks);
+    expect(marksOf(plan, "beside", [18, 91])).not.toEqual(marks);
+    expect(new Set(marks.map(({ kind }) => kind)).size).toBeGreaterThan(1);
+  });
+
+  it("is told the shader as places on the walls, and what is not there far off", () => {
+    const plan = planOf(4, 1);
+    const marks = marksOf(plan, "beside", [17, 91]);
+    const told = markNumbers(marks);
+    expect(told).toHaveLength(MARKS);
+    const [room] = plan.rooms;
+    told.forEach(([x, y, z, w], i) => {
+      if (i >= marks.length) return expect(Math.hypot(x, z)).toBeGreaterThan(1000);
+      expect(Math.min(Math.abs(Math.abs(x - room.cx) - room.x / 2), Math.abs(Math.abs(z - room.cz) - room.z / 2))).toBeLessThan(1e-9);
+      expect(y).toBe(marks[i].y);
+      expect(Math.floor(w)).toBe(marks[i].kind);
+    });
+  });
+});

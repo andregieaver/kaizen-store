@@ -8,10 +8,10 @@ import { arrival, FRAMES, HANGING, inRoom, lookingOut, onFloor, regionOf, rounde
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
-import { paced, paceFrom, tooWeak } from "./pace";
+import { paced, paceFrom, restraint, tooWeak } from "./pace";
 import { photoRoom } from "./photo-room";
 import { begun } from "./programs";
 import type { Drawing } from "./programs";
@@ -21,11 +21,12 @@ import { COAST, carried, coasting, stride, timeFor } from "./gait";
 import { pointerInput, STEEPEST } from "./pointer";
 import { GARDEN_GLASS } from "./shaders";
 import { shapeTools } from "./shapes";
-import * as paint from "./textures";
 import { roomBase } from "./room-base";
 import { buildHanging, buildShell } from "./room-build";
 import { gardenSite } from "./garden-site";
+import { roomFinish } from "./room-finish";
 import { roomGlass } from "./room-glass";
+import { cardName, timedParts } from "./room-timed";
 import type { BlindRow, Building, RoofBuilt } from "./room-build";
 
 const { clamp, lerp, degToRad, smoothstep } = THREE.MathUtils;
@@ -40,6 +41,8 @@ const PHOTO_WAIT = 4000;
 const MADE_WAIT = 9000;
 // A picture that never comes keeps the photoreal look waiting for so many milliseconds after the room was first drawn, and no longer.
 const FIRST_WAIT = 3000;
+/** Behind the door's veil the garden and the clouds are drawn no oftener than after so many milliseconds. */
+const UNSEEN_GAP = 250;
 type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 
 /**
@@ -52,7 +55,7 @@ type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What the room is made of (`room-base.ts`).
   const base = roomBase(canvas, setup);
-  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
+  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, inView, seenThrough, sharp, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
 
   // The garden outside the window wall, once its code and its pictures are here. Until then, and whenever
   // the owner has not asked for one, that wall is a wall.
@@ -87,11 +90,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // it is there for highlights, not to light anything twice.
   const glossy = [floorMat, frameMat, trackMat, headMat, benchTopMat, benchLegMat];
 
-  // The colour of the floor taken as a whole: what it throws back at the room, and what a mirror shows of it.
-  // A floor that is all mirror gives back what is over it, in its tint.
-  function floorTone(into: THREE.Color) {
-    return FLOORS[options.floor].mirror ? into.set(TINTS[options.floorTint].colour).multiplyScalar(0.7) : into.set(options.floorColour);
-  }
+  // The finishes the owner chooses: walls, ceiling, works, floor, frames (`room-finish.ts`).
+  const { floorTone, applyFinish, applyFloor, applyFloorFinish, applyFrames } = roomFinish(base, { glare: () => glareMesh, stale: () => retakePassage() });
 
   function paintSurroundings(look: Look) {
     const fall = (look.light / Math.PI) * 0.3;
@@ -255,36 +255,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     applyLamps(look);
   }
 
-  // The finish of the walls and the ceiling and the surface of the works: numbers only, nothing is built again.
-  const edgeColour = new THREE.Color();
-  function applyFinish() {
-    const shine = options.wallShine;
-    lamp.uGrain.value = options.wallGrain;
-    // A wall with more shine mirrors more of the room, and more sharply.
-    lamp.uShine.value.set(shine, lerp(0.3, 0.035, shine));
-    ceil.uCeilGrain.value = options.ceilingGrain;
-    ceil.uCeilShine.value.set(options.ceilingShine, lerp(0.3, 0.035, options.ceilingShine));
-    lamp.uGlow.value = options.glow ? 1 : 0;
-    const frame = FRAMES[options.frames];
-    // Without frames (D1074) every work is a canvas, whatever the room says a work is seen through: no glass
-    // lies over a canvas.
-    const glass = options.surface === "glass" && frame.bar > 0;
-    surface.uGlass.value.set(glass ? GLASS_SHARE[0] : 0, glass ? GLASS_SHARE[1] : 0);
-    surface.uCanvas.value = options.surface === "canvas" || !frame.bar ? 1 : 0;
-    // A canvas's sides: the picture carried round them, or a colour of their own.
-    const edge = CANVAS_EDGES[options.canvasEdge].colour;
-    if (edge) surface.uEdge.value.set(edgeColour.set(edge).r, edgeColour.g, edgeColour.b, 1);
-    else surface.uEdge.value.w = 0;
-    // The shade of the frame's lip on the work: wide along the top, a hairline elsewhere. Round a mount it
-    // is the mount that takes it, and the work only has the edge of the card's window. No frame, no lip.
-    if (!frame.bar) surface.uLip.value.set(1e-6, 1e-6, 1e-6, surface.uLip.value.w);
-    else if (frame.mat) surface.uLip.value.set(0.0035, 0.0018, 0.0015, surface.uLip.value.w);
-    else surface.uLip.value.set(0.013, 0.0045, 0.003, surface.uLip.value.w);
-    frameJoint.value = FRAME_LOOKS[options.frames].joint;
-    if (glareMesh) glareMesh.visible = options.glow;
-    retakePassage();
-  }
-
   const lampWhite = new THREE.Color(LAMPS.spots.colour); // the white every lamp starts out as
   const stripsNow = new THREE.Color();
   const haloNow = new THREE.Color();
@@ -398,48 +368,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       lookFade = { from: lookNow, to, start: performance.now(), length: 650 };
     }
     invalidate();
-  }
-
-  // Lays another floor: its picture is painted the first time it is asked for.
-  function applyFloor() {
-    const floor = FLOORS[options.floor];
-    if (!floorMaps[options.floor]) {
-      floorMaps[options.floor] = textureOf(floor.mirror ? paint.flat(floor.tone) : paint[floor.paint](), { repeat: true, aniso: sharp });
-    }
-    const map = floorMaps[options.floor]!;
-    map.repeat.set(1 / floor.tile, 1 / floor.tile);
-    map.rotation = floor.turn ?? 0;
-    floorMat.map = map;
-    floorMat.needsUpdate = true;
-    applyFloorFinish();
-  }
-
-  // The floor's colour, shine and grain, and its mirror's tint: numbers only.
-  function applyFloorFinish() {
-    const floor = FLOORS[options.floor];
-    const polish = floorPolish(floor, options.floorShine);
-    floorMat.roughness = polish.rough;
-    floorMat.envMapIntensity = polish.env;
-    gloss.value.set(polish.gloss[0], polish.gloss[1], polish.gloss[2]);
-    floorCloud.value.set(floor.tile / CLOUD_SIZE, floor.cloud);
-    floorLook.uFloorTone.value.set(floor.tone);
-    floorLook.uFloorColour.value.set(floor.mirror ? floor.tone : options.floorColour);
-    floorLook.uFloorGrain.value = floor.mirror ? FLOOR_GRAIN : options.floorGrain;
-    const given = floorLook.uFloorColour.value;
-    floorLook.uFloorVeins.value = floor.veins ? 1 - smoothstep(0.2126 * given.r + 0.7152 * given.g + 0.0722 * given.b, 0.08, 0.22) : 0;
-    floorLook.uMirrorTint.value.set(floor.mirror ? TINTS[options.floorTint].colour : "#ffffff");
-    floorLook.uMirrorFlip.value = floor.mirror ? 1 : 0;
-    floorLook.uMirror.value = floor.mirror ? underfoot.texture : mirror.texture;
-    retakePassage();
-  }
-
-  function applyFrames() {
-    const look = FRAME_LOOKS[options.frames];
-    frameMat.color.set(look.colour);
-    frameMat.map = look.grain ? grainMap : null;
-    frameMat.emissiveMap = look.grain ? grainMap : null;
-    frameMat.roughness = look.rough;
-    frameMat.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- the pictures, loaded by nearness
@@ -1026,13 +954,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // the picture on show stays, and the page never stands still for them.
   let unmade = true; // something stands in the room that may have none yet
   let made: (() => boolean) | null = null; // whether those begun last are there
-  let madeFrom = 0; // when they were begun
+  let madeFrom = 0; // when the first were begun: a garden that comes later must not put the first picture off again
   function drawable(): boolean {
     if (photo.on()) return true;
     if (unmade) {
       unmade = false;
       made = begun(renderer, camera, drawings());
-      madeFrom = performance.now();
+      madeFrom ||= performance.now();
     }
     if (made && !made() && (drawn || performance.now() - madeFrom < MADE_WAIT)) return false;
     made = null;
@@ -1211,7 +1139,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     return options.quality === "auto" ? restCost || walked : walked || restCost;
   }
   function skyEvery() {
-    return Math.max(83, (skyCost() || 20) * 4);
+    return Math.max(83, (skyCost() || 20) * 4, calm());
+  }
+  // How long what moves by itself waits for its next picture at least: while the programs of the photoreal look are made on a device that has to
+  // do both by itself, and as long as nobody sees the room.
+  function calm() {
+    return Math.max(entered ? 0 : UNSEEN_GAP, photo.making() ? restraint(costs.whole || walked) : 0);
   }
   function skyTick() {
     skyTimer = 0;
@@ -1526,16 +1459,20 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
     placeCamera();
     driftOn(now);
-    // The garden lives: while any of it is in view the room is drawn again and again, as it is on a walk.
+    // The garden lives: while any of it is in view the room is drawn again and again, as it is on a walk, or only now and then (calm).
     // Not on a device that takes longer than `LIVE_MOST` over one such picture: there the garden is drawn
     // when the visitor moves, and stands still between.
+    let later = 0;
     if (garden && glassy()) {
       gardenShown = windowInView() && (cornerInView() || blindsLetSee());
       garden.group.visible = gardenShown;
       gardenParts();
-      const lively = garden.update(now);
+      const wait = calm();
+      const lively = garden.update(now, wait > 0 ? 0.5 : undefined);
       // In the photoreal look the garden is a picture of its own, and is drawn anew by itself (`lives` below).
-      if ((gardenShown && lively && costs.whole <= LIVE_MOST && !photo.on()) || garden.fading()) moving = true;
+      const alive = gardenShown && lively && costs.whole <= LIVE_MOST && !photo.on();
+      if (alive) later = wait;
+      if ((alive && wait === 0) || garden.fading()) moving = true;
     }
     skyOverhead();
     blindShares();
@@ -1607,10 +1544,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       lastFrame = 0;
       // The clouds and the garden go on by themselves: the finished picture is shown again with them anew.
       const wait = photo.lives(camera);
-      if (wait > 0) restTimer = window.setTimeout(invalidate, wait);
+      if (wait > 0) restTimer = window.setTimeout(invalidate, Math.max(wait, calm()));
     } else {
       lastFrame = 0;
-      if (options.quality === "auto" && level > 0) restTimer = window.setTimeout(rest, REST_WAIT);
+      if (later > 0) restTimer = window.setTimeout(invalidate, later);
+      else if (options.quality === "auto" && level > 0) restTimer = window.setTimeout(rest, REST_WAIT);
       skyWait();
     }
   }
@@ -1660,12 +1598,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     };
   }
 
-  function cardName() {
-    const gl = renderer.getContext();
-    const names = gl.getExtension("WEBGL_debug_renderer_info");
-    return String(names ? gl.getParameter(names.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-  }
-
   // A fixed walk past five works, counting every frame: the same test on every device.
   async function measure(): Promise<RoomMeasure | null> {
     if (measuring || !plan) return null;
@@ -1698,56 +1630,36 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       usual: part(0.5),
       slow: part(0.95),
       slowest: frames.length ? frames[frames.length - 1] : 0,
-      card: cardName(),
+      card: cardName(renderer),
       screenRatio: window.devicePixelRatio || 1,
       parts,
     };
   }
 
-  // Where a frame's time goes while the visitor looks out at the garden: it is drawn whole, then without
-  // the garden's leaves, birds and spray, then without the garden, and each is timed. Told with the
+  // Where a frame's time goes while the visitor looks out at the garden (`room-timed.ts`). Told with the
   // smoothness, so that what is slow on a machine can be seen and not guessed at.
   function partsOf() {
     if (!garden || !plan?.windows.length || gone) return null; // timed looking out through a window wall
-    const gl = renderer.getContext();
-    const dot = new Uint8Array(4);
-    const once = () => {
-      draw();
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
-    };
-    const timed = () => {
-      once();
-      const start = performance.now();
-      let count = 0;
-      do {
-        once();
-        count += 1;
-      } while (count < 5 && performance.now() - start < 250);
-      return (performance.now() - start) / count;
-    };
+    const outside = garden.group;
     const before = { ...eye };
-    const shown = garden.group.visible;
+    const shown = outside.visible;
     const was = gardenShown;
+    const show = (on: boolean) => {
+      gardenShown = on;
+      outside.visible = on;
+    };
     Object.assign(eye, { x: 0, z: 0, y: HANGING.eyeHeight, yaw: -Math.PI / 2, pitch: 0, zoom: 1, ox: 0, oy: 0 });
     placeCamera();
-    gardenShown = true;
-    garden.group.visible = true;
+    show(true);
     camera.layers.enableAll();
     garden.update(performance.now());
     skyOverhead();
-    const whole = timed();
-    const many = garden.group.children.filter((child) => (child as THREE.InstancedMesh).isInstancedMesh && child.visible);
-    for (const child of many) child.visible = false;
-    const bare = timed();
-    for (const child of many) child.visible = true;
-    gardenShown = false;
-    garden.group.visible = false;
-    const room = timed();
+    const parts = timedParts(renderer, garden, draw, show);
     gardenShown = was;
-    garden.group.visible = shown;
+    outside.visible = shown;
     Object.assign(eye, before);
     placeCamera();
-    return { whole, garden: Math.max(0, whole - room), leaves: Math.max(0, whole - bare), room };
+    return parts;
   }
 
   // ---------------------------------------------------------------- size, settings, lifetime

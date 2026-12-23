@@ -130,8 +130,6 @@ const INSIDE = 0.005;
 const FINE = { wall: 52, near: 210, ceiling: 52, well: 46, floor: 84, ledge: 40, lining: 60, frame: 110, work: 60, small: 40, seat: 90, slat: 60, card: 60 };
 /** How far round a work its wall is given more light samples: as far as the strip behind it glows. */
 const NEAR = 0.15;
-/** Where the pattern of wood cut across starts: the shader draws its rings rather than its grain there. */
-export const ENDS = 100;
 /** Which kind of plate a door's lever is, beside the sockets (1), the switch (2), the climate box (3) and the way out (4): each has its pattern ten metres further on. */
 export const LEVER = 5;
 /** And of the lamps' parts, beside plain metal: the underside of the track (across it, then along it), and each lamp's head, so many numbers for every lamp. */

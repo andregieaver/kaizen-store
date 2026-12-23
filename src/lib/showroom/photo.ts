@@ -13,12 +13,14 @@
 
 import * as THREE from "three";
 
+import { byHand, stuckOn } from "./by-hand";
 import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
 import { glassOf } from "./glass-pieces";
 import type { Glass } from "./glass-pieces";
 import { DICE_SIDE, dice } from "./glsl/dice";
 import { DULL_FROM, waysFrom } from "./glsl/dull";
+import { platesLaid } from "./glsl/mirror";
 import { FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
@@ -27,6 +29,7 @@ import { CANVAS_EDGES } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
+import { markNumbers, marksOf } from "./marks";
 import { ceilingOf, groupOf, kindsOf, lotsOf, paintsOf, wordsOf } from "./photo-kinds";
 import type { Group, Words } from "./photo-kinds";
 import { amounts, cameraFor, FLOOR_SCANS, glowOf, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY, WIDE } from "./photo-look";
@@ -36,9 +39,9 @@ import * as S from "./photo-shaders";
 import { roofSky } from "./photo-sky";
 import { kitsOf, programsOf } from "./programs";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
-import { benchesOf, cross, LEDGE, long, STUFFS } from "./solid";
+import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers, standNumbers, widensFor } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, standNumbers, widensFor } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -183,8 +186,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uBars: { value: new THREE.Vector4() },
     uHigh: { value: new THREE.Vector2() },
     uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+    uLaid: { value: new THREE.Vector4() },
     uDoor: { value: new THREE.Vector4() },
     uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
+    uLeaf: { value: new THREE.Vector4(...leafNumbers(null)) },
+    uMarks: { value: markNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uLining: { value: new THREE.Vector4() },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
@@ -326,7 +332,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   function shapeOf(pieces: readonly DrawnPiece[]): THREE.BufferGeometry {
     const count = pieces.length * 4;
-    const [place, normal, at, light, disc, info, near, sides, beyond] = [3, 3, 2, 2, 3, 1, 4, 2, 3].map((n) => new Float32Array(count * n));
+    const [place, normal, at, light, disc, info, near, sides, beyond, askew] = [3, 3, 2, 2, 3, 1, 4, 2, 3, 3].map((n) => new Float32Array(count * n));
     const index: number[] = [];
     // Which way a corner is moved to make a piece a hair larger than it is, or what lies behind shows as a thread of light where two pieces meet: how far is the vertex shader's to say.
     const hair = (side: Triple, sign: number) => (long(side) > 0.05 ? sign / long(side) : 0);
@@ -337,7 +343,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([s, t], k) => {
         const v = i * 4 + k;
         const [a, b] = [hair(p.u, 2 * s - 1), hair(p.v, 2 * t - 1)];
-        place.set([p.o[0] + p.u[0] * s + p.v[0] * t, p.o[1] + p.u[1] * s + p.v[1] * t, p.o[2] + p.u[2] * s + p.v[2] * t], v * 3);
+        const corner: Triple = [p.o[0] + p.u[0] * s + p.v[0] * t, p.o[1] + p.u[1] * s + p.v[1] * t, p.o[2] + p.u[2] * s + p.v[2] * t];
+        place.set(corner, v * 3);
+        if (p.work >= 0) askew.set(byHand(boxes[p.work], p.work, p.stuff, corner), v * 3);
         beyond.set([p.u[0] * a + p.v[0] * b, p.u[1] * a + p.v[1] * b, p.u[2] * a + p.v[2] * b], v * 3);
         normal.set([n[0] / far, n[1] / far, n[2] / far], v * 3);
         at.set([p.at[0] + p.at[2] * s, p.at[1] + p.at[3] * t], v * 2);
@@ -350,7 +358,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
     });
     const shape = once(new THREE.BufferGeometry());
-    for (const [name, values, n] of [["position", place, 3], ["normal", normal, 3], ["at", at, 2], ["light", light, 2], ["disc", disc, 3], ["info", info, 1], ["near", near, 4], ["size", sides, 2], ["beyond", beyond, 3]] as const) shape.setAttribute(name, new THREE.BufferAttribute(values, n));
+    for (const [name, values, n] of [["position", place, 3], ["normal", normal, 3], ["at", at, 2], ["light", light, 2], ["disc", disc, 3], ["info", info, 1], ["near", near, 4], ["size", sides, 2], ["beyond", beyond, 3], ["askew", askew, 3]] as const) shape.setAttribute(name, new THREE.BufferAttribute(values, n));
     shape.setIndex(index);
     return shape;
   }
@@ -377,7 +385,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
     // The strips on the ledges are seen in a mirror ceiling alone, and shine on nothing a visitor sees straight.
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
-    const told = hungNumbers(traced.spots, room.boxes, strips);
+    const told = hungNumbers(traced.spots, room.boxes.map((box, i) => ({ ...box, card: stuckOn(box, i) })), strips);
     room.works.forEach(({ cell }, i) => told.set([cell.u0, cell.v0], (i * HUNG_DOTS + 6) * 4 + 2));
     const lamps = Math.max(room.boxes.length, traced.spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
@@ -391,11 +399,16 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uHigh.value.set(...roof.high);
     // Where the walls stand and the opening in them is: paint is filled into their corners and worn on its edges.
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
+    uniforms.uLaid.value.set(...platesLaid(roof.walls));
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
     if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
     [boxes, door] = [room.boxes, doorNumbers(room.plan.passage)];
     uniforms.uDoor.value.set(...door);
     standNumbers(benchesOf(room.plan)).forEach((one, i) => uniforms.uStands.value[i].set(...one));
+    // The light may have been made before a room had a service door: there is none without its lever.
+    const lever = traced.pieces.some(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
+    uniforms.uLeaf.value.set(...leafNumbers(lever ? leafOf(room.plan, options.plaques) : null));
+    markNumbers(marksOf(room.plan, options.plaques, [uniforms.uOwn.value.x, uniforms.uOwn.value.y])).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));
@@ -1106,6 +1119,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     dirty: () => {
       stale = true;
     },
+    making: () => there < 2,
     state: () => ({ samples: count, of: most, mirrored: uniforms.uMirrored.value }),
     dispose() {
       gone = true;

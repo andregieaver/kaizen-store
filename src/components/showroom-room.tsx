@@ -175,7 +175,7 @@ async function pageFonts(box: HTMLElement): Promise<{ body: string; display: str
   const heading = box.querySelector("h2");
   const display = (heading && getComputedStyle(heading).fontFamily) || body;
   try {
-    const wanted = [`500 200px ${display}`, `500 31px ${body}`, `600 25px ${body}`, `400 25px ${body}`].map((font) => document.fonts.load(font));
+    const wanted = [`500 200px ${display}`, `500 31px ${body}`, `italic 400 25px ${body}`, `600 25px ${body}`, `400 25px ${body}`].map((font) => document.fonts.load(font));
     await Promise.race([Promise.all(wanted), wait(1800)]);
   } catch {
     // The fallback fonts will do.
@@ -340,8 +340,8 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
         made.setActive(true);
         made.resize();
       }
-      // Whoever left while it was still being made, and comes back, waits for it as well.
-      await Promise.race([made.ready, wait(READY_WAIT_MS)]);
+      // Whoever left while it was still being made, and comes back, waits for it as well; who has seen it has it at once.
+      if (!lifted) await Promise.race([made.ready, wait(READY_WAIT_MS)]);
       if (!live()) return;
       report();
       // A link to one work opens the room in front of it.

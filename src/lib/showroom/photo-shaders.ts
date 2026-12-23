@@ -19,7 +19,7 @@ import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { f, id } from "./glsl/words";
-import { AT_BACK, GLAZED, WORKS } from "./glsl/works";
+import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
 import { BACKING, LIT, SLAT, STUFFS } from "./solid";
 
@@ -78,14 +78,14 @@ Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   Face s = plainFace(stuff, n);
   if (stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
-  else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n);
+  else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n, wide);
   else if (stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
-  else if (stuff == ${id("plate")}) plateFace(s, p, n, at, wide, near);
+  else if (stuff == ${id("plate")}) plateFace(s, at, wide);
   else if (stuff == ${id("gap")}) gapFace(s, p, wide);
   else if (stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
 #ifdef BENCHES
-  else if (stuff == ${id("seat")}) seatFace(s, at, wide, near);
-  else if (stuff == ${id("steel")}) steelFace(s, p, n, wide, near);
+  else if (stuff == ${id("seat")}) seatFace(s, p, n, wide, near);
+  else if (stuff == ${id("steel")}) steelFace(s, p);
 #endif
 #ifdef SLATS
   else if (stuff == ${id("slat")}) slatFace(s, p, at, wide, near);
@@ -134,6 +134,7 @@ in float info;
 in vec4 near;
 in vec2 size;
 in vec3 beyond;
+in vec3 askew;
 uniform mat4 projectionMatrix, viewMatrix;
 uniform vec3 uEye;
 uniform float uDot;
@@ -159,7 +160,8 @@ void main() {
   vStuff = int(mod(info, 64.0) + 0.5);
   vNear = near;
   vSize = size;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
+  // A work is drawn as somebody hung it, and reckoned with where it would hang straight (by-hand.ts).
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPlace + askew, 1.0);
 }`;
 
 /** How near everything is, before any of it is painted. */
@@ -192,7 +194,10 @@ uniform float uBar, uGlassy, uWood;
 uniform vec4 uSides;                 // a canvas's sides: their colour, and whether they have one
 uniform float uPainted;              // how far its picture is a painting (pictures.ts)
 ${WORKS}
-#elif defined(SLATS)
+#else
+${BESIDE}
+#endif
+#if !defined(WORK) && defined(SLATS)
 uniform sampler2D uSlats;            // where the light of the passage's slats lies (rays.ts, farSlats)
 const float SLAT_WIDE = ${SLAT.wide.toFixed(4)}, SLAT_GAP = ${SLAT.gap.toFixed(4)}, SLAT_DEEP = ${SLAT.deep.toFixed(4)}, SLAT_NEXT = SLAT_WIDE + SLAT_GAP;
 // What part one of its dots has in what the slats' faces mirror, as far as they run together (much): the slats' sides and the cloth take as much of it
@@ -254,6 +259,11 @@ void main() {
   if (silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
     if (OF == ${id("wall")} || OF == ${id("ceiling")}) paintNear(s, OF, vPlace, N, wide);
+    else if (OF == ${id("plate")}) plateNear(s, vPlace, N, vAt, wide);
+#ifdef BENCHES
+    else if (OF == ${id("seat")}) seatNear(s, vPlace, N, wide);
+    else if (OF == ${id("steel")}) steelNear(s, vPlace, N, wide);
+#endif
   } else {
     // A mirror: what is seen of it itself is what lies on it.
     plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
@@ -272,25 +282,32 @@ void main() {
   glass = uGlassy > 0.5 && ${GLAZED};
   if (picture || framed || mount) own = uWork;
   vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), mine = vec3(0.0);
+  if (picture) mine = fileAt(vAt, OF == ${id("side")} ? 2.0 * uHalf : vSize, wide);
   if (framed) barSeen(s, N, X, uHalf - abs(vAt), wide);
   else if (OF == ${id("side")}) {
     vec2 in_ = (1.0 - abs(2.0 * vAt - 1.0)) * uHalf;
     bool over = abs(N.y) > 0.5;
-    mine = clothSeen(s, vAt, 2.0 * uHalf, over ? in_.y : in_.x, over ? in_.x : in_.y, wide);
+    mine = clothSeen(s, mine, vAt, 2.0 * uHalf, over ? in_.y : in_.x, over ? in_.x : in_.y, wide);
     // A primed side, or a black one, is no part of the picture: it stands in the room's light as the wall beside it does.
     if (uSides.a > 0.5) { s.tone = mine; picture = false; }
-    s.n = normalize(N + uFacing * turnsAt(over ? in_.y : in_.x, ROUND_CLOTH, wide));
+    vec2 q = (vAt - 0.5) * 2.0 * uHalf;
+    s.n = normalize(N + uFacing * turnsAt(over ? in_.y : in_.x, roundOf(over ? q.x : q.y), wide));
   } else if (picture) {
     vec2 q = (vAt - 0.5) * vSize, in_ = 0.5 * vSize - abs(q);
-    mine = glass ? paperSeen(s, X, vAt, vSize, wide) : paintSeen(s, X, vAt, vSize, wide);
+    if (glass) paperSeen(s, X, vAt, vSize); else paintSeen(s, mine, X, vAt, vSize, wide);
     // Cloth goes on round its stretcher, and bends there.
-    if (uBar <= 0.0) s.n = normalize(s.n + X * sign(q.x) * turnsAt(in_.x, ROUND_CLOTH, wide) + vec3(0.0, sign(q.y) * turnsAt(in_.y, ROUND_CLOTH, wide), 0.0));
+    if (uBar <= 0.0) s.n = normalize(s.n + X * sign(q.x) * turnsAt(in_.x, roundOf(q.y), wide) + vec3(0.0, sign(q.y) * turnsAt(in_.y, roundOf(q.x), wide), 0.0));
     else L *= shadeInside(uHalf - uBar - abs(q));
   } else if (mount) {
     // The card is white through and through, and whitest where its window is cut.
     if (dot(N, uFacing) < 0.9) s.tone *= 1.07;
     else if (${AT_BACK}) reached = behindSheet(L, vAt - vec2(${f(BACKING)}, 0.0), wide);
     else L *= shadeInside(uHalf - uBar - abs(vAt));
+  } else if (OF == ${id("card")} && dot(N, uFacing) > 0.9) {
+    // A label is never quite flat: each leans its own way, and one of its lower corners has come a little loose.
+    vec2 lot = specks(vec2(float(uWork), 3.0), 9) - 0.5;
+    float loose = smoothstep(0.8, 2.0, (lot.x > 0.0 ? vAt.x : 1.0 - vAt.x) + 1.0 - vAt.y);
+    s.n = normalize(N + X * (0.08 * lot.x - 0.12 * sign(lot.x) * loose) + vec3(0.0, 0.06 * lot.y + 0.1 * loose, 0.0));
   }
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
   L *= 1.0 + 0.45 * (s.n.y - N.y);
@@ -298,7 +315,7 @@ void main() {
   if (OF == ${id("seat")} || OF == ${id("steel")} || OF == ${id("plate")} && vHole < 0.0 || OF == ${id("ceiling")} && min(vSize.x, vSize.y) < 0.15 || OF == ${id("slat")} && wide < 0.006) {
     // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
-    float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : 0.0014, reach = max(round_, wide);
+    float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
     vec3 U = normalize(cross(abs(N.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), N)), W = cross(N, U);
     // Which of the two the piece's first edge runs along is told by how its place changes over the screen.
     vec3 along = normalize(dFdx(vPlace) * dFdx(vDisc.x) + dFdy(vPlace) * dFdy(vDisc.x) + 1e-9 * U);
@@ -307,8 +324,8 @@ void main() {
     b *= sign(dot(b, dFdx(vPlace) * dFdx(vDisc.y) + dFdy(vPlace) * dFdy(vDisc.y)) + 1e-12);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
     s.n = normalize(s.n + a * sign(vDisc.x) * off.x + b * sign(vDisc.y) * off.y);
-    // Wood is touched most along its edges: rubbed smooth there, and paler.
-    float rubbed = OF == ${id("seat")} || OF == ${id("slat")} ? max(off.x, off.y) : 0.0;
+    // A slat is touched most along its edges: rubbed smooth there, and paler.
+    float rubbed = OF == ${id("slat")} ? max(off.x, off.y) : 0.0;
     s.tone *= 1.0 + 0.2 * rubbed;
     s.rough *= 1.0 - 0.25 * rubbed;
   }
@@ -329,17 +346,20 @@ void main() {
   if (OF == ${id("floor")} && silver < 0) L *= standing(vPlace, wide);
 #endif
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
+  if (OF == ${id("wall")} && silver < 0) L *= besideWorks(vPlace, int(vNear.w + 0.5));
 #endif
   vec3 faces = s.n, others = vec3(0.0), instead = vec3(0.0);  // the way it faces for the light on it; what lamps add to that from close by; and what stands for it where it lies far off
   bool swapped = false;
 #ifdef WORK
   if (glass) {
-    // The pane, a finger's breadth of air before print and card alike. No frame hangs quite straight: its top stands a little further out than its foot, each its own way.
+    // The pane, a finger's breadth of air before print and card alike. No frame hangs quite straight: its top stands a little further out than its foot, each its own way. And no pane so thin
+    // is flat: it bows by a millimetre or two, and so shows a little more of the room than a mirror would.
     outward = 0.0022;
-    s.n = normalize(uFacing + X * 0.012 * (speck(vec3(float(uWork), 1.0, 6.0)) - 0.5) - vec3(0.0, 0.003 + 0.009 * speck(vec3(float(uWork), 2.0, 6.0)), 0.0));
+    vec2 q = 0.024 * (picture ? (vAt - 0.5) * vSize : vAt - vec2(${AT_BACK} ? ${f(BACKING)} : 0.0, 0.0));
+    s.n = normalize(uFacing + X * (0.012 * (speck(vec3(float(uWork), 1.0, 6.0)) - 0.5) + q.x) + vec3(0.0, q.y - 0.003 - 0.009 * speck(vec3(float(uWork), 2.0, 6.0)), 0.0));
     s.rough = 0.0;
-    // It gives back a twentieth of what is opposite, a little greener. Bare window glass gives back a twelfth, and would take the depth from every dark print.
-    s.f0 = 0.05;
+    // It gives back a sixteenth of what is opposite, a little greener. Bare window glass gives back a twelfth, and would take the depth from every dark print.
+    s.f0 = 0.062;
     gloss = vec3(0.92, 1.0, 0.95);
   }
   const bool plaster = false, matt = false;
@@ -383,8 +403,14 @@ void main() {
   bool matt = plaster || afar || OF == ${id("slat")} || OF == ${id("seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
   // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
-  // What goes astray on a mirror's grease or its ground edges is held as short as what a dark wall mirrors.
+  // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
+#ifdef WORK
+  // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on.
+  float film = picture && !glass ? 1.3 * smoothstep(0.62, 0.3, s.rough) : 0.0, broad = 0.5;
+#else
+  float film = dark, broad = s.rough;
+#endif
   // What sends a ray on: all that shines, and at rest matt paint, too.
   bool shiny = afar || glass || silver >= 0 || OF != ${id("gap")} && OF != ${id("felt")} && OF != ${id("card")} && OF != ${id("back")} && OF != ${id("mount")} && OF != ${id("slot")} && OF != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
   bool rays = (shiny || ends) && dot(V, s.n) > 0.0;
@@ -519,8 +545,8 @@ void main() {
       vec3 bright = back * sunHere(q, fn, cone, first ? turn : fract(turn + 0.37), !counted, straight), spots = vec3(0.0);
       if (live(stuff) && next < 0) {
         vec3 mirrored_;
-        spots = spotsAt(q, fn, near_, !first && (stuff == ${id("card")} || stuff == ${id("plate")}) ? -1 : work, cone, V, s.rough, first && dark > 0.0 ? s.f0 : 0.0, mirrored_);
-        if (first) veil = dark * mirrored_;
+        spots = spotsAt(q, fn, near_, !first && (stuff == ${id("card")} || stuff == ${id("plate")}) ? -1 : work, cone, V, broad, first && film > 0.0 ? s.f0 : 0.0, mirrored_);
+        if (first) veil = film * mirrored_;
       }
       if (first) {
         sunny = back * straight;
@@ -661,7 +687,8 @@ void main() {
   // What is looked at itself, in the light that was found for it.
 #ifdef WORK
   if (OF == ${id("card")}) {
-    s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
+    // Print is never sharper than the eye that looks at it.
+    s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
     // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
     if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73);
     else {
