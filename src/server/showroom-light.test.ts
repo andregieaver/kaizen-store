@@ -13,7 +13,9 @@ vi.mock("./replicate-fetch", () => ({
 vi.mock("./catalog", () => ({ catalogTag: (id: string) => `catalog:${id}` }));
 
 import type { ShowroomBlock } from "@/lib/page-content";
+import { SHOWROOM_GLASS } from "@/lib/showroom";
 import type { ShowroomWork } from "@/lib/showroom";
+import { SHOWROOM_CEILINGS, SHOWROOM_FLOORS, SHOWROOM_PASSAGES } from "@/lib/showroom-choices";
 import type { ShowroomLook } from "@/lib/showroom-choices";
 
 import { lightAddress, roomLight, shapedWorks } from "./showroom-light";
@@ -89,6 +91,13 @@ describe("the light of a room", () => {
       key({ plaques: "below" }),
       key({ passage: "black" }),
       key({ passage: "slats" }),
+      // What comes in by the windows: which there are, the season outside them, and the blinds, their turn and their cloth.
+      key({ garden: true }),
+      key({ cornerWest: true }),
+      key({ garden: true, season: "winter" }),
+      key({ garden: true, blinds: "vertical" }),
+      key({ garden: true, blinds: "vertical", blindTurn: 0.3 }),
+      key({ garden: true, blinds: "vertical", blindColour: "#223344" }),
       key({}, works.slice(0, 3)),
       key({}, [work(1, { aspect: 0.81 }), ...works.slice(1)]),
       key({}, [work(1, { size: { widthCm: 60, heightCm: 80 } }), ...works.slice(1)]),
@@ -98,6 +107,19 @@ describe("the light of a room", () => {
     ];
     expect(keys.every(Boolean)).toBe(true);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("is there for every choice of a room: each floor and ceiling, mirrors too, each way through, and each window on the garden", () => {
+    const looks: ShowroomLook[] = [
+      ...SHOWROOM_FLOORS.map((floor) => ({ floor })),
+      ...SHOWROOM_CEILINGS.map((ceiling) => ({ ceiling })),
+      ...SHOWROOM_PASSAGES.map((passage) => ({ passage })),
+      ...SHOWROOM_GLASS.map((glass) => ({ [glass]: true })),
+      { floor: "mirror", ceiling: "mirror", garden: true, garden2: true, blinds: "vertical", cornerBlinds: "vertical", corner2West: true },
+    ];
+    for (const look of looks) expect([look, key(look)]).toEqual([look, expect.stringMatching(/^[0-9a-f]{32}$/)]);
+    // The second room's windows count only while there is one.
+    expect(key({ garden2: true }, works.slice(0, 3))).toBe(key({}, works.slice(0, 3)));
   });
 
   it("is that of the room a visitor enters: works for business buyers alone are not in it", () => {
@@ -110,7 +132,6 @@ describe("the light of a room", () => {
     expect(roomLight({ look: {}, hang: undefined, sideCm: undefined }, works)).toBeNull();
     expect(roomLight({ look: undefined, hang: undefined, sideCm: undefined }, works)).toBeNull();
     expect(key({}, [])).toBeNull();
-    for (const look of [{ garden: true }, { cornerWest: true }] satisfies ShowroomLook[]) expect(key(look)).toBeNull();
     expect(key({}, [...works, work(5, { aspect: null })])).toBeNull();
   });
 

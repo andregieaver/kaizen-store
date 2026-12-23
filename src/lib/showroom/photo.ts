@@ -21,7 +21,7 @@ import { CANVAS_EDGES } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
-import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, mirrorsOf, photoLook, SUN_WAY } from "./photo-look";
+import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, mirrorsOf, ownNumber, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -129,6 +129,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uGlassBars: { value: four() },
     uGlassRow: { value: four() },
     uLaid: { value: LAID.indexOf(setup.floor) },
+    uOwn: { value: 0 },
     uBoxes: { value: null as THREE.Texture | null },
     uPieces: { value: null as THREE.Texture | null },
     uHung: { value: null as THREE.Texture | null },
@@ -350,6 +351,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uHigh.value.set(...roof.high);
     // Where the walls stand and the opening in them is: paint is filled into their corners and worn on its edges.
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
+    uniforms.uOwn.value = ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]);
     uniforms.uDoor.value.set(...doorNumbers(room.plan.passage));
     standNumbers(benchesOf(room.plan)).forEach((one, i) => uniforms.uStands.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];

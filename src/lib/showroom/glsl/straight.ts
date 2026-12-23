@@ -134,10 +134,10 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
     // Somebody aimed and focused each of them by hand: a few centimetres aside, a little wider or closer, a little stronger or weaker.
     vec2 lot = chance(uvec2(i, 31)), set = fract(lot * 57.31);
-    q = (q + 0.16 * (lot - 0.5)) * (0.95 + 0.1 * set.x);
+    q = (q + 0.26 * (lot - 0.5)) * (0.93 + 0.14 * set.x);
     // And where its reflector ends, a beam has a second edge, faint and soft.
-    float beam = ${BEAM} + 0.016 * (1.0 - smoothstep(0.86, 1.14, length(q) / (2.1 + 0.5 * set.y)));
-    float much = (0.94 + 0.12 * fract(set.y * 31.7)) * at.w * beam * facing / (far * far2) - ${f(LEAST)};
+    float beam = ${BEAM} + 0.022 * (1.0 - smoothstep(0.86, 1.14, length(q) / (2.1 + 0.5 * set.y)));
+    float much = (0.92 + 0.16 * fract(set.y * 31.7)) * at.w * beam * facing / (far * far2) - ${f(LEAST)};
     if (much <= 0.0) continue;
     for (int j = 0; j < 3; j++) {
       int work = ((list.w >> (8 * j)) & 255) - 1;
@@ -146,7 +146,7 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
     }
     // No lens throws an even light: there are faint rings in it and it leans a little to one side, on each lamp another way.
     float ring = dot(q, q), odd = float(i);
-    much *= 1.0 + (0.03 * sin(3.1 * ring + 1.7 * odd) + 0.03 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd)) / (1.0 + 0.1 * ring);
+    much *= 1.0 + (0.04 * sin(3.1 * ring + 1.7 * odd) + 0.04 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd)) / (1.0 + 0.1 * ring);
     // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
     float warm = 0.03 * (fract(set.x * 17.3) - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { drawnBytes, megabytes, planFor, readBytes } from "./photo-plan";
+import { planFor } from "./photo-plan";
+import { drawnBytes, megabytes, readBytes } from "./photo-plan-test-support";
 
 describe("what the photoreal room takes of a device's memory", () => {
   const taken = (phone: boolean, page: number, share: number, works: number, garden = false) => {

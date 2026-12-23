@@ -66,7 +66,6 @@ export const showroomSettingsEn = {
     on: "You see the room in its own light. Colours and lamps change at once; after you save, shadows and reflected light follow within minutes.",
     other: "The works have changed since this room's light was worked out. It is worked out again by itself within some minutes.",
     failed: "The light could not be fetched, so the room has its ordinary look. Reload the page to try again.",
-    glass: "Not with windows on the garden yet. Until then the room has its ordinary look.",
   },
   walls: "Walls",
   wallKinds: { chalk: "Chalk", clay: "Clay", ink: "Ink" },

@@ -86,14 +86,6 @@ export const SHOWROOM_GLASS_BY_ROOM = [
 export const SHOWROOM_GLASS = [...SHOWROOM_GLASS_BY_ROOM[0], ...SHOWROOM_GLASS_BY_ROOM[1]] as const;
 export type ShowroomGlass = (typeof SHOWROOM_GLASS)[number];
 
-/**
- * What in a look the photoreal look cannot draw yet (D1080), for this many works; null when it can draw the room. Until it can, such a room
- * keeps the ordinary look, and its settings say why.
- */
-export function photoWaits(look: ShowroomLook | undefined, works: number): "glass" | null {
-  const rooms = showroomPassage(look, works) === "none" ? SHOWROOM_GLASS_BY_ROOM.slice(0, 1) : SHOWROOM_GLASS_BY_ROOM;
-  return rooms.some((glass) => glass.some((one) => look?.[one])) ? "glass" : null;
-}
 /** Whether a look has a window wall, in either room: blinds hang at those. */
 export const hasWindowWall = (look: ShowroomLook | undefined): boolean => Boolean(look?.garden || look?.garden2);
 /** Whether a look has a corner window, in either room: those have blinds of their own (D1072). */
