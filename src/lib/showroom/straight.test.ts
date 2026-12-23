@@ -145,6 +145,35 @@ describe("the sun", () => {
     // The two may only differ on the very edges, where one counts a millimetre of rubber that the other does not.
     expect(off / tried).toBeLessThan(0.012);
   });
+
+  /** How much of it lies about a place, as a surface sees it that blurs so much (`sunAbout` in `glsl/straight.ts`), of all that `past` lets through. */
+  const about = ({ roof, panes, rim, bars, high }: ReturnType<typeof roofNumbers>, i: number, p: Triple, spread: number) => {
+    const far = (high[0] - p[1]) / SUN_WAY[1];
+    const covered = (v: number, from: number, to: number, soft: number) => Math.min(1, Math.max(0, (Math.min(v + soft, to) - Math.max(v - soft, from)) / (2 * soft)));
+    const [cx, cz, a, b] = roof[i];
+    const [sx, sz] = [0, 2].map((k) => spread * Math.hypot(1, SUN_WAY[k] / SUN_WAY[1]));
+    const open = (1 - (bars[1] - bars[0]) / (2 * a)) * (1 - (bars[3] - bars[2]) / panes[i]);
+    return open * covered(p[0] + SUN_WAY[0] * far - cx, rim[0] - a, a - rim[1], sx) * covered(p[2] + SUN_WAY[2] * far - cz, rim[2] - b, b - rim[3], sz);
+  };
+
+  it("loses nothing where a dull surface blurs its patches: a ray that tells of the sun about a place brings as much as many that find it or miss it", () => {
+    const { plan } = room(20);
+    const numbers = roofNumbers(plan.rooms, SUN_WAY);
+    plan.rooms.forEach((_, i) => {
+      const alone = { ...numbers, roof: [numbers.roof[i]] };
+      for (const spread of [0.05, 0.4, 1.5]) {
+        let [sharp, soft] = [0, 0];
+        // Over a stretch of floor so wide that all of the blurred patch lies on it, walls or not.
+        for (let k = 0; k < 60000; k += 1) {
+          const p: Triple = [plan.rooms[i].cx + (((k * 0.754877) % 1) - 0.5) * 16, 0, plan.rooms[i].cz + (((k * 0.56984) % 1) - 0.5) * 16];
+          sharp += past(alone, p) ? 1 : 0;
+          soft += about(numbers, i, p, spread);
+        }
+        expect(sharp).toBeGreaterThan(500);
+        expect(Math.abs(soft / sharp - 1), `blurred by ${spread} m in room ${i}`).toBeLessThan(0.02);
+      }
+    });
+  });
 });
 
 describe("the paint", () => {
