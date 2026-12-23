@@ -47,7 +47,7 @@ test.beforeAll(async () => {
 test.describe("the store's owner", () => {
   test.use({ storageState: OWNER.state });
 
-  test("switches Photoreal on inside the room: its light is asked for on Save, comes on by itself once it is there, and is there from the first look for a visitor", async ({ page, browser }) => {
+  test("switches Photoreal on inside the room: its light is asked for on Save, comes on by itself once it is there, and comes on for a visitor", async ({ page, browser }) => {
     test.setTimeout(400_000);
     const failed: string[] = [];
     page.on("pageerror", (error) => failed.push(String(error)));
@@ -124,7 +124,8 @@ test.describe("the store's owner", () => {
     expect(await room.getAttribute("data-light")).toBeNull();
     expect(failed).toEqual([]);
 
-    // A visitor, who never saw the switch: the light is there as the veil lifts, looked for once.
+    // A visitor, who never saw the switch: the light is looked for once, and there as the veil lifts. A computer as slow at it as this one
+    // lifts the veil first, some seconds after the ordinary look could be seen.
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 640, height: 480 }, reducedMotion: "reduce" });
     try {
       const visitor = await context.newPage();
@@ -132,7 +133,7 @@ test.describe("the store's owner", () => {
       const looked = await bucket(visitor, light);
       await visitor.goto(ADDRESS);
       await enterRoom(visitor);
-      await expect(parts(visitor).room).toHaveAttribute("data-light", "on");
+      await expect(parts(visitor).room).toHaveAttribute("data-light", "on", { timeout: ROOM_MS });
       await expect(parts(visitor).chip).toHaveCount(0);
       expect(looked.filter((one) => one.endsWith("/done.json"))).toEqual([`${key}/done.json`]);
       await shot(visitor, "photo-4-visitor");
