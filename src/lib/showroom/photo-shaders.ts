@@ -19,7 +19,7 @@ import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { f, id } from "./glsl/words";
-import { AT_BACK, GLAZED, WORKS } from "./glsl/works";
+import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
 import { BACKING, LIT, SLAT, STUFFS } from "./solid";
 
@@ -194,7 +194,10 @@ uniform float uBar, uGlassy, uWood;
 uniform vec4 uSides;                 // a canvas's sides: their colour, and whether they have one
 uniform float uPainted;              // how far its picture is a painting (pictures.ts)
 ${WORKS}
-#elif defined(SLATS)
+#else
+${BESIDE}
+#endif
+#if !defined(WORK) && defined(SLATS)
 uniform sampler2D uSlats;            // where the light of the passage's slats lies (rays.ts, farSlats)
 const float SLAT_WIDE = ${SLAT.wide.toFixed(4)}, SLAT_GAP = ${SLAT.gap.toFixed(4)}, SLAT_DEEP = ${SLAT.deep.toFixed(4)}, SLAT_NEXT = SLAT_WIDE + SLAT_GAP;
 // What part one of its dots has in what the slats' faces mirror, as far as they run together (much): the slats' sides and the cloth take as much of it
@@ -336,6 +339,7 @@ void main() {
 #ifndef WORK
   if (OF == ${id("floor")} && silver < 0) L *= standing(vPlace, wide);
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
+  if (OF == ${id("wall")} && silver < 0) L *= besideWorks(vPlace, int(vNear.w + 0.5));
 #endif
   vec3 faces = s.n, others = vec3(0.0), instead = vec3(0.0);  // the way it faces for the light on it; what lamps add to that from close by; and what stands for it where it lies far off
   bool swapped = false;

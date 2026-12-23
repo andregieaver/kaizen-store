@@ -202,5 +202,22 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
 }
 `;
 
+/** The wall beside a work: for the room's own programs. */
+export const BESIDE = /* glsl */ `
+// Close by a frame a wall sees half as much of the room, and the sheet of light is too coarse for all of that shade: so it is darkest right beside the frame, and less and less so for
+// a hand's breadth. By day most of the light comes from the sky, and has it already. works: which stand close by, as spotsAt has them.
+float besideWorks(vec3 p, int works) {
+  float left = 1.0, much = uSunLit.g > 0.0 ? 0.1 : 0.36;
+  for (int j = 0; j < 3; j++) {
+    int work = ((works >> (8 * j)) & 255) - 1;
+    if (work < 0) break;
+    vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0);
+    float far = length(max(abs(vec2(dot(p.xz - at.xz, x.xy), p.y - at.y)) - vec2(at.w, x.z), 0.0));
+    left *= 1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06));
+  }
+  return left;
+}
+`;
+
 /** What of a work lies behind its glass, where it has one. */
 export const GLAZED = `(OF == ${id("work")} || OF == ${id("mount")})`;
