@@ -85,6 +85,8 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
 }
 ${SKY}${ASKEW}
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
+// How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
+vec3 bleach(vec3 tone) { return 0.3 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = 1.0;
@@ -291,8 +293,7 @@ void main() {
     // The sun falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
     if (vStuff == ${id("floor")}) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(uTone[vStuff].rgb, vec3(1.0)), 0.4, 1.8);
     L += uSunLit * bright;
-    // So much light bleaches a strong colour in any camera: dark green in the sun is a pale green, not a bright one.
-    if (vStuff == ${id("wall")}) bleached = 0.3 * uSunLit * bright * (dot(s.tone, vec3(1.0 / 3.0)) - s.tone);
+    if (vStuff == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
     L += inTube(vStuff, vPlace, N, vAt);
     if (vStuff == ${id("ceiling")}) L += overLamps(vPlace);
@@ -447,12 +448,13 @@ void main() {
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       float cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       vec2 on = at.xy + at.zw * met.st;
-      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
+      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb, falls = vec3(0.0);
       // Dull wood, paint and floors blur the sun's patches: each of their rays tells how much sun lies about the place it finds, or the patches would come out as grains.
       float about = uRest > 0.5 && !mirrored && rough > (vStuff == ${id("floor")} ? 0.17 : 0.3) && (plaster || vStuff == ${id("floor")} || vStuff == ${id("slat")} || vStuff == ${id("seat")}) && stuff != ${id("blind")} ? sunAbout(q, met.far * rough * rough) : -1.0;
       vec3 sunlit = uSunLit * max(dot(fn, uSunWay), 0.0);
-      if (about < 0.0) light += uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
+      if (about < 0.0) falls = uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
       else light += uSunLit * windowsOnly(q, fn, cone, fract(turn + 0.37));
+      light += falls;
       if (next >= 0) {
         // Another mirror, or this one again by way of something else.
         silver = next;
@@ -475,6 +477,7 @@ void main() {
       if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
       if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
       rad = painted ? ownColour(o.tone, light) : o.tone * light;  // a work has its own colours in a mirror, too
+      if (stuff == ${id("wall")}) rad += falls * bleach(o.tone);
       bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
       // Matt paint has its faint bloom in a mirror as it has beside it.
       if (mirrored && dull && o.rough >= 0.35) rad += 0.8 * light * bloom(o.f0, o.rough, max(-dot(o.n, d), 0.0));
