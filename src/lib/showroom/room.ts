@@ -40,6 +40,8 @@ const stride = (t: number) => {
 const shortTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 /** The photoreal picture at rest (D1080): the milliseconds it may take to finish, and how much longer one of its pictures takes than one on the move. */
 const PHOTO_REST = { time: 6000, dearer: 1.8 };
+/** How long a visitor at the door waits for the photoreal look once the ordinary one is there, in milliseconds: on some computers its programs take a minute. */
+const PHOTO_WAIT = 4000;
 type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 
 /**
@@ -944,11 +946,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   // The room is ready once every work's first picture is drawn and, where it opens with glass on a garden, once the garden has come or
   // is known not to: the walls are glass from the first look, never a wall that turns to glass a moment later. The same for its light
-  // (D1080): a photoreal room is so from the first look.
+  // (D1080): a photoreal room is so from the first look, where that takes no longer than `PHOTO_WAIT`.
   let gardenDue = false;
   let whole = false; // the room has been drawn with everything that is in it
-  function readyIf() {
-    if (whole && !photo.due()) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
+  let waited = 0; // the timer of `PHOTO_WAIT`
+  function readyIf(late = false) {
+    if (whole && (late || !photo.due())) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
   }
 
   function firstPictureDone() {
@@ -1509,6 +1512,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       whole = true;
       seenWhole();
       readyIf();
+      waited = window.setTimeout(() => readyIf(true), PHOTO_WAIT);
     }
 
     // "Auto" gives up sharpness when the room stutters while it moves. When a step down does not make it
@@ -1862,6 +1866,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     gone = true;
     setActive(false);
     clearTimeout(tuneTimer);
+    clearTimeout(waited);
     if (garden) {
       scene.remove(garden.group);
       garden.dispose();
@@ -1973,7 +1978,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     setLight: (url) => {
       photo.light(url);
       // The garden is drawn another way for it, once it comes.
-      if (photo.due()) begun(renderer, camera, drawings());
+      if (garden && glassy() && photo.due()) begun(renderer, camera, drawings());
     },
     setSold: (keys) => {
       sold.clear();

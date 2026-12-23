@@ -228,7 +228,7 @@ void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   if (kind == 1.0) {
     // Two sockets in one frame, each a round well with its two holes, a screw between them and the springs of its earth above and under. In some frames
     // one of the two is for data: two small dark openings.
-    bool data = q.x > 0.0 && fract(3.7 * (dot(p, vec3(n.z, 0.0, -n.x)) - q.x)) < 0.6;
+    bool data = q.x > 0.0 && fract(1.1 * (dot(p, vec3(n.z, 0.0, -n.x)) - q.x) + 0.1) < 0.5;
     q.x = abs(q.x) - 0.0355;
     slant.x *= sign(at.x - 10.0);
     s.tone *= 1.0 - 0.45 * between(within(q, vec2(0.0275)), vec2(-0.0007, 0.0), blur) * min(1.0, 0.0007 / max(wide, 0.0007));
