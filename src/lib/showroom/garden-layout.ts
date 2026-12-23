@@ -8,6 +8,8 @@ import { createBirds } from "./garden-birds";
 import type { Birds, Crown, Perch, PerchKind } from "./garden-birds";
 import { chance, shape, growTree, hedgeBox, hedgeArc, turned, roughen, scatter, block, ribbon, faceAgain, noise, lerp } from "./garden-plants";
 import type { Shape, Spot, TreeSpec } from "./garden-plants";
+import { GARDEN_DEEP, GROUNDS } from "./garden-site";
+import type { GardenHouse, Halves } from "./garden-site";
 import type { Pair, Triple } from "./options";
 
 export type Quad = [number, number, number, number];
@@ -27,11 +29,6 @@ export interface Lamp { kind: number; at: Triple; aim: Triple; reach: number; co
 export interface Block { kind: number; low: Triple; high: Triple }
 export interface Laid { lamps: Lamp[]; blocks: Block[]; near: number; pool: Quad; jets: Triple[] }
 
-/** From the glass to the hedge at the garden's far end, in metres. */
-export const GARDEN_DEEP = 34;
-/** Round a house the grounds reach so far west of its west wall, where the west hedge stands. */
-export const GROUNDS = 12;
-
 /** What the layout builds with: the garden's materials by name and the house's own, how a shape, a flat piece of ground and a flight of cards are added, which part a place is in, the path lights' glints, and the lists the birds' landing places and the trees' crowns go in. */
 export interface Laying {
   M: Record<string, THREE.ShaderMaterial>;
@@ -45,26 +42,8 @@ export interface Laying {
   roofs: Crown[];
   shapes: CardShapes;
 }
-/**
- * The house behind the glass, where a room looks out of it on other sides too (a corner window): how wide it is (west of the
- * glass), how far it goes on beyond the north and the south end of the stretch the garden lies before, and which of its ends
- * have corner windows. An end that has them is the stretch's own end.
- */
-export interface GardenHouse { wide: number; north: number; south: number; ends: { north: boolean; south: boolean } }
-/** From the axis to the hedge on the garden's north side and on its south. */
-export interface Halves { north: number; south: number }
 /** Where it is laid: the length and the height of the stretch of wall it lies before, the house behind it, from the axis to the hedge on either side, and how far the grounds reach west of the glass (0 with no house). */
 export interface LaidWhere { length: number; height: number; house: GardenHouse | null; halves: Halves; around: number }
-/**
- * From the axis to the hedge on either side, before a stretch so long. An end of the house that has a corner
- * window has a terrace, a lawn and a bed between its wall and the hedge: that side is as wide as they need,
- * however far the house goes on beyond the stretch.
- */
-export function halvesFor(length: number, house: GardenHouse | null): Halves {
-  const side = (beyond: number, glazed: boolean) => Math.max(15, Math.ceil(length / 2 + 4.5), glazed ? Math.ceil(length / 2 + beyond + 9.4) : 0);
-  return { north: side(house?.north ?? 0, house?.ends.north ?? false), south: side(house?.south ?? 0, house?.ends.south ?? false) };
-}
-
 function geometryOf(mesh: Shape) {
   const made = new THREE.BufferGeometry();
   made.setAttribute("position", new THREE.Float32BufferAttribute(mesh.position, 3));

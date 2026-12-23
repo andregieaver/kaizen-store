@@ -70,7 +70,7 @@ def lit(job, samples):
 EU = {"region": "eu", "routing_region": "eu-west"}
 
 
-@app.function(image=tracer, gpu=["L4", "A10"], timeout=900, max_containers=4, scaledown_window=20, cpu=4, memory=16384, **EU)
+@app.function(image=tracer, gpu=["L4", "A10"], timeout=900, max_containers=8, scaledown_window=20, cpu=4, memory=16384, **EU)
 def trace_room(job, to=None, samples=SAMPLES):
     try:
         files, told = lit(job, samples)
@@ -107,9 +107,13 @@ def problem_of(job):
             return f"{name} are not as they should be"
     if not all(isinstance(r[0], int) and 0 <= r[0] < len(room["stuffs"]) for r in room["pieces"]):
         return "a piece of nothing"
-    colours = job.get("colours")
-    if not isinstance(colours, dict) or not all(c in room["stuffs"] and numbers(v, 3, 3) and all(0 <= p <= 1 for p in v) for c, v in colours.items()):
-        return "colours are not as they should be"
+    # What each stuff throws back and, of a cloth, what it lets through.
+    for colours in (job.get("colours"), job.get("through", {})):
+        if not isinstance(colours, dict) or not all(c in room["stuffs"] and numbers(v, 3, 3) and all(0 <= p <= 1 for p in v) for c, v in colours.items()):
+            return "colours are not as they should be"
+    outside = job.get("outside", [])
+    if not isinstance(outside, list) or len(outside) > 400 or not all(numbers(row, 12, 12) and all(0 <= p <= 1 for p in row[:3]) for row in outside):
+        return "what lies outside is not as it should be"
     return None
 
 
@@ -143,14 +147,14 @@ def door():
 
         if not await asyncio.to_thread(put, job["to"]["started.json"], b"{}", "application/json"):
             return JSONResponse({"problem": "the addresses are not good"}, 403)
-        return JSONResponse({"ok": True}, 202, background=BackgroundTask(trace_room.remote.aio, {"room": job["room"], "colours": job["colours"]}, job["to"]))
+        return JSONResponse({"ok": True}, 202, background=BackgroundTask(trace_room.remote.aio, {part: job[part] for part in ("room", "colours", "outside", "through") if part in job}, job["to"]))
 
     return api
 
 
 @app.local_entrypoint()
 def sample(rooms: str, out: str = "light-sample", samples: int = SAMPLES):
-    """Traces some rooms ({name: job}, made by `jobs.ts`) and writes their files here, a folder for each: run after an install, to see that a
+    """Traces some rooms ({name: job}, made by `jobs.ts` from a list like `looks.json`) and writes their files here, a folder for each: run after an install, to see that a
     card is found, how long a room takes and what comes out."""
     with open(rooms) as f:
         jobs = json.load(f)

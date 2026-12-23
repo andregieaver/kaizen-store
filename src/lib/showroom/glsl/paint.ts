@@ -9,7 +9,6 @@ import { f, id } from "./words";
 const COVE = { under: LEDGE.under - 0.009, off: 0.04 };
 
 export const PAINT = /* glsl */ `
-uniform vec4 uWalls[2];              // each room's walls: left, right, far and near
 uniform vec4 uDoor;                  // the opening to the passage: half its width, its height, and the two walls it is in (no width: there is none)
 
 vec4 wallsAt(vec3 p) { return uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] : uWalls[0]; }

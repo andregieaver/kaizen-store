@@ -1,0 +1,145 @@
+// The works on the walls as one sees them close by (D1080): paint and its cloth, prints behind glass, the card round them, frames and plaques.
+// Part of `photo-shaders.ts`, for the pieces that belong to a work only (its WORK half): each part says what its surface is made of, which way
+// it leans there, and in the end its own colour. What only the nose can see fades out before a dot is too wide to show it.
+
+import { f, id } from "./words";
+
+/** How wide a thread of a canvas is, in metres. */
+const THREAD = 0.00074;
+/** The least a work's edges are taken off, in metres: a bar of a frame, and cloth turned round a stretcher. */
+const ROUND = { bar: 0.0009, cloth: 0.0022 };
+
+export const WORKS = /* glsl */ `
+// How much a surface turns away so near its edge, and how much of that a dot as wide as this one still shows.
+float turnsAt(float far, float round_, float wide) {
+  float reach = max(round_, 1.2 * wide);
+  return (1.0 - smoothstep(0.0, reach, far)) * min(1.0, 1.4 * round_ / reach);
+}
+const float ROUND_CLOTH = ${f(ROUND.cloth)};
+// The shade along the foot of a frame's lip, and round a print along the card's window: too narrow for the sheet of light to hold. Each is told how far off those are, sideways and up.
+float shadeInside(vec2 lip, vec2 window) {
+  vec2 a = exp(-max(lip, 0.0) / 0.0045), b = exp(-max(window, 0.0) / 0.0011);
+  return (1.0 - 0.32 * a.x) * (1.0 - 0.32 * a.y) * (1.0 - 0.3 * b.x) * (1.0 - 0.3 * b.y);
+}
+
+// The work's file. Where it has fewer dots than the screen they are joined by a curve through four of them each way: straight lines from one to the next would show as squares.
+vec3 fileAt(vec2 at, vec2 size, float wide) {
+  at = clamp(at, 0.0, 1.0);
+  // At rest many pictures add up, each a little beside the last: every one of them may be sharper than one alone.
+  vec3 plain = texture(uPicture, at, uRest > 0.5 ? -0.9 : -0.25).rgb;
+  vec2 dots = vec2(textureSize(uPicture, 0));
+  float curved = smoothstep(1.0, 1.5, size.x / (dots.x * wide));
+  if (curved <= 0.0) return plain;
+  vec2 p = at * dots, c = floor(p - 0.5) + 0.5, t = p - c;
+  vec2 w0 = t * (-0.5 + t * (1.0 - 0.5 * t)), w1 = 1.0 + t * t * (-2.5 + 1.5 * t), w2 = t * (0.5 + t * (2.0 - 1.5 * t)), w3 = t * t * (-0.5 + 0.5 * t);
+  vec2 w = w1 + w2, a = (c - 1.0) / dots, b = (c + w2 / w) / dots, d = (c + 2.0) / dots;
+  vec3 sum = textureLod(uPicture, b, 0.0).rgb * w.x * w.y
+    + textureLod(uPicture, vec2(a.x, b.y), 0.0).rgb * w0.x * w.y + textureLod(uPicture, vec2(d.x, b.y), 0.0).rgb * w3.x * w.y
+    + textureLod(uPicture, vec2(b.x, a.y), 0.0).rgb * w.x * w0.y + textureLod(uPicture, vec2(b.x, d.y), 0.0).rgb * w.x * w3.y;
+  return mix(plain, max(sum / (w.x * w.y + (w0.x + w3.x) * w.y + w.x * (w0.y + w3.y)), 0.0), curved);
+}
+
+float weight(vec2 at, float level) { return log(dot(textureLod(uPicture, at, level).rgb, vec3(0.3, 0.6, 0.1)) + 0.05); }
+// Which way paint leans that a brush put on, told by the file's own light and dark: light paint lies thicker than dark. A small change from one
+// dot to the next is a stroke; where a colour ends sharply at another it may lie as flat as a print, and nothing is made of it.
+vec2 strokesAt(vec2 at, vec2 size, float reach, float level) {
+  vec2 e = reach / size;
+  vec2 c = vec2(weight(at + vec2(e.x, 0.0), level) - weight(at - vec2(e.x, 0.0), level), weight(at + vec2(0.0, e.y), level) - weight(at - vec2(0.0, e.y), level));
+  return -c / (1.0 + dot(c, c) * 7.0);
+}
+
+// Linen under the paint: one thread over, the next under, none quite as thick as its neighbour nor quite straight.
+vec2 linenAt(vec2 q) {
+  vec2 t = q / ${f(THREAD)} + 2.2 * (texture(uPlaster, q / 0.9).rg - 0.5), k = floor(t), g = t - k - 0.5;
+  vec2 thick = 0.45 + 1.1 * vec2(speck(vec3(k.x, 3.0, floor(q.y * 45.0))), speck(vec3(k.y, 8.0, floor(q.x * 45.0))));
+  return mod(k.x + k.y, 2.0) < 0.5 ? vec2(1.0, 0.35) * g * thick.x : vec2(0.35, 1.0) * g * thick.y;
+}
+
+// Paint on its cloth. q: metres from its middle. Its own colour is returned.
+vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
+  vec3 own = fileAt(at, size, wide);
+  vec2 q = (at - 0.5) * size, lean = 0.04 * (texture(uPlaster, q / 2.3 + 0.17 * float(uWork)).rg - 0.5);
+  float seen = 1.0 - smoothstep(0.0012, 0.0042, wide), dark = 1.0 - smoothstep(0.0, 0.25, dot(own, vec3(0.3, 0.6, 0.1)));
+  if (seen > 0.0) {
+    float dot_ = size.x / float(textureSize(uPicture, 0).x), fine = max(0.9 * dot_, wide), level = max(log2(fine / dot_), 0.0);
+    lean += seen * (0.62 * strokesAt(at, size, fine, level) + 0.46 * strokesAt(at, size, 3.2 * fine, level + 1.4));
+    // Where the paint is thin the cloth shows through it; where it is thick, or a stroke lies over it, it does not.
+    float close = 1.0 - smoothstep(0.0003, 0.00062, wide);
+    if (close > 0.0) {
+      float thin = 0.25 + 0.75 * smoothstep(0.35, 0.65, noise(vec3(q * 21.0, float(uWork))));
+      lean += close * thin * 0.42 * linenAt(q);
+    }
+  }
+  s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
+  // Varnish: a broad soft sheen, a little sharper on dark paint, and nowhere the same for long.
+  s.rough = mix(0.43, 0.35, dark) + 0.05 * (texture(uPlaster, q / 0.7 + 0.3).g - 0.5);
+  // On the move there is one picture a moment: what glints would flicker, so its light is spread instead.
+  if (uRest < 0.5) s.rough = min(0.45, s.rough + 0.25 * length(lean));
+  s.f0 = 0.03;
+  return own;
+}
+
+// A print behind its glass: a sheet held at its upper edge is never quite flat.
+vec3 paperSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
+  vec2 lean = 0.09 * (texture(uPlaster, (at - 0.5) * size / 3.1 + 0.29 * float(uWork)).rg - 0.5);
+  s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
+  return fileAt(at, size, wide);
+}
+
+// The sides of a canvas. deep: how far back from its front, over: how far from the end of this side. Cloth is folded over at the corners.
+vec3 clothSeen(inout Face s, vec2 at, vec2 size, float deep, float over, float wide) {
+  vec3 own = uSides.rgb;
+  if (uSides.a < 0.5) own = fileAt(at, size, wide);
+  else if (dot(uSides.rgb, vec3(1.0)) > 1.0) {
+    // Primed white, and here and there a stroke that went on past the edge.
+    vec2 lies = abs(s.n.y) > 0.5 ? vec2(at.x, step(0.5, at.y)) : vec2(step(0.5, at.x), at.y);
+    float along = dot(at * size, vec2(1.0)), past_ = 0.0035 * smoothstep(0.45, 0.9, noise(vec3(along * 38.0, 3.0, float(uWork)))) + 0.0012 * noise(vec3(along * 260.0, 9.0, float(uWork)));
+    own = mix(own * (0.97 + 0.04 * noise(vec3(along * 90.0, deep * 300.0, 1.0))), textureLod(uPicture, lies, 2.0).rgb, 0.85 * (1.0 - smoothstep(past_ - 0.0004 - wide, past_ + 0.0004 + wide, deep)));
+  }
+  float fold = abs(over - 0.004 - 0.55 * deep);
+  own *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, max(0.0006, wide), fold)) * min(1.0, 0.0006 / max(wide, 0.0006));
+  s.rough = 0.6;
+  s.f0 = 0.03;
+  return own;
+}
+
+// One of a frame's bars. in_: how far in from the frame's outer edges, sideways and up; run: the same across this bar, from its outer side (under 0)
+// over its front to the lip inside (over uBar).
+void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
+  bool front = dot(N, uFacing) > 0.9, lying = front ? in_.y < in_.x : abs(N.y) > 0.5;
+  float run = lying ? in_.y : in_.x, along = lying ? vAt.x : vAt.y;
+  // Bars that lie and bars that stand are cut from other boards, and so are those of the next frame.
+  float board = speck(vec3(float(uWork), lying ? (vAt.y > 0.0 ? 1.0 : 2.0) : (vAt.x > 0.0 ? 3.0 : 4.0), 5.0));
+  vec3 aside = lying ? vec3(0.0, sign(vAt.y), 0.0) : X * sign(vAt.x);
+  if (front) s.n += aside * (turnsAt(run, ${f(ROUND.bar)}, wide) - turnsAt(uBar - run, ${f(ROUND.bar)}, wide));
+  else s.n += uFacing * turnsAt(run < 0.5 * uBar ? -run : run - uBar, ${f(ROUND.bar)}, wide);
+  if (uWood > 0.5) {
+    vec2 q = vec2(run + 0.41 * board, along + 1.7 * board) / 1.1;
+    vec3 grain = texture(uOak, q, uRest > 0.5 ? -0.8 : 0.0).rgb;
+    s.tone *= grain * (0.92 + 0.16 * board);
+    s.rough = 0.36 + 0.14 * (1.0 - grain.r);
+    float close = 1.0 - smoothstep(0.0003, 0.0009, wide);
+    if (close > 0.0) {
+      // Pores: short dark lines along the grain, open where the wood was sanded across them.
+      float pore = smoothstep(0.62, 0.86, noise(vec3((run + 0.41 * board) * 2300.0, along * 95.0 + 9.0 * board, 4.0))) * smoothstep(0.35, 0.6, noise(vec3(run * 260.0, along * 14.0, 7.0 + board)));
+      s.tone *= 1.0 - 0.42 * close * pore;
+      s.rough += 0.2 * close * pore;
+    }
+  } else {
+    // Sprayed lacquer over wood: a trace of its grain, and nowhere quite level.
+    vec2 wave = texture(uPlaster, vec2(run / 0.05, along / 1.9) + board).rg - 0.5;
+    s.n += 0.02 * (aside * wave.x + (lying ? X : vec3(0.0, 1.0, 0.0)) * wave.y);
+    s.rough *= 0.92 + 0.2 * wave.x;
+    s.tone *= 0.985 + 0.03 * board;
+  }
+  s.n = normalize(s.n);
+  if (front) {
+    // The mitre: a hairline, and a little of its shade on either side where the two bars were filled and sanded.
+    float mitre = abs(in_.x - in_.y) * 0.7071, thin = max(0.00035, 0.8 * wide);
+    if (max(in_.x, in_.y) < uBar) s.tone *= 1.0 - (uWood > 0.5 ? 0.75 : 0.5) * (1.0 - smoothstep(0.0, thin, mitre)) * min(1.0, 0.0005 / thin);
+  }
+}
+`;
+
+/** What of a work lies behind its glass, where it has one. */
+export const GLAZED = `(vStuff == ${id("work")} || vStuff == ${id("mount")})`;

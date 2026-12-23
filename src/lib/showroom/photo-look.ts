@@ -2,8 +2,8 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, SKYLIGHTS } from "./options";
-import type { LampKey, MoodKey, RoomOptions, Triple } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, SKYLIGHTS } from "./options";
+import type { FloorKey, LampKey, MoodKey, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
 
@@ -12,11 +12,10 @@ export const LIGHTS = ["sky", "sun", "spots", "strips", "halo"] as const;
 export type LightName = (typeof LIGHTS)[number];
 
 /**
- * Whether the photoreal look can draw a room with these choices. Not yet (they come with its next steps): glass on the garden, a mirror
- * ceiling, and any floor but the concrete. Such a room keeps the ordinary look, and its settings say so (`photoWaits()`).
+ * Whether the photoreal look can draw a room with these choices. Not yet (they come with its next steps): a mirror ceiling, and any floor
+ * but the concrete. Such a room keeps the ordinary look, and its settings say so (`photoWaits()`).
  */
-export const photoDraws = (options: RoomOptions): boolean =>
-  options.floor === "concrete" && options.ceiling !== "mirror" && !options.garden && !options.cornerWest && !options.cornerEast && (options.passage === "none" || (!options.garden2 && !options.corner2West && !options.corner2East));
+export const photoDraws = (options: RoomOptions): boolean => options.floor === "concrete" && options.ceiling !== "mirror";
 
 /** A colour as amounts of light, from the six digits it is written with. */
 export function amounts(hex: string): Triple {
@@ -122,14 +121,47 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
 export interface Made { tone: Triple; rough: number; mirrors: number; grain: number }
 const plain = (tone: Triple, rough: number, mirrors = 0.04, grain = 0): Made => ({ tone, rough, mirrors, grain });
 
+/**
+ * The cloth of the blinds, as it is on one of a slat's two faces: what that face throws back of the light on it, and what it lets through.
+ * The two lie a millimetre apart and light goes to and fro between them, so each alone is a little darker and lets more through than the
+ * slat they make together, which throws back `back` of what falls on it and lets `through` through.
+ */
+export function clothOf(options: Pick<RoomOptions, "blindColour" | "blindSheer">): { back: Triple; through: Triple } {
+  const sheer = options.blindSheer;
+  const made = amounts(options.blindColour).map((c) => {
+    const [back, through] = [Math.min(c, 0.86) * (1 - 0.4 * sheer), Math.min(c, 0.86) * 0.45 * sheer];
+    const face = back / (1 + through);
+    return [face, Math.sqrt(through * (1 - face * face))];
+  });
+  return { back: made.map(([r]) => r) as Triple, through: made.map(([, t]) => t) as Triple };
+}
+
+/** The floors by the number the shader knows each by. */
+export const LAID = Object.keys(FLOORS) as FloorKey[];
+/** The picture each floor is drawn from, fetched only where that floor lies. `colour`: it holds the material's own colours, as a screen counts them. */
+export const FLOOR_SCANS: Record<FloorKey, { file: string; colour: boolean } | null> = {
+  concrete: { file: "floor.webp", colour: false },
+  oak: { file: "boards.webp", colour: true },
+  parquet: { file: "boards.webp", colour: true },
+  stone: { file: "stones.webp", colour: false },
+  marble: { file: "stones.webp", colour: false },
+  tiles: { file: "stones.webp", colour: false },
+  mirror: null,
+};
+/** How rough a floor of this shine is: chalky at 0, all but a mirror at 1, and everything a real floor may be in between. */
+export const floorRough = (shine: number): number => Math.max(0.02, 0.62 * (1 - shine) ** 1.63);
+/** How much of the light it mirrors, seen straight on: what any varnish or polished stone does, and only near the end a little more. */
+export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
+
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
+  const cloth = clothOf(options);
   const frame = FRAME_LOOKS[options.frames];
   const wall = amounts(options.wallColour);
   const matt = (shine: number) => 0.72 - 0.6 * shine;
   return {
     wall: plain(wall, matt(options.wallShine), 0.04, 2 * options.wallGrain),
     ceiling: plain(amounts(options.ceiling === "mirror" ? CEILING_COLOUR : options.ceilingColour), matt(options.ceilingShine), 0.04, 2 * options.ceilingGrain),
-    floor: plain(amounts(options.floorColour), 0.2, 0.04, 2 * options.floorGrain),
+    floor: plain(amounts(options.floorColour), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
     gap: plain([0.01, 0.01, 0.01], 0.9, 0),
     lacquer: plain([0.004, 0.004, 0.004], 0.035, 0.0465),
     slat: plain([1, 1, 1], 0.46),
@@ -138,7 +170,7 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     rubber: plain([0.01, 0.01, 0.01], 0.8),
     steel: plain([0.02, 0.019, 0.018], 0.38, 0.05),
     seat: plain([1, 1, 1], 0.42),
-    frame: plain(frame.grain ? [1, 1, 1] : amounts(frame.colour), frame.rough),
+    frame: plain(frame.grain ? [1, 1, 1] : amounts(frame.colour), 0.8 * frame.rough),
     mount: plain(amounts(MOUNT_COLOUR), 0.9, 0),
     work: plain([0.4, 0.38, 0.35], 0, 0.0222),
     side: plain([0.6, 0.58, 0.55], 0.7),
@@ -149,16 +181,30 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     card: plain([0.86, 0.86, 0.845], 0.6, 0),
     plate: plain([0.78, 0.78, 0.76], 0.3),
     slot: plain([0.012, 0.012, 0.012], 0.8, 0),
+    window: plain([0, 0, 0], 0, 0),
+    joint: plain([0.012, 0.03, 0.024], 0.1, 0.043),
+    // Its sheets of light hold what falls on it from both sides, so its colour is what it throws back and lets through together. Straight
+    // from the sun it only throws back: that share of the whole is in the place of the grain.
+    blind: plain(plus(cloth.back, cloth.through), 0.9, 0.02, cloth.back[1] / Math.max(1e-3, cloth.back[1] + cloth.through[1])),
   };
 }
 
 const OAK: Triple = [0.42, 0.29, 0.17]; // the oak's own colour taken as a whole, for the light it throws back
 
-/** The colours the light is traced with: what every stuff throws back at the room. */
-export function tracedColours(options: RoomOptions): Partial<Record<Stuff, Triple>> {
+const whole = (colour: Triple): Triple => colour.map((v) => Math.round(v * 1e4) / 1e4) as Triple;
+
+/** What the tracer is told of the blinds a room has: what their cloth lets through. */
+export const tracedThrough = (options: RoomOptions): Partial<Record<Stuff, Triple>> => ({ blind: whole(clothOf(options).through) });
+
+/** The colours the light is traced with: what every stuff throws back at the room. `blinds`: whether any hang in it. */
+export function tracedColours(options: RoomOptions, blinds = false): Partial<Record<Stuff, Triple>> {
   const made = madeOf(options);
   const wooden = new Set<Stuff>(["slat", "seat", ...(FRAME_LOOKS[options.frames].grain ? (["frame"] as const) : [])]);
-  const lit = STUFFS.filter((stuff) => stuff !== "strip" && stuff !== "lens" && stuff !== "pane");
+  const unlit = new Set<Stuff>(["strip", "lens", "pane", "window", "joint", "blind"]);
+  const lit = STUFFS.filter((stuff) => !unlit.has(stuff));
   // No paint throws back more than this, whatever its colour is written as.
-  return Object.fromEntries(lit.map((stuff) => [stuff, (wooden.has(stuff) ? OAK : made[stuff].tone).map((v) => Math.round(Math.min(v, 0.86) * 1e4) / 1e4)]));
+  return {
+    ...Object.fromEntries(lit.map((stuff) => [stuff, (wooden.has(stuff) ? OAK : made[stuff].tone).map((v) => Math.round(Math.min(v, 0.86) * 1e4) / 1e4)])),
+    ...(blinds ? { blind: whole(clothOf(options).back) } : {}),
+  };
 }

@@ -82,6 +82,9 @@ export function hungWorks<W extends Pick<RoomWork, "width" | "height" | "bare">>
   return { shown, items: shown.map((work, i) => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin })) };
 }
 
+/** The glass on the garden an owner asked for, room by room. */
+export const glazingOf = ({ garden, cornerWest, cornerEast, garden2, corner2West, corner2East }: RoomOptions): Glazing => ({ garden, corners: { west: cornerWest, east: cornerEast }, second: { garden: garden2, corners: { west: corner2West, east: corner2East } } });
+
 /** Where they hang. `glass`: the garden's windows, where the room has them. */
 export const hangingOf = (items: readonly Work[], options: RoomOptions, glass: Glazing = {}): HangingPlan =>
   // With every plaque under its work, works hung by hand may hang close (D1077).

@@ -1,0 +1,43 @@
+// draw.mjs <page's folder> <views.json> <number of the view> <out folder> : draws one view of a room and writes <its name>.png. A view:
+// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200 }. Drawn without a graphics card, so minutes a view.
+import { createReadStream, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import path from "node:path";
+
+import { chromium } from "playwright-core";
+
+const [folder, list, number, out] = process.argv.slice(2);
+const view = JSON.parse(readFileSync(list, "utf8"))[Number(number)];
+const [width, height] = view.size ?? [1200, 800];
+const KINDS = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".webp": "image/webp", ".jpg": "image/jpeg" };
+const server = createServer((ask, answer) => {
+  const file = path.join(folder, path.normalize(decodeURIComponent(new URL(ask.url, "http://page").pathname)));
+  try {
+    if (!statSync(file).isFile()) throw new Error("not a file");
+    answer.writeHead(200, { "content-type": KINDS[path.extname(file)] ?? "application/octet-stream" });
+    createReadStream(file).pipe(answer);
+  } catch {
+    answer.writeHead(404).end();
+  }
+}).listen(0);
+const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" }), args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: view.scale ?? 1 });
+const wrong = [];
+page.on("pageerror", (error) => wrong.push(error.message));
+page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
+const more = JSON.stringify({ ...(view.scale > 1 ? {} : { quality: "low" }), ...view.more });
+await page.goto(`http://localhost:${server.address().port}/index.html?room=${view.room}&more=${encodeURIComponent(more)}${view.light ? `&light=${view.light}` : ""}`);
+await page.waitForFunction(() => window.room, null, { timeout: 60_000 });
+await page.evaluate(() => window.room.ready);
+await page.waitForFunction(() => ["on", "other", "failed"].includes(window.heard.at(-1)), null, { timeout: 180_000 });
+const state = await page.evaluate(() => window.heard.at(-1));
+if (state !== "on") throw new Error(`The room did not take its light: ${state}. ${wrong.join(" ")}`);
+if (view.set) await page.evaluate((options) => window.room.set(options), view.set);
+const began = Date.now();
+page.setDefaultTimeout(0);
+const { picture, samples } = await page.evaluate(([pose, most]) => window.take(pose, most), [view.pose, view.samples ?? 200]);
+mkdirSync(out, { recursive: true });
+writeFileSync(path.join(out, `${view.name}.png`), Buffer.from(picture.split(",")[1], "base64"));
+console.log(`${view.name}: ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
+await browser.close();
+server.close();

@@ -1,0 +1,36 @@
+// A page with one of the rooms of `looks.json` and nothing else, for pictures of the photoreal look (`draw.mjs`): the store's own room, its
+// light beside it under lights/<room>/. ?room=<name>, and for one view its own choices as JSON in ?more=.
+import { createRoom } from "@/lib/showroom/room";
+
+import type { Looks } from "../jobs";
+
+const asked = new URLSearchParams(location.search);
+const { shows, rooms } = (await (await fetch("looks.json")).json()) as Looks;
+const name = asked.get("room") ?? "gallery-canvas";
+const { show, choices } = rooms[name];
+const hung = shows[show];
+const canvas = document.querySelector("canvas")!;
+const heard: string[] = [];
+const room = createRoom(canvas, {
+  works: hung.works.map((work, i) => ({ ...work, key: `w${i}`, sizes: [1200], src: () => `pictures/${work.image}.jpg` })),
+  name: hung.name,
+  line: hung.line,
+  fonts: { display: "serif", body: "sans-serif" },
+  options: { count: hung.works.length, quality: "high", ...choices, ...JSON.parse(asked.get("more") ?? "{}") },
+  light: new URL(`lights/${asked.get("light") ?? name}`, location.href).href,
+  onLight: (state: string) => heard.push(state),
+  sticker: { text: "Sold", colour: "#b3382c" },
+} as never);
+
+/** Stands somewhere, waits until so many pictures have been added up, and hands over what is on the canvas. */
+const take = (pose: object, samples: number) =>
+  new Promise<object>((done) => {
+    void room.stand(pose as never, { instant: true });
+    const look = () => {
+      const { photo } = room.describe();
+      if (photo && photo.samples >= Math.min(samples, photo.of)) done({ picture: canvas.toDataURL("image/png"), samples: photo.samples });
+      else requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+Object.assign(window, { room, heard, take });
