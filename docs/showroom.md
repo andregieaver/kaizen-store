@@ -107,8 +107,9 @@ designs come later.
   look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
 - **On a walk** the photoreal room is drawn with one straight ray a dot and nothing left to chance: what a dull floor mirrors is drawn first at half
   the size, blurred as the floor is rough, so that stopping changes little but the fineness. A walk's sharpness follows the clock (`pace.ts`), down to
-  0.42 of the dots each way; where even that takes a tenth of a second a picture, whoever goes somewhere is there at once. A finished room draws nothing
-  more; with clouds or a garden in view only what is behind the glass is drawn anew.
+  0.42 of the dots each way. A device on which even that takes a tenth of a second a picture keeps the ordinary look for as long as the page is open: a few
+  pictures are timed once, before anybody sees the look, and `data-light` says `weak`. *Customise* says why, and shows the look all the same to staff who ask
+  for it: there whoever goes somewhere is there at once. A finished room draws nothing more; with clouds or a garden in view only what is behind the glass is drawn anew.
 - **How soon the look is there** goes by its graphics programs, above all on Windows, where every function is written out in each place it is called
   from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
   chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page

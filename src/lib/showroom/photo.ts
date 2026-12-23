@@ -524,10 +524,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   });
   let there = 0; // the last lot of its programs that is there for the room as it is
   let asked: Promise<boolean> | null = null; // the one after it
+  let trying = false; // a picture is timed, and nothing is to be begun beside it
   /** Whether such a lot is there. It is begun when it is first asked for. */
   function has(lot: number): boolean {
     if (there >= lot) return true;
-    if (!kits.wants(kind)) return false; // another floor is on its way, and would have it refused
+    if (trying || !kits.wants(kind)) return false; // another floor is on its way, and would have it refused
     const coming = kits.made(kind, lot);
     if (coming === asked) return false;
     asked = coming;
@@ -1163,6 +1164,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     wear,
     picture,
     move,
+    /** A walk's picture for nobody to see: it is timed (`walks` in `photo-room.ts`), so no more programs are begun beside it. */
+    tried(...how: Parameters<typeof move>) {
+      trying = true;
+      move(...how);
+      trying = false;
+    },
     still,
     rest: (camera: THREE.PerspectiveCamera) => rest(camera) || leaving !== null,
     /** The look comes in softly over this picture of what the visitor saw until now. */
