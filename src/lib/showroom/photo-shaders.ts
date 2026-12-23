@@ -260,6 +260,7 @@ void main() {
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
     L += inTube(vStuff, vPlace, N, vAt);
   }
+  if (vStuff == ${id("plate")}) L *= uHeld;
 #ifdef WORK
   L *= uHeld;
   if (vStuff == ${id("card")}) s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
@@ -342,7 +343,7 @@ void main() {
       if (painted) o.tone = textureLod(uSmall, vec3(at.xy + at.zw * met.st, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)), 0.0)).rgb;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunAt(q, fn, cone, fract(turn + 0.37)) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
       if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
-      if (work >= 0) light *= uHeld;
+      if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
       rad = painted ? ownColour(o.tone, light) : o.tone * light;  // a work has its own colours in a mirror, too
       sum += through * mix(min(rad, vec3(most)), around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
@@ -423,5 +424,5 @@ void main() {
     L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + spotsAt(vPlace, vWay, pieceDot(met.piece, 5), -1, wide);
   }
   L += uSunLit * sunAt(vPlace, vWay, wide, vec2(0.0));
-  outColor = vec4(pressed(own.rgb * uTint * L), own.a);
+  outColor = vec4(pressed(own.rgb * uTint * L * uHeld), own.a);
 }`;

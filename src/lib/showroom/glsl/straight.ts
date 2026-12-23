@@ -109,6 +109,9 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
       if (work < 0) break;
       much *= past(p, at.xyz, work, work == own, wide);
     }
+    // No lens throws an even light: there are faint rings in it and it leans a little to one side, on each lamp another way.
+    float ring = dot(q, q), odd = float(i);
+    much *= 1.0 + (0.03 * sin(3.1 * ring + 1.7 * odd) + 0.03 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd)) / (1.0 + 0.1 * ring);
     // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
     float warm = 0.03 * (chance(uvec2(i, 77)).x - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
