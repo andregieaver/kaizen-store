@@ -26,9 +26,11 @@ uniform float uHazy;
 float roofLets(vec3 p, float far, float wide) {
   vec2 q = p.xz + uSunWay.xz * far;
   int i = abs(q.y - uRoof[1].y) < uRoof[1].w + ${f(MARGIN)} ? 1 : 0;
-  vec2 at = (q - uRoof[i].xy) / (uRoof[i].zw + ${f(MARGIN)});
-  if (max(abs(at.x), abs(at.y)) > 0.98) return 0.0;
-  if (p.y > uHigh.y - 0.0005) return 1.0;
+  bool high = p.y > uHigh.y - 0.0005;
+  vec2 at = q - uRoof[i].xy, past = abs(at) - uRoof[i].zw;
+  if (max(past.x, past.y) > (high ? 0.1 : ${f(0.96 * MARGIN)})) return 0.0;
+  if (high) return 1.0;
+  at /= uRoof[i].zw + ${f(MARGIN)};
   vec3 lets = textureLod(uSkyLow, vec2(0.5 * float(i) + 0.25 + 0.25 * at.x, (0.5 + 0.5 * at.y) * ${f(PATCH.long / PATCH.high)}), 0.0).rgb;
   float soft = (far + ${f(0.5 / SUN_DISC)} * wide) * uSunWay.y / uHigh.x;
   return mix(mix(lets.g, lets.r, clamp(2.0 * soft - 1.0, 0.0, 1.0)), lets.b, min(uHazy * soft, 1.0));
