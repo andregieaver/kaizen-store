@@ -10,9 +10,9 @@ import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
-import { hangingOf, hungWorks } from "./opening";
+import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { photoRoom } from "./photo-room";
-import { pictureLoader } from "./pictures";
+import { pictureLoader, sharpest } from "./pictures";
 import { cloudPass } from "./sky";
 import { pointerInput } from "./pointer";
 import { GARDEN_GLASS } from "./shaders";
@@ -20,7 +20,8 @@ import { shapeTools } from "./shapes";
 import * as paint from "./textures";
 import { roomBase } from "./room-base";
 import { buildHanging, buildShell } from "./room-build";
-import { gardenSite, roomGlass } from "./room-glass";
+import { gardenSite } from "./garden-site";
+import { roomGlass } from "./room-glass";
 import type { BlindRow, Building, RoofBuilt } from "./room-build";
 
 const { clamp, lerp, degToRad, smoothstep } = THREE.MathUtils;
@@ -63,10 +64,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // room's glass is asked for by itself, and counts only while there is a second room.
   const twoRooms = () => PASSAGES[options.passage].rooms > 1;
   const glassAsked = () => options.garden || options.cornerWest || options.cornerEast || (twoRooms() && (options.garden2 || options.corner2West || options.corner2East));
-  const glazing = (): Glazing =>
-    garden === null
-      ? {}
-      : { garden: options.garden, corners: { west: options.cornerWest, east: options.cornerEast }, second: { garden: options.garden2, corners: { west: options.corner2West, east: options.corner2East } } };
+  const glazing = (): Glazing => (garden === null ? {} : glazingOf(options));
   // Whether this build of the room has any glass on the garden: a window wall or a corner window.
   const glassy = () => Boolean(plan && (plan.windows.length > 0 || plan.corners.length > 0));
 
@@ -839,6 +837,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (!plan) return;
     const here = regionOf(plan, eye.x, eye.z);
     const need = new Map();
+    // How many dots a metre at a metre off takes on the screen: the photoreal look asks for the sharpest file by it, wherever the visitor stands.
+    const dots = photo.on() ? (canvas.height * camera.zoom) / (2 * Math.tan((camera.fov * Math.PI) / 360)) : 0;
+    const wide = new Map<RoomWork, number>();
     plan.placements.forEach((p, i) => {
       const work = shown[i];
       const far = Math.hypot(p.x - eye.x, p.z - eye.z);
@@ -847,7 +848,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       const near = far < 6.5 && inFront && (here === p.room || here === -1);
       const level = i === focused ? 2 : near ? 1 : 0;
       need.set(work.key, Math.max(need.get(work.key) ?? 0, level));
+      if (near) wide.set(work, (work.width * dots) / far);
     });
+    for (const key of sharpest(wide)) need.set(key, 2);
     for (const [key, level] of need) want(pictures.get(key)!, level);
   }
 
