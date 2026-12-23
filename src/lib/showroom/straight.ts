@@ -164,7 +164,7 @@ export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumber
 /** What a camera sees: where it is, its way ahead, to the right and up, and half its picture's width and height a metre off. */
 export interface View { eye: Triple; ahead: Triple; right: Triple; up: Triple; half: Pair }
 /** What is left of a flat shape, its corners in turn, where `inside` is not below nothing. */
-const cut = (shape: readonly Triple[], inside: (p: Triple) => number): Triple[] =>
+export const cut = (shape: readonly Triple[], inside: (p: Triple) => number): Triple[] =>
   shape.flatMap((p, i) => {
     const q = shape[(i + 1) % shape.length];
     const [a, b] = [inside(p), inside(q)];

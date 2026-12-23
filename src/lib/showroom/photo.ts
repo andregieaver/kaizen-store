@@ -681,7 +681,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const m = camera.matrixWorld.elements;
     const high = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
     const view: View = { eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] };
-    return closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY), [uniforms.uMirror.value[0].w > 0, uniforms.uMirror.value[1].w > 0]);
+    return closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY, roof.walls), [uniforms.uMirror.value[0].w > 0, uniforms.uMirror.value[1].w > 0]);
   }
 
   let shut = 0; // how far it has closed for that by now
