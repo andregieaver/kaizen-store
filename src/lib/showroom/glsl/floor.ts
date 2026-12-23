@@ -188,7 +188,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   float dot_ = max(w.x, w.y);
   vec2 two = textureGrad(uFloor, r / 5.1, rx / 5.1, ry / 5.1).rb;  // the tone, and the sweeps, which are of another floor
   float a = textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, b = two.x, sweep = max(two.y - 0.5, -0.2);
-  float patch_ = field(r * 0.4, 3.0) + 0.5 * field(r * 1.1, 9.0) + 0.16 * field(q * 4.3, 5.0) - 0.83;
+  float patch_ = 0.7 * field(r * 0.4, 3.0) + 0.5 * field(r * 1.1, 9.0) + 0.16 * field(q * 4.3, 5.0) - 0.68;
   float cloud = (0.38 + 0.62 * (a * a + b * b) / ${f(2 * SAND)}) * (1.0 + 0.4 * sweep + 0.5 * patch_);
   // Close by the scan runs out of dots: the sand in it is told by the same scan, finer.
   float fine = SMALL && near ? 1.0 - smoothstep(0.0012, 0.0035, dot_) : 0.0;
@@ -305,8 +305,8 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       // they are only what stands out from the few centimetres round it.
       float black = TILED ? dark : 1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)));
       if (black > 0.0) {
-        vein -= 1.0 - slabAt(which, place, gx * k + vec2(0.025, 0.0), gy * k + vec2(0.0, 0.05)).g;
-        pale = black * (0.3 + 0.7 * a_.z) * smoothstep(0.03 + 0.07 * a_.y, 0.24, vein * min(grain, 1.0));
+        vein = slabAt(which, place, gx * k + vec2(0.025, 0.0), gy * k + vec2(0.0, 0.05)).g - a.g;
+        pale = black * (0.3 + 0.7 * a_.z) * smoothstep(0.05 + 0.08 * a_.y, 0.24, vein * min(grain, 1.0));
         if (TILED) tone = vec3(exp2(2.2 * shade) / 1.1) * (1.0 + 0.2 * (some.x - 0.5) * vec3(1.0, 0.0, -1.0));
       }
     } else {
