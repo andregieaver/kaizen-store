@@ -497,9 +497,17 @@ void main() {
     if (!first && !there) {
       // Out through glass.
       vec3 beyond = vec3(0.0);
-      if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
+#ifdef MIRRORS
+      if (mirrored) {
+        if (stuff == ${id("pane")}) beyond = skySeen(d);
 #ifdef GARDEN
-      else beyond = mirrored ? gardenSeen(q, d, shown) : gardenAt(q, d, max(rough * rough, uDot));
+        else beyond = gardenSeen(q, d, shown);
+#endif
+      } else
+#endif
+      if (stuff == ${id("pane")}) beyond = skyAt(d);
+#ifdef GARDEN
+      else beyond = gardenAt(q, d, max(rough * rough, uDot));
 #endif
       got = mix(min(beyond, vec3(most)), around, lost);
       sum += through * takes * got;
@@ -558,6 +566,7 @@ void main() {
       } else {
         vec3 falls = uSunLit * bright;
         light += falls;
+#ifdef MIRRORS
         if (next >= 0) {
           // Another mirror, or this one again by way of something else.
           silver = next;
@@ -567,7 +576,9 @@ void main() {
           // Two mirrors that face each other: what the last of them would show is much as all the room is.
           if (k == GOES) sum += through * plate.leaves * around;
           p = q; v = -d; n = plate.n;
-        } else {
+        } else
+#endif
+        {
           Face o = surface(stuff, q, fn, on, cone, false);
           bool painted = stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5;  // the picture itself, or carried round a canvas's sides
           if (painted) {
@@ -575,20 +586,26 @@ void main() {
             if (stuff == ${id("side")}) { vec2 rim = min(on, 1.0 - on); on = mix(on, step(0.5, on), 0.8 * vec2(lessThanEqual(rim, rim.yx))); }
             o.tone = textureLod(uSmall, vec3(on, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)) - (mirrored ? 0.5 : 0.0), 0.0)).rgb;
           }
+#ifdef MIRRORS
           if (mirrored && stuff == ${id("card")} && at.z > 0.5) {
             // Its lettering, the wrong way round as in any mirror.
             vec2 cell = texelFetch(uHung, ivec2(6, work), 0).zw;
             o.tone = 0.9 * textureLod(uCard, cell + on * uCardWide, max(log2(max(cone / ${PLAQUE.wide.toFixed(3)} * uCardWide.x * float(textureSize(uCard, 0).x), 1e-4)) - 0.5, 0.0)).rgb;
           }
+#endif
           light += spots;
           if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
+          vec3 rad = o.tone * light;
+#ifdef MIRRORS
           // A work has its own colours in a mirror, too. They are made to be seen whole, though: a twentieth of them, in a pane or on a frame's inner edge, would be yellow where its paper is cream.
-          vec3 rad = painted && mirrored ? ownColour(o.tone, light) : o.tone * light;
+          // And they are made for the light that comes to the eye: a mirror takes a fifth of it, and pink in the sun, less a fifth, would come out orange.
+          if (painted && mirrored) rad = ownColour(o.tone, light * through.g) / max(through.g, 0.01);
+#endif
           if (stuff == ${id("wall")} && !counted) rad += falls * bleach(o.tone);
           bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
           // Matt paint has its faint bloom in a mirror as it has beside it.
           if ((mirrored || ends && k == 1) && dull && o.rough >= 0.35) rad += 0.8 * light * bloom(o.f0, o.rough, max(-dot(o.n, d), 0.0));
-#if defined(SLATS) && !defined(WORK)
+#if defined(SLATS) && defined(MIRRORS) && !defined(WORK)
           if (mirrored && (stuff == ${id("slat")} || stuff == ${id("felt")})) {
             vec3 lining_, theirs, way;
             float part = together(q, -d, cone, lining_, theirs, way);
@@ -630,13 +647,16 @@ void main() {
     by = false;
     if (ends && first) clear = false;  // what ends in the joint goes on as it came
     else if (again) passed++;
+#ifdef MIRRORS
     else if (silver >= 0) {
       d = reflect(-v, n);
       if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
       through *= plate.leaves;
       passed++;
       shown = first ? silver : 2;
-    } else {
+    }
+#endif
+    else {
       clear = clear && k == passed;
       vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
       bool handed = APART && first;  // how much of it is seen is the large picture's to say
