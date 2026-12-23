@@ -86,9 +86,19 @@ const OUTSIDE_GAP = 60;
 /** And in a finished room the glow round what is very bright is taken anew no more often than this: only the clouds have moved. */
 const GLOW_GAP = 800;
 
-/** What the room mirrors comes into its picture within so many milliseconds, and by no more of them a picture than this: the first drawn with new programs may take long. */
+/** What the room mirrors comes into its picture within so many milliseconds, and the look itself over the ordinary one. */
 const COMES = 330;
-const STEP = 50;
+const TURNS = 500;
+/** What comes in softly: a share that goes from nothing to one over so many milliseconds as it is asked for, once a picture. No picture takes more than 50 of them, for the first drawn with new programs may take long. */
+const softly = (time: number) => {
+  let [share, at] = [0, Infinity];
+  return () => {
+    const now = performance.now();
+    share = Math.min(1, share + Math.min(50, Math.max(0, now - at)) / time);
+    at = now;
+    return share * share * (3 - 2 * share);
+  };
+};
 
 const lettersOf = (map: THREE.Texture | null, tint: Triple) => ({ uMap: { value: map }, uTint: { value: new THREE.Vector3(...tint) } });
 
@@ -371,9 +381,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
     const told = hungNumbers(traced.spots, room.boxes, strips);
     room.works.forEach(({ cell }, i) => told.set([cell.u0, cell.v0], (i * HUNG_DOTS + 6) * 4 + 2));
-    uniforms.uHung.value = numbers(told, Math.max(1, room.boxes.length + strips.length), HUNG_DOTS);
-    uniforms.uMany.value = [room.boxes.length, strips.length];
-    glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(room.boxes.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
+    const lamps = Math.max(room.boxes.length, traced.spots.length);
+    uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
+    uniforms.uMany.value = [lamps, strips.length];
+    glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(traced.spots.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
     roof = roofNumbers(room.plan.rooms, SUN_WAY);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));
     uniforms.uPanes.value.set(...roof.panes);
@@ -651,7 +662,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // Most cards add one picture to the sum of those before it by themselves: then that sum is held once, not twice.
   const fine = renderer.extensions.has("EXT_color_buffer_float");
   const adds = fine && renderer.extensions.has("EXT_float_blend");
-  if (adds) Object.assign(average, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor });
+  const laidOver = { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor };
+  if (adds) Object.assign(average, laidOver);
+  // What the ordinary look showed last, laid over this one: the same program, in the screen's own colours.
+  const last = Object.assign(pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } }), laidOver);
   const summed = () => sums[count % sums.length].texture;
   const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
   const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
@@ -829,6 +843,16 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.getDrawingBufferSize(size);
     film.uniforms.uAspect.value = size.x / size.y;
     run(film, null);
+    if (leaving) leaves(leaving);
+  }
+  let leaving: { picture: THREE.Texture; from: THREE.Matrix4; comes: () => number } | null = null; // the ordinary look's last picture, while it still shows
+  /** It goes softly for whoever stands still, and at once as they move. */
+  function leaves({ picture, from, comes }: NonNullable<typeof leaving>) {
+    last.uniforms.uNow.value = picture;
+    last.blendAlpha = from.equals(seenFrom) ? 1 - comes() : 0;
+    if (last.blendAlpha > 0) return run(last, null, true);
+    picture.dispose();
+    leaving = null;
   }
   const movesNow = () => {
     const t = Math.min(1, Math.max(0, (count - FIRST) / FADE));
@@ -871,15 +895,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     film.uniforms.uLines.value.set(...look!.lines).multiplyScalar(2 ** -more);
   }
 
-  let mirrored: number | null = null; // how far what the room mirrors has come into its picture; null: it has no programs yet
-  let mirroredAt = 0;
-  /** How much of it there is in the next picture. Its programs are begun with the look's first one. */
+  let mirrored: (() => number) | null = null;
+  /** How much of what the room mirrors there is in the next picture. Its programs are begun with the look's first one. */
   function mirrors(): number {
     if (!has(1)) return 0;
-    const now = performance.now();
-    mirrored = mirrored === null ? 0 : Math.min(1, mirrored + Math.min(now - mirroredAt, STEP) / COMES);
-    mirroredAt = now;
-    return mirrored * mirrored * (3 - 2 * mirrored);
+    mirrored ??= softly(COMES);
+    return mirrored();
   }
 
   /** One picture while the visitor moves. `open`: how far their eye has opened up in the dark. `share`: how many of the page's dots each way it is drawn with; `thrift`: and that is not few enough. */
@@ -1051,7 +1072,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       if (!silvered()) return;
       // A mirror floor or ceiling is half the room: the look waits for what is seen in it, and has it from the first.
       await kits.made(kind, 1);
-      there = mirrored = 1;
+      there = 1;
+      mirrored = () => 1;
     });
     const [floor, oak] = await Promise.all([scanOf(setup.floor), material("oak.webp", true), smoothSky(), lit(), walked]);
     Object.assign(uniforms.uFloor, { value: floor });
@@ -1068,7 +1090,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     picture,
     move,
     still,
-    rest,
+    rest: (camera: THREE.PerspectiveCamera) => rest(camera) || leaving !== null,
+    /** The look comes in softly over this picture of what the visitor saw until now. */
+    over(picture: THREE.Texture, camera: THREE.PerspectiveCamera) {
+      leaving?.picture.dispose();
+      camera.updateMatrixWorld();
+      leaving = { picture, from: camera.projectionMatrix.clone().multiply(camera.matrixWorldInverse), comes: softly(TURNS) };
+    },
     outside,
     /** In how many milliseconds a finished picture is to be shown again, for what goes on moving in it while the visitor stands still; 0: nothing does. */
     lives: (camera: THREE.PerspectiveCamera, battery: boolean) => (!setup.calm() && outside.some((one) => one.moves() && one.seen(camera)) ? plan.outside(battery) : 0),
@@ -1090,6 +1118,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       layer?.dispose();
       shot?.dispose();
       for (const target of [dullMet, dullShot, dullSoft]) target?.dispose();
+      leaving?.picture.dispose();
     },
   };
 }

@@ -248,10 +248,11 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const look = ownLook ?? pageLook;
   // The photoreal look (D1080): where the room's light lies while its look asks for it, and how that light stands. It takes the page's
-  // lens over: a camera's darker corners are in its own picture.
+  // lens over: a camera's darker corners are in its own picture, and the page's go as softly as that picture comes.
   const lightAt = look?.photo ? light : null;
   const [lit, setLit] = useState<LightState>("off");
-  const lens = look?.lens !== false && lit !== "on";
+  const lens = look?.lens !== false;
+  const photoOn = lit === "on";
   // The window staff just switched on (D1069), which they are stood before: at once where the garden is planted, else when it has come.
   // The garden's own state is said on the room (`data-garden`): it is fetched only by a room that has glass on it.
   const lookingAt = useRef<ShowroomGlass | null>(null);
@@ -339,8 +340,8 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
         made.setActive(true);
         made.resize();
       }
-      // Whoever left while it was still being made, and comes back, waits for it as well.
-      await Promise.race([made.ready, wait(READY_WAIT_MS)]);
+      // Whoever left while it was still being made, and comes back, waits for it as well; who has seen it has it at once.
+      if (!lifted) await Promise.race([made.ready, wait(READY_WAIT_MS)]);
       if (!live()) return;
       report();
       // A link to one work opens the room in front of it.
@@ -479,11 +480,11 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
   // The grain is painted once, when the room is first seen with the lens on.
   useEffect(() => {
     const layer = grain.current;
-    if (!lifted || !lens || !layer || layer.style.backgroundImage) return;
+    if (!lifted || !lens || photoOn || !layer || layer.style.backgroundImage) return;
     const { image, size } = grainPicture();
     layer.style.backgroundImage = image;
     layer.style.backgroundSize = size;
-  }, [lifted, lens]);
+  }, [lifted, lens, photoOn]);
 
   // The works that are sold get their sticker in the room, as their stock is known (D1052): the room is made before `hung` is set.
   useEffect(() => {
@@ -569,7 +570,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
     >
       <canvas key={stageKey} ref={stage} className="kfs-stage" tabIndex={0} aria-label={words.canvas} onPointerDown={() => setHint(false)} />
       {lens && (
-        <div className="kfs-lens" aria-hidden="true">
+        <div className="kfs-lens" data-gone={photoOn ? "" : undefined} aria-hidden="true">
           <div ref={grain} className="kfs-grain" />
         </div>
       )}
