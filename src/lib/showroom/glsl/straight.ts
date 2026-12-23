@@ -4,6 +4,7 @@
 import { PLAQUE } from "../options";
 import { CARD, FALLS, SPILL, STUFFS } from "../solid";
 import { LEAST, LIVE } from "../straight";
+import { ROOF_LETS } from "./patch";
 import { f } from "./words";
 
 /** How large a spot's lens is, and the sun as it is seen: a half of each (`SPOT_SIZE` in `trace.py`). The sun is half as large again as it is in a clear sky: some haze is always round it, and softens its shadows. */
@@ -15,26 +16,14 @@ export const BEAM = `(1.0 / (1.0 + pow(dot(q, q), ${FALLS})) + ${f(SPILL)} * z *
 export const STRAIGHT = /* glsl */ `
 float edge(float v, float soft) { return smoothstep(-soft, soft, v); }
 float between(float v, vec2 at, float soft) { return edge(v - at.x, soft) * (1.0 - edge(v - at.y, soft)); }
-
-// How much of the sun a place gets that faces n: past the well, the glazing and its bars by their measures (straight.ts, roofNumbers), and past
+${ROOF_LETS}
+// How much of the sun a place gets that faces n: past the well, the glazing and its bars by the picture that is drawn of them (patch.ts), and past
 // all else in the room by a ray. Up in the well itself it is the ray alone that tells. roof: whether what comes by the roof counts: it may have been looked for by itself (sunAlong).
 float sunAt(vec3 p, vec3 n, float wide, vec2 r, bool roof) {
   float facing = dot(n, uSunWay);
   if (facing <= 0.0 || uSunLit.g <= 0.0) return 0.0;
   bool high = p.y > uHigh.y - 0.0005;
-  float far = (uHigh.x - p.y) / uSunWay.y, seen = 0.0;
-  vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
-  for (int i = 0; i < 2; i++) {
-    vec4 well = uRoof[i];
-    vec2 at = q - well.xy;
-    if (!roof || abs(at.x) > well.z + 0.1 || abs(at.y) > well.w + 0.1) continue;
-    if (high) { seen = 1.0; break; }
-    seen = between(at.x, vec2(uRim.x - well.z, well.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - well.w, well.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
-    // The bar across that is nearest.
-    float bar = floor((at.y + well.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
-    if (bar > 0.5 && bar < 2.0 * well.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + well.w - bar * uPanes[i], uBars.zw, soft.y);
-    break;
-  }
+  float far = (uHigh.x - p.y) / uSunWay.y, seen = roof ? roofLets(p, far, wide) : 0.0;
   // What does not come by the roof may come by a window (glsl/windows.ts).
   if (seen < 0.002) return facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r);
   // To just short of the ceiling: where that ends is reckoned above, softly, and a ray would cut it off short.

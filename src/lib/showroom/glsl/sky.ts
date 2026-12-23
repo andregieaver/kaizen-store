@@ -4,8 +4,10 @@
 import { GLAZING } from "../options";
 import { f } from "./words";
 
-/** How far from straight up the picture of the sky goes. */
+/** How far from straight up the picture of the sky goes, and how many dots it has each way. It lies in a corner of the picture that also has the sun's patch (`patch.ts`). */
 const SKY_WIDE = (75 * Math.PI) / 180;
+export const SKY_SIDE = 64;
+const SKY_SHARE = SKY_SIDE / 256;
 
 /** How the panes of the roof lean, for what they mirror at night. */
 export const ASKEW = /* glsl */ `
@@ -35,7 +37,7 @@ export const SKY = /* glsl */ `${LATE}
 vec3 skyAt(vec3 d) {
   if (uSunLit.g <= 0.0) return lateSky(d);
   vec2 at = 0.5 + 0.5 * d.xz / max(length(d.xz), 1e-5) * min(acos(clamp(d.y, 0.0, 1.0)) / ${f(SKY_WIDE)}, 1.0);
-  vec3 t = exp2(textureLod(uSkyLow, at, 0.0).rgb);
+  vec3 t = exp2(textureLod(uSkyLow, clamp(at * ${f(SKY_SHARE)}, ${f(SKY_SHARE / SKY_SIDE / 2)}, ${f(SKY_SHARE * (1 - 0.5 / SKY_SIDE))}), 0.0).rgb);
   return mix(t, vec3(0.98, 1.0, 1.02) * dot(t, vec3(0.2126, 0.7152, 0.0722)), uHaze) * uSkyLit;
 }
 `;
@@ -135,6 +137,18 @@ uniform vec4 uDrift;
 vec4 cloudsAt(vec2 at, float soft) { return textureLod(uClouds, at, 0.7 + soft); }
 ${CLOUDY}`;
 
+/** Numbers by chance, the same ones each time, and soft hills made of them. */
+export const CHANCE = /* glsl */ `
+uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float speck(vec3 p) { uvec3 q = uvec3(ivec3(floor(p)) + 20000); return float(pcg(q.x + pcg(q.y + pcg(q.z)))) / 4294967296.0; }
+float noise(vec3 p) {
+  vec3 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(speck(i), speck(i + vec3(1, 0, 0)), f.x), mix(speck(i + vec3(0, 1, 0)), speck(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(speck(i + vec3(0, 0, 1)), speck(i + vec3(1, 0, 1)), f.x), mix(speck(i + vec3(0, 1, 1)), speck(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+`;
+
 /**
  * The live sky. Two layers of photographed cloud drift over one another, each at its own pace: high ice and small flocks, slow, and under them
  * heaped clouds. A heap never just goes by: a slow, broad wave wears it away from its edges here, while another stands up beside it, and its
@@ -145,15 +159,7 @@ uniform sampler2D uClouds;
 uniform vec3 uSkyLit, uAfter, uSunLit, uSunWay;
 uniform float uHaze, uAge;   // uAge: the clouds' clock, in lives of a cloud
 uniform vec4 uDrift;         // how far the low layer has gone, and the high one, in tiles
-uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float speck(vec3 p) { uvec3 q = uvec3(ivec3(floor(p)) + 20000); return float(pcg(q.x + pcg(q.y + pcg(q.z)))) / 4294967296.0; }
-float noise(vec3 p) {
-  vec3 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(speck(i), speck(i + vec3(1, 0, 0)), f.x), mix(speck(i + vec3(0, 1, 0)), speck(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(speck(i + vec3(0, 0, 1)), speck(i + vec3(1, 0, 1)), f.x), mix(speck(i + vec3(0, 1, 1)), speck(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-vec4 cloudsAt(vec2 at, float soft) { return texture(uClouds, at, soft); }
+${CHANCE}vec4 cloudsAt(vec2 at, float soft) { return texture(uClouds, at, soft); }
 ${LATE}${CLOUDY}
 `;
 
@@ -168,17 +174,8 @@ out vec2 vAside;
 flat out vec3 vHalf;
 void main() { vPlace = position; vAside = aside; vHalf = sized; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 
-export const PANE_FRAGMENT = /* glsl */ `
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-in vec3 vPlace;
-in vec2 vAside;
-flat in vec3 vHalf;
-out vec4 outColor;
-uniform vec3 uEye;
-uniform float uBare, uUsual, uHeld;  // uBare: how many times brighter the sky itself is than what mirrors it shows; uHeld: less the darker the walls are (cameraFor)
-${SKY_LIVE}
+/** What lies on the glass. vHalf: half the opening's size, and how long a pane is. */
+export const ON_GLASS = /* glsl */ `
 // How far a place on the opening is from the middle of the bars beside it: along the ridge or the edge, and across.
 vec2 toBars(vec2 at) { return vec2(min(abs(at.x), vHalf.x - abs(at.x)), 0.5 * vHalf.z - abs(mod(at.y + vHalf.y, vHalf.z) - 0.5 * vHalf.z)); }
 // What weather leaves on a roof, as the share of the light it keeps back: x, a film over all of it, on each pane its own, with the tracks and the rings of dried drops, and y,
@@ -218,7 +215,20 @@ float leafAt(vec2 at, float wide) {
   }
   return sum;
 }
-void main() {
+`;
+
+export const PANE_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+in vec3 vPlace;
+in vec2 vAside;
+flat in vec3 vHalf;
+out vec4 outColor;
+uniform vec3 uEye;
+uniform float uBare, uUsual, uHeld;  // uBare: how many times brighter the sky itself is than what mirrors it shows; uHeld: less the darker the walls are (cameraFor)
+${SKY_LIVE}
+${ON_GLASS}void main() {
   vec3 d = normalize(vPlace - uEye);
   vec3 c = min(cloudySky(d), vec3(200.0));
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here

@@ -403,6 +403,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const slats = farSlats(traced);
     lining.uSlats.value = slats ? numbers(slats.values, 9, slats.count) : nothing;
     if (slats) uniforms.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
+    castSun();
     const own = (words: readonly string[], material: THREE.RawShaderMaterial) => {
       dressed.push({ material, words });
       return once(material);
@@ -655,6 +656,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
   const cloudy = pass(S.CLOUDS_FRAGMENT, { uFrom: { value: null } });
+  const { uRoof, uPanes, uRim, uBars, uHigh, uSunWay } = uniforms;
+  const lets = pass(S.LETS_FRAGMENT, { uRoof, uPanes, uRim, uBars });
+  const patch = pass(S.PATCH_FRAGMENT, { uRoof, uHigh, uSunWay, uDisc: { value: null }, uLets: { value: null } });
   const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: nothing as THREE.Texture }, uShare: { value: 1 } });
   // Most cards add one picture to the sum of those before it by themselves: then that sum is held once, not twice.
   const fine = renderer.extensions.has("EXT_color_buffer_float");
@@ -1008,9 +1012,25 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const four = new Uint16Array(side * side * 4);
     for (let i = 0; i < side * side; i += 1) four.set(three.subarray(i * 3, i * 3 + 3), i * 4);
     const map = keep(new THREE.DataTexture(four, side, side, THREE.RGBAFormat, THREE.HalfFloatType));
-    map.minFilter = map.magFilter = THREE.LinearFilter;
     map.needsUpdate = true;
-    uniforms.uSkyLow.value = map;
+    await passes;
+    patch.uniforms.uDisc.value = map;
+    castSun();
+  }
+  /** What the roof lets by of the sun (`patch.ts`), drawn when both the room and the sky's small picture are there, and again when the roof is another one. */
+  let [cast, casting]: [THREE.WebGLRenderTarget | null, string] = [null, ""];
+  function castSun() {
+    const now = JSON.stringify(roof);
+    if (gone || !roof || !patch.uniforms.uDisc.value || now === casting) return;
+    casting = now;
+    cast ??= keep(new THREE.WebGLRenderTarget(S.PATCH.side, S.PATCH.side, { type: THREE.HalfFloatType, depthBuffer: false }));
+    const sharp = new THREE.WebGLRenderTarget(S.LETS_SIDE, S.LETS_SIDE, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    run(lets, sharp);
+    patch.uniforms.uLets.value = sharp.texture;
+    run(patch, cast);
+    renderer.setRenderTarget(null);
+    sharp.dispose();
+    uniforms.uSkyLow.value = cast.texture;
   }
   /** The clouds, asked for by day and at dusk, for at night nobody would see them: their three pictures, put into one that goes on where it ends. Where they do not come the sky is clear. */
   let coming: Promise<void> | null = null;
@@ -1036,7 +1056,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       () => void (coming = null),
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
-  const passes = setup.first.then(() => programs.make([mix, plaster, cloudy, nearMaterial, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = setup.first.then(() => programs.make([mix, plaster, cloudy, lets, patch, nearMaterial, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {
     const answer = await fetch(`${setup.light}/room.json`);
