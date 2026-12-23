@@ -268,10 +268,11 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const end = wall.dz === 0 ? LEDGE.deep : 0;
     box(p, "ceiling", [LEDGE.deep, span - LEDGE.deep], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, ["z+"]);
     box(p, "ceiling", [end, span - end], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, ["y-", "y+"]);
-    // It comes in lengths, each a little weaker than the one before it: it is fed from one end.
+    // It shines more out into the room than up, or all of its light would lie in a band along the wall: so it thins out over a metre and more of the
+    // ceiling, and the track throws its shadow there. It comes in lengths, each a little weaker than the one before it: it is fed from one end.
     const [lengths, run] = [3, span - 0.12];
     for (let k = 0; k < lengths; k += 1) {
-      strips.push({ at: placeIn(p, 0.06 + (run * (k + 0.5)) / lengths, LEDGE.thick + 0.009, 0.04), half: times(p.x, run / lengths / 2 - 0.004), wide: 0.012, way: unit(add(times(p.z, 0.8), [0, 0.6, 0])), spread: 2, power: 1.05 - 0.05 * k, group: "strips" });
+      strips.push({ at: placeIn(p, 0.06 + (run * (k + 0.5)) / lengths, LEDGE.thick + 0.009, 0.04), half: times(p.x, run / lengths / 2 - 0.004), wide: 0.012, way: unit(add(times(p.z, 0.95), [0, 0.32, 0])), spread: 2, power: 1.05 - 0.05 * k, group: "strips" });
     }
   }
 

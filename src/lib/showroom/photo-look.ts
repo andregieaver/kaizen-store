@@ -48,8 +48,8 @@ interface Mood {
  */
 const MOODS: Record<MoodKey, Mood> = {
   daylight: { sky: [2.3, 2.3, 2.3], sun: [1.9, 1.8, 1.65], haze: 0.35, lamps: { spots: 0.3, strips: 0.12, halo: 0.004 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, lamps: { spots: 1, strips: 0.22, halo: 0.013 }, white: 0.72, bright: 1.35, deep: 1.05, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, lamps: { spots: 1.1, strips: 0.012, halo: 0.012 }, white: 0.7, bright: 1.08, deep: 1.3, glow: 0.04, corners: 0.08 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, lamps: { spots: 1, strips: 0.26, halo: 0.014 }, white: 0.62, bright: 1.42, deep: 1.1, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, lamps: { spots: 1.1, strips: 0.012, halo: 0.012 }, white: 0.62, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
@@ -111,7 +111,7 @@ const brightness = (c: Triple) => Math.max(1e-4, 0.2126 * c[0] + 0.7152 * c[1] +
 const hangsIn = (look: PhotoLook, felt: Felt): Triple => LIGHTS.reduce((sum, name) => plus(sum, by(look.lights[name], felt[name] ?? FELT[name])), look.lens);
 
 /** So much of a hue the owner gives the lamps the eye gets used to: the rest of it stays to be seen. */
-const USED = 0.3;
+const USED = 0.2;
 /**
  * How far the camera opens and the light it takes for white, by the light the works hang in: with the lamps as they are now, and as they are
  * at first. An owner who dims them all sees the room get darker, but by less than its light does: any camera, and any eye, opens up. Its white
