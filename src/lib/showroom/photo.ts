@@ -616,12 +616,17 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     layered = now;
     outer.uOuts.value = seen.length > 0;
     if (seen.length === 0) return;
-    renderer.getDrawingBufferSize(size);
-    const share = seen.some((one) => one.fine) ? 1 : 2;
-    const [w, h] = [Math.ceil(size.x / share), Math.ceil(size.y / share)];
+    // On the move with as many dots as the room itself has then: a garden is the dearest thing in the picture.
+    if (atRest) renderer.getDrawingBufferSize(size);
+    else size.set(moving!.width, moving!.height);
+    const share = seen.some((one) => one.fine) ? plan.garden : 0.5;
+    const [w, h] = [Math.ceil(size.x * share), Math.ceil(size.y * share)];
     // A garden is all edges, which are smoothed as the room's are on the move.
-    if (!layer) layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: garden ? 4 : 0 });
-    else if (!fits(layer, w, h)) layer.setSize(w, h);
+    const samples = garden ? plan.edges(w * h) : 0;
+    if (!fits(layer, w, h) || layer!.samples !== samples) {
+      layer?.dispose();
+      layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
+    }
     outer.uOuter.value = layer.texture;
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
     const clears = renderer.autoClear;
