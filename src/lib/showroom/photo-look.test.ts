@@ -45,6 +45,8 @@ describe("the photoreal look's camera", () => {
     expect(green.open - pale.open).toBeGreaterThan(0.3);
     expect(dark.open - pale.open).toBeGreaterThan(1.6);
     expect(dark.open - pale.open).toBeLessThanOrEqual(2.3);
+    expect(dark.deep).toBeLessThan(0.95);
+    expect(pale.deep).toBeGreaterThanOrEqual(0.99);
     for (const one of [green, dark]) {
       // What counts as very bright, and is held back in a dull mirror, is so by how it comes out.
       expect(one.usual * 2 ** one.open).toBeCloseTo(pale.usual * 2 ** pale.open, 6);

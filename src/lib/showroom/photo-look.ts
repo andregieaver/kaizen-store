@@ -120,6 +120,8 @@ const brightness = (c: Triple) => Math.max(1e-4, 0.2126 * c[0] + 0.7152 * c[1] +
 /** The light the works hang in: what the sheets say, and straight from its spot 1 for each. */
 const hangsIn = (look: PhotoLook, felt: Felt): Triple => LIGHTS.reduce((sum, name) => plus(sum, by(look.lights[name], felt[name] ?? FELT[name])), look.lens);
 
+/** How deep the shadows are shown in a room that gives no light back at all (`deep` in `Mood`). */
+const OPENED = 0.84;
 /** How much of its light a room gives back, beside one with chalk walls, a white ceiling and a concrete floor (1). */
 function gives(options: RoomOptions): number {
   const { wall, ceiling, floor } = madeOf(options);
@@ -157,8 +159,8 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
     open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.3),
     white: taken,
     usual: light / 2 ** further,
-    // Shadows are deepened only where there are pale walls for them to lie on.
-    deep: 1 + (look.deep - 1) * pale,
+    // Shadows are deepened only where there are pale walls for them to lie on; a dark room is all shadow, and there they are opened.
+    deep: OPENED + (look.deep - OPENED) * pale,
     works: 2 ** (-0.85 * further),
     cast: by(left, 1 / brightness(left)),
   };
