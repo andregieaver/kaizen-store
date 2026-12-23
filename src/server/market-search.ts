@@ -168,19 +168,19 @@ export async function watchSearchTerms(deps: SearchWatchDeps = {}): Promise<Sear
   const due = await typedRows(
     z.object({ id: col.uuid, store_id: col.uuid, slug: col.text, market: col.text, term: col.text, added_by: col.uuid }),
     sql`
-      with claimed as (
+      with due as materialized (
+        select t2.id from commerce.search_terms t2
+        where t2.added_by is not null and commerce.store_is_active(t2.store_id)
+          and (t2.checked_at is null or t2.checked_at < ${at}::timestamptz - make_interval(days => ${SEARCH_CHECK_DAYS}))
+          and (t2.tried_at is null or t2.tried_at < ${at}::timestamptz - make_interval(days => ${SEARCH_RETRY_DAYS}))
+          and (select count(*) from commerce.search_terms w
+               where w.store_id = t2.store_id and w.tried_at > ${at}::timestamptz - interval '1 day') < ${SEARCH_TERMS_PER_STORE_DAY}
+        order by t2.checked_at nulls first, t2.created_at
+        limit ${SEARCH_TERMS_PER_RUN}
+        for update of t2 skip locked
+      ), claimed as (
         update commerce.search_terms t set tried_at = ${at}::timestamptz
-        where t.id in (
-          select t2.id from commerce.search_terms t2
-          where t2.added_by is not null and commerce.store_is_active(t2.store_id)
-            and (t2.checked_at is null or t2.checked_at < ${at}::timestamptz - make_interval(days => ${SEARCH_CHECK_DAYS}))
-            and (t2.tried_at is null or t2.tried_at < ${at}::timestamptz - make_interval(days => ${SEARCH_RETRY_DAYS}))
-            and (select count(*) from commerce.search_terms w
-                 where w.store_id = t2.store_id and w.tried_at > ${at}::timestamptz - interval '1 day') < ${SEARCH_TERMS_PER_STORE_DAY}
-          order by t2.checked_at nulls first, t2.created_at
-          limit ${SEARCH_TERMS_PER_RUN}
-          for update of t2 skip locked
-        )
+        from due where t.id = due.id
         returning t.id, t.store_id, t.market_code, t.term, t.added_by
       )
       select c.id, c.store_id, s.slug, c.market_code::text as market, c.term, c.added_by from claimed c join commerce.stores s on s.id = c.store_id

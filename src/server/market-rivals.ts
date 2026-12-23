@@ -226,7 +226,8 @@ export type WatchRun = {
  * rest of its pages. Each is read as the person who added the rival (`readOfferPage()`: robots.txt first, the day's pages, kept as a
  * source), only for an open store that is not Kaizena Flow's own, and only while that person can still be named. The try is claimed first
  * (`watched_at`), so a page that cannot be read waits `RIVAL_RETRY_DAYS`; a page that no longer states an offer is left as it was and goes
- * old. No AI: code reads the page's data, and `keepOffer()` keeps what moved.
+ * old. No AI: code reads the page's data, and `keepOffer()` keeps what moved. The oldest are the ones picked; a run reads them in no
+ * promised order, since `returning` has none.
  */
 export async function watchRivals(deps: WatchDeps = {}): Promise<WatchRun> {
   const report = jobReport();
@@ -234,21 +235,21 @@ export async function watchRivals(deps: WatchDeps = {}): Promise<WatchRun> {
   const due = await typedRows(
     z.object({ id: col.uuid, store_id: col.uuid, slug: col.text, rival_id: col.uuid, address: col.text, added_by: col.uuid }),
     sql`
-      with claimed as (
+      with due as materialized (
+        select o2.id from commerce.rival_offers o2
+        join commerce.market_rivals r on r.store_id = o2.store_id and r.id = o2.rival_id
+        join commerce.stores s on s.id = o2.store_id
+        where r.added_by is not null and not s.house and commerce.store_is_active(o2.store_id)
+          and o2.read_at < ${now.toISOString()}::timestamptz - make_interval(days => ${RIVAL_WATCH_DAYS})
+          and (o2.watched_at is null or o2.watched_at < ${now.toISOString()}::timestamptz - make_interval(days => ${RIVAL_RETRY_DAYS}))
+          and (select count(*) from commerce.rival_offers w
+               where w.store_id = o2.store_id and w.watched_at > ${now.toISOString()}::timestamptz - interval '1 day') < ${WATCH_PER_STORE_DAY}
+        order by o2.read_at
+        limit ${deps.perRun ?? WATCH_PER_RUN}
+        for update of o2 skip locked
+      ), claimed as (
         update commerce.rival_offers o set watched_at = ${now.toISOString()}::timestamptz
-        where o.id in (
-          select o2.id from commerce.rival_offers o2
-          join commerce.market_rivals r on r.store_id = o2.store_id and r.id = o2.rival_id
-          join commerce.stores s on s.id = o2.store_id
-          where r.added_by is not null and not s.house and commerce.store_is_active(o2.store_id)
-            and o2.read_at < ${now.toISOString()}::timestamptz - make_interval(days => ${RIVAL_WATCH_DAYS})
-            and (o2.watched_at is null or o2.watched_at < ${now.toISOString()}::timestamptz - make_interval(days => ${RIVAL_RETRY_DAYS}))
-            and (select count(*) from commerce.rival_offers w
-                 where w.store_id = o2.store_id and w.watched_at > ${now.toISOString()}::timestamptz - interval '1 day') < ${WATCH_PER_STORE_DAY}
-          order by o2.read_at
-          limit ${deps.perRun ?? WATCH_PER_RUN}
-          for update of o2 skip locked
-        )
+        from due where o.id = due.id
         returning o.id, o.store_id, o.rival_id, o.address
       )
       select c.id, c.store_id, s.slug, c.rival_id, c.address, r.added_by
@@ -381,16 +382,16 @@ export async function watchRivalSites(deps: WatchDeps = {}): Promise<SiteWatchRu
   const due = await typedRows(
     z.object({ id: col.uuid, store_id: col.uuid, slug: col.text, host: col.text, added_by: col.uuid }),
     sql`
-      with claimed as (
+      with due as materialized (
+        select r2.id from commerce.market_rivals r2
+        where r2.added_by is not null and commerce.store_is_active(r2.store_id)
+          and (r2.site_read_at is null or r2.site_read_at < ${at}::timestamptz - make_interval(days => ${SITE_WATCH_DAYS}))
+        order by r2.site_read_at nulls first, r2.created_at
+        limit ${SITES_PER_RUN}
+        for update of r2 skip locked
+      ), claimed as (
         update commerce.market_rivals r set site_read_at = ${at}::timestamptz
-        where r.id in (
-          select r2.id from commerce.market_rivals r2
-          where r2.added_by is not null and commerce.store_is_active(r2.store_id)
-            and (r2.site_read_at is null or r2.site_read_at < ${at}::timestamptz - make_interval(days => ${SITE_WATCH_DAYS}))
-          order by r2.site_read_at nulls first, r2.created_at
-          limit ${SITES_PER_RUN}
-          for update of r2 skip locked
-        )
+        from due where r.id = due.id
         returning r.id, r.store_id, r.host, r.added_by
       )
       select c.id, c.store_id, s.slug, c.host, c.added_by from claimed c join commerce.stores s on s.id = c.store_id
@@ -644,14 +645,15 @@ export async function watchPlatformRivalPrices(deps: WatchDeps = {}): Promise<Pl
   const due = await typedRows(
     z.object({ id: col.uuid, source: col.text, price_minor: col.minor, currency: col.currency, on_page: col.bool.nullable(), added_by: col.uuid }),
     sql`
-      update commerce.platform_rival_prices r set watched_at = ${now.toISOString()}::timestamptz
-      where r.id in (
+      with due as materialized (
         select id from commerce.platform_rival_prices
         where added_by is not null and checked_on < (${now.toISOString()}::timestamptz - make_interval(days => ${PLATFORM_WATCH_DAYS}))::date
           and (watched_at is null or watched_at < ${now.toISOString()}::timestamptz - make_interval(days => ${RIVAL_RETRY_DAYS}))
         order by checked_on limit ${PLATFORM_WATCH_PER_RUN}
         for update skip locked
       )
+      update commerce.platform_rival_prices r set watched_at = ${now.toISOString()}::timestamptz
+      from due where r.id = due.id
       returning r.id, r.source, r.price_minor, r.currency::text as currency, r.on_page, r.added_by
     `,
   );
@@ -844,16 +846,16 @@ export async function watchServicePrices(deps: WatchDeps = {}): Promise<ServiceW
   const due = await typedRows(
     z.object({ id: col.uuid, store_id: col.uuid, slug: col.text, source: col.text, price_minor: col.minor, currency: col.currency, on_page: col.bool.nullable(), added_by: col.uuid }),
     sql`
-      with claimed as (
+      with due as materialized (
+        select s2.id from commerce.rival_service_prices s2
+        where s2.added_by is not null and commerce.store_is_active(s2.store_id)
+          and s2.checked_on < (${at}::timestamptz - make_interval(days => ${RIVAL_WATCH_DAYS}))::date
+          and (s2.watched_at is null or s2.watched_at < ${at}::timestamptz - make_interval(days => ${RIVAL_RETRY_DAYS}))
+        order by s2.checked_on limit ${PLATFORM_WATCH_PER_RUN}
+        for update of s2 skip locked
+      ), claimed as (
         update commerce.rival_service_prices sp set watched_at = ${at}::timestamptz
-        where sp.id in (
-          select s2.id from commerce.rival_service_prices s2
-          where s2.added_by is not null and commerce.store_is_active(s2.store_id)
-            and s2.checked_on < (${at}::timestamptz - make_interval(days => ${RIVAL_WATCH_DAYS}))::date
-            and (s2.watched_at is null or s2.watched_at < ${at}::timestamptz - make_interval(days => ${RIVAL_RETRY_DAYS}))
-          order by s2.checked_on limit ${PLATFORM_WATCH_PER_RUN}
-          for update of s2 skip locked
-        )
+        from due where sp.id = due.id
         returning sp.id, sp.store_id, sp.source, sp.price_minor, sp.currency, sp.on_page, sp.added_by
       )
       select c.id, c.store_id, s.slug, c.source, c.price_minor, c.currency::text as currency, c.on_page, c.added_by
