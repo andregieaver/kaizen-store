@@ -106,13 +106,18 @@ const FINE = { wall: 52, near: 210, ceiling: 52, well: 46, floor: 84, ledge: 40,
 const NEAR = 0.15;
 /** Where the pattern of wood cut across starts: the shader draws its rings rather than its grain there. */
 export const ENDS = 100;
-/** What a spot spills beside its beam, as a share of what it sends where it points. */
-export const SPILL = 0.012;
+/** Half the breadth of the smallest pool of light a spot is set to make at its work, where it has fallen to a half, in metres. */
+const POOL = 0.56;
+/** How fast a spot's beam falls off, and what it spills all round, as a share of what it sends where it points. */
+export const FALLS = 1.45;
+export const SPILL = 0.006;
 /**
  * What a spot sends some way, as a share of what it sends where it points. `u` and `v`: how far to the side and up that is, each in widths of
- * its beam; `z`: the cosine of the whole angle. The shader and the tracer reckon the same (`spotsAt` in `photo-shaders.ts`, `spot` in `trace.py`).
+ * its beam; `z`: the cosine of the whole angle. As lamps of this kind are measured: a half at the beam's edge, a tenth twice as far out and a
+ * fortieth three times, so the pools of light on a wall run into each other. The shader and the tracer reckon the same (`BEAM` in
+ * `photo-shaders.ts`, `spot` in `trace.py`).
  */
-export const beam = (u: number, v: number, z: number): number => (z <= 0 ? 0 : 2 ** -((u * u + v * v) ** 1.25) + SPILL * z ** 4);
+export const beam = (u: number, v: number, z: number): number => (z <= 0 ? 0 : 1 / (1 + (u * u + v * v) ** FALLS) + SPILL * z ** 4);
 /** What sets one lamp a little apart from the next, from -1 to 1: always the same for the same lamp. */
 const lot = (i: number, k: number): number => {
   const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
@@ -520,7 +525,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const [upper, lower] = [0.5, -0.5].map((share) => Math.atan2(RAIL_OFFSET, over - (placement.y + share * placement.h)));
     const middle = Math.atan2(RAIL_OFFSET, over - placement.y);
     const down = middle - 0.22 * (upper - lower) + 0.012 * lot(i, 2);
-    const aim = unit(add(add(times(p.x, 0.02 * lot(i, 3) - beside), times(p.y, -RAIL_OFFSET / Math.tan(down))), times(p.z, -RAIL_OFFSET)));
+    const aim = unit(add(add(times(p.x, 0.035 * lot(i, 3) - beside), times(p.y, -RAIL_OFFSET / Math.tan(down))), times(p.z, -RAIL_OFFSET)));
     const top = room.h - RAIL_HIGH;
     const steep = -aim[1];
     const joint = over + Math.min(HEAD_RADIUS / Math.max(Math.sqrt(1 - steep * steep), 1e-3), HEAD_BACK / Math.max(steep, 1e-3));
@@ -553,11 +558,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const from = add(at, times(aim, front + 0.004));
     const to = add([placement.x, placement.y, placement.z], times(from, -1));
     const far = long(to);
-    const wide: Pair = [Math.max(0.14, placement.w / 2 / far / 0.8) * (1 + 0.05 * lot(i, 4)), Math.tan(Math.min(0.42, Math.max(0.157, 0.96 * (upper - lower)))) * (1 + 0.05 * lot(i, 5))];
+    // A lens is chosen by how large a pool it is to make, at least somewhat over a metre across: a narrower one where the lamp hangs higher.
+    const wide: Pair = [(Math.max(POOL, placement.w / 1.5) / far) * (1 + 0.09 * lot(i, 4)), Math.max(POOL / far, Math.tan(Math.min(0.44, 0.96 * (upper - lower)))) * (1 + 0.09 * lot(i, 5))];
     const z = dot(to, aim) / far;
     const middling = beam(dot(to, a) / far / z / wide[0], dot(to, head.y) / far / z / wide[1], z);
     const facing = -dot(to, p.z) / far;
-    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (1 + 0.07 * lot(i, 6)), work: i });
+    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (1 + 0.09 * lot(i, 6)), work: i });
   }
 
   // What no real room is without: a smoke detector and an air slot overhead, sockets by the floor, a switch by the doorway and a small box

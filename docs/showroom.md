@@ -66,7 +66,9 @@ designs come later.
   downloads about 1.8 MB for the room's own light and 1.6 MB for the materials all such rooms share; the ordinary look comes first and stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
-  leaves out exactly that, and `straight.test.ts` holds the two together. The camera sets itself: by the light the works hang in
+  leaves out exactly that, and `straight.test.ts` holds the two together. A spot's beam falls off as such lamps are measured to (`beam()` in
+  `solid.ts`), so the pools on a wall run into each other; the lamps and lit strips a dull floor mirrors are worked out too (`gleam()`), for a
+  ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
   (`cameraFor()`), and further down for a picture full of sky or sun (`closesFor()`). A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
 - **What opens the room.** On a store's page: the online shop is on and the store's account has the Showroom extension
@@ -150,7 +152,7 @@ designs come later.
 | `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
 | `src/lib/showroom/solid.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
 | `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
-| `services/light/`, `.github/workflows/light.yml` | The light tracer: Blender's Cycles in a function on Modal, installed by CI |
+| `services/light/`, `.github/workflows/light.yml` | The light tracer: Blender's Cycles in a function on Modal, installed by CI, which also traces the rooms of `rooms.json` with it. Run by hand on a branch, the workflow traces any rooms it is given with that branch's tracer (artifact `light-sample`) and installs nothing |
 | `src/server/showroom-light.ts`, `showroom-light-jobs.ts` | Which light a page's room has, and having it worked out, followed and dropped |
 | `src/lib/showroom/room-glass.ts` | What a room's glass asks of it (D1070): where the garden lies (`gardenSite()`), which of it is in view, and the blinds |
 | `src/lib/showroom/garden.ts`, `garden-layout.ts`, `garden-plants.ts`, `garden-birds.ts`, `garden-shaders.ts`, `public/showroom/garden/` | The garden outside (D1069) and its pictures: a chunk of its own, fetched only by a room with glass |

@@ -108,6 +108,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uHigh: { value: new THREE.Vector2() },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
+    uMany: { value: [0, 0] },
     uFrame: { value: 0 },
     uRest: { value: 0 },
     uDot: { value: 0.001 },
@@ -258,7 +259,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const rays = raysOf(pieces);
     uniforms.uBoxes.value = numbers(rays.boxes, rays.boxRows);
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
-    uniforms.uHung.value = numbers(hungNumbers(traced.spots, room.boxes), Math.max(1, room.boxes.length), HUNG_DOTS);
+    const strips = traced.pieces.filter((p) => p.stuff === "strip");
+    uniforms.uHung.value = numbers(hungNumbers(traced.spots, room.boxes, strips), Math.max(1, room.boxes.length + strips.length), HUNG_DOTS);
+    uniforms.uMany.value = [room.boxes.length, strips.length];
     roof = roofNumbers(room.plan.rooms, SUN_WAY);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));
     uniforms.uPanes.value.set(...roof.panes);

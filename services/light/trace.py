@@ -24,7 +24,9 @@ HALO_WATTS = 4.0
 SKY = 1.5
 SUN = 10.5
 SPOT_SIZE = 0.028
-SPILL = 0.012
+# How fast a spot's beam falls off, and what it spills all round (`beam` in `solid.ts`).
+FALLS = 1.45
+SPILL = 0.006
 # What the browser lights by itself where a spot shines straight on it (`LIVE` in `src/lib/showroom/straight.ts`).
 LIVE = ("wall", "frame", "mount", "work", "side", "card", "plate")
 # The roof's glass keeps a little of the daylight out.
@@ -185,7 +187,7 @@ def spot(name, at, aim, side, wide, power):
     ahead = reckon("MAXIMUM", reckon("MULTIPLY", parts.outputs["Z"], -1.0), 1e-3)
     off = [reckon("DIVIDE", reckon("DIVIDE", parts.outputs[axis], ahead), wide[i]) for i, axis in enumerate("XY")]
     far = reckon("ADD", reckon("MULTIPLY", off[0], off[0]), reckon("MULTIPLY", off[1], off[1]))
-    much = reckon("POWER", 2.0, reckon("MULTIPLY", reckon("POWER", far, 1.25), -1.0))
+    much = reckon("DIVIDE", 1.0, reckon("ADD", reckon("POWER", far, FALLS), 1.0))
     t.links.new(reckon("ADD", much, reckon("MULTIPLY", reckon("POWER", ahead, 4.0), SPILL)), shine.inputs["Strength"])
     t.links.new(shine.outputs[0], out.inputs[0])
     return ob

@@ -70,7 +70,7 @@ def lit(job, samples):
 EU = {"region": "eu", "routing_region": "eu-west"}
 
 
-@app.function(image=tracer, gpu=["L4", "A10"], timeout=900, max_containers=2, scaledown_window=20, cpu=4, memory=16384, **EU)
+@app.function(image=tracer, gpu=["L4", "A10"], timeout=900, max_containers=4, scaledown_window=20, cpu=4, memory=16384, **EU)
 def trace_room(job, to=None, samples=SAMPLES):
     try:
         files, told = lit(job, samples)
@@ -149,15 +149,13 @@ def door():
 
 
 @app.local_entrypoint()
-def sample(out: str = "light-sample", samples: int = SAMPLES):
-    """Traces the sample rooms, one of each sort (`sample.json.gz`: {name: job}), and writes their files here, a folder for each: run after an
-    install, to see that a card is found, how long a room takes and what comes out."""
-    import gzip
-
-    with gzip.open(os.path.join(HERE, "sample.json.gz")) as f:
-        rooms = json.load(f)
+def sample(rooms: str, out: str = "light-sample", samples: int = SAMPLES):
+    """Traces some rooms ({name: job}, made by `jobs.ts`) and writes their files here, a folder for each: run after an install, to see that a
+    card is found, how long a room takes and what comes out."""
+    with open(rooms) as f:
+        jobs = json.load(f)
     began, all_told = time.time(), {}
-    for name, (files, told) in zip(rooms, trace_room.starmap([(job, None, samples) for job in rooms.values()])):
+    for name, (files, told) in zip(jobs, trace_room.starmap([(job, None, samples) for job in jobs.values()])):
         os.makedirs(os.path.join(out, name), exist_ok=True)
         for file, body in {**files, "done.json": json.dumps(told).encode()}.items():
             with open(os.path.join(out, name, file), "wb") as f:

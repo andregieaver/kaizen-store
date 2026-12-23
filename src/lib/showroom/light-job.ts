@@ -11,11 +11,11 @@ import { solidRoom } from "./solid";
 
 export interface LightJob { room: WrittenRoom; colours: Partial<Record<Stuff, Triple>> }
 
-/** What the tracer is asked for a room: its sheets and lamps, and what colour each stuff throws back. Null: this look does not draw it. */
-export function lightJob(works: readonly Pick<RoomWork, "width" | "height" | "bare">[], choices: RoomChoices): LightJob | null {
-  if (works.length === 0) return null;
+type Shape = Pick<RoomWork, "width" | "height" | "bare">;
+
+/** What the tracer is asked for a room: its sheets and lamps, and what colour each stuff throws back. */
+export function jobOf(works: readonly Shape[], choices: RoomChoices): LightJob {
   const options = openingOptions({ works, options: choices });
-  if (!photoDraws(options)) return null;
   const { shown, items } = hungWorks(works, options);
   const plan = hangingOf(items, options);
   return {
@@ -23,3 +23,7 @@ export function lightJob(works: readonly Pick<RoomWork, "width" | "height" | "ba
     colours: tracedColours(options),
   };
 }
+
+/** The same for a showroom's own works and look. Null: there is nothing to light, or the photoreal look does not draw such a room. */
+export const lightJob = (works: readonly Shape[], choices: RoomChoices): LightJob | null =>
+  works.length > 0 && photoDraws(openingOptions({ works, options: choices })) ? jobOf(works, choices) : null;

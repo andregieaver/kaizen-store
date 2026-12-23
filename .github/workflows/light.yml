@@ -1,5 +1,6 @@
 # Installs the showroom's light tracer on Modal (D1080, docs/showroom.md) when it changes, and traces the sample rooms with it. The store's own
 # deploy (ci.yml) does not wait for it: a room asks for its light after it is saved, and is shown in the ordinary look until that is there.
+# Run by hand it traces the rooms it is given (as in services/light/rooms.json) with the branch's own tracer, and installs nothing.
 # MODAL_TOKEN_ID and MODAL_TOKEN_SECRET are the owner's, in this repository's Actions secrets.
 name: Showroom light
 
@@ -10,12 +11,19 @@ on:
       - "services/light/**"
       - ".github/workflows/light.yml"
   workflow_dispatch:
+    inputs:
+      rooms:
+        description: The rooms to trace, as in services/light/rooms.json
+        required: true
+      samples:
+        description: How many rays for each sample of light
+        default: "256"
 
 permissions:
   contents: read
 
 concurrency:
-  group: showroom-light
+  group: showroom-light-${{ github.event_name == 'push' && 'install' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -39,9 +47,17 @@ jobs:
           case "$MODAL_TOKEN_SECRET" in as-*) ;; *) echo "::error::MODAL_TOKEN_SECRET does not begin with as-"; missing=1 ;; esac
           exit "${missing:-0}"
       - run: pip install modal==1.7.1
-      - run: modal deploy services/light/app.py
-      - name: Trace the sample rooms
-        run: modal run services/light/app.py::sample --out light-sample
+      - if: github.event_name == 'push'
+        run: modal deploy services/light/app.py
+      - name: Trace the sample rooms, or those asked for
+        env:
+          ROOMS: ${{ inputs.rooms }}
+          SAMPLES: ${{ inputs.samples || '256' }}
+        run: |
+          if [ -n "$ROOMS" ]; then printf '%s' "$ROOMS" > "$RUNNER_TEMP/rooms.json"; else cp services/light/rooms.json "$RUNNER_TEMP/rooms.json"; fi
+          npx --yes esbuild@0.28.2 services/light/jobs.ts --bundle --platform=node --outfile="$RUNNER_TEMP/jobs.cjs"
+          node "$RUNNER_TEMP/jobs.cjs" "$RUNNER_TEMP/rooms.json" "$RUNNER_TEMP/jobs.json"
+          modal run services/light/app.py::sample --rooms "$RUNNER_TEMP/jobs.json" --out light-sample --samples "$SAMPLES"
       - uses: actions/upload-artifact@v7
         with:
           name: light-sample

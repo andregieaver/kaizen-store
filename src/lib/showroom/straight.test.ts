@@ -27,7 +27,7 @@ const on = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0
 const listed = (packed: number) => [0, 1, 2].map((k) => ((packed >> (8 * k)) & 255) - 1).filter((i) => i >= 0);
 
 describe("the spots", () => {
-  it.each([[6, "none"], [20, "black"], [30, "slats"]] as const)("give the middle of each of %i works the same light, and the work more than the wall over it (%s)", (count, passage) => {
+  it.each([[6, "none"], [20, "black"], [30, "slats"]] as const)("give the middle of each of %i works the same light, and the work more than the wall high over it (%s)", (count, passage) => {
     const { solid } = room(count, "black", passage);
     solid.spots.forEach((spot, i) => {
       const box = solid.works[i];
@@ -36,8 +36,10 @@ describe("the spots", () => {
       const middle = spotAt(spot, at(0, 0), out);
       expect(middle).toBeGreaterThan(0.85);
       expect(middle).toBeLessThan(1.15);
-      expect(spotAt(spot, at(0, box.half[1] + 0.8), out)).toBeLessThan(0.25 * middle);
+      expect(spotAt(spot, at(0, 1.4), out)).toBeLessThan(0.5 * middle);
       expect(spotAt(spot, at(0, -box.half[1]), out)).toBeGreaterThan(0.45 * middle);
+      // Its light does not end beside the work: there is still some a metre off, as with a real lamp.
+      expect(spotAt(spot, at(1, 0), out)).toBeGreaterThan(0.04 * middle);
     });
   });
 
@@ -87,6 +89,24 @@ describe("the spots", () => {
       expect(dot(0)[3]).toBeCloseTo(spot.power, 4);
       expect(dot(3)[3]).toBeCloseTo(solid.works[i].half[0], 5);
       expect(dot(5)[0]).toBeLessThan(dot(5)[1]);
+    });
+  });
+
+  it("are followed by a row for each lit strip, with the way it runs and the way it faces", () => {
+    const { solid, lit } = room(20, "black", "black");
+    const strips = lit.pieces.filter((piece) => piece.stuff === "strip");
+    // Four along the passage's edges, and one under each of its four benches.
+    expect(strips).toHaveLength(8);
+    const numbers = hungNumbers(solid.spots, solid.works, strips);
+    expect(numbers).toHaveLength((20 + 8) * HUNG_DOTS * 4);
+    strips.forEach((strip, i) => {
+      const dot = (k: number) => Array.from(numbers.slice(((20 + i) * HUNG_DOTS + k) * 4, ((20 + i) * HUNG_DOTS + k) * 4 + 4));
+      const [middle, run, n] = [dot(0), dot(1).slice(0, 3) as Triple, dot(2).slice(0, 3) as Triple];
+      on(strip, 0.5, 0.5).forEach((v, k) => expect(middle[k]).toBeCloseTo(v, 4));
+      expect(middle[3]).toBeCloseTo(Math.min(long(strip.u), long(strip.v)), 5);
+      expect(2 * long(run)).toBeCloseTo(Math.max(long(strip.u), long(strip.v)), 4);
+      expect(long(n)).toBeCloseTo(1, 4);
+      expect(run[0] * n[0] + run[1] * n[1] + run[2] * n[2]).toBeCloseTo(0, 4);
     });
   });
 });

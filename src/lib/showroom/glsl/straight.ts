@@ -1,0 +1,117 @@
+// Light that comes straight from the sun and from the spots (D1080), reckoned for every dot so that its shadows are as sharp as in a room.
+// Part of `photo-shaders.ts`; `straight.ts` makes its numbers.
+
+import { PLAQUE } from "../options";
+import { CARD, FALLS, SPILL, STUFFS } from "../solid";
+import { LEAST, LIVE } from "../straight";
+import { f } from "./words";
+
+/** How large a spot's lens is, and the sun as it is seen: a half of each (`SPOT_SIZE` and the sun's angle in `trace.py`). */
+export const LENS = 0.028;
+const SUN_DISC = 0.004625;
+/** What a spot sends some way (solid.ts, beam): q is how far beside its middle, in widths of its beam, and z the cosine of the whole angle. */
+export const BEAM = `(1.0 / (1.0 + pow(dot(q, q), ${FALLS})) + ${f(SPILL)} * z * z * z * z)`;
+
+export const STRAIGHT = /* glsl */ `
+float edge(float v, float soft) { return smoothstep(-soft, soft, v); }
+float between(float v, vec2 at, float soft) { return edge(v - at.x, soft) * (1.0 - edge(v - at.y, soft)); }
+
+// How much of the sun a place gets that faces n: past the well, the glazing and its bars by their measures (straight.ts, roofNumbers), and past
+// all else in the room by a ray. Up in the well itself it is the ray alone that tells.
+float sunAt(vec3 p, vec3 n, float wide, vec2 r) {
+  float facing = dot(n, uSunWay);
+  if (facing <= 0.0 || uSunLit.g <= 0.0) return 0.0;
+  bool high = p.y > uHigh.y - 0.0005;
+  float far = (uHigh.x - p.y) / uSunWay.y, seen = 0.0;
+  vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
+  for (int i = 0; i < 2; i++) {
+    vec4 roof = uRoof[i];
+    vec2 at = q - roof.xy;
+    if (abs(at.x) > roof.z + 0.1 || abs(at.y) > roof.w + 0.1) continue;
+    if (high) { seen = 1.0; break; }
+    seen = between(at.x, vec2(uRim.x - roof.z, roof.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - roof.w, roof.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
+    // The bar across that is nearest.
+    float bar = floor((at.y + roof.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
+    if (bar > 0.5 && bar < 2.0 * roof.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + roof.w - bar * uPanes[i], uBars.zw, soft.y);
+    break;
+  }
+  if (seen < 0.002) return 0.0;
+  // To just short of the ceiling: where that ends is reckoned above, softly, and a ray would cut it off short.
+  float up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
+  if (up > 0.002) {
+    vec3 d = uSunWay;
+    if (uRest > 0.5) {
+      vec3 a = normalize(cross(d, vec3(0.0, 1.0, 0.0))), b = cross(a, d);
+      float round_ = 6.2831853 * r.y;
+      d = normalize(d + ${f(SUN_DISC)} * sqrt(r.x) * (cos(round_) * a + sin(round_) * b));
+    }
+    Met met;
+    if (meets(p + n * 0.0008, d, up, true, met)) return 0.0;
+  }
+  return facing * seen;
+}
+
+// How deep in a rectangle round 0 a place lies.
+float within(vec2 p, vec2 size) { vec2 g = size - abs(p); return min(g.x, g.y); }
+
+// How much of a lamp at a is seen from p past a work: past its frame and its plaque, or, from inside its frame (own), past the edge of that.
+float past(vec3 p, vec3 a, int work, bool own, float wide) {
+  vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0), z = texelFetch(uHung, ivec2(5, work), 0);
+  vec3 X = vec3(x.x, 0.0, x.y), Z = vec3(-x.y, 0.0, x.x);
+  p -= at.xyz;
+  a -= at.xyz;
+  p = vec3(dot(p, X), p.y, dot(p, Z));
+  a = vec3(dot(a, X), a.y, dot(a, Z));
+  // For each metre out from the wall the light comes so far aside, and the lamp is so wide.
+  float off = max(a.z - p.z, 0.05), lamp = ${f(LENS)} / off, least = 0.5 * wide + 0.0002;
+  vec2 way = (a.xy - p.xy) / off;
+  if (own) {
+    float up = z.y - p.z;
+    if (up <= 0.0 || z.z <= 0.0 || within(p.xy, z.zw) < -0.0002) return 1.0;
+    return edge(within(p.xy + way * up, z.zw), lamp * up + least);
+  }
+  float seen = 1.0;
+  if (p.z < z.y) {
+    // Where it comes past the frame's back, its face, and in between the middle of it: the deepest of those tells.
+    vec2 from = vec2(max(z.x - p.z, 0.0), z.y - p.z), size = vec2(at.w, x.z), mid = clamp(-p.xy / (way + step(abs(way), vec2(1e-4)) * 2e-4), from.x, from.y);
+    float deep = max(max(within(p.xy + way * from.x, size), within(p.xy + way * from.y, size)), max(within(p.xy + way * mid.x, size), within(p.xy + way * mid.y, size)));
+    seen = 1.0 - edge(deep, lamp * from.y + least);
+  }
+  float up = ${f(CARD.thick)} - p.z;
+  if (up > 0.0001) {
+    vec2 card = texelFetch(uHung, ivec2(6, work), 0).xy, size = vec2(${f(PLAQUE.wide / 2)}, ${f(CARD.high / 2)});
+    seen *= 1.0 - edge(max(within(p.xy - card, size), within(p.xy + way * up - card, size)), lamp * up + least);
+  }
+  return seen;
+}
+
+// What the spots send straight to a place that faces n. near: which of them reach the piece it is on, and which works stand close by, three to a number (straight.ts, drawnPieces).
+vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
+  ivec4 list = ivec4(near + 0.5);
+  float sum = 0.0;
+  for (int k = 0; k < 9; k++) {
+    int i = ((list[k / 3] >> (8 * (k % 3))) & 255) - 1;
+    if (i < 0) break;
+    vec4 at = texelFetch(uHung, ivec2(0, i), 0);
+    vec3 d = at.xyz - p;
+    float far2 = dot(d, d), far = sqrt(far2), facing = dot(n, d);
+    if (facing <= 0.0) continue;
+    d /= far;
+    vec4 aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
+    float z = -dot(d, aim.xyz);
+    if (z < 0.1) continue;
+    vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
+    float much = at.w * ${BEAM} * facing / (far * far2);
+    much -= ${f(LEAST)};
+    if (much <= 0.0) continue;
+    for (int j = 0; j < 3; j++) {
+      int work = ((list.w >> (8 * j)) & 255) - 1;
+      if (work < 0) break;
+      much *= past(p, at.xyz, work, work == own, wide);
+    }
+    sum += much;
+  }
+  return sum * uLensLit;
+}
+bool live(int stuff) { return ${LIVE.map((stuff) => `stuff == ${STUFFS.indexOf(stuff)}`).join(" || ")}; }
+`;

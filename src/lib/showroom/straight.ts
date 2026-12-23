@@ -12,8 +12,8 @@ import type { HungBox, SpotLamp, Stuff } from "./solid";
 
 /** What a spot's light falls straight on: walls, works and what is on the walls. Everywhere else that light is on the sheet, with the rest (`LIVE` in `services/light/trace.py`). */
 export const LIVE: readonly Stuff[] = ["wall", "frame", "mount", "work", "side", "card", "plate"];
-/** Less than this of a spot's light is left out: where a work's middle gets 1, it is not seen, and nobody has to ask after a lamp that far off. */
-export const LEAST = 0.0008;
+/** So little is taken off what a spot sends: where a work's middle gets 1 it is not seen, and nobody has to ask after a lamp that far off. */
+export const LEAST = 0.003;
 /** How far beside a work, and below it, its frame can throw a shadow on the wall. */
 const SHADE = 0.16;
 /** So many lamps, and so many works, fit in a piece's list. */
@@ -117,14 +117,20 @@ export const HUNG_DOTS = 7;
 /**
  * Seven dots a work: where its lamp's light starts and its power; where it points, and its beam's width to the side; the way across it, and its
  * height; the work's middle on its wall, and half its width; its right (x and z) and half its height; where it starts and ends out from the
- * wall, and half its frame's opening (nothing where it has none); its plaque's middle.
+ * wall, and half its frame's opening (nothing where it has none); its plaque's middle. After the works a row for each lit strip: its middle and how
+ * wide it is, half its length along the way it runs, and the way it faces.
  */
-export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[]): Float32Array<ArrayBuffer> {
-  const made = new Float32Array(Math.max(1, works.length) * HUNG_DOTS * 4);
+export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = []): Float32Array<ArrayBuffer> {
+  const made = new Float32Array(Math.max(1, works.length + strips.length) * HUNG_DOTS * 4);
   works.forEach(({ at, x, half, deep, open, card }, i) => {
     const spot = spots.find((one) => one.work === i);
     const lamp = spot ? [...spot.at, spot.power, ...spot.aim, spot.wide[0], ...spot.side, spot.wide[1]] : new Array(12).fill(0);
     made.set([...lamp, ...at, half[0], x[0], x[2], half[1], 0, ...deep, ...(open?.half ?? [0, 0]), ...card, 0, 0], i * HUNG_DOTS * 4);
+  });
+  strips.forEach((strip, i) => {
+    const [run, wide] = long(strip.u) > long(strip.v) ? [strip.u, strip.v] : [strip.v, strip.u];
+    const n = facing(strip);
+    made.set([...on(strip, 0.5, 0.5), long(wide), ...run.map((v) => v / 2), 0, ...n, 0], (works.length + i) * HUNG_DOTS * 4);
   });
   return made;
 }
