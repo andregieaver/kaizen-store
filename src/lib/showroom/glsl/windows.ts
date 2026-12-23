@@ -54,7 +54,7 @@ float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) {
         float one = middle + j;
         if (one < 0.0 || one > row.z - 0.5) continue;
         // Each hangs a little beside the angle they share.
-        float turn = row.w + ${f(BLIND.twist)} * (speck(vec3(one, float(i), 3.0)) + speck(vec3(one, float(i), 5.0)) - 1.0) * (0.25 + 0.75 * cos(row.w) * cos(row.w));
+        float turn = row.w + ${f(BLIND.twist)} * (dot(specks(vec2(one, float(i)), 3), vec2(1.0)) - 1.0) * (0.25 + 0.75 * cos(row.w) * cos(row.w));
         float hides = ${f(BLIND.wide / 2)} * abs(sin(turn) - cos(turn) * lean.x), at = row.x + one * row.y;
         shade += kept(s, at - hides, at + hides, blur);
       }
@@ -99,7 +99,7 @@ void clothFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   s.tone *= 1.0 + 0.035 * (speck(vec3(slat, 7.0, 1.0)) - 0.5);
   float seen = 1.0 - smoothstep(0.0006, 0.0022, wide);
   // Thicker threads run through it here and there, across it and down it; the fine ones are only seen close by.
-  float slub = noise(vec3(across_ * 60.0 + slat * 37.0, at.y * 420.0, 1.0)) - 0.5, rib = noise(vec3(across_ * 700.0, at.y * 22.0 + slat * 11.0, 4.0)) - 0.5;
+  float slub = field(vec2(across_ * 60.0 + slat * 37.0, at.y * 420.0), 1.0) - 0.5, rib = field(vec2(across_ * 700.0, at.y * 22.0 + slat * 11.0), 4.0) - 0.5;
   s.tone *= 1.0 + (1.0 - smoothstep(0.002, 0.008, wide)) * (0.10 * slub + 0.07 * rib);
   if (seen > 0.0) {
     vec2 thread = vec2(across_, at.y) / vec2(0.00062, 0.00074), over = fract(thread) - 0.5;

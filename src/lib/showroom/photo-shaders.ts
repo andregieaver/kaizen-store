@@ -5,6 +5,7 @@
 //
 // The parts lie in `glsl/`: the rays, the straight light, what each surface is made of, the sky, the lamps, and the camera.
 
+import { DICE } from "./glsl/dice";
 import { DULL } from "./glsl/dull";
 import { FLOOR } from "./glsl/floor";
 import { FOOT } from "./glsl/foot";
@@ -55,15 +56,9 @@ const float PI = 3.14159265;
 const float FAR = 1e6;
 
 uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+// Two numbers from 0 to 1 for the rays: each dot its own.
 vec2 chance(uvec2 p) { uint a = pcg(p.x + pcg(p.y)); uint b = pcg(a); return vec2(a, b) / 4294967296.0; }
-float speck(vec3 p) { uvec3 q = uvec3(ivec3(floor(p)) + 20000); return float(pcg(q.x + pcg(q.y + pcg(q.z)))) / 4294967296.0; }
-float noise(vec3 p) {
-  vec3 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(speck(i), speck(i + vec3(1, 0, 0)), f.x), mix(speck(i + vec3(0, 1, 0)), speck(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(speck(i + vec3(0, 0, 1)), speck(i + vec3(1, 0, 1)), f.x), mix(speck(i + vec3(0, 1, 1)), speck(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-float remap(float v, float a, float b, float c, float d) { return mix(c, d, clamp((v - a) / (b - a), 0.0, 1.0)); }
+${DICE}float remap(float v, float a, float b, float c, float d) { return mix(c, d, clamp((v - a) / (b - a), 0.0, 1.0)); }
 ${RAYS}${WINDOWS}${STRAIGHT}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
 // How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
@@ -672,7 +667,7 @@ void main() {
   float shade = (1.0 - own.a) * under, all = own.a + shade;
   // Its rim is as thick as paper: lit from over it, dark beneath.
   float rim = (1.0 - smoothstep(0.0, max(0.0006, 1.2 * dot_), -off)) * min(1.0, 0.0006 / max(dot_, 0.0006));
-  own.rgb *= (0.985 + 0.03 * noise(vec3(q * 2600.0, 1.0))) * (1.0 + 0.28 * rim * clamp(q.y / (0.35 * vSize.y), -1.0, 1.0));
+  own.rgb *= (0.985 + 0.03 * field(q * 2600.0, 1.0)) * (1.0 + 0.28 * rim * clamp(q.y / (0.35 * vSize.y), -1.0, 1.0));
   own = vec4(own.rgb * own.a / max(all, 1e-4), all);
 #else
   vec4 own = texture(uMap, vUv);

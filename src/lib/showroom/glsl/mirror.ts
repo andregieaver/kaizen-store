@@ -58,14 +58,14 @@ vec2 onLine(vec2 to, float half_, vec2 foot) { return clamp((min(to + 0.5 * foot
 // What lies on a mirror, as a share of the light that falls on it: dust that is a little thicker here than there, and the arcs left by the
 // cloth it was wiped with. Nothing of it is seen but where a lamp or the sun shines on it.
 float dustOn(vec2 q, float wide) {
-  float much = 0.0012 + 0.0032 * noise(vec3(q * 0.8, 2.0)) * noise(vec3(q * 3.7, 4.0));
+  float much = 0.0012 + 0.0032 * field(q * 0.8, 2.0) * field(q * 3.7, 4.0);
   for (int i = 0; i < 2; i++) {
-    vec2 at = q / 1.7 + 0.5 * float(i), one = floor(at), c = at - one - 0.5 + 0.16 * (vec2(speck(vec3(one, 11.0 + float(i))), speck(vec3(one, 13.0 + float(i)))) - 0.5);
+    vec2 at = q / 1.7 + 0.5 * float(i), one = floor(at), c = at - one - 0.5 + 0.16 * (specks(one, 11 + i) - 0.5);
     float r = 1.7 * length(c), turned = atan(c.y, c.x), from = 6.2831853 * speck(vec3(one, 17.0 + float(i)));
     float arm = smoothstep(0.30, 0.36, r) * (1.0 - smoothstep(0.56, 0.66, r)) * smoothstep(0.1, 0.8, cos(turned - from));
     if (arm <= 0.0) continue;
     // Many fine streaks, no two alike, that run into one another further off.
-    float streaks = smoothstep(0.35, 0.95, 0.6 * noise(vec3(r * 62.0, 2.3 * cos(turned - from), 5.0 + one.x * 3.0 + one.y)) + 0.4 * noise(vec3(r * 171.0, 3.1 * cos(turned - from), 9.0 + one.y * 3.0 + one.x)));
+    float streaks = smoothstep(0.35, 0.95, 0.6 * field(vec2(r * 62.0, 2.3 * cos(turned - from)), 5.0 + one.x * 3.0 + one.y) + 0.4 * field(vec2(r * 171.0, 3.1 * cos(turned - from)), 9.0 + one.y * 3.0 + one.x));
     much += 0.0045 * arm * mix(streaks, 0.2, smoothstep(0.003, 0.011, wide));
   }
   float grains = 1.0 - smoothstep(0.0012, 0.0035, wide);
@@ -77,13 +77,13 @@ Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot, bool near) {
   vec2 plate = mirror == 0 ? vec2(${PLATES.floor.map(f).join(", ")}) : vec2(${PLATES.ceiling.map(f).join(", ")}), q = p.xz + (mirror == 0 ? vec2(0.0, 0.55) : vec2(0.625));
   vec2 one = floor(q / plate), on = q - one * plate, to = min(on, plate - on);
   float seed = 23.0 + 10.0 * float(mirror);
-  vec2 lean = (vec2(speck(vec3(one, seed)), speck(vec3(one, seed + 1.0))) - 0.5) * (mirror == 0 ? ${f(2 * LEAN.floor)} : ${f(2 * LEAN.ceiling)});
+  vec2 lean = (specks(one, int(seed)) - 0.5) * (mirror == 0 ? ${f(2 * LEAN.floor)} : ${f(2 * LEAN.ceiling)});
   if (near) {
     // Rolled and polished, it waves by less than a hair; along its edges it falls away a little.
     float e = 0.05;
-    vec3 w = vec3(p.xz * 2.3, 3.0 + one.x * 5.0 + one.y * 17.0);
-    float h = noise(w);
-    lean += ${WAVE.toFixed(6)} * vec2(noise(w + vec3(e, 0.0, 0.0)) - h, noise(w + vec3(0.0, e, 0.0)) - h) / e;
+    vec2 w = p.xz * 2.3;
+    float k = 3.0 + one.x * 5.0 + one.y * 17.0, h = field(w, k);
+    lean += ${WAVE.toFixed(6)} * vec2(field(w + vec2(e, 0.0), k) - h, field(w + vec2(0.0, e), k) - h) / e;
     lean += 0.0016 * sign(on - 0.5 * plate) * exp(-to / 0.011);
   }
   vec2 line = onLine(to, ${f(JOINT)}, max(foot, vec2(1e-5)));
@@ -130,7 +130,7 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) {
   if (under > 0.0) {
     back = under * roofLets(q, blur, on);
     vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(q.xz + vec2(0.0, 0.55), plate), line = onLine(min(at, plate - at), ${f(1.6 * JOINT)}, vec2(1.4 * blur));
-    waves = (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (noise(vec3(q.xz * 3.1, 8.0)) + 0.6 * noise(vec3(q.xz * 7.7, 9.0)) - 0.8));
+    waves = (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (field(q.xz * 3.1, 8.0) + 0.6 * field(q.xz * 7.7, 9.0) - 0.8));
   }
   bool side = false;
 #ifdef GARDEN
