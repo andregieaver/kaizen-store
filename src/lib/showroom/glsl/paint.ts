@@ -1,13 +1,13 @@
 // Painted plaster, and the white plastic of what is screwed to it (D1080). Part of `photo-shaders.ts`.
 
 import { LEDGE } from "../solid";
+import { BEAM } from "./straight";
 import { f, id } from "./words";
 
 /** How far under the ceiling the strips lie that light it, and how far from their wall (`ledge` in `solid.ts`). */
 const COVE = { under: LEDGE.under - 0.009, off: 0.04 };
 
 export const PAINT = /* glsl */ `
-uniform vec4 uWalls[2];              // each room's walls: left, right, far and near
 uniform vec4 uDoor;                  // the opening to the passage: half its width, its height, and the two walls it is in (no width: there is none)
 
 vec4 wallsAt(vec3 p) { return uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] : uWalls[0]; }
@@ -110,11 +110,11 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   }
   float stipple = roll * (0.9 + 0.4 * laid) * (1.0 - 0.6 * brushed) * (1.0 - 0.7 * filled);
   vec2 fine = texture(uPlaster, q / 0.61).rg - 0.5;
-  lean += 0.13 * (stipple + 0.12 * hand) * fine;
+  lean += 0.105 * (stipple + 0.12 * hand) * fine;
   // Laid on by hand: the trowel's swells and ridges, lighter where it pressed.
   if (hand > 0.0) {
     vec2 stroke = texture(uPlaster, q / 2.6 + 0.17 * side).ba - 0.5;
-    lean += 0.11 * hand * stroke;
+    lean += 0.17 * hand * stroke;
     s.tone *= 1.0 + 0.09 * hand * (stroke.x + 0.5 * stroke.y);
     s.rough *= 1.0 - 0.12 * hand * stroke.y;
   }
@@ -124,7 +124,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   s.tone *= 1.0 - 0.006 * brushed * roll + 0.008 * filled;
   s.rough *= 1.0 - 0.06 * filled - 0.05 * brushed * roll + 0.08 * laid * roll;
   // Relief too fine for a dot to show still spreads what the paint mirrors.
-  float lost = 0.024 * stipple * smoothstep(0.0004, 0.004, wide), dull = s.rough * s.rough;
+  float lost = 0.019 * stipple * smoothstep(0.0004, 0.004, wide), dull = s.rough * s.rough;
   s.rough = sqrt(sqrt(dull * dull + 2.0 * lost * lost));
 
   if (over) { s.n = normalize(s.n); lidded(s, p, wide); return; }
@@ -148,7 +148,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
       on.y += 1.4 * (luck.y - 0.5) * on.x * on.x;
       float half_ = 0.02 + 0.07 * fract(luck.y * 17.0), thin = 0.0011 + 0.0012 * fract(luck.y * 5.0);
       float drawn = (1.0 - smoothstep(0.5 * thin, thin + wide, abs(on.y))) * min(1.0, thin / max(wide, thin)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / half_)) * (0.4 + 0.6 * noise(vec3(on.x * 160.0, luck.y * 9.0, 1.0)));
-      s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.3 * drawn);
+      s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.22 * drawn);
     }
   }
   s.n = normalize(s.n);
@@ -197,6 +197,27 @@ void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   }
   // Plastic is a little cloudy, and dust lies on what faces up.
   s.rough *= 0.95 + 0.1 * noise(p * 60.0);
+}
+`;
+/** Needs what `lamps.ts` defines. */
+export const VEIL = /* glsl */ `
+// The spots in paint that is all but matt. No ray finds a lamp in so wide a mirror, yet a dark wall shows them all the same: a soft veil over the works, not in the paint's own colour.
+vec3 veil(vec3 p, vec3 v, vec3 n, vec4 near, float rough, float f0) {
+  ivec4 list = ivec4(near + 0.5);
+  float sum = 0.0;
+  for (int k = 0; k < 9; k++) {
+    int i = ((list[k / 3] >> (8 * (k % 3))) & 255) - 1;
+    if (i < 0) break;
+    vec4 at = texelFetch(uHung, ivec2(0, i), 0), aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
+    vec3 d = at.xyz - p;
+    float far2 = dot(d, d);
+    d /= sqrt(far2);
+    float z = -dot(d, aim.xyz);
+    if (z < 0.1) continue;
+    vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
+    sum += at.w * ${BEAM} / far2 * sheen(v, d, n, rough * rough, f0);
+  }
+  return PI * sum * uLensLit;
 }
 `;
 /** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or part of a bench has any to speak of. */

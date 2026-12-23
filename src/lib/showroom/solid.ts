@@ -600,6 +600,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const top: Place = { o: [room.cx, room.h, room.cz], x: [1, 0, 0], y: [0, 0, 1], z: [0, -1, 0] };
     const clear = roofOf(room).half[0] + 0.4;
     drum({ ...top, o: placeIn(top, clear, room.z * 0.13, 0) }, [[0.054, 0, 0.012], [0.045, 0.012, 0.038]]);
+    // A camera in the corner to the left of whoever comes in: a white foot and its dark dome.
+    drum({ ...top, o: placeIn(top, 0.62 - room.x / 2, 0.62 - room.z / 2, 0) }, [[0.056, 0, 0.016], [0.044, 0.016, 0.032], [0.031, 0.032, 0.043]], "metal");
     const slot: Place = { ...top, o: placeIn(top, -clear, 0, 0) };
     box(slot, "plate", [-0.036, 0.036], [-0.62, 0.62], [0, 0.003], FINE.small, ["x-", "x+", "y-", "y+", "z+"]);
     touches.push({ o: placeIn(slot, -0.036, -0.62, 0), u: times(slot.x, 0.072), v: times(slot.y, 1.24) });
@@ -631,6 +633,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       if (opened(wall)) {
         const s = first(wall, [end / 2 + passage!.x / 2 + 0.17, end / 2 - passage!.x / 2 - 0.17], 1.05);
         if (s !== undefined) plate(on(wall, s, 1.05), [0.0405, 0.0405], 0.009, 2);
+        // The way out, over the opening back to the first room: a plate that is not lit.
+        if (room.index === 1) plate(on(wall, end / 2, passage!.h + 0.13), [0.15, 0.075], 0.012, 4);
         return;
       }
       if (k % 2 === 1 || !passage) {
@@ -643,16 +647,17 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     });
   }
 
-  // Something round on the ceiling or a wall, in steps: each so wide, from so far out to so far.
-  function drum(p: Place, steps: Triple[]) {
+  // Something round on the ceiling or a wall, in steps: each so wide, from so far out to so far. `upper`: what it is made of over its foot.
+  function drum(p: Place, steps: Triple[], upper: Stuff = "plate") {
     const sides = 16;
     steps.forEach(([r, z0, z1], i) => {
+      const stuff = i > 0 ? upper : "plate";
       for (let k = 0; k < sides; k += 1) {
         const [f, g] = [(k / sides) * 2 * Math.PI, ((k + 1) / sides) * 2 * Math.PI];
         const from = placeIn(p, r * Math.cos(f), r * Math.sin(f), z0);
-        sheet("plate", from, add(placeIn(p, r * Math.cos(g), r * Math.sin(g), z0), times(from, -1)), times(p.z, z1 - z0), FINE.small);
+        sheet(stuff, from, add(placeIn(p, r * Math.cos(g), r * Math.sin(g), z0), times(from, -1)), times(p.z, z1 - z0), FINE.small);
       }
-      sheet("plate", placeIn(p, -r, -r, z1), times(p.x, 2 * r), times(p.y, 2 * r), FINE.small, { cut: { kind: "disc", hole: i + 1 < steps.length ? steps[i + 1][0] / r : 0 } });
+      sheet(stuff, placeIn(p, -r, -r, z1), times(p.x, 2 * r), times(p.y, 2 * r), FINE.small, { cut: { kind: "disc", hole: i + 1 < steps.length ? steps[i + 1][0] / r : 0 } });
     });
     const [r] = steps[0];
     touches.push({ o: placeIn(p, -r, -r, 0), u: times(p.x, 2 * r), v: times(p.y, 2 * r) });
