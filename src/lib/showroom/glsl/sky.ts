@@ -14,13 +14,11 @@ export const UNDER_SKY = 256;
 export const ASKEW = /* glsl */ `
 // No pane lies quite level, and the air shut in between two bends both, the one in and the other out: what they mirror bows towards their edges.
 vec3 askew(vec3 p, vec3 n, bool outer) {
-  int i = all(lessThan(abs(p.xz - uRoof[1].xy), uRoof[1].zw)) ? 1 : 0;
-  vec2 at = p.xz - uRoof[i].xy, half_ = vec2(0.5 * uRoof[i].z, 0.5 * (i == 0 ? uPanes.x : uPanes.y)), many = floor((at + uRoof[i].zw) / (2.0 * half_));
-  vec2 q = (at + uRoof[i].zw) / half_ - 2.0 * many - 1.0;
-  float any = float(i * 2) + (outer ? 1.0 : 0.0);
-  vec2 lean = 0.006 * (vec2(speck(vec3(many, 20.0 + any)), speck(vec3(many, 30.0 + any))) - 0.5);
-  lean += (outer ? 0.0045 : -0.003) * q * (1.0 - q * q) / max(half_, 0.2) * 0.6;
-  return normalize(n + vec3(lean.x, 0.0, lean.y));
+  int i = abs(p.z - uRoof[1].y) < uRoof[1].w ? 1 : 0;
+  vec2 half_ = 0.5 * vec2(uRoof[i].z, i == 0 ? uPanes.x : uPanes.y), q = (p.xz - uRoof[i].xy + uRoof[i].zw) / half_, many = floor(0.5 * q);
+  q -= 2.0 * many + 1.0;
+  q = (outer ? 0.0027 : -0.0018) * q * (1.0 - q * q) / max(half_, 0.2) + 0.006 * specks(many, 20 + 2 * i + int(outer)) - 0.003;
+  return normalize(n + vec3(q.x, 0.0, q.y));
 }
 `;
 
