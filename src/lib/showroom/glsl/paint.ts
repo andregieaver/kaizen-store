@@ -60,7 +60,7 @@ vec3 sunAlong(vec3 p, vec3 d) {
   if (facing <= 0.0 || door && !low && abs(q.x) < uDoor.x && q.y < uDoor.y && abs(q.z - (i == 0 ? uDoor.z : uDoor.w)) < 0.002) return vec3(0.0);
   vec2 at = q.xz + uSunWay.xz * (uHigh.x - q.y) / uSunWay.y - roof.xy, in_ = step(vec2(uRim.x - roof.z, uRim.z - roof.w), at) * step(at, vec2(roof.z - uRim.y, roof.w - uRim.w));
   // The bars are too thin for a blurred mirror to show: they only take their share.
-  return uSunLit * facing * in_.x * in_.y * (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes[i]) * (low ? uTone[${id("floor")}].rgb : uTone[${id("wall")}].rgb);
+  return uSunLit * facing * in_.x * in_.y * (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes[i]) * (low ? uTone[${id("floor")}].rgb : uTone[${id("wall")}].rgb + bleach(uTone[${id("wall")}].rgb));
 }
 // What a matt surface mirrors of the light around it, all blurred into one: a wall's faint bloom, stronger along it than straight on.
 float bloom(float f0, float rough, float c) {
