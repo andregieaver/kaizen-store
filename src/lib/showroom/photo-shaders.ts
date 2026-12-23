@@ -24,7 +24,7 @@ import { WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
-import { BACKING, LIT, SLAT, STUFFS } from "./solid";
+import { BACKING, JOINT, LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
@@ -293,7 +293,7 @@ void main() {
     s = surface(OF, vPlace, N, vAt, wide, true);
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
-    else if (${is("gap")}) gapNear(s, vPlace, wide);
+    else if (${is("gap")}) gapNear(s, vPlace, N.y > 0.5 ? vAt.x + vAt.y : -1.0, wide);
 #ifdef BENCHES
     else if (${is("seat")}) seatNear(s, vPlace, N, wide);
     else if (${is("steel")}) steelNear(s, vPlace, N, wide);
@@ -365,8 +365,8 @@ void main() {
   }
 #endif
 #ifndef WORK
-  if (${is("gap")}) L = vec3(0.0);
-  if (${is("gap")} && N.y > -0.5) {
+  if (${is("gap")} && N.y < 0.5) L = vec3(0.0);
+  if (${is("gap")} && abs(N.y) < 0.5) {
     // The joint at the foot of a wall has no light of its own on the sheet: it gets what lies on the floor before it. A mirror floor throws nothing into it.
     Met below;
     if (meets(vPlace + N * 0.0006, normalize(0.03 * N - vec3(0.0, vPlace.y, 0.0)), 1.0, false, below) && mirrorOf(${id("floor")}, vPlace, vec3(0.0, 1.0, 0.0)) < 0) { vec4 lit = pieceDot(below.piece, 4); L = textureLod(uLight, lit.xy + lit.zw * below.st, 0.0).rgb; }
@@ -476,7 +476,7 @@ void main() {
   // still over all of them together. What is told of the thing looked at alone stands before the turns, and after them.
   vec3 sum = vec3(0.0), calm = vec3(0.0);  // what all of it comes to; and as much of it as is reckoned: at rest the rays only add how far they are from that
   vec3 dusted = vec3(0.0), bleached = vec3(0.0), veil = vec3(0.0), around = vec3(0.0), opposite = vec3(0.0), shade = vec3(0.0);  // around: how light it is there; opposite: and where the look goes on to; shade: what is seen in the joint itself
-  float sunny = 0.0, joint = 0.0;  // how much of the dot the joint at the foot of a wall fills
+  float sunny = 0.0, lines = 0.0, joint = 0.0;  // how much of the dot the joint at the foot of a wall fills
   bool even = false, plain = false, found = false, behind = false;
   bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
   int passed = 0;     // how many of them
@@ -583,7 +583,8 @@ void main() {
       // Nor does a lit strip show in what is too dull for its gleam to be reckoned: the few rays that found it would lie on a dark wall as white dust.
       float star = stuff == ${id("lens")} && !mirrored ? smoothstep(0.3, 0.46, soft) : 0.0, dusty = max(reckoned(rough, met.far), smoothstep(0.36, 0.46, soft));
       got = held(lampSeen(stuff, d, fn), most);
-      if (stuff == ${id("strip")}) got *= taped(met.st - 0.5, cone);
+      // A strip seen in lacquer is still many times as bright as paper, and glares through the lens as one that is seen itself does.
+      if (stuff == ${id("strip")}) { got *= taped(met.st - 0.5, cone); if (!glass) lines += 5.0 * through.g * takes * (1.0 - dusty); }
       got = (1.0 - star) * mix(got, around, silver >= 0 ? 0.0 : max(lost, dusty));
       sum += through * takes * got;
       if (!by) break;
@@ -833,9 +834,10 @@ void main() {
   vec3 all = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
   // Pressed first, then mixed, as the pictures at rest add up: or in the sun, where all is burnt out, no more than single dots would be left of the line.
   // What only touches the joint on the move finds in it what a still picture finds there on the whole (gapNear).
-  if (joint > 0.0) all = mix(all, pressed(shade + (behind ? 0.0 : 0.080 * uTone[${id("wall")}].g + 0.02) * around_), joint);
-  // The fourth number: how much of the dot looks out through glass.
-  outColor = vec4(all, pane ? 1.0 : 0.0);
+  // The steeper one looks into it, the more of what is seen is the floor that goes on in it: lighter than its tone, for only the light of the wall is known here, and a floor gets more.
+  if ((PAINTED || UNDER || SENDS) && joint > 0.0) all = mix(all, pressed(shade + (behind ? vec3(0.0) : mix(vec3(0.24 * uTone[${id("wall")}].g + 0.06), 1.74 * uTone[${id("floor")}].rgb, min(1.0, ${f(JOINT.deep / JOINT.high)} * V.y / length(V.xz)))) * around_), joint);
+  // The fourth number: how much of the dot looks out through glass, and below nothing how much of a lit strip is in it.
+  outColor = vec4(all, pane ? 1.0 : -min(lines, 1.0));
 #endif
 }`;
 

@@ -110,11 +110,11 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float matt = smoothstep(0.3, 0.6, s.rough), mirrored = bloom(s.f0, s.rough, 1.0), held = mix(1.0, min(1.0, 0.65 * min(s.tone.r, min(s.tone.g, s.tone.b)) / mirrored), matt);
   s.f0 *= held;
   s.tone -= matt * held * mirrored;
-  // No two walls took the paint alike, and none is one tone all over: broad clouds of a hundredth or so.
-  s.tone *= 1.0 + 0.012 * (fract(0.377 * side) - 0.5) + (0.035 + 0.05 * smoothstep(1.0, 2.0, uFine[stuff].y)) * cloud.x;
-  // Over a metre or two it drifts more than that, and a little in colour.
+  // No two walls took the paint alike, and none is one tone all over. But on the plain walls of real galleries, photographed, the tone wanders by half a hundredth over a hand's breadth to a metre,
+  // the light's own share of that included: all that is broad on a rolled wall is kept to a quarter of a hundredth, or it looks smeared by day.
+  s.tone *= 1.0 + 0.012 * (fract(0.377 * side) - 0.5) + (0.012 + 0.06 * smoothstep(1.0, 2.0, uFine[stuff].y)) * cloud.x;
   vec2 drift = textureLod(uPlaster, (abs(n.y) > 0.5 ? p.zx : vec2(p.y, p.x + p.z) + 0.3 * p.yy) / 11.0 + 0.17 * side, 5.0).ba - 0.5;
-  s.tone *= 1.0 + 0.16 * drift.x + 0.035 * drift.y * vec3(1.0, 0.0, -1.3);
+  s.tone *= 1.0 + 0.035 * drift.x + 0.01 * drift.y * vec3(1.0, 0.0, -1.3);
 }
 // A thin stroke in some of the cells a surface falls into, each its own way and a little bent: how much of a dot it fills. often: in how many of the cells; thin: how broad it is at least.
 float mark(vec2 q, vec2 cell, float often, int k, float thin, float wide) {
@@ -130,7 +130,7 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
   int k = 0;
   float far = 0.16;
   for (int i = 0; i < ${MARKS}; i++) { vec3 off = p - uMarks[i].xyz; float d = dot(off, off); if (d < far) { far = d; k = i; } }
-  float kind = floor(uMarks[k].w), cover = 0.0;
+  float kind = floor(uMarks[k].w);
   lot = fract(uMarks[k].w);
   if (far >= 0.16) return vec2(0.0);
   // Nothing done by hand has a straight edge, and nothing painted by hand covers evenly.
@@ -140,17 +140,11 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
   // Round a switch hands have left their grey, more of it beside the plate than over it.
   if (kind > 3.5) return vec2(0.0, 0.6 * exp(-dot(on / vec2(0.095, 0.075), on / vec2(0.095, 0.075))) * (0.5 + thin * 0.6));
   if (kind > 2.5) return vec2(0.0, (1.0 - smoothstep(0.2, 1.0, length((on + vec2(0.0, 0.5 * (lot - 0.5) * on.x)) / vec2(0.14, 0.018)))) * smoothstep(0.42, 0.62, texture(uPlaster, on * vec2(0.25, 2.2) + lot).r));
-  if (kind < 0.5) {
-    // With a small roller: three strokes beside each other, none like the next, each of which runs dry at its ends.
-    for (int j = 0; j < 3; j++) {
-      vec2 one = fract(lot * vec2(17.3, 71.7) * float(j + 1)), at = abs(on - vec2(0.08 * (float(j) - 1.0) + 0.03 * (one.x - 0.5) + 0.35 * (one.y - 0.5) * on.y, 0.22 * (one.x - 0.5)));
-      cover = max(cover, (1.0 - smoothstep(0.034, 0.058, at.x)) * (1.0 - smoothstep(0.03 + 0.09 * one.y, 0.10 + 0.13 * one.y, at.y)) * (0.75 + 0.25 * one.x));
-    }
-    return vec2(cover * thin, 0.0);
-  }
+  // With a roller, one soft round patch as big as a folded newspaper and hardly told from the wall: strokes beside each other, each of its own length, look like letters from across the room.
+  if (kind < 0.5) return vec2(0.2 * thin * (1.0 - smoothstep(0.35, 1.2, length(on / vec2(0.14, 0.12 + 0.08 * fract(lot * 7.0))) + 2.0 * frays.x)), 0.0);
   // With a brush: one dab, or one over each of the two holes a work hung from.
   if (kind > 1.5) on.x = abs(on.x) - 0.14 - 0.12 * lot;
-  return vec2(thin * (1.0 - smoothstep(0.35, 1.2, length(on / (kind > 1.5 ? vec2(0.034, 0.030) : vec2(0.095, 0.05 + 0.04 * lot))) + 2.5 * frays.x)), 0.0);
+  return vec2(thin * (1.0 - smoothstep(0.35, 1.2, length(on / (kind > 1.5 ? vec2(0.034, 0.030) : vec2(0.095, 0.05 + 0.04 * lot))) + 2.5 * frays.x)) * (kind > 1.5 ? 1.0 : 0.6), 0.0);
 }
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
@@ -173,10 +167,10 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float at = (q.x + 0.05 * (fract(3.7 * side) - 0.5) * q.y) / 0.235 + 7.31 * side, lane = floor(at), beside = at - lane;
   float laid = 3.4 * (textureLod(uPlaster, vec2((lane + smoothstep(0.55, 1.0, beside)) / 7.0, 0.31 * side), 4.0).b - 0.5) * clamp(0.5 + 6.0 * cloud.x, 0.0, 1.2);
   // Nor does it lay the paint quite evenly from one thumb's breadth to the next.
-  s.tone *= 1.0 + 0.006 * roll * laid + 0.03 * grainy * (texture(uPlaster, q / 2.1 + 0.4 * side).r - 0.5);
-  // Wide apart, and none like the next, a stroke lies over one that was dry already: a soft upright band a hundredth lighter or darker, which ends where the arm did.
+  s.tone *= 1.0 + 0.002 * roll * laid + 0.03 * grainy * (texture(uPlaster, q / 2.1 + 0.4 * side).r - 0.5);
+  // Wide apart, and none like the next, a stroke lies over one that was dry already: a soft upright band, hardly lighter or darker, which ends where the arm did.
   float lap = smoothstep(-0.03, 0.05, textureLod(uPlaster, vec2(q.x / 5.3 + 0.29 * side, q.y / 17.0), 4.0).b - 0.5) - 0.5;
-  s.tone *= 1.0 + 0.016 * lap * roll;
+  s.tone *= 1.0 + 0.003 * lap * roll;
   s.rough *= 1.0 - 0.06 * lap * roll;
   vec2 lean = vec2(0.0);
 
@@ -227,15 +221,15 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // And it dries uneven, a thumb's breadth high here and low there: where a lamp stands close over a wall, that is what one sees of its paint from across the room.
   lean += 0.036 * roll * grainy * (texture(uPlaster, q / 2.3 + 0.41 * side).rg - 0.5);
   // No wall is plane: over a metre or two it swells by a millimetre or two, more so where the roller was full. That is what the edge of a lamp's pool shows from across the room.
-  lean += (0.05 + 0.10 * full) * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
+  lean += (0.010 + 0.015 * full) * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
   // Behind the paint are boards, and where two meet the filler lies a hair higher, two hands wide, in one place more than in the next: light along the wall shows it, if anything does.
   float board = q.x / 1.25 + 0.37 * side, row = over ? 2.5 * (fract(q.y / 2.5 + 0.21 * side) - 0.5) : q.y - (fract(0.5 * floor(board)) < 0.25 ? 2.5 : 1.25);
   vec2 rise = vec2(1.25 * (fract(board + 0.5) - 0.5), row) / 0.1;
   // The filler drinks more of the paint than the board does, or less.
-  s.tone *= 1.0 + 0.024 * (1.0 - hand) * (3.4 * textureLod(uPlaster, vec2(floor(board + 0.5) / 7.0, 0.13 * side), 4.0).a - 1.6) * (0.7 + 3.0 * cloud.y) * exp(-0.5 * rise.x * rise.x);
-  lean -= (over ? 0.004 : 0.042) * (1.0 - hand) * smoothstep(-0.10, 0.12, cloud.yx) * rise * exp(-0.5 * rise * rise);
+  s.tone *= 1.0 + 0.005 * (1.0 - hand) * (3.4 * textureLod(uPlaster, vec2(floor(board + 0.5) / 7.0, 0.13 * side), 4.0).a - 1.6) * (0.7 + 3.0 * cloud.y) * exp(-0.5 * rise.x * rise.x);
+  lean -= (over ? 0.004 : 0.008) * (1.0 - hand) * smoothstep(-0.10, 0.12, cloud.yx) * rise * exp(-0.5 * rise * rise);
   s.n = n - lean.x * a - lean.y * b;
-  s.tone *= 1.0 - 0.014 * brushed * roll;
+  s.tone *= 1.0 - 0.008 * brushed * roll;
   s.rough *= 1.0 - 0.04 * brushed * roll + 0.05 * laid * roll;
   // Relief too fine for a dot to show still spreads what the paint mirrors.
   float lost = 0.019 * stipple * smoothstep(0.0003, 0.003, wide), dull = s.rough * s.rough;
@@ -258,11 +252,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     // What shows there is plaster, but on a dark wall never much paler than the paint: in the sun it would be a row of white dashes.
     s.tone = mix(s.tone, min(vec3(0.42, 0.40, 0.37), 1.5 * s.tone), 0.4 * worn);
   }
-  // Hands leave a breath of grey beside an opening, and backs over the benches on either side of it.
-  if (door < 9.0) {
-    vec2 high = p.y - vec2(1.1, 0.72);
-    s.tone *= 1.0 - (0.07 * exp(-door / 0.07 - 12.0 * high.x * high.x) + 0.034 * exp(-30.0 * high.y * high.y) * (1.0 - smoothstep(0.4, 0.8, abs(abs(p.x) - 0.5 * (uDoor.x + wallsAt(p).y))))) * (0.5 + 5.0 * abs(cloud.x));
-  }
+  // Hands leave a breath of grey beside an opening.
+  if (door < 9.0) s.tone *= 1.0 - 0.07 * exp(-door / 0.07 - 12.0 * (p.y - 1.1) * (p.y - 1.1)) * (0.5 + 5.0 * abs(cloud.x));
   // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening and the door, where what is carried through leaves some at the height of a hip.
   // Between the height of a shin and that of a knee they are what carts and hoovers left: as thick as a finger, and fainter.
   float foot = exp(-p.y / 0.09), busy = max(door < 9.0 ? exp(-door / 0.8) : 0.0, exp(-3.0 * beside_));

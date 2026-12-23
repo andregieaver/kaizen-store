@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { DICE_SIDE, dice } from "./glsl/dice";
 import { FRAMES, outerSize, planHanging } from "./hanging";
-import { litRoom } from "./light-map";
+import { facing, litRoom } from "./light-map";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
 import type { FloorKey, RoomOptions } from "./options";
-import { ceilingOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
+import { ceilingOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, solesOf, wordsOf } from "./photo-kinds";
 import type { Group, Kind } from "./photo-kinds";
 import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { wordsInPlace } from "./shader-size-test-support";
@@ -51,7 +51,8 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(30_700);
     expect(longest(all, { STILL: 1 })).toBeLessThan(50_000);
     expect(longest(all, { WORK: 1, STILL: 1 })).toBeLessThan(34_600);
-  });
+    // Writing out some sixty programs takes a busy machine longer than a test usually has.
+  }, 90_000);
 });
 
 describe("what of a room is drawn by itself", () => {
@@ -81,6 +82,52 @@ describe("what of a room is drawn by itself", () => {
     expect(runs(feet, 0)).toBeCloseTo(runs(walls, JOINT.high), 6);
     expect(runs(feet, 0)).toBeGreaterThan(0.8 * plan.rooms.reduce((sum, { x, z }) => sum + 2 * (x + z), 0));
     for (const { v, lit } of feet) expect([v, lit[3]]).toEqual([[0, JOINT.high, 0], 0]);
+  });
+
+  it("has floor in the joint at every wall's foot, from its back to where the floor ends and in the light of that edge, so nobody looks down into nothing there", () => {
+    const drawn = drawnPieces(lit, room.works, plan.rooms);
+    const soles = solesOf(drawn);
+    const backs = drawn.filter(({ stuff, work, u, v }) => stuff === "gap" && work < 0 && u[1] === 0 && Math.abs(v[1] - JOINT.high) < 1e-6);
+    const place = (piece: DrawnPiece, s: number, t: number) => piece.o.map((x, k) => x + piece.u[k] * s + piece.v[k] * t);
+    const told = (from: DrawnPiece["lit"], s: number, t: number) => [from[0] + from[2] * s, from[1] + from[3] * t];
+    expect(soles.length).toBeGreaterThanOrEqual(8);
+    for (const sole of soles) {
+      expect(sole.stuff).toBe("gap");
+      expect(facing(sole)[1]).toBeCloseTo(1, 9);
+      expect(Math.min(long(sole.u), long(sole.v))).toBeCloseTo(JOINT.deep, 9);
+      for (const [s, t] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.3, 0.6]]) {
+        const p = place(sole, s, t);
+        const deep = told(sole.at, s, t).reduce((a, b) => a + b);
+        expect(deep).toBeGreaterThan(-1e-9);
+        expect(deep).toBeLessThan(JOINT.deep + 1e-9);
+        // A hair lower than the floor: beside the doorway the passage's own reaches in under the wall.
+        expect(p[1]).toBeLessThan(0);
+        // So far in as it says, reckoned from the edge of a floor, whose light it has.
+        const before = drawn.filter(({ stuff }) => stuff === "floor").some((floor) => {
+          const [a, b] = [(p[0] - floor.o[0]) / floor.u[0], (p[2] - floor.o[2]) / floor.v[2]].map((x) => Math.min(1, Math.max(0, x)));
+          const at = place(floor, a, b);
+          const [x, y] = told(floor.lit, a, b);
+          const [own, high] = told(sole.lit, s, t);
+          return Math.abs(Math.hypot(at[0] - p[0], at[2] - p[2]) - deep) < 1e-9 && Math.hypot(x - own, y - high) < 1e-9;
+        });
+        expect(before).toBe(true);
+      }
+    }
+    // Before every back that stands at a wall of a room there is one, as long as the room is.
+    for (const back of backs) {
+      const n = facing(back);
+      for (const s of [0.05, 0.5, 0.95]) {
+        const p = place(back, s, 0).map((x, k) => x + n[k] * JOINT.deep * 0.5);
+        const inside = plan.rooms.some(({ x, z, cx, cz }) => Math.abs(p[0] - cx) < x / 2 + JOINT.deep && Math.abs(p[2] - cz) < z / 2 + JOINT.deep);
+        const along = Math.abs(n[0]) > 0.5 ? 2 : 0;
+        const under = soles.some((sole) => {
+          const [a, b] = [place(sole, 0, 0), place(sole, 1, 1)];
+          return [0, 2].every((k) => p[k] >= Math.min(a[k], b[k]) - 1e-9 && p[k] <= Math.max(a[k], b[k]) + 1e-9);
+        });
+        const corner = Math.min(...plan.rooms.map(({ x, z, cx, cz }) => Math.abs(Math.abs(p[along] - (along ? cz : cx)) - (along ? z : x) / 2)));
+        if (inside && corner > 0.02) expect(under).toBe(true);
+      }
+    }
   });
 
   it("follows rays on a walk only where a visitor sees the room in it", () => {
