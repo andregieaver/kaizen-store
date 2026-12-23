@@ -90,12 +90,12 @@ void steelFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
 uniform vec4 uStands[4];             // the benches: each one's middle, and how far from it its two runners lie, along x or along z (standNumbers)
 // What stands on the floor keeps light from it, most in the last finger's breadth, and there the sheet of light has a single sample. How much of its light is left, as a finer sheet has it.
 float standing(vec3 p, float wide) {
-  float off = 1.0, soft = max(0.007, 0.7 * wide);
+  float off = 1.0, soft = max(0.011, 0.7 * wide);
   for (int i = 0; i < 4; i++) {
     vec4 one = uStands[i];
     off = min(off, length(max(abs(abs(p.xz - one.xy) - one.zw) - (one.z > 0.0 ? vec2(0.013, 0.188) : vec2(0.188, 0.013)), 0.0)));
   }
-  return 1.0 - 0.58 * exp(-off / soft) * 0.007 / soft;
+  return 1.0 - 0.38 * exp(-off / soft) * 0.011 / soft;
 }
 // The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
 void gapFace(inout Face s, vec3 p, float wide) {
