@@ -200,12 +200,12 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       // Small tiles come out of many blocks, some a little greyer or creamier than others; slabs that lie together are sawn from one.
       tone = a * (1.0 + (TILED ? 0.14 : 0.07) * shade) * (1.0 - vein * vec3(0.10, 0.04, -0.06)) * (1.0 + (TILED ? 1.0 : 0.4) * (some.x - 0.5) * vec3(0.02, 0.0, -0.05)) / 0.98;
       s.rough *= 1.0 + 0.8 * vein;
-      // An owner's black marble has MARBLE veins, as in the ordinary look (floors.ts).
+      // An owner's black marble has white veins, as in the ordinary look (floors.ts).
       if (MARBLE) pale = (1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)))) * smoothstep(0.06, 0.42, vein * grain);
     }
-    // Close by the scan runs out of dots: the crystals of the marble and the grain of the limestone go on.
+    // Close by the scan runs out of dots: the crystals of the marble and the grain of the limestone go on, in no two pieces the same.
     float fine = !near ? 0.0 : uRest > 0.5 ? 1.0 : 1.0 - smoothstep(0.0006, 0.0017, max(w.x, w.y));
-    if (fine > 0.0) tone *= 1.0 + fine * mix(0.07, 0.20, dark) * (0.6 * field(l.at * 820.0, 51.0) + 0.4 * field(l.at * 310.0, 52.0) - 0.5);
+    if (fine > 0.0) tone *= 1.0 + fine * mix(0.07, 0.20, dark) * (0.6 * field(l.at * 820.0 + 41.0 * l.one, 51.0) + 0.4 * field(l.at * 310.0 + 41.0 * l.one, 52.0) - 0.5);
     s.rough *= 1.0 + 0.25 * shine;
     gap = TILED ? 0.0012 : 0.0008; bevel = 0.0012; dirt *= 0.44;
     if (TILED) {
