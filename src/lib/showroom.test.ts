@@ -627,7 +627,7 @@ describe("a work that is sold (D1052)", () => {
 });
 
 describe("the photoreal look (D1080)", () => {
-  it("says what it does not draw yet: a mirror, and a window on the garden", () => {
+  it("says what it does not draw yet: a window on the garden. Every floor and ceiling it draws, mirrors too", () => {
     const some: ShowroomLook[] = [
       {},
       ...SHOWROOM_FLOORS.map((floor) => ({ floor })),
@@ -635,10 +635,10 @@ describe("the photoreal look (D1080)", () => {
       ...SHOWROOM_PASSAGES.map((passage) => ({ passage })),
       { mood: "spotlight", walls: "ink", ceiling: "ink", skylight: "tinted", frames: "canvas", plaques: "below" },
     ];
-    for (const look of some) expect([look, photoWaits(look, 12)]).toEqual([look, look.floor === "mirror" ? "floor" : look.ceiling === "mirror" ? "ceiling" : null]);
+    for (const look of some) expect([look, photoWaits(look, 12)]).toEqual([look, null]);
     for (const glass of SHOWROOM_GLASS) expect([glass, photoWaits({ [glass]: true }, 12)]).toEqual([glass, "glass"]);
-    // What it names is the setting to change; the second room's windows count only while there is one.
-    expect([photoWaits({ floor: "mirror", ceiling: "mirror", garden: true }, 4), photoWaits({ ceiling: "mirror", garden: true }, 4), photoWaits({ garden: true }, 4)]).toEqual(["floor", "ceiling", "glass"]);
+    expect(photoWaits({ floor: "mirror", ceiling: "mirror", garden: true }, 4)).toBe("glass");
+    // The second room's windows count only while there is one.
     expect([photoWaits({ garden2: true }, 4), photoWaits({ garden2: true }, 12), photoWaits(undefined, 12)]).toEqual([null, "glass", null]);
   });
 
