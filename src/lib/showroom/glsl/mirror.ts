@@ -46,7 +46,10 @@ float dustOn(vec2 q, float wide) {
     vec2 at = q / 1.7 + 0.5 * float(i), one = floor(at), c = at - one - 0.5 + 0.16 * (vec2(speck(vec3(one, 11.0 + float(i))), speck(vec3(one, 13.0 + float(i)))) - 0.5);
     float r = 1.7 * length(c), turned = atan(c.y, c.x), from = 6.2831853 * speck(vec3(one, 17.0 + float(i)));
     float arm = smoothstep(0.30, 0.36, r) * (1.0 - smoothstep(0.56, 0.66, r)) * smoothstep(0.1, 0.8, cos(turned - from));
-    if (arm > 0.0) much += 0.0045 * arm * smoothstep(0.35, 0.95, noise(vec3(r * 62.0, 2.3 * cos(turned - from), 5.0 + one.x * 3.0 + one.y)));
+    if (arm <= 0.0) continue;
+    // Many fine streaks, no two alike, that run into one another further off.
+    float streaks = smoothstep(0.35, 0.95, 0.6 * noise(vec3(r * 62.0, 2.3 * cos(turned - from), 5.0 + one.x * 3.0 + one.y)) + 0.4 * noise(vec3(r * 171.0, 3.1 * cos(turned - from), 9.0 + one.y * 3.0 + one.x)));
+    much += 0.0045 * arm * mix(streaks, 0.2, smoothstep(0.003, 0.011, wide));
   }
   float grains = 1.0 - smoothstep(0.0012, 0.0035, wide);
   if (grains > 0.0) much += grains * 0.05 * step(0.9965, speck(vec3(q * 420.0, 1.0)));

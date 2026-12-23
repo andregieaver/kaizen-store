@@ -18,8 +18,8 @@ const OUTSIDE = { battery: 100, mains: 50 } as const;
 export interface DevicePlan {
   /** Looks at each dot's edges in a picture on the move with so many dots. */
   edges: (dots: number) => 2 | 4;
-  /** The side of each work's small picture, which the floor and the lacquer mirror. */
-  small: (works: number) => number;
+  /** The side of each work's small picture, which the floor and the lacquer mirror. A mirror shows them as large and as sharp as they hang, so a computer keeps the finer ones for it. */
+  small: (works: number, mirrors?: boolean) => number;
   pictures: number;
   /** Milliseconds between two pictures at rest on a battery, once the first are there. */
   gently: number;
@@ -35,7 +35,7 @@ export function planFor(phone: boolean): DevicePlan {
   const kind = phone ? "phone" : "computer";
   return {
     edges: (dots) => (dots > EDGES_MOST[kind] ? 2 : 4),
-    small: (works) => (phone || works > 12 ? 256 : 512),
+    small: (works, mirrors = false) => (phone || (works > 12 && !mirrors) ? 256 : 512),
     pictures: PICTURES[kind],
     gently: GENTLY,
     garden: GARDEN[kind],
