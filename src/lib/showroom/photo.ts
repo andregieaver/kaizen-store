@@ -14,6 +14,7 @@ import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, PROUD } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
+import { painted } from "./pictures";
 import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
 import * as S from "./photo-shaders";
@@ -342,6 +343,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         uGlassy: { value: 0 },
         uWood: { value: 0 },
         uSides: { value: new THREE.Vector4() },
+        uPainted: { value: 0 },
       };
       add(seen.filter((piece) => piece.work === index), once(surface(own, true)));
       return { work, index, own, shown: null };
@@ -450,7 +452,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       const { pen, side, map: layers } = small;
       pen.setTransform(1, 0, 0, -1, 0, side);
       pen.drawImage(map.image as CanvasImageSource, 0, 0, side, side);
-      (layers.image.data as Uint8Array).set(pen.getImageData(0, 0, side, side).data, index * side * side * 4);
+      const dots = pen.getImageData(0, 0, side, side).data;
+      (layers.image.data as Uint8Array).set(dots, index * side * side * 4);
+      one.own.uPainted.value = painted(dots);
       layers.needsUpdate = true;
     }
     stale = true;

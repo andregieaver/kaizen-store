@@ -2,6 +2,7 @@
 // Each function returns a canvas; the room turns it into a texture. Nothing here needs three.js.
 
 import type { Segment } from "./hanging";
+import { STICKER } from "./options";
 function canvasOf(width: number, height = width): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -1065,11 +1066,11 @@ export function sticker(text: string, colour: string, fonts: Pick<Fonts, "body">
   const width = Math.min(1536, Math.ceil(probe.measureText(text).width) + 124);
   const canvas = canvasOf(width, height);
   const g = canvas.getContext("2d")!;
-  const radius = height / 2 - 4;
+  const radius = height * (0.5 - STICKER.clear);
   g.fillStyle = colour;
   g.beginPath();
-  g.arc(4 + radius, height / 2, radius, Math.PI / 2, Math.PI * 1.5);
-  g.arc(width - 4 - radius, height / 2, radius, -Math.PI / 2, Math.PI / 2);
+  g.arc(height / 2, height / 2, radius, Math.PI / 2, Math.PI * 1.5);
+  g.arc(width - height / 2, height / 2, radius, -Math.PI / 2, Math.PI / 2);
   g.closePath();
   g.fill();
   g.fillStyle = "#ffffff";

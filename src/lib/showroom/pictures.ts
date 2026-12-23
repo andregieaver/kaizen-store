@@ -17,6 +17,27 @@ export function sharpest(wide: ReadonlyMap<Pick<RoomWork, "key" | "sizes">, numb
     .map(([{ key }]) => key);
 }
 
+/**
+ * How far a picture is one that was painted, from 0 to 1, told by its dots (red, green, blue and one more, 0 to 255). In a photograph without
+ * colours, a toned one too, and in an etching, every dot has the same hue: it is as flat as its paper, and gets no strokes of a brush.
+ */
+export function painted(dots: ArrayLike<number>): number {
+  let all = 0, reds = 0, greens = 0, redder = 0, greener = 0;
+  for (let i = 0; i < dots.length; i += 28) {
+    const sum = dots[i] + dots[i + 1] + dots[i + 2];
+    if (sum < 90) continue; // what is all but black has no hue to go by
+    const [red, green] = [dots[i] / sum, dots[i + 1] / sum];
+    all += sum;
+    reds += sum * red;
+    greens += sum * green;
+    redder += sum * red * red;
+    greener += sum * green * green;
+  }
+  if (all === 0) return 0;
+  const apart = Math.sqrt(Math.max(0, redder / all - (reds / all) ** 2 + greener / all - (greens / all) ** 2));
+  return Math.min(1, Math.max(0, (apart - 0.016) / 0.022));
+}
+
 export function pictureLoader({
   pictures,
   uniforms,

@@ -13,8 +13,9 @@ import { RAYS } from "./glsl/rays";
 import { SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { WOOD } from "./glsl/wood";
-import { id } from "./glsl/words";
+import { f, id } from "./glsl/words";
 import { GLAZED, WORKS } from "./glsl/works";
+import { STICKER } from "./options";
 import { SLAT, STUFFS } from "./solid";
 
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT } from "./glsl/film";
@@ -159,6 +160,7 @@ uniform vec2 uHalf;                  // half the work's size on the wall, its fr
 uniform vec3 uFacing;                // the way it faces
 uniform float uBar, uGlassy, uWood;
 uniform vec4 uSides;                 // a canvas's sides: their colour, and whether they have one
+uniform float uPainted;              // how far its picture is a painting (pictures.ts)
 ${WORKS}
 #else
 uniform sampler2D uSlats;            // where the light of the passage's slats lies (rays.ts, farSlats)
@@ -314,7 +316,8 @@ void main() {
       reach += met.far;
       vec3 rad;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
-      float most = uUsual * mix(k == 0 ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft));
+      // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch.
+      float most = uUsual * (glass ? 9.0 : mix(k == 0 ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
       vec3 around = 0.62 * min(L, vec3(uUsual));
@@ -381,7 +384,7 @@ uniform vec3 uTint;
 #ifdef MANY
 flat in vec2 vSize;
 // How far outside a sticker a place is: a pill with round ends (textures.ts, sticker).
-float outside(vec2 q) { float r = 0.469 * vSize.y; return length(vec2(max(abs(q.x) - 0.5 * vSize.x + 0.5 * vSize.y, 0.0), q.y)) - r; }
+float outside(vec2 q) { return length(vec2(max(abs(q.x) - 0.5 * vSize.x + 0.5 * vSize.y, 0.0), q.y)) - ${f(0.5 - STICKER.clear)} * vSize.y; }
 #endif
 void main() {
 #ifdef MANY
