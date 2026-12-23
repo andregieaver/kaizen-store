@@ -37,12 +37,11 @@ interface Mood {
   seen: number | { up: Triple; low: Triple };
   /** How strong the lamps are beside it: a spot gives the middle of its work 1 where a white wall in the sky's light gets about 0.1. */
   lamps: Record<LampKey, number>;
-  /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, how much more of that a patch of sun has than it shows, and how much darker its corners are. */
+  /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, and how much darker its corners are. */
   white: number;
   bright: number;
   deep: number;
   glow: number;
-  spill: number;
   corners: number;
 }
 /**
@@ -50,9 +49,9 @@ interface Mood {
  * evening it is all theirs.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.48, 1.28], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.02, spill: 8, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, spill: 0, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, spill: 0, corners: 0.08 },
+  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.48, 1.28], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.02, corners: 0.03 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
 
 /** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
@@ -85,7 +84,6 @@ export interface PhotoLook {
   bright: number;
   deep: number;
   glow: number;
-  spill: number;
   corners: number;
 }
 
@@ -116,7 +114,6 @@ export function photoLook(options: RoomOptions): PhotoLook {
     bright: mood.bright,
     deep: mood.deep,
     glow: options.glow ? mood.glow : 0,
-    spill: mood.spill,
     corners: options.lens ? mood.corners : 0,
   };
 }
@@ -156,6 +153,8 @@ export function onSheet(name: LightName, light: Triple, felt: Triple | undefined
 
 /** How deep the shadows are shown in a room that gives no light back at all (`deep` in `Mood`): opened, until its walls can be read. */
 const OPENED = 0.7;
+/** And what an eye does in such a room while nothing lit is before it (`widensFor` in straight.ts): it opens by so many stops, and tells its shadows apart by as much more. */
+export const WIDE = { stops: 1.3, deep: 0.82 };
 /** How much of its light a room gives back, beside one with chalk walls, a white ceiling and a concrete floor (1). */
 function gives(options: RoomOptions): number {
   const { wall, ceiling, floor } = madeOf(options);
@@ -179,7 +178,7 @@ const SHARED = 0.5;
  * Where the sun comes in by whole windows, most of the light is what floor and walls throw about of it, and the walls beside them get far more
  * of that than the works do: it closes a little for those, or they would be as white as the sun's own patch.
  */
-export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): { open: number; white: Triple; usual: number; deep: number; works: number; cast: Triple } {
+export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): { open: number; white: Triple; usual: number; deep: number; dim: number; works: number; cast: Triple } {
   const colours = Object.fromEntries(LAMP_NAMES.map((key) => [`${key}Colour`, LAMPS[key].colour])) as Partial<RoomOptions>;
   const levels = Object.fromEntries(LAMP_NAMES.map((key) => [key, LAMPS[key].level])) as Partial<RoomOptions>;
   const felt: Felt = { ...there, sky: plainly("sky", there.sky), sun: plainly("sun", there.sun) };
@@ -190,14 +189,17 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): {
   // By day the sky in the roof and the sun on the floor keep it from opening as far.
   const further = Math.min(2.3, -0.5 * Math.log2(pale)) * (look.sun[1] > 0 ? 0.5 : 1);
   const sunny = brightness(by(look.lights.sun, felt.sun ?? FELT.sun)) / light;
+  const usual = light / 2 ** further;
   const taken = plain.map((c, i) => 1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) as Triple;
   const left = plain.map((c) => (c / white / (1 + (c / white - 1) * look.white)) ** SHARED) as Triple;
   return {
     open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.3),
     white: taken,
-    usual: light / 2 ** further,
+    usual,
     // Shadows are deepened only where there are pale walls for them to lie on; a dark room is all shadow, and there they are opened.
     deep: OPENED + (look.deep - OPENED) * pale,
+    // Whether it is dark away from the works, from 0 to 1, by what the room gives back there of the light that hits it. By day it never is.
+    dim: look.sun[1] > 0 ? 0 : Math.min(1, Math.max(0, 1 - 0.5 * Math.log2((pale * (light - brightness(look.lens))) / usual / 0.008))),
     works: 2 ** (-0.85 * further),
     cast: by(left, 1 / brightness(left)),
   };
