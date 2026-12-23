@@ -500,7 +500,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       }
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
       tuneAsked = true;
-      retakePassage();
+      if (!photo.on()) retakePassage();
       // Nor does the photoreal look need any of the mirrors' pictures: it has their memory meanwhile, but for the one its lacquer begins with.
       if (photo.on()) outPicture?.dispose();
       outStale = true;
@@ -1259,7 +1259,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const mirrored = mirrorOn.value;
     const gardenThere = garden ? garden.group.visible : false;
     const solid = renderer.getClearAlpha();
-    if (outStale) {
+    if (outStale && !photo.on()) {
       outStale = false;
       lacquer.uOutThere.value = 0;
       // Only a corner window is mirrored from it: a window wall has its own lines.
@@ -1460,10 +1460,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
 
     if (photo.on()) {
-      // The photoreal look follows its reflections through the room itself, once it is all made: that picture waits until the ordinary look is back.
-      if (pictureKept && !photo.making()) {
+      // The photoreal look follows its reflections through the room itself: once it does, this picture waits until the ordinary look is back. Until then it is kept up.
+      if (pictureKept && photo.state()!.mirrored >= 1) {
         passagePicture?.dispose();
         pictureKept = false;
+      } else if (pictureKept && passageStale && !lookFade) {
+        takePassagePicture();
+        passageStale = false;
+        photo.dirty();
       }
     } else if (passageStale && plan.passage && options.passage === "black") {
       // While a light is changing (a fade, or a dimmer being dragged) the picture is taken some twenty times a

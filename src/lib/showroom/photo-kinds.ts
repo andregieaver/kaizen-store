@@ -64,7 +64,9 @@ const SHINES = 0.47;
 export function raysIn(options: RoomOptions): Rays {
   const { wall, ceiling, floor } = madeOf(options);
   const rays: Rays = { shiny: "mirror" };
-  if (wall.rough < SHINES) rays.walls = rays.feet = "shine";
+  // The ledge under the ceiling and the sides of the roof's wells are drawn with the walls, and painted as the ceiling is.
+  if (Math.min(wall.rough, ceiling.rough) < SHINES) rays.walls = "shine";
+  if (wall.rough < SHINES) rays.feet = "shine";
   if (options.ceiling === "mirror") rays.ceiling = "mirror";
   else if (ceiling.rough < SHINES) rays.ceiling = "shine";
   if (FLOORS[options.floor].mirror) rays.floor = "mirror";
