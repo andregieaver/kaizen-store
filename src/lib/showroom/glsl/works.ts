@@ -80,10 +80,13 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   }
   // Varnish: a broad soft sheen, a little sharper on dark paint, and nowhere the same for long.
   s.rough = mix(0.43, 0.35, dark) + 0.2 * (texture(uPlaster, q / 1.4 + 0.3).b - 0.5);
-  // It gathers on what stands out: a ridge that looks up at a steep lamp glints, but only here and there, for no stroke is whole. How far the lamp stands over the work decides where: mostly near its top.
-  float ridge = seen * uPainted * smoothstep(0.05, 0.14, lean.y) * smoothstep(0.58, 0.8, noise(vec3(q * 190.0, 2.0 + float(uWork))));
-  lean.y *= 1.0 + 0.5 * ridge;
-  s.rough = mix(s.rough, 0.3, 0.8 * ridge);
+  // It gathers on what stands out: a ridge that looks up at a steep lamp glints, but only here and there, for no stroke is whole. How far the lamp stands over
+  // the work decides where: mostly near its top. For who stands still only: on the move so small a light would flicker.
+  if (uRest > 0.5 && seen * uPainted > 0.0) {
+    float ridge = seen * uPainted * smoothstep(0.05, 0.14, lean.y) * smoothstep(0.58, 0.8, noise(vec3(q * 190.0, 2.0 + float(uWork))));
+    lean.y *= 1.0 + 0.5 * ridge;
+    s.rough = mix(s.rough, 0.3, 0.8 * ridge);
+  }
   s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
   // On the move there is one picture a moment: what glints would flicker, so its light is spread instead.
   if (uRest < 0.5) s.rough = min(0.45, s.rough + 0.25 * length(lean));
