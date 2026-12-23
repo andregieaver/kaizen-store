@@ -197,7 +197,10 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
 
   /** Every work's picture as the room holds it now. */
   function pictures(photo: Photo) {
-    room.parts()!.shown.forEach((work, i) => photo.picture(i, room.pictures.get(work.key)?.material.map ?? null));
+    room.parts()!.shown.forEach((work, i) => {
+      const picture = room.pictures.get(work.key);
+      photo.picture(i, picture && picture.shown >= 0 ? picture.material.map : null);
+    });
   }
 
   function marked(camera: THREE.PerspectiveCamera) {
