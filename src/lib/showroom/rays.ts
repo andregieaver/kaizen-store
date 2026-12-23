@@ -2,7 +2,7 @@
 // pictures of numbers that the photoreal look's shader reads (`photo-shaders.ts`). A ray opens only the boxes it goes through, so a
 // reflection asks after a dozen of the room's two thousand pieces. Pure arithmetic, no three.js.
 
-import { cross, dot, long, STUFFS } from "./solid";
+import { cross, dot, long, STUFFS, times } from "./solid";
 import type { LitRoom, Piece } from "./light-map";
 import type { Triple } from "./options";
 import { lightPlace } from "./straight";
@@ -27,7 +27,6 @@ export interface Rays {
   deep: number;
 }
 
-const times = (a: Triple, k: number): Triple => [a[0] * k, a[1] * k, a[2] * k];
 
 /** What tells how far along its two edges a place on a piece is: the place, from its corner, times each. */
 export function measuring(piece: Pick<Piece, "u" | "v">): [Triple, Triple] {

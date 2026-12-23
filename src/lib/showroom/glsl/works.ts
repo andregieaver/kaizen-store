@@ -45,7 +45,8 @@ vec3 fileAt(vec2 at, vec2 size, float wide) {
   return mix(plain, max(sum / (w.x * w.y + (w0.x + w3.x) * w.y + w.x * (w0.y + w3.y)), 0.0), curved);
 }
 
-float weight(vec2 at, float level) { return log(dot(textureLod(uPicture, at, level).rgb, vec3(0.3, 0.6, 0.1)) + 0.08); }
+// Counted from a dark grey, not from black: in a near-black ground a file has little but its own noise, and paint made of that looks like crumpled leather.
+float weight(vec2 at, float level) { return 1.15 * log(dot(textureLod(uPicture, at, level).rgb, vec3(0.3, 0.6, 0.1)) + 0.2); }
 // Which way paint leans that a brush put on, told by the file's own light and dark: light paint lies thicker than dark. A small change from one
 // dot to the next is a stroke; where a colour ends sharply at another it may lie as flat as a print, and nothing is made of it.
 vec2 strokesAt(vec2 at, vec2 size, float reach, float level) {
@@ -69,7 +70,7 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   float seen = 1.0 - smoothstep(0.0012, 0.0042, wide), dark = 1.0 - smoothstep(0.0, 0.25, dot(own, vec3(0.3, 0.6, 0.1)));
   if (seen > 0.0) {
     float dot_ = size.x / float(textureSize(uPicture, 0).x), fine = max(0.9 * dot_, wide), level = max(log2(fine / dot_), 0.0);
-    if (uPainted > 0.0) lean += seen * uPainted * (0.62 * strokesAt(at, size, fine, level) + 0.46 * strokesAt(at, size, 3.2 * fine, level + 1.4));
+    if (uPainted > 0.0) lean += seen * uPainted * (0.6 * strokesAt(at, size, fine, level) + 0.32 * strokesAt(at, size, 3.2 * fine, level + 1.4));
     // Where the paint is thin the cloth shows through it; where it is thick, or a stroke lies over it, it does not.
     float close = 1.0 - smoothstep(0.0003, 0.00062, wide);
     if (close > 0.0) {
@@ -129,7 +130,7 @@ vec3 clothSeen(inout Face s, vec2 at, vec2 size, float deep, float over, float w
 void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   bool front = dot(N, uFacing) > 0.9, lying = front ? in_.y < in_.x : abs(N.y) > 0.5;
   float run = lying ? in_.y : in_.x, along = lying ? vAt.x : vAt.y;
-  // Bars that lie and bars that stand are cut from other boards, and so are those of the next frame.
+  // Each of the four bars is cut from another board, and the next frame's from another batch of wood: no two frames in the room are alike.
   float board = speck(vec3(float(uWork), lying ? (vAt.y > 0.0 ? 1.0 : 2.0) : (vAt.x > 0.0 ? 3.0 : 4.0), 5.0)), batch = speck(vec3(float(uWork), 7.0, 5.0));
   vec3 aside = lying ? vec3(0.0, sign(vAt.y), 0.0) : X * sign(vAt.x);
   if (front) s.n += aside * (turnsAt(run, ${f(ROUND.bar)}, wide) - turnsAt(uBar - run, ${f(ROUND.bar)}, wide));
@@ -137,7 +138,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   if (uWood > 0.5) {
     vec2 q = vec2(run + 0.41 * board + 0.23 * batch, (board > 0.5 ? along : -along) + 1.7 * board + 2.9 * batch) / (0.85 + 0.5 * fract(7.0 * board));
     vec3 grain = texture(uOak, q, uRest > 0.5 ? -0.8 : 0.0).rgb;
-    s.tone *= grain * (0.84 + 0.22 * board) * (0.94 + 0.12 * batch) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board));
+    s.tone *= grain * (0.84 + 0.22 * board) * (0.88 + 0.22 * batch) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board));
     s.rough = 0.36 + 0.14 * (1.0 - grain.r);
     float close = 1.0 - smoothstep(0.0003, 0.0009, wide);
     if (close > 0.0) {

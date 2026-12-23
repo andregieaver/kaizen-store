@@ -46,37 +46,3 @@ export function planFor(phone: boolean): DevicePlan {
     outside: (battery) => (phone || battery ? OUTSIDE.battery : OUTSIDE.mains),
   };
 }
-
-/**
- * The bytes on the graphics card of the pictures the room is drawn into: `walk` dots on the move, `page` dots at rest. `adds`: the card adds up
- * into fine numbers by itself (EXT_float_blend), so the sum need not be held twice. `garden`: the dots that what is behind the windows is drawn
- * with, and the looks at each (it is drawn by itself, then softened into the panes); a room without any draws only the sky over its roof, with
- * `sky` of the page's dots each way.
- */
-export function drawnBytes({ page, walk, edges, adds, garden = null, sky }: { page: number; walk: number; edges: number; adds: boolean; garden?: { dots: number; edges: number } | null; sky: number }) {
-  const colour = 8; // four half-precise numbers
-  const depth = 4;
-  const small = 4 / 3; // with all its smaller copies
-  return {
-    moving: walk * ((colour + depth) * edges + colour),
-    // One dot in four: what is met, how far off, and the lamps; then the same blurred.
-    dull: (walk / 4) * (3 * colour * small + depth + colour),
-    shot: page * (colour + depth),
-    sum: page * 16 * (adds ? 1 : 2),
-    glow: page * colour * (1 / 4 + 1 / 16 + 1 / 64 + 1 / 256 + 1 / 1024),
-    outside: garden ? garden.dots * ((colour + depth) * garden.edges + 2 * colour) : page * sky * sky * colour,
-  };
-}
-/** The bytes of what is read: the light, the materials and the works' small pictures. The works' own come on top, as the ordinary look holds them too. */
-export function readBytes({ light, works, small, clouds }: { light: number; works: number; small: number; clouds: number }) {
-  const mips = 4 / 3;
-  return {
-    light: light * light * 8,
-    floor: 2048 * 2048 * 4 * mips,
-    oak: 1024 * 1024 * 4 * mips,
-    plaster: 1024 * 1024 * 4 * mips,
-    clouds: clouds * clouds * 4 * mips,
-    works: works * small * small * 4 * mips,
-  };
-}
-export const megabytes = (parts: Record<string, number>) => Object.values(parts).reduce((sum, bytes) => sum + bytes, 0) / 2 ** 20;

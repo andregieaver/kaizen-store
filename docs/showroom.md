@@ -33,7 +33,8 @@ designs come later.
 - **Photoreal** (D1080), one switch under the light in *Customise* and in the builder, off as it comes. The room's light is worked out for
   that very room when it is saved (about three minutes; the room has its ordinary look until then and turns by itself), so shadows,
   reflections and colours are as in a photograph, and the works keep their own true colours. The line under the switch says how its light
-  stands, or which setting it waits for: so far it draws polished concrete floors, painted ceilings and rooms without windows.
+  stands. It draws every choice in *Customise*, mirrors, windows and blinds too; behind the windows lies the same living garden as in the
+  ordinary look.
 - **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
   as an ordinary product list under it (or, where the owner switched the list off, a link on the door that shows it, D1077). In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
   the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
@@ -84,6 +85,15 @@ designs come later.
   ordinary look. Where the pictures come from: `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of
   `brushed_concrete`, `boards.webp` (eight oak boards, for both wooden floors) Poly Haven's `wood_floor`, all CC0; `stones.webp` (marble in its left half,
   limestone in its right, both for the tiles) is our own, made by a script from noise. A visitor fetches only the one of the floor that lies there, 285 to 385 kB.
+- **The photoreal look's sky and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
+  layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
+  view and something moves. By day two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away and form
+  again; after sunset the sky is still, and the glass mirrors the room twice, as two panes do. Reflections show a smooth average sky, and
+  clouds never dim the sun, whose light is part of the picture at rest. The garden is the ordinary look's own, by day as bright and pale as a
+  camera set for the room has it.
+- **How the look is held against photographs.** The workflow `light.yml`, run by hand on a branch, traces and draws rooms of `looks.json` with
+  that branch's code. The works it hangs are small copies of our own (`services/light/page/pictures/`, 31 paintings in the public domain from
+  the Art Institute of Chicago's open collection, CC0); no store's page uses them.
 - **What opens the room.** On a store's page: the online shop is on and the store's account has the Showroom extension
   (`showroomFacts().open`, kept with the store's tag and no longer than the extension lasts by date). Without it the page shows the same
   works as a product grid, so nothing an owner published disappears when a trial ends. A browser without scripts or 3D, a fetch that failed
@@ -212,10 +222,10 @@ designs come later.
 | S15 | The works' labels beside them or under them: under, works that belong together hang 2 cm apart; and the list of the same works under the door switched off, with a link on the door that shows it (the owner, 22 December 2026; D1077) | none |
 | S16 | Works sold as a set: a bundle of works that hang in the room is offered on each one's label, beside the work or in its place where the bundle sells them only together (the owner, 22 December 2026; D1078) | additive (`products.bundle_together`, `sold_together()`, `buying_dates()`) |
 | S17 | A set of works auctioned as one lot, its bundle's own: one highest bid, one winner, one order line; the works take no bids of their own and are held with it (the owner, 22 December 2026; D1079) | additive (`auction_sets()`, `auction_windows()`, `buying_dates()`) |
-| S18 | The photoreal look, step 1 of 3: the light traced on Modal for each saved room, the switch *Photoreal*, the room drawn with it on concrete floors, plain ceilings and without windows (the owner, 23 December 2026; D1080). Step 2: every floor and ceiling. Step 3: windows, the roof's sky, phones | `friendly_sersi`, `showroom_light_bucket` |
+| S18 | The photoreal look: the light traced on Modal for each saved room, the switch *Photoreal*, and the room drawn with it (the owner, 23 December 2026; D1080). Step 1: concrete floors, plain ceilings, no windows. Step 2: every floor, wall, ceiling, frame, canvas and passage. Step 3: the roof's sky with clouds that drift, mirrors, windows and blinds, and phones | `friendly_sersi`, `showroom_light_bucket` |
 
 S18's tests: `src/lib/showroom/solid.test.ts` (the room's pieces, their light's places and what a ray meets), `src/lib/showroom.test.ts` (the
-switch, what it waits for, which choices change the light), `src/server/showroom-light.test.ts` (the key and the pictures' shapes),
+switch and how a page keeps it), `src/server/showroom-light.test.ts` (which choices change the light, that every one has a light, the pictures' shapes),
 `src/server/showroom-light-jobs.int.test.ts` (asked for, handed over, followed, tried again, the day's limits, dropped),
 `src/db/showroom-lights.test.ts` and `e2e/signed-in/showroom-photo.spec.ts` (switched on in the room, saved, the light that comes by
 itself, and a visitor's room).
