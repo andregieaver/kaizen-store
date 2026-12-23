@@ -172,6 +172,8 @@ export interface Garden {
   /** The layer each part of the garden is on, round a house; and how far from the middle of the glass wall, along it, the part before it stands. */
   parts: { east: number; round: number };
   reach(side?: number): number;
+  /** What only the garden's own pictures are drawn with (its shadows, the light on the ground), for whoever has the programs made beforehand. */
+  apart(): THREE.Group;
   /** Moves the garden on to `at` (milliseconds). True while something in it moves. */
   update(at: number, most?: number): boolean;
   /**
@@ -1335,6 +1337,16 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     layout,
     /** The layer each part of the garden is on, round a house; and how far from the middle of the glass wall, along it, the part before it stands. */
     parts: PARTS,
+    apart() {
+      const all = new THREE.Group();
+      for (const { geometry, material, isInstancedMesh, visible } of casters) {
+        const depth = (material as THREE.Material).userData.depth;
+        if (visible) all.add(isInstancedMesh ? new THREE.InstancedMesh(geometry, depth, 1) : new THREE.Mesh(geometry, depth));
+      }
+      // The lamps' light is worked out once they are lit.
+      if (U.uLampLight.value.r > 0.0005) all.add(lampWork.clone());
+      return all.add(lightWork.clone());
+    },
     reach: (side = 1) => (side < 0 ? halves.north : halves.south) + 9,
     update,
     shadows,
