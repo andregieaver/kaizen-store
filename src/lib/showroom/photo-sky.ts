@@ -26,14 +26,15 @@ export function cloudsAt(clock: number): { drift: Four; age: number } {
 }
 
 /**
- * How much of the sun comes through what drifts by before it, at a time of the clock. For minutes on end it is all of it. Then something thin takes up to two fifths,
- * no two of them alike, and never so fast that anybody sees it change: a room under a real sky is never lit the same for long.
+ * How much of the sun comes through what drifts by before it, at a time of the clock. For minutes on end it is all of it. Then something thin takes up to two thirds,
+ * no two of them alike, and never so fast that anybody sees it change: a room under a real sky is never lit the same for long. The light that floor and walls throw about
+ * stays as it is: what the sun gives less of it a thin cloud, lit all through, gives more.
  */
 export function sunBy(clock: number): number {
   const wave = (seconds: number, from: number) => Math.sin((2 * Math.PI * clock) / seconds + from);
   const thick = 0.5 * wave(547, 3.9) + 0.32 * wave(227, 4.4) + 0.18 * wave(131, 3.2);
   const t = Math.min(1, Math.max(0, (thick + 0.05) / 0.85));
-  return 1 - 0.4 * t * t * (3 - 2 * t);
+  return 1 - 0.65 * t * t * (3 - 2 * t);
 }
 
 /**

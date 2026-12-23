@@ -917,7 +917,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     through = shone === 0 ? wanted : through + (wanted - through) * (1 - Math.exp(-Math.min(now - shone, 100) / 1500));
     shone = now;
     uniforms.uSunLit.value.set(...look!.sun).multiplyScalar(through);
-    uniforms.uHazy.value = 1.5 * (1 - through);
+    uniforms.uHazy.value = 1 - through;
   }
 
   let mirrored: (() => number) | null = null;

@@ -41,13 +41,13 @@ describe("the sun behind the clouds", () => {
   it("shines most of the time, and is never gone", () => {
     expect(share((v) => v > 0.97)).toBeGreaterThan(0.5);
     expect(share((v) => v < 0.75)).toBeGreaterThan(0.1);
-    expect(Math.min(...day.slice(0, 10_000))).toBeGreaterThanOrEqual(0.6);
+    expect(Math.min(...day.slice(0, 10_000))).toBeGreaterThan(0.33);
     // Whoever asked for stillness has it as it is at the clock's beginning.
     expect(sunBy(0)).toBe(1);
   });
 
   it("comes and goes too slowly for anybody to see it change", () => {
-    for (let k = 1; k < day.length; k += 1) if (Math.abs(day[k] - day[k - 1]) > 0.02) throw new Error(`${k}: from ${day[k - 1]} to ${day[k]} in a second`);
+    for (let k = 1; k < day.length; k += 1) if (Math.abs(day[k] - day[k - 1]) > 0.03) throw new Error(`${k}: from ${day[k - 1]} to ${day[k]} in a second`);
   });
 });
 
