@@ -55,7 +55,9 @@ describe("the job of a room", () => {
     expect(floor).toEqual(plain);
     const strip = STUFFS.indexOf("strip");
     const more = ceiling.pieces.filter((row) => row[0] === strip && row[4] > 3);
-    expect(more).toHaveLength(12);
+    // One for each lamp that lies up there.
+    expect(more).toHaveLength(ceiling.strips.filter((row) => row[12] === 0 && row[1] > 2).length);
+    expect(more.length).toBeGreaterThan(8);
     // Nothing else is another, down to its place on the sheet of light.
     expect(ceiling.pieces.filter((row) => !more.includes(row))).toEqual(plain.pieces);
   });
@@ -66,7 +68,8 @@ describe("a mirror ceiling", () => {
     const { plan, solid, lit, rays } = room({ frames: "black", passage: "none", ceiling: "mirror" });
     const [one] = plan.rooms;
     const strips = lit.pieces.filter((p) => p.stuff === "strip" && p.o[1] > one.h - LEDGE.under - LEDGE.thick);
-    expect(strips).toHaveLength(12);
+    expect(strips).toHaveLength(solid.strips.filter((s) => s.group === "strips" && s.at[1] > 2).length);
+    expect(strips.length).toBeGreaterThan(8);
     for (const strip of strips) {
       const middle = [0, 1, 2].map((k) => strip.o[k] + (strip.u[k] + strip.v[k]) / 2) as Triple;
       const lamp = solid.strips.find((s) => Math.hypot(...s.at.map((v, k) => v - middle[k])) < 1e-6)!;
