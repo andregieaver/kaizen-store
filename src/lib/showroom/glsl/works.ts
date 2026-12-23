@@ -56,11 +56,12 @@ vec2 strokesAt(vec2 at, vec2 size, float reach, float level) {
   return lean;
 }
 
-// Linen under the paint: one thread over, the next under, none quite as thick as its neighbour nor quite straight.
+// Linen under the paint: one thread over, the next under, none quite as thick as its neighbour nor quite straight. Size and ground have filled what lay open between them, so
+// nothing is sharp there: a thread with an edge would catch the lamp all along, and lie over the paint like the dots of a newspaper's picture.
 vec2 linenAt(vec2 q) {
-  vec2 t = q / ${f(THREAD)} + 2.2 * (texture(uPlaster, q / 0.9).rg - 0.5), k = floor(t), g = t - k - 0.5;
-  vec2 thick = 0.45 + 1.1 * vec2(speck(vec3(k.x, 3.0, floor(q.y * 45.0))), speck(vec3(k.y, 8.0, floor(q.x * 45.0))));
-  return mod(k.x + k.y, 2.0) < 0.5 ? vec2(1.0, 0.35) * g * thick.x : vec2(0.35, 1.0) * g * thick.y;
+  vec2 t = 3.1415927 * (q / ${f(THREAD)} + 2.2 * (texture(uPlaster, q / 0.9).rg - 0.5)), k = floor(t / 3.1415927), a = sin(t), b = cos(t);
+  vec2 thick = 0.4 + 1.2 * vec2(speck(vec3(k.x, 3.0, floor(q.y * 45.0))), speck(vec3(k.y, 8.0, floor(q.x * 45.0))));
+  return -thick * (b * a.yx + 0.5 * a * b);
 }
 
 // Paint on its cloth. q: metres from its middle. Its own colour is returned.
@@ -71,22 +72,20 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   if (seen > 0.0) {
     float dot_ = size.x / float(textureSize(uPicture, 0).x), fine = max(0.9 * dot_, wide), level = max(log2(fine / dot_), 0.0);
     if (uPainted > 0.0) lean += seen * uPainted * (0.6 * strokesAt(at, size, fine, level) + 0.32 * strokesAt(at, size, 3.2 * fine, level + 1.4));
-    // Where the paint is thin the cloth shows through it; where it is thick, or a stroke lies over it, it does not.
-    float close = 1.0 - smoothstep(0.0003, 0.00062, wide);
-    if (close > 0.0) {
-      float thin = 0.25 + 0.75 * smoothstep(0.35, 0.65, noise(vec3(q * 21.0, float(uWork))));
-      lean += close * thin * 0.42 * linenAt(q);
-    }
   }
   // Varnish: a broad soft sheen, a little sharper on dark paint, and nowhere the same for long.
   s.rough = mix(0.43, 0.35, dark) + 0.2 * (texture(uPlaster, q / 1.4 + 0.3).b - 0.5);
   // Where a stroke ends the paint has a rim, steeper than all between, and there the varnish gathers: a rim that faces a steep lamp glints, but only here and there, for none is
   // whole, and mostly near the top of a work. For who stands still only: on the move so small a light would flicker.
+  float rim = 0.0;
   if (uRest > 0.5 && seen * uPainted > 0.0) {
-    float rim = seen * uPainted * smoothstep(0.07, 0.17, length(lean)) * smoothstep(0.52, 0.76, noise(vec3(q * 120.0, 2.0 + float(uWork))));
+    rim = seen * uPainted * smoothstep(0.07, 0.17, length(lean)) * smoothstep(0.52, 0.76, noise(vec3(q * 120.0, 2.0 + float(uWork))));
     lean *= 1.0 + 1.8 * rim;
     s.rough = mix(s.rough, 0.3, 0.8 * rim);
   }
+  // Where the paint is thin the cloth shows through it; where it is thick, or a stroke lies over it, it does not.
+  float close = 1.0 - smoothstep(0.0003, 0.00062, wide);
+  if (close > 0.0) lean += close * (1.0 - rim) * 0.17 * smoothstep(0.38, 0.68, noise(vec3(q * 21.0, float(uWork)))) * linenAt(q);
   s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
   // On the move there is one picture a moment: what glints would flicker, so its light is spread instead.
   if (uRest < 0.5) s.rough = min(0.45, s.rough + 0.25 * length(lean));
