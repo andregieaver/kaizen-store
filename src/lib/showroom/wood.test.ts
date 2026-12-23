@@ -7,7 +7,10 @@ import { openingOptions } from "./opening";
 import type { RoomOptions, Triple } from "./options";
 import { madeOf, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { SLAT } from "./solid";
+import { FRAMES, outerSize, planHanging } from "./hanging";
+import { PLANK } from "./glsl/wood";
+import { BENCH, benchesOf, SLAT, solidRoom } from "./solid";
+import { standNumbers } from "./straight";
 
 /** The oak of the photoreal look (D1080): the passage's slats and the benches' seats. */
 
@@ -24,6 +27,28 @@ describe("the oak", () => {
       const drawn = madeOf(options)[stuff].tone.map((v, i) => (v * sum[i] * 3) / data.length);
       tracedColours(options)[stuff]!.forEach((v, i) => expect(drawn[i] / v, `${stuff}, ${"red green blue".split(" ")[i]}`).toBeCloseTo(1, 1.5));
     }
+  });
+
+  it("is drawn for each of a bench's planks as one board, over its edges and all: every piece of it lies where the shader looks for that plank", () => {
+    const works = Array.from({ length: 6 }, () => ({ width: 0.5, height: 0.7, bare: false }));
+    const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 1 });
+    const { sheets } = solidRoom(plan, works, { frames: "black", passage: "none", plaques: "beside" });
+    const [cx, cz, a, b] = standNumbers(benchesOf(plan))[0];
+    const [tx, tz] = [a / BENCH.loops, b / BENCH.loops];
+    const planks = new Map<number, number>();
+    for (const { o, u, v } of sheets.filter(({ stuff }) => stuff === "seat")) {
+      const at = [0, 1].flatMap((s) => [0, 1].map((t) => [0, 1, 2].map((i) => o[i] + s * u[i] + t * v[i])));
+      const across = at.map(([x, , z]) => (x - cx) * tz - (z - cz) * tx);
+      const which = across.map((x) => Math.min(1, Math.max(-1, Math.floor(x / PLANK.each + 0.5))));
+      expect(new Set(which).size).toBe(1);
+      planks.set(which[0], (planks.get(which[0]) ?? 0) + 1);
+      across.forEach((x) => expect(Math.abs(x - which[0] * PLANK.each)).toBeLessThan(PLANK.half[0] + 0.002));
+      for (const [x, y, z] of at) {
+        expect(Math.abs(y - PLANK.high)).toBeLessThan(PLANK.half[1] + 0.001);
+        expect(Math.abs((x - cx) * tx + (z - cz) * tz)).toBeLessThan(PLANK.half[2] + 0.004);
+      }
+    }
+    expect([...planks.values()]).toEqual([6, 6, 6]);
   });
 
   it("mirrors as much where the passage's slats run together as where each is seen: no edge runs over the lining where they start to", () => {

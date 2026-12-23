@@ -8,7 +8,7 @@ import type { LitRoom, Piece } from "./light-map";
 import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
 import type { Pair, RoomBench, Triple } from "./options";
 import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
-import type { HungBox, SpotLamp, Stuff } from "./solid";
+import type { HungBox, Leaf, SpotLamp, Stuff } from "./solid";
 
 /** What a spot's light falls straight on: walls, works and what is on the walls. Everywhere else that light is on the sheet, with the rest (`LIVE` in `services/light/trace.py`). */
 export const LIVE: readonly Stuff[] = ["wall", "frame", "mount", "work", "side", "card", "plate"];
@@ -173,6 +173,13 @@ export function standNumbers(benches: readonly RoomBench[]): Four[] {
   });
   while (made.length < 4) made.push([1e5, 1e5, BENCH.loops, 0]);
   return made;
+}
+
+/** Where the service door's leaf is (`leafOf` in `solid.ts`): its middle at the foot of the wall, and the way from there to its lever, along x and along z. Where there is none it stands far off. */
+export function leafNumbers(leaf: Leaf | null): Four {
+  if (!leaf) return [1e5, 1e5, 1, 0];
+  const { wall, at, hinge } = leaf;
+  return [wall.ox + at * wall.dx, wall.oz + at * wall.dz, -hinge * wall.dx, -hinge * wall.dz];
 }
 
 /** What a camera sees: where it is, its way ahead, to the right and up, and half its picture's width and height a metre off. */
