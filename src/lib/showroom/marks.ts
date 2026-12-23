@@ -42,7 +42,7 @@ function taken(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: PlaqueKey
   const { passage } = plan;
   if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(wall.oz - z) < 1e-6)) boxes.push([(wall.length - passage.x) / 2 - 0.1, (wall.length + passage.x) / 2 + 0.1, 0, passage.h + 0.3]);
   const leaf = room.index === 0 ? leafOf(plan, plaques) : null;
-  if (leaf?.wall.name === wall.name) boxes.push([leaf.at - LEAF.wide / 2, leaf.at + LEAF.wide / 2, 0, LEAF.high]);
+  if (leaf?.wall.name === wall.name) boxes.push([leaf.at - LEAF.wide / 2 - LEAF.frame, leaf.at + LEAF.wide / 2 + LEAF.frame, 0, LEAF.high + LEAF.frame]);
   return boxes;
 }
 

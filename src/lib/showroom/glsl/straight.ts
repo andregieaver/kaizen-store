@@ -120,6 +120,7 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
     float ring = dot(q, q), odd = float(i), beam = ${BEAM}, much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
     if (much <= 0.0) continue;
+    much *= pastDoor(p, n, d, wide);
     for (int j = 0; j < 3; j++) {
       int work = ((list.w >> (8 * j)) & 255) - 1;
       if (work < 0) break;

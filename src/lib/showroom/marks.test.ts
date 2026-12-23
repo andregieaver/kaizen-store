@@ -31,7 +31,7 @@ describe("what was mended on the walls", () => {
           expect(clear(along, p.y, p.w, p.h)).toBe(true);
           expect(clear(along + label.x, p.y + label.y, PLAQUE.wide, CARD.high)).toBe(true);
         }
-        if (leaf?.wall.ox === wall.ox && leaf.wall.oz === wall.oz && leaf.wall.name === wall.name) expect(clear(leaf.at, LEAF.high / 2, LEAF.wide, LEAF.high)).toBe(true);
+        if (leaf?.wall.ox === wall.ox && leaf.wall.oz === wall.oz && leaf.wall.name === wall.name) expect(clear(leaf.at, LEAF.high / 2, LEAF.wide + 2 * LEAF.frame, LEAF.high)).toBe(true);
         const { passage } = plan;
         if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(z - wall.oz) < 1e-6)) expect(clear(wall.length / 2, passage.h / 2, passage.x, passage.h)).toBe(true);
       }

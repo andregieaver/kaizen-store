@@ -283,6 +283,58 @@ describe("the room as solid things", () => {
     expect([4, 6, 14, 20].some((count) => leafOf(room(count).plan, "beside") !== null)).toBe(true);
   });
 
+  it("hangs the door in a frame that closes round it: every look at it ends on its own pieces, and the wall is open behind them alone", () => {
+    for (const count of [4, 6, 20]) {
+      const { plan, solid } = room(count);
+      const leaf = leafOf(plan, "beside");
+      if (!leaf) continue;
+      const { wall, at } = leaf;
+      const of = (p: readonly number[]) => [(p[0] - wall.ox) * wall.dx + (p[2] - wall.oz) * wall.dz - at, p[1], (p[0] - wall.ox) * wall.nx + (p[2] - wall.oz) * wall.nz];
+      const [broad, over, close] = [LEAF.wide / 2 + LEAF.frame, LEAF.high + LEAF.frame, 1e-9];
+      const reach = ({ o, u, v }: (typeof solid.sheets)[number]) => [o, o.map((c, k) => c + u[k]), o.map((c, k) => c + v[k]), o.map((c, k) => c + u[k] + v[k])].map(of);
+      const parts = solid.sheets.filter((sheet) => reach(sheet).every(([s, y, z]) => Math.abs(s) < broad + close && y < over + close && y > -close && z > -0.0201 && z < LEAF.proud + close) && sheet.stuff !== "plate");
+      expect(parts.filter(({ stuff }) => stuff === "wall")).toHaveLength(10);
+      expect(parts.filter(({ stuff }) => stuff === "floor")).toHaveLength(1);
+      expect(parts.filter(({ stuff }) => stuff === "gap")).toHaveLength(2);
+      // From before the door, from the left, the right, above and below: what a straight look meets first is one of its pieces, seen from its front.
+      for (const eye of [[-1.2, 1.6, 2], [1.4, 1.6, 1.1], [0.1, 0.4, 0.8], [0, 2.4, 1.5]])
+        for (let i = 0; i < 40; i += 1)
+          for (let j = 0; j < 60; j += 1) {
+            const to = [(-0.98 + (1.96 * (i + 0.31)) / 40) * broad, ((j + 0.43) / 60) * (over - 0.002), 0];
+            const way = to.map((c, k) => c - eye[k]);
+            const met = parts
+              .map((sheet) => {
+                const [o, u, , ] = reach(sheet), v = reach(sheet)[2];
+                const [a, b] = [u.map((c, k) => c - o[k]), v.map((c, k) => c - o[k])] as [[number, number, number], [number, number, number]];
+                const n = cross(a, b), facing = dot(n, way as [number, number, number]);
+                if (facing > -1e-12) return Infinity;
+                const far = dot(n, o.map((c, k) => c - eye[k]) as [number, number, number]) / facing;
+                const p = eye.map((c, k) => c + way[k] * far - o[k]) as [number, number, number];
+                const [s, t] = [dot(p, a) / dot(a, a), dot(p, b) / dot(b, b)];
+                return far > 0 && s > -1e-6 && s < 1 + 1e-6 && t > -1e-6 && t < 1 + 1e-6 ? far : Infinity;
+              })
+              .reduce((least, far) => Math.min(least, far), Infinity);
+            expect(met).toBeLessThan(1.2);
+          }
+      // The hole in the wall lies behind the frame's face all round, and the joint at the wall's foot ends at the frame.
+      const holed = solid.sheets.filter(({ stuff, cut }) => stuff === "wall" && cut?.kind === "hole" && Math.abs(of([0, 0, 0])[2]) >= 0).filter((sheet) => reach(sheet).every(([, , z]) => Math.abs(z) < close));
+      expect(holed).toHaveLength(1);
+      const [sheet] = holed;
+      if (sheet.cut?.kind !== "hole") throw new Error("no hole");
+      const { from, to } = sheet.cut;
+      const corner = (s: number, t: number) => of(sheet.o.map((c, k) => c + sheet.u[k] * s + sheet.v[k] * t));
+      for (const [s, y] of [corner(from[0], to[1]), corner(to[0], to[1])]) {
+        expect(Math.abs(s)).toBeGreaterThan(LEAF.wide / 2 + 0.005);
+        expect(Math.abs(s)).toBeLessThan(broad - 0.005);
+        expect(y).toBeGreaterThan(LEAF.high + 0.005);
+        expect(y).toBeLessThan(over - 0.005);
+      }
+      const joints = solid.sheets.filter((one) => one.stuff === "gap" && !parts.includes(one)).map(reach).filter((points) => points.every(([, , z]) => Math.abs(z) < 0.0125));
+      expect(joints.length).toBeGreaterThan(3);
+      for (const points of joints) expect(Math.max(...points.map(([s]) => s)) < -broad + close || Math.min(...points.map(([s]) => s)) > broad - close).toBe(true);
+    }
+  });
+
   it("screws no socket or switch on quite straight, and none on the service door", () => {
     const { plan, solid } = room(6);
     const { wall, at } = leafOf(plan, "beside")!;
@@ -294,7 +346,7 @@ describe("the room as solid things", () => {
       expect(tilt).toBeLessThan(0.0095);
       expect(dot(u, v)).toBeCloseTo(0, 9);
       const middle = o.map((c, k) => c + (u[k] + v[k]) / 2);
-      if (Math.abs((middle[0] - wall.ox) * wall.nx + (middle[2] - wall.oz) * wall.nz) < 0.1) expect(Math.abs((middle[0] - wall.ox) * wall.dx + (middle[2] - wall.oz) * wall.dz - at)).toBeGreaterThan(LEAF.wide / 2 + 0.05);
+      if (Math.abs((middle[0] - wall.ox) * wall.nx + (middle[2] - wall.oz) * wall.nz) < 0.1) expect(Math.abs((middle[0] - wall.ox) * wall.dx + (middle[2] - wall.oz) * wall.dz - at)).toBeGreaterThan(LEAF.wide / 2 + LEAF.frame + 0.05);
     }
   });
 

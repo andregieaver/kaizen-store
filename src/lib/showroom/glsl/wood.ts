@@ -1,7 +1,7 @@
 // Oak and lacquer: frames, the passage's slats and panels, the benches (D1080). Part of `photo-shaders.ts`.
 
 import { PANEL_WIDTH, SEAT_HIGH } from "../options";
-import { BENCH, SAWN, SLAT } from "../solid";
+import { BENCH, LEAF, SAWN, SLAT } from "../solid";
 import { f, id } from "./words";
 
 /** Half of what one plank of a bench measures, across it, through it and along it; how far it is from one plank's middle to the next, and how high the middle of all of them lies. */
@@ -193,6 +193,9 @@ float standing(vec3 p, float wide) {
 // breadth high and there none, and the floor itself rises and falls: so the line is nowhere quite like it is a step further on. A ray finds no more than what all that is on the whole.
 void gapFace(inout Face s, vec3 p) { s.tone = vec3(0.112, 0.108, 0.101) * uTone[${id("wall")}].g * exp(-p.y / 0.009) + 0.016; }
 void gapNear(inout Face s, vec3 p, float wide) {
+  // Under the service door it is the dark of a store room.
+  vec2 on;
+  if (atDoor(p, on) < 0.03 && abs(on.x) < ${f(LEAF.wide / 2 + 0.01)}) { s.tone = vec3(0.004); return; }
   // From afar it is of one tone, and dust is never paler than the floor it lies on: a dark one's edge would fray.
   float along = p.x + p.z, high = p.y - rises(along), soft = 0.0006 + 0.5 * wide, pale = min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4)));
   float dust = 0.25 + 1.2 * (textureLod(uPlaster, vec2(along, p.y) / 0.9, max(log2(max(wide, 1e-5) * 1140.0), 0.0)).r - 0.5), drift = textureLod(uPlaster, vec2(along / 5.0, 0.3), 1.0).b;

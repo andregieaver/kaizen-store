@@ -2,7 +2,8 @@
 
 import { MARKS } from "../marks";
 import { RAIL_OFFSET } from "../options";
-import { JOINT, LEAF, LEDGE, LEVER } from "../solid";
+import { JOINT, LEDGE, LEVER } from "../solid";
+import { DOOR_NEAR } from "./door";
 import { f, id } from "./words";
 
 /** How far under the ceiling the strips lie that light it, and how far from their wall (`ledge` in `solid.ts`). */
@@ -12,14 +13,6 @@ export const PAINT = /* glsl */ `
 uniform vec4 uDoor;                  // the opening to the passage: half its width, its height, and the two walls it is in (no width: there is none)
 
 uniform vec4 uMarks[${MARKS}];         // what was mended on the walls (marks.ts): where the middle of each is, and its kind with a chance number of its own after the point
-uniform vec4 uLeaf;                  // the service door: the middle of its leaf at the foot of its wall, and the way from there to its lever (leafNumbers; none: far off)
-
-// How far inside that leaf a place is, less than nothing outside of it, and where on it: from its middle towards the lever, and over the floor.
-float onLeaf(vec3 p, out vec2 at) {
-  vec2 off = p.xz - uLeaf.xy;
-  at = vec2(dot(off, uLeaf.zw), p.y);
-  return abs(off.x * uLeaf.w - off.y * uLeaf.z) < 0.01 ? min(${f(LEAF.wide / 2)} - abs(at.x), ${f(LEAF.high)} - p.y) : -9.0;
-}
 // No floor is level: along a wall it rises into the joint at its foot by so many metres, in slow waves, so that the joint stands open by nine millimetres here and by all it was built with there.
 // along: x and z of the place, added.
 float rises(float along) { return 0.007 * smoothstep(0.36, 0.64, textureLod(uPlaster, vec2(along / 9.0, 0.83), 3.5).b); }
@@ -122,9 +115,6 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // Over a metre or two it drifts more than that, and a little in colour.
   vec2 drift = textureLod(uPlaster, (abs(n.y) > 0.5 ? p.zx : vec2(p.y, p.x + p.z) + 0.3 * p.yy) / 11.0 + 0.17 * side, 5.0).ba - 0.5;
   s.tone *= 1.0 + 0.16 * drift.x + 0.035 * drift.y * vec3(1.0, 0.0, -1.3);
-  // Of the service door there is no more to see than the line round its leaf.
-  vec2 on;
-  s.tone *= 1.0 - 0.88 * (1.0 - smoothstep(0.0013, 0.0017 + wide, abs(onLeaf(p, on)))) * min(1.0, 0.003 / max(wide, 0.003));
 }
 // A thin stroke in some of the cells a surface falls into, each its own way and a little bent: how much of a dot it fills. often: in how many of the cells; thin: how broad it is at least.
 float mark(vec2 q, vec2 cell, float often, int k, float thin, float wide) {
@@ -135,7 +125,7 @@ float mark(vec2 q, vec2 cell, float often, int k, float thin, float wide) {
   thin *= 1.0 + 1.1 * fract(luck.y * 5.0);
   return (1.0 - smoothstep(0.5 * thin, thin + wide, abs(on.y))) * min(1.0, thin / max(wide, thin)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / (cell.x * (0.032 + 0.113 * fract(luck.y * 17.0))))) * clamp(0.7 + 2.5 * (texture(uPlaster, vec2(on.x * 0.8, luck.y)).r - 0.5), 0.3, 1.0);
 }
-// What was done to a wall after it was painted. How much of a place new paint covers, and how much of it something rubbed. a: along the wall.
+${DOOR_NEAR}// What was done to a wall after it was painted. How much of a place new paint covers, and how much of it something rubbed. a: along the wall.
 vec2 mended(vec3 p, vec3 a, out float lot) {
   int k = 0;
   float far = 0.16;
@@ -164,6 +154,9 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
 }
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
+  vec2 on;
+  float deep = atDoor(p, on), beside_ = besideDoor(on, deep);
+  if (beside_ < 0.0005) { doorNear(s, p, n, on, deep, wide); return; }
   bool over = abs(n.y) > 0.5;
   float side, grain = uFine[stuff].y;
   vec2 cloud, q = onWall(p, n, side, cloud);
@@ -173,7 +166,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // Whoever stands right before a wall sees all of its grain. From two or three metres off a photograph hardly shows any, and none at all where the roller was full: an even one would be a pattern.
   float nose = smoothstep(0.0017, 0.0005, wide), full = smoothstep(-0.06, 0.06, textureLod(uPlaster, q / 6.1 + 0.53 * side, 4.0).a - 0.5), grainy = mix(0.55 * full, 1.0, nose);
   // The roller goes up and down in lanes a hand's breadth or two wide, never quite upright. Each holds a little more or less paint than the next, which shows in its grain and its sheen
-  // and hardly in its tone: bands from floor to ceiling would be a curtain's. Where two meet there is sometimes a low ridge.
+  // and hardly in its tone: bands from floor to ceiling would be a curtain's.
   float at = (q.x + 0.05 * (fract(3.7 * side) - 0.5) * q.y) / 0.235 + 7.31 * side, lane = floor(at), beside = at - lane;
   float laid = (mix(speck(vec3(lane, side, 1.0)), speck(vec3(lane + 1.0, side, 1.0)), smoothstep(0.55, 1.0, beside)) - 0.5) * clamp(0.5 + 6.0 * cloud.x, 0.0, 1.2);
   // Nor does it lay the paint quite evenly from one thumb's breadth to the next.
@@ -182,8 +175,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float lap = smoothstep(-0.03, 0.05, textureLod(uPlaster, vec2(q.x / 5.3 + 0.29 * side, q.y / 17.0), 4.0).b - 0.5) - 0.5;
   s.tone *= 1.0 + 0.016 * lap * roll;
   s.rough *= 1.0 - 0.06 * lap * roll;
-  float ridge = (beside - 0.93) * 0.235 / max(0.003, wide), seldom = smoothstep(0.55, 0.8, speck(vec3(lane, side, floor(q.y / 1.7 + 3.0 * laid)))) * smoothstep(0.0, 0.3, fract(q.y / 1.7 + 3.0 * laid));
-  vec2 lean = vec2(roll * 0.03 * seldom * min(1.0, 0.003 / max(wide, 0.003)) * -ridge * exp(1.0 - ridge * ridge), 0.0);
+  vec2 lean = vec2(0.0);
 
   // Beside a corner, under the ledge and over the floor the paint was cut in with a brush: smoother there, in a band as wide as the brush.
   vec3 to;
@@ -216,37 +208,9 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   s.tone *= 1.0 + (0.042 + 0.045 * (1.0 - s.tone.g)) * other * vec3(0.96, 1.0, 1.06);
   s.rough *= 1.0 - 0.10 * other;
   s.tone = mix(s.tone, min(vec3(0.30, 0.29, 0.275), 1.6 * s.tone), 0.13 * done.y);
-  // The leaf of a service door is painted with the wall, but it is no part of it: smoother, glossier, a shade off, not quite in its plane, and grey where hands push it.
-  vec2 on;
-  float in_ = over ? -9.0 : onLeaf(p, on), leaf = step(0.0, in_);
-  if (leaf > 0.0) {
-    vec2 hand_ = (on - vec2(0.31, 1.20)) / vec2(0.11, 0.19);
-    s.tone *= 1.0 - 0.016 - 0.075 * exp(-dot(hand_, hand_)) * (0.5 + 5.0 * abs(cloud.x)) - 0.22 * mark(on, vec2(0.21, 0.13), 0.7, 50, 0.0012, wide) * smoothstep(0.42, 0.10, on.y);
-    s.rough *= 0.84;
-    lean += vec2(0.004, -0.003);
-  }
-  bool hinged = false;
-  if (in_ > -0.06) {
-    // It hangs a few millimetres behind the wall's face: what is over it and beside it throws a narrow shade on it. The gap about it is wider where it opens than where it hangs, and is never
-    // quite even. Both its edges are eased, and take light or lose it as they are turned.
-    bool top = in_ > ${f(LEAF.high)} - p.y - 1e-5;
-    float gap = (top ? 0.0017 : on.x > 0.0 ? 0.0021 : 0.0012) + 0.0008 * cloud.y, beside = abs(in_) - gap, rim_ = max(0.0016, 0.7 * wide);
-    s.tone *= 1.0 - leaf * (top ? 0.50 : 0.24) * exp(-max(beside, 0.0) / (top ? 0.009 : 0.005));
-    s.tone *= 1.0 - 0.9 * (1.0 - edge(beside, 0.0005 + 0.7 * wide)) * min(1.0, 2.0 * gap / max(wide, 2.0 * gap));
-    vec2 to_ = (top ? vec2(0.0, 1.0) : vec2(sign(on.x * dot(a.xz, uLeaf.zw)), 0.0)) * (2.0 * leaf - 1.0);
-    lean -= 0.6 * to_ * (1.0 - smoothstep(0.0, rim_, abs(beside - 0.0008))) * min(1.0, 0.0016 / rim_);
-    // Its steel frame is let into the wall, and round that the paint has cracked, here and there.
-    s.tone *= 1.0 - 0.4 * (1.0 - smoothstep(0.0003, 0.0004 + wide, abs(in_ + 0.045))) * min(1.0, 0.0006 / max(wide, 0.0006)) * smoothstep(0.45, 0.6, texture(uPlaster, q / 3.1).b);
-    // It turns on two hinges of steel, each a pin in three rounds.
-    vec2 pin = vec2(on.x + ${f(LEAF.wide / 2)}, abs(p.y - ${f(LEAF.high / 2)}) - ${f(LEAF.high / 2 - 0.24)});
-    float bare = max(abs(pin.x) - 0.0075, abs(pin.y) - 0.045);
-    hinged = bare < 0.0;
-    if (hinged) {
-      s = Face(vec3(0.05, 0.049, 0.047) * (1.0 - 0.85 * (1.0 - edge(abs(abs(pin.y) - 0.015) - 0.0004, 0.7 * wide)) * min(1.0, 0.0008 / max(wide, 0.0008))), 0.34, 0.5, n);
-      lean = vec2(-sign(dot(a.xz, uLeaf.zw)) * 1.6 * pin.x / 0.0075, 0.0);
-    } else s.tone *= 1.0 - 0.4 * exp(-bare / 0.006);
-  }
-  float stipple = roll * grainy * (0.9 + 0.4 * laid) * (1.0 - 0.6 * brushed) * (1.0 - 0.5 * filled) * (1.0 - 0.45 * leaf);
+  // Where the service door's frame meets the wall there is a bead of filler, a hair darker, and little light comes in beside it.
+  s.tone *= 1.0 - (0.30 * exp(-beside_ / 0.0022) * min(1.0, 0.0022 / max(wide, 0.0022)) + 0.05 * exp(-beside_ / 0.02));
+  float stipple = roll * grainy * (0.9 + 0.4 * laid) * (1.0 - 0.6 * brushed) * (1.0 - 0.5 * filled);
   // In each lane its grain begins elsewhere: a wall shows no pattern that comes again.
   vec2 fine = textureGrad(uPlaster, q / 0.43 + vec2(0.37, 0.61) * lane, dFdx(q) / 0.43, dFdy(q) / 0.43).rg - 0.5;
   lean += 0.105 * (stipple + 0.12 * hand) * fine;
@@ -265,10 +229,9 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float board = q.x / 1.25 + 0.37 * side, row = over ? 2.5 * (fract(q.y / 2.5 + 0.21 * side) - 0.5) : q.y - (fract(0.5 * floor(board)) < 0.25 ? 2.5 : 1.25);
   vec2 rise = vec2(1.25 * (fract(board + 0.5) - 0.5), row) / 0.1;
   // The filler drinks more of the paint than the board does, or less.
-  s.tone *= 1.0 + 0.024 * (1.0 - leaf) * (1.0 - hand) * (speck(vec3(floor(board + 0.5), side, 2.0)) - 0.4) * (0.7 + 3.0 * cloud.y) * exp(-0.5 * rise.x * rise.x);
-  lean -= (over ? 0.004 : 0.042) * (1.0 - leaf) * (1.0 - hand) * smoothstep(-0.10, 0.12, cloud.yx) * rise * exp(-0.5 * rise * rise);
+  s.tone *= 1.0 + 0.024 * (1.0 - hand) * (speck(vec3(floor(board + 0.5), side, 2.0)) - 0.4) * (0.7 + 3.0 * cloud.y) * exp(-0.5 * rise.x * rise.x);
+  lean -= (over ? 0.004 : 0.042) * (1.0 - hand) * smoothstep(-0.10, 0.12, cloud.yx) * rise * exp(-0.5 * rise * rise);
   s.n = n - lean.x * a - lean.y * b;
-  if (hinged) { s.n = normalize(s.n); return; }
   s.tone *= 1.0 - 0.014 * brushed * roll;
   s.rough *= 1.0 - 0.04 * brushed * roll + 0.05 * laid * roll;
   // Relief too fine for a dot to show still spreads what the paint mirrors.
@@ -299,7 +262,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   }
   // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening and the door, where what is carried through leaves some at the height of a hip.
   // Between the height of a shin and that of a knee they are what carts and hoovers left: as thick as a finger, and fainter.
-  float foot = exp(-p.y / 0.09), busy = max(door < 9.0 ? exp(-door / 0.8) : 0.0, exp(3.0 * min(in_, 0.0)));
+  float foot = exp(-p.y / 0.09), busy = max(door < 9.0 ? exp(-door / 0.8) : 0.0, exp(-3.0 * beside_));
   s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * foot - (0.012 + 0.016 * full) * exp(-p.y / 0.5);
   // Nor does its paint end over the joint in a ruler's line.
   if (p.y < 0.03) s.tone *= 1.0 - 0.88 * (1.0 - edge(p.y - ${f(JOINT.high)} - 0.006 * max(textureLod(uPlaster, vec2(q.x / 1.9, 0.7 + side), 1.0).a - 0.5, 0.0), 0.0004 + 0.5 * wide));

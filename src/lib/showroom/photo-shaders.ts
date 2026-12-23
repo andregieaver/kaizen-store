@@ -6,6 +6,7 @@
 // The parts lie in `glsl/`: the rays, the straight light, what each surface is made of, the sky, the lamps, and the camera.
 
 import { DICE } from "./glsl/dice";
+import { DOOR } from "./glsl/door";
 import { DULL } from "./glsl/dull";
 import { FLOOR } from "./glsl/floor";
 import { FOOT } from "./glsl/foot";
@@ -66,7 +67,7 @@ uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >>
 // Two numbers from 0 to 1 for the rays: each dot its own.
 vec2 chance(uvec2 p) { uint a = pcg(p.x + pcg(p.y)); uint b = pcg(a); return vec2(a, b) / 4294967296.0; }
 ${DICE}float remap(float v, float a, float b, float c, float d) { return mix(c, d, clamp((v - a) / (b - a), 0.0, 1.0)); }
-${RAYS}${WINDOWS}${STRAIGHT}
+${RAYS}${WINDOWS}${DOOR}${STRAIGHT}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
 // How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
 vec3 bleach(vec3 tone) { return 0.4 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
@@ -499,6 +500,10 @@ void main() {
         else if (one) { met = over; q = o - fn * over.far; stuff = what; }
       }
       if (!in_) fills *= 1.0 - rises(q.x + q.z) / JOINT_HIGH;
+      // The service door's frame stands on the floor.
+      vec2 on_;
+      float deep_ = atDoor(q, on_);
+      if (!under && besideDoor(on_, deep_) < 0.0005) fills = 0.0;
       if (k < 2 && !APART && joint <= 0.0) { joint = fills; behind = !first; shade = sum; } else through *= 1.0 - fills;
       if (in_ || fills > 0.0) { by = false; takes = 1.0; }
     }
@@ -555,7 +560,7 @@ void main() {
       }
       // The light that comes to it straight: from the sun, and from the spots. What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
       float straight, back = stuff == ${id("blind")} ? uFine[stuff].y : 1.0;
-      vec3 bright = back * sunHere(q, fn, cone, first ? turn : fract(turn + 0.37), !counted, straight), spots = vec3(0.0);
+      vec3 bright = back * pastDoor(q, fn, uSunWay, cone) * sunHere(q, fn, cone, first ? turn : fract(turn + 0.37), !counted, straight), spots = vec3(0.0);
       if (live(stuff) && next < 0) {
         vec3 mirrored_;
         spots = spotsAt(q, fn, near_, !first && (stuff == ${id("card")} || stuff == ${id("plate")}) ? -1 : work, cone, V, broad, first && film > 0.0 ? s.f0 : 0.0, mirrored_);
@@ -806,6 +811,7 @@ void main() {
 #endif
 }`;
 export const LETTERS_FRAGMENT = /* glsl */ `
+#define LETTERS 1
 ${PHOTO_COMMON}
 centroid in vec3 vPlace;
 in vec2 vUv;

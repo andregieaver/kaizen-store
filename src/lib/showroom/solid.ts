@@ -120,8 +120,11 @@ export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.022 };
  * so far from the bench's middle and reach so far across it, so broad along it and so thick, on strips of felt that hold them so far off the floor.
  */
 export const BENCH = { half: [0.21, 0.8] as Pair, planks: 3, air: 0.021, thick: 0.048, loops: 0.6, out: 0.19, broad: 0.06, tube: 0.02, plate: 0.008, felt: 0.005 };
-/** The leaf of a service door that lies flush in its wall: so wide and so high; and its lever so high over the floor and so far in from the leaf's edge. */
-export const LEAF = { wide: 0.9, high: 2.1, lever: 1.05, in: 0.07 };
+/**
+ * A service door: its leaf so wide and so high, its lever so high over the floor and so far in from the leaf's edge. The leaf hangs so far behind the wall's face and so high over the
+ * floor, in a frame of sheet steel whose face is so broad, stands so far before the wall, and hides so much of it round the opening.
+ */
+export const LEAF = { wide: 0.9, high: 2.1, lever: 1.05, in: 0.07, back: 0.01, air: 0.007, frame: 0.055, proud: 0.014, hides: 0.025 };
 /** Where in the veneer each slat is cut from: so much further along it than the one before, and as much of that across it as `across`; to the right and overhead from elsewhere. */
 export const SAWN = { each: 0.377, right: 0.61, over: 0.29, across: 0.83 };
 /** How far inside a wall's face something behind it ends. */
@@ -280,6 +283,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   return { sheets, shut, spots, strips, works: hungBoxes, touches };
 
   function buildRoom(room: PlanRoom) {
+    const leaf = room.index === 0 ? leafOf(plan, choices.plaques) : null;
     for (const wall of wallsOf(room)) {
       if (allGlass(plan, room, wall.name)) continue;
       const opened = passage !== null && wall.dz === 0 && (Math.abs(wall.oz - passage.south) < 1e-6 || Math.abs(wall.oz - passage.north) < 1e-6);
@@ -288,6 +292,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       const d: Triple = [wall.dx, 0, wall.dz];
       const span = to - from;
       const half = passage ? passage.x / 2 - PROUD : 0;
+      // The way through to the other room, or the hole a service door hangs in: no wall has both.
+      const through = opened ? { at: wall.length / 2, half, high: passage!.h - PROUD } : leaf?.wall.name === wall.name ? { at: leaf.at, half: LEAF.wide / 2 + LEAF.hides, high: LEAF.high + LEAF.hides } : null;
       // The wall up to the ledge that hides the LED strips, and what is left of it over the ledge.
       const bands: Pair[] = [[JOINT.high, room.h - LEDGE.under - LEDGE.thick], [room.h - LEDGE.under, room.h]];
       bands.forEach(([y0, y1], i) => {
@@ -295,12 +301,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         sheet("wall", [wall.ox + wall.dx * from, y0, wall.oz + wall.dz * from], times(d, span), [0, high, 0], FINE.wall, {
           at: [from, y0, span, high],
           near: i === 0 ? nearWorks(room, wall, from, span, high) : undefined,
-          ...(opened && i === 0 ? { cut: { kind: "hole", from: [(wall.length / 2 - half - from) / span, 0], to: [(wall.length / 2 + half - from) / span, (passage!.h - PROUD - y0) / high] } } : {}),
+          ...(through && i === 0 ? { cut: { kind: "hole", from: [(through.at - through.half - from) / span, 0], to: [(through.at + through.half - from) / span, (through.high - y0) / high] } } : {}),
         });
       });
       // The joint at its foot: the dark face a little way in, and the plaster's own underside over it.
-      const door = passage ? passage.x / 2 : 0;
-      const parts: Pair[] = opened ? [[from - JOINT.deep, wall.length / 2 - door], [wall.length / 2 + door, to + JOINT.deep]] : [[from - JOINT.deep, to + JOINT.deep]];
+      const door = opened ? passage!.x / 2 : LEAF.wide / 2 + LEAF.frame;
+      const parts: Pair[] = through ? [[from - JOINT.deep, through.at - door], [through.at + door, to + JOINT.deep]] : [[from - JOINT.deep, to + JOINT.deep]];
       for (const [a, b] of parts) {
         const foot: Triple = [wall.ox + wall.dx * a, 0, wall.oz + wall.dz * a];
         const run = times(d, b - a);
@@ -738,7 +744,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const on = (wall: Wall, s: number, y: number): Place => ({ o: [wall.ox + wall.dx * s, y, wall.oz + wall.dz * s], x: [wall.dx, 0, wall.dz], y: [0, 1, 0], z: [wall.nx, 0, wall.nz] });
     const leaf = room.index === 0 ? leafOf(plan, choices.plaques) : null;
     const free = (wall: Wall, s: number, y: number) =>
-      !(leaf && leaf.wall.name === wall.name && Math.abs(s - leaf.at) < LEAF.wide / 2 + 0.12) &&
+      !(leaf && leaf.wall.name === wall.name && Math.abs(s - leaf.at) < LEAF.wide / 2 + LEAF.frame + 0.12) &&
       plan.placements.every((q) => {
         if (q.room !== room.index || q.nx !== wall.nx || q.nz !== wall.nz) return true;
         const beside = Math.abs((q.x - wall.ox) * wall.dx + (q.z - wall.oz) * wall.dz - s) - q.w / 2;
@@ -758,9 +764,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       const [from, to] = builtStretch(plan, room, wall);
       return places.find((s) => s > from + 0.2 && s < to - 0.2 && free(wall, s, y));
     };
-    // Of a service door only its lever and the plate that is on stand out of the wall: its leaf is drawn in the wall's own paint, by where that plate is.
     if (leaf) {
-      const p = on(leaf.wall, leaf.at - leaf.hinge * (LEAF.wide / 2 - LEAF.in), LEAF.lever);
+      serviceDoor(on(leaf.wall, leaf.at, 0));
+      const front = on(leaf.wall, leaf.at - leaf.hinge * (LEAF.wide / 2 - LEAF.in), LEAF.lever), p: Place = { ...front, o: placeIn(front, 0, 0, -LEAF.back) };
       const steel = (x: Pair, y: Pair, z: Pair, sides: readonly Side[], at: Pair) => box(p, "plate", x, y, z, FINE.small, sides, { at: [10 * LEVER + at[0], at[1], 0, 0] });
       sheet("plate", placeIn(p, -0.02, -0.11, 0.006), times(p.x, 0.04), times(p.y, 0.17), FINE.card, { at: [10 * LEVER - 0.02, -0.11, 0.04, 0.17] });
       steel([-0.02, 0.02], [-0.11, 0.06], [0, 0.006], ["x-", "x+", "y-", "y+"], [0, 1]);
@@ -786,6 +792,31 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         if (s !== undefined) plate(on(wall, s, 1.42), [0.034, 0.05], 0.022, 3);
       }
     });
+  }
+
+  // The door's own pieces, from the foot of its leaf's middle: all of them are painted with the wall, and drawn by where they stand (`doorNear` in `glsl/door.ts`).
+  function serviceDoor(p: Place) {
+    const { back, air, proud } = LEAF;
+    const [w, h, broad, high] = [LEAF.wide / 2, LEAF.high, LEAF.wide / 2 + LEAF.frame, LEAF.high + LEAF.frame];
+    const part = (o: Triple, u: Triple, v: Triple, fine: number) => sheet("wall", o, u, v, fine);
+    const deep = times(p.z, proud + back);
+    part(placeIn(p, -w, air, -back), times(p.x, 2 * w), times(p.y, h - air), FINE.wall);
+    // The frame: on either side of the leaf its face, the side towards the leaf and the one towards the wall; and the same over it.
+    for (const s of [-1, 1]) {
+      part(placeIn(p, s < 0 ? -broad : w, 0, proud), times(p.x, LEAF.frame), times(p.y, high), FINE.card);
+      part(placeIn(p, s * w, 0, s < 0 ? proud : -back), times(deep, s), times(p.y, h), FINE.small);
+      part(placeIn(p, s * broad, 0, s < 0 ? 0 : proud), times(p.z, -s * proud), times(p.y, high), FINE.small);
+    }
+    part(placeIn(p, -w, h, proud), times(p.x, 2 * w), times(p.y, LEAF.frame), FINE.card);
+    part(placeIn(p, -w, h, -back), times(p.x, 2 * w), deep, FINE.small);
+    part(placeIn(p, -broad, high, proud), times(p.x, 2 * broad), times(p.z, -proud), FINE.small);
+    // The floor goes on up to the leaf. Under that there is only the dark of a store room.
+    const [a, b] = [placeIn(p, -w, 0, 0), placeIn(p, w, 0, -back)];
+    const [west, east, north, south] = [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[2], b[2])];
+    sheet("floor", [west, 0, south], [east - west, 0, 0], [0, 0, north - south], FINE.floor, { at: [west, south, east - west, north - south] });
+    sheet("gap", placeIn(p, -w, 0, -back), times(p.x, 2 * w), times(p.z, -back), 0);
+    sheet("gap", placeIn(p, -w, 0, -2 * back), times(p.x, 2 * w), times(p.y, 2 * air), 0);
+    touches.push({ o: placeIn(p, -broad, 0, 0), u: times(p.x, 2 * broad), v: times(p.y, high) });
   }
 
   // Something round on the ceiling or a wall, in steps: each so wide, from so far out to so far. `upper`: what it is made of over its foot.
