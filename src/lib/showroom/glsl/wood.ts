@@ -1,7 +1,7 @@
 // Oak and lacquer: frames, the passage's slats and panels, the benches (D1080). Part of `photo-shaders.ts`.
 
 import { PANEL_WIDTH } from "../options";
-import { ENDS, SLAT } from "../solid";
+import { ENDS, SAWN, SLAT } from "../solid";
 import { f } from "./words";
 
 export const WOOD = /* glsl */ `
@@ -16,11 +16,24 @@ void frameFace(inout Face s, int stuff, vec2 at, float wide, bool near) {
   // Oak bars seen in a mirror; those looked at are told where each bar's grain runs (main).
   if (!near && uTone[stuff].r > 0.99) s.tone *= textureLod(uOak, at.xy / 1.1, max(log2(max(wide / 1.1 * 1024.0, 1e-4)), 2.0)).rgb;
 }
+uniform vec4 uLining;                // the passage's slats: the first one's middle, half the passage's width, its height, and how many there are
+// Each slat was sawn from a board of its own: a little lighter or darker, redder or greyer than the next. k: which it is. lies: to the right (1), to the left (2) or overhead (3).
+vec3 ownOak(float k, uint lies, out vec2 own) {
+  own = chance(uvec2(uint(k + 4000.0), lies));
+  return (0.91 + 0.18 * own.x) * mix(vec3(1.02, 1.0, 0.97), vec3(0.985, 1.0, 1.025), own.y);
+}
+uint lining(vec3 p) { return p.y > uDoor.y - 0.01 ? 3u : p.x > 0.0 ? 1u : 2u; }
+// The same seen from so far that its breadth is one dot of the scan. along: how far up the slat, or across the passage.
+vec3 oakAfar(float k, uint lies, float along) {
+  vec2 own;
+  float place = ${f(SAWN.each)} * k + (lies == 3u ? ${f(SAWN.over)} : lies == 1u ? ${f(SAWN.right)} : 0.0);
+  return ownOak(k, lies, own) * textureLod(uOak, vec2(${f(SAWN.across)} * place + ${f(SLAT.wide / 2)}, place + along) / 1.4, 4.6).rgb;
+}
 void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
   vec3 a = near ? texture(uOak, at.yx / 1.4).rgb : textureLod(uOak, at.yx / 1.4, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb;
-  // Each was sawn from a board of its own: a little lighter or darker, redder or greyer than the next.
-  vec2 own = chance(uvec2(uint(floor(p.z / ${f(SLAT.wide + SLAT.gap)} + 4000.0)), p.y > uDoor.y - 0.01 ? 3u : p.x > 0.0 ? 1u : 2u));
-  s.tone *= a * (0.94 + 0.12 * own.x) * mix(vec3(1.02, 1.0, 0.97), vec3(0.985, 1.0, 1.025), own.y) * (near ? pores(at, 40.0 * own.x, wide) : 1.0);
+  vec2 own;
+  s.tone *= a * ownOak(floor((p.z - uLining.x) / ${f(SLAT.wide + SLAT.gap)} + 0.5), lining(p), own);
+  if (near) s.tone *= pores(at, 40.0 * own.x, wide);
   s.rough *= mix(0.8, 1.25, 1.0 - a.r) * (0.92 + 0.16 * own.y);
 }
 void seatFace(inout Face s, vec2 at, float wide, bool near) {

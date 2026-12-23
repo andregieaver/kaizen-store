@@ -283,4 +283,17 @@ describe("the passage's slats from afar", () => {
     }
     expect(farSlats(litRoom(room(12).solid))).toBeNull();
   });
+
+  it("numbers each slat alike from edge to edge, in a hall of any size: the tone it has of its own ends where it does", () => {
+    for (const count of [12, 20, 31]) {
+      const lit = litRoom(room(count, "black", "slats").solid);
+      const far = farSlats(lit)!;
+      const slats = lit.pieces.filter((one) => one.stuff === "slat");
+      expect(slats).toHaveLength(9 * far.count);
+      slats.forEach((one, i) => {
+        const ends = [at(one, 0, 0), at(one, 1, 1)].map(([, , z]) => Math.floor((z - far.first) / (SLAT.wide + SLAT.gap) + 0.5));
+        expect(ends).toEqual([Math.floor(i / 9), Math.floor(i / 9)]);
+      });
+    }
+  });
 });

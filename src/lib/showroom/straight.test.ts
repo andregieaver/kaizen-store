@@ -182,6 +182,59 @@ describe("the sun", () => {
       expect(Math.abs(soft / sharp - 1), `in room ${i}`).toBeLessThan(0.02);
     });
   });
+
+  it("is found by ways reckoned through the bare rooms where real rays find it, and as much of it: so oak and dark paint mirror it", () => {
+    const { plan, lit, drawn } = room(20, "black", "slats");
+    const rays = raysOf(drawn);
+    const numbers = roofNumbers(plan.rooms, SUN_WAY);
+    const [half, top, south, north] = doorNumbers(plan.passage);
+    // As `sunAlong` in `glsl/paint.ts` has it, but for the colour of what is found: where a way ends, and how much sun lies there.
+    const along = (from: Triple, d: Triple): { at: Triple; sun: number } | null => {
+      let p = from;
+      let i = p[2] < 0.5 * (south + north) ? 1 : 0;
+      if (p[2] < south && p[2] > north) {
+        i = d[2] > 0 ? 0 : 1;
+        const t = ((i === 0 ? south : north) - p[2]) / d[2];
+        p = [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
+        if (Math.abs(p[0]) > half || p[1] < 0 || p[1] > top) return null;
+      }
+      const w = numbers.walls[i];
+      const t = [((d[0] > 0 ? w[1] : w[0]) - p[0]) / d[0], ((d[1] > 0 ? numbers.high[1] : 0) - p[1]) / d[1], ((d[2] > 0 ? w[3] : w[2]) - p[2]) / d[2]];
+      const far = Math.min(...t);
+      const k = t.indexOf(far);
+      const at: Triple = [p[0] + d[0] * far, p[1] + d[1] * far, p[2] + d[2] * far];
+      if (k !== 1 && Math.abs(at[0]) < half && at[1] < top && Math.abs(at[2] - (i === 0 ? south : north)) < 0.002) return null;
+      const facing = Math.max(-Math.sign(d[k]) * SUN_WAY[k], 0);
+      const [cx, cz, a, b] = numbers.roof[i];
+      const up = (numbers.high[0] - at[1]) / SUN_WAY[1];
+      const [x, z] = [at[0] + SUN_WAY[0] * up - cx, at[2] + SUN_WAY[2] * up - cz];
+      const open = x > numbers.rim[0] - a && x < a - numbers.rim[1] && z > numbers.rim[2] - b && z < b - numbers.rim[3];
+      const { bars, panes } = numbers;
+      return { at, sun: open ? facing * (1 - (bars[1] - bars[0]) / (2 * a)) * (1 - (bars[3] - bars[2]) / panes[i]) : 0 };
+    };
+    const high = Math.min(...lit.pieces.filter((one) => one.stuff === "slat").map((one) => Math.max(...[0, 1].flatMap((s) => [0, 1].map((t) => on(one, s, t)[1])))).filter((y) => y > top - 0.1));
+    let [real, reckoned, off, same] = [0, 0, 0, 0];
+    for (let i = 0; i < 6000; i += 1) {
+      const turn = 2 * Math.PI * ((i * 0.754877) % 1);
+      const down = 0.05 + 0.6 * ((i * 0.56984) % 1);
+      const from: Triple = [half * 1.6 * (((i * 0.381966) % 1) - 0.5), high - 0.03, south + (north - south) * (0.1 + 0.8 * ((i * 0.618034) % 1))];
+      const way: Triple = [Math.sin(turn) * Math.sqrt(1 - down * down), -down, Math.cos(turn) * Math.sqrt(1 - down * down)];
+      const met = firstMet(rays, from, way);
+      const got = along(from, way);
+      // What stands or hangs in the rooms is in nobody's way here, and the passage's own sides are not asked for.
+      if (!met || !got || !["wall", "floor"].includes(STUFFS[met.info % 64])) continue;
+      const at: Triple = [from[0] + way[0] * met.far, from[1] + way[1] * met.far, from[2] + way[2] * met.far];
+      if (Math.hypot(at[0] - got.at[0], at[1] - got.at[1], at[2] - got.at[2]) > 0.03) off += 1;
+      else same += 1;
+      const k = Math.abs(at[1]) < 0.002 ? 1 : Math.abs(at[0] - got.at[0]) < 0.002 && Math.abs(Math.abs(at[0]) - plan.rooms[0].x / 2) < 0.01 ? 0 : 2;
+      real += past(numbers, at) ? Math.max(-Math.sign(way[k]) * SUN_WAY[k], 0) : 0;
+      reckoned += got.sun;
+    }
+    expect(same).toBeGreaterThan(1500);
+    expect(off / same).toBeLessThan(0.01);
+    expect(real).toBeGreaterThan(50);
+    expect(Math.abs(reckoned / real - 1)).toBeLessThan(0.05);
+  });
 });
 
 describe("the paint", () => {
