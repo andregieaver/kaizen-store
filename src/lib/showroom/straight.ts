@@ -191,7 +191,7 @@ export function shareOf(corners: readonly Triple[], { eye, ahead, right, up, hal
  * one, and the ceiling. A mirror shows all that is bright a second time, and the sun that falls on a mirror floor goes on to the walls.
  */
 export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, besides = 0, mirrors: readonly [boolean, boolean] = [false, false]): number {
-  let bright = besides;
+  let [bright, sky] = [besides, 0];
   const twin = (shape: readonly Triple[], up: number) => shape.map(([x, y, z]): Triple => [x, 2 * up - y, z]);
   const seen = (shape: readonly Triple[], overhead = false) => shareOf(shape, view) + (mirrors[0] ? 0.8 * shareOf(twin(shape, 0), view) : 0) + (mirrors[1] && !overhead ? 0.8 * shareOf(twin(shape, high[1]), view) : 0);
   roof.forEach(([x, z, a, b], i) => {
@@ -208,11 +208,17 @@ export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, w
       return on(opening, way) + (mirrors[0] ? 0.8 * on(twin(opening, 0), [way[0], -way[1], way[2]]) : 0);
     };
     // The sun stands to the right and in front, so its light goes to the floor, the wall on the left and the one ahead.
-    bright += seen(at(high[1], [-a, a, -b, b]), true)
+    const up = seen(at(high[1], [-a, a, -b, b]), true);
+    sky += up;
+    bright += up
       + (mirrors[0] ? 0 : 0.7 * lands((p) => p[1] / way[1], [0, left, right], [2, far, near]))
       + lands((p) => (p[0] - left) / way[0], [1, 0, high[1]], [2, far, near])
       + lands((p) => (p[2] - far) / way[2], [1, 0, high[1]], [0, left, right]);
   });
-  const t = Math.min(1, Math.max(0, (bright - 0.1) / 0.5));
-  return 1.3 * t * t * (3 - 2 * t);
+  const soft = (v: number) => {
+    const t = Math.min(1, Math.max(0, v));
+    return t * t * (3 - 2 * t);
+  };
+  // Who looks up at the sky itself sees its blue and its clouds, and the roof round it dark, as in any photograph of one.
+  return 1.3 * soft((bright - 0.1) / 0.5) + 0.9 * soft((sky - 0.15) / 0.35);
 }

@@ -18,6 +18,7 @@ import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, PROUD } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
+import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, mirrorsOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
@@ -143,6 +144,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uStripLit: { value: new THREE.Vector3() },
     uLensLit: { value: new THREE.Vector3() },
     uSkyLit: { value: new THREE.Vector3() },
+    uAfter: { value: new THREE.Vector3() },
     uSunLit: { value: new THREE.Vector3() },
     uSunWay: { value: new THREE.Vector3(...SUN_WAY) },
     uRoof: { value: [new THREE.Vector4(), new THREE.Vector4()] },
@@ -163,15 +165,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uUnbalance: { value: new THREE.Matrix3() },
     uOpen: { value: 0 },
     uDeep: { value: 1 },
+    uHeld: { value: 1 },
   };
   // A room with a mirror or with windows has longer programs, and only such a room has.
   let silvered = setup.mirrors;
   const kindOf = (more: Record<string, number>) => ({ ...more, ...(silvered ? { MIRRORS: 1 } : {}), ...(garden ? { GARDEN: 1 } : {}) });
   const surface = (own: Record<string, THREE.IUniform> = {}, work = false) =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: kindOf(work ? { WORK: 1 } : {}), depthWrite: false });
-  const { uEye, uSkyLow, uSkyLit, uHaze } = uniforms;
-  const above = { uEye, uSkyLow, uSkyLit, uHaze, uSky: { value: null as THREE.Texture | null } };
-  const sky = keep(roofSky(renderer, above));
+  const sky = keep(roofSky(renderer, uniforms));
   /** What is seen through the room's glass, the furthest first. */
   const outside: Outside[] = [...(garden ? [garden.outside] : []), sky.outside];
   const lining = { uSlats: { value: nothing as THREE.Texture }, uLining: { value: new THREE.Vector4() } };
@@ -349,7 +350,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     };
     const seen = pieces.filter((p) => p.stuff !== "back");
     add(seen.filter((p) => p.work < 0), roomMaterial);
-    sky.glaze(traced.pieces.filter((p) => p.stuff === "pane"));
+    // Each opening has its own bars: a pane is as long as those of the one it lies over.
+    sky.glaze(traced.pieces.filter((p) => p.stuff === "pane"), (x, z) => roof!.panes[Math.hypot(x - roof!.roof[1][0], z - roof!.roof[1][1]) < 0.5 ? 1 : 0]);
     // The works' small pictures, for the floor and the lacquer to show.
     const side = room.works.length > 12 ? SMALL / 2 : SMALL;
     const map = once(new THREE.DataArrayTexture(new Uint8Array(side * side * 4 * Math.max(1, room.works.length)).fill(120), side, side, Math.max(1, room.works.length)));
@@ -381,6 +383,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         uGlassy: { value: 0 },
         uWood: { value: 0 },
         uSides: { value: new THREE.Vector4() },
+        uPainted: { value: 0 },
       };
       add(seen.filter((piece) => piece.work === index), once(surface(own, true)));
       return { work, index, own, shown: null };
@@ -487,12 +490,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uStripLit.value.set(...look.strip);
     uniforms.uLensLit.value.set(...look.lens);
     uniforms.uSkyLit.value.set(...look.seenSky);
+    uniforms.uAfter.value.set(...look.afterglow);
+    sky.uniforms.uBare.value = look.bare;
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood);
-    const { open, white, usual } = cameraFor(options, look, setup.felt);
+    const { open, white, usual, deep, works } = cameraFor(options, look, setup.felt);
     opened = open;
-    uniforms.uDeep.value = look.deep;
+    uniforms.uDeep.value = deep;
+    uniforms.uHeld.value = works;
     uniforms.uUsual.value = usual;
     uniforms.uBalance.value.copy(whiteBalance(white));
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
@@ -512,7 +518,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       const { pen, side, map: layers } = small;
       pen.setTransform(1, 0, 0, -1, 0, side);
       pen.drawImage(map.image as CanvasImageSource, 0, 0, side, side);
-      (layers.image.data as Uint8Array).set(pen.getImageData(0, 0, side, side).data, index * side * side * 4);
+      const dots = pen.getImageData(0, 0, side, side).data;
+      (layers.image.data as Uint8Array).set(dots, index * side * side * 4);
+      one.own.uPainted.value = painted(dots);
       layers.needsUpdate = true;
     }
     stale = true;
@@ -536,14 +544,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uDeep: uniforms.uDeep,
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
+  const cloudy = pass(S.CLOUDS_FRAGMENT, { uFrom: { value: null } });
   const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } });
   const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: 1 }, uPressed: { value: true } });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
   const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
   const halves = [0, 1, 2, 3, 4, 5, 6].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
   film.uniforms.uAround.value = halves[0].texture;
-  const { uHung, uLensLit, uUsual } = uniforms;
-  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uUsual, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
+  const { uEye, uHung, uLensLit, uOpen } = uniforms;
+  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
   const glares = new THREE.Mesh(plane.geometry as THREE.BufferGeometry, glare);
   glares.frustumCulled = false;
   const dazzle = new THREE.Scene();
@@ -791,6 +800,23 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     map.needsUpdate = true;
     uniforms.uSkyLow.value = map;
   }
+  /** The clouds' three pictures, put into one that goes on where it ends. */
+  async function clouds() {
+    const from = new THREE.Texture(await pictureAt(`${setup.materials}clouds.webp`));
+    from.format = THREE.RedFormat;
+    from.flipY = false;
+    from.generateMipmaps = false;
+    from.minFilter = from.magFilter = THREE.NearestFilter;
+    from.needsUpdate = true;
+    if (gone) return;
+    const side = (from.image as HTMLImageElement).naturalWidth - 2 * 16;
+    const made = keep(new THREE.WebGLRenderTarget(side, side, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, setup.sharp) }));
+    cloudy.uniforms.uFrom.value = from;
+    run(cloudy, made);
+    renderer.setRenderTarget(null);
+    from.dispose();
+    sky.uniforms.uClouds.value = made.texture;
+  }
   /**
    * The graphics card's programs, made beside the page: some computers take seconds over them, and the page would stand still for as long at
    * the room's first picture. One of each kind is kept for as long as the look is, so whatever is hung later finds its own made.
@@ -798,7 +824,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function programs() {
     const kinds = new THREE.Scene();
     const own = [surface({}, true), letter(nothing, [1, 1, 1], true), letter(nothing, [1, 1, 1], false)].map(keep);
-    for (const kind of [sky.material, roomMaterial, nearMaterial, mix, average, half, wider, glare, film, plaster, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
+    for (const kind of [sky.material, roomMaterial, nearMaterial, mix, average, half, wider, glare, film, plaster, cloudy, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
     // A browser that cannot tell when they are done is only asked to begin.
     if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(kinds, flatCamera);
     else renderer.compile(kinds, flatCamera);
@@ -812,21 +838,19 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const ready = (async () => {
     // Light is added up in amounts finer than a screen's: without them there is no such look.
     if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float")) throw new Error("This graphics card cannot add light up");
-    const [room, floor, oak, disc] = await Promise.all([
+    const [room, floor, oak] = await Promise.all([
       fetch(`${setup.light}/room.json`).then((answer) => {
         if (!answer.ok) throw new Error("The room's light did not come");
         return answer.json() as Promise<WrittenRoom>;
       }),
       scanOf(setup.floor),
       material("oak.webp", true),
-      material("sky-disc.webp", false),
       smoothSky(),
+      clouds(),
       programs(),
     ]);
-    disc.wrapS = disc.wrapT = THREE.ClampToEdgeWrapping;
     Object.assign(uniforms.uFloor, { value: floor });
     Object.assign(uniforms.uOak, { value: oak });
-    Object.assign(above.uSky, { value: disc });
     traced = readRoom(room);
     mixed = keep(new THREE.WebGLRenderTarget(traced.size, traced.size, { type: THREE.HalfFloatType, depthBuffer: false }));
     uniforms.uLight.value = mixed.texture;
