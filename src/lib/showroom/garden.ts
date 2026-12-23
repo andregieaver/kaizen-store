@@ -190,6 +190,10 @@ export interface Garden {
   mirror(texture: THREE.Texture | null, otherWayUp?: boolean, size?: THREE.Vector2): void;
   /** Where the sky is hung: round the visitor's own eye. */
   follow(camera: THREE.Camera): void;
+  /** Where the sun stands by day for a look that has a sun of its own (the photoreal room's, D1080); with null where the garden has it. */
+  sun(way: Triple | null): void;
+  /** Draws the garden by itself into the renderer's target, as `camera` sees it through a glass that mirrors nothing of the room: the photoreal look adds that itself. */
+  drawn(camera: THREE.Camera): void;
   setSeason(name: GardenSeason, instant?: boolean): void;
   setMood(name: GardenMood, instant?: boolean): void;
   /** How much the garden may cost: the room's sharpness step, and how many dots the room is drawn with. */
@@ -805,9 +809,10 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     const up = (high * Math.PI) / 180;
     return [Math.cos(up) * Math.cos(SUN_ROUND), Math.sin(up), Math.cos(up) * Math.sin(SUN_ROUND)];
   };
+  let ownSun: Triple | null = null; // where another look has the sun by day
   function apply(state: State, skyShare: number) {
     const { light, year } = state;
-    U.uSunWay.value.set(...sunWay(light.sunHigh));
+    U.uSunWay.value.set(...(ownSun && mood === "daylight" ? ownSun : sunWay(light.sunHigh)));
     U.uSunLight.value.setRGB(...light.sun);
     U.uSkyLight.value.setRGB(...light.skyLight);
     U.uGroundLight.value.setRGB(...light.ground);
@@ -1350,6 +1355,27 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
     /** Where the sky is hung: round the visitor's own eye. */
     follow(camera) {
       hang(camera.position);
+    },
+    sun(way) {
+      if (way === ownSun) return;
+      ownSun = way;
+      apply(now, 1);
+      fitShadows();
+      seenStale = true;
+    },
+    drawn(camera) {
+      const veil = setup.inside.veil.value;
+      const shown = group.visible;
+      const target = renderer.getRenderTarget();
+      setup.inside.veil.value = 0;
+      group.visible = true;
+      hang(camera.position);
+      shadows();
+      mirrorIs.value.set(0, 0, 2, 2);
+      renderer.setRenderTarget(target);
+      renderer.render(group, camera);
+      group.visible = shown;
+      setup.inside.veil.value = veil;
     },
     setSeason(name, instant = false) {
       if (!YEAR[name] || name === season) return;

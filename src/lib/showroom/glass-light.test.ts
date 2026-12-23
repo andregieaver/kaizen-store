@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest";
+
+import { glassBright, glassNumbers, NEAR_GLASS, seenPast, slatHides, SUNNY, sunShare } from "./glass-light";
+import type { GlassNumbers } from "./glass-light";
+import { glassOf, glassSheets, SILL_DEEP } from "./glass-pieces";
+import type { BlindsAsked } from "./glass-pieces";
+import { FRAMES, outerSize, planHanging } from "./hanging";
+import { BLIND, WINDOW } from "./options";
+import type { Triple } from "./options";
+import { SUN_WAY } from "./photo-look";
+import { cross, dot } from "./solid";
+
+/** The sun that comes through the photoreal room's windows (D1080): the shader's sum against the glass as it stands there. */
+
+function windows(on: Partial<Record<"garden" | "west" | "east" | "garden2", boolean>>, asked: BlindsAsked = {}) {
+  const plan = planHanging(Array.from({ length: on.garden2 ? 12 : 4 }, () => outerSize(0.9, 0.7, FRAMES.black)), { rooms: on.garden2 ? 2 : 1, garden: on.garden, corners: { west: on.west, east: on.east }, second: { garden: on.garden2, corners: {} } });
+  return { plan, glasses: glassOf(plan, asked) };
+}
+
+/** Whether the sun reaches a place past the bars and the slats: the sum of `windowSun` in `glsl/windows.ts`, with a sun that is one point. */
+function reaches({ at, way, bars, row }: GlassNumbers, p: Triple): boolean {
+  const between = (v: number, a: number, b: number) => v > a && v < b;
+  for (let i = 0; i < SUNNY; i += 1) {
+    const [g, w, bar, slats] = [at[i], way[i], bars[i], row[i]];
+    if (g[3] <= 0) break;
+    const from = [p[0] - g[0], p[2] - g[1]];
+    const inside = -(from[0] * w[2] + from[1] * w[3]);
+    const straight = SUN_WAY[0] * w[2] + SUN_WAY[2] * w[3];
+    if (inside < 0.002) continue;
+    const lean = [(SUN_WAY[0] * w[0] + SUN_WAY[2] * w[1]) / straight, SUN_WAY[1] / straight];
+    const q = [from[0] * w[0] + from[1] * w[1] + lean[0] * inside, p[1] + lean[1] * inside];
+    if (q[0] < 0 || q[0] > g[2] || q[1] < 0 || q[1] > g[3]) continue;
+    const deep = (WINDOW.deep / 2) * Math.abs(lean[0]);
+    for (let k = 0; k * bar[0] < g[2] + 0.01; k += 1) {
+      const half = k === 0 ? bar[2] : k * bar[0] > g[2] - 0.01 ? bar[3] : bar[1];
+      if (half > 0 && between(q[0] - k * bar[0], -half - deep, half + deep)) return false;
+    }
+    if (!between(q[1], WINDOW.sill + (SILL_DEEP / 2) * lean[1], g[3] - WINDOW.head - (WINDOW.deep / 2) * lean[1])) return false;
+    const s = q[0] - lean[0] * BLIND.inside;
+    const hides = slatHides(slats[3], lean[0]);
+    for (let k = 0; k < slats[2]; k += 1) if (between(s, slats[0] + k * slats[1] - hides, slats[0] + k * slats[1] + hides)) return false;
+    return true;
+  }
+  return false;
+}
+/** Whether a ray to the sun goes out through a pane and meets nothing that stands in the glass. */
+function past(sheets: ReturnType<typeof glassSheets>["sheets"], from: Triple): boolean {
+  let out = false;
+  for (const { stuff, o, u, v } of sheets) {
+    const n = cross(u, v);
+    const down = dot(n, SUN_WAY);
+    const far = dot([o[0] - from[0], o[1] - from[1], o[2] - from[2]], n) / down;
+    if (!(far > 1e-6)) continue;
+    const q = [0, 1, 2].map((i) => from[i] + SUN_WAY[i] * far - o[i]) as Triple;
+    const [s, t] = [dot(cross(q, v), n) / dot(n, n), dot(cross(u, q), n) / dot(n, n)];
+    if (s < 0 || s > 1 || t < 0 || t > 1) continue;
+    if (stuff !== "window") return false;
+    out = true;
+  }
+  return out;
+}
+
+describe("the sun through the garden's glass", () => {
+  it.each([
+    [{ garden: true }, {}, 0.1],
+    [{ garden: true, east: true }, {}, 0.1],
+    [{ west: true, east: true }, {}, 0.03],
+    [{ garden: true, garden2: true }, {}, 0.1],
+    [{ garden: true }, { blinds: "vertical", blindTurn: 0.76 }, 0.05],
+    [{ garden: true }, { blinds: "vertical", blindTurn: 0.5 }, 0],
+    [{ garden: true, garden2: true }, { blinds: "vertical", blindTurn: 0.62 }, 0.005],
+  ] as const)("falls where a ray to it finds nothing in its way (%j, %j)", (on, asked, least) => {
+    const { plan, glasses } = windows(on, asked as BlindsAsked);
+    const numbers = glassNumbers(glasses, SUN_WAY);
+    const { sheets } = glassSheets(glasses);
+    let [same, sunny, all] = [0, 0, 0];
+    for (const room of plan.rooms) {
+      // The floor, and the walls to the left and ahead, a hand's width off everything.
+      for (let i = 0; i < 2400; i += 1) {
+        const [a, b] = [((i * 0.7548776662) % 1) * 0.96 + 0.02, (i * 0.569840291) % 1];
+        const [x, z] = [room.cx - room.x / 2, room.cz - room.z / 2];
+        const p: Triple = i % 3 === 0 ? [x + 0.01, b * room.h, z + a * room.z] : i % 3 === 1 ? [x + a * room.x, b * room.h, z + 0.01] : [x + a * room.x, 0.001, z + b * room.z];
+        const near = glasses.some(({ o, out }) => -((p[0] - o[0]) * out[0] + (p[2] - o[2]) * out[2]) < (asked && "blinds" in asked ? NEAR_GLASS.hung : NEAR_GLASS.bare));
+        if (near) continue;
+        const [told, true_] = [reaches(numbers, p), past(sheets, p)];
+        all += 1;
+        if (told) sunny += 1;
+        if (told === true_) same += 1;
+      }
+    }
+    // Slats that stand square to the glass let none of it by: the sun comes in at 45 degrees and they are wider than the gaps between them.
+    expect(sunny / all).toBeGreaterThanOrEqual(least);
+    if (least === 0) expect(sunny).toBe(0);
+    // Slats each hang a little their own way, which moves the edge of a stripe by a millimetre or two.
+    expect(same / all).toBeGreaterThan("blinds" in asked ? 0.97 : 0.997);
+  });
+
+  it("lays its patch on the floor as far in as a sum done by hand has it", () => {
+    const { plan, glasses } = windows({ garden: true });
+    const [room] = plan.rooms;
+    const [glass] = glasses;
+    // The sun stands 47.8 degrees high and 44.6 degrees round from the glass: a ray that comes in under the head, 3.6 - 0.09 - 0.065 * 1.55 m
+    // up, is 0.645 m further in for each metre down, and 0.637 m further to the left.
+    const top = glass.high - WINDOW.head - (WINDOW.deep / 2) * (SUN_WAY[1] / SUN_WAY[0]);
+    const reach = (top * SUN_WAY[0]) / SUN_WAY[1];
+    expect(SUN_WAY[0] / SUN_WAY[1]).toBeCloseTo(0.645, 2);
+    const wall = room.cx + room.x / 2;
+    const numbers = glassNumbers(glasses, SUN_WAY);
+    // Beside the middle of a pane, where no bar stands in the way.
+    const every = glass.panes[0][1];
+    const z = (inside: number) => glass.o[2] + 2.5 * every - (inside * SUN_WAY[2]) / SUN_WAY[0];
+    expect(reaches(numbers, [wall - reach + 0.01, 0, z(reach - 0.01)])).toBe(true);
+    expect(reaches(numbers, [wall - reach - 0.01, 0, z(reach + 0.01)])).toBe(false);
+    // The sill's inner edge keeps the first 0.1 m and what lies behind it for the sun's height in shade.
+    const first = SILL_DEEP / 2 + (WINDOW.sill * SUN_WAY[0]) / SUN_WAY[1];
+    expect(reaches(numbers, [wall - first - 0.01, 0, z(first + 0.01)])).toBe(true);
+    expect(reaches(numbers, [wall - first + 0.01, 0, z(first - 0.01)])).toBe(false);
+  });
+
+  it("tells the camera how much comes past, and how bright the picture is with it", () => {
+    const { plan, glasses } = windows({ garden: true });
+    const [open] = glasses;
+    const shut = glassOf(plan, { blinds: "vertical", blindTurn: 0.97 })[0];
+    expect(sunShare(open, SUN_WAY)).toBeGreaterThan(0.85);
+    expect(sunShare(shut, SUN_WAY)).toBeLessThan(0.1);
+    expect(seenPast(shut, 0)).toBeLessThan(0.1);
+    const look = (way: Triple) => ({ eye: [0, 1.5, 0] as Triple, ahead: way, right: cross(way, [0, 1, 0]), up: [0, 1, 0] as Triple, half: [0.75, 0.5] as [number, number] });
+    expect(glassBright(look([1, 0, 0]), [open], SUN_WAY)).toBeGreaterThan(0.6);
+    expect(glassBright(look([1, 0, 0]), [shut], SUN_WAY)).toBeLessThan(0.15);
+    expect(glassBright(look([-1, 0, 0]), [open], SUN_WAY)).toBeLessThan(0.25);
+    expect(glassBright(look([-1, 0, 0]), [], SUN_WAY)).toBe(0);
+  });
+});

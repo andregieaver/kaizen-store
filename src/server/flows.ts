@@ -541,14 +541,15 @@ export async function runFlows(options: { now?: Date; only?: string } = {}): Pro
     due = await typedRows(
       dueRow,
       sql`
-        with claimed as (
+        with due as materialized (
+          select id from commerce.flow_runs
+           where status = 'running' and wake_at <= ${now.toISOString()}::timestamptz
+             and (claimed_until is null or claimed_until < ${now.toISOString()}::timestamptz)
+             ${options.only ? sql`and store_id = ${options.only}::uuid` : sql``}
+           order by wake_at limit ${RUN_BATCH} for update skip locked
+        ), claimed as (
           update commerce.flow_runs r set claimed_until = ${now.toISOString()}::timestamptz + interval '5 minutes'
-           where r.id in (
-             select id from commerce.flow_runs
-              where status = 'running' and wake_at <= ${now.toISOString()}::timestamptz
-                and (claimed_until is null or claimed_until < ${now.toISOString()}::timestamptz)
-                ${options.only ? sql`and store_id = ${options.only}::uuid` : sql``}
-              order by wake_at limit ${RUN_BATCH} for update skip locked)
+            from due where r.id = due.id
           returning r.id, r.store_id, r.flow_id, r.version, r.path, r.entered_at, r.subscriber_id, r.wait_ends_at
         )
         select c.id, c.store_id, c.flow_id, c.subscriber_id, c.path, c.entered_at, c.wait_ends_at, v.steps, v.goals, s.email, s.locale, s.market_code, s.token, s.status,
