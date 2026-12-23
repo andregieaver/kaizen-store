@@ -26,8 +26,9 @@ export function dice(): Uint8Array<ArrayBuffer> {
 
 export const DICE = /* glsl */ `
 uniform sampler2D uDice;             // chance numbers: at each place its own, those of the next one along and of the next one up, and of the one that is both
-vec4 drawn(ivec2 p, int k) { return texelFetch(uDice, (p + k * ivec2(37, 17)) & ${DICE_SIDE - 1}, 0); }
-// A number from 0 to 1 for each whole place, and two of them. The third is best a small whole one: it is what tells one use from another.
+// Never 0 and never 1: a count of eight boards told by one of them must not come to a ninth.
+vec4 drawn(ivec2 p, int k) { return texelFetch(uDice, (p + k * ivec2(37, 17)) & ${DICE_SIDE - 1}, 0) * ${255 / 256} + ${0.5 / 256}; }
+// A number between 0 and 1 for each whole place, and two of them. The third is best a small whole one: it is what tells one use from another.
 float speck(vec3 p) { ivec3 i = ivec3(floor(p)); return drawn(i.xy, i.z).x; }
 vec2 specks(vec2 p, int k) { return drawn(ivec2(floor(p)), k).xw; }
 // Smooth from one whole place to the next: along a line, over a plane (another one for each whole k), and through a room.
