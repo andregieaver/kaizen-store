@@ -25,6 +25,8 @@ export interface PhotoParts {
 
 export interface PhotoHost {
   sharp: number;
+  /** Whether the visitor asked for stillness: then the sky stands still too. */
+  calm: () => boolean;
   fonts: Fonts;
   ring: THREE.Mesh;
   options: RoomOptions;
@@ -113,7 +115,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, sharp: room.sharp, changed: room.changed });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, sharp: room.sharp, calm: room.calm, changed: room.changed });
     try {
       await photo.ready;
       // The owner may be at the dimmers while it comes.
@@ -232,6 +234,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       marked(camera);
       return more;
     },
+    /** Whether what is seen through the glass goes on moving while the visitor stands still: the same picture is then to be shown again, with that anew. */
+    lives: (camera: THREE.PerspectiveCamera) => held?.photo.lives(camera) === true,
     enough: (count: number) => held?.photo.enough(count),
     dirty: () => held?.photo.dirty(),
     state: () => (on && held ? held.photo.state() : null),
