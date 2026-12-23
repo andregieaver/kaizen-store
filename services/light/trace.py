@@ -3,6 +3,9 @@
 faded. What is kept is light alone, apart from the colour of what it falls on, one sheet for each kind of lamp with the lamp burning white,
 so the visitor's browser can dim and colour every lamp by itself: light only adds up.
 
+What comes straight from the sun, and straight from a spot onto a wall or a work, is left out: the browser works that out for every dot it
+draws, so its shadows are as sharp as they are in a room, and no sheet of light could be fine enough for them.
+
 The same program runs on a computer without a graphics card (slowly) and on Modal's (`app.py`). It is told nothing about a store: a room's
 measures, its surfaces' colours and where its lamps hang."""
 import ctypes, glob, json, math, os, time
@@ -10,17 +13,20 @@ from pathlib import Path
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GROUPS = ("sky", "sun", "spots", "strips", "halo")
-# What the lamps give when they burn as bright as they are traced: a spot's power 2.2 m from its work, and a strip's for each metre of it.
-SPOT_WATTS = 250.0
+# What the lamps give when they burn as bright as they are traced: a strip for each metre of it, and the sun. A spot gives the middle of its
+# work 1, measured as all light here is: what a white surface sends back of it (`SpotLamp` in `src/lib/showroom/solid.ts`).
 STRIP_WATTS = 5.0
 HALO_WATTS = 4.0
 SKY = 1.5
 SUN = 10.5
 SPOT_SIZE = 0.028
+SPILL = 0.012
+# What the browser lights by itself where a spot shines straight on it (`LIVE` in `src/lib/showroom/straight.ts`).
+LIVE = ("wall", "frame", "mount", "work", "side", "card", "plate")
 # The roof's glass keeps a little of the daylight out.
 GLASS = (0.90, 0.92, 0.91)
 # Not lit by anything outside themselves, or not there for the light: the lamps' own faces and the roof's glass.
@@ -57,10 +63,11 @@ def matte(name, colour):
     return m
 
 
-def mesh_of(pieces, colours):
-    """Every solid piece in one mesh. An outer edge's sample stands for the half of its square that is on the piece; a seam's is shared, so nothing is cut there."""
+def mesh_of(pieces, colours, live):
+    """Every solid piece in one mesh, or in two: what the browser lights by itself, and all else. An outer edge's sample stands for the half
+    of its square that is on the piece; a seam's is shared, so nothing is cut there."""
     size = pieces.size
-    lit = [p for p in pieces.rows if p["stuff"] not in UNLIT]
+    lit = [p for p in pieces.rows if p["stuff"] not in UNLIT and (p["stuff"] in LIVE) == live]
     # Which edges have a neighbour cut from the same sheet: one with the same samples on that edge, facing the same way.
     edges = {}
     for i, p in enumerate(lit):
@@ -108,14 +115,14 @@ def mesh_of(pieces, colours):
             for (t0, b0), (t1, b1) in zip(T, T[1:]):
                 if s1 - s0 > 1e-9 and t1 - t0 > 1e-9:
                     face([at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)], [(a0, b0), (a1, b0), (a1, b1), (a0, b1)], p["stuff"])
-    for row in pieces.room["shut"]:
+    for row in () if live else pieces.room["shut"]:
         o, u, v = row[0:3], row[3:6], row[6:9]
         base = len(verts)
         verts.extend(to_blender(c) for c in (o, add(o, u), add(add(o, u), v), add(o, v)))
         faces.append(tuple(range(base, base + 4)))
         uvs.extend([(0, 0)] * 4)
         mats.append(len(names))
-    me = bpy.data.meshes.new("room")
+    me = bpy.data.meshes.new("live" if live else "room")
     me.from_pydata(verts, [], faces)
     layer = me.uv_layers.new(name="light")
     layer.data.foreach_set("uv", np.array(uvs, np.float32).ravel())
@@ -124,7 +131,7 @@ def mesh_of(pieces, colours):
     me.materials.append(matte("shut", (0, 0, 0)))
     me.polygons.foreach_set("material_index", np.array(mats, np.int32))
     me.update()
-    room = bpy.data.objects.new("room", me)
+    room = bpy.data.objects.new(me.name, me)
     bpy.context.scene.collection.objects.link(room)
     return room
 
@@ -140,16 +147,47 @@ def lamp(name, kind, at, way, **more):
     return ob
 
 
-def strip(name, at, half, wide, way, watts):
+def strip(name, at, half, wide, way, watts, spread=math.pi):
     """A lit strip: a rectangle as long as it runs, shining one way."""
-    from mathutils import Matrix
-
     x, z = Vector(to_blender(half)), -Vector(to_blender(way)).normalized()
     length = 2 * x.length
     x.normalize()
     y = z.cross(x)
-    ob = lamp(name, "AREA", at, way, shape="RECTANGLE", size=length, size_y=wide, energy=watts * length)
+    ob = lamp(name, "AREA", at, way, shape="RECTANGLE", size=length, size_y=wide, energy=watts * length, spread=spread)
     ob.rotation_euler = Matrix((x, y, z)).transposed().to_euler()
+    return ob
+
+
+def spot(name, at, aim, side, wide, power):
+    """A spot with the beam of a real one: brightest where it points, half that `wide` to each side and up, soft beyond, and a little spilt
+    all round (`beam` in `solid.ts`)."""
+    # A ball that gives so many watts sends each way its share of the whole round, and a surface sends back what falls on it over half a round.
+    z, x = -Vector(to_blender(aim)).normalized(), Vector(to_blender(side)).normalized()
+    ob = lamp(name, "POINT", at, aim, energy=power * 4 * math.pi**2, shadow_soft_size=SPOT_SIZE)
+    ob.rotation_euler = Matrix((x, z.cross(x), z)).transposed().to_euler()
+    light = ob.data
+    light.use_nodes = True
+    t = light.node_tree
+    t.nodes.clear()
+    out, shine, place, parts = (t.nodes.new(f"ShaderNode{kind}") for kind in ("OutputLight", "Emission", "TexCoord", "SeparateXYZ"))
+    t.links.new(place.outputs["Normal"], parts.inputs[0])
+
+    def reckon(what, a, b=0.0):
+        node = t.nodes.new("ShaderNodeMath")
+        node.operation = what
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                node.inputs[i].default_value = v
+            else:
+                t.links.new(v, node.inputs[i])
+        return node.outputs[0]
+
+    ahead = reckon("MAXIMUM", reckon("MULTIPLY", parts.outputs["Z"], -1.0), 1e-3)
+    off = [reckon("DIVIDE", reckon("DIVIDE", parts.outputs[axis], ahead), wide[i]) for i, axis in enumerate("XY")]
+    far = reckon("ADD", reckon("MULTIPLY", off[0], off[0]), reckon("MULTIPLY", off[1], off[1]))
+    much = reckon("POWER", 2.0, reckon("MULTIPLY", reckon("POWER", far, 1.25), -1.0))
+    t.links.new(reckon("ADD", much, reckon("MULTIPLY", reckon("POWER", ahead, 4.0), SPILL)), shine.inputs["Strength"])
+    t.links.new(shine.outputs[0], out.inputs[0])
     return ob
 
 
@@ -157,10 +195,10 @@ def lamps_of(room, sun):
     """Each kind of light with its lamps, all burning white."""
     made = {group: [] for group in GROUPS}
     for i, r in enumerate(room["spots"]):
-        made["spots"].append(lamp(f"spot {i}", "SPOT", r[0:3], r[3:6], energy=SPOT_WATTS * r[7], spot_size=r[6], spot_blend=1.0, shadow_soft_size=SPOT_SIZE))
+        made["spots"].append(spot(f"spot {i}", r[0:3], r[3:6], r[6:9], r[9:11], r[11]))
     for i, r in enumerate(room["strips"]):
-        group = "halo" if r[10] else "strips"
-        made[group].append(strip(f"{group} {i}", r[0:3], r[3:6], r[6], r[7:10], HALO_WATTS if r[10] else STRIP_WATTS))
+        group = "halo" if r[12] else "strips"
+        made[group].append(strip(f"{group} {i}", r[0:3], r[3:6], r[6], r[7:10], r[11] * (HALO_WATTS if r[12] else STRIP_WATTS), r[10]))
     turn, up = sun
     toward = (math.sin(turn) * math.cos(up), math.sin(up), -math.cos(turn) * math.cos(up))
     made["sun"].append(lamp("sun", "SUN", (0, 9, 0), tuple(-c for c in toward), energy=SUN, angle=math.radians(0.53)))
@@ -333,6 +371,16 @@ def sheets_of(ids):
     return made
 
 
+def trusted(ids, covered, sheets):
+    """The samples the cleaning goes by: not those something lies on, unless a sheet has nearly no others."""
+    known = (ids > 0) & ~covered
+    for x, y, w, h in sheets:
+        part = np.s_[y : y + h, x : x + w]
+        if known[part].sum() < 0.1 * (ids[part] > 0).sum():
+            known[part] = ids[part] > 0
+    return known
+
+
 def slender(w, h, most):
     """Whether a sheet is long and no more samples wide than that."""
     return min(w, h) <= most and max(w, h) >= 4 * min(w, h)
@@ -345,7 +393,7 @@ class Cleaner:
     MARGIN = 12  # samples past a sheet's edges
     NARROW = 4  # a slender sheet no wider than this has too little for it to go by, and is only smoothed along itself (`combed`)
 
-    def __init__(self, ids, sheets):
+    def __init__(self, known, sheets):
         # Beside the package itself, some folders over the module that names itself `bpy`.
         libs = next(str(up / "lib") for up in Path(bpy.__file__).parents if (up / "lib").is_dir() and list((up / "lib").glob("libOpenImageDenoise.so*")))
         for name in sorted(glob.glob(libs + "/libOpenImageDenoise_core.so*")):
@@ -361,12 +409,12 @@ class Cleaner:
         o.oidnGetDeviceError.argtypes, o.oidnGetDeviceError.restype = [V, ctypes.POINTER(C)], ctypes.c_int
         self.device = o.oidnNewDevice(1)
         o.oidnCommitDevice(self.device)
-        self.lay(ids, sheets)
+        self.lay(known, sheets)
 
-    def lay(self, ids, sheets):
+    def lay(self, known, sheets):
         """Where each sheet goes on the picture the cleaner is given: rows of them, the tallest first."""
-        self.known, m, self.sheets = ids > 0, self.MARGIN, []
-        wide, x, y, high = ids.shape[1] + 2 * m, 0, 0, 0
+        self.known, m, self.sheets = known, self.MARGIN, []
+        wide, x, y, high = known.shape[1] + 2 * m, 0, 0, 0
         for sheet in sorted(sheets, key=lambda s: (-s[3], -s[2])):
             w, h = sheet[2] + 2 * m, sheet[3] + 2 * m
             if slender(*sheet[2:], self.NARROW):
@@ -448,6 +496,14 @@ def combed(raw, clean, sheets, known):
     return out
 
 
+def cleaned(raw, ids, known, sheets, cleaner):
+    """The light as it was traced, without its grain. What something lies on is made up last, from what is beside it: made up first, its
+    grain ran on under there in streaks, the cleaner took them for light, and a bare ceiling had clouds and every label a smudge."""
+    raw = np.clip(raw, 0, 60000)
+    clean, _ = grown(np.clip(cleaner(raw), 0, 60000), ids, known)
+    return combed(grown(raw, ids, known)[0], clean, sheets, ids > 0)
+
+
 def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
     """Every kind of light on the whole room: {kind: (size, size, 3) light, rows from the bottom up}, and how long each part took."""
     started = time.time()
@@ -455,24 +511,27 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
     pieces = Pieces(room)
     size = pieces.size
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    ob = mesh_of(pieces, job["colours"])
+    rest, live = (mesh_of(pieces, job["colours"], part) for part in (False, True))
     lamps, back = lamps_of(room, sun), sky_over(room, sun)
     where = cycles(device, samples, bounces)
     picture = bpy.data.images.new("light", size, size, alpha=False, float_buffer=True)
     picture.colorspace_settings.name = "Non-Color"
-    for m in ob.data.materials:
+    for m in (*rest.data.materials, *live.data.materials):
         node = m.node_tree.nodes.new("ShaderNodeTexImage")
         node.image = picture
         m.node_tree.nodes.active = node
-    ob.select_set(True)
-    bpy.context.view_layer.objects.active = ob
-    bake = bpy.context.scene.render.bake
-    bake.use_pass_direct = bake.use_pass_indirect = True
-    bake.use_pass_color = False
-    bake.margin = 0
+
+    def fall(on, straight, clear):
+        """The light that falls on these parts of the room, onto the sheet. `straight`: with what comes straight from the lamps."""
+        for ob in (rest, live):
+            ob.select_set(ob in on)
+        bpy.context.view_layer.objects.active = on[0]
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"} if straight else {"INDIRECT"}, margin=0, use_clear=clear)
+
     ids, covered = masks(pieces)
     sheets = sheets_of(ids)
-    cleaner = Cleaner(ids, sheets)
+    known = trusted(ids, covered, sheets)
+    cleaner = Cleaner(known, sheets)
     took, light = {"building": time.time() - started}, {}
     say(f"room built in {took['building']:.1f} s, traced by {where}")
     for group in groups:
@@ -481,19 +540,29 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
             for one in all_of:
                 one.hide_render = kind != group
         back.inputs["Strength"].default_value = SKY if group == "sky" else 0.0
-        bpy.ops.object.bake(type="DIFFUSE")
+        if group == "spots":
+            fall([rest], True, True)
+            fall([live], False, False)
+        else:
+            fall([rest, live], group != "sun", True)
         raw = np.empty(size * size * 4, np.float32)
         picture.pixels.foreach_get(raw)
         raw = raw.reshape(size, size, 4)[:, :, :3]
         if group in ("sky", "sun"):
             raw = raw * np.array(GLASS, np.float32)
-        known = (ids > 0) & ~covered
-        a, known = grown(raw, ids, known)
-        b = np.clip(cleaner(a), 0, 60000)
-        light[group] = combed(np.clip(a, 0, 60000), b, sheets, ids > 0)
+        light[group] = cleaned(raw, ids, known, sheets, cleaner)
         took[group] = time.time() - t
         say(f"{group}: {took[group]:.1f} s, mean {light[group][ids > 0].mean():.4f}, most {light[group].max():.2f}")
     return light, ids, took, where
+
+
+def felt(room, light):
+    """How much of each kind of light falls on the middle of a work, taken over all of them: the browser sets its camera by it."""
+    works = [row for row in room["pieces"] if room["stuffs"][row[0]] == "work" and len(row) > 16]
+    if not works:
+        return {}
+    middles = [(int(y + h / 3), int(y + h - h / 3) + 1, int(x + w / 3), int(x + w - w / 3) + 1) for x, y, w, h in (row[16:20] for row in works)]
+    return {group: [round(float(v), 4) for v in np.mean([a[y0:y1, x0:x1].reshape(-1, 3).mean(0) for y0, y1, x0, x1 in middles], 0)] for group, a in light.items()}
 
 
 if __name__ == "__main__":
@@ -507,4 +576,5 @@ if __name__ == "__main__":
     np.save(out + "/ids.npy", ids)
     for group, a in light.items():
         np.save(f"{out}/{group}.npy", a.astype(np.float16))
-    json.dump({"took": took, "where": where}, open(out + "/took.json", "w"))
+    with open(out + "/took.json", "w") as f:
+        json.dump({"took": took, "where": where, "felt": felt(job["room"], light)}, f)

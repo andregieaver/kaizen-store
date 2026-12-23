@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
 import type { Triple } from "./options";
-import { farSlats, lightPlace, raysOf } from "./rays";
+import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
 import { cross, dot, joined, long, SLAT, solidReady, solidRoom, STUFFS, type SolidWork } from "./solid";
+import { drawnPieces, lightPlace } from "./straight";
 
 /**
  * The photoreal room's promises (D1080): the same shapes for the tracer and the browser, every sheet turned to the side a visitor sees it
@@ -181,8 +182,9 @@ describe("the sheet of light", () => {
 
 describe("what lies that way", () => {
   it.each([[6, "canvas", "none"], [20, "black", "black"], [30, "white", "slats"]] as const)("finds the same piece as going through all of them, with %i works", (count, frames, passage) => {
-    const lit = litRoom(room(count, frames, passage).solid);
-    const rays = raysOf(lit);
+    const { plan, solid } = room(count, frames, passage);
+    const lit = litRoom(solid);
+    const rays = raysOf(drawnPieces(lit, solid.works, plan.rooms));
     // The shader keeps this many boxes to come back to.
     expect(rays.deep).toBeLessThan(24);
     let seed = 11;

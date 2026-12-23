@@ -34,7 +34,7 @@ export interface LitRoom {
 }
 
 /** The number of this way of laying the room out. A light traced for another is asked for again. */
-export const LAYOUT = 1;
+export const LAYOUT = 2;
 /** The side of the sheet of light, in samples. */
 export const LIGHT_SIZE = 2048;
 /** Clear samples between two rectangles, so the picture format's smearing stays off them. */
@@ -185,8 +185,8 @@ export function writeRoom(room: LitRoom) {
     pieces: room.pieces.map((p) => [STUFFS.indexOf(p.stuff), p.work, round(p.hole), ...flat(p.o, p.u, p.v, ...p.at), ...(p.rect ?? [])]),
     shut: room.shut.map(({ o, u, v }) => flat(o, u, v)),
     touches: room.touches.map(({ o, u, v }) => flat(o, u, v)),
-    spots: room.spots.map(({ at, aim, wide, power, work }) => [...flat(at, aim, wide, power), work]),
-    strips: room.strips.map(({ at, half, wide, way, group }) => [...flat(at, half, wide, way), group === "halo" ? 1 : 0]),
+    spots: room.spots.map(({ at, aim, side, wide, power, work }) => [...flat(at, aim, side, wide[0], wide[1], power), work]),
+    strips: room.strips.map(({ at, half, wide, way, spread, power, group }) => [...flat(at, half, wide, way, spread, power), group === "halo" ? 1 : 0]),
   };
 }
 export type WrittenRoom = ReturnType<typeof writeRoom>;
@@ -212,8 +212,8 @@ export function readRoom(written: WrittenRoom): LitRoom {
     })),
     shut: written.shut.map(sideOf),
     touches: written.touches.map(sideOf),
-    spots: written.spots.map((row) => ({ at: three(row, 0), aim: three(row, 3), wide: row[6], power: row[7], work: row[8] })),
-    strips: written.strips.map((row) => ({ at: three(row, 0), half: three(row, 3), wide: row[6], way: three(row, 7), group: row[10] ? "halo" : "strips" })),
+    spots: written.spots.map((row) => ({ at: three(row, 0), aim: three(row, 3), side: three(row, 6), wide: [row[9], row[10]], power: row[11], work: row[12] })),
+    strips: written.strips.map((row) => ({ at: three(row, 0), half: three(row, 3), wide: row[6], way: three(row, 7), spread: row[10], power: row[11], group: row[12] ? "halo" : "strips" })),
   };
 }
 

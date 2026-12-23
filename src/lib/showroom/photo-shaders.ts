@@ -1,13 +1,23 @@
-// The shaders of the photoreal look (D1080). A place in the room is lit by what the tracer wrote down for it (`light-map.ts`), and a shiny
-// one also by what a ray from it meets: the ray goes through the same room (`rays.ts`), so every mirror shows what is really there. At rest
-// the rays spread as the surface's roughness has them and the pictures add up; on the move there is one straight ray.
+// The shaders of the photoreal look (D1080). A place in the room is lit by what the tracer wrote down for it (`light-map.ts`), by what comes
+// to it straight from the sun and the spots, reckoned here so that their shadows are as sharp as in a room, and a shiny one also by what a
+// ray from it meets: the ray goes through the same room (`rays.ts`), so every mirror shows what is really there. At rest the rays spread as
+// the surface's roughness has them and the pictures add up; on the move there is one straight ray.
 
-import { SLAT, STUFFS } from "./solid";
+import { PLAQUE } from "./options";
+import { CARD, ENDS, SLAT, SPILL, STUFFS } from "./solid";
 import type { Stuff } from "./solid";
 import { BOX_DOTS, PIECE_DOTS, RAY_WIDTH } from "./rays";
+import { LEAST, LIVE } from "./straight";
 
 const id = (stuff: Stuff) => `${STUFFS.indexOf(stuff)}`;
 const across = Math.floor(RAY_WIDTH / PIECE_DOTS);
+const f = (value: number) => value.toFixed(5);
+
+/** How large a spot's lens is, and the sun as it is seen: a half of each (`SPOT_SIZE` and the sun's angle in `trace.py`). */
+const LENS = 0.028;
+const SUN_DISC = 0.004625;
+/** How far from straight up the picture of the sky goes. */
+const SKY_WIDE = (75 * Math.PI) / 180;
 
 /** What two files of light say at a sample, put together (`services/light/pack.py`): the large one holds the brightness, and over it the colour at half the size. */
 const LIGHT_OF = /* glsl */ `
@@ -33,14 +43,19 @@ export const PHOTO_COMMON = /* glsl */ `
 precision highp float;
 precision highp int;
 precision highp sampler2D;
-precision highp sampler3D;
 precision highp sampler2DArray;
-uniform sampler2D uBoxes, uPieces, uLight, uFloor, uOak, uSky;
+uniform sampler2D uBoxes, uPieces, uHung, uLight, uFloor, uOak, uSky, uSkyLow, uPlaster;
 uniform sampler2DArray uSmall;       // the works, small, for what mirrors them
 uniform vec4 uTone[${STUFFS.length}];  // each stuff's colour, and how rough it is
 uniform vec2 uFine[${STUFFS.length}];  // how much of light it mirrors seen straight on, and its grain
-uniform vec3 uStripLit, uLensLit, uSkyLit, uSkyTint;
-uniform float uFrame, uRest, uDot;
+uniform vec3 uStripLit, uLensLit, uSkyLit;
+uniform vec3 uSunLit, uSunWay;       // the sun's light on what faces it, and the way to it
+uniform vec4 uRoof[2];               // the opening in each room's ceiling: its middle, and half its size
+uniform vec2 uPanes;                 // how long a pane of each is
+uniform vec4 uRim;                   // how much of each side of an opening the sun does not come past: left, right, far, near
+uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
+uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
+uniform float uFrame, uRest, uDot, uHaze, uUsual;  // uUsual: the light the works hang in
 uniform vec3 uEye;
 const float PI = 3.14159265;
 const float FAR = 1e6;
@@ -71,8 +86,8 @@ float boxAt(int box, vec3 o, vec3 inv, float most, out vec4 low, out vec4 high) 
   return near <= far + 1e-5 ? near : FAR;
 }
 
-// The first piece a ray meets, looked for in the nearer of two boxes first.
-bool meets(vec3 o, vec3 d, float most, out Met met) {
+// The first piece a ray meets, looked for in the nearer of two boxes first. any: whichever it meets will do.
+bool meets(vec3 o, vec3 d, float most, bool any, out Met met) {
   d += vec3(equal(d, vec3(0.0))) * 1e-7;
   vec3 inv = 1.0 / d;
   int stack[24];
@@ -100,6 +115,7 @@ bool meets(vec3 o, vec3 d, float most, out Met met) {
         st = clamp(st, 0.0, 1.0);
         if (u.w >= 0.0) { float r = length(st * 2.0 - 1.0); if (r > 1.0 || r < u.w) continue; }
         met = Met(away, k, corner.w, st, n);
+        if (any) return true;
       }
     } else {
       int a = int(low.w + 0.5);
@@ -123,6 +139,109 @@ bool meets(vec3 o, vec3 d, float most, out Met met) {
   return met.piece >= 0;
 }
 
+float edge(float v, float soft) { return smoothstep(-soft, soft, v); }
+float between(float v, vec2 at, float soft) { return edge(v - at.x, soft) * (1.0 - edge(v - at.y, soft)); }
+
+// How much of the sun a place gets that faces n: past the well, the glazing and its bars by their measures (straight.ts, roofNumbers), and past
+// all else in the room by a ray. Up in the well itself it is the ray alone that tells.
+float sunAt(vec3 p, vec3 n, float wide, vec2 r) {
+  float facing = dot(n, uSunWay);
+  if (facing <= 0.0 || uSunLit.g <= 0.0) return 0.0;
+  bool high = p.y > uHigh.y - 0.0005;
+  float far = (uHigh.x - p.y) / uSunWay.y, seen = 0.0;
+  vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
+  for (int i = 0; i < 2; i++) {
+    vec4 roof = uRoof[i];
+    vec2 at = q - roof.xy;
+    if (abs(at.x) > roof.z + 0.1 || abs(at.y) > roof.w + 0.1) continue;
+    if (high) { seen = 1.0; break; }
+    seen = between(at.x, vec2(uRim.x - roof.z, roof.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - roof.w, roof.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
+    // The bar across that is nearest.
+    float bar = floor((at.y + roof.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
+    if (bar > 0.5 && bar < 2.0 * roof.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + roof.w - bar * uPanes[i], uBars.zw, soft.y);
+    break;
+  }
+  if (seen < 0.002) return 0.0;
+  // To just short of the ceiling: where that ends is reckoned above, softly, and a ray would cut it off short.
+  float up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
+  if (up > 0.002) {
+    vec3 d = uSunWay;
+    if (uRest > 0.5) {
+      vec3 a = normalize(cross(d, vec3(0.0, 1.0, 0.0))), b = cross(a, d);
+      float round_ = 6.2831853 * r.y;
+      d = normalize(d + ${f(SUN_DISC)} * sqrt(r.x) * (cos(round_) * a + sin(round_) * b));
+    }
+    Met met;
+    if (meets(p + n * 0.0008, d, up, true, met)) return 0.0;
+  }
+  return facing * seen;
+}
+
+// How deep in a rectangle round 0 a place lies.
+float within(vec2 p, vec2 size) { vec2 g = size - abs(p); return min(g.x, g.y); }
+
+// How much of a lamp at a is seen from p past a work: past its frame and its plaque, or, from inside its frame (own), past the edge of that.
+float past(vec3 p, vec3 a, int work, bool own, float wide) {
+  vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0), z = texelFetch(uHung, ivec2(5, work), 0);
+  vec3 X = vec3(x.x, 0.0, x.y), Z = vec3(-x.y, 0.0, x.x);
+  p -= at.xyz;
+  a -= at.xyz;
+  p = vec3(dot(p, X), p.y, dot(p, Z));
+  a = vec3(dot(a, X), a.y, dot(a, Z));
+  // For each metre out from the wall the light comes so far aside, and the lamp is so wide.
+  float off = max(a.z - p.z, 0.05), lamp = ${f(LENS)} / off, least = 0.5 * wide + 0.0002;
+  vec2 way = (a.xy - p.xy) / off;
+  if (own) {
+    float up = z.y - p.z;
+    if (up <= 0.0 || z.z <= 0.0 || within(p.xy, z.zw) < -0.0002) return 1.0;
+    return edge(within(p.xy + way * up, z.zw), lamp * up + least);
+  }
+  float seen = 1.0;
+  if (p.z < z.y) {
+    // Where it comes past the frame's back, its face, and in between the middle of it: the deepest of those tells.
+    vec2 from = vec2(max(z.x - p.z, 0.0), z.y - p.z), size = vec2(at.w, x.z), mid = clamp(-p.xy / (way + step(abs(way), vec2(1e-4)) * 2e-4), from.x, from.y);
+    float deep = max(max(within(p.xy + way * from.x, size), within(p.xy + way * from.y, size)), max(within(p.xy + way * mid.x, size), within(p.xy + way * mid.y, size)));
+    seen = 1.0 - edge(deep, lamp * from.y + least);
+  }
+  float up = ${f(CARD.thick)} - p.z;
+  if (up > 0.0001) {
+    vec2 card = texelFetch(uHung, ivec2(6, work), 0).xy, size = vec2(${f(PLAQUE.wide / 2)}, ${f(CARD.high / 2)});
+    seen *= 1.0 - edge(max(within(p.xy - card, size), within(p.xy + way * up - card, size)), lamp * up + least);
+  }
+  return seen;
+}
+
+// What the spots send straight to a place that faces n. near: which of them reach the piece it is on, and which works stand close by, three to a number (straight.ts, drawnPieces).
+vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
+  ivec4 list = ivec4(near + 0.5);
+  float sum = 0.0;
+  for (int k = 0; k < 9; k++) {
+    int i = ((list[k / 3] >> (8 * (k % 3))) & 255) - 1;
+    if (i < 0) break;
+    vec4 at = texelFetch(uHung, ivec2(0, i), 0);
+    vec3 d = at.xyz - p;
+    float far2 = dot(d, d), far = sqrt(far2), facing = dot(n, d);
+    if (facing <= 0.0) continue;
+    d /= far;
+    vec4 aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
+    float z = -dot(d, aim.xyz);
+    if (z < 0.1) continue;
+    vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
+    // The beam (solid.ts, beam).
+    float much = at.w * (exp2(-pow(dot(q, q), 1.25)) + ${f(SPILL)} * z * z * z * z) * facing / (far * far2);
+    much -= ${f(LEAST)};
+    if (much <= 0.0) continue;
+    for (int j = 0; j < 3; j++) {
+      int work = ((list.w >> (8 * j)) & 255) - 1;
+      if (work < 0) break;
+      much *= past(p, at.xyz, work, work == own, wide);
+    }
+    sum += much;
+  }
+  return sum * uLensLit;
+}
+bool live(int stuff) { return ${LIVE.map((stuff) => `stuff == ${STUFFS.indexOf(stuff)}`).join(" || ")}; }
+
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
 
 float joint(float v, float every, float off, float wide) {
@@ -136,15 +255,18 @@ float joint(float v, float every, float off, float wide) {
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   Face s = Face(uTone[stuff].rgb, uTone[stuff].a, uFine[stuff].x, n);
   if (stuff == ${id("floor")}) {
-    // Ground and polished concrete: a scan laid twice at sizes that never line up, so no tile shows, and sawn joints.
-    vec2 q = vec2(p.x, -p.z);
-    float l1 = max(log2(max(wide / 2.5 * 2048.0, 1e-4)), 0.0), l2 = max(log2(max(wide / 4.7 * 2048.0, 1e-4)), 0.0);
-    vec3 a = near ? texture(uFloor, q / 2.5).rgb : textureLod(uFloor, q / 2.5, l1).rgb, b = near ? texture(uFloor, q / 4.7).rgb : textureLod(uFloor, q / 4.7, l2).rgb;
-    float cloud = remap(a.r * a.r + b.r * b.r, 0.10, 0.42, 0.72, 1.22);
+    // Ground and polished concrete: a scan laid twice at sizes that never line up, so no tile shows, over that the sweeps of the trowel, broad
+    // patches where it dried sooner or later, and sawn joints.
+    vec2 q = vec2(p.x, -p.z), turned = mat2(0.829, 0.559, -0.559, 0.829) * q;
+    float dots = log2(max(wide * 2048.0, 1e-4));
+    vec3 a = near ? texture(uFloor, q / 2.5).rgb : textureLod(uFloor, q / 2.5, max(dots - 1.32, 0.0)).rgb, b = near ? texture(uFloor, q / 4.7).rgb : textureLod(uFloor, q / 4.7, max(dots - 2.23, 0.0)).rgb;
+    float sweep = (near ? texture(uFloor, turned / 6.3, 1.0).b : textureLod(uFloor, turned / 6.3, max(dots - 1.66, 1.0)).b) - 0.5;
+    float patch_ = noise(vec3(turned * 0.55, 3.0)) + 0.5 * noise(vec3(turned * 1.7, 9.0)) + 0.3 * noise(vec3(q * 4.3, 5.0)) - 0.9;
+    float cloud = remap(a.r * a.r + b.r * b.r, 0.10, 0.42, 0.72, 1.22) * (1.0 + 0.13 * sweep + 0.26 * patch_);
     float seam = max(joint(p.x, 3.25, 0.35, max(wide, 0.0006)), joint(-p.z, 3.4, 1.2, max(wide, 0.0006)));
     if (!near || wide > 0.004) seam *= min(1.0, 0.0036 / max(wide, 0.0036));
     s.tone = mix(s.tone * mix(1.0, cloud, uFine[stuff].y), vec3(0.03), seam);
-    s.rough = max(remap(a.g, 0.25, 0.85, 0.45, 1.5) * s.rough, seam);
+    s.rough = max(remap(a.g, 0.25, 0.85, 0.45, 1.5) * s.rough * (1.0 - 0.3 * sweep - 0.4 * patch_), seam);
     if (near) {
       // No slab is quite flat: what it mirrors bends a little.
       float e = 0.12;
@@ -152,9 +274,62 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
       float h = noise(c);
       s.n = normalize(n - 0.0022 * vec3(noise(c + vec3(e, 0, 0)) - h, 0.0, noise(c + vec3(0, 0, e)) - h) / e);
     }
-  } else if (stuff == ${id("seat")} || stuff == ${id("slat")}) {
+  } else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) {
+    // Paint put on with a roller, seen close by, and a wall skimmed by hand, which is nowhere quite flat: only light that comes along it shows that.
+    if (near) {
+      vec2 q = abs(n.y) > 0.5 ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
+      vec2 close = texture(uPlaster, q / 0.61).rg - 0.5, broad = texture(uPlaster, q.yx / 5.3).rg - 0.5;
+      vec2 lean = uFine[stuff].y * (0.125 * close + (abs(n.y) > 0.5 ? 0.012 : 0.035) * broad);
+      vec3 a = abs(n.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = abs(n.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+      s.n = normalize(n - lean.x * a - lean.y * b);
+      s.tone *= 1.0 - 0.06 * uFine[stuff].y * close.y;
+    }
+    s.tone *= 0.982 + 0.036 * noise(p * 1.7);
+  } else if (stuff == ${id("frame")}) {
+    // Oak bars seen in a mirror; those looked at are told where each bar's grain runs (main).
+    if (!near && uTone[stuff].r > 0.99) s.tone *= textureLod(uOak, at.xy / 1.1, max(log2(max(wide / 1.1 * 1024.0, 1e-4)), 2.0)).rgb;
+  } else if (stuff == ${id("plate")}) {
+    float kind = floor(at.x / 10.0 + 0.5);
+    vec2 q = at - vec2(10.0 * kind, 0.0);
+    float blur = max(0.0007, wide);
+    if (kind == 1.0) {
+      // Two sockets, each a round well with its two holes.
+      q.x = abs(q.x) - 0.0355;
+      float well = length(q);
+      s.tone *= 1.0 - 0.35 * between(well, vec2(0.0195, 0.0215), blur) - (0.10 + 0.22 * smoothstep(-0.02, 0.02, q.y)) * (1.0 - edge(well - 0.0195, blur));
+      s.tone *= 1.0 - 0.9 * (1.0 - edge(length(vec2(abs(q.x) - 0.0095, q.y)) - 0.0026, blur));
+      s.tone *= 1.0 - 0.3 * (1.0 - edge(abs(at.x - 10.0) - 0.0004, blur));
+    } else if (kind == 2.0) {
+      // A switch: its rocker stands in a frame.
+      float rocker = within(q, vec2(0.0275));
+      s.tone *= 1.0 - 0.45 * between(rocker, vec2(-0.0009, 0.0), blur);
+      if (rocker > 0.0) s.n = normalize(n + vec3(0.0, 0.05, 0.0));
+    } else if (kind == 3.0) {
+      // A small window with dark figures.
+      float glass = within(q - vec2(0.0, 0.018), vec2(0.022, 0.013));
+      s.tone *= mix(1.0, 0.55, edge(glass, blur));
+      s.tone *= 1.0 - 0.6 * edge(glass - 0.004, blur) * step(0.5, fract(q.x * 210.0)) * step(abs(q.y - 0.018), 0.005);
+    }
+  } else if (stuff == ${id("slat")}) {
     vec3 a = near ? texture(uOak, at.yx / 1.4).rgb : textureLod(uOak, at.yx / 1.4, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb;
     s.tone *= a;
+    s.rough *= mix(0.8, 1.25, 1.0 - a.r);
+  } else if (stuff == ${id("seat")}) {
+    // A board glued up of staves, each from a place of its own in the scan and a little lighter or darker than the next.
+    bool end = at.x > ${f(ENDS / 2)};
+    float over = end ? at.x - ${f(ENDS)} : at.y, stave = floor(over / 0.07), one = speck(vec3(stave, 3.0, 7.0)), two = speck(vec3(stave, 5.0, 1.0));
+    float seam = min(over - stave * 0.07, (stave + 1.0) * 0.07 - over);
+    vec3 a;
+    if (end) {
+      // Cut across: the years' rings, round a middle well under the board or over it, and nothing of the grain.
+      vec2 c = vec2(over - (stave + 0.2 + 0.6 * one) * 0.07, at.y + (two > 0.5 ? 0.07 : -0.25) + 0.05 * one);
+      float ring = length(c) * (330.0 + 120.0 * two) + 0.6 * noise(vec3(at * 60.0, stave)), sharp = 1.0 - smoothstep(0.0006, 0.002, wide);
+      a = vec3(0.30, 0.195, 0.108) * (1.0 + sharp * (0.35 * (fract(ring) - 0.5) + 0.25 * (noise(vec3(at * 1500.0, 2.0)) - 0.5)));
+    } else {
+      vec2 q = vec2(at.y + 0.31 * floor(one * 7.0), at.x + 1.3 * two) / 1.4;
+      a = near ? textureGrad(uOak, q, dFdx(at.yx) / 1.4, dFdy(at.yx) / 1.4).rgb : textureLod(uOak, q, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb;
+    }
+    s.tone *= a * (0.9 + 0.2 * one) * (1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.0005, wide), seam)) * min(1.0, 0.0005 / max(wide, 0.0005)));
     s.rough *= mix(0.8, 1.25, 1.0 - a.r);
   } else if (stuff == ${id("lacquer")}) {
     if (near) {
@@ -169,13 +344,12 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   return s;
 }
 
+// The sky as a photograph has it, seen from below: a disc round the point straight up. A small picture holds it smoothly, in stops, and a large one what every dot is off from that, so a clear blue has no steps.
 vec3 skyAt(vec3 d) {
-  float c = asin(clamp(d.y, 0.0, 1.0)), a = atan(-d.z, d.x) + 3.324;
-  vec2 at = vec2(fract(atan(sin(a), -cos(a)) / (2.0 * PI) + 0.5), c / (0.5 * PI));
-  // The file holds how bright the sky is finely, and its colour in steps that show in the blue: the colour is taken from round about.
-  vec3 t = textureLod(uSky, at, 0.0).rgb, about = textureLod(uSky, at, 3.0).rgb, grey = vec3(0.25, 0.6, 0.15);
-  t = about * dot(t, grey) / max(dot(about, grey), 0.001);
-  return min(t * t * 6.0 * uSkyLit, 40.0) * uSkyTint;
+  vec2 at = 0.5 + 0.5 * d.xz / max(length(d.xz), 1e-5) * min(acos(clamp(d.y, 0.0, 1.0)) / ${f(SKY_WIDE)}, 1.0);
+  vec3 off = textureLod(uSky, vec2(at.x, 1.0 - at.y), 0.0).rgb * 2.0 - 1.0;
+  vec3 t = exp2(textureLod(uSkyLow, at, 0.0).rgb + off / max(1.0 - abs(off), 0.004));
+  return mix(t, vec3(0.98, 1.0, 1.02) * dot(t, vec3(0.2126, 0.7152, 0.0722)), uHaze) * uSkyLit;
 }
 
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
@@ -201,10 +375,10 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
 
 // A lamp's own face, as it is seen from a direction d (towards it).
 vec3 lampSeen(int stuff, vec3 d, vec3 n) {
-  if (stuff == ${id("strip")}) return uStripLit;
-  // A spot's lens blinds from inside its beam; from beside it the baffle only glows.
+  if (stuff == ${id("strip")}) return min(uStripLit, vec3(60.0));
+  // A spot's lens: as bright from inside its beam as nothing else in the room, and from beside it still far brighter than any wall.
   float straight = clamp(-dot(d, n), 0.0, 1.0);
-  return uLensLit * (0.02 + smoothstep(0.80, 0.98, straight));
+  return min(uLensLit * (90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), vec3(120.0));
 }
 bool shines(int stuff) { return stuff == ${id("strip")} || stuff == ${id("lens")}; }
 ${PRESSED}`;
@@ -216,6 +390,8 @@ in vec2 at;
 in vec2 light;
 in vec3 disc;
 in float info;
+in vec4 near;
+in vec2 size;
 uniform mat4 projectionMatrix, viewMatrix;
 centroid out vec3 vPlace;
 out vec3 vNormal;
@@ -224,6 +400,8 @@ centroid out vec2 vLight;
 out vec2 vDisc;
 flat out float vHole;
 flat out int vStuff;
+flat out vec4 vNear;
+flat out vec2 vSize;
 invariant gl_Position;
 void main() {
   vPlace = position;
@@ -233,6 +411,8 @@ void main() {
   vDisc = disc.xy;
   vHole = disc.z;
   vStuff = int(mod(info, 64.0) + 0.5);
+  vNear = near;
+  vSize = size;
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
 }`;
 
@@ -247,27 +427,37 @@ void main() {
   outColor = vec4(1.0);
 }`;
 
-/** The camera's curve, both ways, and a work shown in its own colours whatever the lamps and the curve do. */
+/**
+ * The camera: its white, how far it is open, and its curve, both ways. Each colour goes along the curve by itself, as in a camera, so what is
+ * too bright for it turns to white by way of yellow or pale blue; a little of each is mixed into the others first, or a lamp of one pure
+ * colour would never burn out. And a work in its own colours: lighter and darker with the light on it, as all beside it, but never of another hue.
+ */
 const CURVE = /* glsl */ `
-uniform sampler3D uCurve;
-uniform sampler2D uBack;
 uniform mat3 uBalance, uUnbalance;
 uniform float uOpen;
-vec3 curve(vec3 x) {
-  vec3 l = clamp((log2(max(x, 1e-6) / 0.18) + 10.0) / 16.5, 0.0, 1.0);
-  return texture(uCurve, l * (31.0 / 32.0) + 0.5 / 32.0).rgb;
+// From DARK to FULL it rises evenly, STEEP; under that a little faster, and over it ever more slowly, LONG in letting go: sunlit plaster keeps some of its shape.
+const float DARK = 0.2, STEEP = 1.16, FULL = 0.56, LONG = 1.5, KNEE = DARK + (FULL - DARK) / STEEP;
+vec3 curve(vec3 v) {
+  vec3 low = DARK * pow(max(v, 0.0) / DARK, vec3(STEEP)), middle = DARK + STEEP * (v - DARK), high = 1.0 - (1.0 - FULL) * pow(1.0 + STEEP * max(v - KNEE, 0.0) / (LONG * (1.0 - FULL)), vec3(-LONG));
+  return mix(mix(low, middle, step(DARK, v)), high, step(KNEE, v));
 }
 vec3 uncurve(vec3 y) {
-  vec3 q = clamp(y, 0.0, 1.0) * (255.0 / 256.0) + 0.5 / 256.0;
-  return vec3(texture(uBack, vec2(q.r, 0.5)).r, texture(uBack, vec2(q.g, 0.5)).r, texture(uBack, vec2(q.b, 0.5)).r);
+  vec3 low = DARK * pow(max(y, 0.0) / DARK, vec3(1.0 / STEEP)), middle = DARK + (y - DARK) / STEEP, high = KNEE + LONG * (1.0 - FULL) / STEEP * (pow(clamp((1.0 - y) / (1.0 - FULL), 0.004, 1.0), vec3(-1.0 / LONG)) - 1.0);
+  return mix(mix(low, middle, step(DARK, y)), high, step(FULL, y));
+}
+const float MIXED = 0.12, KEPT = 0.08;
+vec3 shown(vec3 x) {
+  vec3 v = uBalance * x * exp2(uOpen);
+  vec3 y = curve(mix(v, vec3(dot(v, vec3(1.0 / 3.0))), MIXED));
+  return clamp((y - KEPT * dot(y, vec3(1.0 / 3.0))) / (1.0 - KEPT), 0.0, 1.0);
 }
 vec3 toScreen(vec3 v) { return mix(12.92 * v, 1.055 * pow(max(v, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, v)); }
-// What light sends a work's own colours to the screen, only lighter or darker with the light that falls on it.
 vec3 ownColour(vec3 own, vec3 L) {
-  float e = dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen);
-  vec3 want = min(toScreen(min(own, 1.0) * (1.0 - exp(-1.5 * e))), 0.965), y = want, x = uncurve(y);
-  for (int i = 0; i < 3; i++) { y = clamp(y + (want - curve(x)), 0.0, 1.0); x = uncurve(y); }
-  return max(uUnbalance * x, 0.0) * exp2(-uOpen);
+  float light = max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.0);
+  vec3 y = own * 0.93 * pow(light, 0.85);
+  y = mix(y, 0.7 + 0.29 * (1.0 - exp(-(y - 0.7) / 0.29)), step(0.7, y));
+  vec3 v = uncurve(mix(y, vec3(dot(y, vec3(1.0 / 3.0))), KEPT));
+  return uUnbalance * ((v - MIXED * dot(v, vec3(1.0 / 3.0))) / (1.0 - MIXED)) * exp2(-uOpen);
 }`;
 
 export const PHOTO_FRAGMENT = /* glsl */ `
@@ -280,8 +470,11 @@ centroid in vec2 vLight;
 in vec2 vDisc;
 flat in float vHole;
 flat in int vStuff;
+flat in vec4 vNear;
+flat in vec2 vSize;
 out vec4 outColor;
 #ifdef WORK
+uniform int uWork;                   // its place in the plan
 uniform sampler2D uPicture, uCard;   // the work, and the sheet all the plaques are on
 uniform vec4 uCell;                  // where this work's plaque is on it
 uniform vec2 uHalf;                  // half the work's size on the wall, its frame included
@@ -315,21 +508,64 @@ void main() {
   if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; }
   vec3 V = normalize(uEye - vPlace), N = normalize(vNormal);
   float far = distance(uEye, vPlace), wide = far * uDot;
-  if (vStuff == ${id("pane")}) { outColor = vec4(pressed(skyAt(-V)), 1.0); return; }
   if (shines(vStuff)) { outColor = vec4(pressed(lampSeen(vStuff, -V, N)), 1.0); return; }
+  bool pane = vStuff == ${id("pane")};
   Face s = surface(vStuff, vPlace, N, vAt, wide, true);
-  vec3 L = textureLod(uLight, vLight, 0.0).rgb;
+  vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
+  vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
   vec3 sum;
   float gloss = 1.0;  // how much of what it mirrors is seen
   bool afar = false;
+  int own = -1;
 #ifdef WORK
-  if (vStuff == ${id("work")} || vStuff == ${id("side")}) {
-    vec3 own = vStuff == ${id("side")} && uSides.a > 0.5 ? uSides.rgb : texture(uPicture, clamp(vAt, 0.0, 1.0)).rgb;
-    sum = ownColour(own, L);
+  bool picture = vStuff == ${id("work")} || vStuff == ${id("side")};
+  if (picture || vStuff == ${id("frame")} || vStuff == ${id("mount")}) own = uWork;
+  if (vStuff == ${id("frame")}) {
+    // The edges of a bar are taken off a little: there it turns from the way its face looks to the way its side does.
+    vec2 in_ = uHalf - abs(vAt);
+    float out_ = min(in_.x, in_.y), edge_ = min(out_, uBar - out_), reach = max(0.0009, wide);
+    if (dot(N, uFacing) > 0.9 && out_ < uBar) {
+      vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), aside = in_.x < in_.y ? X * sign(vAt.x) : vec3(0.0, sign(vAt.y), 0.0);
+      if (out_ > 0.5 * uBar) aside = -aside;
+      s.n = normalize(s.n + aside * 1.1 * (1.0 - smoothstep(0.0, reach, edge_)) * min(1.0, 0.0011 / reach));
+    }
+  }
+  if (vStuff == ${id("work")} && uGlassy < 0.5) {
+    // A canvas: cloth on a stretcher is never quite flat, and seen close by it shows its threads, over one and under the next.
+    vec3 X = vec3(uFacing.z, 0.0, -uFacing.x);
+    vec2 q = (vAt - 0.5) * 2.0 * uHalf, lean = 0.05 * (texture(uPlaster, q / 2.3 + 0.17 * float(uWork)).rg - 0.5);
+    vec2 thread = q / 0.00085, over = fract(thread) - 0.5;
+    float near = 1.0 - smoothstep(0.00028, 0.0006, wide);
+    if (near > 0.0) lean += near * (mod(floor(thread.x) + floor(thread.y), 2.0) < 0.5 ? vec2(0.55, 0.2) : vec2(0.2, 0.55)) * over;
+    s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
+  }
+#else
+  if (vStuff == ${id("seat")} || vStuff == ${id("steel")} || vStuff == ${id("plate")} && vHole < 0.0) {
+    // So are those of a bench and of what is screwed to a wall.
+    vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
+    float round_ = vStuff == ${id("seat")} ? 0.0028 : 0.0014, reach = max(round_, wide);
+    vec3 U = normalize(cross(abs(N.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), N)), W = cross(N, U);
+    // Which of the two the piece's first edge runs along is told by how its place changes over the screen.
+    vec3 along = normalize(dFdx(vPlace) * dFdx(vDisc.x) + dFdy(vPlace) * dFdy(vDisc.x) + 1e-9 * U);
+    bool first = abs(dot(along, U)) > abs(dot(along, W));
+    vec3 a = first ? U * sign(dot(along, U)) : W * sign(dot(along, W)), b = cross(N, a);
+    b *= sign(dot(b, dFdx(vPlace) * dFdx(vDisc.y) + dFdy(vPlace) * dFdy(vDisc.y)) + 1e-12);
+    vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
+    s.n = normalize(s.n + a * sign(vDisc.x) * off.x + b * sign(vDisc.y) * off.y);
+  }
+#endif
+  if (!pane) {
+    L += uSunLit * sunAt(vPlace, s.n, wide, turn);
+    if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
+  }
+#ifdef WORK
+  if (picture) {
+    vec3 mine = vStuff == ${id("side")} && uSides.a > 0.5 ? uSides.rgb : texture(uPicture, clamp(vAt, 0.0, 1.0)).rgb;
+    sum = ownColour(mine, L);
     s.rough = uGlassy > 0.5 ? 0.0 : 0.55;
-    s.f0 = uGlassy > 0.5 ? 0.0222 : 0.03;
+    s.f0 = uGlassy > 0.5 ? 0.011 : 0.03;
   } else {
-    if (vStuff == ${id("card")}) s.tone = texture(uCard, uCell.xy + vAt * uCell.zw).rgb;
+    if (vStuff == ${id("card")}) s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw).rgb;
     if (vStuff == ${id("frame")}) {
       // The grain runs along each bar, and where two bars meet on the mitre there is a hairline.
       vec2 in_ = uHalf - abs(vAt);
@@ -338,12 +574,12 @@ void main() {
         s.tone *= texture(uOak, (lying ? vAt.yx : vAt.xy) / 1.1 + vec2(uCell.x + (lying ? 0.37 : 0.0), 0.0)).rgb;
       }
       float mitre = abs(in_.x - in_.y) * 0.7071;
-      if (dot(N, uFacing) > 0.9 && max(in_.x, in_.y) < uBar) s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.0006, wide), mitre)) * min(1.0, 0.0006 / max(wide, 0.0006));
+      if (dot(N, uFacing) > 0.9 && max(in_.x, in_.y) < uBar) s.tone *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, max(0.0005, wide), mitre)) * min(1.0, 0.0006 / max(wide, 0.0006));
     }
     sum = s.tone * L;
   }
 #else
-  sum = s.tone * L;
+  sum = pane ? skyAt(-V) : s.tone * L;
   bool cloth = vStuff == ${id("felt")};
   if (cloth || vStuff == ${id("slat")}) {
     vec3 whole, light, way;
@@ -356,19 +592,19 @@ void main() {
       afar = true;
     }
   }
+  if (pane) {
+    // Seen from a lit room at night, the glass in the roof is a mirror: two panes of it, each with two sides.
+    s.f0 = 0.13;
+    s.rough = 0.0;
+    s.n = N;
+  }
 #endif
   bool plaster = vStuff == ${id("wall")} || vStuff == ${id("ceiling")};
-  if (plaster) {
-    // A roller's orange peel, seen close by, and the slow unevenness of a wall skimmed by hand.
-    if (wide < 0.004) { vec3 c = vPlace * 420.0; sum *= 1.0 + 0.06 * uFine[vStuff].y * (noise(c) - noise(c + 0.55 * vec3(0.0, 1.0, 0.0))) * (1.0 - smoothstep(0.0012, 0.004, wide)); }
-    sum *= 0.985 + 0.03 * noise(vPlace * 2.2);
-  }
   // Matt paint mirrors so little, and so blurred, that it waits until the visitor stands still.
-  bool shiny = afar || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && (!plaster || uRest > 0.5 || s.rough < 0.35);
+  bool shiny = afar || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || uSkyLit.g < 0.2 * uUsual);
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = vPlace, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
-    vec2 shift = chance(uvec2(gl_FragCoord.xy));
     for (int k = 0; k < 3; k++) {
       vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
       float w = 1.0;
@@ -379,16 +615,16 @@ void main() {
       if (max(through.x, max(through.y, through.z)) < 0.002) break;
       Met met;
       vec3 from = p + n * 0.0006;
-      if (!meets(from, d, 60.0, met)) break;
+      if (!meets(from, d, 60.0, false, met)) break;
       vec3 q = from + d * met.far;
       int stuff = int(mod(met.info, 64.0) + 0.5), work = int(floor(met.info / 64.0)) - 1;
       reach += met.far;
       vec3 rad;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
-      float most = mix(k == 0 ? 14.0 : 3.0, 1.2, smoothstep(0.05, 0.3, soft));
+      float most = uUsual * mix(k == 0 ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft));
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
-      vec3 around = 0.62 * min(L, vec3(0.8));
+      vec3 around = 0.62 * min(L, vec3(uUsual));
       if (stuff == ${id("pane")}) { sum += through * mix(min(skyAt(d), vec3(most)), around, lost); break; }
       vec3 fn = normalize(met.n);
       if (dot(fn, d) > 0.0) fn = -fn;
@@ -399,14 +635,16 @@ void main() {
       if (stuff == ${id("work")}) {
         o.tone = textureLod(uSmall, vec3(at.xy + at.zw * met.st, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)), 0.0)).rgb;
       }
-      rad = o.tone * textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
+      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunAt(q, fn, cone, fract(turn + 0.37));
+      if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
+      rad = o.tone * light;
       sum += through * mix(min(rad, vec3(most)), around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
-      if (o.f0 < 0.001 || stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")}) break;
+      if (o.f0 < 0.001 || stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")}) break;
       p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0;
     }
   }
-  outColor = vec4(pressed(min(sum, vec3(60.0))), 1.0);
+  outColor = vec4(pressed(min(sum, vec3(200.0))), 1.0);
 }`;
 
 /** Stickers and lettering: flat on a wall, in the light that wall has behind them. */
@@ -443,11 +681,13 @@ void main() {
   vec4 own = texture(uMap, vUv);
   if (own.a < 0.004) discard;
   Met met;
-  vec3 L = vec3(0.4);
-  if (meets(vPlace + vWay * 0.004, -vWay, 0.06, met)) {
+  vec3 L = vec3(0.6 * uUsual);
+  float wide = distance(uEye, vPlace) * uDot;
+  if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {
     vec4 lit = pieceDot(met.piece, 4);
-    L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
+    L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + spotsAt(vPlace, vWay, pieceDot(met.piece, 5), -1, wide);
   }
+  L += uSunLit * sunAt(vPlace, vWay, wide, vec2(0.0));
   outColor = vec4(pressed(own.rgb * uTint * L), own.a);
 }`;
 
@@ -467,6 +707,30 @@ uniform vec3 uWeight;
 ${LIGHT_OF}
 void main() { outColor = vec4(lightOf(uLow, uFull, vUv) * uWeight, 1.0); }`;
 
+/** Which way a painted wall leans, dot for dot: bumps a few millimetres wide, as a roller leaves them, over broader ones. It goes on where it ends. */
+export const PLASTER_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp int;
+in vec2 vUv;
+out vec4 outColor;
+uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float speck(ivec2 p, int every, uint seed) { p = ((p % every) + every) % every; return float(pcg(uint(p.x) + pcg(uint(p.y) + pcg(seed)))) / 4294967296.0; }
+float hill(vec2 at, int every, uint seed) {
+  vec2 p = at * float(every), i = floor(p), f = p - i;
+  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  ivec2 c = ivec2(i);
+  return mix(mix(speck(c, every, seed), speck(c + ivec2(1, 0), every, seed), f.x), mix(speck(c + ivec2(0, 1), every, seed), speck(c + ivec2(1, 1), every, seed), f.x), f.y);
+}
+// Each layer is turned its own way, by whole steps so that it still goes on where it ends: none of them shows its rows and columns.
+float height(vec2 at) {
+  float bumps = 0.6 * hill(mat2(2, 1, -1, 2) * at, 85, 1u) + 0.4 * hill(mat2(1, 3, -3, 1) * at + 0.37, 104, 2u);
+  return 1.15 * smoothstep(0.25, 0.85, bumps) + 1.1 * hill(mat2(1, 1, -1, 1) * at, 43, 3u) + 2.2 * hill(mat2(1, 2, -2, 1) * at, 8, 4u) + 3.0 * hill(mat2(1, 1, -1, 1) * at + 0.21, 5, 5u);
+}
+void main() {
+  float e = 1.0 / 1024.0, h = height(vUv);
+  outColor = vec4(0.5 + 1.1 * vec2(height(vUv + vec2(e, 0.0)) - h, height(vUv + vec2(0.0, e)) - h), 0.5, 1.0);
+}`;
+
 /** One more picture into the one at rest. */
 export const AVERAGE_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -475,7 +739,7 @@ in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uNow, uBefore;
 uniform float uShare;
-void main() { outColor = vec4(mix(texture(uBefore, vUv).rgb, max(texture(uNow, vUv).rgb, 0.0), uShare), 1.0); }`;
+void main() { outColor = vec4(mix(texture(uBefore, vUv).rgb, clamp(texture(uNow, vUv).rgb, -1.0, 1.0), uShare), 1.0); }`;
 
 /** A picture half as large, for the glow round what is very bright. */
 export const HALF_FRAGMENT = /* glsl */ `
@@ -498,7 +762,7 @@ void main() {
 export const FILM_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
-${CURVE.replace("uniform sampler3D", "uniform highp sampler3D")}
+${CURVE}
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uStill, uMoving, uGlowA, uGlowB, uGlowC;
@@ -511,7 +775,7 @@ void main() {
   x = mix(x, texture(uGlowA, vUv).rgb * 0.45 + texture(uGlowB, vUv).rgb * 0.33 + texture(uGlowC, vUv).rgb * 0.22, uGlow);
   vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0);
   x *= 1.0 - uCorners * dot(q, q);
-  vec3 o = curve(max(uBalance * x, 0.0) * exp2(uOpen));
+  vec3 o = toScreen(shown(x));
   float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   outColor = vec4(o + d / 255.0, 1.0);
 }`;

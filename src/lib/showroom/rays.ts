@@ -5,19 +5,21 @@
 import { cross, dot, long, STUFFS } from "./solid";
 import type { LitRoom, Piece } from "./light-map";
 import type { Triple } from "./options";
+import { lightPlace } from "./straight";
+import type { DrawnPiece } from "./straight";
 
 /** How wide both pictures are, in dots. */
 export const RAY_WIDTH = 1024;
 /** Dots a box takes, and a piece. */
 export const BOX_DOTS = 2;
-export const PIECE_DOTS = 5;
+export const PIECE_DOTS = 6;
 /** Pieces that are left together in one box. */
 const LEAF = 2;
 
 export interface Rays {
   /** Two dots a box: its lower corner and where what is in it starts, its upper corner and how many pieces that is (0: two more boxes). */
   boxes: Float32Array<ArrayBuffer>;
-  /** Five dots a piece: its corner and what it is, its two measuring vectors, its pattern's place, and its place on the light. */
+  /** Six dots a piece: its corner and what it is, its two measuring vectors, its pattern's place, its place on the light, and the lamps and works it has to do with. */
   pieces: Float32Array<ArrayBuffer>;
   boxRows: number;
   pieceRows: number;
@@ -34,7 +36,7 @@ export function measuring(piece: Pick<Piece, "u" | "v">): [Triple, Triple] {
   return [times(cross(piece.v, n), 1 / nn), times(cross(n, piece.u), 1 / nn)];
 }
 
-interface Held { piece: Piece; low: Triple; high: Triple; middle: Triple }
+interface Held { piece: DrawnPiece; low: Triple; high: Triple; middle: Triple }
 const empty = (): [Triple, Triple] => [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
 function widen(box: [Triple, Triple], low: Triple, high: Triple) {
   for (let i = 0; i < 3; i += 1) {
@@ -47,9 +49,9 @@ function outside([low, high]: [Triple, Triple]) {
   return x < 0 ? 0 : x * y + y * z + z * x;
 }
 
-/** The pieces a ray can meet, sorted. `size`: the light's side, in samples. */
-export function raysOf(room: Pick<LitRoom, "pieces" | "size">): Rays {
-  const held = room.pieces.map((piece): Held => {
+/** The pieces a ray can meet, sorted. */
+export function raysOf(pieces: readonly DrawnPiece[]): Rays {
+  const held = pieces.map((piece): Held => {
     const box = empty();
     for (const [s, t] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
       const at = [0, 1, 2].map((i) => piece.o[i] + piece.u[i] * s + piece.v[i] * t) as Triple;
@@ -118,21 +120,17 @@ export function raysOf(room: Pick<LitRoom, "pieces" | "size">): Rays {
 
   const rowsFor = (dots: number) => Math.max(1, Math.ceil(dots / RAY_WIDTH));
   const boxRows = rowsFor(boxes.length * BOX_DOTS);
-  // A piece's five dots lie in one row.
+  // A piece's dots lie in one row.
   const across = Math.floor(RAY_WIDTH / PIECE_DOTS);
   const pieceRows = Math.max(1, Math.ceil(order.length / across));
   const made: Rays = { boxes: new Float32Array(boxRows * RAY_WIDTH * 4), pieces: new Float32Array(pieceRows * RAY_WIDTH * 4), boxRows, pieceRows, deep };
   made.boxes.set(boxes.flat());
   order.forEach(({ piece }, i) => {
     const [s, t] = measuring(piece);
-    const rect = piece.rect ? lightPlace(piece.rect, room.size) : [0, 0, 0, 0];
-    made.pieces.set([...piece.o, STUFFS.indexOf(piece.stuff) + 64 * (piece.work + 1), ...s, piece.hole, ...t, piece.rect ? 1 : 0, ...piece.at, ...rect], (Math.floor(i / across) * RAY_WIDTH + (i % across) * PIECE_DOTS) * 4);
+    made.pieces.set([...piece.o, STUFFS.indexOf(piece.stuff) + 64 * (piece.work + 1), ...s, piece.hole, ...t, piece.rect ? 1 : 0, ...piece.at, ...piece.lit, ...piece.near], (Math.floor(i / across) * RAY_WIDTH + (i % across) * PIECE_DOTS) * 4);
   });
   return made;
 }
-
-/** Where a piece's light lies, as shares of the sheet: its first sample's middle, and how far it is to its last. */
-export const lightPlace = ([x, y, w, h]: readonly number[], size: number): [number, number, number, number] => [(x + 0.5) / size, (y + 0.5) / size, (w - 1) / size, (h - 1) / size];
 
 /** Where the light of each of the passage's slats lies, for when they are seen from so far that several meet in one dot. */
 export interface FarSlats {

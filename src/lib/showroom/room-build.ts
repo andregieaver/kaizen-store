@@ -660,5 +660,5 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     sign.renderOrder = 12;
     hanging.add(sign);
   }
-  return { glareMesh, stickers, outer: items, plaqueHigh: PLAQUE.wide / plaqueSheet.aspect, plaques: { sheet: plaqueSheet, map: plaqueMap }, sign };
+  return { glareMesh, stickers, outer: items, plaqueHigh: PLAQUE.wide / plaqueSheet.aspect, sign };
 }

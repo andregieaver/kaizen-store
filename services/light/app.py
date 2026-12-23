@@ -52,7 +52,7 @@ def lit(job, samples):
     sys.path.insert(0, "/light")
     import numpy as np
     from pack import packed
-    from trace import trace
+    from trace import felt, trace
 
     light, ids, took, where = trace(job, "GPU", samples)
     started = time.time()
@@ -62,7 +62,7 @@ def lit(job, samples):
         files[f"{group}-low.webp"], files[f"{group}.webp"] = small, full
         off[group] = [round(middle, 4), round(most, 4)]
     took["packing"] = time.time() - started
-    return files, {"where": where, "samples": samples, "seconds": {k: round(v, 1) for k, v in took.items()}, "off": off, "bytes": sum(len(f) for f in files.values())}
+    return files, {"felt": felt(job["room"], light), "where": where, "samples": samples, "seconds": {k: round(v, 1) for k, v in took.items()}, "off": off, "bytes": sum(len(f) for f in files.values())}
 
 
 # Where a function runs and the way its jobs are sent there are two settings, and the second can only be given when a function is first made:
@@ -101,7 +101,7 @@ def problem_of(job):
         return "not the store's own addresses"
     if room.get("size") not in (512, 1024, 2048) or not isinstance(room.get("stuffs"), list) or not all(isinstance(s, str) and len(s) < 20 for s in room["stuffs"]):
         return "not a room"
-    for name, least, most, count in (("pieces", 16, 20, 12000), ("shut", 9, 9, 400), ("touches", 9, 9, 800), ("spots", 9, 9, 60), ("strips", 11, 11, 400)):
+    for name, least, most, count in (("pieces", 16, 20, 12000), ("shut", 9, 9, 400), ("touches", 9, 9, 800), ("spots", 13, 13, 60), ("strips", 13, 13, 400)):
         rows = room.get(name)
         if not isinstance(rows, list) or len(rows) > count or not all(numbers(row, least, most) for row in rows):
             return f"{name} are not as they should be"
@@ -150,18 +150,17 @@ def door():
 
 @app.local_entrypoint()
 def sample(out: str = "light-sample", samples: int = SAMPLES):
-    """Traces the sample room and writes its files here: run after an install, to see that a card is found and how long a room takes."""
+    """Traces the sample rooms, one of each sort (`sample.json.gz`: {name: job}), and writes their files here, a folder for each: run after an
+    install, to see that a card is found, how long a room takes and what comes out."""
     import gzip
 
     with gzip.open(os.path.join(HERE, "sample.json.gz")) as f:
-        job = json.load(f)
-    began = time.time()
-    files, told = trace_room.remote(job, None, samples)
-    told["whole"] = round(time.time() - began, 1)
-    os.makedirs(out, exist_ok=True)
-    for name, body in files.items():
-        with open(os.path.join(out, name), "wb") as f:
-            f.write(body)
-    with open(os.path.join(out, "done.json"), "w") as f:
-        json.dump(told, f)
-    print(json.dumps(told, indent=1))
+        rooms = json.load(f)
+    began, all_told = time.time(), {}
+    for name, (files, told) in zip(rooms, trace_room.starmap([(job, None, samples) for job in rooms.values()])):
+        os.makedirs(os.path.join(out, name), exist_ok=True)
+        for file, body in {**files, "done.json": json.dumps(told).encode()}.items():
+            with open(os.path.join(out, name, file), "wb") as f:
+                f.write(body)
+        all_told[name] = told
+    print(json.dumps({"whole": round(time.time() - began, 1), **all_told}, indent=1))

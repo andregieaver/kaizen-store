@@ -23,7 +23,7 @@ import { safeFetch } from "./replicate-fetch";
 
 export const LIGHT_BUCKET = "showroom-light";
 /** Part of every key: raised when the tracer (`services/light`) makes another light of the same room, so every room is worked out again. */
-const TRACER = 1;
+const TRACER = 2;
 
 export type RoomLight = { key: string; job: LightJob };
 

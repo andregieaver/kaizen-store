@@ -1,4 +1,4 @@
-# Installs the showroom's light tracer on Modal (D1080, docs/showroom.md) when it changes, and traces a sample room with it. The store's own
+# Installs the showroom's light tracer on Modal (D1080, docs/showroom.md) when it changes, and traces the sample rooms with it. The store's own
 # deploy (ci.yml) does not wait for it: a room asks for its light after it is saved, and is shown in the ordinary look until that is there.
 # MODAL_TOKEN_ID and MODAL_TOKEN_SECRET are the owner's, in this repository's Actions secrets.
 name: Showroom light
@@ -40,7 +40,7 @@ jobs:
           exit "${missing:-0}"
       - run: pip install modal==1.7.1
       - run: modal deploy services/light/app.py
-      - name: Trace the sample room
+      - name: Trace the sample rooms
         run: modal run services/light/app.py::sample --out light-sample
       - uses: actions/upload-artifact@v7
         with:

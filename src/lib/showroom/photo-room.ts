@@ -8,12 +8,14 @@ import type { HangingPlan } from "./hanging";
 import { PHOTO_BASE } from "./options";
 import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./options";
 import type { Photo } from "./photo";
-import type { PlaqueSheet } from "./textures";
+import type { Felt } from "./photo-look";
+import type { HungBox } from "./solid";
+import { plaques, printed } from "./textures";
+import type { Fonts } from "./textures";
 
 export interface PhotoParts {
   plan: HangingPlan;
   shown: readonly RoomWork[];
-  plaques: { sheet: PlaqueSheet; map: THREE.Texture };
   stickers: THREE.InstancedMesh | null;
   stickerMap: THREE.Texture | null;
   sign: THREE.Mesh | null;
@@ -23,6 +25,7 @@ export interface PhotoParts {
 
 export interface PhotoHost {
   sharp: number;
+  fonts: Fonts;
   ring: THREE.Mesh;
   options: RoomOptions;
   parts: () => PhotoParts | null;
@@ -41,7 +44,8 @@ interface Held {
   photo: Photo;
   /** Whether this look draws a room with these choices at all. */
   draws: (options: RoomOptions) => boolean;
-  fits: (parts: PhotoParts) => boolean;
+  /** What hangs in the room as it is now, as solid things; null where the light is another room's. */
+  fits: (parts: PhotoParts) => readonly HungBox[] | null;
 }
 
 export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
@@ -81,9 +85,9 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     const parts = room.parts();
     if (!held || !parts) return;
     drawn = held.draws(room.options);
-    const now = drawn && held.fits(parts);
-    if (now) {
-      const { cells } = parts.plaques.sheet;
+    const boxes = drawn ? held.fits(parts) : null;
+    if (boxes) {
+      const { canvas, cells } = plaques(parts.shown.map(({ title, lines }) => ({ title, lines })), room.fonts, printed(parts.shown.length));
       const decals = [];
       if (parts.sign && parts.signMap) {
         parts.sign.updateMatrixWorld();
@@ -93,22 +97,23 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
         {
           plan: parts.plan,
           works: parts.shown.map((work, i) => ({ key: work.key, bare: work.bare === true, cell: cells[i] })),
-          plaques: parts.plaques.map,
+          boxes,
+          plaques: canvas,
           sticker: parts.stickers && parts.stickerMap ? { mesh: parts.stickers, map: parts.stickerMap } : null,
           decals,
         },
         room.options,
       );
     }
-    take(now);
+    take(boxes !== null);
     // A light from before the last save goes on being shown while the new one is worked out: only the last asked for is spoken of.
-    if (held.address === asked) tell(now ? "on" : "other");
+    if (held.address === asked) tell(boxes ? "on" : "other");
   }
 
-  async function fetched(url: string, late: () => boolean): Promise<Held | null> {
+  async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, sharp: room.sharp, changed: room.changed });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, sharp: room.sharp, changed: room.changed });
     try {
       await photo.ready;
       // The owner may be at the dimmers while it comes.
@@ -125,17 +130,12 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       address: url,
       photo,
       draws: look.photoDraws,
-      fits: ({ plan, shown }) =>
-        solid.solidReady(plan) &&
-        photo.fits(
-          map.litRoom(
-            solid.solidRoom(
-              plan,
-              shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true })),
-              room.options,
-            ),
-          ),
-        ),
+      fits: ({ plan, shown }) => {
+        if (!solid.solidReady(plan)) return null;
+        const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
+        const things = solid.solidRoom(plan, works, room.options);
+        return photo.fits(map.litRoom(things)) ? things.works : null;
+      },
     };
   }
 
@@ -158,15 +158,14 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     }
     if (state === "off") due = true;
     void (async () => {
-      const there = await fetch(`${url}/done.json`).then(
-        (answer) => answer.ok,
-        () => false,
-      );
+      const there = await fetch(`${url}/done.json`)
+        .then((answer) => (answer.ok ? (answer.json() as Promise<{ felt?: Felt }>) : null))
+        .catch(() => null);
       if (late()) return;
       if (!there) return tell("waiting");
       tell("coming");
       try {
-        const next = await fetched(url, late);
+        const next = await fetched(url, there.felt ?? {}, late);
         if (!next) return;
         held?.photo.dispose();
         held = next;

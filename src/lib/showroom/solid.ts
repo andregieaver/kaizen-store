@@ -33,6 +33,8 @@ export const STUFFS = [
   "lens", // a spot's lit lens
   "pane", // the glass in the roof
   "card", // the plaque beside a work
+  "plate", // white plastic: sockets, a switch, the smoke detector and what else a real room has
+  "slot", // and what is black in them
 ] as const;
 export type Stuff = (typeof STUFFS)[number];
 
@@ -57,10 +59,20 @@ export interface Sheet {
   seenOnly?: true;
 }
 
-/** A spot over a work: where its light leaves it, where it points, and how wide its beam is (the whole angle, in radians). `power` evens out how far off it hangs and how wide it shines. */
-export interface SpotLamp { at: Triple; aim: Triple; wide: number; power: number; work: number }
-/** A strip of light: its middle, how far it runs (a half of it, as a vector), how wide it is and the way it shines. */
-export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple; group: "strips" | "halo" }
+/**
+ * A spot over a work: where its light leaves it, where it points, and the way across its beam. `wide`: how far to the side and up from there
+ * its light has fallen to half, as the tangents of those angles (`beam`). `power`: what it gives where it points, such that the middle of any
+ * work gets as much light as that of any other: 1, but for what sets each lamp a little apart from the next.
+ */
+export interface SpotLamp { at: Triple; aim: Triple; side: Triple; wide: Pair; power: number; work: number }
+/** A strip of light: its middle, how far it runs (a half of it, as a vector), how wide it is, the way it shines and how widely (the whole angle, in radians), and how strong it is beside the others of its kind. */
+export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple; spread: number; power: number; group: "strips" | "halo" }
+/**
+ * A work as something in the way of its lamp's light, in its own measure (to its right, up, out from the wall; `at` is its middle on the wall
+ * and `x` its right): half its size with the frame, where it starts and ends out from the wall, half the opening in its frame and how far out the
+ * card or the picture in there lies (null: it has no frame), and the middle of its plaque.
+ */
+export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair }
 /** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
 export interface SolidWork { width: number; height: number; bare: boolean }
 export interface SolidChoices { frames: FrameKey; passage: PassageKey; plaques: PlaqueKey }
@@ -70,14 +82,16 @@ export interface Solid {
   shut: Sheet[];
   spots: SpotLamp[];
   strips: StripLamp[];
+  /** Each work by its place in the plan. */
+  works: HungBox[];
   /** Where something lies flat against a wall, the floor or the ceiling: no light is worked out for what it covers, so its dark never shows round its edge. */
   touches: Pick<Sheet, "o" | "u" | "v">[];
 }
 
 /** How far a work hangs off its wall: the strip behind it lights the wall through this gap. */
-export const STAND_OFF = 0.026;
+export const STAND_OFF = 0.02;
 /** The ledge under the ceiling the LED strips lie on: its upper side this far under the ceiling, so thick and so deep. */
-export const LEDGE = { under: 0.13, thick: 0.04, deep: 0.075 };
+export const LEDGE = { under: 0.2, thick: 0.03, deep: 0.11 };
 /** The joint where a wall ends over the floor: so high, and so deep into the wall. */
 export const JOINT = { high: 0.014, deep: 0.008 };
 /** A work's plaque is a card this thick, and this high for its width (`paint.plaques`). */
@@ -87,9 +101,23 @@ export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.022 };
 /** How far inside a wall's face something behind it ends. */
 const INSIDE = 0.005;
 /** How many samples of light a metre of each thing is given. */
-const FINE = { wall: 46, near: 210, ceiling: 46, well: 46, floor: 84, ledge: 40, lining: 60, frame: 110, work: 150, small: 40, seat: 90, slat: 60, card: 90 };
-/** How far round a work its wall is given more light samples: to its left, to its right (its plaque hangs there), over it and under it. */
-const NEAR = { left: 0.16, right: 0.33, over: 0.16, under: 0.3 };
+const FINE = { wall: 52, near: 210, ceiling: 52, well: 46, floor: 84, ledge: 40, lining: 60, frame: 110, work: 60, small: 40, seat: 90, slat: 60, card: 60 };
+/** How far round a work its wall is given more light samples: as far as the strip behind it glows. */
+const NEAR = 0.15;
+/** Where the pattern of wood cut across starts: the shader draws its rings rather than its grain there. */
+export const ENDS = 100;
+/** What a spot spills beside its beam, as a share of what it sends where it points. */
+export const SPILL = 0.012;
+/**
+ * What a spot sends some way, as a share of what it sends where it points. `u` and `v`: how far to the side and up that is, each in widths of
+ * its beam; `z`: the cosine of the whole angle. The shader and the tracer reckon the same (`spotsAt` in `photo-shaders.ts`, `spot` in `trace.py`).
+ */
+export const beam = (u: number, v: number, z: number): number => (z <= 0 ? 0 : 2 ** -((u * u + v * v) ** 1.25) + SPILL * z ** 4);
+/** What sets one lamp a little apart from the next, from -1 to 1: always the same for the same lamp. */
+const lot = (i: number, k: number): number => {
+  const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453;
+  return 2 * (v - Math.floor(v)) - 1;
+};
 
 const add = (a: Triple, b: Triple): Triple => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const times = (a: Triple, k: number): Triple => [a[0] * k, a[1] * k, a[2] * k];
@@ -121,6 +149,9 @@ export function benchesOf(plan: Pick<HangingPlan, "rooms" | "passage">): RoomBen
   return benches;
 }
 
+/** The opening in a room's ceiling: half its size each way, and how many panes lie in it from end to end. */
+export const roofOf = (room: PlanRoom) => ({ half: [room.x * 0.18, room.z * 0.31] as Pair, panes: Math.max(4, Math.round((room.z * 0.62) / 1.3)) });
+
 /** Whether the photoreal look can show a room as it is planned: not yet one with glass on the garden. */
 export const solidReady = (plan: Pick<HangingPlan, "windows" | "corners">): boolean => plan.windows.length === 0 && plan.corners.length === 0;
 
@@ -131,6 +162,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   const spots: SpotLamp[] = [];
   const strips: StripLamp[] = [];
   const touches: Solid["touches"] = [];
+  const hungBoxes: HungBox[] = [];
   const sheet = (stuff: Stuff, o: Triple, u: Triple, v: Triple, fine: number, more: Partial<Sheet> = {}) => {
     const made: Sheet = { stuff, o, u, v, at: [0, 0, long(u), long(v)], work: -1, fine, ...more };
     sheets.push(made);
@@ -156,11 +188,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     buildRoom(room);
     buildCeiling(room);
     buildRails(room);
+    fittings(room);
   }
   if (passage) buildPassage();
   for (const bench of benchesOf(plan)) buildBench(bench);
   plan.placements.forEach(hang);
-  return { sheets, shut, spots, strips, touches };
+  return { sheets, shut, spots, strips, works: hungBoxes, touches };
 
   function buildRoom(room: PlanRoom) {
     for (const wall of wallsOf(room)) {
@@ -181,10 +214,11 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         });
       });
       // The joint at its foot: the dark face a little way in, and the plaster's own underside over it.
-      const parts: Pair[] = opened ? [[from, wall.length / 2 - half], [wall.length / 2 + half, to]] : [[from, to]];
+      const door = passage ? passage.x / 2 : 0;
+      const parts: Pair[] = opened ? [[from - JOINT.deep, wall.length / 2 - door], [wall.length / 2 + door, to + JOINT.deep]] : [[from - JOINT.deep, to + JOINT.deep]];
       for (const [a, b] of parts) {
-        const foot: Triple = [wall.ox + wall.dx * (a - JOINT.deep), 0, wall.oz + wall.dz * (a - JOINT.deep)];
-        const run = times(d, b - a + 2 * JOINT.deep);
+        const foot: Triple = [wall.ox + wall.dx * a, 0, wall.oz + wall.dz * a];
+        const run = times(d, b - a);
         sheet("gap", add(foot, times(n, -JOINT.deep)), run, [0, JOINT.high, 0], 0);
         sheet("gap", add(add(foot, [0, JOINT.high, 0]), times(n, -JOINT.deep)), run, times(n, JOINT.deep), 0);
       }
@@ -204,20 +238,19 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     shut.push(plain("back", [room.cx - hx - 0.1, -0.04, room.cz + hz + 0.1], [room.x + 0.2, 0, 0], [0, 0, -room.z - 0.2]));
   }
 
-  // The stretches of a wall round the works on it, and beside its plaques.
+  // The stretches of a wall round the works on it.
   function nearWorks(room: PlanRoom, wall: Wall, from: number, span: number, high: number): Sheet["near"] {
     const on = plan.placements.filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz);
     if (on.length === 0) return undefined;
-    const right = choices.plaques === "below" ? NEAR.left : NEAR.right;
     const along = (p: HungWork) => (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz - from;
     return {
-      s: joined(on.map((p): Pair => [(along(p) - p.w / 2 - NEAR.left) / span, (along(p) + p.w / 2 + right) / span])),
-      t: joined(on.map((p): Pair => [(p.y - p.h / 2 - NEAR.under - JOINT.high) / high, (p.y + p.h / 2 + NEAR.over - JOINT.high) / high])),
+      s: joined(on.map((p): Pair => [(along(p) - p.w / 2 - NEAR) / span, (along(p) + p.w / 2 + NEAR) / span])),
+      t: joined(on.map((p): Pair => [(p.y - p.h / 2 - NEAR - JOINT.high) / high, (p.y + p.h / 2 + NEAR - JOINT.high) / high])),
       fine: FINE.near,
     };
   }
 
-  // The plaster ledge under the ceiling with a strip lying on it, out of sight: what is seen is the light it throws up the wall and over the ceiling.
+  // The plaster ledge under the ceiling with a strip lying on it, out of sight, turned to the middle of the room: what is seen is the light it throws over the ceiling.
   function ledge(room: PlanRoom, wall: Wall, from: number, to: number) {
     const p: Place = { o: [wall.ox + wall.dx * from, room.h - LEDGE.under - LEDGE.thick, wall.oz + wall.dz * from], x: [wall.dx, 0, wall.dz], y: [0, 1, 0], z: [wall.nx, 0, wall.nz] };
     const span = to - from;
@@ -225,13 +258,15 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const end = wall.dz === 0 ? LEDGE.deep : 0;
     box(p, "ceiling", [LEDGE.deep, span - LEDGE.deep], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, ["z+"]);
     box(p, "ceiling", [end, span - end], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, ["y-", "y+"]);
-    strips.push({ at: placeIn(p, span / 2, LEDGE.thick + 0.006, 0.03), half: times(p.x, span / 2 - 0.05), wide: 0.012, way: [0, 1, 0], group: "strips" });
+    strips.push({ at: placeIn(p, span / 2, LEDGE.thick + 0.009, 0.04), half: times(p.x, span / 2 - 0.06), wide: 0.012, way: unit(add(times(p.z, 0.8), [0, 0.6, 0])), spread: 2, power: 1, group: "strips" });
   }
 
   function buildCeiling(room: PlanRoom) {
     const [hx, hz] = [room.x / 2, room.z / 2];
-    const a = room.x * 0.18;
-    const b = room.z * 0.31;
+    const {
+      half: [a, b],
+      panes,
+    } = roofOf(room);
     const top = room.h + WELL_DEEP;
     sheet("ceiling", [room.cx - hx, room.h, room.cz - hz], [room.x, 0, 0], [0, 0, room.z], FINE.ceiling, {
       at: [room.cx - hx, room.cz - hz, room.x, room.z],
@@ -265,7 +300,6 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       bar(0, side * (b - edge / 2), 2 * a, false, deep, edge, edge + 0.006, edge + 0.024);
     }
     bar(0, 0, 2 * b, true, slim);
-    const panes = Math.max(4, Math.round((room.z * 0.62) / 1.3));
     for (let k = 1; k < panes; k += 1) bar(0, -b + (k * 2 * b) / panes, 2 * a, false, deep);
     // Over the ceiling and round the well, for the tracer alone.
     const out = 0.04;
@@ -298,8 +332,13 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     for (const [z, way] of [[south, -1], [north, 1]] as Pair[]) {
       const inner = half - PROUD;
       const [z0, z1] = way < 0 ? [z, z - REVEAL] : [z + REVEAL, z];
-      sheet("wall", [-inner, 0, z0], [0, 0, z1 - z0], [0, h - PROUD, 0], FINE.lining);
-      sheet("wall", [inner, 0, z1], [0, 0, z0 - z1], [0, h - PROUD, 0], FINE.lining);
+      const foot = JOINT.high;
+      for (const [s, o, run] of [[-1, z0, z1 - z0], [1, z1, z0 - z1]]) {
+        sheet("wall", [s * inner, foot, o], [0, 0, run], [0, h - PROUD - foot, 0], FINE.lining);
+        // The joint over the floor goes on round the corner.
+        sheet("gap", [s * half, 0, o], [0, 0, run], [0, foot, 0], 0);
+        sheet("gap", [s * half, foot, o], [0, 0, run], [-s * PROUD, 0, 0], 0);
+      }
       sheet("wall", [-inner, h - PROUD, z1], [2 * inner, 0, 0], [0, 0, z0 - z1], FINE.lining);
     }
     const [z0, z1] = [south - REVEAL, north + REVEAL];
@@ -339,7 +378,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         const flip = s > 0 === up;
         // Turned so that it looks into the passage.
         sheet("strip", flip ? add(o, back) : o, flip ? times(back, -1) : back, inwards, 0, { seenOnly: true });
-        strips.push({ at: add(add(o, times(back, 0.5)), add(times(inwards, 0.5), [-s * 0.002, up ? -0.002 : 0.002, 0])), half: times(back, 0.5), wide: wide * Math.SQRT2, way: unit([-s, up ? -1 : 1, 0]), group: "strips" });
+        strips.push({ at: add(add(o, times(back, 0.5)), add(times(inwards, 0.5), [-s * 0.002, up ? -0.002 : 0.002, 0])), half: times(back, 0.5), wide: wide * Math.SQRT2, way: unit([-s, up ? -1 : 1, 0]), spread: Math.PI, power: 0.7, group: "strips" });
       }
     }
     // Round the passage, for the tracer alone.
@@ -367,7 +406,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     // The grain runs the seat's length.
     sheet("seat", placeIn(p, a, y[1], b), times(p.z, -2 * b), times(p.x, -2 * a), FINE.seat, { at: [0.2, 0.1, 2 * b, 2 * a] });
     sheet("seat", placeIn(p, -a, y[0], b), times(p.z, -2 * b), times(p.x, 2 * a), FINE.seat, { at: [0.5, 0.9, 2 * b, 2 * a] });
-    box(p, "seat", [-a, a], y, [-b, b], FINE.seat, ["x-", "x+", "z-", "z+"]);
+    box(p, "seat", [-a, a], y, [-b, b], FINE.seat, ["x-", "x+"]);
+    // Its two ends show the wood cut across: their pattern is told from ENDS on.
+    box(p, "seat", [-a, a], y, [-b, b], FINE.seat, ["z-", "z+"], { at: [ENDS, 0.1, 2 * a, y[1] - y[0]] });
     for (const end of [-0.6, 0.6]) {
       const [n, m]: Pair = [end - 0.013, end + 0.013];
       const steel = (x: Pair, high: Pair, sides: readonly Side[]) => box(p, "steel", x, high, [n, m], FINE.small, sides);
@@ -377,7 +418,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     }
     const under = y[0] - 0.004;
     sheet("strip", placeIn(p, -0.012, under, 0.74), times(p.z, -1.48), times(p.x, 0.024), 0, { seenOnly: true });
-    strips.push({ at: placeIn(p, 0, under - 0.002, 0), half: times(p.z, 0.74), wide: 0.024, way: [0, -1, 0], group: "strips" });
+    strips.push({ at: placeIn(p, 0, under - 0.002, 0), half: times(p.z, 0.74), wide: 0.024, way: [0, -1, 0], spread: Math.PI, power: 0.3, group: "strips" });
   }
 
   // A work on its wall: the frame, the card round it, the picture, the strip behind it and the spot over it.
@@ -389,11 +430,20 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const p: Place = { o: [placement.x, placement.y, placement.z], x: [Math.cos(placement.yaw), 0, -Math.sin(placement.yaw)], y: [0, 1, 0], z: [placement.nx, 0, placement.nz] };
     const mine = { work: i };
     const [w, h] = [placement.w / 2, placement.h / 2];
+    const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high);
+    const deep = canvas ? (frame.bar ? BARE.depth : frame.depth) : frame.depth;
+    hungBoxes.push({
+      at: p.o,
+      x: p.x,
+      half: [w, h],
+      deep: [STAND_OFF, STAND_OFF + deep],
+      open: canvas ? null : { half: [w - frame.bar, h - frame.bar], sunk: STAND_OFF + deep - FRAME_SINK },
+      card: [label.x, label.y],
+    });
     const [pw, ph] = [work.width / 2, work.height / 2];
     const picture = (z: number) => sheet("work", placeIn(p, -pw, -ph, z), times(p.x, 2 * pw), [0, 2 * ph, 0], FINE.work, { ...mine, at: [0, 0, 1, 1] });
     if (canvas) {
       // On its stretcher: the picture goes on round its four sides, as a mirror of its own edge.
-      const deep = frame.bar ? BARE.depth : frame.depth;
       const [z0, z1] = [STAND_OFF, STAND_OFF + deep];
       picture(z1);
       const [su, sv] = [deep / work.width, deep / work.height];
@@ -435,23 +485,22 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         });
         const c = MOUNT_CARD;
         const slant = (o: Triple, u: Triple, v: Triple) => sheet("mount", o, u, v, FINE.frame, { ...mine, at: [0, 0, long(u), 0] });
-        const deep = sunk - c;
+        const window = sunk - c;
         slant(placeIn(p, -pw - c, -ph - c, sunk), add(times(p.x, c), times(p.z, -c)), [0, 2 * (ph + c), 0]);
-        slant(placeIn(p, pw, -ph - c, deep), add(times(p.x, c), times(p.z, c)), [0, 2 * (ph + c), 0]);
-        slant(placeIn(p, -pw - c, ph, deep), times(p.x, 2 * (pw + c)), add([0, c, 0], times(p.z, c)));
+        slant(placeIn(p, pw, -ph - c, window), add(times(p.x, c), times(p.z, c)), [0, 2 * (ph + c), 0]);
+        slant(placeIn(p, -pw - c, ph, window), times(p.x, 2 * (pw + c)), add([0, c, 0], times(p.z, c)));
         slant(placeIn(p, -pw - c, -ph - c, sunk), times(p.x, 2 * (pw + c)), add([0, c, 0], times(p.z, -c)));
-        picture(deep);
+        picture(window);
       } else picture(sunk);
     }
     sheet("back", placeIn(p, w, -h, STAND_OFF), times(p.x, -2 * w), [0, 2 * h, 0], 0, mine);
-    const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high);
     const [cw, ch] = [PLAQUE.wide / 2, CARD.high / 2];
     sheet("card", placeIn(p, label.x - cw, label.y - ch, CARD.thick), times(p.x, 2 * cw), [0, 2 * ch, 0], FINE.card, { ...mine, at: [0, 0, 1, 1] });
     box(p, "card", [label.x - cw, label.x + cw], [label.y - ch, label.y + ch], [0, CARD.thick], FINE.card, ["x-", "x+", "y-", "y+"], { ...mine, at: [0, 0, 0, 0] });
     touches.push({ o: placeIn(p, label.x - cw, label.y - ch, 0), u: times(p.x, 2 * cw), v: [0, 2 * ch, 0] });
     // The strip behind it runs round its back a finger's width in from the edge, shining out and at the wall.
     const inset = Math.min(0.012, w / 4, h / 4);
-    const glow = (x: number, y: number, run: Triple, way: Triple) => strips.push({ at: placeIn(p, x, y, STAND_OFF - 0.004), half: run, wide: 0.008, way: unit(add(way, times(p.z, -1))), group: "halo" });
+    const glow = (x: number, y: number, run: Triple, way: Triple) => strips.push({ at: placeIn(p, x, y, STAND_OFF - 0.004), half: run, wide: 0.008, way: unit(add(way, times(p.z, -1))), spread: Math.PI, power: 1, group: "halo" });
     for (const s of [-1, 1]) {
       glow(s * (w - inset), 0, [0, h - inset, 0], times(p.x, s));
       glow(0, s * (h - inset), times(p.x, w - inset), [0, s, 0]);
@@ -459,12 +508,19 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     buildSpot(placement, room, i, p);
   }
 
-  // The lamp over a work: an adapter in the rail, a stem and a head turned to the work.
+  // The lamp over a work: an adapter in the rail, a stem and a head turned to the work. No two were set by the same hand: each hangs a little
+  // to one side, points a little beside and burns a little stronger or weaker.
   function buildSpot(placement: HungWork, room: PlanRoom, i: number, p: Place) {
     const over = room.h - 0.21;
-    const at = placeIn(p, 0, over - placement.y, RAIL_OFFSET);
-    const aim = unit([placement.x - at[0], placement.y - at[1], placement.z - at[2]]);
-    const far = Math.hypot(placement.x - at[0], placement.y - at[1], placement.z - at[2]);
+    const along = p.x[0] * (placement.x - room.cx) + p.x[2] * (placement.z - room.cz);
+    const reach = (Math.abs(p.x[0]) > 0.5 ? room.x : room.z) / 2 - RAIL_OFFSET - 0.06;
+    const beside = Math.abs(along) < reach ? Math.min(reach, Math.max(-reach, along + lot(i, 1) * Math.min(0.11, placement.w * 0.15))) - along : 0;
+    const at = placeIn(p, beside, over - placement.y, RAIL_OFFSET);
+    // Its light falls steeply and from near on a work's upper edge: it points under the middle, and its beam is so wide that the work, not the wall over it, is what is bright.
+    const [upper, lower] = [0.5, -0.5].map((share) => Math.atan2(RAIL_OFFSET, over - (placement.y + share * placement.h)));
+    const middle = Math.atan2(RAIL_OFFSET, over - placement.y);
+    const down = middle - 0.22 * (upper - lower) + 0.012 * lot(i, 2);
+    const aim = unit(add(add(times(p.x, 0.02 * lot(i, 3) - beside), times(p.y, -RAIL_OFFSET / Math.tan(down))), times(p.z, -RAIL_OFFSET)));
     const top = room.h - RAIL_HIGH;
     const steep = -aim[1];
     const joint = over + Math.min(HEAD_RADIUS / Math.max(Math.sqrt(1 - steep * steep), 1e-3), HEAD_BACK / Math.max(steep, 1e-3));
@@ -494,10 +550,74 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     disc(front, HEAD_RADIUS, "metal", 0.0295 / HEAD_RADIUS, 1);
     disc(back, HEAD_RADIUS, "metal", 0, -1);
     disc(lens, 0.0295, "lens", 0, 1, { seenOnly: true, work: i });
-    // As wide a beam as takes the whole work in, with soft edges beyond it, and as bright on a large work far off as on a small one near.
-    const reach = Math.hypot(placement.w, placement.h) / 2;
-    const wide = Math.min(1.75, Math.max(0.7, 2 * Math.atan((reach * 1.45) / far)));
-    spots.push({ at: add(at, times(aim, front + 0.004)), aim, wide, power: (far / 2.2) ** 2, work: i });
+    const from = add(at, times(aim, front + 0.004));
+    const to = add([placement.x, placement.y, placement.z], times(from, -1));
+    const far = long(to);
+    const wide: Pair = [Math.max(0.14, placement.w / 2 / far / 0.8) * (1 + 0.05 * lot(i, 4)), Math.tan(Math.min(0.42, Math.max(0.157, 0.96 * (upper - lower)))) * (1 + 0.05 * lot(i, 5))];
+    const z = dot(to, aim) / far;
+    const middling = beam(dot(to, a) / far / z / wide[0], dot(to, head.y) / far / z / wide[1], z);
+    const facing = -dot(to, p.z) / far;
+    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (1 + 0.07 * lot(i, 6)), work: i });
+  }
+
+  // What no real room is without: a smoke detector and an air slot overhead, sockets by the floor, a switch by the doorway and a small box
+  // that keeps an eye on how damp the air is. Each only where nothing hangs.
+  function fittings(room: PlanRoom) {
+    const top: Place = { o: [room.cx, room.h, room.cz], x: [1, 0, 0], y: [0, 0, 1], z: [0, -1, 0] };
+    const clear = roofOf(room).half[0] + 0.4;
+    drum({ ...top, o: placeIn(top, clear, room.z * 0.13, 0) }, [[0.054, 0, 0.012], [0.045, 0.012, 0.038]]);
+    const slot: Place = { ...top, o: placeIn(top, -clear, 0, 0) };
+    box(slot, "plate", [-0.036, 0.036], [-0.62, 0.62], [0, 0.003], FINE.small, ["x-", "x+", "y-", "y+", "z+"]);
+    touches.push({ o: placeIn(slot, -0.036, -0.62, 0), u: times(slot.x, 0.072), v: times(slot.y, 1.24) });
+    for (const x of [-0.017, 0.017]) sheet("slot", placeIn(slot, x - 0.0085, -0.6, 0.0033), times(slot.x, 0.017), times(slot.y, 1.2), 0);
+
+    const walls = wallsOf(room);
+    const opened = (wall: Wall) => passage !== null && wall.dz === 0 && (Math.abs(wall.oz - passage.south) < 1e-6 || Math.abs(wall.oz - passage.north) < 1e-6);
+    const on = (wall: Wall, s: number, y: number): Place => ({ o: [wall.ox + wall.dx * s, y, wall.oz + wall.dz * s], x: [wall.dx, 0, wall.dz], y: [0, 1, 0], z: [wall.nx, 0, wall.nz] });
+    const free = (wall: Wall, s: number, y: number) =>
+      plan.placements.every((q) => {
+        if (q.room !== room.index || q.nx !== wall.nx || q.nz !== wall.nz) return true;
+        const beside = Math.abs((q.x - wall.ox) * wall.dx + (q.z - wall.oz) * wall.dz - s) - q.w / 2;
+        return beside > 0.42 || Math.abs(q.y - y) - q.h / 2 > 0.2;
+      });
+    // A plate's own pattern is told from its middle, ten metres off for each kind: the shader draws its sockets or its rocker by it.
+    const plate = (at: Place, half: Pair, deep: number, kind: number) => {
+      const [w, h] = half;
+      box(at, "plate", [-w, w], [-h, h], [0, deep], FINE.small, ["x-", "x+", "y-", "y+"]);
+      sheet("plate", placeIn(at, -w, -h, deep), times(at.x, 2 * w), times(at.y, 2 * h), FINE.card, { at: [10 * kind - w, -h, 2 * w, 2 * h] });
+      touches.push({ o: placeIn(at, -w, -h, 0), u: times(at.x, 2 * w), v: times(at.y, 2 * h) });
+    };
+    const first = (wall: Wall, places: number[], y: number) => places.find((s) => s > 0.2 && s < wall.length - 0.2 && free(wall, s, y));
+    walls.forEach((wall, k) => {
+      const end = wall.length;
+      if (opened(wall)) {
+        const s = first(wall, [end / 2 + passage!.x / 2 + 0.17, end / 2 - passage!.x / 2 - 0.17], 1.05);
+        if (s !== undefined) plate(on(wall, s, 1.05), [0.0405, 0.0405], 0.009, 2);
+        return;
+      }
+      if (k % 2 === 1 || !passage) {
+        const s = first(wall, k % 4 < 2 ? [end - 0.75, 0.75, end / 2] : [0.6, end - 0.6, end / 2], 0.3);
+        if (s !== undefined) plate(on(wall, s, 0.3), [0.076, 0.0405], 0.009, 1);
+      } else {
+        const s = first(wall, [0.34, end - 0.34], 1.42);
+        if (s !== undefined) plate(on(wall, s, 1.42), [0.034, 0.05], 0.022, 3);
+      }
+    });
+  }
+
+  // Something round on the ceiling or a wall, in steps: each so wide, from so far out to so far.
+  function drum(p: Place, steps: Triple[]) {
+    const sides = 16;
+    steps.forEach(([r, z0, z1], i) => {
+      for (let k = 0; k < sides; k += 1) {
+        const [f, g] = [(k / sides) * 2 * Math.PI, ((k + 1) / sides) * 2 * Math.PI];
+        const from = placeIn(p, r * Math.cos(f), r * Math.sin(f), z0);
+        sheet("plate", from, add(placeIn(p, r * Math.cos(g), r * Math.sin(g), z0), times(from, -1)), times(p.z, z1 - z0), FINE.small);
+      }
+      sheet("plate", placeIn(p, -r, -r, z1), times(p.x, 2 * r), times(p.y, 2 * r), FINE.small, { cut: { kind: "disc", hole: i + 1 < steps.length ? steps[i + 1][0] / r : 0 } });
+    });
+    const [r] = steps[0];
+    touches.push({ o: placeIn(p, -r, -r, 0), u: times(p.x, 2 * r), v: times(p.y, 2 * r) });
   }
 }
 

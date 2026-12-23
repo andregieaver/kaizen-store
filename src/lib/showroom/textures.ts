@@ -998,46 +998,56 @@ function wrapLines(g: CanvasRenderingContext2D, text: string, most: number): str
   return lines;
 }
 
+/** How plaques are painted: so many dots across a card, its paper, the line round it, the ink of the title and of the lines, and the size of their type on a card 320 wide. */
+export interface PlaqueStyle { wide: number; paper: string; rim: string | null; ink: string; second: string; type: [number, number] }
+const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", ink: "#1f1c18", second: "#4a433b", type: [31, 25] };
+/** Black on white card, finer the fewer there are: for the photoreal look (D1080), where the light gives a card its edge. */
+export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fbfbf9", rim: null, ink: "#0e0d0c", second: "#262422", type: [27, 21] });
+
 /**
  * One sheet with every wall plaque on it. Returns the canvas and, for each plaque, the part of the sheet it
  * takes (u0, v0, u1, v1 with v upward) so one flat shape can show them all.
  * @param entries {{title: string, lines: string[]}[]}
  */
-export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "body">): PlaqueSheet {
+export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "body">, style = PAINTED): PlaqueSheet {
   const cellW = 320;
   const cellH = 200;
+  const fine = style.wide / cellW;
   const columns = Math.min(4, Math.max(1, entries.length));
   const rows = Math.ceil(entries.length / columns);
-  const canvas = canvasOf(columns * cellW, rows * cellH);
+  const canvas = canvasOf(columns * cellW * fine, rows * cellH * fine);
   const g = canvas.getContext("2d")!;
+  g.scale(fine, fine);
   const cells = entries.map((entry, i): PlaqueCell => {
     const x = (i % columns) * cellW;
     const y = Math.floor(i / columns) * cellH;
-    g.fillStyle = "#f6f3ec";
+    g.fillStyle = style.paper;
     g.fillRect(x, y, cellW, cellH);
-    g.strokeStyle = "rgba(60,52,44,0.25)";
-    g.lineWidth = 2;
-    g.strokeRect(x + 1, y + 1, cellW - 2, cellH - 2);
-    g.fillStyle = "#1f1c18";
+    if (style.rim) {
+      g.strokeStyle = style.rim;
+      g.lineWidth = 2;
+      g.strokeRect(x + 1, y + 1, cellW - 2, cellH - 2);
+    }
+    g.fillStyle = style.ink;
     g.textBaseline = "alphabetic";
-    g.font = `500 31px ${fonts.body}`;
+    g.font = `500 ${style.type[0]}px ${fonts.body}`;
     let at = y + 52;
     for (const line of wrapLines(g, entry.title, cellW - 44).slice(0, 2)) {
       g.fillText(line, x + 22, at);
-      at += 37;
+      at += style.type[0] + 6;
     }
-    g.fillStyle = "#4a433b";
-    g.font = `400 25px ${fonts.body}`;
+    g.fillStyle = style.second;
+    g.font = `400 ${style.type[1]}px ${fonts.body}`;
     at += 6;
     for (const line of entry.lines) {
       g.fillText(line, x + 22, at);
-      at += 33;
+      at += style.type[1] + 8;
     }
     return {
-      u0: x / canvas.width,
-      u1: (x + cellW) / canvas.width,
-      v0: 1 - (y + cellH) / canvas.height,
-      v1: 1 - y / canvas.height,
+      u0: x / (columns * cellW),
+      u1: (x + cellW) / (columns * cellW),
+      v0: 1 - (y + cellH) / (rows * cellH),
+      v1: 1 - y / (rows * cellH),
     };
   });
   return { canvas, cells, aspect: cellW / cellH };

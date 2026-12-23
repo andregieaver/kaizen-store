@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+
+import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
+import { facing, litRoom, type Piece } from "./light-map";
+import type { Triple } from "./options";
+import { SUN_WAY } from "./photo-look";
+import { firstMet } from "./rays-test-support";
+import { raysOf } from "./rays";
+import { long, solidRoom, STUFFS, type SolidWork } from "./solid";
+import { closesFor, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, LIVE, roofNumbers, shareOf, spotAt, type View } from "./straight";
+
+/**
+ * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
+ * no lamp may be missing where it is seen, and the sun has to come in where the roof is open and nowhere else.
+ */
+
+const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
+
+function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none") {
+  const works: SolidWork[] = Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare: false }));
+  const plan = planHanging(works.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
+  const solid = solidRoom(plan, works, { frames, passage, plaques: "beside" });
+  const lit = litRoom(solid);
+  return { plan, solid, lit, drawn: drawnPieces(lit, solid.works, plan.rooms) };
+}
+const on = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((i) => p.o[i] + p.u[i] * s + p.v[i] * t) as Triple;
+const listed = (packed: number) => [0, 1, 2].map((k) => ((packed >> (8 * k)) & 255) - 1).filter((i) => i >= 0);
+
+describe("the spots", () => {
+  it.each([[6, "none"], [20, "black"], [30, "slats"]] as const)("give the middle of each of %i works the same light, and the work more than the wall over it (%s)", (count, passage) => {
+    const { solid } = room(count, "black", passage);
+    solid.spots.forEach((spot, i) => {
+      const box = solid.works[i];
+      const out: Triple = [-box.x[2], 0, box.x[0]];
+      const at = (x: number, y: number): Triple => [box.at[0] + box.x[0] * x, box.at[1] + y, box.at[2] + box.x[2] * x];
+      const middle = spotAt(spot, at(0, 0), out);
+      expect(middle).toBeGreaterThan(0.85);
+      expect(middle).toBeLessThan(1.15);
+      expect(spotAt(spot, at(0, box.half[1] + 0.8), out)).toBeLessThan(0.25 * middle);
+      expect(spotAt(spot, at(0, -box.half[1]), out)).toBeGreaterThan(0.45 * middle);
+    });
+  });
+
+  it.each([[6, "canvas", "none"], [20, "black", "black"], [30, "white", "slats"]] as const)("are named on every piece they reach, with %i works in %s frames (%s)", (count, frames, passage) => {
+    const { plan, solid, drawn } = room(count, frames, passage);
+    let seed = 5;
+    const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const live = drawn.filter((piece) => LIVE.includes(piece.stuff));
+    expect(live.length).toBeGreaterThan(100);
+    for (const piece of live) {
+      const lamps = piece.near.slice(0, 3).flatMap(listed);
+      const p = on(piece, chance(), chance());
+      const n = facing(piece);
+      const own = plan.rooms.find((one) => Math.abs(p[0] - one.cx) <= one.x / 2 + 0.01 && Math.abs(p[2] - one.cz) <= one.z / 2 + 0.01);
+      if (!own) continue;
+      solid.spots.forEach((spot, i) => {
+        if (lamps.includes(i) || plan.placements[i].room !== own.index) return;
+        // What is missing is not seen: a few times the least a lamp is asked after for, where a work gets 1.
+        expect(spotAt(spot, p, n), `${piece.stuff} ${piece.work}, lamp ${i}`).toBeLessThan(6 * LEAST);
+      });
+    }
+  });
+
+  it("have every work that hangs over a place on the wall in its list", () => {
+    const { solid, drawn } = room(30, "white", "slats");
+    solid.works.forEach(({ at, x, half }, i) => {
+      // Just under its frame, where its shadow is darkest.
+      const under: Triple = [at[0], at[1] - half[1] - 0.03, at[2]];
+      const piece = drawn.find((one) => {
+        if (one.stuff !== "wall" || Math.abs(facing(one)[0] + x[2]) > 0.01) return false;
+        const q = [0, 1, 2].map((k) => under[k] - one.o[k]);
+        const [s, t] = [one.u, one.v].map((edge) => (q[0] * edge[0] + q[1] * edge[1] + q[2] * edge[2]) / long(edge) ** 2);
+        const off = q.map((v, k) => v - one.u[k] * s - one.v[k] * t);
+        return s >= 0 && s <= 1 && t >= 0 && t <= 1 && Math.hypot(...off) < 0.01;
+      });
+      expect(piece, `the wall under work ${i}`).toBeDefined();
+      expect(listed(piece!.near[3])).toContain(i);
+    });
+  });
+
+  it("are written down seven dots a work", () => {
+    const { solid } = room(6);
+    const numbers = hungNumbers(solid.spots, solid.works);
+    expect(numbers).toHaveLength(6 * HUNG_DOTS * 4);
+    solid.spots.forEach((spot, i) => {
+      const dot = (k: number) => Array.from(numbers.slice((i * HUNG_DOTS + k) * 4, (i * HUNG_DOTS + k) * 4 + 4));
+      expect(dot(0)[3]).toBeCloseTo(spot.power, 4);
+      expect(dot(3)[3]).toBeCloseTo(solid.works[i].half[0], 5);
+      expect(dot(5)[0]).toBeLessThan(dot(5)[1]);
+    });
+  });
+});
+
+describe("the sun", () => {
+  /** How much of it the shader lets past the well and the bars at a place, its edges left sharp (`sunAt` in `photo-shaders.ts`). */
+  const past = ({ roof, panes, rim, bars, high }: ReturnType<typeof roofNumbers>, p: Triple) =>
+    roof.some(([cx, cz, a, b], i) => {
+      const far = (high[0] - p[1]) / SUN_WAY[1];
+      const [x, z] = [p[0] + SUN_WAY[0] * far - cx, p[2] + SUN_WAY[2] * far - cz];
+      if (x < rim[0] - a || x > a - rim[1] || z < rim[2] - b || z > b - rim[3] || (x > bars[0] && x < bars[1])) return false;
+      const bar = Math.floor((z + b - 0.5 * (bars[2] + bars[3])) / panes[i] + 0.5);
+      const off = z + b - bar * panes[i];
+      return !(bar > 0.5 && bar < (2 * b) / panes[i] - 0.5 && off > bars[2] && off < bars[3]);
+    });
+
+  it("comes in where the roof is open and nowhere else", () => {
+    const { plan, drawn } = room(20);
+    const rays = raysOf(drawn);
+    const numbers = roofNumbers(plan.rooms, SUN_WAY);
+    let [seen, off, tried] = [0, 0, 0];
+    for (const one of plan.rooms) {
+      for (let i = 0; i < 1500; i += 1) {
+        // Over the height of the works' lamps nothing but the roof itself is in the sun's way.
+        const p: Triple = [one.cx + (((i * 0.754877) % 1) - 0.5) * 3, one.h - 0.02, one.cz + (((i * 0.569840) % 1) - 0.5) * 6];
+        const met = firstMet(rays, p, SUN_WAY);
+        const free = met !== null && STUFFS[met.info % 64] === "pane";
+        // The lamp rail and what is on the ceiling stand in no opening.
+        if (met && ["metal", "rubber", "ceiling", "pane"].indexOf(STUFFS[met.info % 64]) < 0) continue;
+        tried += 1;
+        if (free) seen += 1;
+        if (free !== past(numbers, p)) off += 1;
+      }
+    }
+    expect(seen).toBeGreaterThan(300);
+    // The two may only differ on the very edges, where one counts a millimetre of rubber that the other does not.
+    expect(off / tried).toBeLessThan(0.012);
+  });
+});
+
+describe("the camera", () => {
+  const level: View = { eye: [0, 1.5, 0], ahead: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0], half: [0.8, 0.5] };
+
+  it("tells how much of a picture something takes, also where it goes on beyond it or behind the visitor", () => {
+    const square = (r: number, z: number): Triple[] => [[-r, 1.5 - r, z], [r, 1.5 - r, z], [r, 1.5 + r, z], [-r, 1.5 + r, z]];
+    expect(shareOf(square(0.4, -2), level)).toBeCloseTo((0.4 / 2) ** 2 / (0.8 * 0.5), 6);
+    expect(shareOf(square(9, -2), level)).toBeCloseTo(1, 6);
+    expect(shareOf(square(1, 2), level)).toBe(0);
+    // A floor that runs from behind the visitor to the far wall fills what is under the horizon.
+    expect(shareOf([[-9000, 0, 90], [9000, 0, 90], [9000, 0, -9000], [-9000, 0, -9000]], level)).toBeCloseTo(0.5, 2);
+  });
+
+  it("closes for a picture full of sky and stays as it is before a wall", () => {
+    const { plan } = room(20);
+    const [first] = plan.rooms;
+    const roof = roofNumbers(plan.rooms, SUN_WAY);
+    const from = (ahead: Triple, right: Triple, up: Triple): View => ({ eye: [first.cx, 1.5, first.cz], ahead, right, up, half: [0.8, 0.5] });
+    expect(closesFor(from([0, 1, 0], [1, 0, 0], [0, 0, 1]), roof, SUN_WAY)).toBeGreaterThan(0.6);
+    for (const ahead of [[1, 0, 0], [-1, 0, 0], [0, 0, 1]] as Triple[]) expect(closesFor(from(ahead, [-ahead[2], 0, ahead[0]], [0, 1, 0]), roof, SUN_WAY)).toBeLessThan(0.1);
+    // Down into the corner where the sun lies on the floor and on both walls, and into the one across from it.
+    const into = (x: number, z: number): View => {
+      const [w, h] = [0.68 * x, 0.68 * z];
+      return { eye: [first.cx + 0.9 * x, 1.5, first.cz + 0.9 * z], ahead: [w, -0.27, h], right: [-z / Math.SQRT2, 0, x / Math.SQRT2], up: [0.19 * x, 0.96, 0.19 * z], half: [0.8, 0.5] };
+    };
+    expect(closesFor(into(-1, -1), roof, SUN_WAY)).toBeGreaterThan(0.3);
+    expect(closesFor(into(1, 1), roof, SUN_WAY)).toBe(0);
+  });
+});

@@ -461,7 +461,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
   let plaqueHigh = 0; // a plaque's own height
-  let labels: Pick<ReturnType<typeof buildHanging>, "plaques" | "sign"> | null = null; // the plaques' sheet and the store's name, as they were hung
+  let labels: Pick<ReturnType<typeof buildHanging>, "sign"> | null = null; // the store's name, as it was hung
   const sold = new Set<string>(); // the works that are sold, by key (`setSold()`)
   let floorMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null; // the floor, which is not in the picture a mirror floor shows
   let overCeiling: THREE.Object3D[] = []; // the ceilings, the glass over them and its bars, which are not in a mirror ceiling's
@@ -537,10 +537,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // The photoreal look (D1080): it draws the room in place of all below while it has a light traced for this very room.
   const photo = photoRoom(renderer, {
     sharp,
+    fonts: setup.fonts,
     ring: ringMesh,
     options,
     pictures,
-    parts: () => (plan && labels ? { plan, shown, plaques: labels.plaques, stickers, stickerMap, sign: labels.sign, signMap: letterMat.map, ink: lookOf(options).ink } : null),
+    parts: () => (plan && labels ? { plan, shown, stickers, stickerMap, sign: labels.sign, signMap: letterMat.map, ink: lookOf(options).ink } : null),
     changed: () => invalidate(),
     turned: () => {
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
