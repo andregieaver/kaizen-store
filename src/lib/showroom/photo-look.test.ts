@@ -26,7 +26,7 @@ describe("the photoreal look's camera", () => {
   });
 
   it("has a light to take for white in a room of any paint, pitch black too", () => {
-    for (const walls of ["#000000", "#010101", "#ff0000", "#ffffff"]) for (const part of camera({ mood: "daylight", walls }).white) expect(part).toBeGreaterThan(0.01);
+    for (const wallColour of ["#000000", "#010101", "#ff0000", "#ffffff"]) for (const part of camera({ mood: "daylight", wallColour }).white) expect(part).toBeGreaterThan(0.01);
   });
 
   it.each(MOOD_NAMES)("shows a dimmed room darker, but by less than its light went down (%s)", (mood) => {
