@@ -284,8 +284,8 @@ export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
  * as chalk walls and marble a quarter lighter, where in photographs of galleries a floor has a fifth to three quarters of the light its walls have.
  * An owner's own colour is told the same way, and keeps its hue.
  */
-export const THROWS: Record<FloorKey, number> = { concrete: 0.7, oak: 0.67, stone: 1, marble: 0.52, tiles: 0.52, parquet: 0.67, mirror: 1 };
-/** Of chequered tiles every other one is nearly twice as light as the floor taken as a whole (`tileOf` in glsl/floor.ts), and no stone throws back more than 0.86: so light such a floor may be. */
+export const THROWS: Record<FloorKey, number> = { concrete: 0.7, oak: 0.67, stone: 1, marble: 0.52, tiles: 0.62, parquet: 0.67, mirror: 1 };
+/** Of chequered tiles every other one can be nearly twice as light as the floor taken as a whole (`tileOf` in glsl/floor.ts), and no stone throws back more than 0.86: so light such a floor may be. */
 export const PALEST = 0.86 / 1.98;
 function floorTone(options: RoomOptions): Triple {
   const tone = by(amounts(options.floorColour), THROWS[options.floor]);

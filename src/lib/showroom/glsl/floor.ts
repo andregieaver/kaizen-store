@@ -106,10 +106,10 @@ float soilAt(vec2 p) {
   return mix(leftAt(a, x, y), leftAt(other * a, other * x, other * y), smoothstep(0.42, 0.58, field(p * 0.8 + uOwn, 6.0)));
 }
 
-// The colour of a pale tile, and of the dark stone beside it, which only leans to the owner's hue: together they come to the floor's.
-// The pale one is nearly twice as light as that, which photo-look.ts leaves room for (PALEST).
+// The colour of a pale tile, and of the dark stone beside it, which only leans to the owner's hue: together they come to the floor's. Honed stones are four or five to one, and only at the
+// end of the owner's grain is it the chessboard of white and black: there the pale one is nearly twice as light as the floor, which photo-look.ts leaves room for (PALEST).
 vec3 tileOf(vec3 whole, float grain, bool pale) {
-  vec3 stone = mix(whole, 0.06 * mix(vec3(dot(whole, vec3(0.2126, 0.7152, 0.0722))), whole, 0.4), min(grain, 1.0));
+  vec3 stone = mix(whole, (grain > 1.0 ? 0.66 - 0.3 * grain : 0.36) * mix(vec3(dot(whole, vec3(0.2126, 0.7152, 0.0722))), whole, 0.4), min(grain, 1.0));
   return pale ? 2.0 * whole - stone : stone;
 }
 
@@ -293,7 +293,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       if (black > 0.0) {
         vein = slabAt(which, place, gx * k + vec2(0.05, 0.0), gy * k + vec2(0.0, 0.10)).g - a.g;
         pale = black * (0.12 + 0.76 * a_.z) * smoothstep(0.02 + 0.09 * a_.y, 0.33, vein * min(grain, 1.0));
-        if (TILED) tone = mix(tone, vec3(exp2(2.2 * shade) / 1.1) * (1.0 + 0.2 * (some.x - 0.5) * vec3(1.0, 0.0, -1.0)), black);
+        if (TILED) tone = mix(tone, vec3(exp2(0.9 * shade) / 1.016) * (1.0 + 0.12 * (some.x - 0.5) * vec3(1.0, 0.0, -1.0)), black);
       }
     } else {
       // Only a few slabs of the limestone have a bold vein, and where the stone is paler it takes less of a polish.
@@ -312,7 +312,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     vec2 to = min(l.at, l.size - l.at);
     if (SMALL && near) gap += 0.004 * smoothstep(0.86, 1.0, wave((to.x < to.y ? l.at.y : l.at.x) * 21.0 + 60.0 * off.w, l.one.x + 2.0 * l.one.y));
     // Grout is grey, darker where people walk, and nowhere quite one tone. Now and then a piece has lost a corner, and that was filled.
-    dirt = SOILED ? vec3(0.31, 0.30, 0.28) * (near ? 0.6 + 0.8 * wave((to.x < to.y ? l.at.y : l.at.x) * 6.0 + 30.0 * off.w, l.one.x - l.one.y) : 1.0) : 0.46 * dirt + 0.02;
+    dirt = SOILED ? (TILED ? vec3(0.21, 0.20, 0.185) : vec3(0.31, 0.30, 0.28)) * (near ? 0.6 + 0.8 * wave((to.x < to.y ? l.at.y : l.at.x) * 6.0 + 30.0 * off.w, l.one.x - l.one.y) : 1.0) : 0.46 * dirt + 0.02;
     if (SOILED) chip = TILED ? 0.05 * max(off.w - 0.16, 0.0) : 0.5 * max(off.w - 0.462, 0.0);
     if (TILED) {
       vec3 whole = s.tone;
@@ -323,7 +323,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   // Feet, mops and years: nowhere does a floor shine quite as it does a step further on, and least of all along the walls, where dust lies: pale on
   // black stone, grey on white.
   float worn = field(p.xz * 1.9 + uOwn, 3.0), off = near ? toWall(p.xz) : 9.0, dull = 1.0 - smoothstep(0.0, 0.06 + 0.2 * worn, off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
-  s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), vec3(0.57, 0.555, 0.51), pale);
+  s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), TILED ? vec3(0.36, 0.35, 0.325) : vec3(0.57, 0.555, 0.51), pale);
   // A dot on the edge of a piece takes some of the next one, too: the one picture there is on the move would show steps there.
   vec2 e = min(lies, l.size - lies), over = clamp(0.5 - e / w, 0.0, 0.5);
   s.tone = mix(s.tone, beside, over.x + over.y - 2.0 * over.x * over.y);
