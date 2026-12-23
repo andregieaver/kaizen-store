@@ -38,7 +38,9 @@ export interface PhotoHost {
   first: Promise<unknown>;
   /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
   garden: GardenSeen;
-  /** The photoreal look has taken the room over, or given it back. */
+  /** The photoreal look is about to take the room over. */
+  turning: () => void;
+  /** It has, or has given it back. */
   turned: () => void;
   /** It is known now whether the light the room opened with is there. */
   settled: () => void;
@@ -87,6 +89,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   }
   function take(next: boolean) {
     if (next !== on) {
+      if (next) room.turning();
       on = next;
       room.turned();
     }
@@ -238,6 +241,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       photo.move(camera, open, pace);
       marked(camera);
     },
+    /** The photoreal look comes in softly over a picture of what was on show before. */
+    over: (picture: THREE.Texture, camera: THREE.PerspectiveCamera) => held!.photo.over(picture, camera),
     /** Whether the visitor sees just what the last picture shows. */
     still(camera: THREE.PerspectiveCamera, open: number) {
       const { photo } = held!;

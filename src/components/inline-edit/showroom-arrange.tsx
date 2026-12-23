@@ -394,14 +394,20 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
   const walls = plan?.runs ?? [];
   const along = placed && run ? Math.round((placed.s - run.length / 2) * 100) : 0;
   const high = placed ? Math.round(placed.y * 100) : 0;
-  /** A number typed into a field, said when the field is left or Enter is pressed: nothing while it is no number. */
-  const typed = (commit: (value: number) => void) => ({
+  /**
+   * A number typed into a field, said when the field is left or Enter is pressed: nothing while it is no number. `exact` is where the work hangs,
+   * which the field shows without its millimetres: Enter means the number that stands there.
+   */
+  const typed = (exact: number, commit: (value: number) => void) => ({
     onBlur: (event: { currentTarget: HTMLInputElement }) => {
       const value = Number(event.currentTarget.value);
       if (event.currentTarget.value.trim() !== "" && Number.isFinite(value) && value !== Number(event.currentTarget.defaultValue)) commit(value);
     },
     onKeyDown: (event: { key: string; currentTarget: HTMLInputElement }) => {
-      if (event.key === "Enter") event.currentTarget.blur();
+      if (event.key !== "Enter") return;
+      const { value, defaultValue } = event.currentTarget;
+      if (value === defaultValue && Number(value) !== exact) commit(Number(value));
+      event.currentTarget.blur();
     },
   });
 
@@ -490,7 +496,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
                   inputMode="decimal"
                   step={1}
                   defaultValue={along}
-                  {...typed((x) => change(chosen, { at: { room: run.room === 1 ? 1 : 0, wall: run.name, x: within(x, -3000, 3000), y: tenth(placed.y * 100) } }, true))}
+                  {...typed(tenth((placed.s - run.length / 2) * 100), (x) => change(chosen, { at: { room: run.room === 1 ? 1 : 0, wall: run.name, x: within(x, -3000, 3000), y: tenth(placed.y * 100) } }, true))}
                 />
               </div>
               <div className="kfsa-field" data-setting="height">
@@ -503,7 +509,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
                   min={0}
                   step={1}
                   defaultValue={high}
-                  {...typed((y) => change(chosen, { at: { room: run.room === 1 ? 1 : 0, wall: run.name, x: tenth((placed.s - run.length / 2) * 100), y: within(y, 0, 1000) } }, true))}
+                  {...typed(tenth(placed.y * 100), (y) => change(chosen, { at: { room: run.room === 1 ? 1 : 0, wall: run.name, x: tenth((placed.s - run.length / 2) * 100), y: within(y, 0, 1000) } }, true))}
                 />
               </div>
             </div>
