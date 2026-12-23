@@ -524,7 +524,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     sky.uniforms.uBare.value = inMirror.uBare.value = look.bare;
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
-    garden?.light(options.mood);
+    garden?.light(options.mood, options.season);
     const { open, white, usual, deep, works, cast } = cameraFor(options, look, setup.felt);
     opened = open;
     uniforms.uDeep.value = deep;
