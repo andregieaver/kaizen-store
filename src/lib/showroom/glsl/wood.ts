@@ -5,6 +5,13 @@ import { ENDS, SLAT } from "../solid";
 import { f } from "./words";
 
 export const WOOD = /* glsl */ `
+// Oak's pores: short dark strokes along the grain, in bands, finer than the scan holds them. at: along the grain and across it. Seen from further off they are gone, and the wood is as light as it was.
+float pores(vec2 at, float seed, float wide) {
+  float much = 1.0 - smoothstep(0.00035, 0.0012, wide);
+  if (much <= 0.0) return 1.0;
+  float band = noise(vec3(at.x * 4.0, at.y * 170.0, seed)), dash = noise(vec3(at.x * 190.0, at.y * 2300.0, seed + 5.0));
+  return 1.0 + much * (0.03 - 0.42 * smoothstep(0.58, 0.82, dash) * smoothstep(0.35, 0.65, band));
+}
 void frameFace(inout Face s, int stuff, vec2 at, float wide, bool near) {
   // Oak bars seen in a mirror; those looked at are told where each bar's grain runs (main).
   if (!near && uTone[stuff].r > 0.99) s.tone *= textureLod(uOak, at.xy / 1.1, max(log2(max(wide / 1.1 * 1024.0, 1e-4)), 2.0)).rgb;
@@ -13,7 +20,7 @@ void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
   vec3 a = near ? texture(uOak, at.yx / 1.4).rgb : textureLod(uOak, at.yx / 1.4, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb;
   // Each was sawn from a board of its own: a little lighter or darker, redder or greyer than the next.
   vec2 own = chance(uvec2(uint(floor(p.z / ${f(SLAT.wide + SLAT.gap)} + 4000.0)), p.y > uDoor.y - 0.01 ? 3u : p.x > 0.0 ? 1u : 2u));
-  s.tone *= a * (0.86 + 0.28 * own.x) * mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.04), own.y);
+  s.tone *= a * (0.86 + 0.28 * own.x) * mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.04), own.y) * (near ? pores(at, 40.0 * own.x, wide) : 1.0);
   s.rough *= mix(0.8, 1.25, 1.0 - a.r) * (0.92 + 0.16 * own.y);
 }
 void seatFace(inout Face s, vec2 at, float wide, bool near) {
@@ -31,7 +38,8 @@ void seatFace(inout Face s, vec2 at, float wide, bool near) {
     vec2 q = vec2(at.y + 0.31 * floor(one * 7.0), at.x + 1.3 * two) / 1.4;
     a = near ? textureGrad(uOak, q, dFdx(at.yx) / 1.4, dFdy(at.yx) / 1.4).rgb : textureLod(uOak, q, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb;
   }
-  s.tone *= a * (0.9 + 0.2 * one) * (1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.0005, wide), seam)) * min(1.0, 0.0005 / max(wide, 0.0005)));
+  if (near && !end) a *= pores(vec2(at.x + two, over), 20.0 * one, wide);
+  s.tone *= a * (0.85 + 0.3 * one) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.05), two) * (1.0 - 0.55 * (1.0 - smoothstep(0.0, max(0.0006, wide), seam)) * min(1.0, 0.0006 / max(wide, 0.0006)));
   s.rough *= mix(0.8, 1.25, 1.0 - a.r);
 }
 // Black lacquer sprayed on panels, each hung by itself: it mirrors as sharply as a piano, and like one never quite straight. at: along the passage and up, or across it and along.
