@@ -164,7 +164,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   float close = 1.0 - smoothstep(0.0003, 0.0009, wide), pore = close <= 0.0 || uWood < 0.5 && !black ? 0.0
     : close * smoothstep(0.62, 0.86, field(vec2((run + 0.41 * board) * 2300.0, along * 95.0 + 9.0 * board), 4.0)) * smoothstep(0.35, 0.6, field(vec2(run * 260.0, along * 14.0), 7.0));
   if (uWood > 0.5) {
-    s.tone *= grain * (0.84 + 0.22 * board) * (0.88 + 0.22 * batch) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board)) * (1.0 - 0.42 * pore);
+    s.tone *= grain * (0.86 + 0.2 * board) * (0.87 + 0.24 * batch) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board)) * mix(vec3(1.06, 0.99, 0.9), vec3(0.95, 1.0, 1.07), fract(13.0 * batch)) * (1.0 - 0.42 * pore);
     s.rough = 0.36 + 0.14 * (1.0 - grain.r) + 0.2 * pore;
   } else if (black) {
     // Ash stained black and waxed: the stain went deeper into one stick than into the next, the grain still shows in it, and no two frames are of the same black.
