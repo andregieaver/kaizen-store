@@ -397,6 +397,9 @@ void main() {
       }
       if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
       rad = painted ? ownColour(o.tone, light) : o.tone * light;  // a work has its own colours in a mirror, too
+      bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
+      // Matt paint has its faint bloom in a mirror as it has beside it.
+      if (mirrored && dull && o.rough >= 0.35) rad += 0.8 * light * bloom(o.f0, o.rough, max(-dot(o.n, d), 0.0));
 #ifndef WORK
       if (mirrored && (stuff == ${id("slat")} || stuff == ${id("felt")})) {
         vec3 whole, theirs, way;
@@ -406,8 +409,7 @@ void main() {
 #endif
       sum += through * mix(min(rad, vec3(most)), around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
-      bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
-      if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < (uRest > 0.5 ? 0.5 : 0.35))) break;
+      if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35)) break;
       p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0; silver = -1;
     }
   }
