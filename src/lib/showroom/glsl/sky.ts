@@ -120,16 +120,16 @@ vec3 daySky(vec3 d) {
 vec3 liveSky(vec3 d) { return uSunLit.g > 0.0 ? daySky(d) : lateSky(d); }
 `;
 
-/** The roof's panes, as far as the sky behind them goes. aside: where on the opening, in metres from its middle. half: half its size, and how long a pane is. */
+/** The roof's panes, as far as the sky behind them goes. aside: where on the opening, in metres from its middle. sized: half its size, and how long a pane is. */
 export const PANE_VERTEX = /* glsl */ `
 in vec3 position;
 in vec2 aside;
-in vec3 half_;
+in vec3 sized;
 uniform mat4 projectionMatrix, viewMatrix;
 out vec3 vPlace;
 out vec2 vAside;
 flat out vec3 vHalf;
-void main() { vPlace = position; vAside = aside; vHalf = half_; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+void main() { vPlace = position; vAside = aside; vHalf = sized; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 
 export const PANE_FRAGMENT = /* glsl */ `
 precision highp float;
