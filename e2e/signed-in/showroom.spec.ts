@@ -97,11 +97,11 @@ test.describe("in a store's builder", () => {
     await expect(panel.getByText("Frames", { exact: true })).toBeVisible();
     await expect(panel.getByText("A second room").first()).toBeVisible();
     await expect(panel.getByText("Lamps", { exact: true })).toBeVisible();
-    // The photoreal look (D1080), off as it comes: switched on, it says what this room waits for (the evening room's oak floor).
+    // The photoreal look (D1080), off as it comes: switched on, it says when the room's light is worked out.
     const photo = panel.getByRole("checkbox", { name: "Photoreal" });
     await expect(photo).not.toBeChecked();
     await photo.check();
-    await expect(panel.getByText("Not with this floor yet.")).toBeVisible();
+    await expect(panel.getByText("Once the page is published, this room's light is worked out")).toBeVisible();
     // The evening room comes with oak frames; black ones are the owner's own choice.
     // (A canvas's sides can be black too, D1076: the frames are asked for by their own set.)
     const frames = panel.locator("fieldset").filter({ has: page.locator("legend", { hasText: /^Frames$/ }) });
