@@ -248,6 +248,7 @@ export type OpeningKey = "mood" | "frames" | "passage";
 export const PASSAGES = {
   black: { label: "Piano black", rooms: 2 },
   slats: { label: "Oak slats", rooms: 2 },
+  painted: { label: "Painted like the walls", rooms: 2 },
   none: { label: "None", rooms: 1 },
 } satisfies Record<string, PassageChoice>;
 
@@ -396,7 +397,7 @@ export const GLASS_SHARE = [0.014, 0.4];
 // How much brighter the skylight and an LED strip are in a mirror than the screen shows them head on.
 export const SEEN_BRIGHT = { sky: 6, line: 3 };
 // Stepping into the passage the eye opens up by this much, by what lines it.
-export const EYE_LIFT: Partial<Record<PassageKey, number>> = { black: 0.32, slats: 0.16 };
+export const EYE_LIFT: Partial<Record<PassageKey, number>> = { black: 0.32, slats: 0.16, painted: 0.08 };
 
 // `tile` is the side of one repeat in metres, `turn` how far the pattern is turned on the floor. `gloss` is
 // how the floor mirrors the room: the share it mirrors when looked at from straight above, how polished it

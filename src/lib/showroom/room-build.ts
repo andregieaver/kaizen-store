@@ -50,7 +50,7 @@ function rowSpan(from: number, to: number) {
 
 /** Builds the rooms themselves. Gives back the benches, where the blinds hang (a row for each window wall), the floor, what lies over the ceiling, and what is kept for the next build. */
 export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
-  const { aroundBox, aroundGlass, at, barMat, below, benchLegMat, benchTopMat, blindMat, blindParts, ceilingMat, ceilings, cornerBlindMat, cornerBlindParts, cornerBoxes, windowBoxes, doorway, doorwayPlaster, floorMat, glassEdgeMat, glassMat, instanced, keep, lacquer, lacquerMat, lacquerMatBelow, lamp, local, noTurn, options, pictureOptions, placed, quarterRound, railMat, retakePassage, revealMat, roof, roofIs, seatShape, seen, sharp, sheet, shell, size, slatMat, spot, stretch, stripMat, textureOf, trackMat, trimmed, unitBox, view, wallMaterial, wandShape, win } = kit;
+  const { aroundBox, aroundGlass, at, barMat, below, benchLegMat, benchTopMat, blindMat, blindParts, ceilingMat, ceilings, cornerBlindMat, cornerBlindParts, cornerBoxes, windowBoxes, doorway, doorwayPlaster, paintedPassage, floorMat, glassEdgeMat, glassMat, instanced, keep, lacquer, lacquerMat, lacquerMatBelow, lamp, local, noTurn, options, pictureOptions, placed, quarterRound, railMat, retakePassage, revealMat, lidMat, roof, roofIs, seatShape, seen, sharp, sheet, shell, size, slatMat, spot, stretch, stripMat, textureOf, trackMat, trimmed, unitBox, view, wallMaterial, wandShape, win } = kit;
   let { slatMap, passagePicture, pictureCamera } = kept;
   const blindRows: BlindRow[] = [];
 
@@ -332,7 +332,8 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   const south = Math.max(...rooms.map((room) => room.cz + room.z / 2));
   // No wall stands where a window is, so none darkens the floor along its foot.
   const standing = wallSegments(plan).filter((wall) => !windows.some((glazed) => wall.x0 === glazed.x && wall.x1 === glazed.x && Math.min(wall.z0, wall.z1) >= glazed.z0 - 1e-6 && Math.max(wall.z0, wall.z1) <= glazed.z1 + 1e-6));
-  const floorShade = keep(textureOf(paint.floorShade(rooms, passage, standing, 0.56, 1.6, benches), { colour: false }));
+  const painted = options.passage === "painted";
+  const floorShade = keep(textureOf(paint.floorShade(rooms, passage && { ...passage, strips: !painted }, standing, 0.56, 1.6, benches), { colour: false }));
   floorShade.channel = 1;
   floorMat.aoMap = floorShade;
   floorMat.needsUpdate = true;
@@ -368,8 +369,18 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   aroundGlass.scale.set(first.x * 0.36, first.z * 0.62, 1);
   aroundGlass.position.set(first.cx, first.h - 0.05, first.cz);
 
-  // The passage: two walls and a ceiling, lower than the rooms, in oak slats or in black lacquer.
-  if (passage) {
+  // The floor blurs its mirror picture, and beside a wall the blur reaches up into the wall itself: the passage's walls are drawn into that
+  // picture the right way up as well, or the bright colour the picture is cleared to would shine along their foot.
+  const upright = new THREE.Group();
+  upright.scale.y = -1;
+  if (passage) below.add(upright);
+  // The passage: two walls and a ceiling, lower than the rooms. Painted as those are, their plaster goes on through it.
+  if (passage && painted) {
+    const { sides, lid } = paintedPassage(passage);
+    for (const group of [shell, below, upright]) group.add(new THREE.Mesh(sides, revealMat));
+    for (const group of [shell, below]) group.add(new THREE.Mesh(lid, lidMat));
+  } else if (passage) {
+    // Or it is lined with oak slats or with black lacquer.
     const middle = (passage.south + passage.north) / 2;
     const slatted = options.passage === "slats";
     if (slatted) {
@@ -404,12 +415,6 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     // wall would flicker there as a dotted line.
     const sideShape = trimmed(passage.length, passage.h, REVEAL / 2);
     const lidShape = trimmed(passage.length, passage.x, REVEAL / 2);
-    // The floor blurs its mirror picture, and beside a wall the blur reaches up into the wall itself: the
-    // passage's walls are drawn into that picture the right way up as well, or the bright colour the
-    // picture is cleared to would shine along the foot of the dark lining.
-    const upright = new THREE.Group();
-    upright.scale.y = -1;
-    below.add(upright);
     [shell, below, upright].forEach((group, n) => {
       const lining = slatted ? slatMat : n === 1 ? lacquerMatBelow : lacquerMat;
       const westSide = new THREE.Mesh(sideShape, lining);

@@ -459,6 +459,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const [far, wide] = [half + LIT.deep, x + 2 * LIT.deep];
     const [low, top] = [LIT.high, h - LIT.high];
     sheet("floor", [-far, 0, south], [wide, 0, 0], [0, 0, -length], FINE.floor, { at: [-far, south, wide, -length] });
+    // Round the passage, for the tracer alone.
+    const out = 0.03 + SLAT.deep;
+    for (const s of [-1, 1]) shut.push(plain("back", [s * (half + out), -0.05, south - 0.001], [0, 0, 0.002 - length], [0, h + out + 0.08, 0]));
+    shut.push(plain("back", [-half - out - 0.02, h + out, south - 0.001], [x + 2 * out + 0.04, 0, 0], [0, 0, 0.002 - length]));
+    shut.push(plain("back", [-half - out - 0.02, -0.04, south + 0.1], [x + 2 * out + 0.04, 0, 0], [0, 0, -length - 0.2]));
+    if (lining === "painted") return paintedThrough();
     // The plaster seen in each doorway before the lining starts: the two sides and the lintel's underside.
     for (const [z, way] of [[south, -1], [north, 1]] as Pair[]) {
       const inner = half - PROUD;
@@ -531,11 +537,22 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         strips.push({ at: add(add(o, times(back, 0.5)), add(times(away, 0.5), [-s * 0.002, way * 0.002, 0])), half: times(back, 0.5), wide: LIT.wide * Math.SQRT2, way: unit([-s, way, 0]), spread: Math.PI, power: LIT.power, group: "strips" });
       }
     }
-    // Round the passage, for the tracer alone.
-    const out = 0.03 + SLAT.deep;
-    for (const s of [-1, 1]) shut.push(plain("back", [s * (half + out), -0.05, south - 0.001], [0, 0, 0.002 - length], [0, h + out + 0.08, 0]));
-    shut.push(plain("back", [-half - out - 0.02, h + out, south - 0.001], [x + 2 * out + 0.04, 0, 0], [0, 0, 0.002 - length]));
-    shut.push(plain("back", [-half - out - 0.02, -0.04, south + 0.1], [x + 2 * out + 0.04, 0, 0], [0, 0, -length - 0.2]));
+  }
+
+  // A passage painted as the rooms are: their plaster goes on through the wall from mouth to mouth over the same dark joint, under a ceiling in the ceiling's paint. It has no lamp of
+  // its own, as such an opening has none: what light there is in it comes in from the two rooms.
+  function paintedThrough() {
+    const { x, h, south, north, length } = passage!;
+    const [inner, high, foot] = [x / 2 - PROUD, h - PROUD, JOINT.high];
+    for (const [s, from, run] of [[-1, south, -length], [1, north, length]]) {
+      const back = s * (inner + JOINT.deep);
+      sheet("wall", [s * inner, foot, from], [0, 0, run], [0, high - foot, 0], FINE.wall);
+      sheet("gap", [back, 0, from], [0, 0, run], [0, foot, 0], 0);
+      sheet("gap", [back, foot, from], [0, 0, run], [-s * JOINT.deep, 0, 0], 0);
+      // The floor reaches in under the plaster, where nobody sees it.
+      touches.push({ o: [s < 0 ? -x / 2 - LIT.deep : back, 0, south], u: [x / 2 + LIT.deep - inner - JOINT.deep, 0, 0], v: [0, 0, -length] });
+    }
+    sheet("ceiling", [-inner, high, north], [2 * inner, 0, 0], [0, 0, length], FINE.ceiling);
   }
 
   // One slat of the passage, cut from a place of its own in the veneer. Its grain runs its length: the pattern's first way is along it, told from the floor or from the

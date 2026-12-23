@@ -1171,6 +1171,9 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - That picture is taken when asked for (`retakePassage()`), not every frame: a setting that changes how anything in a room
   looks asks for it in `Room.set()`. The corner blinds once did not, and the lacquer kept the bare window until a lamp was
   dimmed (the owner, 22 December 2026). A setting tried only as the room is made hides this: try it on a room already up.
+- A painted passage (`passage: "painted"`) has no lining at all: its sides are the rooms' `wall` and its ceiling their `ceiling` from mouth to mouth
+  (`paintedThrough()` in `solid.ts`, `paintedPassage()` in `shapes.ts`), with no lamp of its own and no picture to take. What asks for `"black"` or
+  `"slats"` by name must stay right for a passage that is neither.
 - With the switch off nothing may change: compare the engine's pictures with the released engine's before a release.
 
 ## Showroom: the sky and a frameless canvas (D1074, D1076, `src/lib/showroom/sky.ts`, `cloudForm()`, `SKY_CLOUDS`, `GLAZING`, `FRAMES`, `CANVAS_EDGES`, `docs/showroom.md` S13, S14)
