@@ -10,9 +10,9 @@ import type { Felt } from "./photo-look";
 
 const MOOD_NAMES: readonly MoodKey[] = ["daylight", "evening", "spotlight"];
 const room = (change: Partial<RoomOptions>): RoomOptions => ({ ...openingOptions({ works: [] }), ...change });
-const camera = (change: Partial<RoomOptions>, felt: Felt = {}) => {
+const camera = (change: Partial<RoomOptions>, felt: Felt = {}, own = 0) => {
   const options = room(change);
-  return cameraFor(options, photoLook(options), felt);
+  return cameraFor(options, photoLook(options), felt, own);
 };
 const all = (level: number) => Object.fromEntries(LAMP_NAMES.map((key) => [key, level])) as Partial<RoomOptions>;
 const tilt = ([r, g, b]: Triple) => [r / g, b / g];
@@ -64,22 +64,36 @@ describe("the photoreal look's camera", () => {
 
   it("leaves the works their own colours: a breath of the lamps' warmth in the evening, none by day, and nothing of an owner's hue", () => {
     const [evening, day] = [camera({ mood: "evening" }).cast, camera({ mood: "daylight" }).cast];
-    expect(evening[0]).toBeGreaterThan(1.01);
+    expect(evening[0]).toBeGreaterThan(1.02);
     expect(evening[0]).toBeLessThan(1.08);
     expect(evening[2]).toBeGreaterThan(0.88);
-    expect(evening[2]).toBeLessThan(0.98);
+    expect(evening[2]).toBeLessThan(0.96);
     for (const c of day) expect(Math.abs(c - 1)).toBeLessThan(0.02);
     camera({ mood: "evening", spotsColour: "#ff2080" }).cast.forEach((c, i) => expect(c).toBeCloseTo(evening[i], 6));
   });
 
-  it("shows a white card in the spots' light as nearly white after sunset, and the strips' light as of the same white", () => {
+  it("shows lamplight as warm after sunset, in one showroom more than in the next and in none as blue, and the strips' light as of the same white", () => {
     for (const mood of ["evening", "spotlight"] as const) {
       const { lens, lights } = photoLook(room({ mood }));
-      const { white } = camera({ mood });
-      const shown = lens.map((c, i) => c / white[i]);
-      for (const c of shown) expect(Math.abs(c / shown[1] - 1)).toBeLessThan(0.1);
-      expect(shown[0]).toBeGreaterThan(shown[2]);
+      /** How much more red than blue there is in a white card under a spot. In photographs of galleries by lamplight it is from 1 to 2.4 times. */
+      const warmth = [-1, -0.5, 0, 0.5, 1].map((own) => (lens[0] / lens[2] / camera({ mood }, {}, own).white[0]) * camera({ mood }, {}, own).white[2]);
+      expect(warmth[0]).toBeGreaterThan(1);
+      expect(warmth[4]).toBeLessThan(1.8);
+      warmth.slice(1).forEach((one, i) => expect(one).toBeGreaterThan(1.05 * warmth[i]));
       expect(lights.strips[2] / lights.strips[0]).toBeCloseTo(lights.spots[2] / lights.spots[0], 6);
+    }
+    // By day it is next to nothing: the wall beside the works stays white.
+    const [cold, warm] = [-1, 1].map((own) => tilt(camera({ mood: "daylight" }, {}, own).white));
+    expect(cold[0] / warm[0]).toBeLessThan(1.04);
+    expect(warm[1] / cold[1]).toBeLessThan(1.08);
+  });
+
+  it("opens as far and shows its shadows as deep whatever it takes for white", () => {
+    for (const mood of MOOD_NAMES) {
+      const [{ white, cast, ...one }, { white: other, cast: turned, ...two }] = [camera({ mood }, {}, -1), camera({ mood }, {}, 1)];
+      expect(one).toEqual(two);
+      expect(white).not.toEqual(other);
+      expect(cast).not.toEqual(turned);
     }
   });
 

@@ -411,6 +411,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uLaid.value.set(...platesLaid(roof.walls));
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
     if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
+    balance(options);
     [boxes, door] = [room.boxes, doorNumbers(room.plan.passage)];
     uniforms.uDoor.value.set(...door);
     // The way people take round a bench is worn into the floor; where there is none, they walk straight through.
@@ -612,6 +613,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     return lay(options, stuffs.floor, mirrorsOf(options));
   }
 
+  /** The camera's white. It goes by a number of the showroom's own as well, which is known only when the room is. */
+  function balance(options: RoomOptions) {
+    if (!look) return;
+    const { white, cast } = cameraFor(options, look, setup.felt, uniforms.uOwn.value.x / 127.5 - 1);
+    uniforms.uCast.value.set(...cast);
+    uniforms.uBalance.value.copy(whiteBalance(white));
+    uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
+  }
+
   /** The lamps, the sky and the camera as the owner has them. `customising`: they are likely to change again. */
   function wear(options: RoomOptions, customising: boolean): Promise<void> {
     look = photoLook(options);
@@ -632,17 +642,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood, options.season);
-    const { open, white, usual, deep, dim, works, cast } = cameraFor(options, look, setup.felt);
+    const { open, usual, deep, dim, works } = cameraFor(options, look, setup.felt);
     opened = open;
     deepened = deep;
     dimmed = dim;
     uniforms.uHeld.value = works;
     // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
     if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
-    uniforms.uCast.value.set(...cast);
     uniforms.uUsual.value = usual;
-    uniforms.uBalance.value.copy(whiteBalance(white));
-    uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
+    balance(options);
     film.uniforms.uGlow.value = look.glow;
     film.uniforms.uCorners.value = look.corners;
     return Promise.all([mixLights(), options.mood === "spotlight" ? null : clouds(), look.sun[1] > 0 ? dawns() : null]).then(() => undefined);
