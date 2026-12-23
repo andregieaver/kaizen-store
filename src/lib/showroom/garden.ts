@@ -192,8 +192,11 @@ export interface Garden {
   follow(camera: THREE.Camera): void;
   /** Where the sun stands by day for a look that has a sun of its own (the photoreal room's, D1080); with null where the garden has it. */
   sun(way: Triple | null): void;
-  /** Draws the garden by itself into the renderer's target, as `camera` sees it through a glass that mirrors nothing of the room: the photoreal look adds that itself. */
-  drawn(camera: THREE.Camera): void;
+  /**
+   * Draws the garden by itself into the renderer's target, as `camera` sees it through a glass that mirrors nothing of the room: the photoreal
+   * look adds that itself. `air`: how much more the air between takes for each metre than it does in the garden's own look.
+   */
+  drawn(camera: THREE.Camera, air?: number): void;
   setSeason(name: GardenSeason, instant?: boolean): void;
   setMood(name: GardenMood, instant?: boolean): void;
   /** How much the garden may cost: the room's sharpness step, and how many dots the room is drawn with. */
@@ -1363,11 +1366,13 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
       fitShadows();
       seenStale = true;
     },
-    drawn(camera) {
+    drawn(camera, air = 0) {
       const veil = setup.inside.veil.value;
+      const haze = U.uHaze.value.w;
       const shown = group.visible;
       const target = renderer.getRenderTarget();
       setup.inside.veil.value = 0;
+      U.uHaze.value.w = haze + air;
       group.visible = true;
       hang(camera.position);
       shadows();
@@ -1376,6 +1381,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
       renderer.render(group, camera);
       group.visible = shown;
       setup.inside.veil.value = veil;
+      U.uHaze.value.w = haze;
     },
     setSeason(name, instant = false) {
       if (!YEAR[name] || name === season) return;

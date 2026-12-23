@@ -56,15 +56,22 @@ describe("the words on a plaque (D1080)", () => {
   it("stand as they are where they fit", () => {
     const words = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895"]);
     expect(words.map(({ text }) => text)).toEqual(["Boats at Rest", "Arthur Wesley Dow", "Oil on canvas, 1895"]);
-    expect(words.map(({ font }) => size(font))).toEqual([25, 20, 16.5]);
+    expect(words.map(({ font }) => size(font))).toEqual([25, 20, 18]);
     expect(words.map(({ font }) => font.split(" ")[0])).toEqual(["600", "400", "400"]);
   });
 
   it("are set a little smaller rather than broken, so that the year stays with what the work is made of", () => {
     const words = set("The Coiffure", ["Mary Cassatt", "Color aquatint and drypoint, 1890\u201391"]);
     expect(words.map(({ text }) => text)).toEqual(["The Coiffure", "Mary Cassatt", "Color aquatint and drypoint, 1890\u201391"]);
-    expect(size(words[2].font)).toBeLessThan(16.5);
-    expect(size(words[2].font)).toBeGreaterThan(13.8);
+    expect(size(words[2].font)).toBeLessThan(18);
+    expect(size(words[2].font)).toBeGreaterThan(15.1);
+  });
+
+  it("need no third line where a type a little smaller saves it", () => {
+    const words = set("Skyline", ["Piet Mondrian", "Watercolor, ink and pencil on laid paper mounted on board, 1899"]);
+    expect(words.map(({ text }) => text)).toHaveLength(4);
+    expect(size(words[2].font)).toBeCloseTo(size(words[3].font), 6);
+    expect(size(words[2].font)).toBeLessThan(18);
   });
 
   it("are broken into even lines, and never leave a year alone", () => {
