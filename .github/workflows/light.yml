@@ -42,7 +42,7 @@ on:
         description: "A change to the branch's code to draw with, not to trace with: git diff | gzip | base64"
         default: ""
       system:
-        description: "What draws: ubuntu-latest, or windows-latest, where the shaders go to Direct3D as on most visitors' computers"
+        description: "What draws: ubuntu-latest, windows-latest, where the shaders go to Direct3D, or macos-latest, where they go to Metal"
         default: ubuntu-latest
       mark:
         description: A word to know the run by

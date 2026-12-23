@@ -2,7 +2,7 @@
 // { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, walk?: { from: { x, z, yaw, pitch }, pictures?: 6 } }.
 // With `walk` the visitor comes to the pose from there: each picture on the way is written as it is seen on the move (<its name>-1.png and on, the last
 // of them from the pose itself), and then the one at rest. Drawn without a graphics card, so minutes a view. On Windows the browser hands the shaders
-// to Direct3D, as it does on a visitor's computer: how long they take to be made there is said for each view.
+// to Direct3D and on a Mac to Metal, as it does on visitors' own machines: how long they take to be made there is said for each view.
 import { createReadStream, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -26,7 +26,7 @@ const server = createServer((ask, answer) => {
     answer.writeHead(404).end();
   }
 }).listen(0);
-const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" }), args: [`--use-angle=${process.platform === "win32" ? "d3d11-warp" : "swiftshader"}`, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" }), args: [`--use-angle=${{ win32: "d3d11-warp", darwin: "metal" }[process.platform] ?? "swiftshader"}`, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: view.scale ?? 1 });
 const wrong = [];
 page.on("pageerror", (error) => wrong.push(error.message));
