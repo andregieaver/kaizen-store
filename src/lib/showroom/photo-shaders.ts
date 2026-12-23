@@ -453,7 +453,8 @@ void main() {
         through *= 1.0 - more / max(1.0 - takes, 1e-4);
         if (more >= 1.0 - takes) break;
       }
-      takes = mirrored && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, wide + reach * uDot, past) : 1.0;
+      // Black lacquer shows a room almost as sharp as a mirror does. Only another panel seen in it has edges nobody misses, and what that one mirrors would be lost there.
+      takes = (mirrored || k == 0 && vStuff == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, wide + reach * uDot, past) : 1.0;
       by = takes < 1.0;
       if (stuff == ${id("pane")} || stuff == ${id("window")}) {
         vec3 beyond = vec3(0.0);
@@ -470,7 +471,7 @@ void main() {
         continue;
       }
       float cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
-      // A mirror floor or ceiling has its own way with edges (takenBy).
+      // A mirror floor or ceiling has its own way with edges (insideOf).
       if (uRest < 0.5 && (!mirrored || uThrift) && q.y < 0.05 + 2.0 * cone && (stuff == ${id("wall")} || stuff == ${id("floor")} || stuff == ${id("gap")}) && fn.y > -0.5) {
         bool in_ = stuff == ${id("gap")}, under = stuff == ${id("floor")};
         vec3 faces = fn;
@@ -485,6 +486,7 @@ void main() {
           else if (found) { met = over; q = o - fn * over.far; stuff = there; }
         }
         through *= 1.0 - much;
+        if (in_ || much > 0.0) { by = false; takes = 1.0; }
       }
       // One ray in many thousands from a matt wall finds a spot's lens, and would stay on it like a star. What sheen a spot gives there is reckoned (veil).
       float star = stuff == ${id("lens")} && !mirrored ? smoothstep(0.3, 0.46, soft) : 0.0;
