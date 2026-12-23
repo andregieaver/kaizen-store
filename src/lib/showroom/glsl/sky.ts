@@ -45,6 +45,9 @@ const ROUND = 0.35;
 /** The high layer's tile is so much larger than the low one's. */
 export const HIGH_TILE = 1.3;
 
+/** Each of their pictures has so many dots of what comes after its edge round it, which kept the packing from leaving a line where it meets itself. */
+export const CLOUD_RIM = 16;
+
 /** The clouds as they are fetched, three grey pictures under one another, put into one: how deep in a heaped cloud a dot lies, that cloud's light in stops, and how much high cloud there is. */
 export const CLOUDS_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -52,8 +55,7 @@ precision highp sampler2D;
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uFrom;
-// Each has a rim of what comes after its edge, which kept the packing from leaving a line there: it is left out here.
-float third(int k) { int wide = textureSize(uFrom, 0).x; return texelFetch(uFrom, ivec2(vUv * float(wide - 32)) + 16 + ivec2(0, wide * k), 0).r; }
+float third(int k) { int wide = textureSize(uFrom, 0).x; return texelFetch(uFrom, ivec2(vUv * float(wide - ${2 * CLOUD_RIM})) + ${CLOUD_RIM} + ivec2(0, wide * k), 0).r; }
 void main() { outColor = vec4(third(0), third(1), third(2), 1.0); }`;
 
 const DAY = /* glsl */ `
@@ -80,7 +82,7 @@ vec3 daySky(vec3 d) {
   float wave = 0.7 * noise(vec3(own * 1.2, uAge)) + 0.3 * noise(vec3(own * 2.9 + 7.0, uAge * 1.7));
   float rags = texture(uClouds, q * 2.3 + vec2(0.13, 0.4) * uAge * 0.06).b + 0.6 * texture(uClouds, q.yx * 5.3 - vec2(0.3, 0.1) * uAge * 0.09).b - 0.53;
   float clearing = 0.6 * smoothstep(0.92, 0.995, toSun);
-  vec2 wear = vec2(smoothstep(0.60, 0.34, wave), smoothstep(0.40, 0.66, wave)) + clearing;
+  vec2 wear = vec2(smoothstep(0.54, 0.28, wave), smoothstep(0.46, 0.72, wave)) + clearing;
   vec2 one = texture(uClouds, q).rg, two = texture(uClouds, q.yx * vec2(-1.0, 1.0) + vec2(0.37, 0.61)).rg;
   vec2 deep = vec2(one.r, two.r);
   deep += (0.06 + 0.75 * wear) * rags * smoothstep(0.02, 0.3, deep);
@@ -133,16 +135,16 @@ ${DAY}
 vec3 liveSky(vec3 d) { return uSunLit.g > 0.0 ? daySky(d) : lateSky(d); }
 `;
 
-/** The roof's panes, as far as the sky behind them goes. aside: where on the opening, in metres from its middle. half: half its size, and how long a pane is. */
+/** The roof's panes, as far as the sky behind them goes. aside: where on the opening, in metres from its middle. sized: half its size, and how long a pane is. */
 export const PANE_VERTEX = /* glsl */ `
 in vec3 position;
 in vec2 aside;
-in vec3 half_;
+in vec3 sized;
 uniform mat4 projectionMatrix, viewMatrix;
 out vec3 vPlace;
 out vec2 vAside;
 flat out vec3 vHalf;
-void main() { vPlace = position; vAside = aside; vHalf = half_; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
+void main() { vPlace = position; vAside = aside; vHalf = sized; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 
 export const PANE_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -167,7 +169,8 @@ float dirtAt(vec2 at) {
   float any = speck(vec3(i, 11.0)), wide = 0.05 + 0.13 * speck(vec3(i, 12.0));
   vec2 off = (vec2(speck(vec3(i, 13.0)), speck(vec3(i, 14.0))) - 0.5) * 0.6;
   float r = length(o - off) / wide;
-  dust += any > 0.8 ? 0.22 * smoothstep(1.15, 0.9, r) * (0.35 + 0.65 * smoothstep(0.4, 0.95, r)) : 0.0;
+  // More of them here than there, as the last shower left them.
+  dust += any > 0.86 + 0.13 * noise(vec3(at * 2.3, 15.0)) ? 0.15 * smoothstep(1.15, 0.9, r) * (0.35 + 0.65 * smoothstep(0.4, 0.95, r)) : 0.0;
   return clamp(dust, 0.0, 0.8);
 }
 void main() {
@@ -177,12 +180,12 @@ void main() {
     c *= uBare;
     // Two panes, four faces: a look that slants meets more of the room in them and less of the sky.
     float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0), dirt = dirtAt(vAside);
-    c = c * past * (1.0 - 0.5 * dirt) + (0.7 * (1.0 - past) + 0.5 * dirt) * uUsual * vec3(1.0, 0.99, 0.96);
+    c = c * past * (1.0 - 0.6 * dirt) + (0.7 * (1.0 - past) + 0.15 * dirt) * uUsual * vec3(1.0, 0.99, 0.96);
   }
   // The two panes are held apart by a strip of dull metal along their edges: a look that slants meets it above the rubber, and just inside it the green of the glass.
   vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);
   float in_ = min(there.x, there.y) - ${f(GLAZING.gasket / 2 + 0.004)}, wide = max(0.7 * fwidth(vAside.x) + 0.7 * fwidth(vAside.y), 0.0004);
   c *= mix(vec3(0.80, 0.95, 0.90), vec3(1.0), smoothstep(0.0, 0.010, in_));
-  c = mix(vec3(0.10, 0.10, 0.105) * uUsual, c, smoothstep(-wide, wide, in_));
+  c = mix(vec3(0.05, 0.05, 0.052) * uUsual, c, smoothstep(-wide, wide, in_));
   outColor = vec4(c, 1.0);
 }`;

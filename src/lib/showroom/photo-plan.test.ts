@@ -7,7 +7,7 @@ describe("what the photoreal room takes of a device's memory", () => {
     const plan = planFor(phone);
     const walk = page * share * share;
     const dots = page * plan.garden ** 2;
-    return megabytes({ ...drawnBytes({ page, walk, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots) } : null }), ...readBytes({ light: 2048, works, small: plan.small(works) }) });
+    return megabytes({ ...drawnBytes({ page, walk, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots) } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works) }) });
   };
 
   it("stays under two hundred megabytes on a phone, whatever the pace of its walk", () => {
@@ -21,6 +21,10 @@ describe("what the photoreal room takes of a device's memory", () => {
   it("stays under seven hundred on the largest picture a computer draws", () => {
     expect(taken(false, 3840 * 2160, 1, 24)).toBeLessThan(700);
     expect(taken(false, 1536 * 864 * 1.5625, 1, 12)).toBeLessThan(330);
+  });
+
+  it("draws the sky dot for dot only where the dots are large", () => {
+    expect([planFor(true).sky(1e6), planFor(false).sky(1e6), planFor(false).sky(5e6)]).toEqual([0.5, 1, 0.5]);
   });
 
   it("smooths edges with four looks where there is room for them", () => {

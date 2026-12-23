@@ -10,6 +10,8 @@ const PICTURES = { phone: 110, computer: 200 } as const;
 const GENTLY = 45;
 /** The dots each way the garden behind the windows is drawn with, as a share of the page's: it lies far off and behind glass, and takes as much memory as the room does. */
 const GARDEN = { phone: 0.75, computer: 1 } as const;
+/** The sky over the roof is soft: half as many dots each way do, but for a computer's picture of fewer dots than this, whose own are large enough to tell. */
+const SKY_WHOLE = 2.2e6;
 /** Once the room is finished only the clouds, and what else is seen through its glass, are drawn anew: so many milliseconds after the last time, on a battery and off one. */
 const OUTSIDE = { battery: 100, mains: 50 } as const;
 
@@ -22,6 +24,8 @@ export interface DevicePlan {
   /** Milliseconds between two pictures at rest on a battery, once the first are there. */
   gently: number;
   garden: number;
+  /** The same share for the sky alone, in a picture with so many dots. */
+  sky: (dots: number) => 0.5 | 1;
   /** And between two of what is outside, in a finished room. */
   outside: (battery: boolean) => number;
 }
@@ -35,6 +39,7 @@ export function planFor(phone: boolean): DevicePlan {
     pictures: PICTURES[kind],
     gently: GENTLY,
     garden: GARDEN[kind],
+    sky: (dots) => (phone || dots > SKY_WHOLE ? 0.5 : 1),
     outside: (battery) => (phone || battery ? OUTSIDE.battery : OUTSIDE.mains),
   };
 }
@@ -42,9 +47,9 @@ export function planFor(phone: boolean): DevicePlan {
 /**
  * The bytes on the graphics card of the pictures the room is drawn into: `walk` dots on the move, `page` dots at rest. `adds`: the card adds up
  * into fine numbers by itself (EXT_float_blend), so the sum need not be held twice. `garden`: the dots that what is behind the windows is drawn
- * with, and the looks at each; a room without any draws only the sky over its roof, with a quarter of the page's dots.
+ * with, and the looks at each; a room without any draws only the sky over its roof, with `sky` of the page's dots each way.
  */
-export function drawnBytes({ page, walk, edges, adds, garden = null }: { page: number; walk: number; edges: number; adds: boolean; garden?: { dots: number; edges: number } | null }) {
+export function drawnBytes({ page, walk, edges, adds, garden = null, sky }: { page: number; walk: number; edges: number; adds: boolean; garden?: { dots: number; edges: number } | null; sky: number }) {
   const colour = 8; // four half-precise numbers
   const depth = 4;
   const small = 4 / 3; // with all its smaller copies
@@ -55,7 +60,7 @@ export function drawnBytes({ page, walk, edges, adds, garden = null }: { page: n
     shot: page * (colour + depth),
     sum: page * 16 * (adds ? 1 : 2),
     glow: page * colour * (1 / 4 + 1 / 16 + 1 / 64 + 1 / 256 + 1 / 1024),
-    outside: garden ? garden.dots * ((colour + depth) * garden.edges + colour) : (page * (colour + depth)) / 4,
+    outside: garden ? garden.dots * ((colour + depth) * garden.edges + colour) : page * sky * sky * (colour + depth),
   };
 }
 /** The bytes of what is read: the light, the materials and the works' small pictures. The works' own come on top, as the ordinary look holds them too. */
