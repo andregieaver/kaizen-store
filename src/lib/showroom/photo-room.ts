@@ -121,9 +121,10 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     if (late()) return null;
     const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, sharp: room.sharp, phone, calm: room.calm, changed: room.changed });
     try {
-      await photo.ready;
+      let seen = changes;
+      await Promise.all([photo.ready, photo.wear(room.options, customising)]);
       // The owner may be at the dimmers while it comes.
-      for (let seen = -1; !late() && seen !== changes; ) {
+      while (!late() && seen !== changes) {
         seen = changes;
         await photo.wear(room.options, customising);
       }
@@ -218,11 +219,11 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       else if (!lamps) held.photo.paint(room.options);
       void held.photo.wear(room.options, customising);
     },
-    /** One picture on the move, with this share of the page's dots each way. */
-    move(camera: THREE.PerspectiveCamera, open: number, share: number) {
+    /** One picture on the move, as sharp as the walk's pace has it. */
+    move(camera: THREE.PerspectiveCamera, open: number, pace: { share: number; thrift: boolean }) {
       const { photo } = held!;
       pictures(photo);
-      photo.move(camera, open, share);
+      photo.move(camera, open, pace);
       marked(camera);
     },
     /** Whether the visitor sees just what the last picture shows. */

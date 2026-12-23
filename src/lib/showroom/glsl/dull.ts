@@ -6,6 +6,15 @@
 
 import { id } from "./words";
 
+/**
+ * From a place in the picture (x and y from -1 to 1, and 1) to the way it is looked at in the room, row by row: out of the numbers of a camera's
+ * projection (`e`) and of where it stands (`m`), column by column as three.js has them. A picture taken a little aside, or a part of one, counts.
+ */
+export function waysFrom(e: ArrayLike<number>, m: ArrayLike<number>): number[] {
+  const [x, y] = [1 / e[0], 1 / e[5]];
+  return [0, 1, 2].flatMap((row) => [m[row] * x, m[4 + row] * y, (m[row] * e[8]) * x + (m[4 + row] * e[9]) * y - m[8 + row]]);
+}
+
 /** How many places each dot gathers from. */
 const TAPS = 16;
 /** On the move a strip's mirror picture is asked for at so many places, and so many of the brightest lamps get a ray each: in the small picture, and in the large. */
@@ -62,7 +71,7 @@ vec3 gleams(vec3 p, vec3 v, vec3 n, float rough, float f0) {
     }
   }
   if (sum < 0.0004 * uUsual) return got;
-  for (int k = 0; k < LOOKED_FOR && best[k].w > 0.03 * sum; k++) {
+  for (int k = 0; k < (uThrift ? 1 : LOOKED_FOR) && best[k].w > 0.03 * sum; k++) {
     looked += best[k].w;
     float off = length(best[k].xyz);
     Met met;

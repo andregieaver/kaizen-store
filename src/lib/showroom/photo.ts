@@ -8,6 +8,7 @@
 
 import * as THREE from "three";
 
+import { waysFrom } from "./glsl/dull";
 import { FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
@@ -132,6 +133,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uMany: { value: [0, 0] },
     uFrame: { value: 0 },
     uRest: { value: 0 },
+    uThrift: { value: false },
     uDot: { value: 0.001 },
     uEye: { value: new THREE.Vector3() },
     uBalance: { value: new THREE.Matrix3() },
@@ -174,6 +176,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   let traced: LitRoom | null = null;
   let mixed: THREE.WebGLRenderTarget | null = null;
+  let sizeKnown = () => {};
+  const sized = new Promise<void>((known) => (sizeKnown = known));
   const sheets = new Map<LightName, [THREE.Texture, THREE.Texture]>();
   let keepSheets = false; // the owner is at the dimmers: every kind of light stays on the graphics card
   let look: PhotoLook | null = null;
@@ -206,10 +210,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** Adds the kinds of light up as strong as the look has them. Those that are off are never fetched. */
   async function mixLights(): Promise<void> {
     const asked = (mixing += 1);
-    if (!look || !mixed) return;
+    if (!look) return;
     const { lights } = look;
     const on = LIGHTS.filter((name) => shows(lights[name]));
-    const pairs = await Promise.all(on.map(sheetsOf));
+    // The sheets set out along with all the rest: only adding them up waits for the room's numbers.
+    const [pairs] = await Promise.all([Promise.all(on.map(sheetsOf)), sized]);
     if (gone || asked !== mixing) return;
     const before = renderer.getClearColor(new THREE.Color());
     const alpha = renderer.getClearAlpha();
@@ -540,7 +545,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   let dullShot: THREE.WebGLRenderTarget | null = null; // what one dot in four meets in a dull mirror, and how far off it is
   let dullSoft: THREE.WebGLRenderTarget | null = null; // the same, as blurred as such a mirror shows it
-  const lens = new THREE.Matrix3();
   /** Before a picture on the move: what the dull floor in it mirrors (glsl/dull.ts). */
   function takeDull(camera: THREE.PerspectiveCamera, w: number, h: number) {
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
@@ -552,10 +556,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       seenDull.uDull.value = dullSoft.texture;
     }
     render(camera, dullShot!, dullScene);
-    const { elements: e } = camera.projectionMatrix;
-    const m = camera.matrixWorld.elements;
-    // From a place in the picture (from -1 to 1, and 1) to the way it is looked at, in the room.
-    gather.uniforms.uWays.value.set(m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]).multiply(lens.set(1 / e[0], 0, e[8] / e[0], 0, 1 / e[5], e[9] / e[5], 0, 0, -1));
+    gather.uniforms.uWays.value.fromArray(waysFrom(camera.projectionMatrix.elements, camera.matrixWorld.elements)).transpose();
     gather.uniforms.uSees.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
     gather.uniforms.uSeen.value = dullShot!.textures[0];
     gather.uniforms.uFar.value = dullShot!.textures[1];
@@ -630,18 +631,20 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     return closesFor({ eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] }, roof, SUN_WAY);
   }
 
-  /** One picture while the visitor moves. `open`: how far their eye has opened up in the dark. `share`: how many of the page's dots each way it is drawn with. */
-  function move(camera: THREE.PerspectiveCamera, open: number, share = 1) {
+  /** One picture while the visitor moves. `open`: how far their eye has opened up in the dark. `share`: how many of the page's dots each way it is drawn with; `thrift`: and that is not few enough. */
+  function move(camera: THREE.PerspectiveCamera, open: number, { share, thrift }: { share: number; thrift: boolean }) {
     renderer.getDrawingBufferSize(size);
     // By steps of eight dots: a new picture to draw in is made only where the change is worth one.
     const [w, h] = share > 0.995 ? [size.x, size.y] : [size.x, size.y].map((dots) => Math.max(8, 8 * Math.round((dots * share) / 8)));
-    if (!fits(moving, w, h)) {
+    const samples = thrift ? 2 : plan.edges(w * h);
+    if (!fits(moving, w, h) || moving!.samples !== samples) {
       moving?.dispose();
-      moving = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: plan.edges(w * h), resolveDepthBuffer: false });
+      moving = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
     }
     openNow = open;
     uniforms.uOpen.value = opened + Math.log2(open) - closes(camera);
     uniforms.uRest.value = 0;
+    uniforms.uThrift.value = thrift;
     uniforms.uFrame.value = 0;
     takeDull(camera, w, h);
     render(camera, moving!);
@@ -680,6 +683,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     camera.projectionMatrix.elements[8] += (2 * aside * Math.cos(round)) / size.x;
     camera.projectionMatrix.elements[9] += (2 * aside * Math.sin(round)) / size.y;
     uniforms.uRest.value = 1;
+    uniforms.uThrift.value = false;
     uniforms.uFrame.value = count;
     render(camera, shot!);
     camera.projectionMatrix.copy(base);
@@ -766,6 +770,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     traced = readRoom(room);
     mixed = keep(new THREE.WebGLRenderTarget(traced.size, traced.size, { type: THREE.HalfFloatType, depthBuffer: false }));
     uniforms.uLight.value = mixed.texture;
+    sizeKnown();
   })();
 
   return {

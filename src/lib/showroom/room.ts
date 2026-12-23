@@ -1273,7 +1273,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   function draw() {
     renderer.info.reset();
-    if (photo.on()) return photo.move(camera, eyeOpen, options.quality === "auto" ? pace.share : 1);
+    if (photo.on()) return photo.move(camera, eyeOpen, options.quality === "auto" ? pace : paceFrom(1));
     const needed = sizeSharp();
     const allMirror = FLOORS[options.floor].mirror === true;
     // In a picture taken for one mirror, any other mirror shows the room's plain tones: a mirror in a mirror

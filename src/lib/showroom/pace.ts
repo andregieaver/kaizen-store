@@ -10,6 +10,8 @@ const LOOKED_AT = 6;
 /** The milliseconds from one picture to the next that a walk may take, and that say there is time to spare. */
 const SLOW = 20;
 const SMOOTH = 17.6;
+/** A screen shows a picture that takes a little too long only every second time: it takes half the dots, so many steps, before one can tell whether fewer help. */
+const IN_VAIN = 6;
 /** So many pictures in time before a little more is tried, and how long it is left alone where that was too much. */
 const TRIED_AFTER = 90;
 const LEFT_ALONE = 900;
@@ -17,37 +19,41 @@ const LEFT_ALONE = 900;
 export interface Pace {
   /** The share of the dots each way that the next picture is drawn with. */
   share: number;
-  /** The most it may be: what was too much a moment ago. */
-  most: number;
+  /** The fewest dots were still too many: mirrors in mirrors are left out as well, and half of the smoothing of edges. */
+  thrift: boolean;
   /** The mean time between the pictures looked at so far, and how many they are. */
   mean: number;
   seen: number;
-  /** What a step down has to better, and how many went by in vain: a phone that saves power draws thirty a second whatever it is shown. */
+  /** What a step down has to better, how many went by in vain, and the share before them: a phone that saves power draws thirty a second whatever it is shown. */
   before: number;
   vain: number;
-  /** Pictures in time since the last change, and until more is tried again. */
+  from: number;
+  /** Pictures in time since the last change; those left in which a step up shows whether it was too much; and those until another is tried. */
   good: number;
+  raised: number;
   wait: number;
 }
 
-export const paceFrom = (share: number): Pace => ({ share: Math.min(1, Math.max(LEAST, share)), most: 1, mean: 0, seen: 0, before: 0, vain: 0, good: 0, wait: 0 });
+export const paceFrom = (share: number): Pace => ({ share: Math.min(1, Math.max(LEAST, share)), thrift: false, mean: 0, seen: 0, before: 0, vain: 0, from: 1, good: 0, raised: 0, wait: 0 });
 
 /** The pace after one more picture of a walk, `gap` milliseconds after the last. */
 export function paced(pace: Pace, gap: number): Pace {
   // The first after a pause, or one the page held up, says nothing of the graphics card.
   if (!(gap > 0) || gap > 400) return { ...pace, mean: 0, seen: 0 };
-  const next = { ...pace, mean: (pace.mean * pace.seen + gap) / (pace.seen + 1), seen: pace.seen + 1, wait: Math.max(0, pace.wait - 1), good: gap < SLOW ? pace.good + 1 : 0 };
+  const next = { ...pace, mean: (pace.mean * pace.seen + gap) / (pace.seen + 1), seen: pace.seen + 1, good: gap < SLOW ? pace.good + 1 : 0, raised: Math.max(0, pace.raised - 1), wait: Math.max(0, pace.wait - 1) };
   if (next.seen < LOOKED_AT) return next;
   const { mean } = next;
   const looked = { ...next, mean: 0, seen: 0 };
-  if (mean > SLOW && pace.vain < 3) {
-    // Three steps that made nothing quicker: the clock is held by something else. They are taken back, and the walk keeps its sharpness.
+  if (mean > SLOW && pace.vain < IN_VAIN) {
     const vain = pace.before > 0 && mean > pace.before * 0.96 ? pace.vain + 1 : 0;
-    if (vain === 3) return { ...looked, share: Math.min(pace.most, pace.share / (1 - STEP) ** 3), vain, before: 0, good: 0 };
+    const from = vain > 0 ? pace.from : pace.share;
+    const down = { ...looked, vain, from, good: 0, raised: 0, wait: next.raised > 0 ? LEFT_ALONE : next.wait };
+    if (pace.share === LEAST) return { ...looked, thrift: true, raised: 0, wait: down.wait };
+    // All those steps made nothing quicker: the clock is held by something else. They are taken back, and the walk keeps its sharpness.
+    if (vain === IN_VAIN) return { ...down, share: from, before: 0 };
     // Mostly dots: with this share of them each way it would have taken just as long as it may.
-    const wanted = Math.max(1 - STEP, Math.sqrt(16 / mean));
-    return { ...looked, share: Math.max(LEAST, pace.share * wanted), most: pace.wait > 0 ? Math.min(pace.most, pace.share * wanted) : pace.most, before: mean, vain, good: 0 };
+    return { ...down, share: Math.max(LEAST, pace.share * Math.max(1 - STEP, Math.sqrt(16 / mean))), before: mean };
   }
-  if (mean < SMOOTH && next.good >= TRIED_AFTER && next.wait === 0 && pace.share < pace.most) return { ...looked, share: Math.min(pace.most, pace.share * (1 + STEP / 2)), good: 0, before: 0, vain: 0, wait: LEFT_ALONE };
-  return { ...looked, before: mean > SLOW ? pace.before : 0 };
+  if (mean < SMOOTH && next.good >= TRIED_AFTER && next.wait === 0 && pace.share < 1) return { ...looked, share: pace.thrift ? pace.share : Math.min(1, pace.share * (1 + STEP / 2)), thrift: false, before: 0, vain: 0, good: 0, raised: TRIED_AFTER };
+  return { ...looked, before: 0, vain: mean < SMOOTH ? 0 : pace.vain };
 }

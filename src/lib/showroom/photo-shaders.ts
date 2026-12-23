@@ -41,6 +41,7 @@ uniform vec4 uBars;                  // what the bar down its middle keeps from 
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
 uniform float uFrame, uRest, uDot, uHaze, uUsual;  // uUsual: the light the works hang in
+uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
 uniform vec3 uEye;
 const float PI = 3.14159265;
@@ -197,7 +198,7 @@ void main() {
   vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
   vec3 sum;
   float gloss = 1.0;  // how much of what it mirrors is seen
-  bool even = false;
+  bool even = false, plain = false;
   vec3 calm = vec3(0.0);
   bool afar = false;
   int own = -1;
@@ -299,7 +300,7 @@ void main() {
     vec3 p = vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
     // Fine scratches and dust in the lacquer light up round a lamp mirrored in it.
-    if (vStuff == ${id("lacquer")} && wide < 0.02) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41));
+    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0));
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
     // What it comes to by reckoning alone: at rest the rays only add how far they are from that.
@@ -316,6 +317,8 @@ void main() {
         vec3 all = through * sent * (dull(vStuff) ? mirrored(around) : around);
         even = uRest > 0.5;
         if (even) calm += all; else if (dull(vStuff)) { sum += all; break; }
+        // What is duller than a floor shows nothing of the room that a walk would miss: only the light around, and the lamps.
+        else if (rough > 0.3) { sum += all; plain = true; }
       }
       if (k < 2 && rough > 0.06 && rough < 0.46) {
         vec3 lamps = uRest > 0.5 ? gleam(p, v, n, rough, f0, fract(r.yx + 0.29)) : gleams(p, v, n, rough, f0);
@@ -324,6 +327,7 @@ void main() {
 #endif
         sum += through * lamps;
       }
+      if (plain) break;
       float w = 1.0;
       vec3 h = uRest > 0.5 ? facet(v, n, rough, r, w) : n, d = reflect(-v, h);
       if (dot(d, n) <= 0.0) break;
@@ -355,6 +359,7 @@ void main() {
       sum += through * mix(min(rad, vec3(most)), around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
       if (o.f0 < 0.001 || stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")}) break;
+      if (uThrift) break;
       p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0;
     }
 #ifdef DULL
