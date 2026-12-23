@@ -57,7 +57,7 @@ uniform float uMirrored;             // how much of what a surface mirrors is se
 #endif
 uniform float uFrame, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
-uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
+uniform ivec2 uMany;                 // how many lamps uHung tells of, the works beside them, and after them how many lit strips
 uniform vec3 uEye;
 const float PI = 3.14159265;
 const float FAR = 1e6;
@@ -536,7 +536,7 @@ void main() {
         pale = 0.05 + 0.6 * pale;
         if (silver < 0 && high > 0.7) { high = mix(1.0, (0.7 + pale * (1.0 - exp((0.7 - high) / pale))) / high, min(8.0 * sunny, 1.0)); L *= high; bright *= high; }
         // And it falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
-        if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(self, vec3(1.0)), 0.4, 1.8);
+        if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / max(dot(self, vec3(1.0)), 1e-4), 0.4, 1.8);
         if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
         L += uSunLit * bright + reached * spots + others;
       } else {

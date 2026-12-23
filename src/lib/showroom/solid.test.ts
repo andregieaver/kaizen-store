@@ -111,17 +111,43 @@ describe("the room as solid things", () => {
     for (const { at } of solid.strips) for (const bench of benchesOf(plan)) expect(Math.hypot(at[0] - bench.x, at[2] - bench.z)).toBeGreaterThan(0.3);
   });
 
-  it("aims a spot at every work with nothing in its way, and lights the wall behind each", () => {
+  it("aims a spot at every work with nothing in its way, two at a large one, and lights the wall behind each", () => {
     const { plan, solid } = room(20);
     const lit = litRoom(solid);
-    expect(solid.spots).toHaveLength(20);
     expect(solid.strips.filter((strip) => strip.group === "halo")).toHaveLength(80);
-    for (const spot of solid.spots) {
-      const hit = met(lit, spot.at, spot.aim)!;
+    plan.placements.forEach((p, i) => {
+      expect(p.index).toBe(i);
+      expect(solid.spots.filter((spot) => spot.work === i)).toHaveLength(Math.max(p.w, p.h) > 1.1 ? 2 : 1);
+      expect(solid.spots[i].work).toBe(i);
+    });
+    for (const { at: from, aim, work } of solid.spots) {
+      const { x, y, z } = plan.placements[work];
+      const way = unit([x - from[0], y - from[1], z - from[2]]);
+      const hit = met(lit, from, way)!;
       expect(["work", "mount"]).toContain(hit.piece.stuff);
-      expect(hit.piece.work).toBe(spot.work);
-      expect(plan.placements[spot.work].index).toBe(spot.work);
+      expect(hit.piece.work).toBe(work);
+      // It points a little under the middle and a little beside it, and no further.
+      expect(dot(way, aim)).toBeGreaterThan(Math.cos(0.32));
+      expect(aim[1]).toBeLessThan(way[1]);
     }
+  });
+
+  it("sets no two lamps alike, nor the same lamps in two showrooms, and none in another's way", () => {
+    const [one, other] = [room(20), room(12)].map(({ plan, solid }) =>
+      solid.spots.map((spot) => {
+        const { x, z, nx, nz } = plan.placements[spot.work];
+        // How far along the wall it hangs beside its work.
+        return { ...spot, beside: (spot.at[0] - x) * nz - (spot.at[2] - z) * nx };
+      }));
+    for (const lamps of [one, other]) {
+      const beside = lamps.map((lamp) => lamp.beside);
+      expect(Math.min(...beside)).toBeLessThan(-0.15);
+      expect(Math.max(...beside)).toBeGreaterThan(0.15);
+      expect(Math.max(...beside.map(Math.abs))).toBeLessThan(0.45);
+      expect(new Set(lamps.map(({ wide }) => wide[0].toFixed(4))).size).toBe(lamps.length);
+      lamps.forEach((a, i) => lamps.slice(0, i).forEach((b) => expect(long([a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]])).toBeGreaterThan(0.12)));
+    }
+    expect(one.slice(0, 5).every((lamp, i) => Math.abs(lamp.beside - other[i].beside) < 0.02)).toBe(false);
   });
 
   it("lays the strips on the ledges in lengths, with a dark joint between two and more dark in a corner, none much weaker than the next", () => {
@@ -173,7 +199,10 @@ describe("the room as solid things", () => {
       expect(1.5 + over.far).toBeCloseTo(one.h - 0.043, 6);
     }
     // From every lamp to its work the way is free: the camera hangs closer to the wall than the lamps, and higher than their light goes.
-    for (const spot of solid.spots) expect(["work", "mount"]).toContain(met(lit, spot.at, spot.aim)!.piece.stuff);
+    for (const spot of solid.spots) {
+      const { x, y, z } = plan.placements[spot.work];
+      expect(["work", "mount"]).toContain(met(lit, spot.at, unit([x - spot.at[0], y - spot.at[1], z - spot.at[2]]))!.piece.stuff);
+    }
   });
 
   it("sets a bench of planks on loops of steel that felt holds off the floor, a little askew, as somebody would", () => {
@@ -262,8 +291,8 @@ describe("the room as solid things", () => {
   it("turns every lamp's lens to its work, and closes its head behind", () => {
     const { plan, solid } = room(12, "white", "slats");
     const lit = litRoom(solid);
-    solid.spots.forEach((spot, i) => {
-      const { x, y, z, nx, nz } = plan.placements[i];
+    solid.spots.forEach((spot) => {
+      const { x, y, z, nx, nz } = plan.placements[spot.work];
       const from: Triple = [x + 0.12 * nx, y, z + 0.12 * nz];
       const lens = spot.at.map((v, k) => v - spot.aim[k] * (HEAD.light - HEAD.lens)) as Triple;
       const way = (a: Triple, b: Triple) => unit(b.map((v, k) => v - a[k]) as Triple);
@@ -316,7 +345,7 @@ describe("the room as solid things", () => {
   it("tells the shader which lamp each part of a head is of", () => {
     const { solid } = room(12, "white", "slats");
     const parts = solid.sheets.filter((sheet) => sheet.stuff === "metal" && sheet.at[0] >= HEADS.from);
-    expect(parts).toHaveLength(12 * 34);
+    expect(parts).toHaveLength(solid.spots.length * 34);
     for (const { o, u, v, at: [first] } of parts) {
       const { at: light, aim } = solid.spots[Math.floor((first - HEADS.from) / HEADS.each)];
       const off = [0, 1, 2].map((k) => o[k] + (u[k] + v[k]) / 2 - light[k] + aim[k] * HEAD.light) as Triple;

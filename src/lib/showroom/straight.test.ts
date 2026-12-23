@@ -29,17 +29,19 @@ const listed = (packed: number) => [0, 1, 2].map((k) => ((packed >> (8 * k)) & 2
 describe("the spots", () => {
   it.each([[6, "none"], [20, "black"], [30, "slats"]] as const)("give the middle of each of %i works the same light, and the work more than the wall high over it (%s)", (count, passage) => {
     const { solid } = room(count, "black", passage);
-    solid.spots.forEach((spot, i) => {
-      const box = solid.works[i];
+    solid.works.forEach((box, i) => {
       const out: Triple = [-box.x[2], 0, box.x[0]];
       const at = (x: number, y: number): Triple => [box.at[0] + box.x[0] * x, box.at[1] + y, box.at[2] + box.x[2] * x];
-      const middle = spotAt(spot, at(0, 0), out);
-      expect(middle).toBeGreaterThan(0.85);
-      expect(middle).toBeLessThan(1.15);
-      expect(spotAt(spot, at(0, 1.4), out)).toBeLessThan(0.5 * middle);
-      expect(spotAt(spot, at(0, -box.half[1]), out)).toBeGreaterThan(0.45 * middle);
+      // What all its own lamps give it together: one, or two where it is large.
+      const light = (x: number, y: number) => solid.spots.reduce((sum, spot) => sum + (spot.work === i ? spotAt(spot, at(x, y), out) : 0), 0);
+      const middle = light(0, 0);
+      expect(middle).toBeGreaterThan(0.8);
+      expect(middle).toBeLessThan(1.35);
+      expect(light(0, 1.4)).toBeLessThan(0.6 * middle);
+      expect(light(0, -box.half[1])).toBeGreaterThan(0.45 * middle);
+      for (const side of [-1, 1]) expect(light(side * box.half[0], 0)).toBeGreaterThan(0.45 * middle);
       // Its light does not end beside the work: there is still some a metre off, as with a real lamp.
-      expect(spotAt(spot, at(1, 0), out)).toBeGreaterThan(0.04 * middle);
+      for (const side of [-1, 1]) expect(light(side, 0)).toBeGreaterThan(0.02 * middle);
     });
   });
 
@@ -56,7 +58,7 @@ describe("the spots", () => {
       const own = plan.rooms.find((one) => Math.abs(p[0] - one.cx) <= one.x / 2 + 0.01 && Math.abs(p[2] - one.cz) <= one.z / 2 + 0.01);
       if (!own) continue;
       solid.spots.forEach((spot, i) => {
-        if (lamps.includes(i) || plan.placements[i].room !== own.index) return;
+        if (lamps.includes(i) || plan.placements[spot.work].room !== own.index) return;
         // What is missing is not seen: a few times the least a lamp is asked after for, where a work gets 1.
         expect(spotAt(spot, p, n), `${piece.stuff} ${piece.work}, lamp ${i}`).toBeLessThan(6 * LEAST);
       });
@@ -83,12 +85,15 @@ describe("the spots", () => {
   it("are written down seven dots a work", () => {
     const { solid } = room(6);
     const numbers = hungNumbers(solid.spots, solid.works);
-    expect(numbers).toHaveLength(6 * HUNG_DOTS * 4);
+    // Two of them are large: their second lamps have rows after all the works.
+    expect(solid.spots).toHaveLength(7);
+    expect(numbers).toHaveLength(7 * HUNG_DOTS * 4);
     solid.spots.forEach((spot, i) => {
       const dot = (k: number) => Array.from(numbers.slice((i * HUNG_DOTS + k) * 4, (i * HUNG_DOTS + k) * 4 + 4));
       expect(dot(0)[3]).toBeCloseTo(spot.power, 4);
-      expect(dot(3)[3]).toBeCloseTo(solid.works[i].half[0], 5);
-      expect(dot(5)[0]).toBeLessThan(dot(5)[1]);
+      expect(i < 6 ? spot.work : solid.works[spot.work].half[0] > 0.5).toBe(i < 6 ? i : true);
+      expect(dot(3)[3]).toBeCloseTo(i < 6 ? solid.works[i].half[0] : 0, 5);
+      if (i < 6) expect(dot(5)[0]).toBeLessThan(dot(5)[1]);
     });
   });
 
@@ -98,9 +103,10 @@ describe("the spots", () => {
     // One along each edge of the passage's lining.
     expect(strips).toHaveLength(4);
     const numbers = hungNumbers(solid.spots, solid.works, strips);
-    expect(numbers).toHaveLength((20 + 4) * HUNG_DOTS * 4);
+    const lamps = solid.spots.length;
+    expect(numbers).toHaveLength((lamps + 4) * HUNG_DOTS * 4);
     strips.forEach((strip, i) => {
-      const dot = (k: number) => Array.from(numbers.slice(((20 + i) * HUNG_DOTS + k) * 4, ((20 + i) * HUNG_DOTS + k) * 4 + 4));
+      const dot = (k: number) => Array.from(numbers.slice(((lamps + i) * HUNG_DOTS + k) * 4, ((lamps + i) * HUNG_DOTS + k) * 4 + 4));
       const [middle, run, n] = [dot(0), dot(1).slice(0, 3) as Triple, dot(2).slice(0, 3) as Triple];
       on(strip, 0.5, 0.5).forEach((v, k) => expect(middle[k]).toBeCloseTo(v, 4));
       expect(middle[3]).toBeCloseTo(Math.min(long(strip.u), long(strip.v)), 5);

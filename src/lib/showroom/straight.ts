@@ -121,16 +121,14 @@ export const HUNG_DOTS = 7;
  * wide it is, half its length along the way it runs, and the way it faces.
  */
 export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = []): Float32Array<ArrayBuffer> {
-  const made = new Float32Array(Math.max(1, works.length + strips.length) * HUNG_DOTS * 4);
-  works.forEach(({ at, x, half, deep, open, card }, i) => {
-    const spot = spots.find((one) => one.work === i);
-    const lamp = spot ? [...spot.at, spot.power, ...spot.aim, spot.wide[0], ...spot.side, spot.wide[1]] : new Array(12).fill(0);
-    made.set([...lamp, ...at, half[0], x[0], x[2], half[1], 0, ...deep, ...(open?.half ?? [0, 0]), ...card, 0, 0], i * HUNG_DOTS * 4);
-  });
+  const lamps = Math.max(works.length, spots.length);
+  const made = new Float32Array(Math.max(1, lamps + strips.length) * HUNG_DOTS * 4);
+  spots.forEach((spot, i) => made.set([...spot.at, spot.power, ...spot.aim, spot.wide[0], ...spot.side, spot.wide[1]], i * HUNG_DOTS * 4));
+  works.forEach(({ at, x, half, deep, open, card }, i) => made.set([...at, half[0], x[0], x[2], half[1], 0, ...deep, ...(open?.half ?? [0, 0]), ...card, 0, 0], (i * HUNG_DOTS + 3) * 4));
   strips.forEach((strip, i) => {
     const [run, wide] = long(strip.u) > long(strip.v) ? [strip.u, strip.v] : [strip.v, strip.u];
     const n = facing(strip);
-    made.set([...on(strip, 0.5, 0.5), long(wide), ...run.map((v) => v / 2), 0, ...n, 0], (works.length + i) * HUNG_DOTS * 4);
+    made.set([...on(strip, 0.5, 0.5), long(wide), ...run.map((v) => v / 2), 0, ...n, 0], (lamps + i) * HUNG_DOTS * 4);
   });
   return made;
 }
