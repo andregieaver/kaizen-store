@@ -138,7 +138,7 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     rubber: plain([0.01, 0.01, 0.01], 0.8),
     steel: plain([0.02, 0.019, 0.018], 0.38, 0.05),
     seat: plain([1, 1, 1], 0.42),
-    frame: plain(frame.grain ? [1, 1, 1] : amounts(frame.colour), frame.rough),
+    frame: plain(frame.grain ? [1, 1, 1] : amounts(frame.colour), 0.8 * frame.rough),
     mount: plain(amounts(MOUNT_COLOUR), 0.9, 0),
     work: plain([0.4, 0.38, 0.35], 0, 0.0222),
     side: plain([0.6, 0.58, 0.55], 0.7),

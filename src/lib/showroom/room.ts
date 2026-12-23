@@ -12,7 +12,7 @@ import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, fin
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { hangingOf, hungWorks } from "./opening";
 import { photoRoom } from "./photo-room";
-import { pictureLoader } from "./pictures";
+import { pictureLoader, sharpest } from "./pictures";
 import { cloudPass } from "./sky";
 import { pointerInput } from "./pointer";
 import { GARDEN_GLASS } from "./shaders";
@@ -836,6 +836,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (!plan) return;
     const here = regionOf(plan, eye.x, eye.z);
     const need = new Map();
+    // How many dots a metre at a metre off takes on the screen: the photoreal look asks for the sharpest file by it, wherever the visitor stands.
+    const dots = photo.on() ? (canvas.height * camera.zoom) / (2 * Math.tan((camera.fov * Math.PI) / 360)) : 0;
+    const wide = new Map<RoomWork, number>();
     plan.placements.forEach((p, i) => {
       const work = shown[i];
       const far = Math.hypot(p.x - eye.x, p.z - eye.z);
@@ -844,7 +847,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       const near = far < 6.5 && inFront && (here === p.room || here === -1);
       const level = i === focused ? 2 : near ? 1 : 0;
       need.set(work.key, Math.max(need.get(work.key) ?? 0, level));
+      if (near) wide.set(work, (work.width * dots) / far);
     });
+    for (const key of sharpest(wide)) need.set(key, 2);
     for (const [key, level] of need) want(pictures.get(key)!, level);
   }
 
