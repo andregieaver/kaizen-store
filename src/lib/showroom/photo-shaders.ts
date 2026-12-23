@@ -448,8 +448,8 @@ void main() {
       float cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       vec2 on = at.xy + at.zw * met.st;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
-      // Dull wood and paint blur the sun's patches: each of their rays tells how much sun lies about the place it finds, or the patches would come out as grains.
-      float about = uRest > 0.5 && !mirrored && rough > 0.3 && (plaster || vStuff == ${id("slat")} || vStuff == ${id("seat")}) && stuff != ${id("blind")} ? sunAbout(q, met.far * rough * rough) : -1.0;
+      // Dull wood, paint and floors blur the sun's patches: each of their rays tells how much sun lies about the place it finds, or the patches would come out as grains.
+      float about = uRest > 0.5 && !mirrored && rough > (vStuff == ${id("floor")} ? 0.17 : 0.3) && (plaster || vStuff == ${id("floor")} || vStuff == ${id("slat")} || vStuff == ${id("seat")}) && stuff != ${id("blind")} ? sunAbout(q, met.far * rough * rough) : -1.0;
       vec3 sunlit = uSunLit * max(dot(fn, uSunWay), 0.0);
       if (about < 0.0) light += uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
       else light += uSunLit * windowsOnly(q, fn, cone, fract(turn + 0.37));

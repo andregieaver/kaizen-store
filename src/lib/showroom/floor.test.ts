@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { BLOCK, BOARD, CUTS, HERRINGBONE, SAND } from "./glsl/floor";
 import { FLOORS } from "./options";
-import { FLOOR_SCANS, floorMirrors, floorRough, LAID } from "./photo-look";
+import { FLOOR_SCANS, floorMirrors, floorRough, LAID, ownNumber } from "./photo-look";
 
 /**
  * The floors of the photoreal look (D1080). What lies on them is worked out in the shader, for every dot: its own words are run here without a
@@ -38,6 +38,22 @@ function run(words: string, names: string[], gives: string): (...values: number[
   const made = new Function("mod", "cut", ...names, `${plain}\nreturn [${gives}].map(Number);`);
   return (...values) => made(mod, cut, ...values) as number[];
 }
+
+describe("a showroom's own floor", () => {
+  it("goes by its measures: the same ones give the same floor, others another", () => {
+    const rooms = Array.from({ length: 60 }, (_, i) => [6 + 0.1 * i, 8.2, 3.6, 0.6, 0.4 + 0.01 * (i % 7)]);
+    const numbers = rooms.map(ownNumber);
+    expect(rooms.map(ownNumber)).toEqual(numbers);
+    // Of sixty, two may meet by chance among so many numbers, but no more.
+    expect(new Set(numbers).size).toBeGreaterThan(57);
+    // The shader adds up to 63 of its own, and still counts them one by one: its numbers are exact up to sixteen million.
+    for (const one of numbers) {
+      expect(one % 64).toBe(0);
+      expect(one).toBeGreaterThanOrEqual(0);
+      expect(one).toBeLessThan(2 ** 18);
+    }
+  });
+});
 
 describe("what is laid", () => {
   it("is a herringbone without a gap: every square is one block's, and every block has five in a row", () => {
