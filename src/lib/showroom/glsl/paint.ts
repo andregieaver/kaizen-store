@@ -178,7 +178,8 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     float chip = noise(vec3(p.xz * 60.0, p.y * 45.0)), edge_ = max(0.0028, 1.2 * wide);
     s.n += (1.0 - smoothstep(0.0, edge_, door)) * min(1.0, 0.0028 / edge_) * out_;
     float worn = (1.0 - smoothstep(0.0, max(0.0022, wide), door - 0.002 * chip)) * smoothstep(0.45, 0.8, chip) * min(1.0, 0.0022 / max(wide, 0.0022));
-    s.tone = mix(s.tone, vec3(0.42, 0.40, 0.37), 0.4 * worn);
+    // What shows there is plaster, but on a dark wall never much paler than the paint: in the sun it would be a row of white dashes.
+    s.tone = mix(s.tone, min(vec3(0.42, 0.40, 0.37), 1.5 * s.tone), 0.4 * worn);
   }
   // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening.
   float foot = exp(-p.y / 0.09), busy = door < 9.0 ? exp(-door / 0.8) : 0.0;

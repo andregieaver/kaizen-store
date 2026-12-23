@@ -81,7 +81,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if (stuff == ${id("seat")}) seatFace(s, at, wide, near);
   else if (stuff == ${id("lacquer")}) lacquerFace(s, p, n, at, wide, near);
   else if (stuff == ${id("steel")}) steelFace(s, p, n, wide, near);
-  else if (stuff == ${id("gap")}) gapFace(s, p);
+  else if (stuff == ${id("gap")}) gapFace(s, p, wide);
   else if (stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
   else if (stuff == ${id("blind")}) clothFace(s, p, n, at, wide, near);
   return s;

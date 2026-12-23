@@ -78,7 +78,8 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   float gap = (1.0 - smoothstep(0.0006, 0.0006 + max(0.0006, covers), seam)) * min(1.0, 0.0012 / max(covers, 0.0012));
   s.f0 *= 1.0 - gap;
   s.tone *= 1.0 - gap;
-  s.rough = mix(s.rough, 1.0, gap);
+  // Dull is only what lies in the joint itself. A dot that has a share of it mirrors that much less, but as sharply: dulled by a trace it would lose its picture on the move, and leave a black dash.
+  s.rough = mix(s.rough, 1.0, smoothstep(0.5, 1.0, gap));
 }
 // The steel of a bench's legs: brushed, blackened, and standing on small feet of rubber.
 void steelFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
@@ -98,8 +99,9 @@ float standing(vec3 p, float wide) {
   return 1.0 - 0.58 * exp(-off / soft) * 0.007 / soft;
 }
 // The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
-void gapFace(inout Face s, vec3 p) {
-  float dust = noise(p * vec3(37.0, 0.0, 37.0)) * noise(p * vec3(210.0, 90.0, 210.0));
+void gapFace(inout Face s, vec3 p, float wide) {
+  // From afar it is of one tone: dot by dot it would fray the edge of a dark floor, which is darker than dust.
+  float dust = mix(noise(p * vec3(37.0, 0.0, 37.0)) * noise(p * vec3(210.0, 90.0, 210.0)), 0.25, smoothstep(0.002, 0.006, wide));
   s.tone = vec3(0.10, 0.095, 0.088) * (0.2 + 1.6 * dust) * exp(-p.y / 0.003) + 0.003;
 }
 `;
