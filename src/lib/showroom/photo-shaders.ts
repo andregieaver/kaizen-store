@@ -109,6 +109,9 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
 }
 ${LAMPS}${MIRROR}${VEIL}${PRESSED}`;
 
+/** How far a piece reaches over the ones it meets, in dots. */
+export const OVER = 0.15;
+
 export const PHOTO_VERTEX = /* glsl */ `
 in vec3 position;
 in vec3 normal;
@@ -135,7 +138,7 @@ invariant gl_Position;
 void main() {
   // Where two pieces meet without sharing their corners each reaches a hair over the other. A card counts corners on a grid, the coarsest in sixteenths of a dot: so the hair is told
   // in dots, or here and there one would find nothing between the two and stay black.
-  vPlace = position + beyond * 0.15 * uDot * distance(uEye, position);
+  vPlace = position + beyond * ${f(OVER)} * uDot * distance(uEye, position);
   vNormal = normal;
   vAt = at;
   vLight = light;
