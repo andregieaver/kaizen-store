@@ -189,7 +189,7 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
   bool over = p.y > uLining.z - 0.0005;
   way = over ? vec3(0.0, -1.0, 0.0) : vec3(p.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0);
   float slant = abs(V.z) / max(dot(V, way), 0.02), slats = wide * sqrt(1.0 + slant * slant) / SLAT_NEXT;
-  float much = uRest > 0.5 ? smoothstep(0.6, 1.0, slats) : smoothstep(0.34, 0.52, slats);
+  float much = uRest > 0.5 ? smoothstep(0.42, 0.8, slats) : smoothstep(0.34, 0.52, slats);
   if (much <= 0.0) return 0.0;
   int k = clamp(int(floor((p.z - uLining.x) / SLAT_NEXT + 0.5)), 0, int(uLining.w) - 1), side = over ? 6 : p.x > 0.0 ? 3 : 0;
   float along = over ? 0.5 + 0.5 * p.x / uLining.y : p.y / uLining.z;
@@ -201,6 +201,9 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
   return much;
 }
 #endif
+
+// The rest of a dot goes by the edge of what took a part of it.
+#define THE_REST through *= 1.0 - takes; reach -= met.far; d = normalize(past - from); continue;
 
 void main() {
   if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; }
@@ -295,20 +298,32 @@ void main() {
 #endif
   vec3 around_ = L;
 #ifndef WORK
+  if (vStuff == ${id("floor")} && silver < 0) L *= standing(vPlace, wide);
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
 #endif
   if (!pane && !APART) {
     vec3 bright = sunHere(vPlace, s.n, wide, turn, sunny);
     // What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
     if (vStuff == ${id("blind")}) { bright *= uFine[vStuff].y; sunny *= uFine[vStuff].y; }
+    // The sun falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
+    if (vStuff == ${id("floor")}) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(uTone[vStuff].rgb, vec3(1.0)), 0.4, 1.8);
     L += uSunLit * bright;
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
     L += inTube(vStuff, vPlace, N, vAt);
+    if (vStuff == ${id("ceiling")}) L += overLamps(vPlace);
   }
   if (vStuff == ${id("plate")}) L *= uHeld;
 #ifdef WORK
   L *= uHeld;
-  if (vStuff == ${id("card")}) s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
+  if (vStuff == ${id("card")}) {
+    s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
+    // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
+    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73);
+    else {
+      vec2 to = turnsAt2(vAt * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.0007, wide), from = turnsAt2((1.0 - vAt) * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.0007, wide);
+      s.tone *= 1.0 + 0.08 * from.y - 0.2 * to.y - 0.1 * (to.x + from.x);
+    }
+  }
   sum = picture ? ownColour(mine, L) : s.tone * L;
   if (glass) {
     // The pane, a finger's breadth of air before print and card alike. No frame hangs quite straight: its top stands a little further out than its foot, each its own way.
@@ -353,7 +368,7 @@ void main() {
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
     if (ends) { p += V * 0.03 / max(dot(V, N), 0.05); rough = soft = 0.0; }
     // Fine scratches and dust in the lacquer light up round a lamp mirrored in it. No ray may add much of that light by itself, or it would stay as a white dot.
-    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += held((0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0)), 0.25 * uUsual);
+    if (vStuff == ${id("lacquer")} && wide < 0.005) sum += held((0.006 + 0.03 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.0022, 0.0009, wide)) * smoothstep(0.005, 0.003, wide) * gleams(p, v, n, 0.26, f0), 0.06 * uUsual);
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
     // What it comes to by reckoning alone: at rest the rays only add how far they are from that.
@@ -365,9 +380,14 @@ void main() {
     float beside;
     bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
     int passed = 0;     // how many of them
+    bool by = false;    // this ray goes by the edge of what the last one met (mirror.ts, takenBy)
+    vec3 d = -v, from = p, past;
     for (int k = 0; k < GOES; k++) {
-      vec3 h = n, d = -V;
-      if (ends && k == 0) clear = false;
+      vec3 h = n;
+      bool again = by;
+      by = false;
+      if (ends && k == 0) clear = false;  // what ends in the joint goes on as it came
+      else if (again) passed++;
       else if (silver >= 0) {
         d = reflect(-v, n);
         if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
@@ -402,7 +422,7 @@ void main() {
       if (max(through.x, max(through.y, through.z)) < 0.002) break;
       bool mirrored = clear && silver >= 0;  // seen in mirrors alone
       Met met;
-      vec3 from = p + n * 0.0006;
+      if (!again) from = p + n * 0.0006;
       // The two panes of a window lie apart: every other ray comes back from the further one, a little aside.
       if (k == 0 && window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.5) < 0.5) from += (d - n * dot(d, n)) * 0.05 / max(dot(d, n), 0.1);
       if (!meets(from, d, 60.0, false, met)) break;
@@ -416,21 +436,26 @@ void main() {
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
       vec3 fn = normalize(met.n);
+      if (dot(fn, d) > 0.0) fn = -fn;
+      int next = mirrorOf(stuff, q, fn);
+      float takes = mirrored && next < 0 && uRest < 0.5 && !again && !uThrift ? takenBy(met, q, d, wide + reach * uDot, past) : 1.0;
+      by = takes < 1.0;
       if (stuff == ${id("pane")} || stuff == ${id("window")}) {
         vec3 beyond = vec3(0.0);
         if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
 #ifdef GARDEN
         else beyond = gardenAt(q, d, max(rough * rough, wide));
 #endif
-        sum += through * mix(min(beyond, vec3(most)), around, lost);
+        sum += through * takes * mix(min(beyond, vec3(most)), around, lost);
+        if (by) { THE_REST }
         // At night the glass mirrors the room in turn.
         if (!mirrored || uSunLit.g > 0.0) break;
-        p = q; v = -d; n = dot(fn, d) > 0.0 ? -fn : fn; rough = 0.0; f0 = 0.13; silver = -1;
+        p = q; v = -d; n = fn; rough = 0.0; f0 = 0.13; silver = -1;
         continue;
       }
-      if (dot(fn, d) > 0.0) fn = -fn;
       float cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
-      if (uRest < 0.5 && q.y < 0.05 + 2.0 * cone && (stuff == ${id("wall")} || stuff == ${id("floor")} || stuff == ${id("gap")}) && fn.y > -0.5) {
+      // A mirror floor or ceiling has its own way with edges (takenBy).
+      if (uRest < 0.5 && (!mirrored || uThrift) && q.y < 0.05 + 2.0 * cone && (stuff == ${id("wall")} || stuff == ${id("floor")} || stuff == ${id("gap")}) && fn.y > -0.5) {
         bool in_ = stuff == ${id("gap")}, under = stuff == ${id("floor")};
         vec3 faces = fn;
         float much = under ? jointBefore(q, d, cone, faces) : in_ ? jointAt(q, d, fn, cone) : jointIn(q.y, d, fn, cone);
@@ -447,7 +472,11 @@ void main() {
       }
       // One ray in many thousands from a matt wall finds a spot's lens, and would stay on it like a star. What sheen a spot gives there is reckoned (veil).
       float star = stuff == ${id("lens")} && !mirrored ? smoothstep(0.3, 0.46, soft) : 0.0;
-      if (shines(stuff)) { sum += (1.0 - star) * through * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far))); break; }
+      if (shines(stuff)) {
+        sum += (1.0 - star) * through * takes * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far)));
+        if (by) { THE_REST }
+        break;
+      }
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       vec2 on = at.xy + at.zw * met.st;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
@@ -456,7 +485,6 @@ void main() {
       vec3 sunlit = uSunLit * max(dot(fn, uSunWay), 0.0);
       if (about < 0.0) light += uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
       else light += uSunLit * windowsOnly(q, fn, cone, fract(turn + 0.37));
-      int next = mirrorOf(stuff, q, fn);
       if (next >= 0) {
         // Another mirror, or this one again by way of something else.
         silver = next;
@@ -491,7 +519,8 @@ void main() {
 #endif
       rad = min(rad, vec3(most));
       if (about > 0.0) rad = mix(rad, min(rad + o.tone * sunlit, vec3(most)), about);
-      sum += through * mix(rad, around, lost);
+      sum += through * takes * mix(rad, around, lost);
+      if (by) { THE_REST }
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
       if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35)) break;
       if (uThrift && !mirrored) break;
