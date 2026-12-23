@@ -369,9 +369,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
     const told = hungNumbers(traced.spots, room.boxes, strips);
     room.works.forEach(({ cell }, i) => told.set([cell.u0, cell.v0], (i * HUNG_DOTS + 6) * 4 + 2));
-    uniforms.uHung.value = numbers(told, Math.max(1, room.boxes.length + strips.length), HUNG_DOTS);
-    uniforms.uMany.value = [room.boxes.length, strips.length];
-    glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(room.boxes.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
+    const lamps = Math.max(room.boxes.length, traced.spots.length);
+    uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
+    uniforms.uMany.value = [lamps, strips.length];
+    glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(traced.spots.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
     roof = roofNumbers(room.plan.rooms, SUN_WAY);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));
     uniforms.uPanes.value.set(...roof.panes);
