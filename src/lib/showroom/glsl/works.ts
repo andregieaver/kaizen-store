@@ -87,11 +87,12 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   s.rough = mix(0.43, 0.35, dark) + 0.2 * (texture(uPlaster, q / 1.4 + 0.3).b - 0.5);
   // Where a stroke ends the paint has a rim, steeper than all between, and there the varnish gathers: a rim that faces a steep lamp glints, but only here and there, for none is
   // whole, and mostly near the top of a work. For who stands still only: on the move so small a light would flicker.
-  // In a dark ground a file has no strokes to show, but the brush left them there too: from where the tracks of its hairs run together, one here and there still finds the lamp.
+  // In a dark ground a file has no strokes to show, but the brush left them there too: from where the tracks of its hairs run together, a few of them, slanting as a hand moves, still
+  // find the lamp, in some places more than in others. Single dots strewn evenly would be dust.
   float rim = 0.0;
   if (uRest > 0.5 && seen * uPainted > 0.0) {
-    float here = field(q * 120.0, 2.0 + float(uWork)), some = dark * smoothstep(0.0005, 0.001, wide) * smoothstep(0.64, 0.84, here);
-    if (some > 0.0) lean += some * smoothstep(0.62, 0.84, field(vec2(260.0 * q.x + 90.0 * q.y, 560.0 * q.y - 190.0 * q.x), 8.0)) * vec2(0.8 * swell.x, 0.2);
+    float here = field(q * 120.0, 2.0 + float(uWork)), some = dark * smoothstep(0.0005, 0.001, wide) * smoothstep(0.44, 0.78, field(q * 22.0, 9.0 + float(uWork)));
+    if (some > 0.0) lean += some * smoothstep(0.62, 1.0, field(vec2(100.0 * q.x + 40.0 * q.y, 820.0 * q.y - 260.0 * q.x), 8.0)) * vec2(0.8 * swell.x, 0.24);
     rim = seen * uPainted * smoothstep(0.07, 0.17, length(lean)) * smoothstep(0.52, 0.76, here);
     lean *= 1.0 + 1.8 * rim;
     s.rough = mix(s.rough, 0.3, 0.8 * rim);
