@@ -60,6 +60,8 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
     on: "Du ser rommet i sitt eget lys. Farger og lamper endres med en gang. Når du har lagret, følger skygger og reflektert lys etter i løpet av noen minutter.",
     other: "Verkene er endret siden lyset i rommet ble regnet ut. Det regnes ut på nytt av seg selv i løpet av noen minutter.",
     failed: "Lyset kunne ikke hentes, så rommet har det vanlige utseendet. Last inn siden på nytt for å prøve igjen.",
+    weak: "Denne enheten er for treg til dette, så her har rommet det vanlige utseendet. Besøkende med en raskere enhet ser rommet i sitt eget lys.",
+    anyway: "Vis det her likevel",
   },
   walls: "Vegger",
   wallKinds: { chalk: "Kalk", clay: "Leire", ink: "Blekk" },

@@ -19,7 +19,7 @@ const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8],
 function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none") {
   const works: SolidWork[] = Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare: false }));
   const plan = planHanging(works.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
-  const solid = solidRoom(plan, works, { frames, passage, plaques: "beside" });
+  const solid = solidRoom(plan, works, { frames, passage, plaques: "beside", benches: true });
   const lit = litRoom(solid);
   return { plan, solid, lit, drawn: drawnPieces(lit, solid.works, plan.rooms) };
 }
@@ -377,7 +377,7 @@ describe("the service door", () => {
     expect(Math.hypot(dx, dz)).toBeCloseTo(1, 6);
     for (const piece of lever) {
       const [px, py, pz] = on(piece, 0.5, 0.5);
-      // As `onLeaf` in `glsl/paint.ts` has it: from the leaf's middle towards the lever, which stands out of the wall.
+      // As `atDoor` in `glsl/door.ts` has it: from the leaf's middle towards the lever, which stands out of the wall.
       const along = (px - x) * dx + (pz - z) * dz;
       expect(along).toBeGreaterThan(LEAF.wide / 4);
       expect(along).toBeLessThan(LEAF.wide / 2);

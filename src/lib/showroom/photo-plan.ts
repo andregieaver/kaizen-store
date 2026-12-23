@@ -35,8 +35,8 @@ export interface DevicePlan {
   mirrored: { move: number; rest: (dots: number, dull: boolean) => 0 | 1; fine: boolean };
   /** The same share for the sky alone, in a picture with so many dots. */
   sky: (dots: number) => 0.5 | 1;
-  /** The side of the clouds' picture, half of it on a phone. */
-  clouds: 640 | 1280;
+  /** The side of the clouds' picture, less than half of it on a phone. */
+  clouds: 576 | 1280;
   /** And between two of what is outside, in a finished room. */
   outside: (battery: boolean) => number;
 }
@@ -52,7 +52,7 @@ export function planFor(phone: boolean): DevicePlan {
     garden: GARDEN[kind],
     mirrored: { ...MIRRORED[kind], rest: (dots, dull) => (dull && dots > MIRRORED[kind].dull ? 0 : 1) },
     sky: (dots) => (phone || dots > SKY_WHOLE ? 0.5 : 1),
-    clouds: phone ? 640 : 1280,
+    clouds: phone ? 576 : 1280,
     outside: (battery) => (phone || battery ? OUTSIDE.battery : OUTSIDE.mains),
   };
 }

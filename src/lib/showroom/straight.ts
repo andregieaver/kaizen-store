@@ -2,6 +2,7 @@
 // reach each piece of the room and which works can stand in their way, so a dot on a wall asks after three lamps and not after thirty, and
 // what the roof's glazing lets past of the sun. Pure arithmetic, no three.js.
 
+import { ROUND } from "./glsl/round";
 import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
@@ -30,7 +31,7 @@ export interface DrawnPiece extends Piece {
 }
 
 /** Where a piece's light lies, as shares of the sheet: its first sample's middle, and how far it is to its last. */
-export const lightPlace = ([x, y, w, h]: readonly number[], size: number): Four => [(x + 0.5) / size, (y + 0.5) / size, (w - 1) / size, (h - 1) / size];
+export const lightPlace = ([x, y, w, h]: readonly number[], size: number): Four => [(x + 0.5) / size, (y + 0.5) / (size + ROUND), (w - 1) / size, (h - 1) / (size + ROUND)];
 
 const minus = (a: Triple, b: Triple): Triple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const on = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [p.o[0] + p.u[0] * s + p.v[0] * t, p.o[1] + p.u[1] * s + p.v[1] * t, p.o[2] + p.u[2] * s + p.v[2] * t];
