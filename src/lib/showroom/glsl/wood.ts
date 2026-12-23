@@ -160,7 +160,7 @@ void steelNear(inout Face s, vec3 p, vec3 n, float wide) {
   float in_ = ${f(BENCH.out - BENCH.tube)} - abs(q.x), low = q.y - ${f(BENCH.felt + BENCH.tube)}, far = top ? in_ : min(low, ${f(PLANK.high - PLANK.half[1] - BENCH.plate)} - q.y);
   if (in_ > -0.001 && abs(dot(n.xz, to)) < 0.5) s.n += (0.5 + texture(uPlaster, q.zz * 1.4).r) * (1.0 - smoothstep(0.001, 0.0045, far)) * min(1.0, 0.004 / max(wide, 0.004)) * (top ? -sign(q.x) * across : low < 0.1 ? up : -up);
   // Shoes and mops scuff it near the floor, and dust lies on what faces up.
-  float scuffed = smoothstep(0.62, 0.85, texture(uPlaster, vec2(q.z + q.x, q.y) * vec2(0.45, 2.2)).r) * exp(-q.y / 0.05), dust = top ? 0.22 + 0.3 * (texture(uPlaster, on * 0.15).g - 0.5) : 0.04;
+  float scuffed = smoothstep(0.62, 0.85, texture(uPlaster, vec2(q.z + q.x, top ? q.x - q.z : q.y) * vec2(0.45, 2.2)).r) * exp(-q.y / 0.05), dust = top ? 0.22 + 0.3 * (texture(uPlaster, q.xz * 0.15).g - 0.5) : 0.04;
   s.tone = mix(s.tone, vec3(0.13, 0.122, 0.112), min(0.45 * scuffed + 0.5 * dust, 1.0));
   s.rough = min(s.rough * (0.8 + 0.4 * texture(uPlaster, on * 0.05).r) + 0.3 * scuffed + 0.3 * dust, 0.9);
   s.n = normalize(s.n);
