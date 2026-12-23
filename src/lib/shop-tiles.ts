@@ -89,7 +89,7 @@ export type TileFact = {
    * The dates a showroom says it can be bought between (D1053), only for a product one lists: whether they hold now, and what a shopper is
    * told (when it opens, that it is no longer for sale, or the last moment to buy; empty while open with no end). Outside them `buy` is null.
    */
-  buying?: { open: boolean; text: string };
+  buying?: { open: boolean; text: string; bids?: true };
 };
 
 export type TileFactsAnswer = {

@@ -38,6 +38,7 @@ const slug = `settle-${run}`;
 const no = toMarket({ code: "NO", currency: "NOK", defaultLocale: "nb-NO" });
 let storeId: string;
 let work: { id: string; variant: string; price: number };
+let auctioned: string;
 let kari: string;
 let ola: string;
 
@@ -80,7 +81,8 @@ beforeAll(async () => {
   const [term] = await db().execute<Row>(sql`
     insert into commerce.terms (store_id, content_type, kind, name, slug) values (${storeId}::uuid, 'product', 'category', 'Auksjon', ${`auksjon-${run}`}) returning id
   `);
-  await db().execute(sql`insert into commerce.product_terms (store_id, product_id, term_id) values (${storeId}::uuid, ${work.id}::uuid, ${String(term.id)}::uuid)`);
+  auctioned = String(term.id);
+  await db().execute(sql`insert into commerce.product_terms (store_id, product_id, term_id) values (${storeId}::uuid, ${work.id}::uuid, ${auctioned}::uuid)`);
   const showroom = { id: "b1", type: "showroom", categories: [String(term.id)], tags: [], auction: true, buyUntil: "2099-01-01T00:00:00.000Z" };
   const content = JSON.stringify({ title: "Show", rows: [{ id: "r1", columns: [{ id: "c1", blocks: [showroom] }] }] });
   await db().execute(sql`
@@ -173,5 +175,74 @@ describe("an ended lot is settled (D1061)", () => {
     const kari_ = await myBids(storeId, kari, "nb-NO");
     expect(kari_.map((b) => b.bid.standing)).toEqual(["ended", "ended", "lost"]);
     expect(kari_[2].bid.priceMinor).toBeGreaterThan(work.price);
+  });
+});
+
+describe("a set of works auctioned as one lot (D1079)", () => {
+  /** The demo's bundle, priced from the works in it, and those works with their stock. */
+  const setFacts = async () => {
+    const [set] = await db().execute<Row>(sql`
+      select p.id, v.id as variant, cp.amount_minor as price from commerce.products p
+      join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
+      join commerce.current_prices cp on cp.variant_id = v.id and cp.market_code = 'NO'
+      where p.store_id = ${storeId}::uuid and p.kind = 'bundle' limit 1
+    `);
+    const parts = await db().execute<Row>(sql`
+      select bc.component_variant_id as variant, v.product_id, v.sku, bc.quantity, coalesce(va.in_stock, 0)::int as in_stock
+      from commerce.bundle_components bc
+      join commerce.product_variants v on v.store_id = bc.store_id and v.id = bc.component_variant_id
+      left join commerce.variant_availability va on va.store_id = v.store_id and va.variant_id = v.id
+      where bc.store_id = ${storeId}::uuid and bc.bundle_variant_id = ${String(set.variant)}::uuid order by v.sku
+    `);
+    return { id: String(set.id), variant: String(set.variant), price: Number(set.price), parts: parts.map((r) => ({ variant: String(r.variant), product: String(r.product_id), sku: String(r.sku), quantity: Number(r.quantity), inStock: Number(r.in_stock) })) };
+  };
+
+  it("takes bids on the set, holds its works meanwhile and names it on them, and keeps what is in it", async () => {
+    const set = await setFacts();
+    expect(set.parts.length).toBeGreaterThan(1);
+    // One of its works hangs in the auction by itself: while they may be sold alone they are auctioned one by one, and the set is not.
+    expect(set.parts.map((p) => p.product)).toContain(work.id);
+    await db().execute(sql`insert into commerce.product_terms (store_id, product_id, term_id) values (${storeId}::uuid, ${set.id}::uuid, ${auctioned}::uuid)`);
+    expect((await placeBid(shop(), kari, set.id, set.price)).said).toBe("unavailable");
+    await db().execute(sql`update commerce.products set bundle_together = true where id = ${set.id}::uuid`);
+    expect(await placeBid(shop(), kari, set.id, set.price + 50_000)).toMatchObject({ said: "leading", priceMinor: set.price });
+    const { tileFacts } = await import("./shop-tiles");
+    const facts = (await tileFacts(storeId, no, [set.id, ...set.parts.map((p) => p.product)])).facts;
+    expect(facts[set.id]).toMatchObject({ buy: null, buying: { open: false, bids: true } });
+    for (const part of set.parts) {
+      expect(facts[part.product].buy).toBeNull();
+      expect(facts[part.product].buying?.text).toMatch(/^Selges bare som del av «.+»$/);
+      expect((await placeBid(shop(), ola, part.product, 10_000_000)).said).toBe("unavailable");
+    }
+    // A save of the bundle that changes what is in it is refused while its lot is held.
+    const { componentProblems } = await import("./bundles");
+    type Given = Parameters<typeof componentProblems>[2];
+    const given = (parts: typeof set.parts) => ({ kind: "bundle", vatCategory: "standard", bundle: { pricing: "fixed", percentOff: 0, together: false, components: parts.map((p) => ({ variantId: p.variant, quantity: p.quantity })) } }) as unknown as Given;
+    expect(await componentProblems(db(), storeId, given([...set.parts].reverse()), "nb-NO", set.id)).toEqual([]);
+    expect(await componentProblems(db(), storeId, given(set.parts.slice(1)), "nb-NO", set.id)).toEqual([expect.stringMatching(/^This bundle is being auctioned/)]);
+  });
+
+  it("makes the winner one order line at the winning bid, with the works it is made of, each drawn from its own stock", async () => {
+    const before = await setFacts();
+    const won = await placeBid(shop(), ola, before.id, before.price + 90_000);
+    expect(won.said).toBe("leading");
+    await end(won.lotId!);
+    const charged = fake.charges.length;
+    expect(await settleLot(storeId, won.lotId!)).toBe("charged");
+    expect(fake.charges).toHaveLength(charged + 1);
+    const settled = await lot(won.lotId!);
+    expect(settled.status).toBe("sold");
+    const lines = await db().execute<Row>(sql`
+      select l.id, l.variant_id, l.quantity, l.unit_price_minor from commerce.order_lines l where l.store_id = ${storeId}::uuid and l.order_id = ${String(settled.order_id)}::uuid
+    `);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatchObject({ variant_id: before.variant, quantity: 1 });
+    expect(Number(lines[0].unit_price_minor)).toBe(Number(settled.price_minor));
+    const frozen = await db().execute<Row>(sql`
+      select variant_id, sku, quantity from commerce.order_line_components where store_id = ${storeId}::uuid and order_line_id = ${String(lines[0].id)}::uuid order by sku
+    `);
+    expect(frozen.map((c) => ({ variant: c.variant_id, sku: c.sku, quantity: c.quantity }))).toEqual(before.parts.map(({ variant, sku, quantity }) => ({ variant, sku, quantity })));
+    const after = await setFacts();
+    expect(after.parts.map((p) => p.inStock)).toEqual(before.parts.map((p) => p.inStock - p.quantity));
   });
 });

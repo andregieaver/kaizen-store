@@ -98,6 +98,12 @@ verk som henger**, og et **Til**-tidspunkt, når budgivningen slutter. Budgivnin
 - Når budgivningen slutter, får vinneren en ordre til vinnerbudet, og kortet belastes. Hvis kortet ikke går gjennom, får de en lenke
   for å betale.
 
+**Verk auksjonert samlet.** Vil du auksjonere flere verk som ett, lager du en [pakke](/docs/owners/products/bundles) av dem og krysser av
+for **Selg disse produktene bare samlet**. De får da én felles auksjon: bud legges inn på settets egen side og starter på pakkens pris, og
+vinneren får alle i én ordre. Du kan også henge opp selve pakken og la verkene i den være borte fra veggene: da er det settet som
+auksjoneres, og verkene kan ikke kjøpes alene så lenge. Verk som henger uten noen av delene, auksjoneres hver for seg. Når et sett har
+fått et bud, kan ikke innholdet i pakken endres før auksjonen er gjort opp.
+
 Følg budgivningen på hvert verk under [Auksjoner](/admin/{store}/orders/auctions), fra **Mer** på Ordre-siden. Der kan du ta ut et bud,
 eller starte budgivningen på et verk på nytt.
 

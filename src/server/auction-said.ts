@@ -26,8 +26,11 @@ export function saidOf(state: AuctionState, market: Said, timeZone: string): str
   );
 }
 
-/** The sentence of each of `productIds` that is on auction, as every visitor is told it: nobody's own standing is in it. */
-export async function auctionSaid(storeId: string, productIds: readonly string[], market: Said, timeZone: string): Promise<Map<string, string>> {
+/**
+ * What each of `productIds` that is on auction says, as every visitor is told it (nobody's own standing is in it), and whether it takes bids
+ * now, on its own page.
+ */
+export async function auctionSaid(storeId: string, productIds: readonly string[], market: Said, timeZone: string): Promise<Map<string, { text: string; bids: boolean }>> {
   const states = await auctionStates(storeId, productIds, null);
-  return new Map([...states].map(([productId, state]) => [productId, saidOf(state, market, timeZone)]));
+  return new Map([...states].map(([productId, state]) => [productId, { text: saidOf(state, market, timeZone), bids: state.status === "live" }]));
 }

@@ -90,8 +90,8 @@ const nothing = (said: BidSaid): BidResult => ({ said, lotId: null, priceMinor: 
 
 /**
  * Takes a bid of `maxMinor`, the most the customer will pay, in the market's own currency. The work must be one the store sells as one
- * thing (goods with a single active variant and a price in this market, read as every reader that sells reads it, `current_prices`) and
- * can send now; the person must keep an address here and a card the store can charge. `outbid` is the customer who led until this bid.
+ * thing (goods with a single active variant, or a set of works auctioned as one lot (D1079), a bundle; with a price in this market, read as
+ * every reader that sells reads it, `current_prices`) and can send now; the person must keep an address here and a card the store can charge. `outbid` is the customer who led until this bid.
  */
 export async function placeBid(shop: { storeId: string; market: Market }, customerId: string, productId: string, maxMinor: number): Promise<BidResult> {
   const { storeId, market } = shop;
@@ -103,7 +103,7 @@ export async function placeBid(shop: { storeId: string; market: Market }, custom
       from commerce.products p
       join commerce.product_variants v on v.store_id = p.store_id and v.product_id = p.id and v.active
       join commerce.current_prices cp on cp.variant_id = v.id and cp.market_code = ${market.code}
-      where p.store_id = ${storeId}::uuid and p.id = ${productId}::uuid and p.status = 'active' and p.kind = 'goods'
+      where p.store_id = ${storeId}::uuid and p.id = ${productId}::uuid and p.status = 'active' and p.kind in ('goods', 'bundle')
         and not p.subscription_only and not p.price_on_request
       limit 1
     `,

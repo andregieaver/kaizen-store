@@ -39,6 +39,8 @@ export const nbShowroom: ShowroomMessages = {
   setWorks: "{n} verk samlet",
   addSet: "Legg settet i handlekurven",
   onlyInSet: "Selges bare som del av «{title}»",
+  viewSet: "Se settet",
+  bid: "Legg inn bud",
   worksFrom: "Verkene kan kjøpes fra {date}",
   worksUntil: "Verkene kan kjøpes til {date}",
   worksEnded: "Verkene er ikke lenger til salgs",

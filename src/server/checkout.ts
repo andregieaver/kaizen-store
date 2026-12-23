@@ -60,6 +60,7 @@ import { checkoutProviderOf } from "./mollie";
 import { mollieProvider, openMolliePayment } from "./payment-providers/mollie";
 import { friendState, rememberAffiliate, welcomeFor } from "./affiliates";
 import { bonusProgram, creditState, debitFor, planFor } from "./bonus";
+import { bundleComponentsOf, bundlePartsColumn } from "./bundles";
 import { cartCodesOf, stackForBasket } from "./discounts";
 import { campaignsAndCodes } from "./discount-combinations";
 import { openPaymentSession, paymentConnection } from "./payment-session";
@@ -261,22 +262,6 @@ export type PlaceResult = { ok: true; order: PlacedOrder } | { ok: false; proble
  */
 export type CheckoutConsent = { digital?: boolean; subscription?: boolean; service?: boolean };
 
-/** A bundle line's components as its row carries them (D322), each with its title as shoppers read it; null for any other line. */
-function bundleComponentsOf(line: Row): { variantId: string; sku: string; title: string; quantity: number }[] | null {
-  const raw = line.bundle_components;
-  if (!Array.isArray(raw) || raw.length === 0) return null;
-  return raw.map((c: Record<string, unknown>) => {
-    const options = (c.options ?? {}) as Record<string, string>;
-    const title = String(c.title ?? c.sku);
-    return {
-      variantId: String(c.variant_id),
-      sku: String(c.sku),
-      title: Object.keys(options).length > 0 ? `${title} (${variantLabel(options)})` : title,
-      quantity: Number(c.quantity),
-    };
-  });
-}
-
 /**
  * The rows `placeOrder()` prices, from a source that has the columns of a cart line (`store_id`,
  * `variant_id`, `quantity`, `selling_plan_id`, `starts_at`, `resource_id`, and a gift card's `gift_card_*`): the shopper's cart lines, or
@@ -310,16 +295,7 @@ function orderLineRows(
         qr.min_quantity, qr.max_quantity, qr.quantity_step,
         cl.gift_card_to, cl.gift_card_to_name, cl.gift_card_from, cl.gift_card_message, cl.gift_card_send_on,
         -- A bundle's components (D322): what its line holds and draws instead of its own variant.
-        case when p.kind = 'bundle' then (
-          select coalesce(jsonb_agg(jsonb_build_object('variant_id', bc.component_variant_id, 'quantity', bc.quantity, 'sku', cv.sku, 'options', cv.options,
-                   'title', coalesce((select t.title from commerce.product_translations t where t.product_id = cv.product_id and t.locale = ${market.locale}),
-                                     (select t.title from commerce.product_translations t where t.product_id = cv.product_id order by t.locale limit 1), cp2.handle))
-                   order by bc.position, cv.sku), '[]'::jsonb)
-          from commerce.bundle_components bc
-          join commerce.product_variants cv on cv.store_id = bc.store_id and cv.id = bc.component_variant_id
-          join commerce.products cp2 on cp2.store_id = cv.store_id and cp2.id = cv.product_id
-          where bc.store_id = v.store_id and bc.bundle_variant_id = v.id
-        ) end as bundle_components,
+        ${bundlePartsColumn(market.locale)},
         (p.status = 'active' and v.active and ${bookable} and ${offeredTo(customerId)}
           -- Never a product priced on request (D431), whatever a cart holds.
           and not p.price_on_request

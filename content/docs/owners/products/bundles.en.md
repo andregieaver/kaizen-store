@@ -62,7 +62,8 @@ bundle is on sale, none of them can be bought alone, in any size or colour. Each
 Take the bundle off sale, or untick the box, and they are sold one by one again.
 
 A bundle also waits for its products: when one of them can only be bought from a date, or is being sold by auction in a
-[showroom](/docs/owners/website/showroom), the bundle cannot be bought until all of them can.
+[showroom](/docs/owners/website/showroom), the bundle cannot be bought until all of them can. A bundle sold only together is itself
+auctioned there, as one.
 
 ### The bundle's own details
 

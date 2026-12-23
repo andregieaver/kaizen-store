@@ -171,6 +171,7 @@ designs come later.
 | S14 | Heaped clouds with height, seen from the side at a slant; the small high clouds as separate cloudlets that come and go one by one; and what a canvas's sides show: the picture, white or black (the owner, 22 December 2026; D1076) | none |
 | S15 | The works' labels beside them or under them: under, works that belong together hang 2 cm apart; and the list of the same works under the door switched off, with a link on the door that shows it (the owner, 22 December 2026; D1077) | none |
 | S16 | Works sold as a set: a bundle of works that hang in the room is offered on each one's label, beside the work or in its place where the bundle sells them only together (the owner, 22 December 2026; D1078) | additive (`products.bundle_together`, `sold_together()`, `buying_dates()`) |
+| S17 | A set of works auctioned as one lot, its bundle's own: one highest bid, one winner, one order line; the works take no bids of their own and are held with it (the owner, 22 December 2026; D1079) | additive (`auction_sets()`, `auction_windows()`, `buying_dates()`) |
 
 S8's tests: `src/server/page-showroom-edit.int.test.ts` (who may, each refusal, the draft that follows or keeps its own, the version,
 the audit), `src/app/api/platform/editor/showroom/route.test.ts`, `src/db/page-version-kinds.test.ts`,
@@ -182,6 +183,9 @@ S9's tests: `src/lib/showroom/hanging.test.ts` (the plan with works hung by hand
 arithmetic), `src/server/page-showroom-edit.int.test.ts` (the hanging saved with the look, left, taken away and refused) and
 `e2e/signed-in/showroom-arrange.spec.ts` (a work dragged, pulled by a corner and set by its fields in the room, saved and hung
 evenly again; the builder's room: Cancel, Done, published, and evenly again from the settings).
+
+S17's tests: `src/db/auction.test.ts` (when a set is one lot, a running lot over a changed setting, sets that share a work, another
+store) and `src/server/auction-settle.int.test.ts` (bids on a set, its works held, the winner's one line and the stock of each work).
 
 S16's tests: `src/db/buying-dates.test.ts` (a bundle through its parts: dates, an auction, sold only together, another store),
 `src/server/buying-dates.int.test.ts` (the cart, the tile, `placeOrder()`, the room's facts and the words), `src/server/bundles.int.test.ts`

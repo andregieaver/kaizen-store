@@ -185,7 +185,10 @@ export type AdminAreaMessages = {
   moving: MovingMessages;
   experiments: ExperimentsMessages;
   products: ProductsMessages;
-  product: ProductMessages;
+  /** What the product editor's parts read: the words of its page and its actions stay on the server. */
+  product: Omit<ProductMessages, "actions" | "page" | "bundle">;
+  /** What a bundle is made of (D322), handed for a bundle and for a new product. */
+  productBundle: Pick<ProductMessages, "bundle">;
   inventory: InventoryMessages;
   giftCards: GiftCardsMessages;
   reviews: ReviewsMessages;

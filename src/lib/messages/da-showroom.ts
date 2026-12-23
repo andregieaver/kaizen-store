@@ -39,6 +39,8 @@ export const daShowroom: ShowroomMessages = {
   setWorks: "{n} værker samlet",
   addSet: "Læg sættet i kurven",
   onlyInSet: "Sælges kun som en del af »{title}«",
+  viewSet: "Se sættet",
+  bid: "Afgiv et bud",
   worksFrom: "Værkerne kan købes fra {date}",
   worksUntil: "Værkerne kan købes indtil {date}",
   worksEnded: "Værkerne er ikke længere til salg",

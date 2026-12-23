@@ -1220,3 +1220,14 @@ builder's switch says it (D1062), on a store's own showroom only.
 - **The store's owner changes a lot only through `commerce.take_out_bid()` and `commerce.cancel_lot()`** (`src/server/auction-lots.ts`,
   D1062), and only while it takes bids. The owner's screen shows who bid, never a hidden limit.
 - **Store-only:** Kaizena Flow sells plans, not goods, so its own pages hold no auction.
+
+## A set of works auctioned as one lot (D1079, `docs/showroom.md` S17, `commerce.auction_sets()`, `src/db/auction.test.ts`)
+
+- **`commerce.auction_sets()` alone says which bundles are one lot**, and `commerce.auction_windows()` and `commerce.buying_dates()`
+  ask it: a set's lot is its bundle's own (`placeBid()` with the bundle's id), its works take no bids and are held with it. Never work
+  out from `bundle_together` or a page whether a set is auctioned.
+- **A set's lot goes on whatever is changed**: a bundle a lot holds (`open`, `settling`, `unpaid`) is a set until it is settled, and
+  what is in it stays (`componentProblems()`, asked by `saveProduct()`).
+- **The parts of a bundle on a line that sells it** are read by `bundlePartsColumn()` and `bundleComponentsOf()` (`src/server/bundles.ts`),
+  at the checkout and for a won lot alike: the line is the bundle, the parts are frozen on it and their stock is drawn. Only a draft an
+  auction made holds a bundle.

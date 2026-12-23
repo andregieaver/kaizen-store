@@ -1,11 +1,13 @@
 import "server-only";
 
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 
 import type { Db } from "@/db/client";
 import { variantLabel, type BundleInput, type ProductInput } from "@/lib/product-input";
 
 import { OFFERED } from "./product-conditions";
+import { col, typedRow } from "./typed-rows";
 
 type Row = Record<string, unknown>;
 type Runner = Pick<Db, "execute">;
@@ -111,15 +113,36 @@ export async function bundleForEdit(reader: Runner, storeId: string, productId: 
 }
 
 /**
+ * Why a bundle being auctioned as one lot (D1079) keeps what is in it: bidders bid on those works. Null while no lot holds it, or for the
+ * same components as it has.
+ */
+async function auctionedBundleProblem(reader: Runner, storeId: string, productId: string, input: ProductInput): Promise<string | null> {
+  const lot = await typedRow(
+    z.object({ held: col.bool }),
+    sql`
+      select exists (select 1 from commerce.auction_lots where store_id = ${storeId}::uuid and product_id = ${productId}::uuid
+                       and status in ('open', 'settling', 'unpaid')) as held
+    `,
+    reader,
+  );
+  if (!lot?.held) return null;
+  const made = (parts: readonly { variantId: string; quantity: number }[] = []) => parts.map((c) => `${c.variantId}:${c.quantity}`).sort().join();
+  const stored = await bundleForEdit(reader, storeId, productId);
+  return made(stored?.components) === made(input.bundle?.components) ? null : "This bundle is being auctioned: what is in it can be changed when its auction is settled.";
+}
+
+/**
  * Sentences for the components a save would keep that the database would refuse (D322): not the store's, not goods sent by post, archived,
  * or of another VAT category than the bundle; and, in a bundle priced from its products' prices, a product priced on request (D433), whose
- * list price that bundle would sell it at. Empty when all can go in.
+ * list price that bundle would sell it at; and, for a saved bundle (`productId`), a change of what is being auctioned (D1079). Empty when all can go in.
  */
-export async function componentProblems(reader: Runner, storeId: string, input: ProductInput, locale: string): Promise<string[]> {
+export async function componentProblems(reader: Runner, storeId: string, input: ProductInput, locale: string, productId: string | null = null): Promise<string[]> {
   const components = input.bundle?.components ?? [];
-  if (input.kind !== "bundle" || components.length === 0) return [];
+  if (input.kind !== "bundle") return [];
+  const bidOn = productId ? await auctionedBundleProblem(reader, storeId, productId, input) : null;
+  const problems: string[] = bidOn ? [bidOn] : [];
+  if (components.length === 0) return problems;
   const facts = await componentFacts(reader, storeId, components.map((c) => c.variantId), locale);
-  const problems: string[] = [];
   for (const component of components) {
     const fact = facts.get(component.variantId);
     if (!fact) {
@@ -187,6 +210,38 @@ export async function saveBundleComponents(tx: Runner, storeId: string, productI
     select ${storeId}::uuid, ${String(variant.id)}::uuid, r.variant_id, r.quantity, r.position
     from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as r(variant_id uuid, quantity integer, position integer)
   `);
+}
+
+/**
+ * A bundle's components as a line that sells it reads them (D322), one JSON column beside `commerce.product_variants v` and
+ * `commerce.products p`: null for any other product. `bundleComponentsOf()` reads the row back.
+ */
+export const bundlePartsColumn = (locale: string) => sql`
+  case when p.kind = 'bundle' then (
+    select coalesce(jsonb_agg(jsonb_build_object('variant_id', bc.component_variant_id, 'quantity', bc.quantity, 'sku', cv.sku, 'options', cv.options,
+             'title', coalesce((select t.title from commerce.product_translations t where t.product_id = cv.product_id and t.locale = ${locale}),
+                               (select t.title from commerce.product_translations t where t.product_id = cv.product_id order by t.locale limit 1), cp2.handle))
+             order by bc.position, cv.sku), '[]'::jsonb)
+    from commerce.bundle_components bc
+    join commerce.product_variants cv on cv.store_id = bc.store_id and cv.id = bc.component_variant_id
+    join commerce.products cp2 on cp2.store_id = cv.store_id and cp2.id = cv.product_id
+    where bc.store_id = v.store_id and bc.bundle_variant_id = v.id
+  ) end as bundle_components`;
+
+/** A bundle line's components as its row carries them (D322), each with its title as shoppers read it; null for any other line. */
+export function bundleComponentsOf(line: Row): SoldComponent[] | null {
+  const raw = line.bundle_components;
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  return raw.map((c: Record<string, unknown>) => {
+    const options = (c.options ?? {}) as Record<string, string>;
+    const title = String(c.title ?? c.sku);
+    return {
+      variantId: String(c.variant_id),
+      sku: String(c.sku),
+      title: Object.keys(options).length > 0 ? `${title} (${variantLabel(options)})` : title,
+      quantity: Number(c.quantity),
+    };
+  });
 }
 
 /** What one bundle of a line was made of when it was sold (D322): its frozen components. */

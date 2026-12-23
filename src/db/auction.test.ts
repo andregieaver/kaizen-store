@@ -839,3 +839,132 @@ describe("what the store's owner may do to a lot (commerce.take_out_bid, commerc
     await unpublish(made.page);
   });
 });
+
+describe("a set of works auctioned as one lot (commerce.auction_sets, D1079)", () => {
+  /** A bundle of the works given, on sale, with the one variant it is sold as. */
+  async function setOf(works: { id: string }[], { together = true }: { together?: boolean } = {}): Promise<{ id: string; variant: string }> {
+    const made = await work();
+    const maker = await one<{ id: string }>(
+      "insert into commerce.economic_operators (store_id, name, postal_address, electronic_address, country) values ($1, 'Maker', 'Street 1, 10115 Berlin', 'safety@maker.example', 'DE') returning id",
+      [store],
+    );
+    await db.query("insert into commerce.product_translations (store_id, product_id, locale, title) values ($1, $2, 'nb-NO', 'A set')", [store, made.id]);
+    await db.query("insert into commerce.product_media (store_id, product_id, url) values ($1, $2, 'https://example.com/set.jpg')", [store, made.id]);
+    await db.query("update commerce.products set kind = 'bundle', bundle_pricing = 'fixed', bundle_together = $2, manufacturer_id = $3 where id = $1", [made.id, together, maker.id]);
+    await db.query("update commerce.products set status = 'active' where id = $1", [made.id]);
+    for (const part of works) {
+      await db.query(
+        `insert into commerce.bundle_components (store_id, bundle_variant_id, component_variant_id, quantity)
+         select $1, $2, v.id, 1 from commerce.product_variants v where v.product_id = $3`,
+        [store, made.variant, part.id],
+      );
+    }
+    return made;
+  }
+  const inOne = async (ids: string[]) =>
+    (await db.query<{ bundle_id: string; product_id: string }>("select bundle_id, product_id from commerce.auction_sets($1, $2::uuid[]) order by 1, 2", [store, `{${ids.join(",")}}`])).rows;
+  /** Two works in one category that a page sells by auction. */
+  async function pairOnAuction(options: { from?: number | null; until?: number; open?: boolean } = {}) {
+    const first = await onAuction(options);
+    const second = await work();
+    await place(second.id, first.category);
+    return { first, second, works: [first, second] };
+  }
+
+  it("is its bundle's own lot, sold by the showroom its works hang in; the works take no bids of their own", async () => {
+    const { first, second, works } = await pairOnAuction({ open: true });
+    const set = await setOf(works);
+    expect(await inOne([first.id])).toEqual([first.id, second.id].sort().map((product_id) => ({ bundle_id: set.id, product_id })));
+    const before = await state([set.id, first.id, second.id]);
+    expect([...before.keys()]).toEqual([set.id]);
+    expect(before.get(set.id)).toMatchObject({ status: "live", lot_id: null, open: true });
+
+    expect((await bid(first, anna, START)).outcome).toBe("none");
+    const taken = await bid(set, anna, 2 * START, { start: 2 * START });
+    expect(taken).toMatchObject({ outcome: "leading", price: 2 * START });
+    expect(await lotOf(set.id)).toMatchObject({ status: "open", leader: anna, page_id: first.page });
+    expect((await lotOf(first.id)) as Lot | undefined).toBeUndefined();
+    // None of the three is bought anywhere else meanwhile, and none has a date to say.
+    for (const [, said] of await dates([set.id, first.id, second.id])) expect(said).toMatchObject({ open: false, opens: null, until: null });
+    expect((await dates([set.id, first.id, second.id])).size).toBe(3);
+  });
+
+  it("is not one where its works may be sold alone: they are auctioned one by one, and the set is not", async () => {
+    const { first, second, works } = await pairOnAuction();
+    const set = await setOf(works, { together: false });
+    await place(set.id, first.category);
+    expect(await inOne([set.id])).toEqual([]);
+    expect([...(await state([set.id, first.id, second.id])).keys()].sort()).toEqual([first.id, second.id].sort());
+    expect((await bid(set, anna, 2 * START)).outcome).toBe("none");
+    expect((await bid(first, anna, START)).outcome).toBe("leading");
+    expect((await dates([set.id])).get(set.id)).toMatchObject({ open: false });
+  });
+
+  it("is one where it hangs in the auction itself and no work of it does; its works are held with it, and let go with it", async () => {
+    const works = [await work(), await work()];
+    const set = await setOf(works, { together: false });
+    expect((await dates(works.map((one) => one.id))).size).toBe(0);
+    const termId = await category();
+    await place(set.id, termId);
+    const shown = await page([showroom("b1", { categories: [termId], buyFrom: inDays(-1), buyUntil: inDays(5), auction: true })]);
+    expect((await state([set.id])).get(set.id)).toMatchObject({ status: "live" });
+    for (const one of works) expect((await dates([one.id])).get(one.id)).toMatchObject({ open: false, opens: null });
+    // Another bundle with a work of it waits too.
+    const other = await setOf([works[0], await work()], { together: false });
+    expect((await dates([other.id])).get(other.id)).toMatchObject({ open: false });
+    await unpublish(shown);
+    expect((await dates([...works.map((one) => one.id), other.id])).size).toBe(0);
+  });
+
+  it("stays one while a lot holds it, whatever its bundle or its page says since", async () => {
+    const { first, second, works } = await pairOnAuction();
+    const set = await setOf(works);
+    const { lot_id } = await bid(set, anna, START);
+    await db.query("update commerce.products set bundle_together = false where id = $1", [set.id]);
+    expect((await bid(first, bjorn, START)).outcome).toBe("none");
+    await db.query("update commerce.products set status = 'archived' where id = $1", [set.id]);
+    await unpublish(first.page);
+    expect((await dates([first.id, second.id])).size).toBe(2);
+    expect((await bid(set, bjorn, 2 * START)).outcome).toBe("leading");
+    await setLot(lot_id!, "sold");
+    expect((await dates([first.id, second.id])).size).toBe(0);
+  });
+
+  it("waits while a work of it is a lot by itself, so nothing is sold twice", async () => {
+    const { first, second, works } = await pairOnAuction();
+    const alone = await bid(first, anna, START);
+    const set = await setOf(works);
+    expect(await inOne([set.id])).toEqual([]);
+    expect((await bid(set, bjorn, 2 * START)).outcome).toBe("none");
+    expect((await bid(first, bjorn, 2 * START)).outcome).toBe("leading");
+    expect((await dates([set.id])).get(set.id)).toMatchObject({ open: false });
+    await setLot(alone.lot_id!, "lapsed");
+    expect((await bid(second, bjorn, 2 * START)).outcome).toBe("none");
+    expect((await bid(set, bjorn, 2 * START)).outcome).toBe("leading");
+  });
+
+  it("goes to the older of two sets that share a work, unless a lot holds the other", async () => {
+    const { first, works } = await pairOnAuction();
+    const older = await setOf(works);
+    const { lot_id } = await bid(older, anna, START);
+    await setLot(lot_id!, "lapsed");
+    const third = await work();
+    const newer = await setOf([first, third]);
+    await db.query("update commerce.products set created_at = created_at + interval '1 minute' where id = $1", [newer.id]);
+    expect((await bid(newer, bjorn, START)).outcome).toBe("none");
+    expect([...new Set((await inOne([first.id])).map((row) => row.bundle_id))]).toEqual([older.id]);
+    await db.query("update commerce.products set status = 'draft' where id = $1", [older.id]);
+    expect((await bid(newer, bjorn, START)).outcome).toBe("leading");
+    await db.query("update commerce.products set status = 'active' where id = $1", [older.id]);
+    expect((await bid(older, anna, START)).outcome).toBe("none");
+    expect([...new Set((await inOne([first.id])).map((row) => row.bundle_id))]).toEqual([newer.id]);
+  });
+
+  it("is a store's own: nothing of another store's products", async () => {
+    const { works } = await pairOnAuction();
+    const set = await setOf(works);
+    const elsewhere = await one<{ id: string }>("insert into commerce.stores (slug, name, country) values ('auction-elsewhere', 'Elsewhere', 'NO') returning id");
+    const { rows } = await db.query("select * from commerce.auction_sets($1, $2::uuid[])", [elsewhere.id, `{${set.id},${works[0].id}}`]);
+    expect(rows).toEqual([]);
+  });
+});

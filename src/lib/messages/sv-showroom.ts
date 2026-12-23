@@ -39,6 +39,8 @@ export const svShowroom: ShowroomMessages = {
   setWorks: "{n} verk tillsammans",
   addSet: "Lägg setet i varukorgen",
   onlyInSet: "Säljs bara som del av ”{title}”",
+  viewSet: "Se setet",
+  bid: "Lägg ett bud",
   worksFrom: "Verken kan köpas från {date}",
   worksUntil: "Verken kan köpas till {date}",
   worksEnded: "Verken är inte längre till salu",

@@ -64,7 +64,7 @@ async function draftOut(storeId: string, id: string): Promise<ApiDraft | null> {
     id: draft.id,
     number: draft.number,
     status: draft.status,
-    source: draft.source,
+    source: draft.source === "quote" ? "quote" : "staff",
     quote: draft.source === "quote" && draft.status === "open" ? (draft.quoteDeclinedAt ? "declined" : "requested") : null,
     version: draft.version,
     market: draft.marketCode,

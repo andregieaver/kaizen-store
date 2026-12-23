@@ -43,6 +43,8 @@ export const enShowroom = {
   setWorks: "{n} works together",
   addSet: "Add the set to cart",
   onlyInSet: "Sold only as part of “{title}”",
+  viewSet: "See the set",
+  bid: "Place a bid",
   worksFrom: "The works can be bought from {date}",
   worksUntil: "The works can be bought until {date}",
   worksEnded: "The works are no longer for sale",

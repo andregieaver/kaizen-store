@@ -515,7 +515,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
     work && shop
       ? setsOf(sets, work.id).flatMap((set) => {
           const said = facts?.facts[set.id];
-          return said?.buy?.canBuy || (set.only && !sold) ? [{ set, buy: said?.buy ?? null, when: said?.buying?.text ?? "" }] : [];
+          return said?.buy?.canBuy || (set.only && !sold) ? [{ set, buy: said?.buy ?? null, when: said?.buying?.text ?? "", bids: said?.buying?.bids === true }] : [];
         })
       : [];
   // Its set's own block says that it is sold only so: the sentence that names the set is for the tiles and the product page.
@@ -628,7 +628,8 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
                   </TrackContext.Provider>
                 ) : inSet ? null : (
                   <BlockLink href={work.href} className="button-primary kfs-go">
-                    {words.view}
+                    {/* A work on auction (D1060) takes its bids on its own page. */}
+                    {dates?.bids ? words.bid : words.view}
                   </BlockLink>
                 )}
                 {shop && (buy || inSet) && (

@@ -95,6 +95,12 @@ an **Until** time, when bidding ends. Bidding starts at the work's price.
 - A bidder who is outbid gets an email. A bid in the last three minutes moves the end to three minutes after it.
 - When bidding ends, the winner gets an order at the winning bid and their card is charged. If the card fails they get a link to pay.
 
+**Works auctioned as a set.** To auction several works as one, make a [bundle](/docs/owners/products/bundles) of them and tick **Sell
+these products only together**. They get one auction between them: bids are placed on the set's own page, starting at the bundle's price,
+and the winner gets them all in one order. You can also hang the bundle itself and leave its works off the walls: then the set is
+auctioned, and its works cannot be bought alone meanwhile. Works that hang without either are auctioned one by one. Once a set has a bid,
+what is in the bundle cannot be changed until its auction is settled.
+
 Follow each work's bidding under [Auctions](/admin/{store}/orders/auctions), from **More** on the Orders page. There you can take out
 a bid, or start a work's bidding again.
 

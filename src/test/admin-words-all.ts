@@ -94,7 +94,8 @@ import { PLATFORM_SITE_WORDS } from "@/lib/admin-words/platform-site";
 import { PLATFORM_TOOLS_WORDS } from "@/lib/admin-words/platform-tools";
 import { PRIVACY_WORDS } from "@/lib/admin-words/privacy";
 import { PRIVACY_OFFICER_WORDS } from "@/lib/admin-words/privacy-officer";
-import { PRODUCT_WORDS } from "@/lib/admin-words/product";
+import { PRODUCT_BUNDLE_WORDS } from "@/lib/admin-words/product-bundle";
+import { PRODUCT_EDITOR_WORDS } from "@/lib/admin-words/product-editor";
 import { PRODUCTS_WORDS } from "@/lib/admin-words/products";
 import { PRODUCTS_EDITOR_WORDS } from "@/lib/admin-words/products-editor";
 import { RECORDINGS_WORDS } from "@/lib/admin-words/recordings";
@@ -212,7 +213,8 @@ export const ALL_AREA_WORDS: { [A in AdminArea]: Record<AdminLang, AdminAreaMess
   moving: MOVING_WORDS,
   experiments: EXPERIMENTS_WORDS,
   products: PRODUCTS_WORDS,
-  product: PRODUCT_WORDS,
+  product: PRODUCT_EDITOR_WORDS,
+  productBundle: PRODUCT_BUNDLE_WORDS,
   inventory: INVENTORY_WORDS,
   giftCards: GIFT_CARDS_WORDS,
   reviews: REVIEWS_WORDS,

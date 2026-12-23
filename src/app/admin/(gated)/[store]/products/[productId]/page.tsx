@@ -17,6 +17,8 @@ import { BUILDER_TEXT_WORDS } from "@/lib/admin-words/builder-text";
 import { CANVA_FIELD_WORDS } from "@/lib/admin-words/canva-field";
 import { FIELDS_EDITOR_WORDS } from "@/lib/admin-words/fields-editor";
 import { PRODUCT_WORDS } from "@/lib/admin-words/product";
+import { PRODUCT_BUNDLE_WORDS } from "@/lib/admin-words/product-bundle";
+import { PRODUCT_EDITOR_WORDS } from "@/lib/admin-words/product-editor";
 import { PRODUCTS_WORDS } from "@/lib/admin-words/products";
 import { PRODUCTS_EDITOR_WORDS } from "@/lib/admin-words/products-editor";
 import { WEBSITE_PICK_WORDS } from "@/lib/admin-words/website-pick";
@@ -85,7 +87,12 @@ export default async function EditProductPage({ params }: PageProps<"/admin/[sto
       <Suspense fallback={null}>
         <FromInriver storeId={store.id} storeSlug={store.slug} productId={productId} lang={lang} canChange={memberCan(gated, "products:write")} />
       </Suspense>
-      <AdminTextScope texts={areaTexts(lang, { product: PRODUCT_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, canvaField: CANVA_FIELD_WORDS })}>
+      <AdminTextScope
+        texts={{
+          ...areaTexts(lang, { product: PRODUCT_EDITOR_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, canvaField: CANVA_FIELD_WORDS }),
+          ...(stored.kind === "bundle" ? areaTexts(lang, { productBundle: PRODUCT_BUNDLE_WORDS }) : {}),
+        }}
+      >
         <ProductEditor {...(await editorProps(store, context, lang))} productId={productId} initial={initial} fields={fields} insight={insight} />
       </AdminTextScope>
       {/* The store's own app (D922, D923): owners only, read after the editor and never in its way. */}

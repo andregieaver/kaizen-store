@@ -83,7 +83,16 @@ export async function tileFacts(storeId: string, market: Pick<Market, "code" | "
       // A sold-out product says so and offers nothing to press: its tile still links to its page, where a back-in-stock request is.
       // Nor does a work outside the dates its showroom says it can be bought between: its sentence says when.
       buy: simple && seen[0].canOffer && withinDates(buying) ? { variantId: only.variant_id, rule: ruleForKind(only.kind, only), canBuy: true } : null,
-      ...(buying && say ? { buying: { open: buying.open, text: bidding?.get(productId) ?? together?.get(productId)?.text ?? say(buying) } } : {}),
+      ...(buying && say
+        ? {
+            buying: {
+              open: buying.open,
+              text: bidding?.get(productId)?.text ?? together?.get(productId)?.text ?? say(buying),
+              // Taking bids now, where they can be sent (a work sold out takes none): the showroom's label leads to its page for one.
+              ...(bidding?.get(productId)?.bids && seen.some((one) => one.canOffer) ? { bids: true as const } : {}),
+            },
+          }
+        : {}),
     };
   }
   return { settings, facts, buttons };

@@ -87,7 +87,8 @@ describe("a bid from the storefront (D1060)", () => {
     expect([...states.keys()]).toEqual([work.id]);
     expect(states.get(work.id)).toMatchObject({ status: "live", priceMinor: null, bids: 0, mine: null });
     const said = await auctionSaid(storeId, [work.id], no, "Europe/Oslo");
-    expect(said.get(work.id)).toMatch(/^Budgivningen er åpen til 1\. januar 2099 kl\. 01:00 CET\. Første bud er prisen som vises\.$/);
+    expect(said.get(work.id)?.bids).toBe(true);
+    expect(said.get(work.id)?.text).toMatch(/^Budgivningen er åpen til 1\. januar 2099 kl\. 01:00 CET\. Første bud er prisen som vises\.$/);
   });
 
   it("takes no bid from a person with no address and card kept, and none in a currency that is not the country's own", async () => {
@@ -134,10 +135,11 @@ describe("a bid from the storefront (D1060)", () => {
     // The work's tile and its label in the room say the same, with nothing to press: no button buys a work on auction.
     const tile = (await tileFacts(storeId, no, [work.id])).facts[work.id];
     expect(tile.buy).toBeNull();
-    expect(tile.buying).toMatchObject({ open: false });
+    // Its label leads to its page for a bid.
+    expect(tile.buying).toMatchObject({ open: false, bids: true });
     expect(tile.buying?.text).toMatch(/^Høyeste bud .+kr \(3 bud\)\. Budgivningen slutter /);
     const said = await auctionSaid(storeId, [work.id], no, "Europe/Oslo");
-    expect(said.get(work.id)).toMatch(/^Høyeste bud .+kr \(3 bud\)\. Budgivningen slutter /);
+    expect(said.get(work.id)?.text).toMatch(/^Høyeste bud .+kr \(3 bud\)\. Budgivningen slutter /);
   });
 });
 

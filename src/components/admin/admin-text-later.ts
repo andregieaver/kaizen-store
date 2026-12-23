@@ -33,6 +33,7 @@ const builderEn = () => import("@/lib/admin-messages/builder.en").then((m) => m.
 const blocksEn = () => import("@/lib/admin-messages/blocks.en").then((m) => m.blocksEn);
 const websiteEn = () => import("@/lib/admin-messages/website.en").then((m) => m.websiteEn);
 const designEn = () => import("@/lib/admin-messages/design.en").then((m) => m.designEn);
+const productEn = () => import("@/lib/admin-messages/product.en").then((m) => m.productEn);
 const productsEn = () => import("@/lib/admin-messages/products.en").then((m) => m.productsEn);
 const inventoryEn = () => import("@/lib/admin-messages/inventory.en").then((m) => m.inventoryEn);
 const fieldsEn = () => import("@/lib/admin-messages/fields.en").then((m) => m.fieldsEn);
@@ -80,7 +81,8 @@ const LATER: { [A in LaterArea]: () => Promise<AdminAreaMessages[A]> } = {
   formTemplates: () => import("@/lib/admin-messages/form-templates.en").then((m) => m.formTemplatesEn),
   experiments: () => import("@/lib/admin-messages/experiments.en").then((m) => m.experimentsEn),
   products: productsEn,
-  product: () => import("@/lib/admin-messages/product.en").then((m) => m.productEn),
+  product: productEn,
+  productBundle: productEn,
   inventory: inventoryEn,
   giftCards: () => import("@/lib/admin-messages/gift-cards.en").then((m) => m.giftCardsEn),
   reviews: () => import("@/lib/admin-messages/reviews.en").then((m) => m.reviewsEn),

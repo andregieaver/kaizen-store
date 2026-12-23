@@ -8,7 +8,8 @@ import { areaTexts } from "@/lib/admin-area";
 import { BUILDER_TEXT_WORDS } from "@/lib/admin-words/builder-text";
 import { CANVA_FIELD_WORDS } from "@/lib/admin-words/canva-field";
 import { FIELDS_EDITOR_WORDS } from "@/lib/admin-words/fields-editor";
-import { PRODUCT_WORDS } from "@/lib/admin-words/product";
+import { PRODUCT_BUNDLE_WORDS } from "@/lib/admin-words/product-bundle";
+import { PRODUCT_EDITOR_WORDS } from "@/lib/admin-words/product-editor";
 import { PRODUCTS_EDITOR_WORDS } from "@/lib/admin-words/products-editor";
 import { WEBSITE_PICK_WORDS } from "@/lib/admin-words/website-pick";
 import { memberCan, requirePermission } from "@/server/permissions";
@@ -50,7 +51,7 @@ export default async function NewProductPage({ params, searchParams }: PageProps
   const fields = await fieldsForEditor(store.id, "product", null);
   const lang = adminLangOf(gated.account.adminLocale);
   return (
-    <AdminTextScope texts={areaTexts(lang, { product: PRODUCT_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, canvaField: CANVA_FIELD_WORDS })}>
+    <AdminTextScope texts={areaTexts(lang, { product: PRODUCT_EDITOR_WORDS, productBundle: PRODUCT_BUNDLE_WORDS, productsEditor: PRODUCTS_EDITOR_WORDS, fieldsEditor: FIELDS_EDITOR_WORDS, builderText: BUILDER_TEXT_WORDS, websitePick: WEBSITE_PICK_WORDS, canvaField: CANVA_FIELD_WORDS })}>
       <ProductEditor {...(await editorProps(store, context, lang))} productId={null} initial={emptyProduct(context)} fields={fields} />
     </AdminTextScope>
   );

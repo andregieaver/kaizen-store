@@ -870,7 +870,7 @@ export async function saveProduct(
     const room = await checkLimit(store.id, "products");
     if (!room.ok) problems.push(limitRefusal("products", room.limit, LIMIT_REFUSALS));
   }
-  problems.push(...(await componentProblems(db(), store.id, input, context.primaryLocale)));
+  problems.push(...(await componentProblems(db(), store.id, input, context.primaryLocale, productId)));
   // Never priced on request while in a bundle priced from its products' prices (D433): that bundle's price is this product's list price. The
   // database refuses the same at commit (`products_bundle_on_request`); this names the bundles.
   if (productId && input.kind === "goods" && input.priceOnRequest) {

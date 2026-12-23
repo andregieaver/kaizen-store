@@ -38,6 +38,7 @@ import type { ShownMeasure } from "@/lib/unit-price";
 import { storedShippingParts } from "@/lib/vat-relief";
 
 import { audit, type Membership } from "./auth";
+import { bundleComponentsOf, bundlePartsColumn, type SoldComponent } from "./bundles";
 import { log } from "./log";
 import { sendOrderConfirmation, storeById, type EmailStore } from "./shopper-emails";
 import { linkOrderToCustomer } from "./customers";
@@ -205,8 +206,8 @@ export type DraftView = {
   createdAt: string;
   updatedAt: string;
   lines: DraftLineView[];
-  /** Who made it (D431): staff, or a shopper's request for a quote (`src/server/quote-requests.ts`). */
-  source: "staff" | "quote";
+  /** Who made it (D431): staff, a shopper's request for a quote (`src/server/quote-requests.ts`), or a settled auction (D1061). */
+  source: "staff" | "quote" | "auction";
   /** A quote request's note as the shopper wrote it. */
   requestNote: string | null;
   /** The company the shopper typed on a request for a quote (D431): their own words, shown beside the note; never the buyer by itself. */
@@ -290,7 +291,7 @@ function viewOf(row: Row, lines: Row[]): DraftView {
     createdAt: new Date(String(row.created_at)).toISOString(),
     updatedAt: new Date(String(row.updated_at)).toISOString(),
     lines: lines.map(lineOf),
-    source: row.source === "quote" ? "quote" : "staff",
+    source: row.source === "quote" || row.source === "auction" ? row.source : "staff",
     requestNote: row.request_note ? String(row.request_note) : null,
     requestCompany: row.request_company ? String(row.request_company) : null,
     quoteDeclinedAt: row.quote_declined_at ? new Date(String(row.quote_declined_at)).toISOString() : null,
@@ -457,8 +458,10 @@ type VariantFacts = {
   sku: string;
   title: string;
   options: Record<string, string>;
-  /** Product active, variant active, goods that are shipped, not a host's, sold in the market. */
+  /** Product active, variant active, goods that are shipped, not a host's, sold in the market; a bundle too where the reader asked for it. */
   sellable: boolean;
+  /** What a bundle is made of (D322), which its line holds and draws; null for any other product. */
+  parts: SoldComponent[] | null;
   /** The market's list price as shown (`shown()`), null when the variant has no price there. */
   listMinor: number | null;
   rate: number;
@@ -473,14 +476,16 @@ type VariantFacts = {
   priceOnRequest: boolean;
 };
 
-async function variantFacts(runner: Runner, storeId: string, market: Market, variantIds: readonly string[]): Promise<Map<string, VariantFacts>> {
+/** `sets`: a bundle is sellable too. Only a won auction's draft holds one (D1079, a set auctioned as one lot): staff add its goods one by one. */
+async function variantFacts(runner: Runner, storeId: string, market: Market, variantIds: readonly string[], sets = false): Promise<Map<string, VariantFacts>> {
   const out = new Map<string, VariantFacts>();
   if (variantIds.length === 0) return out;
   const rows = await typedRows(VARIANT_FACTS_ROW, sql`
     select v.id, v.sku, v.options, v.delivery, v.active, v.cost_minor, v.measure_amount, v.measure_unit, v.measure_base, v.stock_policy, v.backorder_days,
       p.id as product_id, p.status, p.kind, p.host_id, p.subscription_only, p.withdrawal_exclusion, coalesce(v.tax_code, p.tax_code) as tax_code, p.price_on_request,
       commerce.vat_rate(${market.code}, p.vat_category) as vat_rate, cp.amount_minor,
-      coalesce(tl.title, tf.title, p.handle) as title, coalesce(va.in_stock, 0) as in_stock
+      coalesce(tl.title, tf.title, p.handle) as title, coalesce(va.in_stock, 0) as in_stock,
+      ${bundlePartsColumn(market.locale)}
     from commerce.product_variants v
     join commerce.products p on p.store_id = v.store_id and p.id = v.product_id
     left join commerce.product_translations tl on tl.product_id = p.id and tl.locale = ${market.locale}
@@ -500,7 +505,14 @@ async function variantFacts(runner: Runner, storeId: string, market: Market, var
       title: [...title].slice(0, DRAFT_LINE_TITLE_COLUMN_MAX).join(""),
       options,
       sellable:
-        row.status === "active" && Boolean(row.active) && row.kind === "goods" && row.delivery === "physical" && !row.host_id && !row.subscription_only && row.amount_minor !== null,
+        row.status === "active" &&
+        Boolean(row.active) &&
+        (row.kind === "goods" || (sets && row.kind === "bundle")) &&
+        row.delivery === "physical" &&
+        !row.host_id &&
+        !row.subscription_only &&
+        row.amount_minor !== null,
+      parts: bundleComponentsOf(row),
       listMinor: row.amount_minor === null ? null : shown(market, Number(row.amount_minor)),
       rate: Number(row.vat_rate ?? 0),
       taxCode: String(row.tax_code ?? GENERAL_TAX_CODE),
@@ -587,7 +599,7 @@ export async function computeDraft(runner: Runner, storeId: string, draftId: str
     problems.push(problemOf("market_gone"));
     return empty();
   }
-  const variants = await variantFacts(runner, storeId, market, draft.lines.flatMap((l) => (l.variantId ? [l.variantId] : [])));
+  const variants = await variantFacts(runner, storeId, market, draft.lines.flatMap((l) => (l.variantId ? [l.variantId] : [])), draft.source === "auction");
   const stale: string[] = [];
   const pricedLines: PricedLineInput[] = [];
   for (const line of draft.lines) {
@@ -1063,11 +1075,16 @@ export async function placeDraftOrder(
 
   // The stock: the same allocation a checkout makes. A draft's variants that stop at zero fail here; a backordered remainder is sold with its days.
   const goods = draft.lines.filter((l) => l.kind === "goods");
-  const keeps = [...new Set(goods.filter((l) => variants.get(l.variantId!)?.policy === "continue").map((l) => l.variantId!))];
+  const keeps = [...new Set(goods.filter((l) => variants.get(l.variantId!)?.policy === "continue" && !variants.get(l.variantId!)?.parts).map((l) => l.variantId!))];
   const plan = await allocateStock(
     tx,
     storeId,
-    goods.map((l) => ({ variantId: l.variantId!, quantity: l.quantity, policy: variants.get(l.variantId!)?.policy ?? "deny" })),
+    // A set (D1079) is held as what it is made of, as at the checkout, never on backorder: its own variant holds no stock.
+    goods.flatMap((l): { variantId: string; quantity: number; policy: "deny" | "continue" }[] => {
+      const f = variants.get(l.variantId!);
+      if (f?.parts) return f.parts.map((c) => ({ variantId: c.variantId, quantity: c.quantity * l.quantity, policy: "deny" }));
+      return [{ variantId: l.variantId!, quantity: l.quantity, policy: f?.policy ?? "deny" }];
+    }),
     keeps,
     { country: market.code },
   );
@@ -1156,6 +1173,7 @@ export async function placeDraftOrder(
       listPriceMinor: line.listPriceMinor,
       custom: line.kind === "custom",
       staffDiscountMinor: p.staffDiscountMinor,
+      components: f?.parts ?? undefined,
     });
   }
   // The hold lasts as long as the link: released by payment, by cancelling the order, or lapsed at the expiry (a lapsed hold stops counting, so a forgotten draft never holds stock).

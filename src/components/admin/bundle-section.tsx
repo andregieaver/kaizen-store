@@ -41,7 +41,7 @@ export function BundleSection({
   update: (change: (p: ProductInput) => ProductInput) => void;
   context: EditorContext;
 }) {
-  const w = useAdminText("product").bundle;
+  const w = useAdminText("productBundle").bundle;
   const id = useId();
   const bundle = product.bundle ?? NEW_BUNDLE;
   const variant = product.variants[0];

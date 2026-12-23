@@ -35,7 +35,7 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   dateNames: { buyFrom: "Fra", buyUntil: "Til" },
   datesOrder: "Den siste tiden må komme etter den første.",
   auction: "Selg ved auksjon",
-  auctionHint: "Innloggede besøkende med et lagret kort byr på hvert verk til Til-tidspunktet; høyeste bud vinner, belastes og får en ordre. Budgivningen starter på verkets pris.",
+  auctionHint: "Innloggede besøkende med et lagret kort byr på hvert verk til Til-tidspunktet; høyeste bud vinner, belastes og får en ordre. Budgivningen starter på verkets pris. Verk i en pakke du selger bare samlet, har én felles auksjon.",
   auctionNeedsWorks: "En auksjon selger verkene i en kategori eller en tagg: velg en under Hvilke verk som henger.",
   auctionNeeds: "En auksjon trenger et Til-tidspunkt, når budgivningen slutter.",
   bidding: "Slik foregår budgivningen",

@@ -61,7 +61,8 @@ lenge pakken er til salgs, kan ingen av dem kjøpes alene, uansett størrelse el
 pakke som selger det. Ta pakken ut av salg, eller fjern krysset, så selges de hver for seg igjen.
 
 En pakke venter også på produktene sine: når et av dem først kan kjøpes fra en dato, eller selges ved auksjon i et
-[visningsrom](/docs/owners/website/showroom), kan ikke pakken kjøpes før alle kan det.
+[visningsrom](/docs/owners/website/showroom), kan ikke pakken kjøpes før alle kan det. En pakke som bare selges samlet, auksjoneres selv
+der, som ett.
 
 ### Pakkens egne opplysninger
 

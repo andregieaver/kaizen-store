@@ -435,9 +435,9 @@ test("a showroom whose list is switched off shows the door alone: a link opens t
 
 /**
  * A store's page whose showroom hangs the two works its demo bundle is made of (Demo: Kaffepakke: the mug and the tote bag), put in a
- * category of their own, sold one by one and together, or only together (D1078).
+ * category of their own, sold one by one and together, or only together (D1078); `sale` is what the showroom says of selling them.
  */
-async function setShowroom(name: string, together: boolean) {
+async function setShowroom(name: string, together: boolean, sale: Record<string, unknown> = {}) {
   const url = await storePageWith(name, [showroom("visning")]);
   const slug = url.split("/")[2];
   const sql = testDb();
@@ -448,7 +448,7 @@ async function setShowroom(name: string, together: boolean) {
     await sql`
       insert into commerce.product_terms (store_id, product_id, term_id)
       select store_id, id, ${term.id} from commerce.products where store_id = ${store.id} and handle in ('demo-keramikkopp', 'demo-handlenett')`;
-    const block = sql.json({ ...showroom("visning"), categories: [term.id] });
+    const block = sql.json({ ...showroom("visning"), categories: [term.id], ...sale });
     await sql`
       update commerce.pages
          set draft = jsonb_set(draft, '{rows,0,columns,0,blocks,0}', ${block}::jsonb), published = jsonb_set(published, '{rows,0,columns,0,blocks,0}', ${block}::jsonb)
@@ -502,4 +502,31 @@ test("a work sold only in a set shows the set in place of its own price and butt
   await expect(closed).toHaveText("Selges bare som del av «Demo: Kaffepakke»");
   await expect(closed.getByRole("link")).toHaveAttribute("href", /\/p\/demo-kaffepakke$/);
   await expect(page.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
+});
+
+test("works sold only in a set are auctioned as one lot: the label says what the set stands at and leads to its page, where bids are placed (D1079)", async ({ page }) => {
+  test.setTimeout(240_000);
+  const { url, product } = await setShowroom("visningsrom-auksjon", true, { auction: true, buyUntil: inDays(3) });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(url);
+  const { room, label } = parts(page);
+  await expect(room.locator(".kfs-veil[data-gone]")).toBeAttached({ timeout: ROOM_MS });
+  await expect(label.getByRole("heading", { level: 2 })).toHaveText("Demo: Handlenett i lerret", { timeout: STEP_MS });
+  const set = label.locator(".kfs-set");
+  await expect(set.getByText("Selges bare samlet")).toBeVisible();
+  await expect(set.getByText(/^Budgivningen er åpen til /)).toBeVisible({ timeout: STEP_MS });
+  await expect(label.getByRole("button", { name: /handlekurven/ })).toHaveCount(0);
+  const bid = set.getByRole("link", { name: "Legg inn bud" });
+  await expect(bid).toHaveAttribute("href", /\/p\/demo-kaffepakke$/);
+  await shot(page, "showroom-set-auction");
+
+  // The set's own page takes the bids: a visitor who is not signed in is asked to be.
+  await page.goto((await bid.getAttribute("href"))!);
+  await expect(page.locator('[data-auction-next="sign-in"]')).toBeVisible({ timeout: STEP_MS });
+  await expect(page.getByRole("button", { name: "Legg i handlekurven" })).toHaveCount(0);
+  await shot(page, "showroom-set-auction-page");
+  // A work of it takes none: its page names the set.
+  await page.goto(product);
+  await expect(page.locator("[data-buying-dates=closed]")).toHaveText("Selges bare som del av «Demo: Kaffepakke»", { timeout: STEP_MS });
+  await expect(page.locator("[data-auction-next]")).toHaveCount(0);
 });

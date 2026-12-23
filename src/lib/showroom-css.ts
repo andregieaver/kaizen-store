@@ -108,7 +108,7 @@ padding:.9rem calc(.4rem + env(safe-area-inset-right)) calc(.95rem + env(safe-ar
 .kfs-set-title a:hover{text-decoration-color:currentColor}
 .kfs-set-facts{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:0 .8rem;font-size:.88rem;color:var(--kfs-soft)}
 .kfs-set-facts .kfs-price{color:var(--kfs-ink)}
-.kfs-set form{margin-top:.6rem;align-items:center}
+.kfs-set form,.kfs-set .kfs-go{margin-top:.6rem;align-items:center}
 .kfs-set form>div{justify-content:center}
 .kfs-set form p:empty{display:none}
 .kfs-set[data-set=too] form button{background:transparent;color:var(--kfs-ink);box-shadow:inset 0 0 0 1px rgba(239,232,221,.55)}
