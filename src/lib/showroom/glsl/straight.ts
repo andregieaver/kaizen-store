@@ -123,9 +123,9 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
       if (next) much *= mix(0.06, 1.0, mix(seen, now, 0.2));
       seen = now;
     }
-    // What its lens makes of the beam (straight.ts, lensOf): its hottest place lies a little beside the middle, on each lamp another way, and its rings are never quite round.
+    // What its lens makes of the beam (straight.ts, lensOf): its hottest place lies a little beside the middle, on each lamp another way, and its rings with it.
     vec2 o = q - glass.xy;
-    float out_ = ${f(RINGS.each)} * length(o) * (1.0 + 0.06 * (q.x * q.x - q.x * q.y) / (ring + 0.1)), k_ = min(floor(out_), ${f(RINGS.all - 1)}), turn = atan(o.y, o.x);
+    float out_ = ${f(RINGS.each)} * length(o), k_ = min(floor(out_), ${f(RINGS.all - 1)}), turn = atan(o.y, o.x);
     vec4 lens = texelFetch(uHung, ivec2(7 + int(k_), i), 0);
     out_ = min(out_ - k_, 1.0);
     // And streaks lie over it where one facet of its reflector throws more than the next: none in the middle, and wider further out.

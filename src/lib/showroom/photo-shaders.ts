@@ -271,8 +271,9 @@ void main() {
   float far = distance(uEye, vPlace), wide = far * uDot;
   if ((THING || HUNG) && shines(OF)) {
     // A lit strip is burnt out and no more: drawn as bright as it is its edge would be all steps. How much of the dot it fills is told below nothing in the fourth number, for its glow (film.ts).
-    bool line = OF == ${id("strip")};
-    outColor = vec4(pressed(held(lampSeen(OF, -V, N), line ? 2.0 * uUsual : 1e3)), line ? -1.0 : 0.0);
+    vec3 lit = lampSeen(OF, -V, N);
+    if (${is("strip")}) outColor = vec4(pressed(held(lit, 2.0 * uUsual) * taped(vAt / vSize - 0.5, wide / vSize.x)), -1.0);
+    else outColor = vec4(pressed(held(lit, 1e3)), 0.0);
     return;
   }
   bool window_ = ${is("window")}, pane = window_ || ${is("pane")};
@@ -581,7 +582,9 @@ void main() {
       // One ray in many thousands from a matt wall finds a spot's lens, and would stay on it like a star. What sheen a spot gives there is reckoned (veil).
       // Nor does a lit strip show in what is too dull for its gleam to be reckoned: the few rays that found it would lie on a dark wall as white dust.
       float star = stuff == ${id("lens")} && !mirrored ? smoothstep(0.3, 0.46, soft) : 0.0, dusty = max(reckoned(rough, met.far), smoothstep(0.36, 0.46, soft));
-      got = (1.0 - star) * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, dusty));
+      got = held(lampSeen(stuff, d, fn), most);
+      if (stuff == ${id("strip")}) got *= taped(met.st - 0.5, cone);
+      got = (1.0 - star) * mix(got, around, silver >= 0 ? 0.0 : max(lost, dusty));
       sum += through * takes * got;
       if (!by) break;
       there = false;
