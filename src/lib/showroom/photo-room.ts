@@ -50,6 +50,9 @@ interface Held {
   fits: (parts: PhotoParts) => readonly HungBox[] | null;
 }
 
+/** What the look is drawn with, fetched once however often it is asked for. */
+const drawing = () => Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
+
 export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let held: Held | null = null;
   let asked: string | null = null; // where the light lies that the room was given last: it may not be here yet
@@ -113,7 +116,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   }
 
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
-    const [code, solid, map, look] = await Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
+    const [code, solid, map, look] = await drawing();
     if (late()) return null;
     const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, sharp: room.sharp, calm: room.calm, changed: room.changed });
     try {
@@ -159,6 +162,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     }
     if (state === "off") due = true;
     void (async () => {
+      // It comes beside the light's own note, not after it: a visitor waits at the door until both are here.
+      void drawing().catch(() => null);
       const there = await fetch(`${url}/done.json`)
         .then((answer) => (answer.ok ? (answer.json() as Promise<{ felt?: Felt }>) : null))
         .catch(() => null);
