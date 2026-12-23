@@ -164,6 +164,7 @@ void main() {
 /** The camera: white balance, exposure, the glow, slightly darker corners and the curve of its film. */
 export const FILM_FRAGMENT = /* glsl */ `
 precision highp float;
+precision highp int;                 // the noise is drawn by whole numbers of 32 bits, and a phone's own are of 16
 precision highp sampler2D;
 ${CURVE}
 in vec2 vUv;

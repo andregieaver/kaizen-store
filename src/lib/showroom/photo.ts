@@ -352,7 +352,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uHigh.value.set(...roof.high);
     // Where the walls stand and the opening in them is: paint is filled into their corners and worn on its edges.
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
-    uniforms.uOwn.value = ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]);
+    // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
+    uniforms.uOwn.value ||= ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]);
     uniforms.uDoor.value.set(...doorNumbers(room.plan.passage));
     standNumbers(benchesOf(room.plan)).forEach((one, i) => uniforms.uStands.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];

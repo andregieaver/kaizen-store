@@ -208,7 +208,7 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
 #endif
 
 // The rest of a dot goes by the edge of what took a part of it.
-#define THE_REST through *= 1.0 - takes; reach -= met.far; d = normalize(past - from); continue;
+#define THE_REST nearer = through * got; through *= 1.0 - takes; reach -= met.far; d = normalize(past - from); continue;
 
 void main() {
   if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; }
@@ -386,8 +386,9 @@ void main() {
     float beside;
     bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
     int passed = 0;     // how many of them
-    bool by = false;    // this ray goes by the edge of what the last one met (mirror.ts, takenBy)
-    vec3 d = -v, from = p, past;
+    bool by = false;    // this ray goes by the edge of what the last one met (mirror.ts, insideOf)
+    vec3 d = -v, from = p, past, nearer, got;
+    float takes = 1.0;
     for (int k = 0; k < GOES; k++) {
       vec3 h = n;
       bool again = by;
@@ -445,15 +446,23 @@ void main() {
       vec3 fn = normalize(met.n);
       if (dot(fn, d) > 0.0) fn = -fn;
       int next = mirrorOf(stuff, q, fn);
-      float takes = mirrored && next < 0 && uRest < 0.5 && !again && !uThrift ? takenBy(met, q, d, wide + reach * uDot, past) : 1.0;
+      if (again && abs(met.far - distance(from, past)) < 3.0 * (wide + reach * uDot)) {
+        // The next piece goes on where that one ends, so they share the dot by where its middle lies. Only against what is further off is an edge seen alone.
+        float more = min(0.5, 1.0 - takes);
+        sum += nearer * more;
+        through *= 1.0 - more / max(1.0 - takes, 1e-4);
+        if (more >= 1.0 - takes) break;
+      }
+      takes = mirrored && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, wide + reach * uDot, past) : 1.0;
       by = takes < 1.0;
       if (stuff == ${id("pane")} || stuff == ${id("window")}) {
         vec3 beyond = vec3(0.0);
         if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
 #ifdef GARDEN
-        else beyond = gardenAt(q, d, max(rough * rough, wide));
+        else beyond = gardenAt(q, d, mirrored ? uDot : max(rough * rough, wide));  // a mirror spreads nothing: as fine as a dot sees it
 #endif
-        sum += through * takes * mix(min(beyond, vec3(most)), around, lost);
+        got = mix(min(beyond, vec3(most)), around, lost);
+        sum += through * takes * got;
         if (by) { THE_REST }
         // At night the glass mirrors the room in turn.
         if (!mirrored || uSunLit.g > 0.0) break;
@@ -480,7 +489,8 @@ void main() {
       // One ray in many thousands from a matt wall finds a spot's lens, and would stay on it like a star. What sheen a spot gives there is reckoned (veil).
       float star = stuff == ${id("lens")} && !mirrored ? smoothstep(0.3, 0.46, soft) : 0.0;
       if (shines(stuff)) {
-        sum += (1.0 - star) * through * takes * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far)));
+        got = (1.0 - star) * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far)));
+        sum += through * takes * got;
         if (by) { THE_REST }
         break;
       }
@@ -528,7 +538,8 @@ void main() {
 #endif
       rad = min(rad, vec3(most));
       if (about > 0.0) rad = mix(rad, min(rad + o.tone * sunlit, vec3(most)), about);
-      sum += through * takes * mix(rad, around, lost);
+      got = mix(rad, around, lost);
+      sum += through * takes * got;
       if (by) { THE_REST }
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
       if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35)) break;

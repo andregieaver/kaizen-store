@@ -49,7 +49,7 @@ describe("a showroom's own floor", () => {
     // The shader adds up to 63 of its own, and still counts them one by one: its numbers are exact up to sixteen million.
     for (const one of numbers) {
       expect(one % 64).toBe(0);
-      expect(one).toBeGreaterThanOrEqual(0);
+      expect(one).toBeGreaterThan(0);
       expect(one).toBeLessThan(2 ** 18);
     }
   });
