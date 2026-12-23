@@ -56,6 +56,9 @@ const look = Math.round((Date.now() - opened) / 1000);
 if (clock) await told();
 const state = await page.evaluate(() => window.heard.at(-1));
 if (state !== "on") throw new Error(`The room did not take its light: ${state}. ${wrong.join(" ")}`);
+// What the room mirrors comes in a little later, when its programs are made: no picture is taken before that.
+await until(() => window.room.describe().photo.mirrored === 1, 900_000);
+const mirrors = Math.round((Date.now() - opened) / 1000);
 if (view.set) await page.evaluate((options) => window.room.set(options), view.set);
 const began = Date.now();
 page.setDefaultTimeout(0);
@@ -73,6 +76,6 @@ const { picture, samples } = await page.evaluate(([pose, most]) => window.take(p
 // A work that did not come hangs there grey, and the picture is worth nothing.
 if (missing.length > 0) throw new Error(`Not there: ${[...new Set(missing)].join(", ")}`);
 written(view.name, picture);
-console.log(`${view.name}: the look was there after ${look} s, ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
+console.log(`${view.name}: the look was there after ${look} s and what it mirrors after ${mirrors} s, ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
 await browser.close();
 server.close();
