@@ -115,7 +115,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, sharp: room.sharp, calm: room.calm, changed: room.changed });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, sharp: room.sharp, calm: room.calm, changed: room.changed });
     try {
       await photo.ready;
       // The owner may be at the dimmers while it comes.
@@ -133,7 +133,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       photo,
       draws: look.photoDraws,
       fits: ({ plan, shown }) => {
-        if (!solid.solidReady(plan)) return null;
         const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
         const things = solid.solidRoom(plan, works, room.options);
         return photo.fits(map.litRoom(things)) ? things.works : null;

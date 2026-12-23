@@ -5,7 +5,7 @@ import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "
 import type { Triple } from "./options";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { cross, dot, HEAD, HEADS, joined, long, SLAT, solidReady, solidRoom, STUFFS, unit, type SolidWork } from "./solid";
+import { cross, dot, HEAD, HEADS, joined, long, SLAT, solidRoom, STUFFS, unit, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -124,13 +124,6 @@ describe("the room as solid things", () => {
       expect(Math.abs(dot(off, aim))).toBeLessThan(0.07);
       expect(long(off)).toBeLessThan(0.08);
     }
-  });
-
-  it("does not show a room with glass on the garden yet", () => {
-    const sizes = works(6).map((work) => outerSize(work.width, work.height, FRAMES.black));
-    expect(solidReady(planHanging(sizes))).toBe(true);
-    expect(solidReady(planHanging(sizes, { garden: true }))).toBe(false);
-    expect(solidReady(planHanging(sizes, { corners: { west: true } }))).toBe(false);
   });
 
   it("lets the grain of every slat run its length", () => {

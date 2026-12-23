@@ -12,10 +12,10 @@ import { FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
-import { CANVAS_EDGES } from "./options";
-import type { RoomOptions, Triple } from "./options";
-import { amounts, cameraFor, LIGHTS, madeOf, photoLook, SUN_WAY } from "./photo-look";
-import type { Felt, LightName, PhotoLook } from "./photo-look";
+import { CANVAS_EDGES, PROUD } from "./options";
+import type { FloorKey, RoomOptions, Triple } from "./options";
+import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, photoLook, SUN_WAY } from "./photo-look";
+import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
 import * as S from "./photo-shaders";
 import { roofSky } from "./photo-sky";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
@@ -91,7 +91,7 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; sharp: number; calm: () => boolean; changed: () => void }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; floor: FloorKey; sharp: number; calm: () => boolean; changed: () => void }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
@@ -104,6 +104,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const nothing = keep(new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1));
   nothing.needsUpdate = true;
   const uniforms = {
+    uLaid: { value: LAID.indexOf(setup.floor) },
     uBoxes: { value: null as THREE.Texture | null },
     uPieces: { value: null as THREE.Texture | null },
     uHung: { value: null as THREE.Texture | null },
@@ -125,6 +126,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uRim: { value: new THREE.Vector4() },
     uBars: { value: new THREE.Vector4() },
     uHigh: { value: new THREE.Vector2() },
+    uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+    uDoor: { value: new THREE.Vector4() },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
     uMany: { value: [0, 0] },
@@ -292,6 +295,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uRim.value.set(...roof.rim);
     uniforms.uBars.value.set(...roof.bars);
     uniforms.uHigh.value.set(...roof.high);
+    // Where the walls end and the opening in them is: paint is filled into its corners and worn on its edges.
+    roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
+    const { passage } = room.plan;
+    if (passage) uniforms.uDoor.value.set(passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north);
+    else uniforms.uDoor.value.set(0, 0, 0, 0);
     const slats = farSlats(traced);
     lining.uSlats.value = slats ? numbers(slats.values, 9, slats.count) : nothing;
     if (slats) lining.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
@@ -358,16 +366,43 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   }
   let stickers: { many: THREE.InstancedMesh; mesh: THREE.InstancedMesh } | null = null;
 
+  let wanted = setup.floor;
+  /** Lays a floor. Its picture may have to come first: until then the one that lies there stays as it is. */
+  function lay(floor: FloorKey, { tone, rough, mirrors, grain }: Made) {
+    wanted = floor;
+    const down = (map: THREE.Texture | null) => {
+      if (gone || wanted !== floor) return;
+      const i = STUFFS.indexOf("floor");
+      uniforms.uFloor.value = map;
+      uniforms.uLaid.value = LAID.indexOf(floor);
+      uniforms.uTone.value[i].set(...tone, rough);
+      uniforms.uFine.value[i].set(mirrors, grain);
+      stale = true;
+    };
+    const held = scans.get(FLOOR_SCANS[floor]?.file ?? "");
+    if (!FLOOR_SCANS[floor] || held) return down(held ?? null);
+    void scanOf(floor).then((map) => {
+      down(map);
+      setup.changed();
+    }, () => console.error("The floor's picture did not come"));
+  }
+
   /** The paints, the woods and the works' surface: numbers only. */
   function paint(options: RoomOptions) {
     const stuffs = madeOf(options);
+    lay(options.floor, stuffs.floor);
     STUFFS.forEach((stuff, i) => {
+      if (stuff === "floor") return;
       const { tone, rough, mirrors, grain } = stuffs[stuff];
       uniforms.uTone.value[i].set(...tone, rough);
       uniforms.uFine.value[i].set(mirrors, grain);
     });
     const frame = FRAMES[options.frames];
     const edge = CANVAS_EDGES[options.canvasEdge].colour;
+    // The sides of a canvas as a mirror shows them: in their own colour, or the picture carried round.
+    const side = STUFFS.indexOf("side");
+    if (edge) uniforms.uTone.value[side].set(...amounts(edge), stuffs.side.rough);
+    uniforms.uFine.value[side].y = edge ? 0 : 1;
     for (const { work, own } of hung) {
       const canvas = work.bare || !frame.bar;
       own.uBar.value = canvas ? 0 : frame.bar;
@@ -663,6 +698,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     map.needsUpdate = true;
     return map;
   };
+  /** The pictures of floors that have been asked for, each by its file's name: two floors may share one. */
+  const scans = new Map<string, THREE.Texture>();
+  async function scanOf(floor: FloorKey): Promise<THREE.Texture | null> {
+    const scan = FLOOR_SCANS[floor];
+    if (!scan) return null;
+    const map = scans.get(scan.file) ?? (await material(scan.file, scan.colour));
+    scans.set(scan.file, map);
+    return map;
+  }
   /** The sky's small picture: how bright each part of it is, in stops, finer than a picture file holds. */
   async function smoothSky() {
     const answer = await fetch(`${setup.materials}sky-disc.bin`);
@@ -702,7 +746,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         if (!answer.ok) throw new Error("The room's light did not come");
         return answer.json() as Promise<WrittenRoom>;
       }),
-      material("floor.webp", false),
+      scanOf(setup.floor),
       material("oak.webp", true),
       material("sky-disc.webp", false),
       smoothSky(),

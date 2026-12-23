@@ -1,0 +1,61 @@
+{
+  "shows": {
+    "open-country": {
+      "name": "Open Country", "line": "Landscapes, 1880 to 1920", "works": [
+        {"title": "Boats at Rest", "lines": ["Arthur Wesley Dow", "Oil on canvas, 1895"], "width": 0.856, "height": 0.62, "image": "56a4af78-1d23-3e2a-6119-8aa47e0cf285"},
+        {"title": "The Bay of Marseille, Seen from L'Estaque", "lines": ["Paul Cezanne", "Oil on canvas, 1885"], "width": 0.898, "height": 0.72, "image": "d4ca6321-8656-3d3f-a362-2ee297b2b813"},
+        {"title": "Farm near Duivendrecht", "lines": ["Piet Mondrian", "Oil on canvas, 1916"], "width": 0.882, "height": 0.7, "image": "b8ca5039-1d0c-648d-ad46-838ecea3e14c"},
+        {"title": "Olive Trees, Corfu", "lines": ["John Singer Sargent", "Watercolor, 1909"], "width": 0.732, "height": 0.52, "image": "d6a6ee14-75f4-c6b8-3d14-a0c0a8344be5"},
+        {"title": "Mahana no atua", "lines": ["Paul Gauguin", "Oil on linen canvas, 1894"], "width": 0.939, "height": 0.7, "image": "a4bef587-48a4-d186-813d-f297441b1ab3"},
+        {"title": "Auvers, Panoramic View", "lines": ["Paul Cezanne", "Oil on canvas, 1873–75"], "width": 0.782, "height": 0.62, "image": "90bc0cec-0d4e-9af5-3912-52a082a428e5"},
+        {"title": "An Artist at His Easel", "lines": ["John Singer Sargent", "Watercolor, 1914"], "width": 0.608, "height": 0.46, "image": "645c2079-016a-998d-411f-b0869349d9c0"},
+        {"title": "Thistles", "lines": ["John Singer Sargent", "Oil on canvas, 1883–89"], "width": 0.764, "height": 0.6, "image": "79b94ddd-e208-1993-01ab-98f75174fe88"},
+        {"title": "Landscape with Two Poplars", "lines": ["Vasily Kandinsky", "Oil on canvas, 1912"], "width": 0.99, "height": 0.78, "image": "9694ca0c-c4c4-e48d-566f-4d248990cff4"},
+        {"title": "Amsterdam Skyline Viewed from the West", "lines": ["Piet Mondrian", "Watercolor, 1899"], "width": 0.706, "height": 0.48, "image": "133d4a6e-7be9-a652-f3db-34be49c671c8"},
+        {"title": "Arlésiennes", "lines": ["Paul Gauguin", "Oil on jute canvas, 1888"], "width": 0.961, "height": 0.76, "image": "ae6ac285-6887-dd76-4570-d379c786dfae"},
+        {"title": "Landscape with Smokestacks", "lines": ["Edgar Degas", "Pastel, 1890"], "width": 0.688, "height": 0.5, "image": "2b5a8e62-4ad6-8175-89df-da09dd3db992"}
+      ]
+    },
+    "hartley": {
+      "name": "Marsden Hartley", "line": "Paintings", "works": [
+        {"title": "Movement", "lines": ["Marsden Hartley", "Oil on canvas, 1913"], "width": 1.043, "height": 1.05, "image": "173ec65a-bc7e-067c-fed1-1677bf5f26a9"},
+        {"title": "Landscape No. 3, New Mexico", "lines": ["Marsden Hartley", "Oil on canvas, 1920"], "width": 0.926, "height": 0.72, "image": "9b6f838e-5424-d030-2d2f-c9380830d631"},
+        {"title": "Provincetown", "lines": ["Marsden Hartley", "Oil on composition board, 1916"], "width": 0.915, "height": 1.1, "image": "f534bce3-4746-cba6-6c46-c37a7c9199fb"},
+        {"title": "The Last of New England", "lines": ["Marsden Hartley", "Oil on paperboard, 1918–19"], "width": 0.896, "height": 0.72, "image": "75fc3e47-9b94-5838-25ea-6c24620765d0"},
+        {"title": "Movement No. 10", "lines": ["Marsden Hartley", "Oil on composition board, 1917"], "width": 0.777, "height": 0.62, "image": "768387ba-f972-b43b-39f7-98cb37dad883"},
+        {"title": "Still Life No. 15", "lines": ["Marsden Hartley", "Oil on composition board, 1917"], "width": 0.79, "height": 0.95, "image": "2a328b12-cb68-19e8-3843-b2160f007813"},
+        {"title": "Landscape No. 26", "lines": ["Marsden Hartley", "Oil on cardboard, 1909–10"], "width": 0.797, "height": 0.8, "image": "d9b07617-7953-5ef1-6a0f-1f593baf06a1"}
+      ]
+    },
+    "pressed": {
+      "name": "Pressed", "line": "Prints by Mary Cassatt and Katsushika Hokusai", "works": [
+        {"title": "Woman Bathing", "lines": ["Mary Cassatt", "Color aquatint and drypoint, 1890–91"], "width": 0.311, "height": 0.44, "image": "9e90fbeb-bd55-7921-26e4-dde3470c5bd9"},
+        {"title": "Under the Wave off Kanagawa", "lines": ["Katsushika Hokusai", "Color woodblock print, 1830/33"], "width": 0.437, "height": 0.3, "image": "b3974542-b9b4-7568-fc4b-966738f61d78"},
+        {"title": "The Letter", "lines": ["Mary Cassatt", "Color aquatint and drypoint, 1890–91"], "width": 0.303, "height": 0.44, "image": "1fb50815-11e5-2191-a4ed-8e0e5801cc15"},
+        {"title": "Shower Below the Summit", "lines": ["Katsushika Hokusai", "Color woodblock print, 1830/33"], "width": 0.434, "height": 0.3, "image": "bbb6d024-f931-2e2f-eb95-750991834b1c"},
+        {"title": "In the Omnibus", "lines": ["Mary Cassatt", "Color aquatint and drypoint, 1890–91"], "width": 0.306, "height": 0.44, "image": "1fca3700-114e-32a3-5c55-bb29831f3f86"},
+        {"title": "Afternoon Tea Party", "lines": ["Mary Cassatt", "Color aquatint and drypoint, 1890–91"], "width": 0.31, "height": 0.44, "image": "22eaf094-2d13-50e4-cf46-0a02c12031af"},
+        {"title": "Chrysanthemum and Horsefly", "lines": ["Katsushika Hokusai", "Color woodblock print, 1831–33"], "width": 0.465, "height": 0.32, "image": "e81e632c-2e27-d79c-527d-365519796f9f"},
+        {"title": "Cranes on snow-covered pine", "lines": ["Katsushika Hokusai", "Color woodblock print, 1834"], "width": 0.257, "height": 0.56, "image": "cc5fce96-3635-35da-e7fd-a68f4b2a26c3"},
+        {"title": "The Bath", "lines": ["Mary Cassatt", "Color aquatint and drypoint, 1890–91"], "width": 0.302, "height": 0.44, "image": "6413fa04-66d7-b4c6-6e22-f5adb321db7b"},
+        {"title": "Kohada Koheiji", "lines": ["Katsushika Hokusai", "Color woodblock print, 1831–32"], "width": 0.302, "height": 0.42, "image": "792d6c6e-1782-dc76-f75a-35e8d1a60357"},
+        {"title": "The Coiffure", "lines": ["Mary Cassatt", "Color aquatint and drypoint, 1890–91"], "width": 0.307, "height": 0.44, "image": "750bc954-aabb-5c1a-c9b3-8b9084558233"},
+        {"title": "Maternal Caress", "lines": ["Mary Cassatt", "Color aquatint and drypoint, 1890–91"], "width": 0.31, "height": 0.44, "image": "b090f926-cc23-fe1a-a2ae-42a6de296539"}
+      ]
+    }
+  },
+  "rooms": {
+    "gallery-lacquer": {"show": "open-country", "choices": {"frames": "black", "passage": "black"}},
+    "gallery-canvas": {"show": "hartley", "choices": {"frames": "canvas", "passage": "none"}},
+    "gallery-slats": {"show": "pressed", "choices": {"frames": "white", "passage": "slats"}},
+    "evening-oak": {"show": "open-country", "choices": {"mood": "evening", "walls": "clay", "floor": "oak", "frames": "oak", "passage": "slats"}},
+    "evening-one": {"show": "hartley", "choices": {"mood": "evening", "walls": "clay", "floor": "oak", "frames": "oak", "passage": "none"}},
+    "dark-stone": {"show": "open-country", "choices": {"mood": "spotlight", "walls": "ink", "ceiling": "ink", "floor": "stone", "frames": "black", "passage": "black"}},
+    "oak-chalk": {"show": "hartley", "choices": {"floor": "oak", "frames": "oak", "passage": "none"}},
+    "marble-white": {"show": "open-country", "choices": {"floor": "marble", "frames": "white", "passage": "black"}},
+    "parquet": {"show": "open-country", "choices": {"floor": "parquet", "frames": "oak", "passage": "none", "atLeast": 10}},
+    "tiles": {"show": "pressed", "choices": {"floor": "tiles", "frames": "black", "passage": "none", "atLeast": 10}},
+    "green-wall": {"show": "hartley", "choices": {"wallColour": "#2f4a3c", "floor": "oak", "frames": "oak", "passage": "none"}},
+    "below": {"show": "pressed", "choices": {"frames": "black", "passage": "none", "plaques": "below", "atLeast": 10}}
+  }
+}

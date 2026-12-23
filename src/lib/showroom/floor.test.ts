@@ -1,0 +1,111 @@
+import path from "node:path";
+
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+
+import { BLOCK, BOARD, CUTS, HERRINGBONE } from "./glsl/floor";
+import { FLOORS } from "./options";
+import { FLOOR_SCANS, floorMirrors, floorRough, LAID } from "./photo-look";
+
+/**
+ * The floors of the photoreal look (D1080). What lies on them is worked out in the shader, for every dot: its own words are run here without a
+ * graphics card, and the pictures it reads are measured, for the stored light knows nothing of a floor but its colour taken as a whole.
+ */
+
+describe("a floor's shine", () => {
+  it("is what each floor comes with: concrete as it was when its light was set, stone clearer than wood", () => {
+    expect(floorRough(FLOORS.concrete.shine)).toBeCloseTo(0.2, 2);
+    expect(floorRough(FLOORS.marble.shine)).toBeLessThan(floorRough(FLOORS.concrete.shine));
+    expect(floorRough(FLOORS.oak.shine)).toBeGreaterThan(floorRough(FLOORS.concrete.shine));
+  });
+  it("goes from chalky to all but a mirror, and never back", () => {
+    const steps = Array.from({ length: 21 }, (_, i) => i / 20);
+    steps.slice(1).forEach((shine, i) => {
+      expect(floorRough(shine)).toBeLessThanOrEqual(floorRough(steps[i]));
+      expect(floorMirrors(shine)).toBeGreaterThanOrEqual(floorMirrors(steps[i]));
+    });
+    expect([floorRough(0), floorRough(1)]).toEqual([0.62, 0.02]);
+    expect(floorMirrors(0.65)).toBeLessThan(0.06);
+  });
+});
+
+/** A few lines of the shader's language, made into the browser's own: plain numbers only. */
+function run(words: string, names: string[], gives: string): (...values: number[]) => number[] {
+  const plain = words.replace(/\b(float|bool) /g, "let ");
+  const mod = (a: number, b: number) => a - b * Math.floor(a / b);
+  // Each board's cut is a chance of its own, as far to either side as the shader lets it be.
+  const cut = (row: number, i: number) => 0.32 * (mod(Math.sin(row * 12.9898 + i * 78.233) * 43758.5453, 1) - 0.5);
+  const made = new Function("mod", "cut", ...names, `${plain}\nreturn [${gives}].map(Number);`);
+  return (...values) => made(mod, cut, ...values) as number[];
+}
+
+describe("what is laid", () => {
+  it("is a herringbone without a gap: every square is one block's, and every block has five in a row", () => {
+    const square = run(HERRINGBONE, ["i", "j"], "lying, from");
+    const blocks = new Map<string, number[]>();
+    for (let i = -20; i < 20; i += 1) {
+      for (let j = -20; j < 20; j += 1) {
+        const [lying, from] = square(i, j);
+        const key = lying ? `lying ${from} ${j}` : `standing ${i} ${from}`;
+        blocks.set(key, [...(blocks.get(key) ?? []), lying ? i - from : j - from]);
+      }
+    }
+    // Those the edge of what is looked at does not cut.
+    const whole = [...blocks.entries()].filter(([key]) => key.split(" ").slice(1).every((at) => Number(at) >= -20 && Number(at) <= 15));
+    expect(whole.length).toBeGreaterThan(200);
+    for (const [, places] of whole) expect(places.toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
+    // As many lie as stand, so the two ways the grain runs hold each other even.
+    expect(whole.filter(([key]) => key.startsWith("lying")).length / whole.length).toBeCloseTo(0.5, 1);
+    expect(5 * BLOCK).toBeCloseTo(0.6, 9);
+  });
+
+  it("is boards end to end: no gap between two of them, and none longer than the scan they are read from", () => {
+    const board = run(CUTS, ["row", "z", "i"], "a, b, i");
+    for (let row = -22; row < 22; row += 1) {
+      let last = board(row, -6, -6);
+      for (let z = -6; z < 6; z += 0.01) {
+        const [a, b, i] = board(row, z, Math.floor(z));
+        expect(z).toBeGreaterThanOrEqual(a - 1e-9);
+        expect(z).toBeLessThan(b + 1e-9);
+        if (i !== last[2]) expect([i, a]).toEqual([last[2] + 1, last[1]]);
+        expect((b - a) * BOARD.long).toBeLessThan(BOARD.scan - 0.04);
+        expect((b - a) * BOARD.long).toBeGreaterThan(0.7);
+        last = [a, b, i];
+      }
+    }
+  });
+});
+
+describe("the pictures floors are drawn from", () => {
+  const file = (name: string) => path.join(process.cwd(), "public/showroom/photo", name);
+  const dots = async (name: string) => sharp(file(name)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+
+  it("are there for every floor but the mirror, and small", async () => {
+    for (const floor of LAID) {
+      const scan = FLOOR_SCANS[floor];
+      expect(scan === null).toBe(FLOORS[floor].mirror === true);
+      if (scan) expect((await sharp(file(scan.file)).metadata()).width).toBeGreaterThanOrEqual(2048);
+    }
+  });
+
+  it("come to 1 taken as a whole: wood counted from a half, stone in stops", async () => {
+    const wood = await dots("boards.webp");
+    const light = Float64Array.from({ length: 256 }, (_, c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    let sum = 0;
+    for (let i = 0; i < wood.data.length; i += 1) sum += light[wood.data[i]];
+    expect((2 * sum) / wood.data.length).toBeCloseTo(1, 1);
+
+    const stone = await dots("stones.webp");
+    const times = Float64Array.from({ length: 256 }, (_, v) => {
+      const c = Math.min(0.948, Math.max(0.052, v / 255)) * 2 - 1;
+      return 2 ** ((0.5 * c) / (1 - Math.abs(c)));
+    });
+    const { width, height, channels } = stone.info;
+    const halves = [0, 0];
+    for (let i = 0; i < width * height; i += 1) halves[i % width < width / 2 ? 0 : 1] += times[stone.data[i * channels]];
+    const [white, dark] = halves.map((all) => all / (width * height * 0.5));
+    expect(white / 0.98).toBeCloseTo(1, 1);
+    expect(dark).toBeGreaterThan(0.95);
+    expect(dark).toBeLessThan(1.12);
+  });
+});
