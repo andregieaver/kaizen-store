@@ -114,7 +114,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   vec2 two = textureGrad(uFloor, r / 5.1, rx / 5.1, ry / 5.1).rb;  // the tone, and the sweeps, which are of another floor
   float a = textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, b = two.x, sweep = max(two.y - 0.5, -0.2);
   float patch_ = field(r * 0.55, 3.0) + 0.5 * field(r * 1.7, 9.0) + 0.3 * field(q * 4.3, 5.0) - 0.9;
-  float cloud = (0.2 + 0.8 * (a * a + b * b) / ${f(2 * SAND)}) * (1.0 + 0.5 * sweep + 0.55 * patch_);
+  float cloud = (0.16 + 0.8 * (a * a + b * b) / ${f(2 * SAND)}) * (1.0 + 0.5 * sweep + 0.55 * patch_);  // which adds four hundredths
   // Close by the scan runs out of dots: the sand in it is told by the same scan, finer.
   float fine = near ? 1.0 - smoothstep(0.0012, 0.0035, dot_) : 0.0;
   if (fine > 0.0) { float c = textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r; cloud *= 1.0 + fine * 0.55 * (c * c / ${f(SAND)} - 1.0); }
@@ -188,7 +188,8 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     } else {
       a = 1.0 + (a - 1.0) * (0.45 + 0.9 * own(l, 9.0));
       float vein = clamp(1.0 - a, 0.0, 1.0);
-      tone = a * (1.0 + 0.05 * shade) * (1.0 - vein * vec3(0.10, 0.04, -0.06)) / 0.98;
+      // Small tiles come out of many blocks, some a little greyer or creamier than others; slabs that lie together are sawn from one.
+      tone = a * (1.0 + (tiled ? 0.14 : 0.07) * shade) * (1.0 - vein * vec3(0.10, 0.04, -0.06)) * (1.0 + (tiled ? 1.0 : 0.4) * (some.x - 0.5) * vec3(0.02, 0.0, -0.05)) / 0.98;
       s.rough *= 1.0 + 0.8 * vein;
       // An owner's black marble has white veins, as in the ordinary look (floors.ts).
       if (white) pale = (1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)))) * smoothstep(0.06, 0.42, vein * grain);
