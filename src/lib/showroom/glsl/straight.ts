@@ -122,16 +122,17 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     float z = -dot(d, aim.xyz);
     if (z < 0.1) continue;
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
-    float ring = dot(q, q), odd = float(i), chance = fract(dot(at.xz, vec2(91.7, 57.3))), beam = ${BEAM}, much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
+    float ring = dot(q, q), odd = float(i), beam = ${BEAM}, much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
     if (much <= 0.0) continue;
     // Hardly ever does one lamp alone light a work: a fifth comes from the next one on the rail, whose shadow lies over the first, fainter and further to one side.
     // And no shadow is black: a little light comes from the glass's own dust and the lit inside of the tube.
+    vec3 apart = texelFetch(uHung, ivec2(${7 + RINGS.all}, i), 0).xyz;
     float seen = 0.0;
     for (int j = 0; j < 6; j++) {
       int work = ((list.w >> (8 * (j >> 1))) & 255) - 1;
       if (work < 0) break;
       bool next = (j & 1) == 1;
-      float now = past(p, next ? at.xyz + side.xyz * (chance < 0.5 ? -1.0 : 1.4) : at.xyz, work, work == own, wide);
+      float now = past(p, next ? at.xyz + side.xyz * apart.z : at.xyz, work, work == own, wide);
       if (next) much *= mix(0.06, 1.0, mix(seen, now, 0.2));
       seen = now;
     }
@@ -140,8 +141,10 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     vec4 lens = texelFetch(uHung, ivec2(7 + int(k_), i), 0);
     out_ = min(out_ - k_, 1.0);
     much *= (((lens.x * out_ + lens.y) * out_ + lens.z) * out_ + lens.w) * (1.0 + 0.06 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd) / (1.0 + 0.1 * ring));
+    // A flap before it, or the next lamp's head in the way, takes one side of its light away, softly: it is too near the lens to have an edge. What is astray further out gets past it.
+    much *= 1.0 - 0.9 * smoothstep(0.55, 1.5, -q.x * apart.x) / (1.0 + 0.25 * ring);
     // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
-    float warm = 0.03 * (chance - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
+    float warm = apart.y + 0.02 * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
     if (f0 > 0.0) mirrored += much * far / facing * sheen(v, d, n, rough * rough, f0);
   }

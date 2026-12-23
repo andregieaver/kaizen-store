@@ -67,9 +67,11 @@ export interface Sheet {
 /**
  * A spot over a work: where its light leaves it, where it points, and the way across its beam. `wide`: how far to the side and up from there
  * its light has fallen to half, as the tangents of those angles (`beam`). `power`: what it gives where it points, such that the middle of any
- * work gets as much light as that of any other: 1, but for what sets each lamp a little apart from the next.
+ * work gets as much light as that of any other: 1, but for what sets each lamp a little apart from the next. `cut`: where a flap before the lens
+ * ends its light to one side, as one over so many widths of the beam, and to which by its sign; 0 without one. `warm`: how much warmer than the
+ * others it is. The tracer knows nothing of those two: hardly any of the light that is thrown about the room is theirs to change.
  */
-export interface SpotLamp { at: Triple; aim: Triple; side: Triple; wide: Pair; power: number; work: number }
+export interface SpotLamp { at: Triple; aim: Triple; side: Triple; wide: Pair; power: number; work: number; cut: number; warm: number }
 /** A strip of light: its middle, how far it runs (a half of it, as a vector), how wide it is, the way it shines and how widely (the whole angle, in radians), and how strong it is beside the others of its kind. */
 export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple; spread: number; power: number; group: "strips" | "halo" }
 /**
@@ -137,8 +139,14 @@ export const TRACK = 10;
 export const HEADS = { from: 20, each: 20 };
 /** From the middle of a lamp's head to its open front, its back and its lens; and from there to where its light is reckoned to start. */
 export const HEAD = { front: 0.066, back: -HEAD_BACK, lens: 0.036, bore: 0.0295, light: 0.07 };
-/** Half the breadth of the pool of light a spot makes at its work with a narrow lens and with a wide one, where it has fallen to a half, in metres. */
-const POOLS: Pair = [0.44, 0.68];
+/** Half the breadth of the pool of light a spot makes at its work with a narrow lens, with a wide one and with one for floods, where it has fallen to a half, in metres. */
+const POOLS: Triple = [0.42, 0.68, 1];
+/**
+ * What sets a lamp plainly apart from those beside it, for whoever looks but once. A gallery's lamps were bought in several years and moved for every
+ * show: one is as it came out of its box, one has a lens for floods, and is weaker for it, one was knocked and points beside its work, one has a flap
+ * before one side of its light, and one is older, narrow and warm. Of any five in a row each is of another sort.
+ */
+const SORTS = ["plain", "flood", "knocked", "flap", "old"] as const;
 /** A work this long or high has two lamps. */
 const LARGE = 1.1;
 /** How fast a spot's beam falls off, and what it spills all round, as a share of what it sends where it points. */
@@ -659,10 +667,11 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   }
 
   // A lamp for a work: an adapter in the rail, a stem and a head turned to the work. They were set one by one from a ladder: each hangs where there
-  // was room for it, up to an arm's length to one side, points a hand's breadth beside the middle, has one of two lenses, and burns stronger or
+  // was room for it, up to an arm's length to one side, points a hand's breadth beside the middle, has one of several lenses, and burns stronger or
   // weaker than the next. So no two pools of light are alike, nor two shadows under a frame. `side`: which of two lamps it is, the left (-1) or the right.
   function buildSpot(placement: HungWork, room: PlanRoom, i: number, lamp: number, p: Place, side: -1 | 0 | 1) {
     const by = (k: number) => lot(lamp + hand, k);
+    const sort = SORTS[(2 * lamp + hand) % SORTS.length];
     // Some way off to either side, but never by nothing.
     const off = (k: number, least: number, most: number) => Math.sign(by(k)) * (least + (most - least) * Math.abs(by(k)));
     const over = room.h - 0.21;
@@ -677,10 +686,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const high = over - placement.y;
     const about = Math.hypot(beside, high, RAIL_OFFSET) - HEAD.light;
     // A wide work takes the wide lens, any other what was at hand; a high one has its light drawn out in height.
-    const pool = Math.max(POOLS[placement.w > 0.8 || by(4) > 0 ? 1 : 0], placement.w / 1.5) / about;
-    const wide: Pair = [pool * (1 + 0.08 * by(5)), Math.max(0.9 * pool, Math.tan(Math.min(0.44, 0.96 * (upper - lower)))) * (1 + 0.08 * by(6))];
-    const down = Math.atan2(RAIL_OFFSET, high) - 0.22 * (upper - lower) - 0.3 * wide[1] + off(2, 0.01, 0.035);
-    const aim = unit(add(add(times(p.x, 0.2 * side * placement.w + off(3, 0.04, side === 0 ? 0.14 : 0.08) - beside), times(p.y, -RAIL_OFFSET / Math.tan(down))), times(p.z, -RAIL_OFFSET)));
+    const glass = sort === "flood" ? 2 : placement.w > 0.8 || sort === "flap" || (sort !== "old" && by(4) > 0) ? 1 : 0;
+    const pool = Math.max(POOLS[glass], placement.w / 1.5) / about;
+    const wide: Pair = [pool * (1 + 0.08 * by(5)), Math.max((sort === "flood" ? 0.65 : 0.9) * pool, Math.tan(Math.min(0.44, 0.96 * (upper - lower)))) * (1 + 0.08 * by(6))];
+    const knocked = sort === "knocked";
+    const down = Math.atan2(RAIL_OFFSET, high) - 0.22 * (upper - lower) - 0.3 * wide[1] + (knocked ? 0.04 + 0.04 * by(2) : off(2, 0.01, 0.035));
+    const aim = unit(add(add(times(p.x, 0.2 * side * placement.w + (knocked ? off(3, 0.14, 0.22) : off(3, 0.04, side === 0 ? 0.14 : 0.08)) - beside), times(p.y, -RAIL_OFFSET / Math.tan(down))), times(p.z, -RAIL_OFFSET)));
     const top = room.h - RAIL_HIGH;
     const steep = -aim[1];
     const joint = over + Math.min(HEAD_RADIUS / Math.max(Math.sqrt(1 - steep * steep), 1e-3), HEAD_BACK / Math.max(steep, 1e-3));
@@ -717,7 +728,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const z = dot(to, aim) / far;
     const middling = beam(dot(to, a) / far / z / wide[0], dot(to, head.y) / far / z / wide[1], z);
     const facing = -dot(to, p.z) / far;
-    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (side === 0 ? 1 : 0.55) * (1 + 0.18 * by(7)), work: i });
+    const strong = sort === "flood" ? 0.84 : 1 + 0.18 * by(7);
+    // A flap ends the light beside the work, never on it.
+    const flapped = Math.sign(by(8)) || 1;
+    const edge = add(to, times(p.x, (flapped * placement.w) / 2));
+    const cut = sort === "flap" ? flapped / Math.min(1.35, Math.max(0.6, (flapped * dot(edge, a)) / dot(edge, aim) / wide[0] + 0.35)) : 0;
+    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (side === 0 ? 1 : 0.55) * strong, work: i, cut, warm: sort === "old" ? 0.045 : 0 });
   }
 
   // What no real room is without: a smoke detector and an air slot overhead, sockets by the floor, a switch by the doorway and a small box

@@ -150,6 +150,21 @@ describe("the room as solid things", () => {
     expect(one.slice(0, 5).every((lamp, i) => Math.abs(lamp.beside - other[i].beside) < 0.02)).toBe(false);
   });
 
+  it("has lamps of five sorts, all of them among any five that hang side by side", () => {
+    const { solid } = room(20);
+    const lamps = solid.spots.slice(0, 20);
+    const beside = (k: number) => lamps.slice(k, k + 5);
+    for (let k = 0; k + 5 <= lamps.length; k += 1) {
+      // One with a flap before it and one that is old and warm, never the same one.
+      expect(beside(k).filter((lamp) => lamp.cut !== 0)).toHaveLength(1);
+      expect(beside(k).filter((lamp) => lamp.warm > 0)).toHaveLength(1);
+      expect(beside(k).filter((lamp) => lamp.cut !== 0 && lamp.warm > 0)).toHaveLength(0);
+    }
+    // A lens for floods lights far more of the wall than an old one, on works of any size.
+    const wide = lamps.map((lamp) => lamp.wide[0]);
+    expect(Math.max(...wide) / Math.min(...wide)).toBeGreaterThan(1.9);
+  });
+
   it("hangs one lamp, and not two in one place, over a large work that hangs beyond the rail's end", () => {
     for (const count of [6, 9, 11, 12]) {
       const hung = Array.from({ length: count }, (): SolidWork => ({ width: 0.6, height: 1.2, bare: false }));
@@ -438,6 +453,10 @@ describe("the sheet of light", () => {
       expect(again.pieces[i].rect).toEqual(piece.rect);
       for (const side of [0, 1, 2]) expect(again.pieces[i].o[side]).toBeCloseTo(piece.o[side], 4);
     });
+    expect(again.spots.some((lamp) => lamp.cut !== 0) && again.spots.some((lamp) => lamp.warm > 0)).toBe(true);
+    // A room whose light was worked out before lamps had flaps has none, and not lamps that give no number at all.
+    const old = writeRoom(lit);
+    expect(readRoom({ ...old, spots: old.spots.map((row) => row.slice(0, 13)) }).spots.every((lamp) => lamp.cut === 0 && lamp.warm === 0)).toBe(true);
   });
 });
 

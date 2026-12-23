@@ -6,7 +6,7 @@ import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, benchesOf, LEAF, leafOf, LEVER, long, solidRoom, STUFFS, type SolidWork } from "./solid";
+import { beam, BENCH, benchesOf, dot, LEAF, leafOf, LEVER, long, solidRoom, STUFFS, type SolidWork } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
 
 /**
@@ -116,6 +116,28 @@ describe("the spots", () => {
     expect(at(rings[RINGS.all - 1], 0)).toBeCloseTo(at(rings[RINGS.all - 1], 1), 6);
     const numbers = hungNumbers(solid.spots, solid.works);
     rings[5].forEach((v, k) => expect(numbers[(2 * HUNG_DOTS + 7 + 5) * 4 + k]).toBeCloseTo(v, 5));
+  });
+
+  it("light their work whole where a flap ends their light, and tell the shader where that is, how warm they are and where their second shadow comes from", () => {
+    const { solid } = room(20);
+    const numbers = hungNumbers(solid.spots, solid.works);
+    let flaps = 0;
+    solid.spots.forEach((spot, i) => {
+      const [cut, warm, apart] = numbers.slice((i * HUNG_DOTS + 7 + RINGS.all) * 4);
+      expect(cut).toBeCloseTo(spot.cut, 5);
+      expect(Math.abs(warm - spot.warm)).toBeLessThan(0.016);
+      expect(Math.abs(apart)).toBeGreaterThan(0.85);
+      expect(Math.abs(apart)).toBeLessThan(1.65);
+      const box = solid.works[spot.work];
+      for (const side of [-1, 1]) {
+        const to = [0, 1, 2].map((k) => box.at[k] + side * box.half[0] * box.x[k] - spot.at[k]) as Triple;
+        // As the shader has it (spotsAt): a soft end from a little over half as far to half as far again.
+        const over = Math.min(1, Math.max(0, ((spot.cut * dot(to, spot.side)) / dot(to, spot.aim) / spot.wide[0] - 0.55) / 0.95));
+        expect(1 - 0.9 * over * over * (3 - 2 * over)).toBeGreaterThan(0.78);
+      }
+      if (spot.cut) flaps += 1;
+    });
+    expect(flaps).toBeGreaterThan(3);
   });
 
   it("are written down seven dots a work, and then their rings", () => {
