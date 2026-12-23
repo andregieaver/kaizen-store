@@ -135,14 +135,14 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
   const plain = hangsIn(photoLook({ ...options, ...colours }), felt);
   const [light, white, start] = [now, plain, hangsIn(photoLook({ ...options, ...colours, ...levels }), felt)].map(brightness);
   const pale = gives(options);
-  const further = Math.min(1.8, -0.4 * Math.log2(pale));
+  const further = Math.min(2.3, -0.5 * Math.log2(pale));
   return {
     open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further,
     white: now.map((c, i) => 1 + (USED * (c / light) + (1 - USED) * (plain[i] / white) - 1) * look.white) as Triple,
     usual: light,
     // Shadows are deepened only where there are pale walls for them to lie on.
     deep: 1 + (look.deep - 1) * pale,
-    works: 2 ** (-0.8 * further),
+    works: 2 ** (-0.85 * further),
   };
 }
 

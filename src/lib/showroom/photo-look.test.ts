@@ -42,8 +42,8 @@ describe("the photoreal look's camera", () => {
     const [pale, green] = [camera({ mood }), camera({ mood, wallColour: "#1e4b38" })];
     expect(pale.works).toBeGreaterThan(0.98);
     expect(green.open - pale.open).toBeGreaterThan(0.3);
-    expect(dark.open - pale.open).toBeGreaterThan(1.2);
-    expect(dark.open - pale.open).toBeLessThanOrEqual(1.8);
+    expect(dark.open - pale.open).toBeGreaterThan(1.6);
+    expect(dark.open - pale.open).toBeLessThanOrEqual(2.3);
     for (const one of [green, dark]) {
       const works = one.open + Math.log2(one.works) - pale.open - Math.log2(pale.works);
       expect(works).toBeGreaterThan(0);
