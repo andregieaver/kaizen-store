@@ -7,7 +7,7 @@ import * as THREE from "three";
 import type { HangingPlan } from "./hanging";
 import { PHOTO_BASE } from "./options";
 import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./options";
-import type { Photo } from "./photo";
+import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
 import type { HungBox } from "./solid";
 import { plaques, printed } from "./textures";
@@ -33,12 +33,17 @@ export interface PhotoHost {
   parts: () => PhotoParts | null;
   pictures: Map<string, Picture>;
   changed: () => void;
+  /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
+  garden: GardenSeen;
   /** The photoreal look has taken the room over, or given it back. */
   turned: () => void;
   /** It is known now whether the light the room opened with is there. */
   settled: () => void;
   told?: (state: LightState) => void;
 }
+
+/** Whether a room has any glass on the garden. */
+const glazed = ({ garden, garden2, cornerWest, cornerEast, corner2West, corner2East }: RoomOptions): boolean => garden || garden2 || cornerWest || cornerEast || corner2West || corner2East;
 
 /** A light that has come, and what says whether it is this room's. */
 interface Held {
@@ -115,7 +120,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, sharp: room.sharp, calm: room.calm, changed: room.changed });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, sharp: room.sharp, calm: room.calm, changed: room.changed, garden: glazed(room.options) ? room.garden : null });
     try {
       await photo.ready;
       // The owner may be at the dimmers while it comes.

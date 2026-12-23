@@ -544,7 +544,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     pictures,
     parts: () => (plan && labels ? { plan, shown, stickers, stickerMap, sign: labels.sign, signMap: letterMat.map, ink: lookOf(options).ink } : null),
     changed: () => invalidate(),
+    garden: { made: () => (gardenShown ? garden : null), picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
     turned: () => {
+      if (!photo.on()) garden?.sun(null); // the garden has its own sun again
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
       tuneAsked = true;
       retakePassage();
@@ -617,6 +619,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
           // The garden has taken a new picture of itself: the passage's own picture has the garden in its floor.
           onPicture: () => {
             outStale = true;
+            photo.dirty();
             retakePassage();
             invalidate();
           },
@@ -1406,7 +1409,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       garden.group.visible = gardenShown;
       gardenParts();
       const lively = garden.update(now);
-      if ((gardenShown && lively && costs.whole <= LIVE_MOST) || garden.fading()) moving = true;
+      // In the photoreal look the garden is a picture of its own, and is drawn anew by itself (`lives` below).
+      if ((gardenShown && lively && costs.whole <= LIVE_MOST && !photo.on()) || garden.fading()) moving = true;
     }
     skyOverhead();
     blindShares();

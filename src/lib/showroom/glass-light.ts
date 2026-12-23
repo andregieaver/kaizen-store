@@ -5,6 +5,8 @@ import type { Glass } from "./glass-pieces";
 import { SILL_DEEP } from "./glass-pieces";
 import { BLIND } from "./options";
 import type { Triple } from "./options";
+import { shareOf } from "./straight";
+import type { View } from "./straight";
 
 type Four = [number, number, number, number];
 /** At most so many stretches of glass have the sun before them: it stands to the right (+x) and in front (+z), so a room's east wall and the first room's south end. */
@@ -47,3 +49,22 @@ export function sunShare(glass: Glass, sun: Triple): number {
 }
 /** How much of the garden is seen past a stretch's blinds, looking `lean` metres along it for each metre out. */
 export const seenPast = (glass: Glass, lean: number): number => (glass.row ? Math.max(0, 1 - (2 * slatHides(glass.row.turn, lean)) / glass.row.pitch) : 1);
+
+/** How much of the picture is garden, or floor the sun falls on through the glass: a camera closes for both (`closesFor` in `straight.ts`). */
+export function glassBright(view: View, glasses: readonly Glass[], sun: Triple): number {
+  return glasses.reduce((sum, glass) => {
+    const { o, along, out, long, high } = glass;
+    const at = (s: number, y: number, off = 0): Triple => [0, 1, 2].map((k) => o[k] + along[k] * s + (k === 1 ? y : 0) + out[k] * off) as Triple;
+    // Looked at aslant, slats hide more.
+    const from = [0, 1, 2].map((k) => view.eye[k] - o[k]);
+    const off = Math.max(0.3, -(from[0] * out[0] + from[2] * out[2]));
+    const lean = (long / 2 - (from[0] * along[0] + from[2] * along[2])) / off;
+    const garden = shareOf([at(0, 0), at(long, 0), at(long, high), at(0, high)], view) * seenPast(glass, lean);
+    const lit = sunShare(glass, sun);
+    if (lit <= 0) return sum + 0.8 * garden;
+    // The patch on the floor reaches so far in, and aside, as the sun is low and slanting.
+    const straight = out[0] * sun[0] + out[2] * sun[2];
+    const [aside, reach] = [((along[0] * sun[0] + along[2] * sun[2]) / sun[1]) * high, (straight / sun[1]) * high];
+    return sum + 0.8 * garden + 0.6 * lit * shareOf([at(0, 0), at(long, 0), at(long - aside, 0, -reach), at(-aside, 0, -reach)], view);
+  }, 0);
+}
