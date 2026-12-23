@@ -283,9 +283,12 @@ void main() {
     vec3 bright = sunHere(vPlace, s.n, wide, turn, sunny);
     // What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
     if (vStuff == ${id("blind")}) { bright *= uFine[vStuff].y; sunny *= uFine[vStuff].y; }
+    // The sun falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
+    if (vStuff == ${id("floor")}) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(uTone[vStuff].rgb, vec3(1.0)), 0.4, 1.8);
     L += uSunLit * bright;
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
     L += inTube(vStuff, vPlace, N, vAt);
+    if (vStuff == ${id("ceiling")}) L += overLamps(vPlace);
   }
   if (vStuff == ${id("plate")}) L *= uHeld;
 #ifdef WORK

@@ -169,6 +169,8 @@ jobs:
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=page" --jq '.artifacts[0].id')
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > page.zip
           mkdir page && unzip -qo page.zip -d page
+      # The labels are set in what a phone or a computer has. This machine's own typeface is made after Arial, which neither would take.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-roboto-unhinted > /dev/null
       - env:
           VIEWS: ${{ matrix.view }}
         run: |

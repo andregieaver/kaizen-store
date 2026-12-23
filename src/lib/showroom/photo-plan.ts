@@ -18,14 +18,16 @@ const OUTSIDE = { battery: 100, mains: 50 } as const;
 export interface DevicePlan {
   /** Looks at each dot's edges in a picture on the move with so many dots. */
   edges: (dots: number) => 2 | 4;
-  /** The side of each work's small picture, which the floor and the lacquer mirror. */
-  small: (works: number) => number;
+  /** The side of each work's small picture, which the floor and the lacquer mirror. A mirror shows them as large and as sharp as they hang, so a computer keeps the finer ones for it. */
+  small: (works: number, mirrors?: boolean) => number;
   pictures: number;
   /** Milliseconds between two pictures at rest on a battery, once the first are there. */
   gently: number;
   garden: number;
   /** The same share for the sky alone, in a picture with so many dots. */
   sky: (dots: number) => 0.5 | 1;
+  /** The side of the clouds' picture, half of it on a phone. */
+  clouds: 640 | 1280;
   /** And between two of what is outside, in a finished room. */
   outside: (battery: boolean) => number;
 }
@@ -35,11 +37,12 @@ export function planFor(phone: boolean): DevicePlan {
   const kind = phone ? "phone" : "computer";
   return {
     edges: (dots) => (dots > EDGES_MOST[kind] ? 2 : 4),
-    small: (works) => (phone || works > 12 ? 256 : 512),
+    small: (works, mirrors = false) => (phone || (works > 12 && !mirrors) ? 256 : 512),
     pictures: PICTURES[kind],
     gently: GENTLY,
     garden: GARDEN[kind],
     sky: (dots) => (phone || dots > SKY_WHOLE ? 0.5 : 1),
+    clouds: phone ? 640 : 1280,
     outside: (battery) => (phone || battery ? OUTSIDE.battery : OUTSIDE.mains),
   };
 }
@@ -61,17 +64,18 @@ export function drawnBytes({ page, walk, edges, adds, garden = null, sky }: { pa
     shot: page * (colour + depth),
     sum: page * 16 * (adds ? 1 : 2),
     glow: page * colour * (1 / 4 + 1 / 16 + 1 / 64 + 1 / 256 + 1 / 1024),
-    outside: garden ? garden.dots * ((colour + depth) * garden.edges + 2 * colour) : page * sky * sky * (colour + depth),
+    outside: garden ? garden.dots * ((colour + depth) * garden.edges + 2 * colour) : page * sky * sky * colour,
   };
 }
 /** The bytes of what is read: the light, the materials and the works' small pictures. The works' own come on top, as the ordinary look holds them too. */
-export function readBytes({ light, works, small }: { light: number; works: number; small: number }) {
+export function readBytes({ light, works, small, clouds }: { light: number; works: number; small: number; clouds: number }) {
   const mips = 4 / 3;
   return {
     light: light * light * 8,
     floor: 2048 * 2048 * 4 * mips,
     oak: 1024 * 1024 * 4 * mips,
     plaster: 1024 * 1024 * 4 * mips,
+    clouds: clouds * clouds * 4 * mips,
     works: works * small * small * 4 * mips,
   };
 }
