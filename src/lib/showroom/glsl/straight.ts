@@ -65,6 +65,8 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   a -= at.xyz;
   p = vec3(dot(p, X), p.y, dot(p, Z));
   a = vec3(dot(a, X), a.y, dot(a, Z));
+  // No shadow on the wall reaches further than that, nor hangs a plaque so far off.
+  if (!own && (p.z > z.y || max(abs(p.x) - at.w, abs(p.y) - x.z) > 0.5)) return 1.0;
   // For each metre out from the wall the light comes so far aside, and the lamp is so wide: what shines round its lens softens the shadow, too.
   float off = max(a.z - p.z, 0.05), lamp = ${f(1.4 * LENS)} / off, least = 0.5 * wide + 0.0002;
   vec2 way = (a.xy - p.xy) / off;
@@ -76,7 +78,9 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   float seen = 1.0;
   if (p.z < z.y) {
     vec2 from = vec2(max(z.x - p.z, 0.0), z.y - p.z);
-    seen = 1.0 - edge(deepest(p.xy, way, from, vec2(at.w, x.z)), lamp * from.y + least);
+    // The lens is bright and its rim and the tube about it are dim: a sharp edge, and over it a wide and faint one.
+    float deep = deepest(p.xy, way, from, vec2(at.w, x.z)), soft = lamp * from.y + least;
+    seen = 1.0 - mix(edge(deep, soft), edge(deep, 4.0 * soft + 0.002), 0.35);
   }
   float up = ${f(CARD.thick)} - p.z;
   if (up > 0.0001) {
@@ -108,19 +112,27 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
     float ring = dot(q, q), odd = float(i), beam = ${BEAM}, much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
     if (much <= 0.0) continue;
-    for (int j = 0; j < 3; j++) {
-      int work = ((list.w >> (8 * j)) & 255) - 1;
+    // Hardly ever does one lamp alone light a work: a fifth comes from the next one on the rail, whose shadow lies over the first, fainter and further to one side.
+    // And no shadow is black: a little light comes from the glass's own dust and the lit inside of the tube.
+    vec3 apart = texelFetch(uHung, ivec2(${7 + RINGS.all}, i), 0).xyz;
+    float seen = 0.0;
+    for (int j = 0; j < 6; j++) {
+      int work = ((list.w >> (8 * (j >> 1))) & 255) - 1;
       if (work < 0) break;
-      // No shadow is black: some of a lamp's light comes from beside its lens, from the glass's own dust and the lit inside of its tube.
-      much *= mix(0.06, 1.0, past(p, at.xyz, work, work == own, wide));
+      bool next = (j & 1) == 1;
+      float now = past(p, next ? at.xyz + side.xyz * apart.z : at.xyz, work, work == own, wide);
+      if (next) much *= mix(0.06, 1.0, mix(seen, now, 0.2));
+      seen = now;
     }
     // What its lens makes of the beam (straight.ts, lensOf): it is never quite round, and leans a little to one side, on each lamp another way.
     float out_ = ${f(RINGS.each)} * sqrt(ring) * (1.0 + 0.06 * (q.x * q.x - q.x * q.y) / (ring + 0.1)), k_ = min(floor(out_), ${f(RINGS.all - 1)});
     vec4 lens = texelFetch(uHung, ivec2(7 + int(k_), i), 0);
     out_ = min(out_ - k_, 1.0);
     much *= (((lens.x * out_ + lens.y) * out_ + lens.z) * out_ + lens.w) * (1.0 + 0.06 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd) / (1.0 + 0.1 * ring));
+    // A flap before it, or the next lamp's head in the way, takes one side of its light away, softly: it is too near the lens to have an edge. What is astray further out gets past it.
+    much *= 1.0 - 0.9 * smoothstep(0.55, 1.5, -q.x * apart.x) / (1.0 + 0.25 * ring);
     // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
-    float warm = 0.03 * (fract(dot(at.xz, vec2(91.7, 57.3))) - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
+    float warm = apart.y + 0.02 * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
     if (f0 > 0.0) mirrored += much * far / facing * sheen(v, d, n, rough * rough, f0);
   }
