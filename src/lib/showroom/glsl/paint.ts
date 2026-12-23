@@ -34,6 +34,11 @@ vec3 comes(vec3 p, vec3 n, vec3 L) {
   vec3 aside = vec3(0.5 * (w.x + w.y) - p.x, 0.0, 0.5 * (w.z + w.w) - p.z);
   return vec3(0.0, 0.95, 0.0) + 0.12 * (aside - n * dot(aside, n));
 }
+// How much more or less of the stored light something gets that is turned from the way its piece faces (n) to another (to). What lies flat gets its light from all over, and loses little of it.
+float turnedTo(vec3 p, vec3 n, vec3 to, vec3 L) {
+  float much = dot(to, n + comes(p, n, L));
+  return n.y > 0.5 ? 0.65 + 0.35 * much : max(much, 0.15);
+}
 // What a matt surface mirrors of the light around it, all blurred into one: a wall's faint bloom, stronger along it than straight on.
 float bloom(float f0, float rough, float c) {
   vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);

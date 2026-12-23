@@ -87,7 +87,8 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   vec3 w = vec3(dot(v, t), dot(v, b), max(dot(v, n), 1e-4)), h = normalize(vec3(a * w.xy, w.z));
   float l2 = dot(h.xy, h.xy);
   vec3 T1 = l2 > 0.0 ? vec3(-h.y, h.x, 0.0) / sqrt(l2) : vec3(1, 0, 0), T2 = cross(h, T1);
-  float q = sqrt(r.x), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
+  // Lacquer and glass throw one ray in a thousand far aside. Where it finds a burnt-out strip it would stay as a white dot, so they throw none.
+  float q = sqrt(r.x * mix(0.93, 1.0, smoothstep(0.05, 0.1, rough))), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
   t2 = (1.0 - s) * sqrt(1.0 - t1 * t1) + s * t2;
   vec3 nh = t1 * T1 + t2 * T2 + sqrt(max(0.0, 1.0 - t1 * t1 - t2 * t2)) * h;
   nh = normalize(vec3(a * nh.xy, max(0.0, nh.z)));
@@ -239,6 +240,10 @@ void main() {
     b *= sign(dot(b, dFdx(vPlace) * dFdx(vDisc.y) + dFdy(vPlace) * dFdy(vDisc.y)) + 1e-12);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
     s.n = normalize(s.n + a * sign(vDisc.x) * off.x + b * sign(vDisc.y) * off.y);
+    // Wood is touched most along its edges: rubbed smooth there, and paler.
+    float rubbed = vStuff == ${id("seat")} || vStuff == ${id("slat")} ? max(off.x, off.y) : 0.0;
+    s.tone *= 1.0 + 0.2 * rubbed;
+    s.rough *= 1.0 - 0.25 * rubbed;
   }
 #endif
   float sunny = 0.0;
@@ -250,7 +255,7 @@ void main() {
   }
   vec3 around_ = L;
 #ifndef WORK
-  if (${RELIEF_STUFFS}) L *= max(dot(s.n, N + comes(vPlace, N, L)), 0.15);
+  if (${RELIEF_STUFFS}) L *= turnedTo(vPlace, N, s.n, L);
 #endif
   if (!pane) {
     sunny = sunAt(vPlace, s.n, wide, turn);
