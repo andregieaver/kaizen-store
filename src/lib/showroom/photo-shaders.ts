@@ -310,7 +310,9 @@ void main() {
   bool plaster = vStuff == ${id("wall")} || vStuff == ${id("ceiling")};
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then the light on it stands for what they find.
   if (plaster && uRest < 0.5 && s.rough >= 0.35) sum += 0.8 * around_ * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
-  if (vStuff == ${id("wall")} && s.rough > 0.36 && s.tone.g < 0.3) sum += smoothstep(0.36, 0.46, s.rough) * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
+  // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
+  float dim = vStuff == ${id("wall")} ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : 0.0;
+  if (dim > 0.0) sum += dim * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
   bool shiny = afar || glass || silver >= 0 || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && vStuff != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && uRest > 0.5 || uSunLit.g <= 0.0);
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
