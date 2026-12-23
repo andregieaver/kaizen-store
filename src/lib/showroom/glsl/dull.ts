@@ -61,36 +61,53 @@ float sends(float f0, float rough, float c) {
 }
 // The lamps and strips in a dull surface as gleam() has them at rest, but with nothing left to chance: those that count most are each looked
 // for by a ray of their own, and the rest taken to be hidden as often as they are: the lamps by the lamps' word, the strips by the strips'.
+// No list is kept, and each is asked in one and the same place: Direct3D's compiler takes ten times as long over an array that a loop writes into.
 vec3 gleams(vec3 p, vec3 v, vec3 n, float rough, float f0) {
-  const int EACH = LOOKED_FOR / 2;
-  vec4 best[LOOKED_FOR];
-  for (int k = 0; k < LOOKED_FOR; k++) best[k] = vec4(0.0);
+  vec4 lamp = vec4(0.0), strip = vec4(0.0);  // the way to the one that counts most, and how much it does
+#ifdef DULL
+  vec4 lamp2 = vec4(0.0), strip2 = vec4(0.0);
+#endif
   vec3 back = reflect(-v, n), d, lit;
-  vec2 sum = vec2(0.0), looked = vec2(0.0), got = vec2(0.0);
-  for (int i = 0; i < uMany.x + uMany.y; i++) {
-    int kind = i < uMany.x ? 0 : 1, places = kind == 0 ? 1 : ${PLACES};
-    for (int j = 0; j < places; j++) {
-      float much = asked(i, p, v, n, back, rough, f0, vec2(0.0, (float(j) + 0.5) / float(places)), false, d, lit) / float(places);
-      if (!(much > 0.0)) continue;
-      sum[kind] += much;
-      int from = kind * EACH, k = from + EACH - 1;
-      if (much <= best[k].w) continue;
-      for (; k > from && much > best[k - 1].w; k--) best[k] = best[k - 1];
-      best[k] = vec4(d, much);
+  float lamps = 0.0, strips = 0.0;
+  for (int i = 0; i < uMany.x + ${PLACES} * uMany.y; i++) {
+    bool ofLamps = i < uMany.x;
+    int j = i - uMany.x;
+    float much = asked(ofLamps ? i : uMany.x + j / ${PLACES}, p, v, n, back, rough, f0, vec2(0.0, ofLamps ? 0.5 : (float(j % ${PLACES}) + 0.5) / ${PLACES}.0), false, d, lit) * (ofLamps ? 1.0 : 1.0 / ${PLACES}.0);
+    if (!(much > 0.0)) continue;
+    vec4 one = vec4(d, much);
+    if (ofLamps) {
+      lamps += much;
+#ifdef DULL
+      if (much > lamp.w) lamp2 = lamp; else if (much > lamp2.w) lamp2 = one;
+#endif
+      if (much > lamp.w) lamp = one;
+    } else {
+      strips += much;
+#ifdef DULL
+      if (much > strip.w) strip2 = strip; else if (much > strip2.w) strip2 = one;
+#endif
+      if (much > strip.w) strip = one;
     }
   }
-  float all = sum.x + sum.y;
+  float all = lamps + strips;
   if (all < 0.0004 * uUsual) return vec3(0.0);
+  vec4 found = vec4(0.0);  // of the lamps looked for how much was asked and how much is seen, and of the strips
   for (int k = 0; k < LOOKED_FOR; k++) {
-    int kind = k / EACH;
-    if (best[k].w <= 0.02 * all || uThrift && k > kind * EACH) continue;
-    looked[kind] += best[k].w;
-    float off = length(best[k].xyz);
+#ifdef DULL
+    bool ofLamps = k < 2;
+    vec4 one = k == 0 ? lamp : k == 1 ? lamp2 : k == 2 ? strip : strip2;
+    if (one.w <= 0.02 * all || uThrift && (k == 1 || k == 3)) continue;
+#else
+    bool ofLamps = k == 0;
+    vec4 one = ofLamps ? lamp : strip;
+    if (one.w <= 0.02 * all) continue;
+#endif
+    float off = length(one.xyz);
     Met met;
-    if (!meets(p + n * 0.0006, best[k].xyz / off, off - 0.03, true, met)) got[kind] += best[k].w;
+    vec2 told = vec2(one.w, meets(p + n * 0.0006, one.xyz / off, off - 0.03, true, met) ? 0.0 : one.w);
+    if (ofLamps) found.xy += told; else found.zw += told;
   }
-  vec2 seen = got * sum / max(looked, vec2(1e-6));
-  return seen.x * uLensLit / max(uLensLit.g, 1e-6) + seen.y * uStripLit / max(uStripLit.g, 1e-6);
+  return found.y * lamps / max(found.x, 1e-6) * uLensLit / max(uLensLit.g, 1e-6) + found.w * strips / max(found.z, 1e-6) * uStripLit / max(uStripLit.g, 1e-6);
 }`;
 
 /** Sets out of that picture what the gathering reads between its dots and from smaller copies. Where there is no dull mirror nothing is rough. */

@@ -185,7 +185,7 @@ float roofLets(vec3 p, float wide, out float up) {
 // The sun where a room has a mirror: what comes straight, and what comes up from a mirror floor, as from a sun as far under the floor as the
 // real one is over it. For that a place on the floor has to have the sun, and nothing may stand between. Where the plates wave the light
 // gathers and thins, and their joints throw lines of shadow.
-vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) {
+vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) {
   straight = 0.0;
   if (uSunLit.g <= 0.0) return vec3(0.0);
   vec3 s = uSunWay;
@@ -230,6 +230,6 @@ vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenAt(p, d, uDot); }
 #endif
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) { return Plate(n, vec3(0.0), vec3(0.0), vec3(0.0), 0.0); }
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) { return plateOf(mirror, p, n, 1.0, foot); }
-vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) { straight = sunAt(p, n, wide, r); return vec3(straight); }
+vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) { straight = sunAt(p, n, wide, r, roof); return vec3(straight); }
 #endif
 `;

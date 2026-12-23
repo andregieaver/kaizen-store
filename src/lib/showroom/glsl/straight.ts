@@ -17,22 +17,22 @@ float edge(float v, float soft) { return smoothstep(-soft, soft, v); }
 float between(float v, vec2 at, float soft) { return edge(v - at.x, soft) * (1.0 - edge(v - at.y, soft)); }
 
 // How much of the sun a place gets that faces n: past the well, the glazing and its bars by their measures (straight.ts, roofNumbers), and past
-// all else in the room by a ray. Up in the well itself it is the ray alone that tells.
-float sunAt(vec3 p, vec3 n, float wide, vec2 r) {
+// all else in the room by a ray. Up in the well itself it is the ray alone that tells. roof: whether what comes by the roof counts: it may have been looked for by itself (sunAlong).
+float sunAt(vec3 p, vec3 n, float wide, vec2 r, bool roof) {
   float facing = dot(n, uSunWay);
   if (facing <= 0.0 || uSunLit.g <= 0.0) return 0.0;
   bool high = p.y > uHigh.y - 0.0005;
   float far = (uHigh.x - p.y) / uSunWay.y, seen = 0.0;
   vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
   for (int i = 0; i < 2; i++) {
-    vec4 roof = uRoof[i];
-    vec2 at = q - roof.xy;
-    if (abs(at.x) > roof.z + 0.1 || abs(at.y) > roof.w + 0.1) continue;
+    vec4 well = uRoof[i];
+    vec2 at = q - well.xy;
+    if (!roof || abs(at.x) > well.z + 0.1 || abs(at.y) > well.w + 0.1) continue;
     if (high) { seen = 1.0; break; }
-    seen = between(at.x, vec2(uRim.x - roof.z, roof.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - roof.w, roof.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
+    seen = between(at.x, vec2(uRim.x - well.z, well.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - well.w, well.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
     // The bar across that is nearest.
-    float bar = floor((at.y + roof.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
-    if (bar > 0.5 && bar < 2.0 * roof.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + roof.w - bar * uPanes[i], uBars.zw, soft.y);
+    float bar = floor((at.y + well.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
+    if (bar > 0.5 && bar < 2.0 * well.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + well.w - bar * uPanes[i], uBars.zw, soft.y);
     break;
   }
   // What does not come by the roof may come by a window (glsl/windows.ts).
@@ -50,12 +50,6 @@ float sunAt(vec3 p, vec3 n, float wide, vec2 r) {
     if (meets(p + n * 0.0008, d, up, true, met)) return 0.0;
   }
   return facing * seen;
-}
-
-// The sun through the windows alone: what comes by the roof was looked for by itself (sunAlong).
-float windowsOnly(vec3 p, vec3 n, float wide, vec2 r) {
-  float facing = dot(n, uSunWay);
-  return facing <= 0.0 || uSunLit.g <= 0.0 ? 0.0 : facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r);
 }
 
 // How deep in a rectangle round 0 a place lies.
@@ -104,10 +98,14 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   return seen;
 }
 
+float sheen(vec3 v, vec3 l, vec3 n, float a, float f0);
 // What the spots send straight to a place that faces n. near: which of them reach the piece it is on, and which works stand close by, three to a number (straight.ts, drawnPieces).
-vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
+// veil: what paint that is all but matt mirrors of them along v, where f0 is told. No ray finds a lamp in so wide a mirror, yet a dark wall shows them all the same: a soft veil over the
+// works, in the lamps' colour and not the paint's own, and none of it in a work's shadow.
+vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough, float f0, out vec3 veil) {
   ivec4 list = ivec4(near + 0.5);
   vec3 sum = vec3(0.0);
+  float mirrored = 0.0;
   for (int k = 0; k < 9; k++) {
     int i = ((list[k / 3] >> (8 * (k % 3))) & 255) - 1;
     if (i < 0) break;
@@ -139,8 +137,11 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
     // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
     float warm = 0.03 * (fract(set.x * 17.3) - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
+    if (f0 > 0.0) mirrored += much * far / facing * sheen(v, d, n, rough * rough, f0);
   }
+  veil = PI * mirrored * uLensLit;
   return sum * uLensLit;
 }
+vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) { vec3 veil; return spotsAt(p, n, near, own, wide, n, 1.0, 0.0, veil); }
 bool live(int stuff) { return ${LIVE.map((stuff) => `stuff == ${STUFFS.indexOf(stuff)}`).join(" || ")}; }
 `;
