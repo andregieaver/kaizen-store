@@ -131,7 +131,7 @@ export function lensOf(spot: Pick<SpotLamp, "at">, i: number): (r: number) => nu
   const made = (r: number) =>
     (1 + hot * Math.exp(-((r / core) ** 2))) *
     (1 - step * past(r, rim, soft)) *
-    (1 + faint * past(r, ring - 0.4, 0.1) - (faint + 0.25) * past(r, ring, 0.07)) *
+    (1 + faint * past(r, ring - 0.4, 0.1) - (faint + 0.18) * past(r, ring, 0.07)) *
     (1 + (fine * Math.sin(6.2832 * often * r + turn)) / (1 + 0.3 * r * r));
   const all = [0.1, 0.3, 0.5, 0.7, 0.9, 1.1].map((r) => ({ r, weighs: r * beam(r, 0, 1) }));
   const mean = all.reduce((sum, { r, weighs }) => sum + weighs * made(r), 0) / all.reduce((sum, { weighs }) => sum + weighs, 0);

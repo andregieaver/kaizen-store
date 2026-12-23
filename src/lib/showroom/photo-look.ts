@@ -45,11 +45,12 @@ interface Mood {
   corners: number;
 }
 /**
- * By day the light is the sun's and the sky's, as they are to one another on a clear day, and the lamps only add to it on the works; in the
- * evening it is all theirs.
+ * By day the light is the sky's and the sun's, and the lamps only add to it on the works. A gallery has no bare sun on its walls: under a thin
+ * cloud, or a blind in the roof, a floor in the sun gets three times what lies beside it, and not six times. So its boards are still seen there,
+ * and a bench that stands in it throws a shadow. In the evening it is all the lamps'.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.48, 1.28], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.035, corners: 0.03 },
+  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.01, corners: 0.03 },
   evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
   spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
@@ -57,7 +58,7 @@ const MOODS: Record<MoodKey, Mood> = {
 /** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
 const WHITES: Record<LampKey, Triple> = { spots: [1, 1, 1], strips: [0.9, 1, 1.15], halo: [0.9, 1, 1.15] };
 /** And by day the spots are nearer to the daylight, as in a gallery with a glass roof: a frame's shadow, where only they are missing, would be blue. */
-const BY_DAY: Triple = [0.9, 1, 1.13];
+const BY_DAY: Triple = [0.88, 1, 1.18];
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
 const SUN: Triple = [3.008, 3.075, 3.041];
@@ -204,7 +205,7 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): {
   const taken = plain.map((c, i) => (1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) * paint[i]) as Triple;
   const left = plain.map((c) => (c / white / (1 + (c / white - 1) * look.white)) ** SHARED) as Triple;
   return {
-    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.3),
+    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.08),
     white: taken,
     usual,
     // Shadows are deepened only where there are pale walls for them to lie on; a dark room is all shadow, and there they are opened.

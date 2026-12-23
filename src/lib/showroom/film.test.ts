@@ -38,7 +38,7 @@ describe("the camera's curve", () => {
     expect(last).toBeLessThan(1);
   });
 
-  it("shows a white wall by day as white, what is painted black beside it as black, and a floor in the sun as burnt out, with a bench's shadow plain on it", () => {
+  it("shows a white wall by day as white, what is painted black beside it as black, and a floor in the sun as brighter than both, with a bench's shadow plain on it", () => {
     const { bright, deep } = photoLook({ ...openingOptions({ works: [] }), mood: "daylight" });
     const { on } = camera(deep);
     const wall = screen(on(bright));
@@ -46,8 +46,12 @@ describe("the camera's curve", () => {
     expect(wall).toBeLessThan(243);
     // Black paint gives back two hundredths of the light, and its sheen as much again.
     expect(screen(on(0.04 * bright))).toBeLessThan(36);
-    // As traced for a room with an oak floor: four and a half times a lit wall's light comes from its boards in the sun, and three quarters of it from those in the shade.
-    expect(screen(on(4.5 * bright))).toBeGreaterThan(251);
-    expect(screen(on(0.75 * bright))).toBeLessThan(wall - 8);
+    // As traced for a room with an oak floor: twice and more of a lit wall's light comes from its boards in the sun, and three quarters of it from those in the shade.
+    const sun = screen(on(2.2 * bright));
+    expect(sun).toBeGreaterThan(wall + 5);
+    expect(sun).toBeLessThan(254);
+    expect(sun - screen(on(0.75 * bright))).toBeGreaterThan(18);
+    // A joint between them, half as bright, is still seen in the sun.
+    expect(sun - screen(on(1.1 * bright))).toBeGreaterThan(5);
   });
 });

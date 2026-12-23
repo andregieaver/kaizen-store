@@ -550,7 +550,6 @@ void main() {
       }
       if (first) {
         sunny = back * straight;
-        // Nothing holds a patch of sun back: it is five times as bright as what lies beside it, and burns out as it does in any photograph. So a bench that stands in it throws a shadow.
         if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
         L += uSunLit * bright + reached * spots + others;
       } else {

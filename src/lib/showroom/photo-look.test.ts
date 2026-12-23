@@ -95,7 +95,7 @@ describe("the photoreal look's camera", () => {
     const roof: Felt = { sky: [0.089, 0.097, 0.111], sun: [0.147, 0.135, 0.111], spots: [0.152, 0.136, 0.113] };
     const glass: Felt = { sky: [0.133, 0.146, 0.164], sun: [0.337, 0.318, 0.263], spots: [0.068, 0.062, 0.053] };
     const white = (mood: MoodKey, felt: Felt) => camera({ mood }, felt).open + Math.log2(camera({ mood }, felt).usual);
-    expect(white("daylight", roof) - white("daylight", glass)).toBeGreaterThan(0.2);
+    expect(white("daylight", roof) - white("daylight", glass)).toBeGreaterThan(0.1);
     expect(white("daylight", roof) - white("daylight", glass)).toBeLessThan(0.5);
     expect(white("evening", roof) - white("evening", glass)).toBeCloseTo(0, 5);
   });
@@ -128,7 +128,7 @@ describe("the photoreal look's camera", () => {
     const [[red, blue], [plainRed, plainBlue]] = [wall(felt), wall(marble)];
     expect(red).toBeLessThan(1.1);
     expect(blue).toBeGreaterThan(0.93);
-    expect(red / plainRed).toBeGreaterThan(0.98);
+    expect(red / plainRed).toBeGreaterThan(0.96);
     expect(blue / plainBlue).toBeLessThan(1.06);
   });
 
@@ -165,7 +165,7 @@ describe("the photoreal look's camera", () => {
       expect(shares.reduce((sum, one) => sum + one, 0)).toBeCloseTo(1, 9);
       // Wider than a fiftieth of the picture's height: what a black rail across a white ceiling would be veiled by.
       const wide = shares.reduce((sum, one, k) => sum + (2 ** (k + 1) >= height / 50 ? one : 0), 0);
-      expect(wide * photoLook(room({ mood: "daylight" })).glow).toBeLessThan(0.01);
+      expect(wide * photoLook(room({ mood: "daylight" })).glow).toBeLessThan(0.006);
       shares.slice(1).forEach((one, k) => expect(one).toBeLessThan(shares[k]));
     }
   });

@@ -9,8 +9,6 @@ import { f } from "./words";
 /** How large a spot's lens is, and the sun as it is seen: a half of each (`SPOT_SIZE` in `trace.py`). The sun is half as large again as it is in a clear sky: some haze is always round it, and softens its shadows. */
 export const LENS = 0.028;
 export const SUN_DISC = 0.007;
-/** What comes by the roof has gone through glass that a year's rain has dried on, and through a breath of cloud: the edge of its patch on the floor is a hand's breadth wide. */
-const HAZE = 0.016;
 /** What a spot sends some way (solid.ts, beam): q is how far beside its middle, in widths of its beam, and z the cosine of the whole angle. */
 export const BEAM = `(1.0 / (1.0 + pow(dot(q, q), ${FALLS})) + ${f(SPILL)} * z * z * z * z)`;
 
@@ -25,7 +23,7 @@ float sunAt(vec3 p, vec3 n, float wide, vec2 r, bool roof) {
   if (facing <= 0.0 || uSunLit.g <= 0.0) return 0.0;
   bool high = p.y > uHigh.y - 0.0005;
   float far = (uHigh.x - p.y) / uSunWay.y, seen = 0.0;
-  vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(HAZE)} * far + 0.5 * wide) * slant;
+  vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
   for (int i = 0; i < 2; i++) {
     vec4 well = uRoof[i];
     vec2 at = q - well.xy;
