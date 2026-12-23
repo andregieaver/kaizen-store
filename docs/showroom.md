@@ -102,7 +102,9 @@ designs come later.
   more; with clouds or a garden in view only what is behind the glass is drawn anew.
 - **How soon the look is there** goes by its graphics programs, above all on Windows, where every function is written out in each place it is called
   from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
-  chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. Until they are made the room has its ordinary look.
+  chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page
+  (`programs.ts`), those of a walk first. A visitor at the door waits for them no more than four seconds after the ordinary look can be seen; until
+  they are there the room has that one.
 - **How the look is held against photographs.** The workflow `light.yml`, run by hand on a branch, traces and draws rooms of `looks.json` with
   that branch's code. The works it hangs are small copies of our own (`services/light/page/pictures/`, 31 paintings in the public domain from
   the Art Institute of Chicago's open collection, CC0); no store's page uses them.
