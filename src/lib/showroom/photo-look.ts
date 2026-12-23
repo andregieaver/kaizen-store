@@ -58,6 +58,8 @@ const MOODS: Record<MoodKey, Mood> = {
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
 const SUN: Triple = [3.008, 3.075, 3.041];
 export const SUN_WAY: Triple = [Math.sin(2.35) * Math.cos(0.8345), Math.sin(0.8345), -Math.cos(2.35) * Math.cos(0.8345)];
+/** Of what floor and walls throw about of the sun so much is always there: more than a veiled sun would give, and less than a bare one. It is on the sheets, which are not mixed anew as clouds go by. */
+const THROWN = 0.2;
 /** And what of the sky's own light it lets in: `SKY` times the same glass. */
 const SKY: Triple = [1.35, 1.38, 1.365];
 
@@ -101,7 +103,7 @@ export function photoLook(options: RoomOptions): PhotoLook {
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
   return {
-    lights: { sky, sun, spots, strips, halo },
+    lights: { sky, sun: by(sun, THROWN), spots, strips, halo },
     sun: by(sun, SUN),
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
     haze: mood.haze,

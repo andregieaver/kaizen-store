@@ -956,7 +956,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (dimmed > 0) return [0, dimmed * widensFor(view, boxes, door, roof.high[1], mirrors)];
     // No further than a sunlit cloud asks for: under tinted glass it is not so bright.
     const most = Math.log2(0.62 * look.seenSky[1] * look.bare) + opened;
-    return [Math.min(Math.max(0, most), closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY, roof.walls), mirrors)), 0];
+    return [Math.min(Math.max(0, most), closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY, roof.walls, through), mirrors, through)), 0];
   }
 
   let [shut, wide] = [0, 0]; // how far it has closed for that by now, and opened
@@ -990,7 +990,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   function shines() {
     const now = setup.calm() ? 0 : (Date.now() - came) / 1000;
     const [wanted, step] = [sunBy(now), Math.min(Math.max(now - shone, 0), 0.1)];
-    through = shone < 0 ? wanted : through + Math.min(Math.max(wanted - through, -0.05 * step), 0.05 * step);
+    through = shone < 0 ? wanted : through + Math.min(Math.max(wanted - through, -0.12 * step), 0.12 * step);
     passed += step;
     shone = Math.max(now, 0);
     uniforms.uSunLit.value.set(...look!.sun).multiplyScalar(through);
@@ -1018,8 +1018,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       moving = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
     }
     openNow = open;
-    adapts(camera, open);
     shines();
+    adapts(camera, open);
     uniforms.uThrift.value = thrift;
     uniforms.uFrame.value = 0;
     uniforms.uMirrored.value = mirrors();
