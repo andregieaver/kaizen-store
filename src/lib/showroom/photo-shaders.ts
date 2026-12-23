@@ -582,6 +582,7 @@ void main() {
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
       if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35)) break;
       if (uThrift && !mirrored) break;
+      glass = glass || painted;  // a work in a mirror has its pane before it, too, and a strip of light is as faint in that
       p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0; silver = -1;
     }
 #ifdef DULL
