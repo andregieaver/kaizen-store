@@ -109,7 +109,8 @@ designs come later.
   (`programs.ts`) in three lots (`lotsOf`): with the first the look is on, with the second what the room mirrors comes in over a third of a second,
   and the last are those of the pictures at rest. A room with a mirror floor or ceiling waits for the first two. A visitor at the door waits no more
   than four seconds after the ordinary look can be seen; until the photoreal one is there the room has that. Then it comes in over half a second
-  for whoever stands still, and at once for whoever is on the move or asked for less motion.
+  for whoever stands still, and at once for whoever is on the move or asked for less motion. A device without a graphics card makes the programs with
+  the processors that draw the room, so until they are made its garden and clouds come at most four times a second, or twice (`restraint()`).
 - **How the look is held against photographs.** The workflow `light.yml`, run by hand on a branch, traces and draws rooms of `looks.json` with
   that branch's code. The works it hangs are small copies of our own (`services/light/page/pictures/`, 31 paintings in the public domain from
   the Art Institute of Chicago's open collection, CC0); no store's page uses them.
@@ -202,6 +203,7 @@ designs come later.
 | `src/lib/showroom/glass-pieces.ts`, `garden-site.ts`, `outside-pieces.ts` | The same room's glass on the garden as solid pieces: its panes, joints and blinds, where the garden lies, and what stands outside for the tracer |
 | `services/light/`, `.github/workflows/light.yml` | The light tracer: Blender's Cycles in a function on Modal, installed by CI, which also traces three of the rooms of `looks.json` with it. Run by hand on a branch, the workflow installs nothing: it traces the rooms it is told with that branch's tracer (artifact `light-sample`) and draws the views it is given with that branch's code, a machine for each (`page/`, artifacts `drawn-*`): how the look is held against photographs |
 | `src/server/showroom-light.ts`, `showroom-light-jobs.ts` | Which light a page's room has, and having it worked out, followed and dropped |
+| `src/lib/showroom/room-finish.ts`, `room-timed.ts` | The owner's finishes on the room's materials (walls, ceiling, works, floor, frames); the smoothness reading's own timings |
 | `src/lib/showroom/room-glass.ts` | What a room's glass asks of it (D1070): where the garden lies (`gardenSite()`), which of it is in view, and the blinds |
 | `src/lib/showroom/garden.ts`, `garden-layout.ts`, `garden-plants.ts`, `garden-birds.ts`, `garden-shaders.ts`, `public/showroom/garden/` | The garden outside (D1069) and its pictures: a chunk of its own, fetched only by a room with glass |
 | `src/components/showroom-section.tsx` | The server's part: the works, the prices, the door and the list |
