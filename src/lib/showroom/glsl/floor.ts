@@ -307,7 +307,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // Laid by hand, each a hair out of its place and askew, so no joint is quite as wide as the next. And here and there an edge has lost a splinter.
     vec4 off = owns(l, 23) - 0.5;
     lies += (TILED ? 0.0019 : 0.0014) * off.xy + 0.0036 * off.z * (l.at.yx - 0.5 * l.size.yx) * vec2(1.0, -1.0);
-    gap = vec2(TILED ? 0.0016 : 0.0011);
+    gap = vec2(TILED ? 0.0012 + 0.0010 * lot2.w : 0.0011);
     vec2 to = min(l.at, l.size - l.at);
     if (SMALL && near) gap += 0.004 * smoothstep(0.86, 1.0, wave((to.x < to.y ? l.at.y : l.at.x) * 21.0 + 60.0 * off.w, l.one.x + 2.0 * l.one.y));
     // Grout is grey, darker where people walk, and nowhere quite one tone. Now and then a piece has lost a corner, and that was filled.
@@ -336,8 +336,9 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   s.f0 *= 1.0 - 0.9 * seam;
   // By the joints the mop leaves its grey behind, and the polish is worn off first.
   if (SMALL && !WOOD && near) {
-    float reach_ = max(0.005, 0.5 * max(w.x, w.y)), rim = 0.005 / reach_ * exp(-max(min(e.x, e.y), 0.0) / reach_) * (1.0 - seam) * (0.4 + 1.2 * worn);
-    s.tone = mix(s.tone, dirt, 0.22 * rim);
+    float span = TILED ? 0.009 : 0.005, reach_ = max(span, 0.5 * max(w.x, w.y)), rim = span / reach_ * exp(-max(min(e.x, e.y), 0.0) / reach_) * (1.0 - seam) * (0.4 + 1.2 * worn);
+    if (TILED) rim *= 1.0 + 1.3 * exp(-45.0 * (e.x + e.y));  // most of all where four of them meet
+    s.tone = mix(s.tone, dirt, (TILED ? 0.36 : 0.22) * rim);
     s.rough *= 1.0 + 0.8 * rim;
   }
   s.rough = min(s.rough * (0.78 + 0.44 * worn) * (1.0 + 0.9 * dull + (WOOD ? 0.0 : 0.55) * way), 1.0);
@@ -367,7 +368,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       s.rough = min(s.rough * (1.0 + 1.2 * left.y), 1.0);
     }
     // No two pieces lie quite level, and none is quite flat: ground by hand or machine, its edges are a hair lower than its middle.
-    vec2 lean = (TILED ? 0.02 : WOOD && !OAK ? 0.027 : 0.0078) * (owns(l, 10).xy - 0.5) + 0.0035 * (l.at / l.size - 0.5) + 0.45 * out_ * (mine - next);
+    vec2 lean = (TILED ? 0.016 + 0.045 * smoothstep(0.86, 0.90, lot2.w) : WOOD && !OAK ? 0.027 : 0.0078) * (owns(l, 10).xy - 0.5) + 0.0035 * (l.at / l.size - 0.5) + 0.45 * out_ * (mine - next);
     n -= bent(p.xz * 1.1 + uOwn);
     s.n = normalize(n + vec3(l.along.x, 0.0, l.along.y) * lean.x + vec3(across.x, 0.0, across.y) * lean.y);
     if (WOOD) {
