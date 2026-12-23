@@ -7,7 +7,7 @@ import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
 import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
 import type { Pair, RoomBench, Triple } from "./options";
-import { beam, cross, dot, long, roofOf } from "./solid";
+import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, SpotLamp, Stuff } from "./solid";
 
 /** What a spot's light falls straight on: walls, works and what is on the walls. Everywhere else that light is on the sheet, with the rest (`LIVE` in `services/light/trace.py`). */
@@ -162,11 +162,14 @@ export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumber
 /** The opening between the rooms as the paint knows it: half its width and its height, where the plaster ends, and the two walls it is in; nothing where there is none. */
 export const doorNumbers = (passage: HangingPlan["passage"]): Four => (passage ? [passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north] : [0, 0, 0, 0]);
 
-/** Where the benches' runners stand, for the shade they leave on the floor (`standing` in `glsl/wood.ts`): each bench's middle, and how far from it they lie along x or
- * along z (`buildBench` in `solid.ts`). There are four benches at most; one that is not there stands far off. */
+/** Where the benches stand (`benchPlace` in `solid.ts`): each one's middle on the floor, and which way from there one of its two loops is and how far, along x and along z.
+ * There are four benches at most; one that is not there stands far off. */
 export function standNumbers(benches: readonly RoomBench[]): Four[] {
-  const made = benches.slice(0, 4).map(({ x, z, turned }): Four => [x, z, turned ? 0.6 : 0, turned ? 0 : 0.6]);
-  while (made.length < 4) made.push([1e5, 1e5, 0.6, 0]);
+  const made = benches.slice(0, 4).map((bench, i): Four => {
+    const { o, z } = benchPlace(bench, i);
+    return [o[0], o[2], BENCH.loops * z[0], BENCH.loops * z[2]];
+  });
+  while (made.length < 4) made.push([1e5, 1e5, BENCH.loops, 0]);
   return made;
 }
 

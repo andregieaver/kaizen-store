@@ -6,7 +6,7 @@ import { PLAQUE, STICKER, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, benchesOf, CARD, cross, dot, HEAD, HEADS, joined, LIT, long, MOUNT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
+import { BACKING, BENCH, benchesOf, benchPlace, CARD, cross, dot, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -202,6 +202,89 @@ describe("the room as solid things", () => {
     for (const spot of solid.spots) {
       const { x, y, z } = plan.placements[spot.work];
       expect(["work", "mount"]).toContain(met(lit, spot.at, unit([x - spot.at[0], y - spot.at[1], z - spot.at[2]]))!.piece.stuff);
+    }
+  });
+
+  it("sets a bench of planks on loops of steel that felt holds off the floor, a little askew, as somebody would", () => {
+    for (const count of [6, 20]) {
+      const { plan, solid } = room(count);
+      const lit = litRoom(solid);
+      benchesOf(plan).forEach((bench, i) => {
+        const { o, x, z } = benchPlace(bench, i);
+        expect(Math.hypot(o[0] - bench.x, o[2] - bench.z)).toBeLessThan(0.03);
+        const straight = Math.max(Math.abs(z[0]), Math.abs(z[2]));
+        expect(straight).toBeGreaterThan(Math.cos(0.0175));
+        expect(straight).toBeLessThan(1);
+        const on = (across: number, high: number, along: number): Triple => [0, 1, 2].map((k) => o[k] + across * x[k] + along * z[k] + (k === 1 ? high : 0)) as Triple;
+        // From above: the planks, and between two of them the floor.
+        const wide = (2 * BENCH.half[0] - (BENCH.planks - 1) * BENCH.air) / BENCH.planks;
+        for (let k = 0; k < BENCH.planks; k += 1) {
+          const from = -BENCH.half[0] + k * (wide + BENCH.air);
+          expect(met(lit, on(from + wide / 2, 1.2, 0.1), [0, -1, 0])?.piece.stuff).toBe("seat");
+          if (k > 0) expect(met(lit, on(from - BENCH.air / 2, 1.2, 0.1), [0, -1, 0])?.piece.stuff).toBe("floor");
+        }
+        for (const end of [-BENCH.loops, BENCH.loops]) {
+          // Along the floor under the middle of a loop there is air, and none at its ends, where the felt is.
+          const [under, felt] = [0, BENCH.out - 0.02].map((across) => met(lit, on(across, BENCH.felt / 2, end - 0.2), z)!);
+          expect(under.far).toBeGreaterThan(0.25);
+          expect(felt.piece.stuff).toBe("steel");
+          expect(felt.far).toBeLessThan(0.2);
+          expect(met(lit, on(0, BENCH.felt + BENCH.tube / 2, end - 0.2), z)!.far).toBeCloseTo(0.2 - BENCH.broad / 2, 6);
+        }
+        // Nothing of it is in a wall.
+        for (const s of [-1, 1]) for (const e of [-1, 1]) expect(plan.rooms.some((one) => {
+          const at = on(s * BENCH.half[0], 0, e * BENCH.half[1]);
+          return Math.abs(at[0] - one.cx) < one.x / 2 - 0.05 && Math.abs(at[2] - one.cz) < one.z / 2 - 0.05;
+        })).toBe(true);
+      });
+    }
+  });
+
+  it("gives the first room a service door clear of works, plaques and corners, and a work that is hung there has its way", () => {
+    const levers = (solid: ReturnType<typeof room>["solid"]) => solid.sheets.filter((sheet) => sheet.stuff === "plate" && Math.floor(sheet.at[0] / 10 + 0.5) === LEVER);
+    for (const [count, plaques] of [[4, "beside"], [6, "below"], [14, "beside"], [20, "beside"]] as const) {
+      const { plan, hung, solid } = room(count, "black", undefined, plaques);
+      const [one] = plan.rooms;
+      const leaf = leafOf(plan, plaques);
+      expect(levers(solid)).toHaveLength(leaf ? 15 : 0);
+      if (!leaf) continue;
+      const { wall, at, hinge } = leaf;
+      const near = Math.min(at, wall.length - at) - LEAF.wide / 2;
+      expect(near).toBeGreaterThan(0.2);
+      expect(near).toBeLessThan(0.8);
+      for (const p of plan.placements.filter((q) => q.room === one.index && q.nx === wall.nx && q.nz === wall.nz)) {
+        const beside = Math.abs((p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz - at) - (p.w + LEAF.wide) / 2;
+        expect(beside).toBeGreaterThan(0.3);
+      }
+      // Its lever is on the side away from the hinges, within the leaf, and stands out of the wall by a hand's breadth at most.
+      for (const { o, u, v } of levers(solid)) {
+        for (const p of [o, [o[0] + u[0] + v[0], o[1] + u[1] + v[1], o[2] + u[2] + v[2]]]) {
+          const along = (p[0] - wall.ox) * wall.dx + (p[2] - wall.oz) * wall.dz - at;
+          expect(-along * hinge).toBeGreaterThan(0.2);
+          expect(Math.abs(along)).toBeLessThan(LEAF.wide / 2 - 0.02);
+          expect((p[0] - wall.ox) * wall.nx + (p[2] - wall.oz) * wall.nz).toBeLessThan(0.08);
+        }
+      }
+      const moved = { ...plan, placements: plan.placements.map((p, i) => (i > 0 ? p : { ...p, room: one.index, nx: wall.nx, nz: wall.nz, x: wall.ox + at * wall.dx, z: wall.oz + at * wall.dz })) };
+      const next = leafOf(moved, plaques);
+      expect(next && next.wall.name === wall.name && Math.abs(next.at - at) < LEAF.wide).toBeFalsy();
+      expect(levers(solidRoom(moved, hung, { frames: "black", passage: "none", plaques }))).toHaveLength(next ? 15 : 0);
+    }
+    expect([4, 6, 14, 20].some((count) => leafOf(room(count).plan, "beside") !== null)).toBe(true);
+  });
+
+  it("screws no socket or switch on quite straight, and none on the service door", () => {
+    const { plan, solid } = room(6);
+    const { wall, at } = leafOf(plan, "beside")!;
+    const faces = solid.sheets.filter((sheet) => sheet.stuff === "plate" && [1, 2, 3].includes(Math.floor(sheet.at[0] / 10 + 0.5)));
+    expect(faces.length).toBeGreaterThan(1);
+    for (const { o, u, v } of faces) {
+      const tilt = Math.abs(u[1]) / long(u);
+      expect(tilt).toBeGreaterThan(0);
+      expect(tilt).toBeLessThan(0.0095);
+      expect(dot(u, v)).toBeCloseTo(0, 9);
+      const middle = o.map((c, k) => c + (u[k] + v[k]) / 2);
+      if (Math.abs((middle[0] - wall.ox) * wall.nx + (middle[2] - wall.oz) * wall.nz) < 0.1) expect(Math.abs((middle[0] - wall.ox) * wall.dx + (middle[2] - wall.oz) * wall.dz - at)).toBeGreaterThan(LEAF.wide / 2 + 0.05);
     }
   });
 
