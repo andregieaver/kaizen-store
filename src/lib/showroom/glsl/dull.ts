@@ -4,6 +4,7 @@
 // found: far things blurred, and drawn out towards the visitor, what stands on the floor sharp where it touches it. Nothing in it is left to
 // chance, so nothing in it boils as the picture moves. Part of `photo-shaders.ts`; `photo.ts` runs it.
 
+import { LAID } from "../photo-look";
 import { f, id } from "./words";
 
 /**
@@ -43,9 +44,13 @@ vec3 dullSeen(vec3 around) { return around; }
 const bool APART = false;
 const int LOOKED_FOR = ${LOOKED_FOR[1]};
 out vec4 outColor;
+#if LAID == ${LAID.indexOf("mirror")}
+vec3 dullSeen(vec3 around) { return around; }  // a mirror floor is not dull, and its programs have no picture to spare
+#else
 uniform sampler2D uDull;             // what the dull mirrors in the picture show, already as blurred as they are, and where there is one
 uniform vec2 uDullDot;               // one dot of this picture, as a share of that one
 vec3 dullSeen(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 ? there.rgb / there.a : around; }
+#endif
 #endif
 bool dullFloor(int stuff) { return stuff == ${id("floor")} && !SILVERED && uTone[stuff].a >= ${f(DULL_FROM)}; }
 // How much a surface as rough as this sends on of an even light all around it, seen from so far aside: all the rays of a picture at rest
