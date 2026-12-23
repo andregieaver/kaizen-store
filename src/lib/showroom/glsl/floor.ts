@@ -299,7 +299,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       vec3 a = slabAt(which, place, gx * k, gy * k);
       // Some are nearly empty, in some every vein stands out. And no two are equally white.
       float vein = clamp(1.0 - a.g, 0.0, 1.0);
-      tone = mix(vec3(1.0), a, a_.y < 0.22 ? 0.35 : 0.65 + 0.65 * a_.z) * (1.0 + (TILED ? 0.24 : 0.17) * shade) * (1.0 - (TILED ? 0.10 : 0.05) * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / (TILED ? 1.012 : 0.995);
+      tone = mix(vec3(1.0), a, a_.y < 0.22 ? 0.35 : 0.65 + 0.65 * a_.z) * (1.0 + (TILED ? 0.24 : 0.17) * shade) * (1.0 - (TILED ? 0.10 : 0.05) * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / (TILED ? 0.992 : 0.995);
       s.rough *= (1.0 + 0.8 * vein) * exp2((TILED ? 1.3 : 0.7) * shine);
       // Black marble, an owner's or that of the black tiles, has white veins, as in the ordinary look (floors.ts): thin in one piece, thick in the next. Nothing seeps out of those, so
       // they are only what stands out from the few centimetres round it.
