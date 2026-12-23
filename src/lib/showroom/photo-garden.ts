@@ -155,10 +155,11 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
         [y0, y1] = [Math.min(y0, corner.y / corner.w), Math.max(y1, corner.y / corner.w)];
       }
     }
-    // A few dots more on every side: the soft picture in a pane takes from beside it.
-    const dot = (v: number, whole: number, more: number) => Math.min(whole, Math.max(0, Math.round((v * 0.5 + 0.5) * whole) + more));
-    const [a, b] = [dot(x0, target.width, -4), dot(y0, target.height, -4)];
-    return size.set(a, b, dot(x1, target.width, 4) - a, dot(y1, target.height, 4) - b);
+    // Some dots more on every side: a pane's picture is taken from beside it too, as far as the lens spreads and leaves stray.
+    const more = Math.ceil(LENS.soft * target.width + (LENS.stray / 2) * camera.projectionMatrix.elements[5] * target.height) + 1;
+    const dot = (v: number, whole: number, by: number) => Math.min(whole, Math.max(0, Math.round((v * 0.5 + 0.5) * whole) + by));
+    const [a, b] = [dot(x0, target.width, -more), dot(y0, target.height, -more)];
+    return size.set(a, b, dot(x1, target.width, more) - a, dot(y1, target.height, more) - b);
   }
 
   const outside: Outside = {
