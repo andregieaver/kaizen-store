@@ -86,6 +86,13 @@ describe("the light of a room", () => {
       key({ plaques: "below" }),
       key({ passage: "black" }),
       key({ passage: "slats" }),
+      // What comes in by the windows: which there are, the season outside them, and the blinds, their turn and their cloth.
+      key({ garden: true }),
+      key({ cornerWest: true }),
+      key({ garden: true, season: "winter" }),
+      key({ garden: true, blinds: "vertical" }),
+      key({ garden: true, blinds: "vertical", blindTurn: 0.3 }),
+      key({ garden: true, blinds: "vertical", blindColour: "#223344" }),
       key({}, works.slice(0, 3)),
       key({}, [work(1, { aspect: 0.81 }), ...works.slice(1)]),
       key({}, [work(1, { size: { widthCm: 60, heightCm: 80 } }), ...works.slice(1)]),
@@ -107,7 +114,7 @@ describe("the light of a room", () => {
     expect(roomLight({ look: {}, hang: undefined, sideCm: undefined }, works)).toBeNull();
     expect(roomLight({ look: undefined, hang: undefined, sideCm: undefined }, works)).toBeNull();
     expect(key({}, [])).toBeNull();
-    for (const look of [{ floor: "mirror" }, { ceiling: "mirror" }, { garden: true }, { cornerWest: true }] satisfies ShowroomLook[]) expect(key(look)).toBeNull();
+    for (const look of [{ floor: "mirror" }, { ceiling: "mirror" }] satisfies ShowroomLook[]) expect(key(look)).toBeNull();
     expect(key({}, [...works, work(5, { aspect: null })])).toBeNull();
   });
 

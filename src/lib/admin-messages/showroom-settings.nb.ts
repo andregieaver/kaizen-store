@@ -62,7 +62,6 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
     failed: "Lyset kunne ikke hentes, så rommet har det vanlige utseendet. Last inn siden på nytt for å prøve igjen.",
     floor: "Ikke med speilgulv ennå. Velg et annet gulv for å se det. Imens har rommet det vanlige utseendet.",
     ceiling: "Ikke med speiltak ennå. Velg et malt tak for å se det. Imens har rommet det vanlige utseendet.",
-    glass: "Ikke med vinduer mot hagen ennå. Imens har rommet det vanlige utseendet.",
   },
   walls: "Vegger",
   wallKinds: { chalk: "Kalk", clay: "Leire", ink: "Blekk" },

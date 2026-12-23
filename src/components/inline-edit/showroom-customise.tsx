@@ -17,7 +17,6 @@ import {
   SHOWROOM_GLASS,
   SHOWROOM_GLASS_BY_ROOM,
   SHOWROOM_LAMPS,
-  SHOWROOM_ONE_ROOM_MAX,
   SHOWROOM_ROOMS,
   photoWaits,
   showroomPassage,
@@ -443,7 +442,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   const photoSays =
     look.photo !== true
       ? "off"
-      : (photoWaits(look, scene?.works.length ?? SHOWROOM_ONE_ROOM_MAX) ??
+      : (photoWaits(look) ??
         (light === "on" || light === "failed" ? light : light === "waiting" || light === "coming" ? "working" : dirty ? "save" : light === "other" ? "other" : "working"));
   // A canvas's sides (D1076) are a choice while a work hangs without a frame: every work in a room without frames, else a product that
   // comes unframed (the open room knows). One already made stays in reach.

@@ -35,7 +35,7 @@ export type RoomLight = { key: string; job: LightJob };
 export function roomLight(block: Pick<ShowroomBlock, "look" | "hang" | "sideCm">, all: readonly Pick<ShowroomWork, "id" | "size" | "aspect" | "bare" | "only">[]): RoomLight | null {
   if (!block.look?.photo) return null;
   const works = all.filter((work) => work.only !== "for-business");
-  if (works.length === 0 || photoWaits(block.look, works.length) !== null || works.some((work) => work.aspect === null)) return null;
+  if (works.length === 0 || photoWaits(block.look) !== null || works.some((work) => work.aspect === null)) return null;
   const job = lightJob(
     works.map((work) => ({ ...hungSize(work.size, work.aspect, block.sideCm), bare: work.bare })),
     {
