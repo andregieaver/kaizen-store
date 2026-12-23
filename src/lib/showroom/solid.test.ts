@@ -5,7 +5,7 @@ import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "
 import type { Triple } from "./options";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { cross, dot, joined, long, SLAT, solidRoom, STUFFS, type SolidWork } from "./solid";
+import { cross, dot, HEAD, HEADS, joined, long, SLAT, solidRoom, STUFFS, unit, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -120,6 +120,36 @@ describe("the room as solid things", () => {
     }
     // From every lamp to its work the way is free: the camera hangs closer to the wall than the lamps, and higher than their light goes.
     for (const spot of solid.spots) expect(["work", "mount"]).toContain(met(lit, spot.at, spot.aim)!.piece.stuff);
+  });
+
+  it("turns every lamp's lens to its work, and closes its head behind", () => {
+    const { plan, solid } = room(12, "white", "slats");
+    const lit = litRoom(solid);
+    solid.spots.forEach((spot, i) => {
+      const { x, y, z, nx, nz } = plan.placements[i];
+      const from: Triple = [x + 0.12 * nx, y, z + 0.12 * nz];
+      const lens = spot.at.map((v, k) => v - spot.aim[k] * (HEAD.light - HEAD.lens)) as Triple;
+      const way = (a: Triple, b: Triple) => unit(b.map((v, k) => v - a[k]) as Triple);
+      const up = way(from, lens);
+      expect(met(lit, from, up)?.piece.stuff).toBe("lens");
+      // From behind there is only its closed back, and it is turned that way.
+      const behind = lens.map((v, k) => v - spot.aim[k] * 0.13) as Triple;
+      const back = met(lit, behind, spot.aim);
+      expect(back?.piece.stuff).toBe("metal");
+      expect(dot(back!.n, spot.aim)).toBeLessThan(-0.99);
+    });
+  });
+
+  it("tells the shader which lamp each part of a head is of", () => {
+    const { solid } = room(12, "white", "slats");
+    const parts = solid.sheets.filter((sheet) => sheet.stuff === "metal" && sheet.at[0] >= HEADS.from);
+    expect(parts).toHaveLength(12 * 34);
+    for (const { o, u, v, at: [first] } of parts) {
+      const { at: light, aim } = solid.spots[Math.floor((first - HEADS.from) / HEADS.each)];
+      const off = [0, 1, 2].map((k) => o[k] + (u[k] + v[k]) / 2 - light[k] + aim[k] * HEAD.light) as Triple;
+      expect(Math.abs(dot(off, aim))).toBeLessThan(0.07);
+      expect(long(off)).toBeLessThan(0.08);
+    }
   });
 
   it("lets the grain of every slat run its length", () => {

@@ -6,7 +6,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { db } from "@/db/client";
-import { adRequest, AD_HOSTS, normaliseEmail, normalisePhone, type AdEvent, type AdPlatform, type Conversion, type FormAdEvent } from "@/lib/ad-payloads";
+import { adRequest, AD_EVENTS, AD_HOSTS, FORM_AD_EVENTS, normaliseEmail, normalisePhone, type AdEvent, type AdPlatform, type Conversion, type FormAdEvent } from "@/lib/ad-payloads";
 import { cleanAdSignals, type AdSignals } from "@/lib/ad-signals";
 import { consentCookieName } from "@/lib/cookie-consent";
 import { storeSiteUrl } from "@/lib/paths";
@@ -181,16 +181,28 @@ async function formConversionOf(submissionId: string, event: FormAdEvent, enhanc
 
 export const SEND_TRIES = 3;
 
+/** An event as a run takes it: an order's, or a form submission's. */
+const DUE_ROW = z.object({
+  id: col.uuid,
+  store_id: col.uuid,
+  order_id: col.uuid.nullable(),
+  submission_id: col.uuid.nullable(),
+  platform: col.text,
+  event: z.enum([...AD_EVENTS, ...FORM_AD_EVENTS]),
+  tries: col.int,
+});
+
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
 
 /** Sends the due events, a batch at a time; a failure is tried again later, three times in all, then kept as failed with its answer. */
 export async function sendAdConversions({ deadline = Date.now() + 40_000, fetcher = fetch as unknown as Fetch } = {}): Promise<{ sent: number; skipped: number; failed: number }> {
   const done = { sent: 0, skipped: 0, failed: 0 };
   while (Date.now() < deadline) {
-    const due = await db().execute<Row>(sql`
-      update commerce.ad_conversions set next_at = now() + interval '5 minutes'
-      where id in (select id from commerce.ad_conversions where status = 'pending' and next_at <= now() order by next_at limit 20 for update skip locked)
-      returning id, store_id, order_id, submission_id, platform, event, tries
+    const due = await typedRows(DUE_ROW, sql`
+      with due as materialized (select id from commerce.ad_conversions where status = 'pending' and next_at <= now() order by next_at limit 20 for update skip locked)
+      update commerce.ad_conversions c set next_at = now() + interval '5 minutes'
+      from due where c.id = due.id
+      returning c.id, c.store_id, c.order_id, c.submission_id, c.platform, c.event, c.tries
     `);
     if (due.length === 0) break;
     const connections = new Map<string, Awaited<ReturnType<typeof liveConnections>>>();

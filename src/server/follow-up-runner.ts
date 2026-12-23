@@ -71,12 +71,13 @@ export async function runFollowUps(deps: FollowUpDeps = {}): Promise<FollowUpRun
   const due = await typedRows(
     DUE_ROW,
     sql`
-      update commerce.assistant_follow_ups f set claimed_until = now() + make_interval(mins => ${CLAIM_MINUTES})
-      where f.id in (
+      with due as materialized (
         select id from commerce.assistant_follow_ups
         where status = 'waiting' and due_at <= now() and (claimed_until is null or claimed_until < now())
         order by due_at limit ${PER_RUN} for update skip locked
       )
+      update commerce.assistant_follow_ups f set claimed_until = now() + make_interval(mins => ${CLAIM_MINUTES})
+      from due where f.id = due.id
       returning f.id, f.store_id, f.account_id, f.conversation_id, f.task, f.due_at, f.repeat, f.time_zone, f.tries, f.created_at
     `,
   );

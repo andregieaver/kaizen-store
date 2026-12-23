@@ -1,0 +1,100 @@
+// The garden's glass in the photoreal look (D1080): the sun that comes in through it, past its bars and its blinds, and the garden as
+// what mirrors it shows it. Part of `photo-shaders.ts`; `glass-light.ts` makes its numbers.
+
+import { NEAR_GLASS, SUNNY } from "../glass-light";
+import { SILL_DEEP, SLAT_STEP } from "../glass-pieces";
+import { BLIND, WINDOW } from "../options";
+import { f } from "./words";
+
+export const WINDOWS = /* glsl */ `
+#ifdef GARDEN
+uniform vec4 uGlassAt[${SUNNY}], uGlassWay[${SUNNY}], uGlassBars[${SUNNY}], uGlassRow[${SUNNY}];  // the stretches the sun stands before (glass-light.ts)
+
+// How much of the sun is kept back by what goes from a to b: softly at both ends, so that things side by side add up to all of it.
+float kept(float v, float a, float b, float soft) { return smoothstep(-soft, soft, v - a) - smoothstep(-soft, soft, v - b); }
+
+// How much of the sun a place gets through the windows. disc: half the sun as it is seen. Far from the glass its bars and slats are told by
+// their measures, softer the further off they are. Close to it a ray tells.
+float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) {
+  for (int i = 0; i < ${SUNNY}; i++) {
+    vec4 g = uGlassAt[i], w = uGlassWay[i], bar = uGlassBars[i], row = uGlassRow[i];
+    if (g.w <= 0.0) break;
+    vec2 from = p.xz - g.xy;
+    float inside = -dot(from, w.zw), straight = dot(uSunWay.xz, w.zw), far = inside / straight;
+    if (inside < 0.002) continue;
+    // So far along the glass, and up, the light has come for each metre out.
+    vec2 lean = vec2(dot(uSunWay.xz, w.xy), uSunWay.y) / straight, q = vec2(dot(from, w.xy), p.y) + lean * inside;
+    if (q.x < -0.02 || q.x > g.z + 0.02 || q.y < 0.0 || q.y > g.w) continue;
+    float reach = row.z > 0.5 ? ${f(NEAR_GLASS.hung)} : ${f(NEAR_GLASS.bare)};
+    bool near = inside < reach;
+    vec2 slant = sqrt(1.0 + lean * lean), soft = (disc * far + 0.5 * wide) * slant;
+    // A bar is deep and the sun comes aslant: it hides more than its width.
+    vec2 deep = ${f(WINDOW.deep / 2)} * lean.x * vec2(near ? 0.0 : -1.0, 1.0);
+    float k = clamp(floor((q.x + 0.5 * (deep.x + deep.y)) / bar.x + 0.5), 0.0, floor(g.z / bar.x + 0.5)), half_ = k < 0.5 ? bar.z : k * bar.x > g.z - 0.01 ? bar.w : bar.y;
+    float seen = kept(q.x, 0.0, g.z, soft.x);
+    if (half_ > 0.0) seen *= 1.0 - kept(q.x - k * bar.x, -half_ - max(deep.x, deep.y), half_ - min(deep.x, deep.y), soft.x);
+    seen *= kept(q.y, ${f(WINDOW.sill)} + (near ? 0.0 : ${f(SILL_DEEP / 2)}) * lean.y, g.w - ${f(WINDOW.head)} - ${f(WINDOW.deep / 2)} * lean.y, soft.y);
+    if (row.z > 0.5 && !near) {
+      float s = q.x - lean.x * ${f(BLIND.inside)}, blur = (disc * (far - ${f(BLIND.inside)} / straight) + 0.5 * wide) * slant.x, middle = floor((s - row.x) / row.y + 0.5), shade = 0.0;
+      for (float j = -1.0; j < 1.5; j++) {
+        float one = middle + j;
+        if (one < 0.0 || one > row.z - 0.5) continue;
+        // Each hangs a little beside the angle they share.
+        float turn = row.w + ${f(BLIND.twist)} * (speck(vec3(one, float(i), 3.0)) + speck(vec3(one, float(i), 5.0)) - 1.0) * (0.25 + 0.75 * cos(row.w) * cos(row.w));
+        float hides = ${f(BLIND.wide / 2)} * abs(sin(turn) - cos(turn) * lean.x), at = row.x + one * row.y;
+        shade += kept(s, at - hides, at + hides, blur);
+      }
+      seen *= max(0.0, 1.0 - shade);
+    }
+    if (seen < 0.002) return 0.0;
+    // To just short of the frame and the blinds, whose shadow is reckoned above; from close by, to the pane.
+    float up = near ? far - 0.004 : (inside - reach) / straight;
+    vec3 d = uSunWay;
+    if (uRest > 0.5) {
+      vec3 a = normalize(cross(d, vec3(0.0, 1.0, 0.0)));
+      d = normalize(d + disc * sqrt(r.x) * (cos(2.0 * PI * r.y) * a + sin(2.0 * PI * r.y) * cross(a, d)));
+    }
+    Met met;
+    if (up > 0.002 && meets(p + n * 0.0008, d, up, true, met)) return 0.0;
+    return seen;
+  }
+  return 0.0;
+}
+
+uniform samplerCube uGarden;         // the garden, taken six ways from just outside the glass
+uniform vec4 uGardenAt;              // where, and how fine it is: 1 for 512 dots a side
+uniform vec3 uGardenLit;             // its light in this look's measure, as the glass lets it through; none while it is not here
+// The garden along a ray that leaves the room at p. blur: how far the mirror spreads it, for each metre.
+vec3 gardenAt(vec3 p, vec3 d, float blur) {
+  vec3 there = p + d * (d.y < -0.0005 ? min(p.y / -d.y, 45.0) : 45.0);
+  return textureLod(uGarden, there - uGardenAt.xyz, log2(max(blur, 0.0031 / uGardenAt.w) * 326.0 * uGardenAt.w)).rgb * uGardenLit;
+}
+#else
+float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) { return 0.0; }
+#endif
+`;
+
+/** The cloth of a slat: its weave, the hem sewn across its foot, and what it is worn by the light (`photo-shaders.ts`, surface). */
+export const CLOTH = /* glsl */ `
+void clothFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
+  float slat = floor(at.x / ${f(SLAT_STEP)}), across_ = at.x - (slat + 0.5) * ${f(SLAT_STEP)};
+  vec3 along = normalize(cross(vec3(0.0, 1.0, 0.0), n));
+  // Cloth hangs a little hollow across its width, and no two slats took the dye quite alike.
+  s.n = normalize(s.n + along * ${f((4 * BLIND.bow) / BLIND.wide)} * across_ * ${f(2 / BLIND.wide)});
+  s.tone *= 1.0 + 0.035 * (speck(vec3(slat, 7.0, 1.0)) - 0.5);
+  float seen = 1.0 - smoothstep(0.0006, 0.0022, wide);
+  // Thicker threads run through it here and there, across it and down it; the fine ones are only seen close by.
+  float slub = noise(vec3(across_ * 60.0 + slat * 37.0, at.y * 420.0, 1.0)) - 0.5, rib = noise(vec3(across_ * 700.0, at.y * 22.0 + slat * 11.0, 4.0)) - 0.5;
+  s.tone *= 1.0 + (1.0 - smoothstep(0.002, 0.008, wide)) * (0.10 * slub + 0.07 * rib);
+  if (seen > 0.0) {
+    vec2 thread = vec2(across_, at.y) / vec2(0.00062, 0.00074), over = fract(thread) - 0.5;
+    float up = mod(floor(thread.x) + floor(thread.y), 2.0) < 0.5 ? 1.0 : -1.0;
+    s.tone *= 1.0 - seen * 0.22 * smoothstep(0.18, 0.5, max(abs(over.x), abs(over.y)));
+    s.n = normalize(s.n + seen * 0.35 * (along * over.x + vec3(0.0, over.y * up, 0.0)));
+  }
+  // The hem: two layers of it over the weight, with a seam along its top.
+  float hem = ${f(BLIND.hem)} - at.y;
+  if (hem > 0.0) s.tone *= 0.93;
+  s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.0011, wide), abs(hem))) * min(1.0, 0.0011 / max(wide, 0.0011));
+}
+`;

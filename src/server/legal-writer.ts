@@ -660,14 +660,15 @@ export async function runLegalUpkeep(deps: { texts?: SourceText[] } = {}): Promi
   const due = await typedRows(
     dueStore,
     sql`
-      update commerce.legal_ai_settings a set checked_at = now()
-      from commerce.stores s
-      where s.id = a.store_id and a.store_id in (
+      with due as materialized (
         select x.store_id from commerce.legal_ai_settings x join commerce.stores y on y.id = x.store_id
         where x.enabled and y.status = 'active' and not (y.is_template or y.starter or y.sandbox)
           and (x.checked_at is null or x.checked_at < now() - ${`${UPKEEP_EVERY_HOURS} hours`}::interval)
         order by x.checked_at nulls first limit ${UPKEEP_STORES_PER_RUN} for update of x skip locked
       )
+      update commerce.legal_ai_settings a set checked_at = now()
+      from due join commerce.stores s on s.id = due.store_id
+      where a.store_id = due.store_id
       returning a.store_id, s.slug, a.turned_on_by`,
   );
   let texts: SourceText[] | null = deps.texts ?? null;
