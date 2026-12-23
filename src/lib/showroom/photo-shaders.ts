@@ -11,7 +11,7 @@ import { FLOOR } from "./glsl/floor";
 import { FOOT } from "./glsl/foot";
 import { CURVE, PRESSED } from "./glsl/film";
 import { HEADS_FACE, LAMPS, POLISHED } from "./glsl/lamps";
-import { MIRROR } from "./glsl/mirror";
+import { MIRROR, PLATES_LIE } from "./glsl/mirror";
 import { PAINT, RELIEF_STUFFS, VEIL } from "./glsl/paint";
 import { RAYS } from "./glsl/rays";
 import { ASKEW, SKY } from "./glsl/sky";
@@ -242,7 +242,8 @@ void main() {
   }
   bool window_ = OF == ${id("window")}, pane = window_ || OF == ${id("pane")};
   int silver = -1;
-  Plate plate = Plate(N, vec3(0.0), 0.0);
+  Plate plate = Plate(N, vec3(0.0), 0.0, vec3(0.0), 0.0);
+  vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
   // What is looked at. Of a work its own parts tell what they are made of, below, and the small picture of dull mirrors is of the floor alone.
 #if defined(WORK) || defined(DULL)
   Face s = plainFace(OF, N);
@@ -254,13 +255,11 @@ void main() {
   Face s = Face(vec3(0.0), 0.0, 0.0, N);
   if (silver < 0) s = surface(OF, vPlace, N, vAt, wide, true);
   else {
-    // A mirror: what is seen of it itself is the dust on it.
-    plate = plateOf(silver, vPlace, N, dot(V, N), max(fwidth(vPlace.xz), vec2(wide)), true);
-    s.n = plate.n;
+    // A mirror: what is seen of it itself is what lies on it.
+    plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
     s.tone = vec3(plate.dust);
   }
 #endif
-  vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
   vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
   vec3 sum;
   float gloss = 1.0;  // how much of what it mirrors is seen
@@ -350,7 +349,7 @@ void main() {
     float high = dot(uTone[OF].rgb, vec3(0.3333)) * dot(L + uSunLit * bright, vec3(0.3333)) / uUsual;
     if (sunny > 0.0 && high > 0.7) { high = (0.7 + 0.35 * (1.0 - exp((0.7 - high) / 0.35))) / high; L *= high; bright *= high; }
     // And it falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
-    if (OF == ${id("floor")}) { float grain = clamp(dot(s.tone, vec3(1.0)) / dot(uTone[OF].rgb, vec3(1.0)), 0.5, 1.6); bright *= grain * grain; }
+    if (OF == ${id("floor")} && silver < 0) { float grain = clamp(dot(s.tone, vec3(1.0)) / dot(uTone[OF].rgb, vec3(1.0)), 0.5, 1.6); bright *= grain * grain; }
     L += uSunLit * bright;
     if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
     if (live(OF)) L += reached * spotsAt(vPlace, s.n, vNear, own, wide);
@@ -420,8 +419,8 @@ void main() {
   if (dim > 0.0) sum += dim * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
   bool shiny = afar || glass || silver >= 0 || OF != ${id("gap")} && OF != ${id("felt")} && OF != ${id("card")} && OF != ${id("back")} && OF != ${id("mount")} && OF != ${id("slot")} && OF != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
   if ((shiny || ends) && dot(V, s.n) > 0.0) {
-    vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
-    float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
+    vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, v = V, n = silver < 0 ? s.n : plate.n, through = vec3(gloss);
+    float rough = s.rough, f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
     if (ends) { p += V * 0.03 / max(dot(V, N), 0.05); rough = soft = 0.0; }
 #if defined(LACQUER) && !defined(WORK) && !defined(DULL)
     // Fine scratches and dust in the lacquer light up round a lamp mirrored in it. No ray may add much of that light by itself, or it would stay as a white dot.
@@ -434,9 +433,13 @@ void main() {
     if (uRest > 0.5) calm = sum;
     // Oak and dark matt paint mirror the sun's patches all blurred, and too few of some dozen rays find one: the oak would look like sandpaper by day. So for the sun alone each
     // ray has eight looks, along ways reckoned through the bare rooms. A dull floor has them too. But things stand between it and the walls, so there they only count when the ray itself finds the bare room.
+    // Where a mirror throws the sun about there is no such reckoning, and its programs leave all of it out.
+#ifdef MIRRORS
+    const bool lies = false, looked = false;
+#else
     bool lies = OF == ${id("floor")} && rough > 0.17;
-    bool looked = uRest > 0.5 && uSunLit.g > 0.0 && (lies || rough > 0.3 && (plaster ? dark > 0.0 : matt && (OF == ${id("seat")} || abs(n.z) < 0.5)))
-      && mirrorOf(${id("floor")}, vec3(0.0), vec3(0.0, 1.0, 0.0)) < 0 && mirrorOf(${id("ceiling")}, vec3(0.0, uHigh.y, 0.0), vec3(0.0, -1.0, 0.0)) < 0;
+    bool looked = uRest > 0.5 && uSunLit.g > 0.0 && (lies || rough > 0.3 && (plaster ? dark > 0.0 : matt && (OF == ${id("seat")} || abs(n.z) < 0.5)));
+#endif
     vec3 looks = vec3(0.0);
     if (looked) for (int j = 0; j < 8; j++) {
       float w;
@@ -572,8 +575,12 @@ void main() {
       vec2 on = at.xy + at.zw * met.st;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb, falls = vec3(0.0);
       // The sun that was looked for already is not counted again: it is what lies in the room this place is in, or in either of them for a place in the passage.
+#ifdef MIRRORS
+      const bool counted = false;
+#else
       bool counted = looked && k == 0 && (stuff == ${id("floor")} || stuff == ${id("wall")} || stuff == ${id("ceiling")}) && q.y < uHigh.y + 0.001
         && (uDoor.x <= 0.0 || q.z > uDoor.z - 0.002 && p.z > uDoor.w || q.z < uDoor.w + 0.002 && p.z < uDoor.z);
+#endif
       if (!counted) falls = uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
       else light += uSunLit * windowsOnly(q, fn, cone, fract(turn + 0.37));
       if (counted && lies) sum += looks;
@@ -581,7 +588,7 @@ void main() {
       if (next >= 0) {
         // Another mirror, or this one again by way of something else.
         silver = next;
-        plate = plateOf(silver, q, fn, -dot(fn, d), vec2(cone / max(-dot(fn, d), 0.05)), false);
+        plate = plateOf(silver, q, fn, -dot(fn, d), vec2(cone / max(-dot(fn, d), 0.05)));
         sum += through * mix(min(plate.dust * light, vec3(most)), around, lost);
         through *= 1.0 - lost;
         // Two mirrors that face each other: what the last of them would show is much as all the room is.
@@ -622,6 +629,7 @@ void main() {
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
       if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35)) break;
       if (uThrift && !mirrored) break;
+      glass = glass || painted;  // a work in a mirror has its pane before it, too, and a strip of light is as faint in that
       p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0; silver = -1;
     }
 #ifdef DULL
@@ -657,6 +665,9 @@ uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
 uniform int uIn;                     // the mirror they are seen in: 0 the floor, 1 the ceiling; -1 for the letters themselves
 uniform vec2 uHigh;
 uniform vec3 uEye;
+precision highp int;
+precision highp sampler2D;
+${DICE}${PLATES_LIE}
 #endif
 centroid out vec3 vPlace;
 out vec2 vUv;
@@ -677,7 +688,14 @@ void main() {
   vWay = normalize(mat3(m) * vec3(0.0, 0.0, 1.0));
 #ifdef MIRRORS
   float high = uIn == 0 ? 0.0 : uHigh.y;
-  if (uIn >= 0) p.y = 2.0 * high - p.y;
+  if (uIn >= 0) {
+    // As the plate they are seen in lies, and as much deeper as its glass is thick.
+    vec3 n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), on = mix(uEye, vec3(p.x, 2.0 * high - p.y, p.z), (uEye.y - high) / (uEye.y + p.y - 2.0 * high));
+    vec2 lean = leanOf(uIn, inPlates(uIn, on.xz));
+    vec3 leans = n + vec3(lean.x, 0.0, lean.y);
+    float c = abs(normalize(uEye - on).y);
+    p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans + aside(uIn, c) * c * n;
+  }
 #endif
   gl_Position = projectionMatrix * viewMatrix * p;
 #ifdef MIRRORS
@@ -733,7 +751,7 @@ void main() {
     float far = length(d), c = dot(d, n) / far;
     if (meets(on + n * 0.0006, d / far, far - 0.01, true, met)) discard;
     wide = (distance(uEye, on) + far) * uDot;
-    leaves = plateOf(uIn, on, n, c, max(fwidth(on.xz), vec2(wide)), true).leaves;
+    leaves = plateOf(uIn, on, n, c, max(fwidth(on.xz), vec2(wide))).leaves;
   }
 #endif
   if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {

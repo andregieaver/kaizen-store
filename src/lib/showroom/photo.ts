@@ -503,7 +503,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     kits.want(next);
     const scan = FLOOR_SCANS[floor];
     // What is all there is laid at once: the floor's sliders follow the finger.
-    if (next !== kind || (scan && !scans.has(scan.file))) {
+    if (next !== kind || !scans.has(scan.file)) {
       const there = await Promise.all([kits.made(next, false), scanOf(floor)]).then(([made]) => made, (error) => console.error("The floor did not come:", error));
       if (!there || gone || mine !== laying) return;
       setup.changed();
@@ -511,7 +511,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (next !== kind) dress(next);
     laid = floor;
     const i = STUFFS.indexOf("floor");
-    uniforms.uFloor.value = scan ? scans.get(scan.file)! : null;
+    uniforms.uFloor.value = scans.get(scan.file)!;
     uniforms.uTone.value[i].set(...tone, rough);
     uniforms.uFine.value[i].set(shine, grain);
     [mirrors.floor, mirrors.ceiling].forEach((leaves, k) => uniforms.uMirror.value[k].set(...(leaves ?? [0, 0, 0]), leaves ? 1 : 0));
@@ -935,9 +935,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   };
   /** The pictures of floors that have been asked for, each by its file's name: two floors may share one. */
   const scans = new Map<string, THREE.Texture>();
-  async function scanOf(floor: FloorKey): Promise<THREE.Texture | null> {
+  async function scanOf(floor: FloorKey): Promise<THREE.Texture> {
     const scan = FLOOR_SCANS[floor];
-    if (!scan) return null;
     const map = scans.get(scan.file) ?? (await material(scan.file, scan.colour));
     scans.set(scan.file, map);
     return map;

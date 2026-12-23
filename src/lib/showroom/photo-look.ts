@@ -235,15 +235,15 @@ export const ownNumber = (measures: readonly number[]): [along: number, across: 
 
 /** The floors by the number the shader knows each by. */
 export const LAID = Object.keys(FLOORS) as FloorKey[];
-/** The picture each floor is drawn from, fetched only where that floor lies. `colour`: it holds the material's own colours, as a screen counts them. */
-export const FLOOR_SCANS: Record<FloorKey, { file: string; colour: boolean } | null> = {
+/** The picture each floor is drawn from, fetched only where that floor lies: of a mirror floor, what a week's visitors leave on it. `colour`: it holds the material's own colours, as a screen counts them. */
+export const FLOOR_SCANS: Record<FloorKey, { file: string; colour: boolean }> = {
   concrete: { file: "floor.webp", colour: false },
   oak: { file: "boards.webp", colour: true },
   parquet: { file: "boards.webp", colour: true },
   stone: { file: "stones.webp", colour: false },
   marble: { file: "stones.webp", colour: false },
   tiles: { file: "stones.webp", colour: false },
-  mirror: null,
+  mirror: { file: "wear.webp", colour: false },
 };
 /** How rough a floor of this shine is: chalky at 0, all but a mirror at 1, and everything a real floor may be in between. */
 export const floorRough = (shine: number): number => Math.max(0.02, 0.62 * (1 - shine) ** 1.63);
