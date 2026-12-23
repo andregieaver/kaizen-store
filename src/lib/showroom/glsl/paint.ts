@@ -114,7 +114,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   s.tone *= 1.0 + 0.012 * (fract(0.377 * side) - 0.5) + (0.035 + 0.05 * smoothstep(1.0, 2.0, uFine[stuff].y)) * cloud.x;
   // Over a metre or two it drifts more than that, and a little in colour.
   vec2 drift = textureLod(uPlaster, (abs(n.y) > 0.5 ? p.zx : vec2(p.y, p.x + p.z) + 0.3 * p.yy) / 11.0 + 0.17 * side, 5.0).ba - 0.5;
-  s.tone *= 1.0 + 0.16 * drift.x + 0.035 * drift.y * vec3(1.0, 0.0, -1.3);
+  s.tone *= 1.0 + 0.11 * drift.x + 0.03 * drift.y * vec3(1.0, 0.0, -1.3);
 }
 // A thin stroke in some of the cells a surface falls into, each its own way and a little bent: how much of a dot it fills. often: in how many of the cells; thin: how broad it is at least.
 float mark(vec2 q, vec2 cell, float often, int k, float thin, float wide) {
@@ -170,7 +170,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   s.tone *= 1.0 + 0.006 * roll * laid + 0.03 * grainy * (texture(uPlaster, q / 2.1 + 0.4 * side).r - 0.5);
   // Wide apart, and none like the next, a stroke lies over one that was dry already: a soft upright band a hundredth lighter or darker, which ends where the arm did.
   float lap = smoothstep(-0.03, 0.05, textureLod(uPlaster, vec2(q.x / 5.3 + 0.29 * side, q.y / 17.0), 4.0).b - 0.5) - 0.5;
-  s.tone *= 1.0 + 0.016 * lap * roll;
+  s.tone *= 1.0 + 0.011 * lap * roll;
   s.rough *= 1.0 - 0.06 * lap * roll;
   vec2 lean = vec2(0.0);
 
@@ -221,13 +221,13 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // And it dries uneven, a thumb's breadth high here and low there: where a lamp stands close over a wall, that is what one sees of its paint from across the room.
   lean += 0.036 * roll * grainy * (texture(uPlaster, q / 2.3 + 0.41 * side).rg - 0.5);
   // No wall is plane: over a metre or two it swells by a millimetre or two, more so where the roller was full. That is what the edge of a lamp's pool shows from across the room.
-  lean += (0.05 + 0.10 * full) * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
+  lean += (0.034 + 0.066 * full) * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
   // Behind the paint are boards, and where two meet the filler lies a hair higher, two hands wide, in one place more than in the next: light along the wall shows it, if anything does.
   float board = q.x / 1.25 + 0.37 * side, row = over ? 2.5 * (fract(q.y / 2.5 + 0.21 * side) - 0.5) : q.y - (fract(0.5 * floor(board)) < 0.25 ? 2.5 : 1.25);
   vec2 rise = vec2(1.25 * (fract(board + 0.5) - 0.5), row) / 0.1;
   // The filler drinks more of the paint than the board does, or less.
-  s.tone *= 1.0 + 0.024 * (1.0 - hand) * (3.4 * textureLod(uPlaster, vec2(floor(board + 0.5) / 7.0, 0.13 * side), 4.0).a - 1.6) * (0.7 + 3.0 * cloud.y) * exp(-0.5 * rise.x * rise.x);
-  lean -= (over ? 0.004 : 0.042) * (1.0 - hand) * smoothstep(-0.10, 0.12, cloud.yx) * rise * exp(-0.5 * rise * rise);
+  s.tone *= 1.0 + 0.016 * (1.0 - hand) * (3.4 * textureLod(uPlaster, vec2(floor(board + 0.5) / 7.0, 0.13 * side), 4.0).a - 1.6) * (0.7 + 3.0 * cloud.y) * exp(-0.5 * rise.x * rise.x);
+  lean -= (over ? 0.004 : 0.03) * (1.0 - hand) * smoothstep(-0.10, 0.12, cloud.yx) * rise * exp(-0.5 * rise * rise);
   s.n = n - lean.x * a - lean.y * b;
   s.tone *= 1.0 - 0.014 * brushed * roll;
   s.rough *= 1.0 - 0.04 * brushed * roll + 0.05 * laid * roll;
