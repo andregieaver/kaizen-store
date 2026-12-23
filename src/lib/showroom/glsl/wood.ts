@@ -190,12 +190,18 @@ float standing(vec3 p, float wide) {
   return (1.0 - 0.50 * exp(-far / soft) * 0.012 / soft) * (1.0 - 0.38 * exp(-far / 0.050)) * exp(min(max(off.x, off.y), 0.0) / 0.0045) * (1.0 - (uSunLit.g > 0.0 ? 0.15 : 0.70) * over);
 }
 // The joint at the foot of a wall. At its back is a strip of metal, grey, which has some light from the room before it, the less the higher up. On its floor lies dust, here a finger's
-// breadth high and there none: so the line is nowhere quite like it is a step further on.
-void gapFace(inout Face s, vec3 p, float wide) {
+// breadth high and there none, and the floor itself rises and falls: so the line is nowhere quite like it is a step further on. A ray finds no more than what all that is on the whole.
+void gapFace(inout Face s, vec3 p) { s.tone = vec3(0.112, 0.108, 0.101) * uTone[${id("wall")}].g * exp(-p.y / 0.009) + 0.016; }
+void gapNear(inout Face s, vec3 p, float wide) {
   // From afar it is of one tone, and dust is never paler than the floor it lies on: a dark one's edge would fray.
-  vec2 on = vec2(p.x + p.z, p.y);
-  float dust = 0.25 + 1.2 * (textureLod(uPlaster, on / 0.9, max(log2(max(wide, 1e-5) * 1140.0), 0.0)).r - 0.5), drift = textureLod(uPlaster, vec2(on.x / 5.0, 0.3), 1.0).b;
-  s.tone = vec3(0.105, 0.102, 0.097) * uTone[${id("wall")}].g * (0.8 + 0.8 * (drift - 0.5)) * exp(-p.y / 0.009)
-    + vec3(0.12, 0.114, 0.105) * min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4))) * (0.2 + 1.6 * dust) * exp(-p.y / (0.0012 + 0.009 * smoothstep(0.42, 0.72, drift))) + 0.010;
+  float along = p.x + p.z, high = p.y - rises(along), soft = 0.0006 + 0.5 * wide, pale = min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4)));
+  float dust = 0.25 + 1.2 * (textureLod(uPlaster, vec2(along, p.y) / 0.9, max(log2(max(wide, 1e-5) * 1140.0), 0.0)).r - 0.5), drift = textureLod(uPlaster, vec2(along / 5.0, 0.3), 1.0).b;
+  s.tone = vec3(0.145, 0.141, 0.134) * uTone[${id("wall")}].g * (0.8 + 0.8 * (drift - 0.5)) * exp(-max(high, 0.0) / 0.009)
+    + vec3(0.12, 0.114, 0.105) * pale * (0.2 + 1.6 * dust) * exp(-max(high, 0.0) / (0.0012 + 0.009 * smoothstep(0.42, 0.72, drift))) + 0.010;
+  // Now and then a crumb of plaster lies in it, or a ball of dust.
+  vec2 luck = specks(vec2(along / 0.23, 1.0), 61);
+  float aside = 0.23 * (fract(along / 0.23) - 0.5) - 0.14 * (luck.y - 0.5), size = 0.003 + 0.006 * fract(luck.y * 23.0);
+  if (luck.x < 0.3) s.tone = mix(s.tone, vec3(0.24, 0.232, 0.215) * pale, 1.0 - edge(length(vec2(aside / (1.0 + 2.5 * fract(luck.y * 9.0)), high)) - size, soft));
+  s.tone = mix(0.75 * uTone[${id("floor")}].rgb, s.tone, edge(high, soft));
 }
 `;

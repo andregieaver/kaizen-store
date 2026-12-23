@@ -81,7 +81,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n, wide);
   else if (stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
   else if (stuff == ${id("plate")}) plateFace(s, at, wide);
-  else if (stuff == ${id("gap")}) gapFace(s, p, wide);
+  else if (stuff == ${id("gap")}) gapFace(s, p);
   else if (stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
 #ifdef BENCHES
   else if (stuff == ${id("seat")}) seatFace(s, p, n, wide, near);
@@ -260,6 +260,7 @@ void main() {
     s = surface(OF, vPlace, N, vAt, wide, true);
     if (OF == ${id("wall")} || OF == ${id("ceiling")}) paintNear(s, OF, vPlace, N, wide);
     else if (OF == ${id("plate")}) plateNear(s, vPlace, N, vAt, wide);
+    else if (OF == ${id("gap")}) gapNear(s, vPlace, wide);
 #ifdef BENCHES
     else if (OF == ${id("seat")}) seatNear(s, vPlace, N, wide);
     else if (OF == ${id("steel")}) steelNear(s, vPlace, N, wide);
@@ -497,6 +498,7 @@ void main() {
         if (under) fills *= one && what == ${id("gap")} ? 1.0 : 0.0;
         else if (one) { met = over; q = o - fn * over.far; stuff = what; }
       }
+      if (!in_) fills *= 1.0 - rises(q.x + q.z) / JOINT_HIGH;
       if (k < 2 && !APART && joint <= 0.0) { joint = fills; behind = !first; shade = sum; } else through *= 1.0 - fills;
       if (in_ || fills > 0.0) { by = false; takes = 1.0; }
     }
@@ -539,6 +541,8 @@ void main() {
       if (!first) {
         vec4 lit = pieceDot(met.piece, 4);
         light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
+        // On the move the joint takes what lies on the wall just over it.
+        if (ends && k == 1) { around_ = light; behind = false; }
         near_ = pieceDot(met.piece, 5);
         at = pieceDot(met.piece, 3);
         on = at.xy + at.zw * met.st;
@@ -738,8 +742,8 @@ void main() {
 #else
   vec3 all = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
   // Pressed first, then mixed, as the pictures at rest add up: or in the sun, where all is burnt out, no more than single dots would be left of the line.
-  // On the move no light is looked for in there: what stands for it is what a still picture finds on the whole (gapFace).
-  if (joint > 0.0) all = mix(all, pressed(shade + (behind ? 0.0 : 0.058 * uTone[${id("wall")}].g + 0.02) * around_), joint);
+  // What only touches the joint on the move finds in it what a still picture finds there on the whole (gapNear).
+  if (joint > 0.0) all = mix(all, pressed(shade + (behind ? vec3(0.0) : OF == ${id("gap")} ? s.tone : vec3(0.080 * uTone[${id("wall")}].g + 0.02)) * around_), joint);
   // The fourth number: how much of the dot looks out through glass.
   outColor = vec4(all, pane ? 1.0 : 0.0);
 #endif
