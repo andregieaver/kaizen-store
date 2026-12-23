@@ -3,7 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { BLOCK, BOARD, CUTS, HERRINGBONE, SAND } from "./glsl/floor";
+import { BLOCK, BOARD, CUTS, HERRINGBONE, SAND, SLAB } from "./glsl/floor";
 import { FLOORS } from "./options";
 import { FLOOR_SCANS, floorMirrors, floorRough, LAID, ownNumber } from "./photo-look";
 
@@ -92,6 +92,14 @@ describe("what is laid", () => {
   });
 });
 
+describe("a slab of marble", () => {
+  it("reads nothing past the marble's half of the scan, however it was turned in the block", () => {
+    const turned = SLAB.lean + SLAB.more;
+    expect(SLAB.finest * (SLAB.long + turned * SLAB.wide)).toBeLessThanOrEqual(SLAB.scan);
+    expect(SLAB.finest * (SLAB.wide + turned * SLAB.long)).toBeLessThanOrEqual(SLAB.scan);
+  });
+});
+
 describe("the pictures floors are drawn from", () => {
   const file = (name: string) => path.join(process.cwd(), "public/showroom/photo", name);
   const dots = async (name: string) => sharp(file(name)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -138,10 +146,17 @@ describe("the pictures floors are drawn from", () => {
       return 2 ** ((0.5 * c) / (1 - Math.abs(c)));
     });
     const { width, height, channels } = stone.info;
-    const halves = [0, 0];
-    for (let i = 0; i < width * height; i += 1) halves[i % width < width / 2 ? 0 : 1] += times[stone.data[i * channels]];
+    const [halves, blue] = [[0, 0], [0, 0]];
+    for (let i = 0; i < width * height; i += 1) {
+      const half = i % width < width / 2 ? 0 : 1;
+      halves[half] += times[stone.data[i * channels]];
+      blue[half] += times[stone.data[i * channels + 2]];
+    }
     const [white, dark] = halves.map((all) => all / (width * height * 0.5));
     expect(white / 0.98).toBeCloseTo(1, 1);
+    // The marble's clouds are in blue, apart from its veins; the limestone has none of its own.
+    expect(blue[0] / (width * height * 0.5)).toBeCloseTo(1, 1);
+    expect(blue[1] / halves[1]).toBeCloseTo(1, 1);
     expect(dark).toBeGreaterThan(0.95);
     expect(dark).toBeLessThan(1.12);
   });
