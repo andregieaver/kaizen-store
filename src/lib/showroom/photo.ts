@@ -425,6 +425,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         uPicture: { value: nothing },
         uCell: { value: new THREE.Vector4(cell.u0, cell.v0, cell.u1 - cell.u0, cell.v1 - cell.v0) },
         uHalf: { value: new THREE.Vector2(p.w / 2, p.h / 2) },
+        uSheet: { value: new THREE.Vector2(...room.boxes[index].sheet) },
         uFacing: { value: new THREE.Vector3(p.nx, 0, p.nz) },
         uBar: { value: 0 },
         uGlassy: { value: 0 },

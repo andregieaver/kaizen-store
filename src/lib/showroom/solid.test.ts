@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
+import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
-import type { Triple } from "./options";
+import { PLAQUE, STICKER, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { benchesOf, cross, dot, HEAD, HEADS, joined, LIT, long, SLAT, solidRoom, STUFFS, unit, type SolidWork } from "./solid";
+import { BACKING, benchesOf, CARD, cross, dot, HEAD, HEADS, joined, LIT, long, MOUNT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -17,10 +17,10 @@ import { drawnPieces, lightPlace } from "./straight";
 const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
 const works = (count: number, bare = false): SolidWork[] => Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare }));
 
-function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none") {
+function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none", plaques: "beside" | "below" = "beside") {
   const hung = works(count);
   const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
-  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques: "beside" }) };
+  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques }) };
 }
 
 const at = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((i) => p.o[i] + p.u[i] * s + p.v[i] * t) as Triple;
@@ -165,6 +165,42 @@ describe("the room as solid things", () => {
       const back = met(lit, behind, spot.aim);
       expect(back?.piece.stuff).toBe("metal");
       expect(dot(back!.n, spot.aim)).toBeLessThan(-0.99);
+    });
+  });
+
+  it.each(["black", "oak", "white", "canvas"] as const)("hangs a plaque under a work clear of the shadow its %s frame throws, and off the floor", (frames) => {
+    for (const count of [6, 20]) {
+      const { plan, solid } = room(count, frames, undefined, "below");
+      for (const { at: [x, high, z], work } of solid.spots) {
+        const p = plan.placements[work];
+        const [off, deep, low] = [(x - p.x) * p.nx + (z - p.z) * p.nz, STAND_OFF + FRAMES[frames].depth, p.y - p.h / 2];
+        // How far under the work the light from the middle of its lamp comes past the frame's lower edge.
+        const shade = (deep * (high - low)) / (off - deep);
+        expect(shade).toBeGreaterThan(0.08);
+        expect(PLAQUE.under).toBeGreaterThan(shade + 0.005);
+        expect(solid.works[work].card[1] + CARD.high / 2).toBeCloseTo(-p.h / 2 - PLAQUE.under, 9);
+      }
+    }
+    // The lowest a work can hang with its plaque under it still leaves the wall's foot free, a sold work's sticker reckoned in.
+    for (const low of [HUNG_CLOSE.low, HANGING.minBottom]) expect(low - PLAQUE.under - CARD.high - STICKER.gap - STICKER.high).toBeGreaterThan(0.08);
+  });
+
+  it("lets a sheet lie free in its mount: the card at the back is seen all round it, and the mount's cut", () => {
+    const { plan, hung, solid } = room(6, "white");
+    const lit = litRoom(solid);
+    plan.placements.forEach((p, i) => {
+      const right: Triple = [Math.cos(p.yaw), 0, -Math.sin(p.yaw)];
+      const before = (a: number, b: number) => met(lit, [p.x + 0.3 * p.nx + a * right[0], p.y + b, p.z + 0.3 * p.nz + a * right[2]], [-p.nx, 0, -p.nz])!;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const at = (over: number) => before(a * (hung[i].width / 2 + over), b * (hung[i].height / 2 + over));
+        const [sheet, back, cut, face] = [at(-0.001), at(MOUNT.clear / 2), at(MOUNT.clear + MOUNT.card / 2), at(MOUNT.clear + MOUNT.card + 0.003)];
+        expect([sheet, back, cut, face].map(({ piece }) => piece.stuff)).toEqual(["work", "mount", "mount", "mount"]);
+        expect(back.far - sheet.far).toBeCloseTo(MOUNT.lifted, 9);
+        expect(back.far - face.far).toBeCloseTo(MOUNT.card, 9);
+        expect(Math.abs(dot(unit(cut.n), [p.nx, 0, p.nz]))).toBeCloseTo(Math.SQRT1_2, 6);
+        // By where its pattern starts the shader knows the card at the back from the mount.
+        expect([back, face].map(({ piece }) => piece.at[0] > BACKING / 2)).toEqual([true, false]);
+      }
     });
   });
 

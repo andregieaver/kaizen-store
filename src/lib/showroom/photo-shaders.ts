@@ -19,9 +19,9 @@ import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { f, id } from "./glsl/words";
-import { GLAZED, WORKS } from "./glsl/works";
+import { AT_BACK, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
-import { LIT, SLAT, STUFFS } from "./solid";
+import { BACKING, LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
@@ -179,7 +179,7 @@ ${DULL}
 uniform int uWork;                   // its place in the plan
 uniform sampler2D uPicture;          // the work
 uniform vec4 uCell;                  // where this work's plaque is on it
-uniform vec2 uHalf;                  // half the work's size on the wall, its frame included
+uniform vec2 uHalf, uSheet;          // half the work's size on the wall, its frame included, and half its picture's
 uniform vec3 uFacing;                // the way it faces
 uniform float uBar, uGlassy, uWood;
 uniform vec4 uSides;                 // a canvas's sides: their colour, and whether they have one
@@ -259,6 +259,7 @@ void main() {
   int own = -1;
   bool glass = false;  // it lies behind a pane of its own
   float outward = 0.0;  // and that so far before it
+  float reached = 1.0;  // how much of the lamps' light comes past what stands close before it
 #ifdef WORK
   bool picture = OF == ${id("work")} || OF == ${id("side")}, framed = OF == ${id("frame")}, mount = OF == ${id("mount")};
   glass = uGlassy > 0.5 && ${GLAZED};
@@ -277,11 +278,12 @@ void main() {
     mine = glass ? paperSeen(s, X, vAt, vSize, wide) : paintSeen(s, X, vAt, vSize, wide);
     // Cloth goes on round its stretcher, and bends there.
     if (uBar <= 0.0) s.n = normalize(s.n + X * sign(q.x) * turnsAt(in_.x, ROUND_CLOTH, wide) + vec3(0.0, sign(q.y) * turnsAt(in_.y, ROUND_CLOTH, wide), 0.0));
-    else L *= shadeInside(uHalf - uBar - abs(q), in_);
+    else L *= shadeInside(uHalf - uBar - abs(q));
   } else if (mount) {
     // The card is white through and through, and whitest where its window is cut.
     if (dot(N, uFacing) < 0.9) s.tone *= 1.07;
-    else L *= shadeInside(uHalf - uBar - abs(vAt), vec2(1.0));
+    else if (${AT_BACK}) reached = behindSheet(L, vAt - vec2(${f(BACKING)}, 0.0), wide);
+    else L *= shadeInside(uHalf - uBar - abs(vAt));
   }
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
   L *= 1.0 + 0.45 * (s.n.y - N.y);
@@ -337,7 +339,7 @@ void main() {
     if (OF == ${id("floor")}) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(uTone[OF].rgb, vec3(1.0)), 0.4, 1.8);
     L += uSunLit * bright;
     if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
-    if (live(OF)) L += spotsAt(vPlace, s.n, vNear, own, wide);
+    if (live(OF)) L += reached * spotsAt(vPlace, s.n, vNear, own, wide);
     L += inTube(OF, vPlace, N, vAt);
     if (OF == ${id("ceiling")}) L += overLamps(vPlace);
   }
