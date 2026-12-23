@@ -268,9 +268,9 @@ export const FLOOR_SCANS: Record<FloorKey, { file: string; colour: boolean }> = 
   concrete: { file: "floor.webp", colour: false },
   oak: { file: "boards.webp", colour: true },
   parquet: { file: "boards.webp", colour: true },
-  stone: { file: "stones.webp", colour: false },
-  marble: { file: "stones.webp", colour: false },
-  tiles: { file: "stones.webp", colour: false },
+  stone: { file: "limestone.webp", colour: false },
+  marble: { file: "marble.webp", colour: true },
+  tiles: { file: "marble.webp", colour: true },
   mirror: { file: "wear.webp", colour: false },
 };
 /** How rough a floor of this shine is: chalky at 0, all but a mirror at 1, and everything a real floor may be in between. */

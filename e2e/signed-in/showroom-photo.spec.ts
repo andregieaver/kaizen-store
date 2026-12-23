@@ -108,13 +108,23 @@ test.describe("the store's owner", () => {
       await sql.end();
     }
 
-    // Its files are there: the room looks again by itself and turns, with a lens of its own in place of the page's.
-    await expect(room).toHaveAttribute("data-light", "on", { timeout: ROOM_MS });
+    // Its files are there: the room looks again by itself and turns, with a lens of its own in place of the page's. A computer that draws with its
+    // processors, as this one does, may be too slow for it: then the room says so and keeps its look, and the owner asks for the other all the same.
+    await expect(room).toHaveAttribute("data-light", /^(on|weak)$/, { timeout: ROOM_MS });
+    const weak = (await room.getAttribute("data-light")) === "weak";
+    if (weak) {
+      await expect(says).toHaveAttribute("data-photo", "weak");
+      await expect(room.locator(".kfs-lens")).toBeVisible();
+      await photo.scrollIntoViewIfNeeded();
+      await shot(page, "photo-3-weak");
+      await panel.getByRole("button", { name: "Show it here anyway" }).click();
+      await expect(room).toHaveAttribute("data-light", "on", { timeout: ROOM_MS });
+    }
     await expect(says).toHaveAttribute("data-photo", "on");
     await expect(room.locator(".kfs-lens")).toBeHidden();
     expect(new Set(asked.map((one) => one.split("/")[0]))).toEqual(new Set([key]));
     // The lights that are off by day are not fetched before they are needed.
-    expect(asked.filter((one) => one.endsWith("/room.json"))).toHaveLength(1);
+    expect(asked.filter((one) => one.endsWith("/room.json"))).toHaveLength(weak ? 2 : 1);
     await photo.scrollIntoViewIfNeeded();
     await shot(page, "photo-3-on");
 
@@ -125,7 +135,7 @@ test.describe("the store's owner", () => {
     expect(failed).toEqual([]);
 
     // A visitor, who never saw the switch: the light is looked for once, and there as the veil lifts. A computer as slow at it as this one
-    // lifts the veil first, some seconds after the ordinary look could be seen.
+    // lifts the veil first, some seconds after the ordinary look could be seen, and may keep that look.
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 640, height: 480 }, reducedMotion: "reduce" });
     try {
       const visitor = await context.newPage();
@@ -133,7 +143,7 @@ test.describe("the store's owner", () => {
       const looked = await bucket(visitor, light);
       await visitor.goto(ADDRESS);
       await enterRoom(visitor);
-      await expect(parts(visitor).room).toHaveAttribute("data-light", "on", { timeout: ROOM_MS });
+      await expect(parts(visitor).room).toHaveAttribute("data-light", weak ? /^(on|weak)$/ : "on", { timeout: ROOM_MS });
       await expect(parts(visitor).chip).toHaveCount(0);
       expect(looked.filter((one) => one.endsWith("/done.json"))).toEqual([`${key}/done.json`]);
       await shot(visitor, "photo-4-visitor");

@@ -76,8 +76,9 @@ export type ShowroomCustomiseProps = {
   chips: HTMLElement | null;
   /** The look as it is being chosen: the room is set to it at once. */
   onLook: (look: ShowroomLook) => void;
-  /** How the light of its photoreal look stands (D1080). */
+  /** How the light of its photoreal look stands (D1080), and what shows the look on a device that is too weak for it. */
   light: LightState;
+  onLightAnyway: () => void;
   /** The open room and the works it hangs, for hanging them by hand (D1068); null while there is none. */
   scene: ArrangeScene | null;
   /** The works as they are being hung by hand, which the room has already; null: the room hangs them. */
@@ -228,8 +229,11 @@ function Check({ label, name, checked, onChange }: { label: string; name: string
 /** How long a light may be worked on before the panel says that it takes longer than usual. */
 const LIGHT_SLOW_MS = 8 * 60_000;
 
-/** What the photoreal look (D1080) says for itself: what it is, what it waits for, or how its light stands. Keyed by that, so its clock starts with it. */
-function PhotoNote({ notes, says }: { notes: ShowroomLiveWords["photoNotes"]; says: keyof ShowroomLiveWords["photoNotes"] }) {
+/**
+ * What the photoreal look (D1080) says for itself: what it is, what it waits for, or how its light stands. Keyed by that, so its clock starts with it.
+ * On a device too weak for it the room keeps the ordinary look, and `onAnyway` shows the other all the same.
+ */
+function PhotoNote({ notes, says, onAnyway }: { notes: ShowroomLiveWords["photoNotes"]; says: keyof ShowroomLiveWords["photoNotes"]; onAnyway: () => void }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     if (says !== "working") return;
@@ -237,9 +241,16 @@ function PhotoNote({ notes, says }: { notes: ShowroomLiveWords["photoNotes"]; sa
     return () => window.clearTimeout(timer);
   }, [says]);
   return (
-    <p role="status" data-photo={says}>
-      {notes[slow ? "slow" : says]}
-    </p>
+    <>
+      <p role="status" data-photo={says}>
+        {notes[slow ? "slow" : says]}
+      </p>
+      {says === "weak" && (
+        <button type="button" className="kfsc-text" onClick={onAnyway}>
+          {notes.anyway}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -268,7 +279,7 @@ function RoomSwatch({ look }: { look: ShowroomLook }) {
   );
 }
 
-export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, light, onPanel, scene, onHang }: ShowroomCustomiseProps) {
+export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, light, onLightAnyway, onPanel, scene, onHang }: ShowroomCustomiseProps) {
   const router = useRouter();
   const id = useId();
   const chip = useRef<HTMLButtonElement>(null);
@@ -440,7 +451,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   const photoSays =
     look.photo !== true
       ? "off"
-      : light === "on" || light === "failed"
+      : light === "on" || light === "failed" || light === "weak"
         ? light
         : light === "waiting" || light === "coming"
           ? "working"
@@ -539,7 +550,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                 <Choices legend={w.light} name="mood" options={SHOWROOM_MOODS.map((value) => ({ value, label: w.moods[value] }))} {...named("mood", "daylight")} />
                 <div className="kfsc-set">
                   <Check label={w.photo} name="photo" checked={look.photo === true} onChange={(on) => change({ photo: on ? true : undefined })} />
-                  <PhotoNote key={photoSays} notes={w.photoNotes} says={photoSays} />
+                  <PhotoNote key={photoSays} notes={w.photoNotes} says={photoSays} onAnyway={onLightAnyway} />
                 </div>
 
                 <Part name="walls" title={w.walls}>
