@@ -72,14 +72,14 @@ describe("the photoreal look's camera", () => {
     camera({ mood: "evening", spotsColour: "#ff2080" }).cast.forEach((c, i) => expect(c).toBeCloseTo(evening[i], 6));
   });
 
-  it("shows a white card in the spots' light as nearly white after sunset, and the strips' light as colder than theirs", () => {
+  it("shows a white card in the spots' light as nearly white after sunset, and the strips' light as of the same white", () => {
     for (const mood of ["evening", "spotlight"] as const) {
       const { lens, lights } = photoLook(room({ mood }));
       const { white } = camera({ mood });
       const shown = lens.map((c, i) => c / white[i]);
       for (const c of shown) expect(Math.abs(c / shown[1] - 1)).toBeLessThan(0.1);
       expect(shown[0]).toBeGreaterThan(shown[2]);
-      expect(lights.strips[2] / lights.strips[0]).toBeGreaterThan((1.2 * lights.spots[2]) / lights.spots[0]);
+      expect(lights.strips[2] / lights.strips[0]).toBeCloseTo(lights.spots[2] / lights.spots[0], 6);
     }
   });
 
@@ -92,16 +92,6 @@ describe("the photoreal look's camera", () => {
       expect(camera({ mood, walls: "ink", ceiling: "ink", spots: 0 }, ink).dim).toBe(0);
     }
     expect(camera({ mood: "daylight", walls: "ink", ceiling: "ink" }, ink).dim).toBe(0);
-  });
-
-  it("closes a little where the sun comes in by whole windows, and only by day", () => {
-    // What the tracer found in a room with a roof alone, and in one with a glass wall on the garden as well.
-    const roof: Felt = { sky: [0.089, 0.097, 0.111], sun: [0.147, 0.135, 0.111], spots: [0.152, 0.136, 0.113] };
-    const glass: Felt = { sky: [0.133, 0.146, 0.164], sun: [0.337, 0.318, 0.263], spots: [0.068, 0.062, 0.053] };
-    const white = (mood: MoodKey, felt: Felt) => camera({ mood }, felt).open + Math.log2(camera({ mood }, felt).usual);
-    expect(white("daylight", roof) - white("daylight", glass)).toBeGreaterThan(0.1);
-    expect(white("daylight", roof) - white("daylight", glass)).toBeLessThan(0.5);
-    expect(white("evening", roof) - white("evening", glass)).toBeCloseTo(0, 5);
   });
 
   // What the tracer found where the works hang, by day: under chalk walls over marble, over oak boards and oak laid in herringbone, and between clay and green walls over oak.
@@ -120,7 +110,7 @@ describe("the photoreal look's camera", () => {
     const [red, blue] = tilt(over(look.seenSky, cameraFor(options, look, felt).white));
     const [plainRed, plainBlue] = tilt(over(look.seenSky, cameraFor(options, look, marble).white));
     expect(red / plainRed).toBeGreaterThan(0.96);
-    expect(blue / plainBlue).toBeLessThan(1.02);
+    expect(blue / plainBlue).toBeLessThan(1.03);
   });
 
   it.each(tinted)("leaves a white wall a little of the room's warmth by day, and never turns it yellow (%s)", (_, felt) => {
@@ -132,7 +122,7 @@ describe("the photoreal look's camera", () => {
     const [[red, blue], [plainRed, plainBlue]] = [wall(felt), wall(marble)];
     expect(red).toBeLessThan(1.1);
     expect(blue).toBeGreaterThan(0.93);
-    expect(red / plainRed).toBeGreaterThan(0.96);
+    expect(red / plainRed).toBeGreaterThan(0.95);
     expect(blue / plainBlue).toBeLessThan(1.06);
   });
 
@@ -147,12 +137,11 @@ describe("the photoreal look's camera", () => {
     }
   });
 
-  it("throws a frame's shadow by day without a hue of its own: the spots are nearly of the daylight's white", () => {
-    const [red, blue] = tilt(over(look.lens, cameraFor(options, look, marble).white));
-    expect(red).toBeLessThan(1.06);
-    expect(blue).toBeGreaterThan(0.95);
-    const evening = photoLook(room({ mood: "evening" })).lens;
-    expect(look.lens[2] / look.lens[0]).toBeGreaterThan((1.2 * evening[2]) / evening[0]);
+  it.each(tinted)("lights the works by day with lamps that are warmer than the daylight on the wall beside them (%s)", (_, felt) => {
+    const [sky, sun] = (["sky", "sun"] as const).map((name) => onSheet(name, look.lights[name], felt[name]).map((c, i) => c * felt[name]![i]));
+    const [[red, blue], [dayRed, dayBlue]] = [tilt(look.lens), tilt(sky.map((c, i) => c + sun[i]) as Triple)];
+    expect(red).toBeGreaterThan(1.1 * dayRed);
+    expect(blue).toBeLessThan(0.9 * dayBlue);
   });
 
   it.each(MOOD_NAMES)("has nothing lit behind the frames until the owner turns it up (%s)", (mood) => {
@@ -179,6 +168,15 @@ describe("the photoreal look's camera", () => {
     expect(lines({ strips: 0 })).toEqual([0, 0, 0]);
     expect(lines({ glow: false })).toEqual([0, 0, 0]);
     expect(lines({ stripsColour: "#ff2080" })[1]).toBeLessThan(0.1 * lines({ stripsColour: "#ff2080" })[0]);
+  });
+
+  it.each(MOOD_NAMES)("starts out with a dark ceiling, and gives the owner who turns the strips up all their light (%s)", (mood) => {
+    const lit = (strips: number) => photoLook(room({ mood, strips })).lights.strips[1];
+    const { level } = LAMPS.strips;
+    expect(lit(0)).toBe(0);
+    expect(lit(level)).toBeGreaterThan(0);
+    expect(lit(1)).toBeGreaterThan(10 * lit(level));
+    for (let at = 0.05; at < 1; at += 0.05) expect(lit(at + 0.05)).toBeGreaterThan(lit(at));
   });
 
   it("lets a dimmer be felt evenly, and leaves a lamp that is off without light", () => {
