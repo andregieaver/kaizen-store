@@ -46,7 +46,8 @@ jobs:
           case "$MODAL_TOKEN_ID" in ak-*) ;; *) echo "::error::MODAL_TOKEN_ID does not begin with ak-"; missing=1 ;; esac
           case "$MODAL_TOKEN_SECRET" in as-*) ;; *) echo "::error::MODAL_TOKEN_SECRET does not begin with as-"; missing=1 ;; esac
           exit "${missing:-0}"
-      - run: pip install modal==1.7.1
+      - run: pip install modal==1.7.1 numpy==2.5.5 pillow==13.0.0
+      - run: python services/light/pack_test.py
       - if: github.event_name == 'push'
         run: modal deploy services/light/app.py
       - name: Trace the sample rooms, or those asked for

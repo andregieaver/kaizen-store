@@ -164,6 +164,19 @@ async function missed(key: string, problem: string): Promise<void> {
 }
 
 const TOLD = z.object({ seconds: z.record(z.string(), z.number()) });
+/** What a failed try says of itself: the sort of error it was, by name. */
+const WHY = z.object({ problem: z.string().regex(/^\w{1,60}$/) });
+
+/** Why the tracer gave a room up: its file goes when the room is tried again, so it is read before. */
+async function whyFailed(bucket: NonNullable<ReturnType<typeof secretBucket>>, key: string): Promise<string | null> {
+  try {
+    const { data: file } = await bucket.download(`${key}/failed.json`);
+    const told = WHY.safeParse(file && JSON.parse(await file.text()));
+    return told.success ? told.data.problem : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Looks after the lights being worked out: each is done once its last file is there. */
 async function followLights(): Promise<number> {
@@ -191,9 +204,11 @@ async function followLights(): Promise<number> {
         `);
         return true;
       }
-      if (there.has("failed.json") || late) {
-        log("error", "showroom_light.trace_failed", { key, late });
-        await missed(key, late ? "The tracer did not answer in time." : "The tracer could not work the room out.");
+      const failed = there.has("failed.json");
+      if (failed || late) {
+        const why = failed ? await whyFailed(bucket, key) : null;
+        log("error", "showroom_light.trace_failed", { key, late, why });
+        await missed(key, failed ? `The tracer could not work the room out${why ? ` (${why})` : ""}.` : "The tracer did not answer in time.");
       }
       return false;
     }),

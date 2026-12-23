@@ -72,6 +72,8 @@ def packed(light, ids, quality=90, step=STEP):
     green = base + unfolded(back[:size]) - (red + blue) / 3
     read = 2.0 ** np.clip(np.dstack([green + red, green, green + blue]), -20, 8) - ADDED
     on = (ids > 0) & (light.max(2) > 0.004)
+    if not on.any():  # a room without this kind of lamp: its sheet is black, and there is nothing to be off by
+        return files[0], files[1], 0.0, 0.0
     off = np.abs(read - light).max(2)[on] / np.maximum(light.max(2)[on], 0.02)
     return files[0], files[1], float(np.median(off)), float(np.quantile(off, 0.95))
 
