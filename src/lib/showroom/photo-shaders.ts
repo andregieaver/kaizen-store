@@ -30,7 +30,7 @@ uniform sampler2D uBoxes, uPieces, uHung, uLight, uFloor, uOak, uSkyLow, uPlaste
 uniform sampler2DArray uSmall;       // the works, small, for what mirrors them
 uniform vec4 uTone[${STUFFS.length}];  // each stuff's colour, and how rough it is
 uniform vec2 uFine[${STUFFS.length}];  // how much of light it mirrors seen straight on, and its grain
-uniform vec3 uStripLit, uLensLit, uSkyLit;
+uniform vec3 uStripLit, uLensLit, uSkyLit, uAfter;
 uniform vec3 uSunLit, uSunWay;       // the sun's light on what faces it, and the way to it
 uniform vec4 uRoof[2];               // the opening in each room's ceiling: its middle, and half its size
 uniform vec2 uPanes;                 // how long a pane of each is
@@ -289,7 +289,7 @@ void main() {
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then the light on it stands for what they find.
   if (plaster && uRest < 0.5 && s.rough >= 0.35) sum += 0.8 * around_ * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
   if (vStuff == ${id("wall")} && s.rough > 0.36 && s.tone.g < 0.3) sum += smoothstep(0.36, 0.46, s.rough) * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
-  bool shiny = afar || glass || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || uSkyLit.g < 0.2 * uUsual);
+  bool shiny = afar || glass || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || uSunLit.g <= 0.0);
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;

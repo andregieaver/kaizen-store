@@ -119,6 +119,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uStripLit: { value: new THREE.Vector3() },
     uLensLit: { value: new THREE.Vector3() },
     uSkyLit: { value: new THREE.Vector3() },
+    uAfter: { value: new THREE.Vector3() },
     uSunLit: { value: new THREE.Vector3() },
     uSunWay: { value: new THREE.Vector3(...SUN_WAY) },
     uRoof: { value: [new THREE.Vector4(), new THREE.Vector4()] },
@@ -309,7 +310,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     };
     const seen = pieces.filter((p) => p.stuff !== "back");
     add(seen.filter((p) => p.work < 0), roomMaterial);
-    sky.glaze(traced.pieces.filter((p) => p.stuff === "pane"));
+    // Each opening has its own bars: a pane is as long as those of the one it lies over.
+    sky.glaze(traced.pieces.filter((p) => p.stuff === "pane"), (x, z) => roof!.panes[Math.hypot(x - roof!.roof[1][0], z - roof!.roof[1][1]) < 0.5 ? 1 : 0]);
     // The works' small pictures, for the floor and the lacquer to show.
     const side = room.works.length > 12 ? SMALL / 2 : SMALL;
     const map = once(new THREE.DataArrayTexture(new Uint8Array(side * side * 4 * Math.max(1, room.works.length)).fill(120), side, side, Math.max(1, room.works.length)));
@@ -425,6 +427,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uStripLit.value.set(...look.strip);
     uniforms.uLensLit.value.set(...look.lens);
     uniforms.uSkyLit.value.set(...look.seenSky);
+    uniforms.uAfter.value.set(...look.afterglow);
+    sky.uniforms.uBare.value = look.bare;
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     const { open, white, usual } = cameraFor(options, look, setup.felt);
@@ -683,7 +687,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     from.minFilter = from.magFilter = THREE.NearestFilter;
     from.needsUpdate = true;
     if (gone) return;
-    const side = (from.image as HTMLImageElement).naturalWidth;
+    const side = (from.image as HTMLImageElement).naturalWidth - 2 * 16;
     const made = keep(new THREE.WebGLRenderTarget(side, side, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, setup.sharp) }));
     cloudy.uniforms.uFrom.value = from;
     run(cloudy, made);
