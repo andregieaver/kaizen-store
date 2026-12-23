@@ -4,10 +4,9 @@
 
 import * as THREE from "three";
 
-import type { Garden } from "./garden";
 import type { Piece } from "./light-map";
 import type { MoodKey, Triple } from "./options";
-import type { Outside } from "./photo";
+import type { GardenSeen, Outside } from "./photo";
 import { SUN_WAY } from "./photo-look";
 
 /** What the garden's own measure of light, in which white stone in the sun is just short of 1, comes to in this look's: by day it is the tracer's sun on white, in the evening by eye. */
@@ -29,7 +28,7 @@ void main() { outColor = vec4(uLit, 1.0); }`;
 
 interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3 }
 
-export function photoGarden(renderer: THREE.WebGLRenderer, garden: () => Garden | null) {
+export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively }: Pick<GardenSeen, "made" | "lively">) {
   const lit = { value: new THREE.Vector3() };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uLit: lit }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, side: THREE.DoubleSide });
   const scene = new THREE.Scene();
@@ -72,7 +71,7 @@ export function photoGarden(renderer: THREE.WebGLRenderer, garden: () => Garden 
       for (const { mesh, box, n, at: o } of panes) mesh.visible = inView.intersectsBox(box) && n.x * (at[12] - o.x) + n.z * (at[14] - o.z) > 0;
       return panes.some(({ mesh }) => mesh.visible);
     },
-    moves: () => true,
+    moves: () => lively() || garden()?.fading() === true,
     draw(camera, target) {
       const made = garden();
       if (!made) return;

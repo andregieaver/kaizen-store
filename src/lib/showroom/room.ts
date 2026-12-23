@@ -544,7 +544,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     pictures,
     parts: () => (plan && labels ? { plan, shown, stickers, stickerMap, sign: labels.sign, signMap: letterMat.map, ink: lookOf(options).ink } : null),
     changed: () => invalidate(),
-    garden: { made: () => (gardenShown ? garden : null), picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
+    garden: { made: () => (gardenShown ? garden : null), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
     turned: () => {
       if (!photo.on()) garden?.sun(null); // the garden has its own sun again
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.

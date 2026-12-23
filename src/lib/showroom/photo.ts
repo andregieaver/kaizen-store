@@ -63,7 +63,14 @@ export interface Outside {
   draw(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, clock: number): void;
 }
 /** The garden before the room's windows, as the room holds it, and its picture of itself for what mirrors it (`garden.ts`). */
-export interface GardenSeen { made: () => Garden | null; picture: THREE.IUniform<THREE.Texture | null>; at: THREE.IUniform<THREE.Vector4> }
+export interface GardenSeen {
+  /** None while none of the room's glass is in view. */
+  made: () => Garden | null;
+  /** Whether this device draws it often enough for it to move while the visitor stands still. */
+  lively: () => boolean;
+  picture: THREE.IUniform<THREE.Texture | null>;
+  at: THREE.IUniform<THREE.Vector4>;
+}
 /** So many milliseconds at least lie between two pictures of what is outside while the room stands still. */
 const OUTSIDE_GAP = 60;
 
@@ -110,7 +117,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   const nothing = keep(new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1));
   nothing.needsUpdate = true;
-  const garden = setup.garden ? keep(photoGarden(renderer, setup.garden.made)) : null;
+  const garden = setup.garden ? keep(photoGarden(renderer, setup.garden)) : null;
   const four = () => Array.from({ length: SUNNY }, () => new THREE.Vector4());
   const uniforms = {
     ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenAt: setup.garden.at, uGardenLit: garden.lit } : {}),
@@ -505,6 +512,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let moving: THREE.WebGLRenderTarget | null = null;
   let layer: THREE.WebGLRenderTarget | null = null; // what is seen through the glass
   let layered = 0; // when that was drawn last
+  const layeredFrom = new THREE.Matrix4(); // and from where
   let shot: THREE.WebGLRenderTarget | null = null;
   let sums: THREE.WebGLRenderTarget[] = [];
   let count = 0; // how many pictures the still one is made of
@@ -545,9 +553,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   function lookOut(camera: THREE.PerspectiveCamera, atRest: boolean) {
     const now = performance.now();
     if (atRest && now - layered < OUTSIDE_GAP) return;
-    layered = now;
     camera.updateMatrixWorld();
     const seen = outside.filter((one) => one.seen(camera));
+    // A garden that stands still, on a device it is too much for, is drawn once for each place it is seen from.
+    if (atRest && garden && seen.includes(garden.outside) && !garden.outside.moves() && layeredFrom.equals(seenFrom)) return;
+    layeredFrom.copy(seenFrom);
+    layered = now;
     outer.uOuts.value = seen.length > 0;
     if (seen.length === 0) return;
     renderer.getDrawingBufferSize(size);
