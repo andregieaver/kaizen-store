@@ -157,10 +157,12 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   // Its edges were taken off by hand, here more and there less, and what was sanded is never flat to its very edge. arris: how far off the next edge is, the outer one or the lip's.
   bool lip = run > 0.5 * uBar;
   float round_ = ${f(ROUND.bar)} * (0.7 + 0.8 * field(vec2(along * 11.0, 17.0 * board), 6.0)), over = 2.0 * run / uBar - 1.0, arris = abs(lip ? run - uBar : run), sharp = wide;
+  // Who stands still and near sees an edge as it is: flattened here and there where something struck it. From further off a glint so narrow would be found by a few of a dot's many looks and by none of
+  // the next one's, and stand there as a row of dashes: so there all that is finer than a dot is spread over it, and its light with it. fine: how near he is.
+  float fine = 1.0 - smoothstep(0.0028, 0.0045, wide);
   if (uRest > 0.5) {
-    // Who stands still sees an edge as it is: flattened here and there where something struck it.
-    round_ *= 1.2 + 1.5 * smoothstep(0.64, 0.84, field(vec2(along * 37.0, 23.0 * board + (lip ? 9.0 : 0.0)), 5.0));
-    sharp = 0.0;
+    round_ *= 1.2 + 1.5 * fine * smoothstep(0.64, 0.84, field(vec2(along * 37.0, 23.0 * board + (lip ? 9.0 : 0.0)), 5.0));
+    sharp *= 1.0 - fine;
   }
   float bends = turnsAt(arris, round_, sharp);
   if (front) s.n += aside * ((lip ? -bends : bends) - 0.11 * over * over * over);
@@ -179,7 +181,10 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
     s.tone *= (1.9 + 2.2 * batch) * (0.8 + 0.4 * board) * vein * vein * vein * (1.0 - 0.5 * pore) * mix(vec3(1.14, 1.0, 0.86), vec3(0.95, 1.0, 1.08), fract(13.0 * batch));
     s.rough = clamp(0.3 + 0.1 * (board - 0.5) + 0.35 * (1.0 - vein) + 0.2 * pore, 0.2, 0.42);
     // Its fibres lie along the stick and throw light across it: so a bar that lies shines under its lamp, and one that stands does not, and where the two meet one sees the mitre.
-    if (uRest > 0.5) s.n += aside * 0.55 * (field(vec2((run + 0.41 * board) * 3100.0, along * 55.0 + 9.0 * board), 4.0) - 0.5);
+    if (uRest > 0.5) {
+      s.n += aside * 0.55 * fine * (field(vec2((run + 0.41 * board) * 3100.0, along * 55.0 + 9.0 * board), 4.0) - 0.5);
+      s.rough = max(s.rough, 0.41 - 0.21 * fine);
+    }
   } else {
     // Sprayed lacquer over wood: a trace of its grain, and nowhere quite level.
     vec2 wave = texture(uPlaster, vec2(run / 0.05, along / 1.9) + board).rg - 0.5;
@@ -194,8 +199,8 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   if (uRest > 0.5) {
     // The light runs unevenly along the wood, and in pieces along its edges: no hand planes a bar as flat as a drawing.
     s.tone *= (0.88 + 0.24 * wave(along * 5.0 + 31.0 * board, 41.0)) * (0.84 + 0.32 * field(vec2((run + 0.41 * board) * 230.0, along * 2.6 + 9.0 * board), 9.0));
-    s.n += (lying ? X : vec3(0.0, 1.0, 0.0)) * bends * 0.9 * (wave(along * 170.0 + 50.0 * board, 43.0) - 0.5);
-    s.rough = mix(s.rough, 0.3, 0.8 * bends);
+    s.n += (lying ? X : vec3(0.0, 1.0, 0.0)) * bends * 0.9 * fine * (wave(along * 170.0 + 50.0 * board, 43.0) - 0.5);
+    s.rough = mix(s.rough, 0.43 - 0.13 * fine, 0.8 * bends);
     // One of its lower corners was once set down too hard.
     if (front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) worn = max(worn, 1.5 * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));
   }
