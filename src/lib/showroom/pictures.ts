@@ -3,7 +3,8 @@
 
 import * as THREE from "three";
 
-import type { FetchJob, Picture, RoomWork } from "./options";
+import type { Frame } from "./hanging";
+import type { FetchJob, Picture, RoomWork, SurfaceKey } from "./options";
 import { ROOF_PARS, ROOM_SEEN, WORK_PARS, WORK_PLACE, WORK_SURFACE } from "./shaders";
 
 /** How many works the visitor is not at may be held at their sharpest beside the one they are at: a large file takes some 14 MB of the graphics card's memory. */
@@ -51,6 +52,9 @@ export const saysFlat = (words: readonly string[]): boolean => words.some((line)
 const THICK = /(^|[^\p{L}])(oils?(?!\p{L})|acr[yií]l|akr[yi]l|tempera|huile|[oó]leo|olio(?!\p{L})|olej|ol[ji]e|olja|öljy|öl(?!\p{L})|öl(farb|gem|bild))/iu;
 /** Whether they say that it was painted in oil or the like: then it has strokes and varnish though it be all in one hue. */
 export const saysPainted = (words: readonly string[]): boolean => !saysFlat(words) && words.some((line) => THICK.test(line));
+/** Whether a framed work hangs behind a pane: glass is for paper. What is painted in oil hangs without it, as framers have it, but for a small one that lies on a card. */
+export const behindGlass = (surface: SurfaceKey, frame: Pick<Frame, "bar" | "mat">, work: { bare: boolean; oil?: boolean }): boolean =>
+  surface === "glass" && frame.bar > 0 && !work.bare && (frame.mat > 0 || !work.oil);
 
 export function pictureLoader({
   pictures,

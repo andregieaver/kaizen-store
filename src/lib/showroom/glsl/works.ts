@@ -236,9 +236,9 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     // The light runs unevenly along the wood, and in pieces along its edges: no hand planes a bar as flat as a drawing.
     s.tone *= (0.88 + 0.24 * wave(along * 5.0 + 31.0 * board, 41.0)) * (0.84 + 0.32 * uneven(vec2((run + 0.41 * board) * 230.0, along * 2.6 + 9.0 * board), 9.0));
     s.n += (lying ? X : vec3(0.0, 1.0, 0.0)) * bends * 0.7 * fine * (uneven(vec2(along * 140.0, 50.0 * board), 7.0) - 0.5) * smoothstep(0.55, 0.95, uneven(vec2(along * 12.0, 9.0 * board), 1.0));
-    // Where it was taken hold of and set down again its colour is rubbed through, a few millimetres long here and there, and most near its lower corners.
-    float set = max(in_.x, in_.y) < 0.12 && vAt.y < 0.0 ? 0.16 : 0.0;
-    if (!lip && part == 0) worn = max(worn, 1.6 * (0.4 + 0.6 * fine) * (1.0 - smoothstep(0.0007, 0.0021, arris)) * smoothstep(0.74, 0.84, uneven(vec2(along * 150.0, 31.0 * board), 2.0) + 0.5 * uneven(vec2(along * 9.0, 17.0 * board), 8.0) - 0.25 + set));
+    // Where it was taken hold of and set down again its colour is rubbed through, up to a finger's breadth long here and there, and most near its lower corners.
+    float rubbed = uneven(vec2(along * 46.0, 31.0 * board), 2.0) + 0.8 * uneven(vec2(along * 7.0, 17.0 * board), 8.0) + 0.15 * uneven(vec2(along * 330.0, 5.0 * board), 9.0) - (vAt.y < 0.0 && max(in_.x, in_.y) < 0.1 ? 1.04 : 1.27);
+    if (!lip && part == 0 && rubbed > 0.0) worn = max(worn, 1.6 * (0.4 + 0.6 * fine) * (1.0 - smoothstep(0.6, 1.0, arris / (0.0005 + 0.0065 * rubbed))));
     s.rough = mix(s.rough, 0.43 - 0.05 * fine, 0.8 * bends);
     // One of its lower corners was once set down too hard.
     if (front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) worn = max(worn, 1.5 * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { painted, saysFlat, saysPainted, sharpest } from "./pictures";
+import { BARE, FRAMES } from "./hanging";
+import { behindGlass, painted, saysFlat, saysPainted, sharpest } from "./pictures";
 
 const work = (key: string, sizes = [480, 800, 1600]) => ({ key, sizes });
 
@@ -46,6 +47,19 @@ describe("which works get the strokes of a brush (D1080)", () => {
   it("are those whose words say oil or the like, though they be black and white", () => {
     for (const words of ["Oil on linen", "Olje på lerret", "Oliemaleri", "Öl auf Leinwand", "Ölgemälde", "Huile sur toile", "Óleo sobre lienzo", "Olio su tela", "Olej na plátně", "Öljy kankaalle", "Acrylic on board", "Akryl på duk", "Acrílico"]) expect(saysPainted(["Untitled", words]), words).toBe(true);
     for (const words of ["Print of an oil painting", "Soil and boiler", "Linocut", "Olivia", "Öland, vinter"]) expect(saysPainted([words]), words).toBe(false);
+  });
+
+  it("hang without a pane, where a print has one", () => {
+    const [print, oil] = [{ bare: false, oil: false }, { bare: false, oil: true }];
+    for (const frame of [FRAMES.black, FRAMES.oak, FRAMES.white]) expect(behindGlass("glass", frame, print)).toBe(true);
+    for (const frame of [FRAMES.black, FRAMES.oak]) expect(behindGlass("glass", frame, oil)).toBe(false);
+    // On a card within a mount it is a small study, and framed as paper is.
+    expect(behindGlass("glass", FRAMES.white, oil)).toBe(true);
+    for (const work of [print, oil]) {
+      expect(behindGlass("canvas", FRAMES.black, work)).toBe(false);
+      expect(behindGlass("glass", FRAMES.canvas, work)).toBe(false);
+      expect(behindGlass("glass", BARE, { ...work, bare: true })).toBe(false);
+    }
   });
 
   it("go by what has a hue: a picture all but black gets none", () => {

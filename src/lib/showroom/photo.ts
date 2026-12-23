@@ -28,7 +28,7 @@ import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
-import { painted } from "./pictures";
+import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { markNumbers, marksOf, switchesAmong } from "./marks";
 import { ceilingOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
@@ -603,8 +603,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     for (const { work, own } of hung) {
       const canvas = work.bare || !frame.bar;
       own.uBar.value = canvas ? 0 : frame.bar;
-      // Glass is for paper. What is painted in oil hangs without it, as framers have it, but for a small one on a card.
-      own.uGlassy.value = options.surface === "glass" && !canvas && (frame.mat > 0 || !work.oil) ? 1 : 0;
+      own.uGlassy.value = behindGlass(options.surface, frame, work) ? 1 : 0;
       own.uWood.value = options.frames === "oak" ? 1 : 0;
       if (edge) own.uSides.value.set(...amounts(edge), 1);
       else own.uSides.value.set(0, 0, 0, 0);
