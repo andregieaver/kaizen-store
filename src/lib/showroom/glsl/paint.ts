@@ -2,7 +2,7 @@
 
 import { MARKS } from "../marks";
 import { RAIL_OFFSET } from "../options";
-import { JOINT, LEDGE, LEVER } from "../solid";
+import { JOINT, LEAF, LEDGE, LEVER } from "../solid";
 import { DOOR_NEAR } from "./door";
 import { f, id, is } from "./words";
 
@@ -111,7 +111,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   s.f0 *= held;
   s.tone -= matt * held * mirrored;
   // No two walls took the paint alike, and none is one tone all over: broad clouds of a hundredth or so.
-  s.tone *= 1.0 + 0.012 * (speck(vec3(side, 4.0, 2.0)) - 0.5) + (0.035 + 0.05 * smoothstep(1.0, 2.0, uFine[stuff].y)) * cloud.x;
+  s.tone *= 1.0 + 0.012 * (fract(0.377 * side) - 0.5) + (0.035 + 0.05 * smoothstep(1.0, 2.0, uFine[stuff].y)) * cloud.x;
   // Over a metre or two it drifts more than that, and a little in colour.
   vec2 drift = textureLod(uPlaster, (abs(n.y) > 0.5 ? p.zx : vec2(p.y, p.x + p.z) + 0.3 * p.yy) / 11.0 + 0.17 * side, 5.0).ba - 0.5;
   s.tone *= 1.0 + 0.16 * drift.x + 0.035 * drift.y * vec3(1.0, 0.0, -1.3);
@@ -156,7 +156,10 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec2 on;
   float deep = atDoor(p, on), beside_ = besideDoor(on, deep);
-  if (beside_ < 0.0005) { doorNear(s, p, n, on, deep, wide); return; }
+  // At rest the looks fall all over a dot, and the mean of them is right by itself.
+  vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : fwidth(on);
+  // The wall goes on behind the frame, and the middle of a dot half of which is wall can lie there: it is wall.
+  if (beside_ < 0.0005 && deep > 0.0004) { doorNear(s, p, n, on, deep, thin, wide); return; }
   bool over = abs(n.y) > 0.5;
   float side, grain = uFine[stuff].y;
   vec2 cloud, q = onWall(p, n, side, cloud);
@@ -168,7 +171,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // The roller goes up and down in lanes a hand's breadth or two wide, never quite upright. Each holds a little more or less paint than the next, which shows in its grain and its sheen
   // and hardly in its tone: bands from floor to ceiling would be a curtain's.
   float at = (q.x + 0.05 * (fract(3.7 * side) - 0.5) * q.y) / 0.235 + 7.31 * side, lane = floor(at), beside = at - lane;
-  float laid = (mix(speck(vec3(lane, side, 1.0)), speck(vec3(lane + 1.0, side, 1.0)), smoothstep(0.55, 1.0, beside)) - 0.5) * clamp(0.5 + 6.0 * cloud.x, 0.0, 1.2);
+  float laid = 3.4 * (textureLod(uPlaster, vec2((lane + smoothstep(0.55, 1.0, beside)) / 7.0, 0.31 * side), 4.0).b - 0.5) * clamp(0.5 + 6.0 * cloud.x, 0.0, 1.2);
   // Nor does it lay the paint quite evenly from one thumb's breadth to the next.
   s.tone *= 1.0 + 0.006 * roll * laid + 0.03 * grainy * (texture(uPlaster, q / 2.1 + 0.4 * side).r - 0.5);
   // Wide apart, and none like the next, a stroke lies over one that was dry already: a soft upright band a hundredth lighter or darker, which ends where the arm did.
@@ -209,7 +212,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   s.rough *= 1.0 - 0.10 * other;
   s.tone = mix(s.tone, min(vec3(0.30, 0.29, 0.275), 1.6 * s.tone), 0.13 * done.y);
   // Where the service door's frame meets the wall there is a bead of filler, a hair darker, and little light comes in beside it.
-  s.tone *= 1.0 - (0.30 * exp(-beside_ / 0.0022) * min(1.0, 0.0022 / max(wide, 0.0022)) + 0.05 * exp(-beside_ / 0.02));
+  s.tone *= 1.0 - (0.30 * line(beside_, 0.0022, abs(on.x) < ${f(LEAF.wide / 2 + LEAF.frame)} ? thin.y : thin.x) + 0.05 * exp(-beside_ / 0.02));
   float stipple = roll * grainy * (0.9 + 0.4 * laid) * (1.0 - 0.6 * brushed) * (1.0 - 0.5 * filled);
   // In each lane its grain begins elsewhere: a wall shows no pattern that comes again.
   vec2 fine = textureGrad(uPlaster, q / 0.43 + vec2(0.37, 0.61) * lane, dFdx(q) / 0.43, dFdy(q) / 0.43).rg - 0.5;
@@ -229,7 +232,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float board = q.x / 1.25 + 0.37 * side, row = over ? 2.5 * (fract(q.y / 2.5 + 0.21 * side) - 0.5) : q.y - (fract(0.5 * floor(board)) < 0.25 ? 2.5 : 1.25);
   vec2 rise = vec2(1.25 * (fract(board + 0.5) - 0.5), row) / 0.1;
   // The filler drinks more of the paint than the board does, or less.
-  s.tone *= 1.0 + 0.024 * (1.0 - hand) * (speck(vec3(floor(board + 0.5), side, 2.0)) - 0.4) * (0.7 + 3.0 * cloud.y) * exp(-0.5 * rise.x * rise.x);
+  s.tone *= 1.0 + 0.024 * (1.0 - hand) * (3.4 * textureLod(uPlaster, vec2(floor(board + 0.5) / 7.0, 0.13 * side), 4.0).a - 1.6) * (0.7 + 3.0 * cloud.y) * exp(-0.5 * rise.x * rise.x);
   lean -= (over ? 0.004 : 0.042) * (1.0 - hand) * smoothstep(-0.10, 0.12, cloud.yx) * rise * exp(-0.5 * rise * rise);
   s.n = n - lean.x * a - lean.y * b;
   s.tone *= 1.0 - 0.014 * brushed * roll;
@@ -287,7 +290,8 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   if (kind == ${f(LEVER)}) {
     // Drawn over a belt, and touched by everybody. In the plate is its lock: a round of steel with a slit, and a dark line about it.
     float lock = min(length(q + vec2(0.0, 0.070)) - 0.0085, -within(q + vec2(0.0, 0.0815), vec2(0.0050, 0.0115)));
-    s.rough += 0.10 * (field(q.y > 0.5 ? p.xy * vec2(9.0, 2600.0) + p.z * 9.0 : q * vec2(2600.0, 9.0), 2.0) - 0.5) * smoothstep(0.002, 0.0006, wide) + 0.05 * field(p.xy * 40.0 + p.z * 40.0, 6.0);
+    vec2 lies = vec2(p.x + p.z, p.y);
+    s.rough += 0.17 * (texture(uPlaster, (q.y > 0.5 ? lies.yx : q) * vec2(3.1, 0.02)).r - 0.5) + 0.15 * (texture(uPlaster, 0.7 * lies).b - 0.33);
     s.f0 *= (1.0 - 0.8 * between(lock, vec2(-0.0006, 0.0002), blur) * min(1.0, 0.0008 / max(wide, 0.0008))) * (1.0 - 0.9 * edge(within(q + vec2(0.0, 0.0705), vec2(0.0007, 0.0042)), blur) * min(1.0, 0.0014 / max(wide, 0.0014)));
     return;
   }
@@ -354,7 +358,7 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
     s.tone *= 1.0 - 0.8 * between(down, vec2(0.0195, 0.0275), blur) * mix(0.75, step(0.28, fract(at.x * 171.0)), smoothstep(0.003, 0.001, wide));
   }
   // Plastic is a little cloudy, and dust lies on what faces up.
-  s.rough *= 0.95 + 0.1 * field(at * 60.0, 6.0);
+  s.rough *= 0.8 + 0.4 * texture(uPlaster, 4.0 * at).b;
 }
 `;
 /** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or part of a bench has any to speak of. */
