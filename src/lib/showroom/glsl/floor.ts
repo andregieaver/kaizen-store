@@ -9,8 +9,11 @@ import type { FloorKey } from "../options";
 import { f } from "./words";
 
 const laid = (floor: FloorKey) => `LAID == ${LAID.indexOf(floor)}`;
-/** How wide a board is, and how far apart the cuts in a row of them are; the scan of boards is as long as `SCAN` and holds eight of them. */
-export const BOARD = { wide: 0.15, long: 1.2, scan: 1.7, rows: 8 };
+/**
+ * How wide a board is, and how far apart the cuts in a row of them are: a good floor's are about two metres long, those of a cheap one a little
+ * over one. The scan holds eight boards of 1.7 m, drawn out to `scan`: grain runs as long as that in many an oak.
+ */
+export const BOARD = { wide: 0.15, long: 1.9, scan: 2.6, rows: 8 };
 /** The side of the squares a herringbone's blocks are laid out on: a block is five of them long. */
 export const BLOCK = 0.12;
 /** A slab of marble. Of the `scan` metres its scan may be read from, it takes no more than `finest` for each of its own, turned in the block by `lean` and for the fine veins `more`, all in radians. */
@@ -114,8 +117,9 @@ float walked(vec2 q, float off) {
   return uWalls[1].y > uWalls[1].x ? max(way, exp(-3.5 * q.x * q.x - 0.14 * far * far)) : way;
 }
 // What a day leaves: here and there the streak of a heel, bent and broken, a drop that dried dull, and the print of a sole, which is only seen in
-// what the floor mirrors. So are the strokes of the mop, to and fro, each of many fine lines. x: how dark, y: how dull.
-vec2 marks(vec2 q) {
+// what the floor mirrors. So are the strokes of the mop on stone, to and fro and nowhere alike, for which patch is any smooth chance there is
+// at the place. x: how dark, y: how dull.
+vec2 marks(vec2 q, float patch_) {
   vec2 cell = floor(q / 1.3);
   vec4 a = drawn(ivec2(cell + uOwn), 63), b = drawn(ivec2(cell + uOwn), 64);
   vec2 way = normalize(a.zw - 0.5), c = q - 1.3 * (cell + 0.2 + 0.6 * a.xy);
@@ -124,7 +128,7 @@ vec2 marks(vec2 q) {
   float drop = 1.0 - smoothstep(0.8, 1.05, length(q - 1.3 * (cell + 0.03 + 0.94 * b.zw)) / (0.004 + 0.022 * a.x * b.y));
   c = q - 1.3 * (cell + 0.2 + 0.6 * b.yx);
   float sole = 1.0 - smoothstep(0.75, 1.0, length(vec2(abs(dot(c, way)) - 0.078, dot(c, vec2(-way.y, way.x))) / vec2(0.066, 0.041)));
-  return vec2(0.3 * heel, drop + 0.35 * sole + 0.5 * (wave(36.0 * (q.y + 0.24 * sin(2.6 * q.x)), 66.0) - 0.5));
+  return vec2(0.3 * heel, drop + 0.35 * sole + (WOOD ? 0.0 : 0.45 * patch_ * (wave(24.0 * (q.y + 0.2 * sin(1.7 * q.x + 6.0 * patch_)), 66.0) - 0.5)));
 }
 // How the ground under a floor leans: none is a plane, so what it mirrors bends slowly. It is how steeply a smooth patch of chance rises, both ways.
 vec3 bent(vec2 p) {
@@ -182,7 +186,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   float foot = near ? toWall(p.xz) : 9.0;
   if (SMALL && near) {
     float way = walked(p.xz, foot) * (0.8 + 0.5 * patch_);
-    vec2 left = marks(p.xz);
+    vec2 left = marks(p.xz, 0.5 + 0.5 * patch_);
     s.tone = mix(s.tone * (1.0 - 0.06 * way), vec3(0.17, 0.165, 0.16), 0.8 * left.x) * (1.0 - 0.05 * left.y);
     s.rough = min(s.rough * (1.0 + 0.4 * way + 0.7 * left.y), 1.0);
   }
@@ -335,7 +339,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // What is seen flat shines: there the light no longer finds the small roughness of a finish.
     s.rough *= 1.0 - (WOOD ? 0.42 : 0.5) * smoothstep(0.40, 0.12, normalize(uEye - p).y);
     if (SMALL) {
-      vec2 left = marks(p.xz);
+      vec2 left = marks(p.xz, worn);
       s.tone = mix(s.tone, vec3(0.17, 0.165, 0.16), left.x);
       s.rough = min(s.rough * (1.0 + 1.2 * left.y), 1.0);
     }
