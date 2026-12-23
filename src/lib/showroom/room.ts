@@ -533,6 +533,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     applyBlinds();
   }
 
+  let seenWhole = () => {};
+  const first = new Promise<void>((done) => (seenWhole = done)); // until the room has been drawn with everything that is in it
   // The photoreal look (D1080): it draws the room in place of all below while it has a light traced for this very room.
   const photo = photoRoom(renderer, {
     sharp,
@@ -543,6 +545,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     pictures,
     parts: () => (plan && labels ? { plan, shown, stickers, stickerMap, sign: labels.sign, signMap: letterMat.map, ink: lookOf(options).ink } : null),
     changed: () => invalidate(),
+    first,
     garden: { made: () => (gardenShown ? garden : null), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
     turned: () => {
       if (!photo.on()) garden?.sun(null); // the garden has its own sun again
@@ -1454,6 +1457,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       adding = photo.on();
     }
     skyDrawn = sunStrength();
+    if (firstDrawn && !gardenDue) seenWhole();
 
     // "Auto" gives up sharpness when the room stutters while it moves. When a step down does not make it
     // faster the limit is somewhere else (a phone saving power draws 30 frames a second whatever it is

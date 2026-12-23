@@ -2,12 +2,18 @@
 // Part of `photo-shaders.ts`, for the pieces that belong to a work only (its WORK half): each part says what its surface is made of, which way
 // it leans there, and in the end its own colour. What only the nose can see fades out before a dot is too wide to show it.
 
+import { BACKING, MOUNT } from "../solid";
 import { f, id } from "./words";
 
 /** How wide a thread of a canvas is, in metres. */
 const THREAD = 0.00074;
 /** The least a work's edges are taken off, in metres: a bar of a frame, and cloth turned round a stretcher. */
 const ROUND = { bar: 0.0009, cloth: 0.0022 };
+
+/** The lamp over a work shines down so much for each metre it comes towards the wall. */
+const STEEP = 1.86;
+/** Whether a piece of a mount is the card at its back. */
+export const AT_BACK = `vAt.x > ${f(BACKING / 2)}`;
 
 /** How much of each of four dots in a row there is at t of the way from the second to the third: a curve through all four that is as light and as dark as they are. */
 export const CURVED = "vec2 w0 = t * (-0.5 + t * (1.0 - 0.5 * t)), w1 = 1.0 + t * t * (-2.5 + 1.5 * t), w2 = t * (0.5 + t * (2.0 - 1.5 * t)), w3 = t * t * (-0.5 + 0.5 * t);";
@@ -22,10 +28,18 @@ float turnsAt(float far, float round_, float wide) {
 }
 vec2 turnsAt2(vec2 far, float round_, float wide) { return vec2(turnsAt(far.x, round_, wide), turnsAt(far.y, round_, wide)); }
 const float ROUND_CLOTH = ${f(ROUND.cloth)};
-// The shade along the foot of a frame's lip, and round a print along the card's window: too narrow for the sheet of light to hold. Each is told how far off those are, sideways and up.
-float shadeInside(vec2 lip, vec2 window) {
-  vec2 a = exp(-max(lip, 0.0) / 0.0045), b = exp(-max(window, 0.0) / 0.0011);
+// The shade along the foot of a frame's lip: too narrow for the sheet of light to hold. lip: how far off that is, sideways and up.
+float shadeInside(vec2 lip) {
+  vec2 a = exp(-max(lip, 0.0) / 0.0045), b = exp(-max(lip, 0.0) / 0.0011);
   return (1.0 - 0.32 * a.x) * (1.0 - 0.32 * a.y) * (1.0 - 0.3 * b.x) * (1.0 - 0.3 * b.y);
+}
+// The card at the back of a mount, of which a narrow strip is seen round the sheet that lies free before it. q: metres from the work's middle. A room's light comes from over the works:
+// above the sheet the mount's edge throws its shade there, below it the sheet does. How much of the lamps' light is left is returned.
+float behindSheet(inout vec3 L, vec2 q, float wide) {
+  vec2 off = abs(q) - uSheet;
+  float far = max(off.x, off.y), soft = max(0.0004, 0.5 * wide);
+  L *= (1.0 - 0.3 * exp((far - ${f(MOUNT.clear)}) / 0.0012)) * (1.0 - 0.3 * exp(-max(far, 0.0) / 0.0008));
+  return q.y > 0.0 ? edge(${f(MOUNT.clear - STEEP * MOUNT.card + MOUNT.card)} - off.y, soft) : 1.0 - edge(${f(STEEP * MOUNT.lifted)} - off.y, soft) * edge(-off.x, soft);
 }
 
 // The work's file. Where it has fewer dots than the screen they are joined by a curve through four of them each way: straight lines from one to the next would show as squares.
@@ -181,4 +195,4 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
 `;
 
 /** What of a work lies behind its glass, where it has one. */
-export const GLAZED = `(vStuff == ${id("work")} || vStuff == ${id("mount")})`;
+export const GLAZED = `(OF == ${id("work")} || OF == ${id("mount")})`;

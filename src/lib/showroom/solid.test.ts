@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
+import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
-import type { Triple } from "./options";
+import { PLAQUE, STICKER, type Triple } from "./options";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { cross, dot, HEAD, HEADS, joined, long, SLAT, solidRoom, STUFFS, unit, type SolidWork } from "./solid";
+import { BACKING, benchesOf, CARD, cross, dot, HEAD, HEADS, joined, LIT, long, MOUNT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -16,10 +17,10 @@ import { drawnPieces, lightPlace } from "./straight";
 const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
 const works = (count: number, bare = false): SolidWork[] => Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare }));
 
-function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none") {
+function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none", plaques: "beside" | "below" = "beside") {
   const hung = works(count);
   const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
-  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques: "beside" }) };
+  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques }) };
 }
 
 const at = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((i) => p.o[i] + p.u[i] * s + p.v[i] * t) as Triple;
@@ -83,6 +84,33 @@ describe("the room as solid things", () => {
     expect(up!.piece.stuff).toBe("pane");
   });
 
+  it.each(["black", "slats"] as const)("lights floor and ceiling from behind the edges of the passage's lining (%s), and nothing under a bench", (lining) => {
+    const { plan, solid } = room(20, "black", lining);
+    const lit = litRoom(solid);
+    const { x, h, south, north } = plan.passage!;
+    const strips = solid.strips.filter((strip) => strip.group === "strips" && strip.at[2] < south && strip.at[2] > north);
+    expect(strips).toHaveLength(4);
+    for (const { at, way } of strips) {
+      // Behind the lining's face, and looking away from it into the passage at half a right angle.
+      expect(Math.abs(at[0])).toBeGreaterThan(x / 2);
+      expect(Math.sign(way[0])).toBe(-Math.sign(at[0]));
+      expect(Math.abs(way[1])).toBeCloseTo(Math.SQRT1_2, 9);
+      const hit = met(lit, at, way)!;
+      expect(way[1] < 0 ? ["floor"] : lining === "black" ? ["lacquer"] : ["slat", "felt"]).toContain(hit.piece.stuff);
+      expect(hit.far).toBeLessThan(0.1);
+      // Up the lining itself it sends nothing.
+      expect(met(lit, at, [0, -Math.sign(way[1]), 0])!.far).toBeLessThan(0.02);
+    }
+    // From any height in the passage the recess behind the edge is shut, to its ends.
+    for (const y of [0.01, 0.04, h - 0.04, h - 0.01]) {
+      for (const side of [-1, 1]) {
+        for (const along of [0, 0.3, 3, 30]) expect(met(lit, [side * (x / 2 + 0.03), y, (south + north) / 2], [side, 0, along])?.piece.stuff).toBe("metal");
+      }
+    }
+    // Under a bench there is its own shadow.
+    for (const { at } of solid.strips) for (const bench of benchesOf(plan)) expect(Math.hypot(at[0] - bench.x, at[2] - bench.z)).toBeGreaterThan(0.3);
+  });
+
   it("aims a spot at every work with nothing in its way, and lights the wall behind each", () => {
     const { plan, solid } = room(20);
     const lit = litRoom(solid);
@@ -137,6 +165,42 @@ describe("the room as solid things", () => {
       const back = met(lit, behind, spot.aim);
       expect(back?.piece.stuff).toBe("metal");
       expect(dot(back!.n, spot.aim)).toBeLessThan(-0.99);
+    });
+  });
+
+  it.each(["black", "oak", "white", "canvas"] as const)("hangs a plaque under a work clear of the shadow its %s frame throws, and off the floor", (frames) => {
+    for (const count of [6, 20]) {
+      const { plan, solid } = room(count, frames, undefined, "below");
+      for (const { at: [x, high, z], work } of solid.spots) {
+        const p = plan.placements[work];
+        const [off, deep, low] = [(x - p.x) * p.nx + (z - p.z) * p.nz, STAND_OFF + FRAMES[frames].depth, p.y - p.h / 2];
+        // How far under the work the light from the middle of its lamp comes past the frame's lower edge.
+        const shade = (deep * (high - low)) / (off - deep);
+        expect(shade).toBeGreaterThan(0.08);
+        expect(PLAQUE.under).toBeGreaterThan(shade + 0.005);
+        expect(solid.works[work].card[1] + CARD.high / 2).toBeCloseTo(-p.h / 2 - PLAQUE.under, 9);
+      }
+    }
+    // The lowest a work can hang with its plaque under it still leaves the wall's foot free, a sold work's sticker reckoned in.
+    for (const low of [HUNG_CLOSE.low, HANGING.minBottom]) expect(low - PLAQUE.under - CARD.high - STICKER.gap - STICKER.high).toBeGreaterThan(0.08);
+  });
+
+  it("lets a sheet lie free in its mount: the card at the back is seen all round it, and the mount's cut", () => {
+    const { plan, hung, solid } = room(6, "white");
+    const lit = litRoom(solid);
+    plan.placements.forEach((p, i) => {
+      const right: Triple = [Math.cos(p.yaw), 0, -Math.sin(p.yaw)];
+      const before = (a: number, b: number) => met(lit, [p.x + 0.3 * p.nx + a * right[0], p.y + b, p.z + 0.3 * p.nz + a * right[2]], [-p.nx, 0, -p.nz])!;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const at = (over: number) => before(a * (hung[i].width / 2 + over), b * (hung[i].height / 2 + over));
+        const [sheet, back, cut, face] = [at(-0.001), at(MOUNT.clear / 2), at(MOUNT.clear + MOUNT.card / 2), at(MOUNT.clear + MOUNT.card + 0.003)];
+        expect([sheet, back, cut, face].map(({ piece }) => piece.stuff)).toEqual(["work", "mount", "mount", "mount"]);
+        expect(back.far - sheet.far).toBeCloseTo(MOUNT.lifted, 9);
+        expect(back.far - face.far).toBeCloseTo(MOUNT.card, 9);
+        expect(Math.abs(dot(unit(cut.n), [p.nx, 0, p.nz]))).toBeCloseTo(Math.SQRT1_2, 6);
+        // By where its pattern starts the shader knows the card at the back from the mount.
+        expect([back, face].map(({ piece }) => piece.at[0] > BACKING / 2)).toEqual([true, false]);
+      }
     });
   });
 
@@ -258,6 +322,8 @@ describe("the passage's slats from afar", () => {
     const { x, h } = plan.passage!;
     expect([far.half, far.high]).toEqual([x / 2, h]);
     expect(far.values).toHaveLength(far.count * 9 * 4);
+    // How far along a slat the shader takes a place to be.
+    const words = new Function("over", "p", "uLining", `return ${/float along = (over .+?);/.exec(PHOTO_FRAGMENT)![1]};`);
     const ways: Triple[] = [[1, 0, 0], [-1, 0, 0], [0, -1, 0]];
     for (let row = 0; row < 9; row += 1) {
       const lining = Math.floor(row / 3);
@@ -266,7 +332,8 @@ describe("the passage's slats from afar", () => {
         const [s, t, ds, dt] = far.values.slice((row * far.count + k) * 4);
         for (const along of [0, 0.3, 1]) {
           // The place told for a slat that far along is on the piece of it that faces that way, just there.
-          const place: Triple = lining === 2 ? [(2 * along - 1) * far.half, 0, 0] : [0, along * h, 0];
+          const place: Triple = lining === 2 ? [(2 * along - 1) * (far.half + LIT.deep), 0, 0] : [0, LIT.high + along * (h - 2 * LIT.high), 0];
+          expect(words(lining === 2, { x: place[0], y: place[1] }, { y: far.half, z: far.high })).toBeCloseTo(along, 3);
           const piece = lit.pieces.find((one) => {
             if (one.stuff !== "slat" || dot(facing(one), way) < 0.99) return false;
             const [x0, y0, w, high] = lightPlace(one.rect!, lit.size);

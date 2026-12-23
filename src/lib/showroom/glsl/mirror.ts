@@ -1,6 +1,7 @@
 // A mirror floor and a mirror ceiling (D1080): plates of silvered glass laid edge to edge. Part of `photo-shaders.ts`: a ray that meets one goes
-// on from there, a little weaker, and what is told here is all that sets a real one apart from none at all: no plate lies quite true or is quite
-// flat, there is a hairline between two of them, and some dust on every one.
+// on from there, a little weaker, and what is told here is all that sets a real one apart from none at all. The silver lies under glass as thick
+// as a finger, so what stands on it does not touch its own image, and the glass's upper face gives a second, faint one. No plate lies quite true
+// or is quite flat, there is a joint between two of them, and people have walked on the floor since it was last wiped.
 
 import { SKY_IN_MIRROR } from "./sky";
 import { SUN_DISC } from "./straight";
@@ -8,17 +9,41 @@ import { f, id } from "./words";
 
 /** How large the plates are, in metres: on the floor as they are sold, and smaller ones overhead, where somebody has to hold them up. */
 export const PLATES = { floor: [1.25, 2.5], ceiling: [1.25, 1.25] } as const;
-/** How far out of true a plate lies at most, as a slope (0.0006 is three hundredths of a degree), and how much it waves. */
-const LEAN = { floor: 0.0007, ceiling: 0.0011 };
-const WAVE = 0.00032;
-/** Half the joint between two plates, in metres. */
-const JOINT = 0.0011;
+/** How thick the glass over the silver is, in metres: on the floor it carries people. */
+const THICK = { floor: 0.009, ceiling: 0.004 };
+/** How much light bends on its way into it. */
+const BENDS = 1.5;
+/** What so thick a glass leaves of each colour beside what `SILVER` says of a thin one: looked at from its edge it is as green as a bottle. */
+const GREEN = [0.87, 0.945, 0.885];
+/** How far out of true a plate lies at most, each way, as a slope (0.0026 is a seventh of a degree): they are laid by hand, and on a ceiling hung. */
+const LEAN = { floor: 0.0026, ceiling: 0.002 };
+/** How steep a plate that bellies is at its edge, and how steep the waves are that the rollers of the furnace leave in strong glass, a hand's breadth apart. */
+const BELLY = 0.0013;
+const ROLLED = 0.0006;
+/** Half the joint between two plates, and how wide the edge beside it is ground off, in metres. */
+const JOINT = 0.001;
+const GROUND = 0.002;
+/** The picture of a week's wear (`FLOOR_SCANS`) shows a square so wide. */
+const WORN = 2.6;
 /** How often a ray goes on in a room without a mirror, and in one with a mirror: between two of them it would never end. */
 export const BOUNCES = { plain: 3, mirror: 7 };
 
+/** How the plates lie: the letters on a wall go by it, too, where a mirror shows them. */
+export const PLATES_LIE = /* glsl */ `
+vec2 plateSize(int mirror) { return mirror == 0 ? vec2(${PLATES.floor.map(f).join(", ")}) : vec2(${PLATES.ceiling.map(f).join(", ")}); }
+vec2 inPlates(int mirror, vec2 p) { return p + (mirror == 0 ? vec2(0.0, 0.55) : vec2(0.625)); }
+// How far out of true the plate at q of them lies.
+vec2 leanOf(int mirror, vec2 q) { return (specks(q / plateSize(mirror), 23 + 10 * mirror) - 0.5) * (mirror == 0 ? ${f(2 * LEAN.floor)} : ${f(2 * LEAN.ceiling)}); }
+// How straight a look that meets the glass so straight, c, goes on through it; and how far along the mirror it comes up again, for the share of its way that goes along it. So much, times c, an image lies deeper than the glass's face.
+float inGlass(float c) { return sqrt(1.0 - (1.0 - c * c) / ${f(BENDS ** 2)}); }
+float aside(int mirror, float c) { return (mirror == 0 ? ${f((2 * THICK.floor) / BENDS)} : ${f((2 * THICK.ceiling) / BENDS)}) / inGlass(c); }
+`;
+
 /** What a room without a mirror has of this is told at its end: nothing but `insideOf`, which black lacquer goes by too, so its programs are hardly longer than they were. */
 export const MIRROR = /* glsl */ `
-struct Plate { vec3 n; vec3 leaves; float dust; };
+// n: the way it faces there. leaves: what it leaves of the light. dust: what is seen of itself, as a share of the light on it. up: where the light comes up out of the glass, from
+// where it went in. soft: how blurred this one ray is.
+struct Plate { vec3 n; vec3 leaves; float dust; vec3 up; float soft; };
 // On the move a dot has one ray, and what a mirror shows has no other smoothing of its edges. So a ray that meets a piece less than a dot from
 // where that piece ends lets the rest of the dot go by. Told here: how far inside the piece it lies, in dots and 1 at most, and in past a place
 // half a dot beyond the edge. one: how wide a dot is there.
@@ -40,7 +65,7 @@ float insideOf(Met met, vec3 q, vec3 d, float one, out vec3 past) {
 uniform vec4 uMirror[2];             // the mirror floor and the mirror ceiling: what each leaves of the light, and whether it is there
 const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
 
-${SKY_IN_MIRROR}
+${PLATES_LIE}${SKY_IN_MIRROR}
 // The sky by way of a mirror: with its clouds, and past the two panes of the roof (sky.ts, PANE_FRAGMENT).
 vec3 skySeen(vec3 d) {
   if (uSunLit.g <= 0.0) return eveSky(d);
@@ -71,44 +96,57 @@ int mirrorOf(int stuff, vec3 p, vec3 n) {
 }
 // How much of a dot that covers so much of a line's surroundings the line itself takes: to is how far off it is.
 vec2 onLine(vec2 to, float half_, vec2 foot) { return clamp((min(to + 0.5 * foot, vec2(half_)) - max(to - 0.5 * foot, vec2(-half_))) / foot, 0.0, 1.0); }
-// What lies on a mirror, as a share of the light that falls on it: dust that is a little thicker here than there, and the arcs left by the
-// cloth it was wiped with. Nothing of it is seen but where a lamp or the sun shines on it.
-float dustOn(vec2 q, float wide) {
-  float much = 0.0012 + 0.0032 * field(q * 0.8, 2.0) * field(q * 3.7, 4.0);
-  for (int i = 0; i < 2; i++) {
-    vec2 at = q / 1.7 + 0.5 * float(i), one = floor(at), c = at - one - 0.5 + 0.16 * (specks(one, 11 + i) - 0.5);
-    float r = 1.7 * length(c), turned = atan(c.y, c.x), from = 6.2831853 * speck(vec3(one, 17.0 + float(i)));
-    float arm = smoothstep(0.30, 0.36, r) * (1.0 - smoothstep(0.56, 0.66, r)) * smoothstep(0.1, 0.8, cos(turned - from));
-    if (arm <= 0.0) continue;
-    // Many fine streaks, no two alike, that run into one another further off.
-    float streaks = smoothstep(0.35, 0.95, 0.6 * field(vec2(r * 62.0, 2.3 * cos(turned - from)), 5.0 + one.x * 3.0 + one.y) + 0.4 * field(vec2(r * 171.0, 3.1 * cos(turned - from)), 9.0 + one.y * 3.0 + one.x));
-    much += 0.0045 * arm * mix(streaks, 0.2, smoothstep(0.003, 0.011, wide));
-  }
-  float grains = 1.0 - smoothstep(0.0012, 0.0035, wide);
-  if (grains > 0.0) much += grains * 0.05 * step(0.9965, speck(vec3(q * 420.0, 1.0)));
-  return much;
+// What the glass and the silver leave of a look that meets them so straight, c: apart, the upper face alone, and all that comes back through it.
+float faceOf(float c) { return 0.04 + 0.96 * pow(1.0 - c, 5.0); }
+vec3 silverOf(int mirror, float c) { float in_ = 1.0 - faceOf(c); return in_ * in_ * pow(uMirror[mirror].rgb * vec3(${GREEN.map(f).join(", ")}), vec3(1.0 / inGlass(c))); }
+// A place on a mirror that a ray met. c: how straight. foot: how much of it a dot covers each way.
+Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
+  vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), line = onLine(min(on, size - on), ${f(JOINT + 0.5 * GROUND)}, foot), lean = leanOf(mirror, q);
+  c = clamp(c, 0.03, 1.0);
+  return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), (faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y)), 0.006, vec3(0.0), 0.0);
 }
-// A place on a mirror. c: how straight it is looked at. foot: how much of it a dot covers each way. near: it is looked at, not met by a ray.
-Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot, bool near) {
-  vec2 plate = mirror == 0 ? vec2(${PLATES.floor.map(f).join(", ")}) : vec2(${PLATES.ceiling.map(f).join(", ")}), q = p.xz + (mirror == 0 ? vec2(0.0, 0.55) : vec2(0.625));
-  vec2 one = floor(q / plate), on = q - one * plate, to = min(on, plate - on);
-  float seed = 23.0 + 10.0 * float(mirror);
-  vec2 lean = (specks(one, int(seed)) - 0.5) * (mirror == 0 ? ${f(2 * LEAN.floor)} : ${f(2 * LEAN.ceiling)});
-  if (near) {
-    // Rolled and polished, it waves by less than a hair; along its edges it falls away a little.
-    float e = 0.05;
-    vec2 w = p.xz * 2.3;
-    float k = 3.0 + one.x * 5.0 + one.y * 17.0, h = field(w, k);
-    lean += ${WAVE.toFixed(6)} * vec2(field(w + vec2(e, 0.0), k) - h, field(w + vec2(0.0, e), k) - h) / e;
-    lean += 0.0016 * sign(on - 0.5 * plate) * exp(-to / 0.011);
-  }
-  vec2 line = onLine(to, ${f(JOINT)}, max(foot, vec2(1e-5)));
-  float joint = max(line.x, line.y);
-  // Seen along it, silver leaves nearly all.
-  vec3 leaves = mix(uMirror[mirror].rgb, vec3(1.0), 0.7 * pow(1.0 - clamp(c, 0.0, 1.0), 5.0)) * (1.0 - 0.96 * joint);
-  float dust = near ? dustOn(p.xz, max(foot.x, foot.y)) : 0.002;
-  return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), leaves * (1.0 - dust), dust + 0.02 * joint);
+#ifndef WORK
+// What visitors leave on a mirror floor in a week, from 0 to 1: the mop's strokes, dust, and the marks of shoes, most where they walk along the works and stand about a bench.
+float wornAt(vec2 p) {
+  float off = toWall(p), trod = smoothstep(0.1, 0.8, off) * (1.0 - 0.4 * smoothstep(1.7, 3.0, off));
+  for (int i = 0; i < 2; i++) { float by = length(max(abs(p - uStands[i].xy) - uStands[i].zw, 0.0)) - 0.55; trod = max(trod, 1.3 * exp(-9.0 * by * by)); }
+  // Read twice, turned and at two sizes that never line up: here the one is seen and there the other, so no shoe is met again.
+  vec2 a = (p + uOwn) / ${f(WORN)}, x = dFdx(p) / ${f(WORN)}, y = dFdy(p) / ${f(WORN)};
+  mat2 other = mat2(0.654, 0.511, -0.511, 0.654);
+  return trod * mix(textureGrad(uFloor, a, x, y).r, textureGrad(uFloor, other * a, other * x, other * y).r, smoothstep(0.42, 0.58, field(p * 0.8 + uOwn, 6.0)));
 }
+// A place on a mirror that is looked at from the way v. r: two numbers of chance. At rest each picture follows one of all the ways the light may have come, as often as it does.
+Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
+  bool rest = uRest > 0.5;
+  float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, blurred = 0.01;
+  if (SILVERED && mirror == 0) { worn = wornAt(p.xz); blurred = 0.02 + 0.4 * smoothstep(0.2, 0.9, worn); }
+  else worn = 0.1 * field(p.xz * 1.1, 2.0);
+  vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), t = on / size - 0.5, to = min(on, size - on), mine = specks(q / size, 41 + mirror);
+  if (rest) foot = vec2(1e-5);
+  vec2 line = onLine(to, ${f(JOINT)}, foot), cut_ = onLine(to, ${f(JOINT + GROUND)}, foot) - line;
+  float seam = max(line.x, line.y), ground = min(max(cut_.x, cut_.y), 1.0 - seam);
+  vec2 lean = leanOf(mirror, q) + ${f(4 * BELLY)} * (mine.x - 0.35) * t + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(24.0 * on.y + 40.0 * mine.x));
+  // A thin veil hides more of what is behind it the flatter it is looked at.
+  float veil = 1.0 - exp(-(0.002 + 0.055 * worn) / max(c, 0.1));
+  Plate made = Plate(n, face + silverOf(mirror, c), 0.5 * veil, vec3(-v.x, 0.0, -v.z) * aside(mirror, c), 0.0);
+  if (rest) {
+    // From the glass's upper face, or from the silver under it.
+    if (r.x < face) { made.leaves = vec3(1.0); made.up = vec3(0.0); }
+    else made.leaves = silverOf(mirror, c) / (1.0 - face);
+    // Where a sole left its grease the glass is dull: some of the light goes astray.
+    if (r.y < blurred) { float a = 384.0 * r.x, w = r.y / blurred; lean += 0.1 * sqrt(w / (1.08 - w)) * vec2(cos(a), sin(a)); made.soft = 0.3; }
+    // The ground edge faces the joint, and catches the light from there.
+    lean += 0.9 * sign(t) * step(0.5, cut_);
+  } else {
+    made.leaves *= 1.0 - blurred;
+    made.dust += 0.6 * blurred;
+  }
+  made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
+  made.leaves *= (1.0 - 1.6 * veil) * (1.0 - seam) * (1.0 - (rest ? 0.35 : 1.0) * ground);
+  made.dust = mix(mix(made.dust, rest ? 0.12 : 0.4, ground), 0.045, seam);
+  return made;
+}
+#endif
 // How much of the sun the roof lets in to a place, whatever else stands in the room (as sunAt has it), and how far up a ray has to be clear.
 float roofLets(vec3 p, float wide, out float up) {
   bool high = p.y > uHigh.y - 0.0005;
@@ -142,10 +180,12 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) {
   vec3 down = vec3(s.x, -s.y, s.z);
   float up = 0.0, on = 0.0, back = 0.0, facing = dot(n, uSunWay), under = p.y > 0.002 && uMirror[0].a > 0.5 ? dot(n, down) : 0.0, far = p.y / s.y, blur = wide + ${f(2 * SUN_DISC)} * far, waves = 1.0;
   vec3 q = vec3(p.x + down.x * far, 0.0, p.z + down.z * far);
+  // Each plate sends its share of the patch a little aside.
+  if (under > 0.0) q.xz -= 2.0 * p.y * leanOf(0, inPlates(0, q.xz));
   if (facing > 0.0) straight = facing * roofLets(p, wide, up);
   if (under > 0.0) {
     back = under * roofLets(q, blur, on);
-    vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(q.xz + vec2(0.0, 0.55), plate), line = onLine(min(at, plate - at), ${f(1.6 * JOINT)}, vec2(1.4 * blur));
+    vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(q.xz + vec2(0.0, 0.55), plate), line = onLine(min(at, plate - at), ${f(JOINT + 0.5 * GROUND)}, vec2(1.4 * blur));
     waves = (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (field(q.xz * 3.1, 8.0) + 0.6 * field(q.xz * 7.7, 9.0) - 0.8));
   }
   bool side = false;
@@ -171,7 +211,8 @@ vec3 skySeen(vec3 d) { return skyAt(d); }
 #ifdef GARDEN
 vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenAt(p, d, uDot); }
 #endif
-Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot, bool near) { return Plate(n, vec3(0.0), 0.0); }
+Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) { return Plate(n, vec3(0.0), 0.0, vec3(0.0), 0.0); }
+Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) { return plateOf(mirror, p, n, 1.0, foot); }
 vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) { straight = sunAt(p, n, wide, r); return vec3(straight); }
 #endif
 `;

@@ -229,6 +229,8 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
 
   return {
     outside,
+    /** What a pane is drawn with, for whoever makes the programs (`photo.ts`). */
+    material,
     /** The garden by way of the room's flat mirrors, for the room's shader (`gardenSeen` in `glsl/mirror.ts`). */
     mirrored,
     /**
