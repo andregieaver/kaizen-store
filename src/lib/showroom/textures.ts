@@ -1021,7 +1021,7 @@ const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,
  * For the photoreal look (D1080), as a museum sets a label: a heavier title, the artist, then what the work is made of and when in a smaller type, close together. Black on
  * white card, finer the fewer there are; the light gives it its edge. The white has a breath of warmth: cream looks beige by lamplight, and a cold white like tracing paper by day.
  */
-export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fffcf5", rim: null, ink: "#0e0d0c", second: "#262422", type: [25, 20, 16.5], weight: 600, gaps: [3, 7, 5], fits: true });
+export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fffcf5", rim: null, ink: "#0e0d0c", second: "#262422", type: [25, 20, 18], weight: 600, gaps: [3, 7, 5], fits: true });
 /** The good grotesque of each system, for a store whose theme has no typeface of its own: what a browser takes for "sans-serif" is a screen's type, and looks it on a wall. */
 export const labelType = (body: string) => (/^\s*["']?(sans-serif|system-ui|ui-sans-serif|arial|helvetica["']?\s*(,|$))/i.test(body) ? `"Helvetica Neue", Inter, Roboto, "Segoe UI", ${body}` : body);
 
@@ -1045,10 +1045,14 @@ export function plaqueWords(g: Pick<CanvasRenderingContext2D, "measureText" | "f
       const size = i ? rest : second;
       g.font = `400 ${size * share}px ${body}`;
       if (!style.fits) return put(line, size, false, apart);
-      // A year, or a price, stays with the word before it.
-      const text = line.replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0"), room = (0.995 * most) / g.measureText(text).width;
-      if (room > 0.84) g.font = `400 ${size * share * Math.min(1, room)}px ${body}`;
-      for (const part of evenLines(g, text, most)) put(part, size, false, apart);
+      // A year, or a price, stays with the word before it. And where a type a little smaller saves a break, it is set in that.
+      const text = line.replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0");
+      const broken = (part: number) => {
+        g.font = `400 ${size * share * part}px ${body}`;
+        return evenLines(g, text, most);
+      };
+      const whole = broken(1).length;
+      for (const part of broken([0.97, 0.94, 0.91, 0.88, 0.85].find((less) => broken(less).length < whole) ?? 1)) put(part, size, false, apart);
     });
     return { rows, fits };
   };

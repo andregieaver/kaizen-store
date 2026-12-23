@@ -192,7 +192,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // In a mirror they are turned round, and so is the side they are seen from.
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint), uIn: { value: seenIn } }, defines: kindOf(many ? { MANY: 1 } : {}), side: seenIn < 0 ? THREE.FrontSide : THREE.DoubleSide, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   // Drawn first, and only how near everything is: then each dot's rays are followed once, for what is seen there.
-  const nearMaterial = keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.NEAR_FRAGMENT, colorWrite: false }));
+  const nearMaterial = keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.NEAR_FRAGMENT, uniforms: { uEye: uniforms.uEye, uDot: uniforms.uDot }, colorWrite: false }));
 
   const plane = new THREE.Mesh(keep(new THREE.PlaneGeometry(2, 2)));
   plane.frustumCulled = false;
@@ -290,18 +290,19 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   function shapeOf(pieces: readonly DrawnPiece[]): THREE.BufferGeometry {
     const count = pieces.length * 4;
-    const [place, normal, at, light, disc, info, near, sides] = [3, 3, 2, 2, 3, 1, 4, 2].map((n) => new Float32Array(count * n));
+    const [place, normal, at, light, disc, info, near, sides, beyond] = [3, 3, 2, 2, 3, 1, 4, 2, 3].map((n) => new Float32Array(count * n));
     const index: number[] = [];
-    const hair = (side: Triple) => (long(side) > 0.05 && pieces[0].work < 0 ? 0.0003 / long(side) : 0);
+    // Which way a corner is moved to make a piece a hair larger than it is, or what lies behind shows as a thread of light where two pieces meet: how far is the vertex shader's to say.
+    const hair = (side: Triple, sign: number) => (long(side) > 0.05 ? sign / long(side) : 0);
     pieces.forEach((p, i) => {
       const n = cross(p.u, p.v);
       const far = Math.hypot(...n) || 1;
       const { lit } = p;
       [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([s, t], k) => {
         const v = i * 4 + k;
-        // A hair larger than it is, or what lies behind shows as a thread of light where two pieces meet.
-        const [a, b] = [s + (2 * s - 1) * hair(p.u), t + (2 * t - 1) * hair(p.v)];
-        place.set([p.o[0] + p.u[0] * a + p.v[0] * b, p.o[1] + p.u[1] * a + p.v[1] * b, p.o[2] + p.u[2] * a + p.v[2] * b], v * 3);
+        const [a, b] = [hair(p.u, 2 * s - 1), hair(p.v, 2 * t - 1)];
+        place.set([p.o[0] + p.u[0] * s + p.v[0] * t, p.o[1] + p.u[1] * s + p.v[1] * t, p.o[2] + p.u[2] * s + p.v[2] * t], v * 3);
+        beyond.set([p.u[0] * a + p.v[0] * b, p.u[1] * a + p.v[1] * b, p.u[2] * a + p.v[2] * b], v * 3);
         normal.set([n[0] / far, n[1] / far, n[2] / far], v * 3);
         at.set([p.at[0] + p.at[2] * s, p.at[1] + p.at[3] * t], v * 2);
         light.set([lit[0] + lit[2] * s, lit[1] + lit[3] * t], v * 2);
@@ -313,7 +314,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
     });
     const shape = once(new THREE.BufferGeometry());
-    for (const [name, values, n] of [["position", place, 3], ["normal", normal, 3], ["at", at, 2], ["light", light, 2], ["disc", disc, 3], ["info", info, 1], ["near", near, 4], ["size", sides, 2]] as const) shape.setAttribute(name, new THREE.BufferAttribute(values, n));
+    for (const [name, values, n] of [["position", place, 3], ["normal", normal, 3], ["at", at, 2], ["light", light, 2], ["disc", disc, 3], ["info", info, 1], ["near", near, 4], ["size", sides, 2], ["beyond", beyond, 3]] as const) shape.setAttribute(name, new THREE.BufferAttribute(values, n));
     shape.setIndex(index);
     return shape;
   }
