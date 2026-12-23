@@ -204,10 +204,14 @@ export function clothOf(options: Pick<RoomOptions, "blindColour" | "blindSheer">
 }
 
 /**
- * A number of a showroom's own, from its measures and those of what hangs in it: its floor's boards, veins and stains go by it, so no two
- * showrooms have the same. In steps of 64, for the shader counts on from it, and never 0.
+ * Two numbers of a showroom's own, from its measures and those of what hangs in it: its floor's boards, veins and stains go by them, so no
+ * two showrooms have the same. They say how far along and how far across the shader begins to read its picture of chance numbers, which is
+ * 256 dots wide and high: whole, from 0 to 255.
  */
-export const ownNumber = (measures: readonly number[]): number => 64 + 64 * (measures.reduce((sum, v) => Math.imul(sum ^ Math.round(v * 1000), 16777619) >>> 0, 2166136261) % 4093);
+export const ownNumber = (measures: readonly number[]): [along: number, across: number] => {
+  const one = measures.reduce((sum, v) => Math.imul(sum ^ Math.round(v * 1000), 16777619) >>> 0, 2166136261) % 65521;
+  return [one % 256, Math.floor(one / 256)];
+};
 
 /** The floors by the number the shader knows each by. */
 export const LAID = Object.keys(FLOORS) as FloorKey[];

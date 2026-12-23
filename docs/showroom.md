@@ -75,7 +75,7 @@ designs come later.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone, marble, dark limestone and chequered tiles
   are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade, a shine and
   a lean (up to 0.15 degrees) of its own, so what the floor mirrors breaks from piece to piece and nothing repeats in two rooms. No two
-  showrooms have the same floor either: all of it goes by a number made of the room's measures and those of its works (`ownNumber()`). Joints
+  showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, the trowel's sweeps, broad patches, a hairline crack in some panels, sawn cuts with worn edges, and a duller strip along the walls; close by, while the visitor
   stands still, sand and pinholes of a millimetre or two. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
