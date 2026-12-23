@@ -108,7 +108,8 @@ designs come later.
   chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page
   (`programs.ts`) in three lots (`lotsOf`): with the first the look is on, with the second what the room mirrors comes in over a third of a second,
   and the last are those of the pictures at rest. A room with a mirror floor or ceiling waits for the first two. A visitor at the door waits no more
-  than four seconds after the ordinary look can be seen; until the photoreal one is there the room has that.
+  than four seconds after the ordinary look can be seen; until the photoreal one is there the room has that. Then it comes in over half a second
+  for whoever stands still, and at once for whoever is on the move or asked for less motion.
 - **How the look is held against photographs.** The workflow `light.yml`, run by hand on a branch, traces and draws rooms of `looks.json` with
   that branch's code. The works it hangs are small copies of our own (`services/light/page/pictures/`, 31 paintings in the public domain from
   the Art Institute of Chicago's open collection, CC0); no store's page uses them.
