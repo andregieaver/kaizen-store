@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+
+import { glassOf, slatTurn } from "./glass-pieces";
+import { FRAMES, outerSize, planHanging } from "./hanging";
+import { jobOf } from "./light-job";
+import { facing, litRoom } from "./light-map";
+import type { Piece } from "./light-map";
+import type { RoomChoices, Triple } from "./options";
+import { raysOf } from "./rays";
+import { firstMet } from "./rays-test-support";
+import { cross, dot, solidRoom, STUFFS } from "./solid";
+import type { SolidWork } from "./solid";
+import { drawnPieces } from "./straight";
+
+/** The photoreal room's glass on the garden (D1080): the window walls, the corner windows and their blinds as solid things. */
+
+const works = (count: number): SolidWork[] => Array.from({ length: count }, (_, i) => ({ width: [0.5, 0.9, 1.2][i % 3], height: [0.7, 0.6, 0.8][i % 3], bare: false }));
+const GLASS = ["garden", "cornerWest", "cornerEast", "garden2", "corner2West", "corner2East"] as const;
+
+function room(two: boolean, on: readonly boolean[], blinds: "none" | "vertical", turn = 0.76, count = two ? 14 : 5) {
+  const hung = works(count);
+  const [garden, west, east, garden2, west2, east2] = on;
+  const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: two ? 2 : 1, garden, corners: { west, east }, second: { garden: garden2, corners: { west: west2, east: east2 } } });
+  const solid = solidRoom(plan, hung, { frames: "black", passage: two ? "black" : "none", plaques: "beside", blinds, blindTurn: turn, cornerBlinds: blinds, cornerBlindTurn: turn });
+  return { plan, solid, lit: litRoom(solid) };
+}
+const each = (count: number) => Array.from({ length: 2 ** count }, (_, i) => Array.from({ length: 6 }, (_, k) => k < count && Boolean(i & (1 << k))));
+
+function ways(count: number, seed: number): Triple[] {
+  let at = seed;
+  const chance = () => (at = (at * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: count }, () => {
+    const [up, round] = [2 * chance() - 1, 2 * Math.PI * chance()];
+    const flat = Math.sqrt(1 - up * up);
+    return [flat * Math.cos(round), up, flat * Math.sin(round)];
+  });
+}
+
+/** Every piece a ray goes through, the nearest first. */
+function through(pieces: readonly Pick<Piece, "o" | "u" | "v" | "stuff" | "hole">[], from: Triple, way: Triple) {
+  return pieces
+    .flatMap((piece) => {
+      const n = cross(piece.u, piece.v);
+      const down = dot(n, way);
+      if (Math.abs(down) < 1e-12) return [];
+      const far = dot([piece.o[0] - from[0], piece.o[1] - from[1], piece.o[2] - from[2]], n) / down;
+      if (far < 1e-6) return [];
+      const q = [0, 1, 2].map((i) => from[i] + way[i] * far - piece.o[i]) as Triple;
+      const [s, t] = [dot(cross(q, piece.v), n) / dot(n, n), dot(cross(piece.u, q), n) / dot(n, n)];
+      const r = Math.hypot(2 * s - 1, 2 * t - 1);
+      return s < 0 || s > 1 || t < 0 || t > 1 || (piece.hole >= 0 && (r > 1 || r < piece.hole)) ? [] : [{ piece, far, from: down }];
+    })
+    .sort((a, b) => a.far - b.far);
+}
+/** Whether a ray ends in the joint between a wall and the floor, which goes a few millimetres into the wall: the floor does not. */
+function atFoot(rooms: ReturnType<typeof room>["plan"]["rooms"], from: Triple, way: Triple) {
+  const far = -from[1] / way[1];
+  const [x, z] = [from[0] + way[0] * far, from[2] + way[2] * far];
+  return far > 0 && rooms.some((one) => [Math.abs(x - one.cx) - one.x / 2, Math.abs(z - one.cz) - one.z / 2].some((past) => past > 0 && past < 0.01));
+}
+const eyesOf = (plan: ReturnType<typeof room>["plan"]): Triple[] => plan.rooms.map((one) => [one.cx + 0.31, 1.52, one.cz + 0.83]);
+
+describe("a room with glass on the garden", () => {
+  it.each([false, true])("is shut but for its glass, whichever of it an owner has (two rooms: %s)", (two) => {
+    const all = each(two ? 6 : 3);
+    for (const [i, on] of all.entries()) {
+      const { plan, solid, lit } = room(two, on, i % 2 ? "vertical" : "none", 0.76, 3);
+      const rays = raysOf(drawnPieces(lit, solid.works, plan.rooms));
+      expect(rays.deep).toBeLessThan(24);
+      for (const eye of eyesOf(plan)) {
+        for (const way of ways(150, 7 + i)) {
+          const hit = firstMet(rays, eye, way);
+          if (!atFoot(plan.rooms, eye, way)) expect(hit, `${GLASS.filter((_, k) => on[k]).join(", ")}: a ray towards ${way.map((v) => v.toFixed(2)).join(", ")} leaves the room`).not.toBeNull();
+        }
+      }
+    }
+  });
+
+  it.each([
+    [[true, false, false], "none"],
+    [[true, false, true], "vertical"],
+    [[false, true, true], "vertical"],
+    [[true, true, true, true, true, true], "vertical"],
+    [[false, true, false, true, false, false], "none"],
+  ] as const)("is seen from its right side, and nothing stands behind a pane (%j, blinds %s)", (on, blinds) => {
+    const { plan, solid, lit } = room(on.length > 3, on, blinds, 0.62);
+    const shut = solid.shut.map((sheet) => ({ ...sheet, hole: sheet.cut?.kind === "hole" ? -2 : -1 }));
+    let out = 0;
+    for (const eye of eyesOf(plan)) {
+      for (const way of ways(420, 5)) {
+        const met = through(lit.pieces, eye, way);
+        expect(met.length).toBeGreaterThan(0);
+        // A ray may just enter a lamp's head and meet it from within.
+        const at = [0, 1, 2].map((i) => eye[i] + way[i] * met[0].far);
+        if (solid.spots.some((spot) => Math.hypot(...at.map((v, i) => v - spot.at[i])) < 0.2)) continue;
+        expect(met[0].from, `${met[0].piece.stuff} is seen from behind towards ${way.map((v) => v.toFixed(2)).join(", ")}`).toBeLessThan(1e-9);
+        if (met[0].piece.stuff !== "window") continue;
+        out += 1;
+        // Beyond the glass there are only its own frames, those of another window, or the house's own walls seen from outside.
+        expect(["metal", "window", "joint", undefined]).toContain(met[1]?.piece.stuff);
+        expect(through(shut.filter((sheet) => sheet.hole === -1), eye, way).filter(({ far }) => far < met[0].far + 0.2)).toEqual([]);
+      }
+    }
+    if (blinds === "none" || on[0]) expect(out).toBeGreaterThan(blinds === "none" ? 40 : 3);
+  });
+
+  it("hangs its slats as the ordinary look does, the second room's as in a mirror", () => {
+    const { plan } = room(true, [true, true, false, true, false, false], "vertical");
+    const [first, second, end, side] = glassOf(plan, { blinds: "vertical", blindTurn: 0.76, cornerBlinds: "vertical", cornerBlindTurn: 0.5 });
+    expect([first.along, second.along]).toEqual([[0, 0, 1], [0, 0, -1]]);
+    expect([first.out, end.out, side.out]).toEqual([[1, 0, 0], [0, 0, 1], [-1, 0, 0]]);
+    expect(first.row!.count).toBe(Math.round(first.long / 0.079));
+    expect(first.row!.count * first.row!.pitch).toBeCloseTo(first.long, 9);
+    expect((first.row!.turn * 180) / Math.PI).toBeCloseTo(0.52 * 87, 9);
+    expect([slatTurn(0), slatTurn(0.5), slatTurn(1)].map((turn) => Math.round((turn * 180) / Math.PI))).toEqual([-87, 0, 87]);
+    // The end wall's row runs to the corner, and the side wall's stops short of it.
+    expect(end.row!.first).toBeLessThan(0.06);
+    expect(side.row!.first).toBeGreaterThan(0.17);
+  });
+
+  it("has two faces and two edges to every slat, their pattern told from the slat's middle", () => {
+    const { plan, lit } = room(false, [true, false, false], "vertical", 0.3);
+    const row = glassOf(plan, { blinds: "vertical", blindTurn: 0.3 })[0].row!;
+    const slats = lit.pieces.filter((piece) => piece.stuff === "blind");
+    expect(slats).toHaveLength(4 * row.count);
+    slats.forEach((piece, i) => {
+      const place = piece.at[0] / 0.25 - Math.floor(i / 4) - 0.5;
+      expect(Math.abs(place * 0.25)).toBeCloseTo(0.0445, 6);
+      expect(piece.rect).not.toBeNull();
+      // Wide across the cloth, and light enough on the sheet: at most a twentieth of it for a whole wall.
+      if (Math.abs(piece.at[2]) > 0.01) expect(piece.rect![2]).toBeGreaterThanOrEqual(9);
+    });
+    expect(slats.reduce((sum, { rect }) => sum + rect![2] * rect![3], 0) / lit.size ** 2).toBeLessThan(0.05);
+    // The two faces of a slat look away from one another.
+    expect(dot(facing(slats[0]), facing(slats[2]))).toBeCloseTo(-1, 9);
+  });
+});
+
+describe("the job of a room", () => {
+  const shapes = works(6);
+  const job = (choices: RoomChoices) => jobOf(shapes, choices);
+
+  it("says nothing of glass, cloth or a garden where there is none, so the light it has stays its own", () => {
+    for (const choices of [{ frames: "black", passage: "none" }, { frames: "oak", passage: "slats", garden: false, blinds: "vertical" }] as RoomChoices[]) {
+      const made = job(choices);
+      expect(Object.keys(made).sort()).toEqual(["colours", "room"]);
+      expect(made.room.stuffs).toEqual(STUFFS.slice(0, 22));
+      expect(Object.keys(made.colours)).not.toContain("blind");
+    }
+    // The second room's glass counts only while there is a second room.
+    expect(job({ passage: "none", garden2: true, corner2West: true })).toEqual(job({ passage: "none" }));
+  });
+
+  it("tells the tracer what lies outside, and what the blinds' cloth lets through", () => {
+    const bare = job({ passage: "none", garden: true });
+    expect(Object.keys(bare).sort()).toEqual(["colours", "outside", "room"]);
+    expect(bare.room.stuffs).toHaveLength(STUFFS.length);
+    const hung = job({ passage: "none", garden: true, blinds: "vertical", blindColour: "#ffffff", blindSheer: 1, season: "winter" });
+    expect(Object.keys(hung).sort()).toEqual(["colours", "outside", "room", "through"]);
+    // Whatever the cloth, it never gives more light than falls on it.
+    hung.colours.blind!.forEach((back, i) => expect(back + hung.through!.blind![i]).toBeLessThan(1));
+    // Snow throws more light back than a lawn.
+    expect(Math.max(...hung.outside!.map((row) => row[1]))).toBeGreaterThan(1.5 * Math.max(...bare.outside!.map((row) => row[1])));
+    // No blinds without a window to hang them at.
+    expect(job({ passage: "none", cornerWest: true, blinds: "vertical" }).through).toBeUndefined();
+  });
+});
+

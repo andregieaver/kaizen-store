@@ -133,7 +133,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       photo,
       draws: look.photoDraws,
       fits: ({ plan, shown }) => {
-        if (!solid.solidReady(plan)) return null;
         const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
         const things = solid.solidRoom(plan, works, room.options);
         return photo.fits(map.litRoom(things)) ? things.works : null;
