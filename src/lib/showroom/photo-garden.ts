@@ -128,6 +128,7 @@ interface Dots { width: number; height: number }
 /** `edges`: with how many looks at each dot the garden is drawn, for a picture of so many dots; `fine`: how its picture for a mirror is kept (`photo-plan.ts`). */
 export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, edges, fine }: Pick<GardenSeen, "made" | "lively"> & { edges: (dots: number) => number; fine: boolean }) {
   const lit = { value: new THREE.Vector4() };
+  const share = { value: 1 };
   const nothing = { value: null as THREE.Texture | null };
   const uniforms = { uLit: lit, uFrom: { ...nothing }, uDepth: { ...nothing }, uStep: { value: new THREE.Vector2() }, uSees: { value: new THREE.Vector2() }, uPart: { value: new THREE.Vector2(1, 1) }, uRange: { value: new THREE.Vector4() }, uFromEye: { value: new THREE.Vector3() }, uRaw: { value: false } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
@@ -155,7 +156,8 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     mine.scissorTest = true;
     renderer.setRenderTarget(mine);
     renderer.clear();
-    garden()!.drawn(eye, lit.value.w > 0 ? LENS.air : 0);
+    const day = lit.value.w > 0;
+    garden()!.drawn(eye, day ? LENS.air : 0, day ? share.value : undefined);
     uniforms.uStep.value.set(1 / width, 1 / height);
     uniforms.uPart.value.set(width / mine.width, height / mine.height);
     uniforms.uSees.value.set(eye.projectionMatrix.elements[0] / 2, eye.projectionMatrix.elements[5] / 2);
@@ -276,6 +278,8 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     },
     /** The garden's light in this look, as the glass lets it through. */
     lit,
+    /** How much of the sun the clouds let by, over the roof and out there alike. */
+    share,
     light(mood: MoodKey, season: SeasonKey) {
       lit.value.set(...gardenLit(mood, season));
     },

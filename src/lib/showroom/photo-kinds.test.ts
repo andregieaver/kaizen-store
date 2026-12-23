@@ -88,6 +88,8 @@ describe("what of a room is drawn by itself", () => {
     expect(raysIn(options)).toEqual({ shiny: "mirror", glazed: "mirror" });
     expect(raysIn({ ...options, frames: "canvas" })).toEqual({ shiny: "mirror" });
     expect(raysIn({ ...options, mood: "evening", ceiling: "mirror", wallShine: 1 })).toEqual({ shiny: "mirror", walls: "shine", feet: "shine", ceiling: "mirror", pane: "mirror", glazed: "mirror" });
+    // The ledge under a shining ceiling and the sides of the roof's wells are drawn with the walls, however matt those are.
+    expect(raysIn({ ...options, ceilingShine: 1 })).toEqual({ shiny: "mirror", walls: "shine", ceiling: "shine", glazed: "mirror" });
     expect(raysIn({ ...options, floor: "mirror" }).floor).toBe("mirror");
     expect([0, 0.6, 1].map((floorShine) => raysIn({ ...options, floor: "concrete", floorShine }).floor)).toEqual([undefined, undefined, "shine"]);
   });
