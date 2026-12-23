@@ -27,7 +27,7 @@ import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { kindsOf } from "./photo-kinds";
-import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY } from "./photo-look";
+import { amounts, cameraFor, FLOOR_SCANS, glowOf, LAID, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -749,18 +749,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.autoClear = clears;
   }
 
-  /**
-   * What the lens scatters of a picture, for `film` to lay over it: as wide a share of a large picture as of a small one. Close round what is
-   * bright lies most of it, or the light of a white room would lie over all that is black in it; only round a lit strip it thins out slowly.
-   */
+  /** What the lens scatters of a picture, for `film` to lay over it: as wide a share of a large picture as of a small one. Round a lit strip it thins out more slowly than round all else. */
   function scatter(camera: THREE.PerspectiveCamera, picture: THREE.Texture, width: number, height: number) {
-    const used = halves.slice(0, Math.min(halves.length, Math.max(4, Math.round(Math.log2(height / 10)))));
-    const widths = used.map((_, k) => 1 / (1 + (2 ** (k + 1) * 400) / height));
-    const all = widths.reduce((sum, one) => sum + one, 0);
+    const shares = glowOf(height, halves.length);
+    const used = halves.slice(0, shares.length);
     let [from, w, h] = [picture, width, height];
     for (const [k, target] of used.entries()) {
       const [a, b] = [Math.max(1, w >> 1), Math.max(1, h >> 1)];
-      const share = k === 0 ? widths[0] / all : widths[k] / widths[k - 1];
+      const share = shares[k] / (shares[k - 1] ?? 1);
       if (!fits(target, a, b)) target.setSize(a, b);
       half.uniforms.uFrom.value = from;
       half.uniforms.uPressed.value = k === 0;

@@ -26,15 +26,14 @@ export const CURVE = /* glsl */ `
 uniform mat3 uBalance, uUnbalance;
 uniform float uOpen, uDeep;
 uniform vec3 uCast;
-// How dark a room is felt to be: raised to more than 1 it deepens what lies in the shade, and leaves what is lit as bright as it was.
+// How dark a room is felt to be: raised to more than 1 it deepens what lies in the shade, and leaves what is lit as bright as it was. Of no other colour, or a cream wall's shade would be yellow.
 const float LIT = 0.9;
-vec3 deepened(vec3 v, float much) { return LIT * pow(max(v, 0.0) / LIT, vec3(much)); }
+vec3 deepened(vec3 v, float much) { return v * pow(max(dot(v, vec3(1.0 / 3.0)), 1e-5) / LIT, much - 1.0); }
 // From DARK to FULL it rises evenly, STEEP; under that a little faster, and over it ever more slowly, LONG in letting go: sunlit plaster keeps some of its shape.
 const float DARK = 0.2, STEEP = 1.16, FULL = 0.56, LONG = 1.5, KNEE = DARK + (FULL - DARK) / STEEP;
 // What is brighter than a well lit white wall is taken back first, the more the brighter it is: a floor in the sun is as good as white, but there is still a floor.
 const float SUNNY = 0.8, TAKEN = 0.5;
 vec3 curve(vec3 v) {
-  v = deepened(v, uDeep);
   vec3 over = max(v - SUNNY, 0.0);
   v += 5.0 * TAKEN * (pow(1.0 + over / TAKEN, vec3(0.2)) - 1.0) - over;
   vec3 low = DARK * pow(max(v, 0.0) / DARK, vec3(STEEP)), middle = DARK + STEEP * (v - DARK), high = 1.0 - (1.0 - FULL) * pow(1.0 + STEEP * max(v - KNEE, 0.0) / (LONG * (1.0 - FULL)), vec3(-LONG));
@@ -44,7 +43,7 @@ vec3 uncurve(vec3 y) {
   vec3 low = DARK * pow(max(y, 0.0) / DARK, vec3(1.0 / STEEP)), middle = DARK + (y - DARK) / STEEP, high = KNEE + LONG * (1.0 - FULL) / STEEP * (pow(clamp((1.0 - y) / (1.0 - FULL), 0.004, 1.0), vec3(-1.0 / LONG)) - 1.0);
   vec3 v = mix(mix(low, middle, step(DARK, y)), high, step(FULL, y));
   vec3 over = max(v - SUNNY, 0.0);
-  return deepened(v + TAKEN * (pow(1.0 + over / (5.0 * TAKEN), vec3(5.0)) - 1.0) - over, 1.0 / uDeep);
+  return v + TAKEN * (pow(1.0 + over / (5.0 * TAKEN), vec3(5.0)) - 1.0) - over;
 }
 // The middle one of a colour's three, put where it was between the other two, by steps as the eye takes them: about the root of the light.
 vec3 sameHue(vec3 was, vec3 now) {
@@ -62,7 +61,7 @@ const float FOOT = 0.0018;
 vec3 shown(vec3 x) {
   vec3 v = uBalance * x * exp2(uOpen);
   v = mix(v, vec3(dot(v, vec3(1.0 / 3.0))), mixed(v));
-  vec3 y = sameHue(v, curve(v));
+  vec3 y = sameHue(v, curve(deepened(v, uDeep)));
   return FOOT + (1.0 - FOOT) * clamp((y - KEPT * dot(y, vec3(1.0 / 3.0))) / (1.0 - KEPT), 0.0, 1.0);
 }
 vec3 toScreen(vec3 v) { return mix(12.92 * v, 1.055 * pow(max(v, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, v)); }
@@ -71,7 +70,7 @@ vec3 ownColour(vec3 own, vec3 L) {
   vec3 y = own * uCast * 0.93 * pow(light, 0.85);
   y = mix(y, 0.7 + 0.29 * (1.0 - exp(-(y - 0.7) / 0.29)), step(0.7, y));
   y = mix(y, vec3(dot(y, vec3(1.0 / 3.0))), KEPT);
-  vec3 v = sameHue(y, uncurve(y));
+  vec3 v = deepened(sameHue(y, uncurve(y)), 1.0 / uDeep);
   float much = mixed(v);
   return uUnbalance * ((v - much * dot(v, vec3(1.0 / 3.0))) / (1.0 - much)) * exp2(-uOpen);
 }`;
