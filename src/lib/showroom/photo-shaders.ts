@@ -409,7 +409,7 @@ void main() {
 #ifdef WORK
   // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on. At rest, when many pictures
   // add up, every other one has it narrow and bright instead: so the crests of the paint that face lamp and eye glint out of the sheen.
-  float film = picture && !glass ? 1.5 * smoothstep(0.62, 0.3, s.rough) : 0.0, broad = uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5 ? 0.3 : 0.5;
+  float film = picture && !glass ? 1.5 * uPainted * smoothstep(0.62, 0.3, s.rough) : 0.0, broad = uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5 ? 0.3 : 0.5;
 #else
   float film = dark, broad = s.rough;
 #endif

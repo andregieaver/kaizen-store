@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { painted, saysFlat, sharpest } from "./pictures";
+import { painted, saysFlat, saysPainted, sharpest } from "./pictures";
 
 const work = (key: string, sizes = [480, 800, 1600]) => ({ key, sizes });
 
@@ -41,6 +41,11 @@ describe("which works get the strokes of a brush (D1080)", () => {
   it("are not those whose own words say that no brush made them so, in any store's language", () => {
     for (const words of ["Kyoto, poster", "Print on canvas", "Kunstdruck auf Leinwand", "Lerretstrykk 50 × 70", "Giclée", "Fotokunst", "Color woodblock print, 1834", "Watercolor, 1899", "Akvarell på papir", "Umělecký tisk"]) expect(saysFlat(["Uten tittel", words]), words).toBe(true);
     for (const words of ["Oil on jute canvas, 1888", "Impression, soleil levant", "Fjellheimen en vintermorgen", "Olje på lerret", "Printemps", "50 × 70 cm", "Acryl auf Leinwand"]) expect(saysFlat([words]), words).toBe(false);
+  });
+
+  it("are those whose words say oil or the like, though they be black and white", () => {
+    for (const words of ["Oil on linen", "Olje på lerret", "Oliemaleri", "Öl auf Leinwand", "Ölgemälde", "Huile sur toile", "Óleo sobre lienzo", "Olio su tela", "Olej na plátně", "Öljy kankaalle", "Acrylic on board", "Akryl på duk", "Acrílico"]) expect(saysPainted(["Untitled", words]), words).toBe(true);
+    for (const words of ["Print of an oil painting", "Soil and boiler", "Linocut", "Olivia", "Öland, vinter"]) expect(saysPainted([words]), words).toBe(false);
   });
 
   it("go by what has a hue: a picture all but black gets none", () => {

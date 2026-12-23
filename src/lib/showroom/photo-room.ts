@@ -9,7 +9,7 @@ import { PHOTO_BASE } from "./options";
 import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./options";
 import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
-import { saysFlat } from "./pictures";
+import { saysFlat, saysPainted } from "./pictures";
 import type { HungBox } from "./solid";
 import { lettering, plaques, printed } from "./textures";
 import type { Fonts } from "./textures";
@@ -125,7 +125,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       held.photo.build(
         {
           plan: parts.plan,
-          works: parts.shown.map((work, i) => ({ key: work.key, bare: work.bare === true, flat: saysFlat([work.title, ...work.lines]), cell: cells[i] })),
+          works: parts.shown.map((work, i) => ({ key: work.key, bare: work.bare === true, flat: saysFlat([work.title, ...work.lines]), oil: saysPainted([work.title, ...work.lines]), cell: cells[i] })),
           boxes,
           plaques: canvas,
           sticker: parts.stickers && parts.stickerMap ? { mesh: parts.stickers, map: parts.stickerMap } : null,

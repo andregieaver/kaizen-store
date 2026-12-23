@@ -54,7 +54,7 @@ const SAME = 0.006;
 /** The side of the picture of how a painted wall leans. */
 const PLASTER = 1024;
 
-export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it. */ flat?: boolean; /** The plaque's place on the sheet of plaques. */ cell: { u0: number; u1: number; v0: number; v1: number } }
+export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques. */ cell: { u0: number; u1: number; v0: number; v1: number } }
 /** What hangs flat on a wall over its paint: a sold work's sticker, the store's name. */
 export interface PhotoDecal { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; map: THREE.Texture; tint: Triple }
 export interface PhotoRoom { plan: HangingPlan; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
@@ -641,7 +641,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       pen.drawImage(map.image as CanvasImageSource, 0, 0, side, side);
       const dots = pen.getImageData(0, 0, side, side).data;
       (layers.image.data as Uint8Array).set(dots, index * side * side * 4);
-      one.own.uPainted.value = one.work.flat ? 0 : painted(dots);
+      one.own.uPainted.value = one.work.flat ? 0 : one.work.oil ? 1 : painted(dots);
       layers.needsUpdate = true;
     }
     stale = true;

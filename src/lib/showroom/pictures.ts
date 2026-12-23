@@ -48,6 +48,10 @@ const FLAT = new RegExp(`(^|[^\\p{L}])(${BEGINS})|(${ENDS})($|[^\\p{L}])`, "iu")
  */
 export const saysFlat = (words: readonly string[]): boolean => words.some((line) => FLAT.test(line));
 
+const THICK = /(^|[^\p{L}])(oils?(?!\p{L})|acr[yií]l|akr[yi]l|tempera|huile|[oó]leo|olio(?!\p{L})|olej|ol[ji]e|olja|öljy|öl(?!\p{L})|öl(farb|gem|bild))/iu;
+/** Whether they say that it was painted in oil or the like: then it has strokes and varnish though it be all in one hue. */
+export const saysPainted = (words: readonly string[]): boolean => !saysFlat(words) && words.some((line) => THICK.test(line));
+
 export function pictureLoader({
   pictures,
   uniforms,
