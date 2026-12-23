@@ -1,5 +1,5 @@
 // draw.mjs <page's folder> <views.json> <number of the view> <out folder> : draws one view of a room and writes <its name>.png. A view:
-// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, angle?: "d3d11", walk?: { from: { x, z, yaw, pitch }, pictures?: 6 } }.
+// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, at?: 40000, angle?: "d3d11", walk?: { from: { x, z, yaw, pitch }, pictures?: 6 } }.
 // With `walk` the visitor comes to the pose from there: each picture on the way is written as it is seen on the move (<its name>-1.png and on, the last
 // of them from the pose itself), and then the one at rest. Drawn without a graphics card, so minutes a view. On Windows the browser hands the shaders
 // to Direct3D and on a Mac to Metal, as it does on visitors' own machines: how long they take to be made there is said for each view.
@@ -35,6 +35,8 @@ page.on("pageerror", (error) => wrong.push(error.message));
 page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
 const more = JSON.stringify({ ...(view.scale > 1 ? {} : { quality: "low" }), ...view.more });
 const clock = view.clock ? await listen(page) : null;
+// Every picture at the same time of the clock (`at`, in seconds), so that two of them differ by nothing but what was changed: the clouds are where they were, and none is before the sun.
+await page.addInitScript((at) => void (Date.now = () => at * 1000), view.at ?? 40_000);
 const opened = Date.now();
 await page.goto(`http://localhost:${server.address().port}/index.html?room=${view.room}&more=${encodeURIComponent(more)}${view.light ? `&light=${view.light}` : ""}`);
 const card = await page.evaluate(() => {

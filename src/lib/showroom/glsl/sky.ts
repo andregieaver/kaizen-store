@@ -191,7 +191,7 @@ vec2 dirtAt(vec2 at, float wide) {
   silt = max(silt, 0.8 * blot * (0.3 + 1.2 * fine) * exp(-min(side, top) / 0.006));
   vec2 pane = floor((at + vHalf.xy) / vHalf.xz);
   float film = (0.03 + 0.07 * speck(vec3(pane, 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, 8.0)));
-  film += 0.16 * smoothstep(0.42, 0.9, noise(vec3(at.y * 14.0, at.x * 1.3, 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
+  film += 0.11 * smoothstep(0.42, 0.9, noise(vec3(at.y * 14.0, at.x * 1.3, 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
   if (wide < 0.012) for (int k = 0; k < 2; k++) {
     vec2 cell = at * (k == 0 ? 26.0 : 61.0) + float(k) * 7.3, i = floor(cell), o = fract(cell) - 0.5;
     float any = speck(vec3(i, 11.0 + float(k * 10))), round_ = 0.05 + 0.14 * speck(vec3(i, 12.0 + float(k * 10)));
@@ -201,13 +201,13 @@ vec2 dirtAt(vec2 at, float wide) {
   }
   return clamp(vec2(film, silt), 0.0, 0.92);
 }
-// The few leaves that lie on it, most of them where the water left them. How much of one covers a place, thickest along its rib.
+// The few leaves that lie on it, most of them where the water left them, and never two together: those would be a bird. How much of one covers a place, thickest along its rib.
 float leafAt(vec2 at, float wide) {
   float sum = 0.0;
   for (int k = 0; k < 4; k++) {
     vec3 any = vec3(float(k), floor(vHalf.y * 100.0), 40.0);
     float along = speck(any), out_ = speck(any + vec3(0, 0, 1)), turn = 6.283 * speck(any + vec3(0, 0, 2)), long_ = 0.030 + 0.022 * speck(any + vec3(0, 0, 3));
-    vec2 q = (at - vec2((k % 2 == 0 ? 1.0 : -1.0) * (vHalf.x - 0.09 - 0.6 * vHalf.x * out_ * out_ * out_), (2.0 * along - 1.0) * (vHalf.y - 0.12))) / long_;
+    vec2 q = (at - vec2((k % 2 == 0 ? 1.0 : -1.0) * (vHalf.x - 0.09 - 0.6 * vHalf.x * out_ * out_ * out_), (0.5 * (float(k) + 0.8 * along) - 0.95) * vHalf.y)) / long_;
     q = vec2(cos(turn) * q.x + sin(turn) * q.y, cos(turn) * q.y - sin(turn) * q.x);
     q.y += 0.16 * q.x * q.x - 0.08;
     float body = abs(q.x) > 1.0 ? -1.0 : 0.44 * (1.0 - q.x * q.x) * (1.0 - 0.4 * q.x) - abs(q.y), stalk = 0.045 - abs(q.y) - 2.0 * max(abs(q.x + 0.8) - 0.8, 0.0), soft = max(0.7 * wide / long_, 0.05);
