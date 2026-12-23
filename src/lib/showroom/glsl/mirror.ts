@@ -76,7 +76,8 @@ vec2 slopeOf(int mirror, vec2 q) {
 }
 // At rest each picture looks by one of all the slopes that so small a place has: the further off what it finds, the further they lie apart, and at a flat look most of all up and
 // down. spreads: how rough it is there. r: two numbers of chance.
-vec2 strays(float spreads, vec2 r) { float much = 0.92 * r.y, way = 44.0 * r.x; return spreads * sqrt(much / (1.0 - much)) * vec2(cos(way), sin(way)); }
+vec2 alike(float picture) { return fract((picture + 1.0) * vec2(0.7548776662, 0.5698402910)); }
+vec2 strays(float spreads, vec2 r) { float much = 0.88 * r.y, way = 44.0 * r.x; return spreads * sqrt(much / (1.0 - much)) * vec2(cos(way), sin(way)); }
 // How straight a look that meets the glass so straight, c, goes on through it; and how far along the mirror it comes up again, for the share of its way that goes along it. So much, times c, an image lies deeper than the glass's face.
 float inGlass(float c) { return sqrt(1.0 - (1.0 - c * c) / ${f(BENDS ** 2)}); }
 float aside(int mirror, float c) { return (mirror == 0 ? ${f((2 * THICK.floor) / BENDS)} : ${f((2 * THICK.ceiling) / BENDS)}) / inGlass(c); }
@@ -150,6 +151,11 @@ vec3 silverOf(int mirror, float c) {
 }
 // How much of a look that meets the floor so straight, c, its coat throws back: the rest goes on into the stone.
 float coatOf(float c) { return ${f(COAT)} + ${f(1 - COAT)} * pow(1.0 - c, 5.0); }
+// What a mirror leaves of a look at q of its plates, joints and all, for whoever sees it in passing. foot: how much of it a dot covers each way.
+vec3 leavesOf(int mirror, vec2 q, float c, vec2 foot) {
+  vec2 size = plateSize(mirror), on = mod(q, size), line = onLine(min(on, size - on), ${f(JOINT + 0.3 * GROUND)}, foot);
+  return (SILVERED && mirror == 0 ? vec3(coatOf(c)) : faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y));
+}
 // And what the stone there throws back of the light on it: in clouds, and each slab cut from another place in the block.
 vec3 stoneOf(vec2 q, float c) {
   float cloud = 0.62 * field(q * 1.9, 31.0) + 0.38 * field(q * 7.3, 32.0) + 0.5 * specks(q / plateSize(0), 57).x;
@@ -157,10 +163,9 @@ vec3 stoneOf(vec2 q, float c) {
 }
 // A place on a mirror that a ray met. c: how straight. foot: how much of it a dot covers each way.
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
-  vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), line = onLine(min(on, size - on), ${f(JOINT + 0.3 * GROUND)}, foot), lean = leanOf(mirror, q);
+  vec2 q = inPlates(mirror, p.xz), lean = leanOf(mirror, q);
   c = clamp(c, 0.03, 1.0);
-  if (SILVERED && mirror == 0) return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), vec3(coatOf(c) * (1.0 - 0.8 * max(line.x, line.y))), stoneOf(q, c) + 0.006, vec3(0.0), 0.0, 0.0);
-  return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), (faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y)), vec3(0.006), vec3(0.0), 0.0, 0.0);
+  return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), leavesOf(mirror, q, c, foot), vec3(0.006) + (SILVERED && mirror == 0 ? stoneOf(q, c) : vec3(0.0)), vec3(0.0), 0.0, 0.0);
 }
 #ifndef WORK
 // What visitors leave on a mirror floor in a week, from 0 to 1: the mop's strokes, dust, and the marks of shoes, most where they walk along the works and stand about a bench. off: how far off the wall is.
@@ -175,11 +180,11 @@ float wornAt(vec2 p, float off) {
 // A place on a mirror that is looked at from the way v. r: two numbers of chance. At rest each picture follows one of all the ways the light may have come, as often as it does.
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   bool rest = uRest > 0.5;
-  float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, spreads = ROUGH_CEILING;
+  float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, smeared = 0.0;
   vec3 up = vec3(-v.x, 0.0, -v.z) * aside(mirror, c);
   float off = toWall(p.xz + up.xz);
   // What a sole or a wipe left there lies on the glass as a film: it is hardly seen itself, but blurs what is seen in it.
-  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); spreads = ROUGH_FLOOR + ${f(SMEARED)} * smoothstep(0.03, 0.45, worn); }
+  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); smeared = ${f(SMEARED)} * smoothstep(0.03, 0.45, worn); }
   else worn = 0.1 * field(p.xz * 1.1, 2.0);
   vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), to = min(on, size - on), lean = slopeOf(mirror, q);
   // At rest a dot is looked at in two hundred places: a joint thinner than the dot would still be a row of dashes, if each of them found all of it or nothing.
@@ -188,7 +193,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   // A thin veil hides more of what is behind it the flatter it is looked at.
   float veil = 1.0 - exp(-(0.002 + ${f(VEILED)} * worn) / max(c, 0.1));
   bool stone = SILVERED && mirror == 0;
-  Plate made = Plate(n, stone ? vec3(coatOf(c)) : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, spreads);
+  Plate made = Plate(n, stone ? vec3(coatOf(c)) : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, smeared + (mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING));
   if (rest) {
     // From the glass's upper face, or from the silver under it. Both weigh as much, so nothing is left to chance where both show the same.
     float both = made.leaves.g;
@@ -198,14 +203,17 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
     // It is ground by hand and at no one slope, so a lamp glints along a stretch of it and not at one spot.
     vec2 edge = (0.5 + 0.8 * r.y) * sign(on - 0.5 * size) * cut_;
     lean += dot(v, n + vec3(edge.x, 0.0, edge.y)) > 0.0 ? edge : -edge;
-    lean += strays(spreads, r);
+    // All dots of a picture stray alike by as much as the mirror does everywhere, so that leaves no grain; and each its own way where a mark lies.
+    lean += strays(mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING, alike(uFrame)) + strays(smeared, r);
     // No lamp that one of the wide ones finds may stay as a white dot.
-    made.soft = max(0.3 * ground, 0.6 * spreads);
+    made.soft = max(0.3 * ground, 0.6 * smeared);
   }
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   // What would come up under a wall is dark.
   made.leaves *= step(0.0, off) * (1.0 - 1.6 * veil) * (1.0 - seam) * mix(vec3(1.0), rest ? vec3(${EDGE.leaves.map(f).join(", ")}) : vec3(0.0), ground);
-  made.dust = mix(mix(made.dust, stone ? 1.5 * made.dust : vec3(${EDGE.tone.map(f).join(", ")}) * (rest ? 1.0 : 3.4), ground), vec3(0.03), seam);
+  // On the move no ray looks for what a ground edge shows: walls, most of all.
+  vec3 cut = (stone ? 1.5 * made.dust : vec3(${EDGE.tone.map(f).join(", ")})) + (rest ? 0.0 : 0.45) * uTone[${id("wall")}].rgb;
+  made.dust = mix(mix(made.dust, cut, ground), vec3(0.03), seam);
   return made;
 }
 #endif

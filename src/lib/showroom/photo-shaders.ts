@@ -789,7 +789,7 @@ void main() {
     // As the plate they are seen in lies, and as much deeper as its glass is thick.
     vec3 n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), on = mix(uEye, vec3(p.x, 2.0 * high - p.y, p.z), (uEye.y - high) / (uEye.y + p.y - 2.0 * high));
     // At rest they stray from picture to picture as all else does that is seen in it (0: on the move).
-    vec2 lean = slopeOf(uIn, inPlates(uIn, on.xz)) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, fract(uFrame * vec2(0.7548776662, 0.5698402910)));
+    vec2 lean = slopeOf(uIn, inPlates(uIn, on.xz)) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, alike(uFrame));
     vec3 leans = n + vec3(lean.x, 0.0, lean.y);
     float c = abs(normalize(uEye - on).y);
     p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans + aside(uIn, c) * c * n;
@@ -849,7 +849,7 @@ void main() {
     float far = length(d), c = dot(d, n) / far;
     if (meets(on + n * 0.0006, d / far, far - 0.01, true, met)) discard;
     wide = (distance(uEye, on) + far) * uDot;
-    leaves = plateOf(uIn, on, n, c, max(fwidth(on.xz), vec2(wide))).leaves;
+    leaves = leavesOf(uIn, inPlates(uIn, on.xz), max(c, 0.03), max(fwidth(on.xz), vec2(wide)));
   }
 #endif
   if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {
