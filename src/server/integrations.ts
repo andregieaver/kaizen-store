@@ -31,7 +31,7 @@ import { log } from "./log";
 import { getOrder, type Address } from "./orders";
 import { safeFetch } from "./replicate-fetch";
 import { encryptionKey } from "./encryption-key";
-import { col, typedRow } from "./typed-rows";
+import { col, typedRow, typedRows } from "./typed-rows";
 import { FAILING_DAYS, openEndpoint } from "./webhook-endpoints";
 import { workBase } from "@/lib/work-paths";
 
@@ -1802,15 +1802,16 @@ function toClaimed(row: Row): Claimed {
  * connection waits on the service), so two runs never send it twice.
  */
 export async function deliverDue(limit = 50): Promise<{ delivered: number; retrying: number; failed: number }> {
-  const ids = await db().execute<Row>(sql`
-    update commerce.integration_deliveries set next_attempt_at = now() + interval '5 minutes'
-    where id in (
+  const ids = await typedRows(z.object({ id: col.uuid }), sql`
+    with due as materialized (
       select id from commerce.integration_deliveries
       where status = 'pending' and next_attempt_at <= now()
       order by next_attempt_at limit ${limit}
       for update skip locked
     )
-    returning id
+    update commerce.integration_deliveries d set next_attempt_at = now() + interval '5 minutes'
+    from due where d.id = due.id
+    returning d.id
   `);
   const claimed =
     ids.length === 0
@@ -1821,7 +1822,7 @@ export async function deliverDue(limit = 50): Promise<{ delivered: number; retry
           join commerce.stores s on s.id = d.store_id
           left join commerce.store_integrations i on i.store_id = d.store_id and i.provider = d.provider
           left join commerce.webhook_endpoints e on e.id = d.endpoint_id
-          where d.id in (${sql.join(ids.map((r) => sql`${String(r.id)}::uuid`), sql`, `)})
+          where d.id in (${sql.join(ids.map((r) => sql`${r.id}::uuid`), sql`, `)})
           order by d.created_at
         `);
   const counts = { delivered: 0, retrying: 0, failed: 0 };

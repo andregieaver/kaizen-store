@@ -8,18 +8,20 @@
 import { DULL } from "./glsl/dull";
 import { FLOOR } from "./glsl/floor";
 import { CURVE, PRESSED } from "./glsl/film";
-import { LAMPS } from "./glsl/lamps";
+import { HEADS_FACE, LAMPS } from "./glsl/lamps";
 import { PAINT, RELIEF_STUFFS, VEIL } from "./glsl/paint";
 import { RAYS } from "./glsl/rays";
 import { SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
+import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { id } from "./glsl/words";
 import { GLAZED, WORKS } from "./glsl/works";
 import { SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT } from "./glsl/dull";
-export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT } from "./glsl/film";
+export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
+export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
 export { PANE_FRAGMENT, PANE_VERTEX } from "./glsl/sky";
 
@@ -57,9 +59,9 @@ float noise(vec3 p) {
              mix(mix(speck(i + vec3(0, 0, 1)), speck(i + vec3(1, 0, 1)), f.x), mix(speck(i + vec3(0, 1, 1)), speck(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 float remap(float v, float a, float b, float c, float d) { return mix(c, d, clamp((v - a) / (b - a), 0.0, 1.0)); }
-${RAYS}${STRAIGHT}
+${RAYS}${WINDOWS}${STRAIGHT}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
-${FLOOR}${PAINT}${WOOD}
+${FLOOR}${PAINT}${WOOD}${HEADS_FACE}${CLOTH}
 // What a surface is made of, at a place on it. at: the place in its own pattern. wide: how much of it one look covers, in metres. near: it is
 // looked at, not met by a ray, so its pictures are read by how they lie on the screen.
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
@@ -73,6 +75,8 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if (stuff == ${id("lacquer")}) lacquerFace(s, p, n, at, wide, near);
   else if (stuff == ${id("steel")}) steelFace(s, p, n, wide, near);
   else if (stuff == ${id("gap")}) gapFace(s, p);
+  else if (stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
+  else if (stuff == ${id("blind")}) clothFace(s, p, n, at, wide, near);
   return s;
 }
 ${SKY}
@@ -192,7 +196,7 @@ void main() {
   vec3 V = normalize(uEye - vPlace), N = normalize(vNormal);
   float far = distance(uEye, vPlace), wide = far * uDot;
   if (shines(vStuff)) { outColor = vec4(pressed(lampSeen(vStuff, -V, N)), 0.0); return; }
-  bool pane = vStuff == ${id("pane")};
+  bool window_ = vStuff == ${id("window")}, pane = window_ || vStuff == ${id("pane")};
   Face s = surface(vStuff, vPlace, N, vAt, wide, true);
   vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
   vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
@@ -256,8 +260,11 @@ void main() {
 #endif
   if (!pane && !APART) {
     sunny = sunAt(vPlace, s.n, wide, turn);
+    // What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
+    if (vStuff == ${id("blind")}) sunny *= uFine[vStuff].y;
     L += uSunLit * sunny;
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
+    L += inTube(vStuff, vPlace, N, vAt);
   }
 #ifdef WORK
   if (vStuff == ${id("card")}) s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
@@ -285,8 +292,8 @@ void main() {
     }
   }
   if (pane) {
-    // Seen from a lit room at night, the glass in the roof is a mirror: two panes of it, each with two sides.
-    s.f0 = 0.13;
+    // Seen from a lit room at night glass is a mirror: two panes of it, each with two sides.
+    s.f0 = window_ ? 0.075 : 0.13;
     s.rough = 0.0;
     s.n = N;
   }
@@ -295,7 +302,7 @@ void main() {
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then the light on it stands for what they find.
   if (plaster && uRest < 0.5 && s.rough >= 0.35) sum += 0.8 * around_ * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
   if (vStuff == ${id("wall")} && s.rough > 0.36 && s.tone.g < 0.3) sum += smoothstep(0.36, 0.46, s.rough) * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
-  bool shiny = afar || glass || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || uSkyLit.g < 0.2 * uUsual);
+  bool shiny = afar || glass || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && vStuff != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && uRest > 0.5 || uSkyLit.g < 0.2 * uUsual);
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
@@ -335,6 +342,8 @@ void main() {
       if (max(through.x, max(through.y, through.z)) < 0.002) break;
       Met met;
       vec3 from = p + n * 0.0006;
+      // The two panes of a window lie apart: every other ray comes back from the further one, a little aside.
+      if (k == 0 && window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.5) < 0.5) from += (d - n * dot(d, n)) * 0.05 / max(dot(d, n), 0.1);
       if (!meets(from, d, 60.0, false, met)) break;
       vec3 q = from + d * met.far;
       int stuff = int(mod(met.info, 64.0) + 0.5), work = int(floor(met.info / 64.0)) - 1;
@@ -345,20 +354,23 @@ void main() {
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
       if (stuff == ${id("pane")}) { sum += through * mix(min(skyAt(d), vec3(most)), around, lost); break; }
+#ifdef GARDEN
+      if (stuff == ${id("window")}) { sum += through * mix(min(gardenAt(q, d, max(rough * rough, wide)), vec3(most)), around, lost); break; }
+#endif
       vec3 fn = normalize(met.n);
       if (dot(fn, d) > 0.0) fn = -fn;
-      if (shines(stuff)) { sum += through * mix(min(lampSeen(stuff, d, fn), vec3(most)), around, max(lost, reckoned(rough, met.far))); break; }
+      if (shines(stuff)) { sum += through * mix(held(lampSeen(stuff, d, fn), most), around, max(lost, reckoned(rough, met.far))); break; }
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       float cone = wide + (uRest > 0.5 ? 0.0 : met.far * (uDot + rough * rough * 1.6));
       Face o = surface(stuff, q, fn, at.xy + at.zw * met.st, cone, false);
       bool painted = stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5;  // the picture itself, or carried round a canvas's sides
       if (painted) o.tone = textureLod(uSmall, vec3(at.xy + at.zw * met.st, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)), 0.0)).rgb;
-      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunAt(q, fn, cone, fract(turn + 0.37));
+      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunAt(q, fn, cone, fract(turn + 0.37)) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
       if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
       rad = painted ? ownColour(o.tone, light) : o.tone * light;  // a work has its own colours in a mirror, too
       sum += through * mix(min(rad, vec3(most)), around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
-      if (o.f0 < 0.001 || stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")}) break;
+      if (o.f0 < 0.001 || stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")} || stuff == ${id("blind")}) break;
       if (uThrift) break;
       p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0;
     }

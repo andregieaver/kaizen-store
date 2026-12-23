@@ -647,9 +647,9 @@ describe("the photoreal look (D1080)", () => {
         if (draws) drawn += 1;
       }
     }
-    expect(drawn).toBeGreaterThan(20);
+    expect(drawn).toBeGreaterThan(50);
     // What it names is the setting to change; the second room's windows count only while there is one.
-    expect([photoWaits({ floor: "oak", ceiling: "mirror", garden: true }, 4), photoWaits({ ceiling: "mirror", garden: true }, 4), photoWaits({ garden: true }, 4)]).toEqual(["floor", "ceiling", "glass"]);
+    expect([photoWaits({ floor: "mirror", ceiling: "mirror", garden: true }, 4), photoWaits({ ceiling: "mirror", garden: true }, 4), photoWaits({ garden: true }, 4)]).toEqual(["floor", "ceiling", "glass"]);
     expect([photoWaits({ garden2: true }, 4), photoWaits({ garden2: true }, 12), photoWaits(undefined, 12)]).toEqual([null, "glass", null]);
   });
 

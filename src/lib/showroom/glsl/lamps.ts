@@ -1,7 +1,64 @@
 // The lamps as they are seen, and as dull surfaces mirror them (D1080). Part of `photo-shaders.ts`.
 
+import { HEAD_RADIUS, RAIL_WIDE } from "../options";
+import { HEAD, HEADS, TRACK } from "../solid";
 import { BEAM, LENS } from "./straight";
 import { f, id } from "./words";
+
+/** The track and the lamps' heads as things. Before `surface()`, which asks for them. */
+export const HEADS_FACE = /* glsl */ `
+// No more than so much of a light, in the colour it has: cut off each colour by itself, a warm lamp would come out blue.
+vec3 held(vec3 c, float most) { return c * min(1.0, most / max(max(c.r, max(c.g, c.b)), 1e-4)); }
+// Which lamp's head a piece of metal is part of, none being -1; and where on it: z along the way it points from its middle, and r out from that line.
+int headAt(vec3 p, vec2 at, out vec3 aim, out vec3 r, out float z, out float far) {
+  int lamp = at.x < ${f(HEADS.from - 0.5)} ? -1 : int((at.x - ${f(HEADS.from - 0.5)}) / ${f(HEADS.each)});
+  if (lamp < 0 || lamp >= uMany.x) return -1;
+  aim = texelFetch(uHung, ivec2(1, lamp), 0).xyz;
+  r = p - texelFetch(uHung, ivec2(0, lamp), 0).xyz + ${f(HEAD.light)} * aim;
+  z = dot(r, aim);
+  r -= z * aim;
+  far = length(r);
+  r /= max(far, 1e-5);
+  return far > 0.05 || abs(z) > 0.09 ? -1 : lamp;
+}
+// Black metal, told from other metal by its pattern (solid.ts, buildRails and buildSpot). wide: how much of it one look covers.
+void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
+  float across = at.x < ${f(TRACK)} || at.x > ${f(TRACK + RAIL_WIDE)} ? at.y - ${f(TRACK)} : at.x - ${f(TRACK)};
+  if (n.y < -0.9 && across >= 0.0 && across <= ${f(RAIL_WIDE)}) {
+    // The track from below: a lip on either side, and between them the slot the lamps hang in, out of which hardly any light comes back.
+    float open = smoothstep(-0.5, 0.5, (min(across, ${f(RAIL_WIDE)} - across) - 0.0075) / max(wide, 0.0004));
+    s.tone *= mix(1.5, 0.2, open);
+    s.f0 *= 1.0 - 0.9 * open;
+    return;
+  }
+  vec3 aim, r;
+  float z, far;
+  if (headAt(p, at, aim, r, z, far) < 0) return;
+  if (abs(dot(n, aim)) > 0.7) {
+    // Its two ends: whatever is turned has its edge taken off.
+    float bevel = max(0.0016, wide);
+    s.n = normalize(n + r * smoothstep(${f(HEAD_RADIUS)} - bevel, ${f(HEAD_RADIUS)}, far) * min(1.0, 0.002 / bevel));
+    return;
+  }
+  // Round, whatever the sixteen sides are that it is built of.
+  s.n = dot(r, n) < 0.0 ? -r : r;
+  if (dot(r, n) < 0.0) return;
+  // On the back it has ribs, to let its warmth go, and in front the seam of the ring that holds the lens.
+  float soft = wide / 0.0062, rib = (z + 0.0585) / 0.0062, in_ = fract(rib);
+  float cut = rib < 0.0 || rib > 5.0 ? 0.0 : mix(smoothstep(0.58 - 0.5 * soft, 0.58 + 0.5 * soft, in_) * (1.0 - smoothstep(1.0 - soft, 1.0, in_)), 0.4, smoothstep(0.35, 0.8, soft));
+  cut = max(cut, (1.0 - smoothstep(0.0004, 0.0004 + wide, abs(z - 0.0575))) * min(1.0, 0.0008 / wide));
+  s.tone *= 1.0 - 0.75 * cut;
+  s.f0 *= 1.0 - 0.85 * cut;
+}
+// What a lamp's own lens throws on the inside of its tube: from beside the lamp that lit rim is all one sees of its light.
+vec3 inTube(int stuff, vec3 p, vec3 n, vec2 at) {
+  vec3 aim, r;
+  float z, far;
+  if (stuff != ${id("metal")} || headAt(p, at, aim, r, z, far) < 0 || dot(r, n) > -0.7) return vec3(0.0);
+  float out_ = max(z - ${f(HEAD.lens)}, 0.0);
+  return held(uLensLit, 1.5) * (150.0 * exp(-out_ / 0.006) + 9.0);
+}
+`;
 
 export const LAMPS = /* glsl */ `
 // What a dull surface sends on along v of light that comes along l, the slant it falls at counted in (GGX, as facet() has it).
@@ -41,7 +98,7 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     vec3 q = at.xyz + t * run - p;
     float far = length(q), aside = length(q - back * max(dot(q, back), 0.0)), wide = sqrt(aside * aside + 4.0 * a * a * far * far) + 1e-4;
     float from = atan((-reach - t) / wide), to = atan((reach - t) / wide), x = wide * tan(mix(from, to, r.y));
-    lit = min(uStripLit, vec3(60.0));
+    lit = held(uStripLit, 60.0);
     d = q + x * run;
     float far2 = dot(d, d);
     much = at.w * abs(dot(two.xyz, d)) / (far2 * sqrt(far2)) * (to - from) * (wide * wide + x * x) / wide * reckoned(rough, sqrt(far2));
@@ -67,10 +124,10 @@ vec3 gleam(vec3 p, vec3 v, vec3 n, float rough, float f0, vec2 r) {
 }
 // A lamp's own face, as it is seen from a direction d (towards it).
 vec3 lampSeen(int stuff, vec3 d, vec3 n) {
-  if (stuff == ${id("strip")}) return min(uStripLit, vec3(60.0));
+  if (stuff == ${id("strip")}) return held(uStripLit, 60.0);
   // A spot's lens: as bright from inside its beam as nothing else in the room, and from beside it still far brighter than any wall.
   float straight = clamp(-dot(d, n), 0.0, 1.0);
-  return min(uLensLit * (90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), vec3(120.0));
+  return held(uLensLit * (90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), 120.0);
 }
 bool shines(int stuff) { return stuff == ${id("strip")} || stuff == ${id("lens")}; }
 `;

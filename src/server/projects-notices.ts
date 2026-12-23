@@ -87,14 +87,15 @@ async function claim(now: Date): Promise<string[]> {
   const rows = await typedRows(
     CLAIMED,
     sql`
-      update commerce.checklist_items i set assignee_told_at = ${now.toISOString()}::timestamptz
-      where i.id in (
+      with due as materialized (
         select id from commerce.checklist_items
         where assigned_at is not null and assignee_told_at is null
           and assigned_at <= ${now.toISOString()}::timestamptz - make_interval(mins => ${SETTLE_MINUTES})
         order by assigned_at limit ${PER_RUN}
         for update skip locked
       )
+      update commerce.checklist_items i set assignee_told_at = ${now.toISOString()}::timestamptz
+      from due where i.id = due.id
       returning i.id
     `,
   );

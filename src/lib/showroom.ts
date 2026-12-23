@@ -91,7 +91,7 @@ export type ShowroomGlass = (typeof SHOWROOM_GLASS)[number];
  * keeps the ordinary look, and its settings say why. The room asks the same of its own options (`photoDraws()`): a test holds the two together.
  */
 export function photoWaits(look: ShowroomLook | undefined, works: number): "floor" | "ceiling" | "glass" | null {
-  if ((look?.floor ?? "concrete") !== "concrete") return "floor";
+  if (look?.floor === "mirror") return "floor";
   if (look?.ceiling === "mirror") return "ceiling";
   const rooms = showroomPassage(look, works) === "none" ? SHOWROOM_GLASS_BY_ROOM.slice(0, 1) : SHOWROOM_GLASS_BY_ROOM;
   return rooms.some((glass) => glass.some((one) => look?.[one])) ? "glass" : null;

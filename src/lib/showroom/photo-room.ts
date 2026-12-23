@@ -7,7 +7,7 @@ import * as THREE from "three";
 import type { HangingPlan } from "./hanging";
 import { PHOTO_BASE } from "./options";
 import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./options";
-import type { Photo } from "./photo";
+import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
 import type { HungBox } from "./solid";
 import { plaques, printed } from "./textures";
@@ -33,6 +33,8 @@ export interface PhotoHost {
   parts: () => PhotoParts | null;
   pictures: Map<string, Picture>;
   changed: () => void;
+  /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
+  garden: GardenSeen;
   /** The photoreal look has taken the room over, or given it back. */
   turned: () => void;
   /** It is known now whether the light the room opened with is there. */
@@ -49,6 +51,9 @@ interface Held {
   /** What hangs in the room as it is now, as solid things; null where the light is another room's. */
   fits: (parts: PhotoParts) => readonly HungBox[] | null;
 }
+
+/** What the look is drawn with, fetched once however often it is asked for. */
+const drawing = () => Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
 
 export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let held: Held | null = null;
@@ -118,9 +123,9 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   }
 
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
-    const [code, solid, map, look] = await Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
+    const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, sharp: room.sharp, phone, calm: room.calm, changed: room.changed });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, sharp: room.sharp, phone, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
     try {
       let seen = changes;
       await Promise.all([photo.ready, photo.wear(room.options, customising)]);
@@ -165,6 +170,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     }
     if (state === "off") due = true;
     void (async () => {
+      // It comes beside the light's own note, not after it: a visitor waits at the door until both are here.
+      void drawing().catch(() => null);
       const there = await fetch(`${url}/done.json`)
         .then((answer) => (answer.ok ? (answer.json() as Promise<{ felt?: Felt }>) : null))
         .catch(() => null);
