@@ -2,8 +2,8 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, SKYLIGHTS } from "./options";
-import type { LampKey, MoodKey, RoomOptions, Triple } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, SKYLIGHTS } from "./options";
+import type { FloorKey, LampKey, MoodKey, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
 
@@ -136,6 +136,23 @@ export function clothOf(options: Pick<RoomOptions, "blindColour" | "blindSheer">
   return { back: made.map(([r]) => r) as Triple, through: made.map(([, t]) => t) as Triple };
 }
 
+/** The floors by the number the shader knows each by. */
+export const LAID = Object.keys(FLOORS) as FloorKey[];
+/** The picture each floor is drawn from, fetched only where that floor lies. `colour`: it holds the material's own colours, as a screen counts them. */
+export const FLOOR_SCANS: Record<FloorKey, { file: string; colour: boolean } | null> = {
+  concrete: { file: "floor.webp", colour: false },
+  oak: { file: "boards.webp", colour: true },
+  parquet: { file: "boards.webp", colour: true },
+  stone: { file: "stones.webp", colour: false },
+  marble: { file: "stones.webp", colour: false },
+  tiles: { file: "stones.webp", colour: false },
+  mirror: null,
+};
+/** How rough a floor of this shine is: chalky at 0, all but a mirror at 1, and everything a real floor may be in between. */
+export const floorRough = (shine: number): number => Math.max(0.02, 0.62 * (1 - shine) ** 1.63);
+/** How much of the light it mirrors, seen straight on: what any varnish or polished stone does, and only near the end a little more. */
+export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
+
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   const cloth = clothOf(options);
   const frame = FRAME_LOOKS[options.frames];
@@ -144,7 +161,7 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   return {
     wall: plain(wall, matt(options.wallShine), 0.04, 2 * options.wallGrain),
     ceiling: plain(amounts(options.ceiling === "mirror" ? CEILING_COLOUR : options.ceilingColour), matt(options.ceilingShine), 0.04, 2 * options.ceilingGrain),
-    floor: plain(amounts(options.floorColour), 0.2, 0.04, 2 * options.floorGrain),
+    floor: plain(amounts(options.floorColour), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
     gap: plain([0.01, 0.01, 0.01], 0.9, 0),
     lacquer: plain([0.004, 0.004, 0.004], 0.035, 0.0465),
     slat: plain([1, 1, 1], 0.46),

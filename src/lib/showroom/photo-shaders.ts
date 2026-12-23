@@ -36,6 +36,7 @@ uniform vec2 uPanes;                 // how long a pane of each is
 uniform vec4 uRim;                   // how much of each side of an opening the sun does not come past: left, right, far, near
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
+uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
 uniform float uFrame, uRest, uDot, uHaze, uUsual;  // uUsual: the light the works hang in
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
 uniform vec3 uEye;
