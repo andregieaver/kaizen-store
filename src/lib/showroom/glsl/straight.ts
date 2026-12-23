@@ -126,7 +126,7 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     if (much <= 0.0) continue;
     // Hardly ever does one lamp alone light a work: a fifth comes from the next one on the rail, whose shadow lies over the first, fainter and further to one side.
     // And no shadow is black: a little light comes from the glass's own dust and the lit inside of the tube.
-    vec3 apart = texelFetch(uHung, ivec2(${7 + RINGS.all}, i), 0).xyz;
+    vec4 apart = texelFetch(uHung, ivec2(${7 + RINGS.all}, i), 0), glass = texelFetch(uHung, ivec2(${8 + RINGS.all}, i), 0);
     float seen = 0.0;
     for (int j = 0; j < 6; j++) {
       int work = ((list.w >> (8 * (j >> 1))) & 255) - 1;
@@ -136,15 +136,17 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
       if (next) much *= mix(0.06, 1.0, mix(seen, now, 0.2));
       seen = now;
     }
-    // What its lens makes of the beam (straight.ts, lensOf): it is never quite round, and leans a little to one side, on each lamp another way.
-    float out_ = ${f(RINGS.each)} * sqrt(ring) * (1.0 + 0.06 * (q.x * q.x - q.x * q.y) / (ring + 0.1)), k_ = min(floor(out_), ${f(RINGS.all - 1)});
+    // What its lens makes of the beam (straight.ts, lensOf): its hottest place lies a little beside the middle, on each lamp another way, and its rings are never quite round.
+    vec2 o = q - glass.xy;
+    float out_ = ${f(RINGS.each)} * length(o) * (1.0 + 0.06 * (q.x * q.x - q.x * q.y) / (ring + 0.1)), k_ = min(floor(out_), ${f(RINGS.all - 1)}), turn = atan(o.y, o.x);
     vec4 lens = texelFetch(uHung, ivec2(7 + int(k_), i), 0);
     out_ = min(out_ - k_, 1.0);
-    much *= (((lens.x * out_ + lens.y) * out_ + lens.z) * out_ + lens.w) * (1.0 + 0.06 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd) / (1.0 + 0.1 * ring));
+    // And streaks lie over it where one facet of its reflector throws more than the next: none in the middle, and wider further out.
+    much *= (((lens.x * out_ + lens.y) * out_ + lens.z) * out_ + lens.w) * (1.0 + glass.z * (sin(5.0 * turn + odd) + sin(8.0 * turn + 2.0 * odd)) * ring / (0.6 + ring + 0.1 * ring * ring));
     // A flap before it, or the next lamp's head in the way, takes one side of its light away, softly: it is too near the lens to have an edge. What is astray further out gets past it.
-    much *= 1.0 - 0.9 * smoothstep(0.55, 1.5, -q.x * apart.x) / (1.0 + 0.25 * ring);
-    // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
-    float warm = apart.y + 0.02 * (1.0 - min(beam, 1.0));
+    much *= 1.0 - 0.9 * smoothstep(0.55, 1.5, -q.x * apart.x) / (1.0 + 0.1 * ring);
+    // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: most are a little warmer there, and some colder.
+    float warm = apart.y + glass.w * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
     if (f0 > 0.0) mirrored += much * far / facing * sheen(v, d, n, rough * rough, f0);
   }

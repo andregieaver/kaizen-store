@@ -129,8 +129,8 @@ export function lensOf(spot: Pick<SpotLamp, "at" | "warm">, i: number): (r: numb
   const past = (r: number, edge: number, soft: number) => 1 / (1 + Math.exp((edge - r) / soft));
   const [core, rim, ring] = [0.35 + 0.3 * lot(0), 1 + 0.5 * lot(1), 1.8 + 0.8 * lot(2)];
   // An old one is all core and ring.
-  const [hot, step, faint, fine] = [0.05 + 0.15 * lot(3) + 3 * spot.warm, 0.06 + 0.14 * lot(4), 0.1 + 0.3 * lot(5), 0.01 + 0.025 * lot(6)];
-  const [soft, often, turn] = [0.03 + 0.06 * lot(7), 1.6 + lot(8), 6.28 * lot(9)];
+  const [hot, step, faint, fine] = [0.06 + 0.15 * lot(3) + 1.3 * spot.warm, 0.06 + 0.14 * lot(4), 0.1 + 0.3 * lot(5), 0.02 + 0.03 * lot(6)];
+  const [soft, often, turn] = [0.03 + 0.06 * lot(7), 1.7 + lot(8), 6.28 * lot(9)];
   const made = (r: number) =>
     (1 + hot * Math.exp(-((r / core) ** 2))) *
     (1 - step * past(r, rim, soft)) *
@@ -149,14 +149,15 @@ export function ringsOf(lens: (r: number) => number): Four[] {
   });
 }
 
-/** Dots each work takes in the picture of numbers that says how it hangs and is lit: seven, then its lamp's rings, and one for what else that lamp has of its own. */
-export const HUNG_DOTS = 7 + RINGS.all + 1;
+/** Dots each work takes in the picture of numbers that says how it hangs and is lit: seven, then its lamp's rings, and two for what else that lamp has of its own. */
+export const HUNG_DOTS = 7 + RINGS.all + 2;
 /**
  * The seven: where its lamp's light starts and its power; where it points, and its beam's width to the side; the way across it, and its
  * height; the work's middle on its wall, and half its width; its right (x and z) and half its height; where it starts and ends out from the
- * wall, and half its frame's opening (nothing where it has none); its plaque's middle. The last: where a flap ends the lamp's light, how warm it is, and how
- * far beside it on the rail the lamp is that a fifth of its light comes from. After the works a row for each lit strip: its middle and how
- * wide it is, half its length along the way it runs, and the way it faces.
+ * wall, and half its frame's opening (nothing where it has none); its plaque's middle. The last two: where a flap ends the lamp's light, how warm it is, and how
+ * far beside it on the rail the lamp is that a fifth of its light comes from; how far beside the middle its hottest place lies, how much the facets of its
+ * reflector show, and how much warmer its light is at the rim. After the works a row for each lit strip: its middle and how wide it is, half its length
+ * along the way it runs, and the way it faces.
  */
 export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = []): Float32Array<ArrayBuffer> {
   const lamps = Math.max(works.length, spots.length);
@@ -165,7 +166,10 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
     made.set([...spot.at, spot.power, ...spot.aim, spot.wide[0], ...spot.side, spot.wide[1]], i * HUNG_DOTS * 4);
     made.set(ringsOf(lensOf(spot, i)).flat(), (i * HUNG_DOTS + 7) * 4);
     const lot = lotOf(spot, i);
-    made.set([spot.cut, spot.warm + 0.03 * (lot(10) - 0.5), (lot(11) < 0.5 ? -1 : 1) * (0.9 + 0.7 * lot(12)), 0], (i * HUNG_DOTS + 7 + RINGS.all) * 4);
+    // Two lamps of five have a reflector with facets, and of three neighbours one is warmer at the rim, by some 200 K, and one is colder; an old one is as warm all over.
+    const [round, rim] = [6.28 * lot(13), spot.warm > 0 ? 0.01 : [0.08, 0.02, -0.06][i % 3]];
+    const [far, facets] = [0.1 + 0.12 * lot(14), (i * 2 + 1) % 5 < 2 ? 0.075 : 0.015];
+    made.set([spot.cut, spot.warm + 0.03 * (lot(10) - 0.5), (lot(11) < 0.5 ? -1 : 1) * (0.9 + 0.7 * lot(12)), 0, far * Math.cos(round), far * Math.sin(round), facets, rim], (i * HUNG_DOTS + 7 + RINGS.all) * 4);
   });
   works.forEach(({ at, x, half, deep, open, card }, i) => made.set([...at, half[0], x[0], x[2], half[1], 0, ...deep, ...(open?.half ?? [0, 0]), ...card, 0, 0], (i * HUNG_DOTS + 3) * 4));
   strips.forEach((strip, i) => {

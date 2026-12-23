@@ -140,6 +140,26 @@ describe("the spots", () => {
     expect(flaps).toBeGreaterThan(3);
   });
 
+  it("have their hottest place a little beside the middle, facets on two of any five and a rim of another white, and still light their works as before", () => {
+    const { solid } = room(20);
+    const numbers = hungNumbers(solid.spots, solid.works);
+    const own = solid.spots.map((spot, i) => {
+      const [x, y, facets, rim] = numbers.slice((i * HUNG_DOTS + 8 + RINGS.all) * 4);
+      return { off: Math.hypot(x, y), facets, rim, lens: lensOf(spot, i) };
+    });
+    for (const { off, lens } of own) {
+      expect(off).toBeGreaterThan(0.09);
+      expect(off).toBeLessThan(0.23);
+      // What a work's middle gets, whose lamp points at it.
+      expect(lens(off)).toBeGreaterThan(0.95);
+      expect(lens(off)).toBeLessThan(1.3);
+    }
+    for (let k = 0; k + 5 <= own.length; k += 1) expect(own.slice(k, k + 5).filter(({ facets }) => facets > 0.05)).toHaveLength(2);
+    const rims = own.map(({ rim }) => rim);
+    expect(Math.min(...rims)).toBeLessThan(-0.05);
+    expect(Math.max(...rims)).toBeGreaterThan(0.07);
+  });
+
   it("are written down seven dots a work, and then their rings", () => {
     const { solid } = room(6);
     const numbers = hungNumbers(solid.spots, solid.works);

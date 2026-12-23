@@ -733,7 +733,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const flapped = Math.sign(by(8)) || 1;
     const edge = add(to, times(p.x, (flapped * placement.w) / 2));
     const cut = sort === "flap" ? flapped / Math.min(1.35, Math.max(0.6, (flapped * dot(edge, a)) / dot(edge, aim) / wide[0] + 0.35)) : 0;
-    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (side === 0 ? 1 : 0.55) * strong, work: i, cut, warm: sort === "old" ? 0.045 : 0 });
+    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (side === 0 ? 1 : 0.55) * strong, work: i, cut, warm: sort === "old" ? 0.085 : 0 });
   }
 
   // What no real room is without: a smoke detector and an air slot overhead, sockets by the floor, a switch by the doorway and a small box
