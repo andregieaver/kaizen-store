@@ -83,7 +83,7 @@ designs come later.
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone, marble, dark limestone and chequered tiles
   are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade, a shine and
-  a lean (up to 0.15 degrees) of its own, so what the floor mirrors breaks from piece to piece and nothing repeats in two rooms. No two
+  a lean (up to 0.6 degrees) of its own, so what the floor mirrors breaks from piece to piece and nothing repeats in two rooms. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, the trowel's sweeps, broad patches, a hairline crack in some panels, sawn cuts with worn edges, and a duller strip along the walls; close by, while the visitor
@@ -91,11 +91,16 @@ designs come later.
   round, and its cuts share that room out. The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts`) and the owner's colour stays what bounces.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
-  ordinary look. Where the pictures come from: `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of
-  `brushed_concrete`, `boards.webp` (eight oak boards, for both wooden floors) Poly Haven's `wood_floor`, all CC0; `stones.webp` (marble in its left half,
-  its veins in red and green and its clouds in blue, limestone in its right, both for the tiles) is our own, made by a script from noise. The marble's
-  slabs come of one block: the veins run one way through them all, and bold veins, fine ones and clouds are each read from another place and at another
-  size, so that some slabs are nearly empty and none is the twin of another. A visitor fetches only the one of the floor that lies there, 285 to 385 kB.
+  ordinary look.
+- **A photoreal floor is an ordinary day old** (D1080): people walk before the works, through the opening and round the benches (`walked()`), so there the
+  polish is duller and the grout darker, while along the walls it is left, with a little dust in the joints. On marble and tiles, clear enough to show it, lies
+  what a week leaves (`soilAt()`): the mop's strokes, dust and the marks of shoes, seen only in what the floor mirrors. A few tiles have lost a corner, and that was filled.
+- **Where the floors' pictures come from** (all CC0 or our own; a visitor fetches only the one of the floor that lies there, 270 to 385 kB):
+  `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of `brushed_concrete`. `boards.webp` (eight oak boards, for both wooden floors) is
+  Poly Haven's `wood_floor`. `limestone.webp` is our own, made by a script from noise. `marble.webp` (marble and tiles) is one photograph of a slab of Carrara,
+  `Stone-3392.jpg` of texture.ninja (CC0: "Public domain … No account, no attribution required", read on 23 December 2026): the photograph's own light was divided out
+  by a very wide blur, and eight slabs of 1.2 x 0.6 m were cut from it by a script, each at another place, so that no slab in sight is the twin of another; its
+  ninth field is `wear.webp`, the week's wear of the mirror floor, made by a script.
 - **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
   view and something moves. By day two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away and form
