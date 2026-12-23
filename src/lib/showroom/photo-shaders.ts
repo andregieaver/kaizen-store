@@ -196,6 +196,9 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
 }
 #endif
 
+// The rest of a dot goes by the edge of what took a part of it.
+#define THE_REST through *= 1.0 - takes; reach -= met.far; d = normalize(past - from); continue;
+
 void main() {
   if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; }
   if (APART && !dullFloor(vStuff)) discard;
@@ -346,9 +349,14 @@ void main() {
     float beside;
     bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
     int passed = 0;     // how many of them
+    bool by = false;    // this ray goes by the edge of what the last one met (mirror.ts, takenBy)
+    vec3 d = -v, from = p, past;
     for (int k = 0; k < GOES; k++) {
-      vec3 h = n, d;
-      if (silver >= 0) {
+      vec3 h = n;
+      bool again = by;
+      by = false;
+      if (again) passed++;
+      else if (silver >= 0) {
         d = reflect(-v, n);
         if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
         through *= plate.leaves;
@@ -382,7 +390,7 @@ void main() {
       if (max(through.x, max(through.y, through.z)) < 0.002) break;
       bool mirrored = clear && silver >= 0;  // seen in mirrors alone
       Met met;
-      vec3 from = p + n * 0.0006;
+      if (!again) from = p + n * 0.0006;
       // The two panes of a window lie apart: every other ray comes back from the further one, a little aside.
       if (k == 0 && window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.5) < 0.5) from += (d - n * dot(d, n)) * 0.05 / max(dot(d, n), 0.1);
       if (!meets(from, d, 60.0, false, met)) break;
@@ -398,25 +406,32 @@ void main() {
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
       vec3 fn = normalize(met.n);
+      if (dot(fn, d) > 0.0) fn = -fn;
+      int next = mirrorOf(stuff, q, fn);
+      float takes = mirrored && next < 0 && uRest < 0.5 && !again && !uThrift ? takenBy(met, q, d, wide + reach * uDot, past) : 1.0;
+      by = takes < 1.0;
       if (stuff == ${id("pane")} || stuff == ${id("window")}) {
         vec3 beyond = vec3(0.0);
         if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
 #ifdef GARDEN
         else beyond = gardenAt(q, d, max(rough * rough, wide));
 #endif
-        sum += through * mix(min(beyond, vec3(most)), around, lost);
+        sum += through * takes * mix(min(beyond, vec3(most)), around, lost);
+        if (by) { THE_REST }
         // At night the glass mirrors the room in turn.
         if (!mirrored || uSunLit.g > 0.0) break;
-        p = q; v = -d; n = dot(fn, d) > 0.0 ? -fn : fn; rough = 0.0; f0 = 0.13; silver = -1;
+        p = q; v = -d; n = fn; rough = 0.0; f0 = 0.13; silver = -1;
         continue;
       }
-      if (dot(fn, d) > 0.0) fn = -fn;
-      if (shines(stuff)) { sum += through * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far))); break; }
+      if (shines(stuff)) {
+        sum += through * takes * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far)));
+        if (by) { THE_REST }
+        break;
+      }
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       float cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       vec2 on = at.xy + at.zw * met.st;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
-      int next = mirrorOf(stuff, q, fn);
       if (next >= 0) {
         // Another mirror, or this one again by way of something else.
         silver = next;
@@ -449,7 +464,8 @@ void main() {
         if (much > 0.0) rad = mix(rad, whole, much);
       }
 #endif
-      sum += through * mix(min(rad, vec3(most)), around, lost);
+      sum += through * takes * mix(min(rad, vec3(most)), around, lost);
+      if (by) { THE_REST }
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
       if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35)) break;
       if (uThrift && !mirrored) break;
