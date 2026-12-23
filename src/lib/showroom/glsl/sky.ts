@@ -101,7 +101,10 @@ vec3 cloudySky(vec3 d) {
   if (late) {
     // No dusk is of one blue: a broad veil lies over it, the high clouds once more, too blurred to be known.
     c = lateSky(d) * (0.86 + 0.4 * smoothstep(0.1, 0.6, textureLod(uClouds, at * 0.13 - 0.5 * uDrift.zw, 5.5).b));
-  } else c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * highAt(at));
+  } else {
+    // What veils the sun lies before it, thin and wide, and lights up round it.
+    c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * max(highAt(at), (3.0 * uHazy - 0.36) * near));
+  }
   heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), soft, much, light, deep);
   // How much was measured by its colour. By day a cloud is twice as bright as the blue behind it, so where it looks half white it hides no more than a third.
   if (!late) much /= 2.0 - much;
@@ -122,7 +125,7 @@ vec3 cloudySky(vec3 d) {
   if (late) return c * (1.0 - givesBack(d.y)) / 0.85;
   // The sun itself, and the haze it lights.
   float bare = (1.0 - much.x) * (1.0 - much.y);
-  c += vec3(1.0, 0.96, 0.88) * (2.0 * exp(-(1.0 - toSun) * 260.0) + 1500.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);
+  c += vec3(1.0, 0.96, 0.88) * (2.0 * exp((toSun - 1.0) * 260.0 / (0.28 + 6.0 * uHazy)) + 1500.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);
   return c * uSkyLit;
 }
 `;
@@ -156,8 +159,8 @@ float noise(vec3 p) {
 export const SKY_LIVE = /* glsl */ `
 uniform sampler2D uClouds;
 uniform vec3 uSkyLit, uAfter, uSunLit, uSunWay;
-uniform float uHaze, uAge;   // uAge: the clouds' clock, in lives of a cloud
-uniform vec4 uDrift;         // how far the low layer has gone, and the high one, in tiles
+uniform float uHaze, uHazy, uAge;  // uHazy: how much of the sun a thin cloud keeps back (patch.ts); uAge: the clouds' clock, in lives of a cloud
+uniform vec4 uDrift;               // how far the low layer has gone, and the high one, in tiles
 ${CHANCE}vec4 cloudsAt(vec2 at, float soft) { return soft > 0.0 ? textureLod(uClouds, at, soft) : texture(uClouds, at); }
 ${LATE}${CLOUDY}
 `;
@@ -186,8 +189,8 @@ vec2 dirtAt(vec2 at, float wide) {
   float low = max(vHalf.x - abs(at.x) - ${f(GLAZING.edge + 0.012)}, 0.0), side = max(bars.y - ${f(GLAZING.gasket / 2)}, 0.0), top = max(bars.x - ${f(GLAZING.gasket / 2)}, 0.0);
   float blot = noise(vec3(at * 11.0, 3.0)), fine = mix(0.5, 0.6 * noise(vec3(at * 47.0, 5.0)) + 0.4 * noise(vec3(at * 130.0, 6.0)), smoothstep(0.016, 0.004, wide));
   // How far up from the edge it stood, and the line it left there; along the other bars there is only a little, that the wind brought.
-  float ended = (0.008 + 0.055 * noise(vec3(at.y * 5.0, at.x * 2.0, 7.0))) * (1.0 + 1.6 * exp(-side / 0.05)), line = max(0.003, wide);
-  float silt = (0.1 + 0.95 * blot) * (0.45 + 1.1 * fine) * smoothstep(ended + wide, 0.0, low + 0.025 * (fine - 0.5)) + 0.22 * exp(-pow((low - ended) / line, 2.0)) * blot * 0.003 / line;
+  float ended = (0.008 + 0.055 * noise(vec3(at.y * 5.0, at.x * 2.0, 7.0))) * (1.0 + 1.6 * exp(-side / 0.05)), line = max(0.003, wide), rise = (low - ended) / line;
+  float silt = (0.1 + 0.95 * blot) * (0.45 + 1.1 * fine) * smoothstep(ended + wide, 0.0, low + 0.025 * (fine - 0.5)) + 0.22 * exp(-rise * rise) * blot * 0.003 / line;
   silt = max(silt, 0.8 * blot * (0.3 + 1.2 * fine) * exp(-min(side, top) / 0.006));
   vec2 pane = floor((at + vHalf.xy) / vHalf.xz);
   float film = (0.03 + 0.07 * speck(vec3(pane, 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, 8.0)));

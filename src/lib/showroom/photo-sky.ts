@@ -59,7 +59,7 @@ export function canSee([x, y, z]: readonly number[], glass: THREE.Box3, [left, r
   return away >= 0 && (glass.max.y - y) * away <= (door - y) * reach;
 }
 
-type Shared = Record<"uEye" | "uSkyLit" | "uAfter" | "uSunLit" | "uSunWay" | "uHaze" | "uUsual" | "uHeld", THREE.IUniform>;
+type Shared = Record<"uEye" | "uSkyLit" | "uAfter" | "uSunLit" | "uSunWay" | "uHaze" | "uHazy" | "uUsual" | "uHeld", THREE.IUniform>;
 export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: Shared) {
   const uniforms = { ...shared, uBare: { value: 1 }, uClouds: { value: null as THREE.Texture | null }, uDrift: { value: new THREE.Vector4() }, uAge: { value: 0 } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PANE_VERTEX, fragmentShader: S.PANE_FRAGMENT, uniforms, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
