@@ -169,9 +169,9 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     vec2 per = vec2(1.0 / ${f(BOARD.scan)}, 236.0 / (${f(BOARD.wide)} * 2048.0));
     vec2 from = vec2(0.02 + (${f(BOARD.scan - 0.04)} - l.size.x) * some.x, (${f(BOARD.wide)} - l.size.y) * some.y);
     vec3 a = 2.0 * textureGrad(uFloor, (from + at) * per + vec2(0.0, (row * 256.0 + 10.0) / 2048.0), dx * turn * per, dy * turn * per).rgb;
-    // A few boards of every floor are a good deal darker than the rest.
+    // A few boards of every floor are a good deal darker than the rest, and browner.
     float dark = step(0.93, own(l, 8.0));
-    tone = a * (1.0 + 0.17 * shade - 0.17 * dark) / 0.988 * vec3(1.0 + 0.04 * some.x - 0.02, 1.0, 1.02 - 0.04 * some.x);
+    tone = a * (1.0 + 0.15 * shade - 0.17 * dark) / 0.988 * vec3(0.97 + 0.06 * some.x + 0.03 * dark, 1.0, 1.04 - 0.08 * some.x - 0.07 * dark);
     s.rough *= (1.0 + 0.3 * shine) * mix(1.25, 0.9, clamp(a.g, 0.0, 1.0));
     gap = 0.0003; bevel = 0.0012; dirt *= 0.16;
   } else {
@@ -219,10 +219,11 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     if (wood) lean.y += 0.004 * (l.at.y / l.size.y - 0.5);
     s.n = normalize(n + vec3(l.along.x, 0.0, l.along.y) * lean.x + vec3(across.x, 0.0, across.y) * lean.y);
     if (wood) {
-      // Wood shines across its grain: seen along it, it is darker than seen from the side.
+      // Wood shines across its grain: seen along it, it is darker than seen from the side. And its fibres come out of the board at a slant, so
+      // that it is lighter seen from one end than from the other: which boards stand out changes as one walks.
       vec2 h = normalize(uEye - p).xz;
       float c = dot(h, l.along);
-      s.tone *= 1.0 + 0.10 * min(grain, 1.0) * (dot(h, h) - 2.0 * c * c);
+      s.tone *= 1.0 + min(grain, 1.0) * (0.10 * (dot(h, h) - 2.0 * c * c) + 0.17 * (own(l, 12.0) - 0.5) * c);
     }
   }
 }
