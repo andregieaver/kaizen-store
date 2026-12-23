@@ -84,13 +84,25 @@ designs come later.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
   ordinary look. Where the pictures come from: `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of
   `brushed_concrete`, `boards.webp` (eight oak boards, for both wooden floors) Poly Haven's `wood_floor`, all CC0; `stones.webp` (marble in its left half,
-  limestone in its right, both for the tiles) is our own, made by a script from noise. A visitor fetches only the one of the floor that lies there, 285 to 385 kB.
-- **The photoreal look's sky and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
+  its veins in red and green and its clouds in blue, limestone in its right, both for the tiles) is our own, made by a script from noise. The marble's
+  slabs come of one block: the veins run one way through them all, and bold veins, fine ones and clouds are each read from another place and at another
+  size, so that some slabs are nearly empty and none is the twin of another. A visitor fetches only the one of the floor that lies there, 285 to 385 kB.
+- **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
   view and something moves. By day two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away and form
   again; after sunset the sky is still, and the glass mirrors the room twice, as two panes do. Reflections show a smooth average sky, and
-  clouds never dim the sun, whose light is part of the picture at rest. The garden is the ordinary look's own, by day as bright and pale as a
-  camera set for the room has it.
+  clouds never dim the sun, whose light is part of the picture at rest. Windows on the garden are traced like the rest of the room: panes, frames
+  and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
+  plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
+  panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
+  look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
+- **On a walk** the photoreal room is drawn with one straight ray a dot and nothing left to chance: what a dull floor mirrors is drawn first at half
+  the size, blurred as the floor is rough, so that stopping changes little but the fineness. A walk's sharpness follows the clock (`pace.ts`), down to
+  0.42 of the dots each way; where even that takes a tenth of a second a picture, whoever goes somewhere is there at once. A finished room draws nothing
+  more; with clouds or a garden in view only what is behind the glass is drawn anew.
+- **How soon the look is there** goes by its graphics programs, above all on Windows, where every function is written out in each place it is called
+  from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
+  chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. Until they are made the room has its ordinary look.
 - **How the look is held against photographs.** The workflow `light.yml`, run by hand on a branch, traces and draws rooms of `looks.json` with
   that branch's code. The works it hangs are small copies of our own (`services/light/page/pictures/`, 31 paintings in the public domain from
   the Art Institute of Chicago's open collection, CC0); no store's page uses them.

@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+
 // How long a room takes to open, and what takes the time: listens in on a page before it is opened (`listen`), and says it in words afterwards (`said`).
 // The programs a graphics card is given are named by what sets them apart, the page's own work by its functions (from the browser's profile).
 export async function listen(page) {
@@ -75,7 +77,7 @@ export async function alone(browser, page, only) {
     const key = JSON.stringify(texts);
     if (told.has(key) || (only && !key.includes(only))) continue;
     told.add(key);
-    const ms = await empty.evaluate((given) => {
+    const [ms, passed] = await empty.evaluate((given) => {
       window.gl ??= document.createElement("canvas").getContext("webgl2");
       for (const word of window.gl.getSupportedExtensions()) window.gl.getExtension(word);
       const began = performance.now();
@@ -88,11 +90,20 @@ export async function alone(browser, page, only) {
       }
       window.gl.linkProgram(program);
       const made = window.gl.getProgramParameter(program, 0x8b82);
-      return `${Math.round(performance.now() - began)}${made ? "" : ` NOT MADE: ${window.gl.getProgramInfoLog(program)}`}`;
+      const took = `${Math.round(performance.now() - began)}${made ? "" : ` NOT MADE: ${window.gl.getProgramInfoLog(program)}`}`;
+      // What the browser hands on to the system's own compiler: on Windows HLSL, on a Mac Metal's language.
+      const tells = window.gl.getExtension("WEBGL_debug_shaders");
+      return [took, window.gl.getAttachedShaders(program).map((shader) => tells?.getTranslatedShaderSource(shader) ?? "").sort((a, b) => b.length - a.length)[0]];
     }, texts);
     const heart = texts.map(([, text]) => text).sort((a, b) => b.length - a.length)[0];
     const says = name || [...heart.matchAll(/^#define (\w+)/gm)].map((found) => found[1]).slice(0, 6).join(" ") || /uniform \w+ (\w+)/.exec(heart)?.[1] || "";
     lines.push(`    ${ms}  (${length} letters) ${says}`);
+    if (length > 60_000) {
+      const file = `${told.size}-${says.replaceAll(/\W+/g, "-").slice(0, 90)}`;
+      mkdirSync("drawn/programs", { recursive: true });
+      writeFileSync(`drawn/programs/${file}.txt`, passed);
+      writeFileSync(`drawn/programs/${file}.glsl`, heart);
+    }
   }
   await empty.close();
   return lines.join("\n");

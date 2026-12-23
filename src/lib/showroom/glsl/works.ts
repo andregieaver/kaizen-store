@@ -2,12 +2,18 @@
 // Part of `photo-shaders.ts`, for the pieces that belong to a work only (its WORK half): each part says what its surface is made of, which way
 // it leans there, and in the end its own colour. What only the nose can see fades out before a dot is too wide to show it.
 
+import { BACKING, MOUNT } from "../solid";
 import { f, id } from "./words";
 
 /** How wide a thread of a canvas is, in metres. */
 const THREAD = 0.00074;
 /** The least a work's edges are taken off, in metres: a bar of a frame, and cloth turned round a stretcher. */
 const ROUND = { bar: 0.0009, cloth: 0.0022 };
+
+/** The lamp over a work shines down so much for each metre it comes towards the wall. */
+const STEEP = 1.86;
+/** Whether a piece of a mount is the card at its back. */
+export const AT_BACK = `vAt.x > ${f(BACKING / 2)}`;
 
 /** How much of each of four dots in a row there is at t of the way from the second to the third: a curve through all four that is as light and as dark as they are. */
 export const CURVED = "vec2 w0 = t * (-0.5 + t * (1.0 - 0.5 * t)), w1 = 1.0 + t * t * (-2.5 + 1.5 * t), w2 = t * (0.5 + t * (2.0 - 1.5 * t)), w3 = t * t * (-0.5 + 0.5 * t);";
@@ -22,10 +28,18 @@ float turnsAt(float far, float round_, float wide) {
 }
 vec2 turnsAt2(vec2 far, float round_, float wide) { return vec2(turnsAt(far.x, round_, wide), turnsAt(far.y, round_, wide)); }
 const float ROUND_CLOTH = ${f(ROUND.cloth)};
-// The shade along the foot of a frame's lip, and round a print along the card's window: too narrow for the sheet of light to hold. Each is told how far off those are, sideways and up.
-float shadeInside(vec2 lip, vec2 window) {
-  vec2 a = exp(-max(lip, 0.0) / 0.0045), b = exp(-max(window, 0.0) / 0.0011);
+// The shade along the foot of a frame's lip: too narrow for the sheet of light to hold. lip: how far off that is, sideways and up.
+float shadeInside(vec2 lip) {
+  vec2 a = exp(-max(lip, 0.0) / 0.0045), b = exp(-max(lip, 0.0) / 0.0011);
   return (1.0 - 0.32 * a.x) * (1.0 - 0.32 * a.y) * (1.0 - 0.3 * b.x) * (1.0 - 0.3 * b.y);
+}
+// The card at the back of a mount, of which a narrow strip is seen round the sheet that lies free before it. q: metres from the work's middle. A room's light comes from over the works:
+// above the sheet the mount's edge throws its shade there, below it the sheet does. How much of the lamps' light is left is returned.
+float behindSheet(inout vec3 L, vec2 q, float wide) {
+  vec2 off = abs(q) - uSheet;
+  float far = max(off.x, off.y), soft = max(0.0004, 0.5 * wide);
+  L *= (1.0 - 0.3 * exp((far - ${f(MOUNT.clear)}) / 0.0012)) * (1.0 - 0.3 * exp(-max(far, 0.0) / 0.0008));
+  return q.y > 0.0 ? edge(${f(MOUNT.clear - STEEP * MOUNT.card + MOUNT.card)} - off.y, soft) : 1.0 - edge(${f(STEEP * MOUNT.lifted)} - off.y, soft) * edge(-off.x, soft);
 }
 
 // The work's file. Where it has fewer dots than the screen they are joined by a curve through four of them each way: straight lines from one to the next would show as squares.
@@ -73,18 +87,22 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   s.rough = mix(0.43, 0.35, dark) + 0.2 * (texture(uPlaster, q / 1.4 + 0.3).b - 0.5);
   // Where a stroke ends the paint has a rim, steeper than all between, and there the varnish gathers: a rim that faces a steep lamp glints, but only here and there, for none is
   // whole, and mostly near the top of a work. For who stands still only: on the move so small a light would flicker.
+  // In a dark ground a file has no strokes to show, but the brush left them there too: from where the tracks of its hairs run together, one here and there still finds the lamp.
   float rim = 0.0;
   if (uRest > 0.5 && seen * uPainted > 0.0) {
-    rim = seen * uPainted * smoothstep(0.07, 0.17, length(lean)) * smoothstep(0.52, 0.76, field(q * 120.0, 2.0 + float(uWork)));
+    float here = field(q * 120.0, 2.0 + float(uWork)), some = dark * smoothstep(0.0005, 0.001, wide) * smoothstep(0.64, 0.84, here);
+    if (some > 0.0) lean += some * smoothstep(0.62, 0.84, field(vec2(260.0 * q.x + 90.0 * q.y, 560.0 * q.y - 190.0 * q.x), 8.0)) * vec2(0.8 * swell.x, 0.2);
+    rim = seen * uPainted * smoothstep(0.07, 0.17, length(lean)) * smoothstep(0.52, 0.76, here);
     lean *= 1.0 + 1.8 * rim;
     s.rough = mix(s.rough, 0.3, 0.8 * rim);
   }
   // Where the paint is thin the cloth shows through it: threads over and under, softened by size and ground. Where it is thick the brush's hairs have left their tracks, along the stroke.
   // Each stroke runs one of eight ways and ends where the next begins: turned by every small change in the picture its tracks would swirl. In an even ground they run as the painter's arm went.
+  // Black paint has no colour for a relief to shade, only the lamp's gleam, and that would make an engraving of it: so it gets less.
   float close = 1.0 - smoothstep(0.0003, 0.00062, uRest > 0.5 ? wide : 1.8 * wide);
   if (close > 0.0) {
-    float thin = uPainted > 0.0 ? field(q * 21.0, float(uWork)) - 0.55 : 0.2, much = close * (1.0 - rim) * smoothstep(0.0, 0.14, abs(thin));
-    if (thin > 0.0) lean += 0.26 * much * (ridges(q, vec2(1.0, 0.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 31.0) + ridges(q, vec2(0.0, 1.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 32.0));
+    float thin = uPainted > 0.0 ? field(q * 21.0, float(uWork)) - 0.55 : 0.2, much = close * (1.0 - rim) * (1.0 - 0.6 * dark) * smoothstep(0.0, 0.3, abs(thin));
+    if (thin > 0.0) lean += 0.19 * much * (ridges(q, vec2(1.0, 0.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 31.0) + ridges(q, vec2(0.0, 1.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 32.0));
     else {
       vec2 run = strokesAt(at, size, 0.007, log2(0.006 * float(textureSize(uPicture, 0).x) / size.x)) + 0.1 * vec2(cos(9.0 * swell.x), sin(9.0 * swell.x));
       float turned = atan(run.y, run.x) * 2.5464791 + 0.8 * field(q * 90.0, 3.0), way = floor(turned), turn = way * 0.3926991;
@@ -117,7 +135,7 @@ vec3 clothSeen(inout Face s, vec2 at, vec2 size, float deep, float over, float w
     float in_ = (0.2 * deep + 0.003 * gone * wave(run * 60.0, w)) / high, along = (run + 0.18 * deep * (field(vec2(run * 30.0, deep * 25.0), 5.0 + w) - 0.5)) / (lying ? size.x : size.y);
     in_ = (lying ? at.y : at.x) > 0.5 ? 1.0 - in_ : in_;
     own = textureLod(uPicture, clamp(lying ? vec2(along, in_) : vec2(in_, along), 0.0, 1.0), max(log2(max(wide, 0.0036 * gone) * float(textureSize(uPicture, 0).x) / size.x), 0.0)).rgb;
-    // The brush was drawn over the edge, and its hairs left their tracks.
+    // The brush was drawn over the edge, and its hairs left their tracks; a print has none there either.
     own *= 1.0 - gone * (0.12 + 0.34 * uPainted * (1.0 - smoothstep(0.0006, 0.0022, wide)) * (field(vec2(run * 640.0, deep * 38.0), w) * 0.6 + 0.4 * field(vec2(run * 210.0, deep * 60.0), w) - 0.5));
     s.rough = 0.66;
   } else if (dot(uSides.rgb, vec3(1.0)) > 1.0) {
@@ -181,4 +199,4 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
 `;
 
 /** What of a work lies behind its glass, where it has one. */
-export const GLAZED = `(vStuff == ${id("work")} || vStuff == ${id("mount")})`;
+export const GLAZED = `(OF == ${id("work")} || OF == ${id("mount")})`;

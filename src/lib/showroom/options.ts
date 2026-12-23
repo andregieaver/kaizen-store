@@ -495,9 +495,10 @@ export const CEILING_COLOUR = "#e8e5df";
 export const MOUNT_COLOUR = "#f4f1e9";
 /**
  * A work's plaque, in metres: how wide, how far its middle is from the frame's right edge, and how high its middle hangs; `under`: the
- * wall between a work's lower edge and a plaque that hangs under it.
+ * wall between a work's lower edge and a plaque that hangs under it. That far down the lamp over a work throws the shadow of its frame: a
+ * plaque nearer by hangs half in it, and the shadow's edge cuts through its title.
  */
-export const PLAQUE = { wide: 0.17, off: 0.2, y: 1.22, under: 0.06 };
+export const PLAQUE = { wide: 0.17, off: 0.2, y: 1.22, under: 0.15 };
 /**
  * Where the works' plaques hang (D1077): beside each work on its right, at one height round the room, or under each work from its left
  * edge, which leaves the wall beside a work free so works that belong together can hang close (`HUNG_CLOSE`).

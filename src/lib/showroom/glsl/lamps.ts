@@ -52,24 +52,20 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   s.tone *= 1.0 - 0.75 * cut;
   s.f0 *= 1.0 - 0.85 * cut;
 }
-// What a lamp's own lens throws on the inside of its tube: from beside the lamp that lit rim is all one sees of its light.
+// What a lamp's own lens throws on the inside of its tube: from beside the lamp that lit rim is all one sees of its light, and it is burnt out like the lens.
 vec3 inTube(int stuff, vec3 p, vec3 n, vec2 at) {
   vec3 aim, r;
   float z, far;
   if (stuff != ${id("metal")} || headAt(p, at, aim, r, z, far) < 0 || dot(r, n) > -0.7) return vec3(0.0);
   float out_ = max(z - ${f(HEAD.lens)}, 0.0);
-  return held(uLensLit, 1.5) * (150.0 * exp(-out_ / 0.006) + 9.0);
+  return held(uLensLit, 1.5) * (400.0 * exp(-out_ / 0.006) + 110.0);
 }
 `;
 
 /** From how rough on a surface at rest has the lamps in it reckoned. */
 export const POLISHED = 0.045;
-/** How bright the strip under a bench is beside one of the passage's: of less power, and wider (solid.ts). */
-export const UNDER_BENCH = 0.33;
 
 export const LAMPS = /* glsl */ `
-// How bright a lit strip is that faces this way: only those under the benches face straight down.
-vec3 stripLit(vec3 way) { return held(uStripLit, 60.0) * (abs(way.y) > 0.9 ? ${f(UNDER_BENCH)} : 1.0); }
 // What a dull surface sends on along v of light that comes along l, the slant it falls at counted in (GGX, as facet() has it).
 float sheen(vec3 v, vec3 l, vec3 n, float a, float f0) {
   float c = dot(n, l), cv = max(dot(n, v), 1e-3);
@@ -116,10 +112,10 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     vec3 q = at.xyz + t * run - p;
     float far = length(q), aside = length(q - back * max(dot(q, back), 0.0)), wide = sqrt(aside * aside + 4.0 * a * a * far * far) + 1e-4;
     float from = atan((-reach - t) / wide), to = atan((reach - t) / wide), x = wide * tan(mix(from, to, r.y));
-    lit = stripLit(two.xyz);
+    lit = held(uStripLit, 60.0);
     d = q + x * run + (spread ? (fract(5.3 * r.x + 0.41) - 0.5) * at.w * cross(run, two.xyz) : vec3(0.0));
     float far2 = dot(d, d);
-    much = at.w * abs(dot(two.xyz, d)) / (far2 * sqrt(far2)) * (to - from) * (wide * wide + x * x) / wide * reckoned(rough, sqrt(far2));
+    much = at.w * max(-dot(two.xyz, d), 0.0) / (far2 * sqrt(far2)) * (to - from) * (wide * wide + x * x) / wide * reckoned(rough, sqrt(far2));
   }
   return openTo(p, d) ? much * sheen(v, normalize(d), n, a, f0) * lit.g : 0.0;
 }
@@ -142,7 +138,7 @@ vec3 gleam(vec3 p, vec3 v, vec3 n, float rough, float f0, vec2 r) {
 }
 // A lamp's own face, as it is seen from a direction d (towards it).
 vec3 lampSeen(int stuff, vec3 d, vec3 n) {
-  if (stuff == ${id("strip")}) return stripLit(n);
+  if (stuff == ${id("strip")}) return held(uStripLit, 60.0);
   // A spot's lens: as bright from inside its beam as nothing else in the room, and from beside it still far brighter than any wall.
   float straight = clamp(-dot(d, n), 0.0, 1.0);
   return held(uLensLit * (8.0 * straight + 90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), 120.0);
