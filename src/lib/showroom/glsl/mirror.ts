@@ -216,7 +216,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) {
   }
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   // What would come up under a wall is dark.
-  made.leaves *= step(0.0, off) * (1.0 - 1.6 * veil) * (1.0 - seam) * mix(vec3(1.0), !rest ? vec3(0.0) : stone ? vec3(0.8) : vec3(${EDGE.leaves.map(f).join(", ")}), ground);
+  made.leaves *= step(0.0, off) * (1.0 - 1.6 * veil - 0.1 * worn.y) * (1.0 - seam) * mix(vec3(1.0), !rest ? vec3(0.0) : stone ? vec3(0.8) : vec3(${EDGE.leaves.map(f).join(", ")}), ground);
   // On the move no ray looks for what a ground edge shows: walls, most of all.
   vec3 cut = (stone ? 1.5 * made.dust : vec3(${EDGE.tone.map(f).join(", ")})) + (rest ? 0.0 : 0.45) * uTone[${id("wall")}].rgb;
   made.dust = mix(mix(made.dust, cut, ground), vec3(0.03), seam);
@@ -250,7 +250,7 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
       q = vec3(p.x + down.x * far, 0.0, p.z + down.z * far);
       // Each plate sends its share of the patch a little aside.
       q.xz -= 2.0 * p.y * leanOf(0, inPlates(0, q.xz));
-      soft += ${f(2 * SUN_DISC)} * far;
+      soft += ${f(2 * (SUN_DISC + ROUGH.floor))} * far;
     }
     if (i < 2) {
       lets = max(dot(n, i == 0 ? uSunWay : down), 0.0);
