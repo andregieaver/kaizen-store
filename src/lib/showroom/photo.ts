@@ -129,7 +129,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uGlassBars: { value: four() },
     uGlassRow: { value: four() },
     uLaid: { value: LAID.indexOf(setup.floor) },
-    uOwn: { value: 0 },
+    uOwn: { value: new THREE.Vector2(-1, -1) },  // below 0: not known yet
     uBoxes: { value: null as THREE.Texture | null },
     uPieces: { value: null as THREE.Texture | null },
     uHung: { value: null as THREE.Texture | null },
@@ -354,7 +354,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // Where the walls stand and the opening in them is: paint is filled into their corners and worn on its edges.
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
-    uniforms.uOwn.value ||= ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]);
+    if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
     uniforms.uDoor.value.set(...doorNumbers(room.plan.passage));
     standNumbers(benchesOf(room.plan)).forEach((one, i) => uniforms.uStands.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];
