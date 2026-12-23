@@ -39,6 +39,13 @@ const NO_WALK = 100;
 /** Whether a device that takes `took` milliseconds over a picture with this share of the dots each way is too weak to walk at all: its visitor is put where they go at once. */
 export const tooWeak = (took: number, share: number): boolean => took * (LEAST / share) ** 2 > NO_WALK;
 
+/**
+ * A device without a graphics card makes the look's programs with the same few processors that draw the room: a garden drawn as often as they can
+ * kept them from it for a quarter of an hour. So while the programs are made, what moves by itself waits this many milliseconds for its next
+ * picture, by how many one takes. The visitor's own steps never wait.
+ */
+export const restraint = (took: number): number => (took > 100 ? 500 : took > 25 ? 250 : 0);
+
 export const paceFrom = (share: number): Pace => ({ share: Math.min(1, Math.max(LEAST, share)), thrift: false, mean: 0, seen: 0, before: 0, vain: 0, from: 1, good: 0, raised: 0, wait: 0 });
 
 /** The pace after one more picture of a walk, `gap` milliseconds after the last. */

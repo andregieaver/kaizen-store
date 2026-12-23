@@ -13,6 +13,7 @@
 
 import * as THREE from "three";
 
+import { byHand, stuckOn } from "./by-hand";
 import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
 import { glassOf } from "./glass-pieces";
@@ -328,7 +329,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   function shapeOf(pieces: readonly DrawnPiece[]): THREE.BufferGeometry {
     const count = pieces.length * 4;
-    const [place, normal, at, light, disc, info, near, sides, beyond] = [3, 3, 2, 2, 3, 1, 4, 2, 3].map((n) => new Float32Array(count * n));
+    const [place, normal, at, light, disc, info, near, sides, beyond, askew] = [3, 3, 2, 2, 3, 1, 4, 2, 3, 3].map((n) => new Float32Array(count * n));
     const index: number[] = [];
     // Which way a corner is moved to make a piece a hair larger than it is, or what lies behind shows as a thread of light where two pieces meet: how far is the vertex shader's to say.
     const hair = (side: Triple, sign: number) => (long(side) > 0.05 ? sign / long(side) : 0);
@@ -339,7 +340,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([s, t], k) => {
         const v = i * 4 + k;
         const [a, b] = [hair(p.u, 2 * s - 1), hair(p.v, 2 * t - 1)];
-        place.set([p.o[0] + p.u[0] * s + p.v[0] * t, p.o[1] + p.u[1] * s + p.v[1] * t, p.o[2] + p.u[2] * s + p.v[2] * t], v * 3);
+        const corner: Triple = [p.o[0] + p.u[0] * s + p.v[0] * t, p.o[1] + p.u[1] * s + p.v[1] * t, p.o[2] + p.u[2] * s + p.v[2] * t];
+        place.set(corner, v * 3);
+        if (p.work >= 0) askew.set(byHand(boxes[p.work], p.work, p.stuff, corner), v * 3);
         beyond.set([p.u[0] * a + p.v[0] * b, p.u[1] * a + p.v[1] * b, p.u[2] * a + p.v[2] * b], v * 3);
         normal.set([n[0] / far, n[1] / far, n[2] / far], v * 3);
         at.set([p.at[0] + p.at[2] * s, p.at[1] + p.at[3] * t], v * 2);
@@ -352,7 +355,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
     });
     const shape = once(new THREE.BufferGeometry());
-    for (const [name, values, n] of [["position", place, 3], ["normal", normal, 3], ["at", at, 2], ["light", light, 2], ["disc", disc, 3], ["info", info, 1], ["near", near, 4], ["size", sides, 2], ["beyond", beyond, 3]] as const) shape.setAttribute(name, new THREE.BufferAttribute(values, n));
+    for (const [name, values, n] of [["position", place, 3], ["normal", normal, 3], ["at", at, 2], ["light", light, 2], ["disc", disc, 3], ["info", info, 1], ["near", near, 4], ["size", sides, 2], ["beyond", beyond, 3], ["askew", askew, 3]] as const) shape.setAttribute(name, new THREE.BufferAttribute(values, n));
     shape.setIndex(index);
     return shape;
   }
@@ -379,7 +382,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
     // The strips on the ledges are seen in a mirror ceiling alone, and shine on nothing a visitor sees straight.
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
-    const told = hungNumbers(traced.spots, room.boxes, strips);
+    const told = hungNumbers(traced.spots, room.boxes.map((box, i) => ({ ...box, card: stuckOn(box, i) })), strips);
     room.works.forEach(({ cell }, i) => told.set([cell.u0, cell.v0], (i * HUNG_DOTS + 6) * 4 + 2));
     const lamps = Math.max(room.boxes.length, traced.spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
@@ -1109,6 +1112,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     dirty: () => {
       stale = true;
     },
+    making: () => there < 2,
     state: () => ({ samples: count, of: most, mirrored: uniforms.uMirrored.value }),
     dispose() {
       gone = true;
