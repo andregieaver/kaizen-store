@@ -161,7 +161,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   // the next one's, and stand there as a row of dashes: so there all that is finer than a dot is spread over it, and its light with it. fine: how near he is.
   float fine = 1.0 - smoothstep(0.0028, 0.0045, wide);
   if (uRest > 0.5) {
-    round_ *= 1.2 + 1.5 * fine * smoothstep(0.64, 0.84, field(vec2(along * 37.0, 23.0 * board + (lip ? 9.0 : 0.0)), 5.0));
+    round_ *= 1.2 + 1.1 * fine * smoothstep(0.64, 0.84, field(vec2(along * 37.0, 23.0 * board + (lip ? 9.0 : 0.0)), 5.0));
     sharp *= 1.0 - fine;
   }
   float bends = turnsAt(arris, round_, sharp);
@@ -200,7 +200,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
     // The light runs unevenly along the wood, and in pieces along its edges: no hand planes a bar as flat as a drawing.
     s.tone *= (0.88 + 0.24 * wave(along * 5.0 + 31.0 * board, 41.0)) * (0.84 + 0.32 * field(vec2((run + 0.41 * board) * 230.0, along * 2.6 + 9.0 * board), 9.0));
     s.n += (lying ? X : vec3(0.0, 1.0, 0.0)) * bends * 0.9 * fine * (wave(along * 170.0 + 50.0 * board, 43.0) - 0.5);
-    s.rough = mix(s.rough, 0.43 - 0.13 * fine, 0.8 * bends);
+    s.rough = mix(s.rough, 0.43 - 0.05 * fine, 0.8 * bends);
     // One of its lower corners was once set down too hard.
     if (front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) worn = max(worn, 1.5 * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));
   }
