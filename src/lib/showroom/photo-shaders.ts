@@ -830,8 +830,8 @@ void main() {
   vec3 all = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
   // Pressed first, then mixed, as the pictures at rest add up: or in the sun, where all is burnt out, no more than single dots would be left of the line.
   // What only touches the joint on the move finds in it what a still picture finds there on the whole (gapNear).
-  // The steeper one looks into it, the more of what is seen is the floor that goes on in it.
-  if ((PAINTED || UNDER || SENDS) && joint > 0.0) all = mix(all, pressed(shade + (behind ? vec3(0.0) : mix(vec3(0.080 * uTone[${id("wall")}].g + 0.02), 0.58 * uTone[${id("floor")}].rgb, min(1.0, ${f(JOINT.deep / JOINT.high)} * V.y / length(V.xz)))) * around_), joint);
+  // The steeper one looks into it, the more of what is seen is the floor that goes on in it: lighter than its tone, for only the light of the wall is known here, and a floor gets more.
+  if ((PAINTED || UNDER || SENDS) && joint > 0.0) all = mix(all, pressed(shade + (behind ? vec3(0.0) : mix(vec3(0.24 * uTone[${id("wall")}].g + 0.06), 1.74 * uTone[${id("floor")}].rgb, min(1.0, ${f(JOINT.deep / JOINT.high)} * V.y / length(V.xz)))) * around_), joint);
   // The fourth number: how much of the dot looks out through glass.
   outColor = vec4(all, pane ? 1.0 : 0.0);
 #endif
