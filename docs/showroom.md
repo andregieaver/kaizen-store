@@ -202,6 +202,7 @@ designs come later.
 | `src/lib/showroom/glass-pieces.ts`, `garden-site.ts`, `outside-pieces.ts` | The same room's glass on the garden as solid pieces: its panes, joints and blinds, where the garden lies, and what stands outside for the tracer |
 | `services/light/`, `.github/workflows/light.yml` | The light tracer: Blender's Cycles in a function on Modal, installed by CI, which also traces three of the rooms of `looks.json` with it. Run by hand on a branch, the workflow installs nothing: it traces the rooms it is told with that branch's tracer (artifact `light-sample`) and draws the views it is given with that branch's code, a machine for each (`page/`, artifacts `drawn-*`): how the look is held against photographs |
 | `src/server/showroom-light.ts`, `showroom-light-jobs.ts` | Which light a page's room has, and having it worked out, followed and dropped |
+| `src/lib/showroom/room-finish.ts`, `room-timed.ts` | The owner's finishes on the room's materials (walls, ceiling, works, floor, frames); the smoothness reading's own timings |
 | `src/lib/showroom/room-glass.ts` | What a room's glass asks of it (D1070): where the garden lies (`gardenSite()`), which of it is in view, and the blinds |
 | `src/lib/showroom/garden.ts`, `garden-layout.ts`, `garden-plants.ts`, `garden-birds.ts`, `garden-shaders.ts`, `public/showroom/garden/` | The garden outside (D1069) and its pictures: a chunk of its own, fetched only by a room with glass |
 | `src/components/showroom-section.tsx` | The server's part: the works, the prices, the door and the list |
