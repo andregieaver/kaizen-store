@@ -380,7 +380,7 @@ void main() {
   bool matt = plaster || afar || OF == ${id("slat")} || OF == ${id("seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
   // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
-  // What goes astray on a mirror's grease or its ground edges is held as short as what a dark wall mirrors.
+  // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
   // What sends a ray on: all that shines, and at rest matt paint, too.
   bool shiny = afar || glass || silver >= 0 || OF != ${id("gap")} && OF != ${id("felt")} && OF != ${id("card")} && OF != ${id("back")} && OF != ${id("mount")} && OF != ${id("slot")} && OF != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
@@ -571,7 +571,7 @@ void main() {
             if (part > 0.0) rad = mix(rad, lining_, part);
           }
 #endif
-          got = mix(min(rad, vec3(most)), around, lost);
+          got = mix(held(rad, most), around, lost);
           sum += through * takes * got;
           if (!by) {
             through *= 1.0 - lost;  // the light around stands for all that would follow, too
