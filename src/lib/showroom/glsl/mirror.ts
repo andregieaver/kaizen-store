@@ -4,7 +4,7 @@
 // or is quite flat, there is a joint between two of them, and people have walked on the floor since it was last wiped.
 
 import { SKY_IN_MIRROR } from "./sky";
-import { SUN_DISC } from "./straight";
+import { SUN_DISC } from "./patch";
 import { f, id } from "./words";
 
 /** How large the plates are, in metres: on the floor as they are sold, and smaller ones overhead, where somebody has to hold them up. */
@@ -180,22 +180,10 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
 }
 #endif
 // How much of the sun the roof lets in to a place, whatever else stands in the room (as sunAt has it), and how far up a ray has to be clear.
-float roofLets(vec3 p, float wide, out float up) {
-  bool high = p.y > uHigh.y - 0.0005;
+float sunOver(vec3 p, float wide, out float up) {
   float far = (uHigh.x - p.y) / uSunWay.y;
-  up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
-  vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
-  for (int i = 0; i < 2; i++) {
-    vec4 roof = uRoof[i];
-    vec2 at = q - roof.xy;
-    if (abs(at.x) > roof.z + 0.1 || abs(at.y) > roof.w + 0.1) continue;
-    if (high) return 1.0;
-    float seen = between(at.x, vec2(uRim.x - roof.z, roof.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - roof.w, roof.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
-    float bar = floor((at.y + roof.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
-    if (bar > 0.5 && bar < 2.0 * roof.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + roof.w - bar * uPanes[i], uBars.zw, soft.y);
-    return seen;
-  }
-  return 0.0;
+  up = p.y > uHigh.y - 0.0005 ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
+  return roofLets(p, far, wide);
 }
 // The sun where a room has a mirror: what comes straight, and what comes up from a mirror floor, as from a sun as far under the floor as the
 // real one is over it. For that a place on the floor has to have the sun, and nothing may stand between. Where the plates wave the light
@@ -214,9 +202,9 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
   vec3 q = vec3(p.x + down.x * far, 0.0, p.z + down.z * far);
   // Each plate sends its share of the patch a little aside.
   if (under > 0.0) q.xz -= 2.0 * p.y * leanOf(0, inPlates(0, q.xz));
-  if (facing > 0.0) straight = facing * roofLets(p, wide, up);
+  if (facing > 0.0) straight = facing * sunOver(p, wide, up);
   if (under > 0.0) {
-    back = under * roofLets(q, blur, on);
+    back = under * sunOver(q, blur, on);
     vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(inPlates(0, q.xz), plate), line = onLine(min(at, plate - at), ${f(JOINT + 0.3 * GROUND)}, vec2(1.4 * blur));
     waves = (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (field(q.xz * 3.1, 8.0) + 0.6 * field(q.xz * 7.7, 9.0) - 0.8));
   }
