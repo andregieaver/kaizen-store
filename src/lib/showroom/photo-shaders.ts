@@ -347,7 +347,7 @@ void main() {
     if (OF == ${id("blind")}) { bright *= uFine[OF].y; sunny *= uFine[OF].y; }
     // The camera holds a patch of sun by how bright it is as a whole, as whoever develops a photograph does: nearly white, and what it lies on can still be told.
     float high = dot(OF == ${id("floor")} ? uTone[OF].rgb : s.tone, vec3(0.3333)) * dot(L + uSunLit * bright, vec3(0.3333)) / uUsual;
-    if (sunny > 0.0 && silver < 0 && high > 0.8) { high = (0.8 + 0.45 * (1.0 - exp((0.8 - high) / 0.45))) / high; L *= high; bright *= high; }
+    if (silver < 0 && high > 0.8) { high = mix(1.0, (0.8 + 0.45 * (1.0 - exp((0.8 - high) / 0.45))) / high, min(8.0 * sunny, 1.0)); L *= high; bright *= high; }
     // And it falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
     if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(uTone[OF].rgb, vec3(1.0)), 0.4, 1.8);
     L += uSunLit * bright;
