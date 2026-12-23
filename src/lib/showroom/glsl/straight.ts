@@ -35,7 +35,8 @@ float sunAt(vec3 p, vec3 n, float wide, vec2 r) {
     if (bar > 0.5 && bar < 2.0 * roof.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + roof.w - bar * uPanes[i], uBars.zw, soft.y);
     break;
   }
-  if (seen < 0.002) return 0.0;
+  // What does not come by the roof may come by a window (glsl/windows.ts).
+  if (seen < 0.002) return facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r);
   // To just short of the ceiling: where that ends is reckoned above, softly, and a ray would cut it off short.
   float up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
   if (up > 0.002) {
