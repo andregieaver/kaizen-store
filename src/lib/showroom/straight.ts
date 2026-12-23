@@ -122,22 +122,17 @@ const lotOf = (spot: Pick<SpotLamp, "at">, i: number) => (k: number) => {
 export const RINGS = { each: 7, all: 28 };
 /**
  * How much more than the even beam (`beam`) a lamp throws, by how far from its middle a place is, in widths of the beam. No two lenses are alike,
- * though they come out of one box: each has a middle hotter than all the rest, a rim one can make out, a second, faint ring where the light ends
- * that goes past the reflector, and between them fine rings of a few parts in a hundred. What falls on a work is as much as it was.
+ * though they come out of one box: each has a middle hotter than all the rest and faint rings of one or two parts in a hundred, and each sends light astray
+ * past its beam, one hardly any and the next as much again as the beam has there. So the light thins out for long, and nowhere has a pool an edge.
+ * What falls on a work is as much as it was.
  */
 export function lensOf(spot: Pick<SpotLamp, "at" | "warm">, i: number): (r: number) => number {
   const lot = lotOf(spot, i);
-  const past = (r: number, edge: number, soft: number) => 1 / (1 + Math.exp((edge - r) / soft));
-  const [core, rim, ring] = [0.35 + 0.3 * lot(0), 1 + 0.5 * lot(1), 1.8 + 0.8 * lot(2)];
-  // An old one is all core and ring.
-  const [hot, step, faint, fine] = [0.06 + 0.15 * lot(3) + 1.3 * spot.warm, 0.06 + 0.14 * lot(4), 0.1 + 0.3 * lot(5), 0.02 + 0.03 * lot(6)];
-  const [soft, often, turn] = [0.03 + 0.06 * lot(7), 1.7 + lot(8), 6.28 * lot(9)];
-  const made = (r: number) =>
-    (1 + hot * Math.exp(-((r / core) ** 2))) *
-    (1 - step * past(r, rim, soft)) *
-    (1 + faint * past(r, ring - 0.4, 0.1) - (faint + 0.18) * past(r, ring, 0.07)) *
-    (1 + (fine * Math.sin(6.2832 * often * r + turn)) / (1 + 0.3 * r * r));
-  const all = [0.1, 0.3, 0.5, 0.7, 0.9, 1.1].map((r) => ({ r, weighs: r * beam(r, 0, 1) }));
+  // An old one is all core.
+  const [core, hot, astray] = [0.35 + 0.3 * lot(0), 0.06 + 0.15 * lot(3) + 1.3 * spot.warm, 0.3 + 0.8 * lot(4)];
+  const [fine, often, turn] = [0.01 + 0.015 * lot(6), 1.7 + lot(8), 6.28 * lot(9)];
+  const made = (r: number) => (1 + hot * Math.exp(-((r / core) ** 2))) * (1 + (astray * r * r) / (2 + r * r)) * (1 + (fine * Math.sin(6.2832 * often * r + turn)) / (1 + 0.3 * r * r));
+  const all = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((r) => ({ r, weighs: r * beam(r, 0, 1) }));
   const mean = all.reduce((sum, { r, weighs }) => sum + weighs * made(r), 0) / all.reduce((sum, { weighs }) => sum + weighs, 0);
   return (r) => made(r) / mean;
 }
