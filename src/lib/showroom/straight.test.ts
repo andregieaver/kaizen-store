@@ -6,7 +6,7 @@ import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { benchesOf, long, solidRoom, STUFFS, type SolidWork } from "./solid";
+import { BENCH, benchesOf, long, solidRoom, STUFFS, type SolidWork } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, LIVE, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
 
 /**
@@ -270,11 +270,11 @@ describe("the paint", () => {
       const { plan, lit } = room(count);
       const stands = standNumbers(benchesOf(plan));
       expect(stands).toHaveLength(4);
-      // As `standing` in `glsl/wood.ts` has it: how far a place on the floor is from the nearest runner.
+      // As `onBench` and `standing` in `glsl/wood.ts` have it: how far a place on the floor is from the nearest runner.
       const off = (x: number, z: number) =>
         Math.min(...stands.map(([cx, cz, a, b]) => {
-          const [w, l] = a > 0 ? [0.013, 0.188] : [0.188, 0.013];
-          return Math.hypot(Math.max(Math.abs(Math.abs(x - cx) - a) - w, 0), Math.max(Math.abs(Math.abs(z - cz) - b) - l, 0));
+          const [dx, dz, tx, tz] = [x - cx, z - cz, a / BENCH.loops, b / BENCH.loops];
+          return Math.hypot(Math.max(Math.abs(dx * tz - dz * tx) - BENCH.out, 0), Math.max(Math.abs(Math.abs(dx * tx + dz * tz) - BENCH.loops) - BENCH.broad / 2, 0));
         }));
       const low = lit.pieces.filter((p) => p.stuff === "steel" && [0, 1].every((s) => [0, 1].every((t) => p.o[1] + s * p.u[1] + t * p.v[1] < 0.03)));
       expect(low.length).toBeGreaterThan(0);
