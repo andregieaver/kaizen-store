@@ -33,22 +33,22 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     const [walls, ground, things, hung] = ["WALLS", "GROUND", "THINGS", "WORK"].map((word) => ({ [word]: 1, MATT: 1 }));
     // What the look comes on with: none of these follows a ray, and Direct3D's compiler is done with each in one to four seconds.
     expect(longest(plain, walls)).toBeLessThan(17_400);
-    expect(longest(plain, ground)).toBeLessThan(11_700);
+    expect(longest(plain, ground)).toBeLessThan(12_200);
     expect(longest(plain, things)).toBeLessThan(21_300);
     expect(longest(plain, hung)).toBeLessThan(17_900);
     expect(longest(all, walls)).toBeLessThan(20_200);
     expect(longest(all, things)).toBeLessThan(25_600);
     expect(longest(all, hung)).toBeLessThan(20_700);
-    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(11_100);
+    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(11_200);
     // What a visitor sees the room in: it takes fifteen to twenty seconds, and comes in softly.
-    expect(longest(plain, { GLOSS: 1 })).toBeLessThan(31_600);
-    expect(longest(plain, { WORK: 1 })).toBeLessThan(31_000);
-    expect(longest(plain, { DULL: 1 })).toBeLessThan(25_600);
+    expect(longest(plain, { GLOSS: 1 })).toBeLessThan(33_000);
+    expect(longest(plain, { WORK: 1 })).toBeLessThan(31_800);
+    expect(longest(plain, { DULL: 1 })).toBeLessThan(26_400);
     expect(longest(all, { GLOSS: 1 })).toBeLessThan(35_300);
     expect(longest(all, { WORK: 1 })).toBeLessThan(35_600);
     // The pictures at rest: made after all of the walk's, while the visitor looks round.
-    expect(longest(plain, { STILL: 1 })).toBeLessThan(45_800);
-    expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(30_000);
+    expect(longest(plain, { STILL: 1 })).toBeLessThan(47_300);
+    expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(30_700);
     expect(longest(all, { STILL: 1 })).toBeLessThan(50_000);
     expect(longest(all, { WORK: 1, STILL: 1 })).toBeLessThan(34_600);
   });

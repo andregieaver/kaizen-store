@@ -148,33 +148,23 @@ vec3 bent(vec2 p) {
   return vec3(g.x * mix(v.y - v.x, v.w - v.z, s.y), 0.0, g.y * mix(v.z - v.x, v.w - v.y, s.x));
 }
 
-// What years do to a poured floor, in some of the panels between the saw's cuts. A hairline crack runs from a corner of them into the panel: it wanders, forks, closes here and there and dies
-// away. Some were cut open and filled with another grey. And where something once stood fast, the hole was closed with a patch. at: how many panels in, and which.
-// x: how much of a dot is open crack. y: how much of it is filler.
-vec2 crackAt(vec2 at, vec2 panel, vec2 mine, float wide) {
-  vec2 which = floor(at), in_ = at - which;
-  vec4 a = drawn(ivec2(which + mine), 13), b = drawn(ivec2(which + mine), 14);
-  vec2 c = panel * mix(in_, 1.0 - in_, step(0.5, a.yz)), found = vec2(0.0);
-  float other = floor(900.0 * b.x);
-  if (b.z < 0.22) {
-    vec2 off = abs(c - 0.5 - (panel - 1.0) * b.wx) - 0.06 - 0.14 * a.wy;
-    found.y = smoothstep(0.5, -0.5, (max(off.x, off.y) + 0.012 * (wave((c.x + c.y) * 23.0, other) - 0.5)) / max(wide, 0.0015));
-  }
-  if (a.x > 0.5) return found;
-  float round_ = 0.35 + 0.87 * a.w, long_ = 1.5 + 2.2 * b.y;
-  vec2 way = vec2(cos(round_), sin(round_));
+// A hairline crack across a panel between the saw's cuts: some have one. It wanders, and here and there it closes. at: how many panels in, and which.
+float crackAt(vec2 at, vec2 panel, vec2 mine, float wide) {
+  vec2 which = floor(at), one = which + mine;
+  float any = speck(vec3(one, 13.0));
+  if (any > 0.6) return 0.0;
+  float round_ = 6.2831853 * speck(vec3(one, 14.0)), other = floor(900.0 * any);
+  vec2 way = vec2(cos(round_), sin(round_)), c = panel * (at - which - 0.3 - 0.4 * specks(one, 15));
   float s = dot(c, way), t = dot(c, vec2(-way.y, way.x));
-  if (abs(t) > 0.8 || s > long_) return found;
-  t += min(s, 1.0) * (0.55 * (wave(s * 1.1, other) - 0.5) + 0.13 * (wave(s * 4.3, other + 1.0) - 0.5));
-  float fork = s - (0.4 + 0.3 * b.z) * long_, here = wave(s * 2.1, other + 4.0);
-  if (fork > 0.0) { float u = t + (b.w - 0.5 < 0.0 ? 0.6 : -0.6) * fork; if (abs(u) < abs(t)) t = u; }
-  if (abs(t) > 0.03 + wide) return found;
-  t += 0.022 * (wave(s * 19.0, other + 2.0) - 0.5) + 0.005 * (wave(s * 110.0, other + 3.0) - 0.5);
-  bool filled = a.x < 0.12;
-  // Dirt has gone into its edges, a finger's breadth wide.
-  float dies = min(1.0, 3.0 * (long_ - s)), open = (filled ? 0.004 + 0.002 * here : 0.0004 + 0.0008 * here) * dies, line = strip(vec2(abs(t)), vec2(-open), vec2(open), vec2(wide)).x;
-  return filled ? vec2(0.0, max(found.y, line)) : vec2(max(line, 0.24 * dies * exp(-140.0 * abs(t))) * smoothstep(0.06, 0.3, here), found.y);
+  if (abs(t) > 0.22) return 0.0;
+  t += 0.30 * (wave(s * 1.1, other) - 0.5) + 0.07 * (wave(s * 5.3, other + 1.0) - 0.5);
+  if (abs(t) > 0.03 + wide) return 0.0;
+  t += 0.018 * (wave(s * 24.0, other + 2.0) - 0.5) + 0.004 * (wave(s * 130.0, other + 3.0) - 0.5);
+  // Where it is thin it closes.
+  float here = wave(s * 2.1, other + 4.0), open = 0.0002 + 0.0005 * here;
+  return strip(vec2(abs(t)), vec2(-open), vec2(open), vec2(wide)).x * smoothstep(0.18, 0.42, here);
 }
+
 void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool near) {
   // Ground and polished concrete: a scan laid twice at sizes that never line up, so no tile shows, over that the sweeps of the trowel, broad
   // patches where it dried sooner or later, and sawn joints. Where the trowel went over it longer it is darker, and shines more.
@@ -228,12 +218,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   vec2 half_ = near && min(e.x, e.y) < 0.02 ? vec2(0.0014 + 0.0011 * smoothstep(0.4, 0.95, field(q * 17.0, 21.0))) : vec2(0.0017);
   vec2 line = strip(e, -half_.xx, half_.xx, w);
   float seam = 1.0 - (1.0 - line.x) * (1.0 - line.y);
-  if (SMALL && near && dot_ < 0.03) {
-    vec2 old = crackAt(at, panel, mine, dot_);
-    seam = max(seam, 0.8 * old.x);
-    s.tone *= 1.0 - 0.17 * old.y;
-    s.rough = mix(s.rough, 0.45, 0.8 * old.y);
-  }
+  if (SMALL && near && dot_ < 0.02) seam = max(seam, 0.75 * crackAt(at, panel, mine, dot_));
   s.tone *= 1.0 - 0.86 * seam;
   s.rough = mix(s.rough, 1.0, seam);
   s.f0 *= 1.0 - 0.9 * seam;
