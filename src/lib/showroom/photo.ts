@@ -133,7 +133,7 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; options: RoomOptions; sharp: number; phone: boolean; calm: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Where the room has windows. */ garden: GardenSeen | null }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; options: RoomOptions; sharp: number; phone: boolean; calm: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Where the room has windows. */ garden: GardenSeen | null; /** The rooms from the middle of the passage, as the ordinary look saw them last. */ passage: () => THREE.Texture | null }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
@@ -216,7 +216,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const seenDull = { uDull: { value: null as THREE.Texture | null }, uDullDot: { value: new THREE.Vector2(1, 1) } };
   // The clouds as a mirror shows them stand still with its picture: those behind the roof's panes go on.
   const inMirror = { uClouds: { value: null as THREE.Texture | null }, uDrift: { value: new THREE.Vector4() }, uAge: { value: 0 }, uBare: { value: 1 } };
-  const lining = { uSlats: { value: nothing as THREE.Texture } };
+  const lining = { uSlats: { value: nothing as THREE.Texture }, uPassage: { value: null as THREE.Texture | null }, uPassageLit: { value: 0 } };
   const surface = (defines: Words, own: Record<string, THREE.IUniform> = {}) =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...inMirror, ...lining, ...(defines.DULL ? null : seenDull), ...own }, defines, depthWrite: false });
   const sky = keep(roofSky(renderer, uniforms));
@@ -934,6 +934,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uThrift.value = thrift;
     uniforms.uFrame.value = 0;
     uniforms.uMirrored.value = mirrors();
+    // Until its own programs look for it, black lacquer shows what it did in the ordinary look.
+    lining.uPassage.value = uniforms.uMirrored.value < 1 ? setup.passage() : null;
+    lining.uPassageLit.value = lining.uPassage.value ? uniforms.uUsual.value : 0;
     if (dullLies() && there > 0) takeDull(camera, w, h);
     if (silvered()) sky.drift(clock(), inMirror);
     mirrorGarden(camera, new THREE.Vector2(w, h), thrift ? 0 : plan.mirrored.move);
@@ -1085,8 +1088,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     };
     const walked = Promise.all([room, setup.first]).then(async () => {
       await kits.made(kind, 0);
-      if (!silvered()) return;
-      // A mirror floor or ceiling is half the room: the look waits for what is seen in it, and has it from the first.
+      if (!kind.rays.floor && !kind.rays.ceiling && !kind.rays.walls) return;
+      // A mirror floor or ceiling is half the room, and so is one polished till the room shows in it: the look waits for what is seen there, and has it from the first.
       await kits.made(kind, 1);
       there = 1;
       mirrored = () => 1;

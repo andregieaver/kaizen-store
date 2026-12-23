@@ -13,6 +13,7 @@ import { CURVE, PRESSED } from "./glsl/film";
 import { HEADS_FACE, LAMPS, POLISHED } from "./glsl/lamps";
 import { MIRROR, PLATES_LIE } from "./glsl/mirror";
 import { PAINT, RELIEF_STUFFS } from "./glsl/paint";
+import { PASSAGE } from "./glsl/passage";
 import { RAYS } from "./glsl/rays";
 import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
@@ -127,7 +128,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
 }
 ${SKY}${ASKEW}
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
-// The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
+${PASSAGE}// The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = 1.0;
   if (rough < 0.002) return n;
@@ -445,6 +446,12 @@ void main() {
 #endif
   vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
   float rough = s.rough, f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
+#if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
+  // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it goes on showing what it did in the ordinary look.
+  bool lined = uPassageLit > 0.0 && ${is("lacquer")};
+  vec3 rooms_ = vec3(0.0);
+  if (lined) rooms_ = passageSeen(p, reflect(-V, n));
+#endif
   // Oak and dark matt paint mirror the sun's patches all blurred, and too few of some dozen rays find one: the oak would look like sandpaper by day. So for the sun alone each
   // ray has eight looks, along ways reckoned through the bare rooms. A dull floor has them too. But things stand between it and the walls, so there they only count when the ray itself finds the bare room.
   // Where a mirror throws the sun about there is no such reckoning, and its programs leave all of it out. No work is so.
@@ -704,6 +711,9 @@ void main() {
       bool below = UNDER && dullFloor(OF);
       vec3 all = around;
       if (uRest < 0.5 && below) all = dullSeen(around);
+#if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
+      if (lined) all = rooms_;
+#endif
       all *= through * sent;
       if (!APART && first) {
         even = uRest > 0.5 && rough > 0.15;
