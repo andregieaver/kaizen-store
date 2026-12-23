@@ -328,10 +328,13 @@ void main() {
   } else if (picture) {
     vec2 q = (vAt - 0.5) * vSize, in_ = 0.5 * vSize - abs(q);
     // Behind glass a painting has its strokes, too: the lamp shines on them through the pane.
-    if (glass && uPainted < 0.5) paperSeen(s, X, vAt, vSize); else paintSeen(s, mine, X, vAt, vSize, wide);
-    // Cloth goes on round its stretcher, and bends there.
-    if (uBar <= 0.0) s.n = normalize(s.n + X * sign(q.x) * turnsAt(in_.x, roundOf(q.y), wide) + vec3(0.0, sign(q.y) * turnsAt(in_.y, roundOf(q.x), wide), 0.0));
-    else {
+    if (glass && uPainted < 0.5) paperSeen(s, X, vAt, vSize); else reached = paintSeen(s, mine, X, vAt, vSize, wide);
+    if (uBar <= 0.0) {
+      // Cloth goes on round its stretcher, and bends there. Along that bend its paint is rubbed off in places.
+      vec2 turn = vec2(turnsAt(in_.x, roundOf(q.y), wide), turnsAt(in_.y, roundOf(q.x), wide)), rubbed = turn * smoothstep(0.55, 1.1, vec2(uneven(vec2(q.y * 34.0, q.x), 5.0), uneven(vec2(q.x * 34.0, q.y), 6.0)));
+      s.n = normalize(s.n + X * sign(q.x) * turn.x + vec3(0.0, sign(q.y) * turn.y, 0.0));
+      mine = mix(mine, vec3(0.45, 0.42, 0.36), 0.6 * max(rubbed.x, rubbed.y) * uPainted);
+    } else {
       // Between a painting and its frame there is a gap of a few millimetres, and it is dark.
       vec2 lip = uHalf - uBar - abs(q);
       L *= shadeInside(lip) * (1.0 - 0.65 * uPainted * (1.0 - smoothstep(0.0012, 0.0028, min(lip.x, lip.y))));
@@ -397,9 +400,10 @@ void main() {
     vec2 q = 0.024 * (picture ? (vAt - 0.5) * vSize : vAt - vec2(${AT_BACK} ? ${f(BACKING)} : 0.0, 0.0));
     s.n = normalize(uFacing + X * (0.012 * (speck(vec3(float(uWork), 1.0, 6.0)) - 0.5) + q.x) + vec3(0.0, q.y - 0.003 - 0.009 * speck(vec3(float(uWork), 2.0, 6.0)), 0.0));
     s.rough = 0.0;
-    // It gives back a sixteenth of what is opposite, a little greener. Bare window glass gives back a twelfth, and would take the depth from every dark print.
-    s.f0 = 0.062;
-    gloss = vec3(0.92, 1.0, 0.95);
+    // Bare window glass gives back a twelfth of what is opposite, and would take the depth from every dark print. A gallery's is coated, and gives back far less but at a slant, a little bluer
+    // and greener than it is. By day the whole light room stands opposite: then it is of the better kind.
+    s.f0 = uSunLit.g > 0.0 ? 0.016 : 0.045;
+    gloss = vec3(0.86, 1.0, 1.02);
     // Where print and pane fill the whole frame, what lies on the pane shows: on a white card it would not.
     vec2 room_ = uHalf - uBar;
     if (picture && uRest > 0.5 && room_.x - 0.5 * vSize.x < 0.003) dusty = onPane((vAt - 0.5) * vSize, room_ - abs(vAt - 0.5) * vSize);
@@ -448,9 +452,10 @@ void main() {
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
 #ifdef WORK
   // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on. At rest, when many pictures
-  // add up, every other one has it narrow and bright instead: so the crests of the paint that face lamp and eye glint out of the sheen.
+  // add up, every other one has it narrower and brighter: so strokes that face lamp and eye gleam out of it. What is steep holds hardly any varnish: each crest would be a white dot.
   // What lies on a pane throws the lamp about more widely still.
-  float film = glass ? 25.0 * dusty : picture ? 1.5 * uPainted * smoothstep(0.62, 0.3, s.rough) : 0.0, broad = glass ? 0.62 : uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5 ? 0.3 : 0.5;
+  float film = glass ? 1.5 * dusty / s.f0 : picture ? 6.3 * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0,
+    broad = glass ? 0.62 : uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5 ? 0.48 : 0.62;
 #else
   float film = dark, broad = s.rough;
 #endif
@@ -801,11 +806,13 @@ void main() {
   if (OF == ${id("card")}) {
     // Print is never sharper than the eye that looks at it.
     s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
+    // Nor is its ink laid down quite evenly.
+    s.tone += (0.9 - s.tone) * 0.2 * uneven(vAt * vec2(14.0, 9.0), float(uWork));
     // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
     if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73);
     else {
-      vec2 to = turnsAt2(vAt * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.0007, wide), back = turnsAt2((1.0 - vAt) * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.0007, wide);
-      s.tone *= 1.0 + 0.08 * back.y - 0.2 * to.y - 0.1 * (to.x + back.x);
+      vec2 to = turnsAt2(vAt * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide), back = turnsAt2((1.0 - vAt) * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide);
+      s.tone *= 1.0 + 0.14 * back.y - 0.25 * to.y - 0.1 * (to.x + back.x);
     }
   }
   vec3 itself = s.tone * L;
@@ -813,7 +820,13 @@ void main() {
     // Its own colours are made to be seen whole. In a dot that it shares with a frame's lip, half of them would be yellow where its paper is cream: there it stands as any other thing does.
     vec2 q = (vAt - 0.5) * vSize, lip = uHalf - uBar - abs(q);
     float shared = OF == ${id("work")} ? 1.0 - smoothstep(0.4, 1.3, min(lip.x, lip.y) * max(dot(V, N), 0.2) / wide) : 0.0;
-    itself = uRound ? mine * L : mix(ownColour(mine, L), mine * L, shared);
+    // ownColour evens the light out a little. But a lamp's pool lies on a work as it lies on the wall, and by that one sees that it hangs there: so within it the light falls off in full, and only a
+    // middling light is left as it was.
+    vec3 full = L * pow(max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.01) / 1.15, 0.176);
+    itself = uRound ? mine * L : mix(ownColour(mine, full), mine * L, shared);
+    // What a pane or a varnish gives back of a light room lies over all of a work like a thin grey veil. Whoever looks at one sees through it: so what it comes to on the whole is taken off, and
+    // a work's darks stay as dark as in its file. All that differs from it, a lamp, a window, a dark door, is seen as it is.
+    if (rays) itself -= min(0.65 * itself, 0.8 * gloss * around * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0)));
     itself += dusty * L;
   }
 #else

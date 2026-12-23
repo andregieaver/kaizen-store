@@ -602,7 +602,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     for (const { work, own } of hung) {
       const canvas = work.bare || !frame.bar;
       own.uBar.value = canvas ? 0 : frame.bar;
-      own.uGlassy.value = options.surface === "glass" && !canvas ? 1 : 0;
+      // Glass is for paper. What is painted in oil hangs without it, as framers have it, but for a small one on a card.
+      own.uGlassy.value = options.surface === "glass" && !canvas && (frame.mat > 0 || !work.oil) ? 1 : 0;
       own.uWood.value = options.frames === "oak" ? 1 : 0;
       if (edge) own.uSides.value.set(...amounts(edge), 1);
       else own.uSides.value.set(0, 0, 0, 0);
