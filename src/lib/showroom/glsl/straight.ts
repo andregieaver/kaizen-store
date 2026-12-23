@@ -132,9 +132,10 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
     float z = -dot(d, aim.xyz);
     if (z < 0.1) continue;
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
-    // Somebody aimed and focused each of them by hand: a few centimetres aside, a little wider or closer, a little stronger or weaker.
+    // Somebody aimed and focused each of them by hand: a little below the middle of its work, or the wall over it, which is nearer to the lamp, would outshine it.
+    // And a few centimetres aside, a little wider or closer, a little stronger or weaker, each its own way.
     vec2 lot = chance(uvec2(i, 31)), set = fract(lot * 57.31);
-    q = (q + 0.26 * (lot - 0.5)) * (0.93 + 0.14 * set.x);
+    q = (q + 0.26 * (lot - 0.5) - vec2(0.0, 0.3)) * (0.93 + 0.14 * set.x);
     // And where its reflector ends, a beam has a second edge, faint and soft.
     float beam = ${BEAM} + 0.022 * (1.0 - smoothstep(0.86, 1.14, length(q) / (2.1 + 0.5 * set.y)));
     float much = (0.92 + 0.16 * fract(set.y * 31.7)) * at.w * beam * facing / (far * far2) - ${f(LEAST)};

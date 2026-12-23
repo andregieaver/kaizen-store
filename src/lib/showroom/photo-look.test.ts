@@ -42,9 +42,10 @@ describe("the photoreal look's camera", () => {
     const dark = camera({ mood, wallColour: "#2f2d2b", ceilingColour: "#2f2d2b", floorColour: "#383735" });
     const [pale, green] = [camera({ mood }), camera({ mood, wallColour: "#1e4b38" })];
     expect(pale.works).toBeGreaterThan(0.98);
-    expect(green.open - pale.open).toBeGreaterThan(0.3);
     // By day by less: there is a bright sky in the roof, and sun on the floor.
-    expect(dark.open - pale.open).toBeGreaterThan(mood === "daylight" ? 1.2 : 1.6);
+    const day = mood === "daylight";
+    expect(green.open - pale.open).toBeGreaterThan(day ? 0.2 : 0.4);
+    expect(dark.open - pale.open).toBeGreaterThan(day ? 0.9 : 1.6);
     expect(dark.open - pale.open).toBeLessThanOrEqual(2.3);
     expect(dark.deep).toBeLessThan(0.95);
     expect(pale.deep).toBeGreaterThanOrEqual(0.99);

@@ -87,7 +87,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
 ${SKY}${ASKEW}
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
 // How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
-vec3 bleach(vec3 tone) { return 0.3 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
+vec3 bleach(vec3 tone) { return 0.4 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = 1.0;
@@ -486,7 +486,9 @@ void main() {
       // One ray in many thousands from a matt wall finds a spot's lens, and would stay on it like a star. What sheen a spot gives there is reckoned (veil).
       float star = stuff == ${id("lens")} && !mirrored ? smoothstep(0.3, 0.46, soft) : 0.0;
       if (shines(stuff)) {
-        got = (1.0 - star) * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far)));
+        // Nor does a lit strip show in what is too dull for its gleam to be reckoned: the few rays that found it would lie on a dark wall as white dust.
+        float dusty = max(reckoned(rough, met.far), smoothstep(0.36, 0.46, soft));
+        got = (1.0 - star) * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, dusty));
         sum += through * takes * got;
         if (by) { THE_REST }
         break;
