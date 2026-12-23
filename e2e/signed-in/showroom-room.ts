@@ -8,10 +8,10 @@ import { E2E_STORE } from "./accounts";
 
 /**
  * What the specs that open a showroom's room as signed-in people share (`showroom-customise`, `showroom-arrange`,
- * `showroom-glass`): the browser's software 3D, a page with one showroom on it, the room's parts and how to enter it, and the
+ * `showroom-glass`, `showroom-photo`): the browser's software 3D, a page with one showroom on it, the room's parts and how to enter it, and the
  * outline of the work the hanging tool has chosen.
  *
- * They are three files and not one because the room is the heaviest thing this suite draws: one file runs in one worker from its
+ * They are four files and not one because the room is the heaviest thing this suite draws: one file runs in one worker from its
  * first test to its last, and as one file these tests ran alone at the suite's end for a third of its time (ci-red #184). The
  * test that draws the garden has a file to itself, so no test opens a room in the browser that has just drawn one.
  */
@@ -30,7 +30,7 @@ export const ROOM_MS = 90_000;
 // A test's own limit (`test.setTimeout()` in its body) starts with its body. Until then, while its browser context is made, the
 // limit is the suite's 30 seconds, and a browser that has just drawn a room in software, beside another that is drawing one, can
 // take longer than that to hand a context out on a slow runner (ci-red #184 and #185: both times the test after a room's waited
-// over 30 seconds for its context, failed there and was run again). So each of the three files gives its tests this limit from
+// over 30 seconds for its context, failed there and was run again). So each of the four files gives its tests this limit from
 // their start (`test.describe.configure()`): the wait is then part of the test, which says in its body how long it may take.
 export const ROOM_TEST_MS = 540_000;
 export const STEP_MS = 30_000;

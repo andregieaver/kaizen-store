@@ -7,6 +7,7 @@ import { fillWords, showroomPassage, stickerWords, type ShowroomEditAt } from "@
 import { showroomList } from "@/lib/showroom-choices";
 import { SHOWROOM_CSS } from "@/lib/showroom-css";
 import type { GridPlace } from "@/server/content-grid";
+import { lightAddress, roomLight } from "@/server/showroom-light";
 import { showroomHome, showroomHung, showroomRoomWords } from "@/server/showroom-works";
 
 import { ContentGridSection } from "./content-grid-section";
@@ -94,6 +95,7 @@ export async function ShowroomSection({
         look={block.look}
         sideCm={block.sideCm}
         hang={block.hang}
+        light={lightAddress(roomLight(block, works))}
         name={store.name}
         line={block.title.trim()}
         title={block.title.trim() || s.title}

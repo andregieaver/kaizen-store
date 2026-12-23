@@ -97,6 +97,11 @@ test.describe("in a store's builder", () => {
     await expect(panel.getByText("Frames", { exact: true })).toBeVisible();
     await expect(panel.getByText("A second room").first()).toBeVisible();
     await expect(panel.getByText("Lamps", { exact: true })).toBeVisible();
+    // The photoreal look (D1080), off as it comes: switched on, it says what this room waits for (the evening room's oak floor).
+    const photo = panel.getByRole("checkbox", { name: "Photoreal" });
+    await expect(photo).not.toBeChecked();
+    await photo.check();
+    await expect(panel.getByText("Not with this floor yet.")).toBeVisible();
     // The evening room comes with oak frames; black ones are the owner's own choice.
     // (A canvas's sides can be black too, D1076: the frames are asked for by their own set.)
     const frames = panel.locator("fieldset").filter({ has: page.locator("legend", { hasText: /^Frames$/ }) });
@@ -174,7 +179,7 @@ test.describe("in a store's builder", () => {
       const kept = await sql`
         select 1 from commerce.pages p join commerce.stores s on s.id = p.store_id
          where s.slug = ${E2E_STORE} and p.slug = ${title.toLowerCase().replace(" ", "-")}
-           and jsonb_path_exists(p.published::jsonb, '$.** ? (@.type == "showroom" && @.stickerText == "Ervervet" && @.look.cornerWest == true && @.look.corner2East == true && !exists(@.look.garden2) && @.look.season == "autumn" && @.look.cornerBlinds == "vertical" && !exists(@.look.blinds))')`;
+           and jsonb_path_exists(p.published::jsonb, '$.** ? (@.type == "showroom" && @.stickerText == "Ervervet" && @.look.cornerWest == true && @.look.corner2East == true && !exists(@.look.garden2) && @.look.photo == true && @.look.season == "autumn" && @.look.cornerBlinds == "vertical" && !exists(@.look.blinds))')`;
       expect(kept).toHaveLength(1);
     } finally {
       await sql.end();

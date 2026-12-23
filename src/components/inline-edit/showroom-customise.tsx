@@ -17,9 +17,12 @@ import {
   SHOWROOM_GLASS,
   SHOWROOM_GLASS_BY_ROOM,
   SHOWROOM_LAMPS,
+  SHOWROOM_ONE_ROOM_MAX,
   SHOWROOM_ROOMS,
+  photoWaits,
   showroomPassage,
   showroomRoomOf,
+  startFrom,
   STILL_FLOORS,
   STILL_WALLS,
   stillOf,
@@ -44,6 +47,7 @@ import {
   type ShowroomLook,
 } from "@/lib/showroom-choices";
 import type { ShowroomLiveWords } from "@/lib/showroom-live-words";
+import type { LightState } from "@/lib/showroom/options";
 
 import { STAFF_EVENT } from "../back-to-admin";
 import { ShowroomArrange } from "./showroom-arrange";
@@ -74,6 +78,8 @@ export type ShowroomCustomiseProps = {
   chips: HTMLElement | null;
   /** The look as it is being chosen: the room is set to it at once. */
   onLook: (look: ShowroomLook) => void;
+  /** How the light of its photoreal look stands (D1080). */
+  light: LightState;
   /** The open room and the works it hangs, for hanging them by hand (D1068); null while there is none. */
   scene: ArrangeScene | null;
   /** The works as they are being hung by hand, which the room has already; null: the room hangs them. */
@@ -221,6 +227,24 @@ function Check({ label, name, checked, onChange }: { label: string; name: string
   );
 }
 
+/** How long a light may be worked on before the panel says that it takes longer than usual. */
+const LIGHT_SLOW_MS = 8 * 60_000;
+
+/** What the photoreal look (D1080) says for itself: what it is, what it waits for, or how its light stands. Keyed by that, so its clock starts with it. */
+function PhotoNote({ notes, says }: { notes: ShowroomLiveWords["photoNotes"]; says: keyof ShowroomLiveWords["photoNotes"] }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (says !== "working") return;
+    const timer = window.setTimeout(() => setSlow(true), LIGHT_SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, [says]);
+  return (
+    <p role="status" data-photo={says}>
+      {notes[slow ? "slow" : says]}
+    </p>
+  );
+}
+
 /** One part of the room, shut until it is pressed: Lisa's settings, one press from Homer's. */
 function Part({ name, title, children }: { name: string; title: string; children: ReactNode }) {
   return (
@@ -246,7 +270,7 @@ function RoomSwatch({ look }: { look: ShowroomLook }) {
   );
 }
 
-export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPanel, scene, onHang }: ShowroomCustomiseProps) {
+export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, light, onPanel, scene, onHang }: ShowroomCustomiseProps) {
   const router = useRouter();
   const id = useId();
   const chip = useRef<HTMLButtonElement>(null);
@@ -414,6 +438,13 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
   const usual = SHOWROOM_AS_IT_COMES;
   // A second room's own glass is offered while the works fill two rooms (the room is open: it knows how many hang).
   const twoRooms = !scene || showroomPassage(look, scene.works.length) !== "none";
+  // What the photoreal look (D1080) says for itself: what it cannot draw yet, else how the light stands. Saved and not there: it is being
+  // worked out.
+  const photoSays =
+    look.photo !== true
+      ? "off"
+      : (photoWaits(look, scene?.works.length ?? SHOWROOM_ONE_ROOM_MAX) ??
+        (light === "on" || light === "failed" ? light : light === "waiting" || light === "coming" ? "working" : dirty ? "save" : light === "other" ? "other" : "working"));
   // A canvas's sides (D1076) are a choice while a work hangs without a frame: every work in a room without frames, else a product that
   // comes unframed (the open room knows). One already made stays in reach.
   const canvasHangs = look.frames === "canvas" || look.canvasEdge !== undefined || !scene || scene.works.some((work) => work.bare);
@@ -498,10 +529,14 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
                   ]}
                   value={room ?? "own"}
                   onChange={(key) => {
-                    if (key !== "own") setLook({ ...SHOWROOM_ROOMS[key] });
+                    if (key !== "own") setLook(startFrom(key, look));
                   }}
                 />
                 <Choices legend={w.light} name="mood" options={SHOWROOM_MOODS.map((value) => ({ value, label: w.moods[value] }))} {...named("mood", "daylight")} />
+                <div className="kfsc-set">
+                  <Check label={w.photo} name="photo" checked={look.photo === true} onChange={(on) => change({ photo: on ? true : undefined })} />
+                  <PhotoNote key={photoSays} notes={w.photoNotes} says={photoSays} />
+                </div>
 
                 <Part name="walls" title={w.walls}>
                   {/* A paint is a colour to start from: choosing one takes the person's own colour away. */}
@@ -606,9 +641,9 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, onPa
                   <p>{w.passageHint}</p>
                 </Part>
 
-                {Object.keys(look).length > 0 && (
+                {room !== "gallery" && (
                   <div>
-                    <button type="button" className="kfsc-text" data-setting="asItComes" onClick={() => setLook({})}>
+                    <button type="button" className="kfsc-text" data-setting="asItComes" onClick={() => setLook(startFrom("gallery", look))}>
                       {w.asItComes}
                     </button>
                   </div>

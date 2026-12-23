@@ -74,18 +74,19 @@ export async function authorise(store: string | null, row: Row): Promise<{ accou
 }
 
 /**
- * The page visitors see, as it is stored now (null when it is not published), and whether its draft's layout is locked (D986): for
- * someone `authorise()` already let in. The one read of the live page that the tools on the site share (its words, a showroom's look).
+ * The page visitors see, as it is stored now (null when it is not published), whose it is, and whether its draft's layout is locked
+ * (D986): for someone `authorise()` already let in, and for the job that works out a showroom's light (D1080). The one read of the live
+ * page that the tools on the site share (its words, a showroom's look).
  */
-export async function livePage(page: string): Promise<{ published: PageContent | null; draftLocked: boolean }> {
+export async function livePage(page: string): Promise<{ store: string | null; published: PageContent | null; draftLocked: boolean }> {
   const row = await typedRow(
-    z.object({ published: z.unknown(), draft_locked: col.bool }),
+    z.object({ store_id: col.uuid.nullable(), published: z.unknown(), draft_locked: col.bool }),
     sql`
-      select published, coalesce(draft -> 'layoutLocked' = 'true'::jsonb, false) as draft_locked
+      select store_id, published, coalesce(draft -> 'layoutLocked' = 'true'::jsonb, false) as draft_locked
       from commerce.pages where id = ${page}::uuid
     `,
   );
-  return { published: parsePageContent(row?.published), draftLocked: row?.draft_locked ?? false };
+  return { store: row?.store_id ?? null, published: parsePageContent(row?.published), draftLocked: row?.draft_locked ?? false };
 }
 
 /** What a change makes of the live page: the page to store (null: nothing changed, nothing is written) and the draft where it follows. */

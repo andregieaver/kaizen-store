@@ -30,6 +30,10 @@ designs come later.
   garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider, and the corner windows blinds of their own (D1072). The roof's glass is clear, or
   tinted. A second room has the same three of its own (D1070): its right-hand wall, and a corner window at its far end on each
   side. One garden lies along the whole house.
+- **Photoreal** (D1080), one switch under the light in *Customise* and in the builder, off as it comes. The room's light is worked out for
+  that very room when it is saved (about three minutes; the room has its ordinary look until then and turns by itself), so shadows,
+  reflections and colours are as in a photograph, and the works keep their own true colours. The line under the switch says how its light
+  stands, or which setting it waits for: so far it draws polished concrete floors, painted ceilings and rooms without windows.
 - **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
   as an ordinary product list under it (or, where the owner switched the list off, a link on the door that shows it, D1077). In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
   the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
@@ -51,6 +55,15 @@ designs come later.
   press asks the admin for the editing pass and comes back into the room with the panel open. Which works hang, the words and how
   they are sold stay in the page builder. `e2e/signed-in/showroom-customise.spec.ts` holds it, and
   `e2e/showroom-customise-hosts.spec.ts` the pass and the return on a store's own host.
+- **The photoreal look** (D1080) is another drawing of the same room, and never the only one. Its light is path-traced beforehand by a
+  service on Modal in the EU (`services/light`), told shapes and colours alone, and kept as files in the public bucket `showroom-light` under
+  a hash of the room's shapes and colours (`commerce.showroom_lights`); two rooms that hang alike share one light. The page works that key
+  out from the works it hangs and names the light's address; the browser looks whether it is there, and draws it only when the room it has
+  built is the very room the light was traced for (6 mm). Otherwise, and until it is there, the room has its ordinary look. A visitor never
+  starts a trace and never waits for one: saving from inside the room asks at once, and the every-minute pages job asks for every other way a
+  page is published, for works that come, go or change their size, and again for one that failed; at most 25 a day for a store and 100 for
+  all, about 5 US cents each. Mood, dimmers, lamp colours, shine and grain change on the light that is there, at once. A visitor
+  downloads about 1.8 MB for the room's own light and 1.6 MB for the materials all such rooms share; the ordinary look comes first and stays.
 - **What opens the room.** On a store's page: the online shop is on and the store's account has the Showroom extension
   (`showroomFacts().open`, kept with the store's tag and no longer than the extension lasts by date). Without it the page shows the same
   works as a product grid, so nothing an owner published disappears when a trial ends. A browser without scripts or 3D, a fetch that failed
@@ -130,6 +143,10 @@ designs come later.
 | `src/lib/showroom-choices.ts` | Pure: what a page keeps (`ShowroomLook`, the names its settings take, its limits) and `showroomList()` |
 | `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
 | `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
+| `src/lib/showroom/solid.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
+| `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts`, `rays.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, and its drawing, fetched only with a light |
+| `services/light/`, `.github/workflows/light.yml` | The light tracer: Blender's Cycles in a function on Modal, installed by CI |
+| `src/server/showroom-light.ts`, `showroom-light-jobs.ts` | Which light a page's room has, and having it worked out, followed and dropped |
 | `src/lib/showroom/room-glass.ts` | What a room's glass asks of it (D1070): where the garden lies (`gardenSite()`), which of it is in view, and the blinds |
 | `src/lib/showroom/garden.ts`, `garden-layout.ts`, `garden-plants.ts`, `garden-birds.ts`, `garden-shaders.ts`, `public/showroom/garden/` | The garden outside (D1069) and its pictures: a chunk of its own, fetched only by a room with glass |
 | `src/components/showroom-section.tsx` | The server's part: the works, the prices, the door and the list |
@@ -172,6 +189,13 @@ designs come later.
 | S15 | The works' labels beside them or under them: under, works that belong together hang 2 cm apart; and the list of the same works under the door switched off, with a link on the door that shows it (the owner, 22 December 2026; D1077) | none |
 | S16 | Works sold as a set: a bundle of works that hang in the room is offered on each one's label, beside the work or in its place where the bundle sells them only together (the owner, 22 December 2026; D1078) | additive (`products.bundle_together`, `sold_together()`, `buying_dates()`) |
 | S17 | A set of works auctioned as one lot, its bundle's own: one highest bid, one winner, one order line; the works take no bids of their own and are held with it (the owner, 22 December 2026; D1079) | additive (`auction_sets()`, `auction_windows()`, `buying_dates()`) |
+| S18 | The photoreal look, step 1 of 3: the light traced on Modal for each saved room, the switch *Photoreal*, the room drawn with it on concrete floors, plain ceilings and without windows (the owner, 23 December 2026; D1080). Step 2: every floor and ceiling. Step 3: windows, the roof's sky, phones | `friendly_sersi`, `showroom_light_bucket` |
+
+S18's tests: `src/lib/showroom/solid.test.ts` (the room's pieces, their light's places and what a ray meets), `src/lib/showroom.test.ts` (the
+switch, what it waits for, which choices change the light), `src/server/showroom-light.test.ts` (the key and the pictures' shapes),
+`src/server/showroom-light-jobs.int.test.ts` (asked for, handed over, followed, tried again, the day's limits, dropped),
+`src/db/showroom-lights.test.ts` and `e2e/signed-in/showroom-photo.spec.ts` (switched on in the room, saved, the light that comes by
+itself, and a visitor's room).
 
 S8's tests: `src/server/page-showroom-edit.int.test.ts` (who may, each refusal, the draft that follows or keeps its own, the version,
 the audit), `src/app/api/platform/editor/showroom/route.test.ts`, `src/db/page-version-kinds.test.ts`,

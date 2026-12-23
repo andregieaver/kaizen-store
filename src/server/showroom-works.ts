@@ -19,6 +19,7 @@ import { featureOn } from "@/lib/store-features";
 import { listGridProducts } from "./catalog";
 import { gridData, storeAndMarket, type GridPlace } from "./content-grid";
 import { showroomFacts, type ShowroomFacts } from "./showroom";
+import { shapedWorks } from "./showroom-light";
 
 /**
  * The works a showroom hangs (D1047), read once for whoever draws its room: the page a visitor sees (`ShowroomSection`) and the page
@@ -126,7 +127,9 @@ export async function showroomHung(block: ShowroomBlock, place: GridPlace) {
     pictured.map((item) => item.image!.large ?? item.image!.url),
     pictured.map((item) => item.id),
   );
-  const works = facts.open ? pictured.flatMap((item) => workOf(item, facts, tagged, m, s, data.locale) ?? []) : [];
+  const pictures = facts.open ? pictured.flatMap((item) => workOf(item, facts, tagged, m, s, data.locale) ?? []) : [];
+  // A photoreal room (D1080) is worked out beforehand, so every picture's shape is known here and not first in the browser.
+  const works = block.look?.photo ? await shapedWorks(store.id, pictures) : pictures;
   const sized = works.every((work) => work.size !== null && !resized(block.hang, work.id));
   // The bundles that sell its works together (D1078), as the catalogue's cards say them: one not offered in this market is not among them.
   // Kaizena Flow's own page sells nothing, so it offers none.

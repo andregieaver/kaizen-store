@@ -4,13 +4,14 @@ import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type
 
 import { handedOffPath, hasSessionCookie } from "@/lib/admin-return";
 import { editPassActive } from "@/lib/edit-link";
+import { drawingBox } from "@/lib/image-size";
 import type { ShowroomMessages } from "@/lib/messages/en-showroom";
 import { LIST_ITEMS_MAX, trackShop } from "@/lib/shop-events";
 import type { TileFact, TileFactsAnswer } from "@/lib/shop-tiles";
 import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, roomHanging, roomSettings, setsOf, SHOWROOM_GLASS, SHOWROOM_HASH, type ShowroomEditAt, type ShowroomGlass, type ShowroomSet, type ShowroomWork } from "@/lib/showroom";
 import type { ArrangeScene } from "@/lib/showroom-arrange";
 import { SHOWROOM_STICKER_RED, type ShowroomHanging, type ShowroomLook } from "@/lib/showroom-choices";
-import type { Room } from "@/lib/showroom/options";
+import type { LightState, Room } from "@/lib/showroom/options";
 
 import { AddToCart, type AddToCartLabels } from "./add-to-cart";
 import { onStaff } from "./back-to-admin";
@@ -42,6 +43,8 @@ export type ShowroomRoomProps = {
   sideCm: number | undefined;
   /** The works as the owner hung them by hand (D1068); none: the room hangs them. */
   hang: ShowroomHanging | undefined;
+  /** Where the light of its photoreal look lies, or will once it is worked out (D1080); null for the ordinary look. */
+  light?: string | null;
   /** Lettered on the wall a visitor arrives by: the store's name and a line under it. */
   name: string;
   line: string;
@@ -91,6 +94,8 @@ const WIDE = "(min-width: 900px) and (min-aspect-ratio: 1/1)";
 const SHAPES_WAIT_MS = 9000;
 /** How long it waits for every work's first picture before it lifts the veil anyway. */
 const READY_WAIT_MS = 12000;
+/** How often staff's browser looks whether the room's light has been worked out. */
+const LIGHT_AGAIN_MS = 10_000;
 /** The sizes a picture kept in one file is asked in: the room draws the file down to each (`fitted()` in `pictures.ts`). */
 const ONE_FILE_STEPS = [480, 800, 1600];
 /** How wide a drawing is made, in pixels: wider than the sharpest size asked for, so it is drawn down to each like a photograph in one file. */
@@ -123,17 +128,10 @@ async function sizedDrawing(url: string): Promise<Drawing | null> {
     const drawing = new DOMParser().parseFromString(await answer.text(), "image/svg+xml");
     const root = drawing.documentElement;
     if (root.localName !== "svg") return null;
-    const box = (root.getAttribute("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
-    const boxed = box.length === 4 && box.every(Number.isFinite);
-    // Its own width and height where they are plain numbers of pixels; its box's otherwise.
-    const own = (side: "width" | "height") => {
-      const said = (root.getAttribute(side) ?? "").trim();
-      return /^\d*\.?\d+(?:px)?$/.test(said) ? Number.parseFloat(said) : 0;
-    };
-    const width = own("width") || (boxed ? box[2] : 0);
-    const height = own("height") || (boxed ? box[3] : 0);
-    if (!(width > 0 && height > 0)) return null;
-    if (!boxed) root.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    const box = drawingBox({ width: root.getAttribute("width"), height: root.getAttribute("height"), viewBox: root.getAttribute("viewBox") });
+    if (!box) return null;
+    const { width, height } = box;
+    if (!box.boxed) root.setAttribute("viewBox", `0 0 ${width} ${height}`);
     root.setAttribute("width", String(DRAWING_WIDTH));
     root.setAttribute("height", String(Math.max(1, Math.round((DRAWING_WIDTH * height) / width))));
     const file = new Blob([new XMLSerializer().serializeToString(drawing)], { type: "image/svg+xml" });
@@ -216,7 +214,7 @@ function grainPicture(): { image: string; size: string } {
  * opens and never cached); any other work links to its page. A work that is sold keeps hanging: its label says so in the owner's words,
  * and the same sticker hangs over its plaque (D1052). Escape steps back from a work first and leaves next; the arrow keys walk the works.
  */
-export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look: pageLook, sideCm, hang: pageHang, name, line, words, shop, facts, sticker, track, edit, customise, tool, onShown, onClose }: ShowroomRoomProps) {
+export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look: pageLook, sideCm, hang: pageHang, light = null, name, line, words, shop, facts, sticker, track, edit, customise, tool, onShown, onClose }: ShowroomRoomProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLElement>(null);
@@ -249,7 +247,11 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
   const [chips, setChips] = useState<HTMLElement | null>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   const look = ownLook ?? pageLook;
-  const lens = look?.lens !== false;
+  // The photoreal look (D1080): where the room's light lies while its look asks for it, and how that light stands. It takes the page's
+  // lens over: a camera's darker corners are in its own picture.
+  const lightAt = look?.photo ? light : null;
+  const [lit, setLit] = useState<LightState>("off");
+  const lens = look?.lens !== false && lit !== "on";
   // The window staff just switched on (D1069), which they are stood before: at once where the garden is planted, else when it has come.
   // The garden's own state is said on the room (`data-garden`): it is fetched only by a room that has glass on it.
   const lookingAt = useRef<ShowroomGlass | null>(null);
@@ -286,6 +288,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
     setFront(null);
     setLifted(false);
     setGarden(null);
+    setLit("off");
     onClose("lost");
   });
 
@@ -324,6 +327,8 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
           options: { ...roomChoices(look, hanging.length), ...roomHanging(ownHang === undefined ? pageHang : (ownHang ?? undefined), hanging.map(({ work }) => work.id)) },
           onFocus: (index, shown) => setFront(index !== null && shown ? { index, key: shown.key } : null),
           onLost: () => lost(),
+          light: lightAt,
+          onLight: (state) => setLit(state),
           onGarden: (state) => gardenTold(state),
         });
         room.current = made;
@@ -436,6 +441,18 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
     lookOut();
   };
 
+  // Another light for the room: the look was switched, or the page has been drawn again after a save and names the one for the room as saved.
+  useEffect(() => {
+    room.current?.setLight(lightAt);
+  }, [lightAt]);
+  // It is worked out for some minutes after a save. Whoever saved it waits in the room, so their browser looks for it again; a visitor's
+  // looks once, as the room opens.
+  useEffect(() => {
+    if (lit !== "waiting" || staff === "none" || !open) return;
+    const again = window.setInterval(() => room.current?.setLight(lightAt), LIGHT_AGAIN_MS);
+    return () => window.clearInterval(again);
+  }, [lit, staff, open, lightAt]);
+
   // The work in front stays clear of Customise's panel too, as it comes, goes and changes its size.
   useEffect(() => {
     report();
@@ -529,6 +546,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
       aria-label={words.room}
       data-showroom-room=""
       data-garden={garden ?? undefined}
+      data-light={lit === "off" ? undefined : lit}
       // In the page builder it is a piece of the store drawn inside the admin, which the admin's look leaves alone (`admin.css`).
       data-theme-preview={tool ? "" : undefined}
       onCancel={(event) => {
@@ -582,6 +600,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
           onOpen={setCustomising}
           chips={chips}
           onLook={setLook}
+          light={lit}
           onPanel={setPanel}
           scene={scene}
           onHang={(next) => {

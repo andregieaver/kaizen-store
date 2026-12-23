@@ -9,8 +9,8 @@ features: [shop]
 plans: []
 admin: /admin/{store}/pages
 order: 35
-checked: 2026-12-22
-sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063, D1067, D1069, D1078]
+checked: 2026-12-23
+sources: [D1047, D1050, D1052, D1053, D1059, D1060, D1061, D1062, D1063, D1067, D1069, D1078, D1080]
 ---
 
 ## What it is
@@ -49,6 +49,19 @@ the walls**, or **The works** inside the room) can hang 2 cm apart, as a pair or
 **The list under the door.** The same products are listed under the room. Untick **List the works under the door** to show the
 door alone: a small link, *See the works as a list*, opens the list for whoever prefers it, and a browser that cannot show the room
 gets the list by itself.
+
+## Photoreal
+
+Under **Customise**, tick **Photoreal** and save. The light is then worked out for your very room: how daylight comes down through the roof,
+how each lamp falls on its work, and what the walls and the floor throw back. Shadows, reflections and colours are as in a photograph, and
+your works keep their own true colours.
+
+It takes about three minutes after you save. Until then the room has its ordinary look, for you and for visitors; if you stand in the room
+it turns by itself. Dimmers, lamp colours, day or evening, shine and grain change at once. When works come or go, are moved or change their
+size, the light is worked out again by itself.
+
+For now it works with the polished concrete floor, a painted ceiling and no windows. With anything else the switch says what it waits for,
+and the room keeps its ordinary look.
 
 ## Windows and a garden
 

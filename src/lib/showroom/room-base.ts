@@ -3,12 +3,12 @@
 // handed. `room.ts` opens a room on these and `room-build.ts` builds its walls and hangs its works with them.
 
 import * as THREE from "three";
-import { FRAMES } from "./hanging";
 import { fittingMaterials, windowMaterials } from "./materials";
-import { CEILING_COLOUR, GLAZING, CEILING_FINISH, CEILINGS, finishChoices, FLOOR_GRAIN, hangChoices, FLOORS, HEAD_PROFILE, LAMP_NAMES, lampChoices, LAMPS, MOODS, PANEL_WIDTH, PASSAGES, RoomError, WALL_FINISH, WALLS, WELL_DEEP, BLIND, BLIND_LOOK, blindChoices, gardenChoices, WINDOW } from "./options";
-import type { Choice, FloorKey, LampColourKey, LampKey, OpeningKey, RoomOptions, RoomSetup, Shader, TextureOptions } from "./options";
+import { CEILING_COLOUR, GLAZING, CEILING_FINISH, FLOOR_GRAIN, FLOORS, HEAD_PROFILE, PANEL_WIDTH, RoomError, WALL_FINISH, WELL_DEEP, BLIND, BLIND_LOOK, WINDOW } from "./options";
+import type { FloorKey, RoomSetup, Shader, TextureOptions } from "./options";
 import { CEILING_PAINT, CEILING_PARS, DECAL_VERTEX, FLOOR_MIRROR, FLOOR_PAINT, FLOOR_PARS, GLARE_FRAGMENT, GLARE_VERTEX, GLASS_FRAGMENT, GLASS_VERTEX, LACQUER_FRAGMENT, LACQUER_VERTEX, LAMP_ON, LAMP_PARS, LAMP_PLACE, ROOF_PARS, ROOM_SEEN, SHADOW_FRAGMENT, SUN_ON, SUN_PLACE, WALL_PAINT, WINDOW_PARS } from "./shaders";
 import type { LampSurface } from "./shaders";
+import { openingOptions } from "./opening";
 import * as paint from "./textures";
 
 /** One pane of a corner window, as the box round it, and the way it looks out. */
@@ -16,64 +16,7 @@ type PaneBox = THREE.Box3 & { faces: "south" | "north" | "west" | "east" };
 
 /** Makes all of that for one canvas. The names are the room's own: `createRoom` takes them apart again. */
 export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
-  const options = {
-    mood: "daylight",
-    walls: "chalk",
-    wallColour: WALLS.chalk.colour,
-    wallShine: WALL_FINISH.shine,
-    wallGrain: WALL_FINISH.grain,
-    ceiling: "white",
-    ceilingColour: CEILINGS.white.colour,
-    ceilingShine: CEILING_FINISH.shine,
-    ceilingGrain: CEILING_FINISH.grain,
-    ceilingTint: "clear",
-    skylight: "clear",
-    floor: "concrete",
-    floorColour: FLOORS.concrete.tone,
-    floorShine: FLOORS.concrete.shine,
-    floorGrain: FLOOR_GRAIN,
-    floorTint: "clear",
-    frames: "black",
-    surface: "glass",
-    canvasEdge: "picture",
-    passage: "black",
-    count: setup.works.length,
-    quality: "auto",
-    stats: false,
-    glow: true,
-    hang: [] as RoomOptions["hang"],
-    plaques: "beside",
-    atLeast: 0,
-    garden: false,
-    cornerWest: false,
-    cornerEast: false,
-    garden2: false,
-    corner2West: false,
-    corner2East: false,
-    season: "summer",
-    blinds: "none",
-    blindTurn: BLIND_LOOK.turn,
-    blindColour: BLIND_LOOK.colour,
-    blindSheer: BLIND_LOOK.sheer,
-    cornerBlinds: "none",
-    cornerBlindTurn: BLIND_LOOK.turn,
-  } satisfies Omit<RoomOptions, LampKey | LampColourKey> as RoomOptions;
-  // Each lamp's dimmer under its own name ("strips") and its colour beside it ("stripsColour").
-  for (const name of LAMP_NAMES) {
-    options[name] = LAMPS[name].level;
-    options[`${name}Colour`] = LAMPS[name].colour;
-  }
-  // The choices to open with, when the page remembers some. Whatever it does not know keeps its default,
-  // so choices saved by an older version of the page can never break the room.
-  const asked = setup.options ?? {};
-  for (const [key, table] of Object.entries({ mood: MOODS, frames: FRAMES, passage: PASSAGES }) as [OpeningKey, Record<string, Choice>][]) {
-    if (typeof asked[key] === "string" && Object.hasOwn(table, asked[key])) (options as Record<OpeningKey, string>)[key] = asked[key];
-  }
-  Object.assign(options, finishChoices(asked));
-  if (Number.isInteger(asked.count) && asked.count! >= 1 && asked.count! <= 60) options.count = asked.count!;
-  if (["auto", "high", "low"].includes(asked.quality!)) options.quality = asked.quality!;
-  if (typeof asked.stats === "boolean") options.stats = asked.stats;
-  Object.assign(options, lampChoices(asked), hangChoices(asked), gardenChoices(asked), blindChoices(asked));
+  const options = openingOptions(setup);
 
   let renderer: THREE.WebGLRenderer;
   try {

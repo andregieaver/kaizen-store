@@ -1,0 +1,235 @@
+import { describe, expect, it } from "vitest";
+
+import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
+import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
+import type { Triple } from "./options";
+import { farSlats, lightPlace, raysOf } from "./rays";
+import { firstMet } from "./rays-test-support";
+import { cross, dot, joined, long, SLAT, solidReady, solidRoom, STUFFS, type SolidWork } from "./solid";
+
+/**
+ * The photoreal room's promises (D1080): the same shapes for the tracer and the browser, every sheet turned to the side a visitor sees it
+ * from, no opening walled up, and a sheet of light where no surface reads its neighbour's.
+ */
+
+const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
+const works = (count: number, bare = false): SolidWork[] => Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare }));
+
+function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none") {
+  const hung = works(count);
+  const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
+  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques: "beside" }) };
+}
+
+const at = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((i) => p.o[i] + p.u[i] * s + p.v[i] * t) as Triple;
+
+/** Where a ray meets the room first, by going through every piece. */
+function met(lit: LitRoom, from: Triple, way: Triple): { piece: Piece; far: number; n: Triple } | null {
+  let best: { piece: Piece; far: number; n: Triple } | null = null;
+  for (const piece of lit.pieces) {
+    const n = cross(piece.u, piece.v);
+    const down = dot(n, way);
+    if (Math.abs(down) < 1e-12) continue;
+    const far = dot([piece.o[0] - from[0], piece.o[1] - from[1], piece.o[2] - from[2]], n) / down;
+    if (far < 1e-6 || (best && far >= best.far)) continue;
+    const q: Triple = [0, 1, 2].map((i) => from[i] + way[i] * far - piece.o[i]) as Triple;
+    const nn = dot(n, n);
+    const s = dot(cross(q, piece.v), n) / nn;
+    const t = dot(cross(piece.u, q), n) / nn;
+    if (s < 0 || s > 1 || t < 0 || t > 1) continue;
+    if (piece.hole >= 0) {
+      const r = Math.hypot(2 * s - 1, 2 * t - 1);
+      if (r > 1 || r < piece.hole) continue;
+    }
+    best = { piece, far, n: facing(piece) };
+  }
+  return best;
+}
+
+describe("the room as solid things", () => {
+  it.each([
+    [6, "black", "none"],
+    [12, "white", "slats"],
+    [20, "oak", "black"],
+    [30, "canvas", "slats"],
+  ] as const)("is shut and seen from its right side with %i works in %s frames (%s)", (count, frames, passage) => {
+    const { plan, solid } = room(count, frames, passage);
+    const lit = litRoom(solid);
+    let seed = 7;
+    const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const eyes: Triple[] = plan.rooms.map((one): Triple => [one.cx + 0.3, 1.5, one.cz + 1.1]);
+    if (plan.passage) eyes.push([0.2, 1.5, (plan.passage.south + plan.passage.north) / 2]);
+    for (const eye of eyes) {
+      for (let i = 0; i < 260; i += 1) {
+        const [up, round] = [2 * chance() - 1, 2 * Math.PI * chance()];
+        const flat = Math.sqrt(1 - up * up);
+        const way: Triple = [flat * Math.cos(round), up, flat * Math.sin(round)];
+        const hit = met(lit, eye, way);
+        expect(hit, `a ray towards ${way.map((v) => v.toFixed(2)).join(", ")} leaves the room`).not.toBeNull();
+        expect(dot(hit!.n, way), `${hit!.piece.stuff} is seen from behind towards ${way.map((v) => v.toFixed(2)).join(", ")}`).toBeLessThan(1e-9);
+      }
+    }
+  });
+
+  it("leaves the way through the passage and the opening under the roof's glass free", () => {
+    const { plan, solid } = room(20);
+    const lit = litRoom(solid);
+    const [first, second] = plan.rooms;
+    const ahead = met(lit, [0, 1.2, first.cz], [0, 0, -1]);
+    // Straight through both doorways to the far wall of the second room, or to the work that hangs on it.
+    expect(ahead!.far).toBeGreaterThan(first.cz - (second.cz - second.z / 2) - 0.2);
+    const up = met(lit, [first.cx + 0.2, 1.5, first.cz + 0.3], [0, 1, 0]);
+    expect(up!.piece.stuff).toBe("pane");
+  });
+
+  it("aims a spot at every work with nothing in its way, and lights the wall behind each", () => {
+    const { plan, solid } = room(20);
+    const lit = litRoom(solid);
+    expect(solid.spots).toHaveLength(20);
+    expect(solid.strips.filter((strip) => strip.group === "halo")).toHaveLength(80);
+    for (const spot of solid.spots) {
+      const hit = met(lit, spot.at, spot.aim)!;
+      expect(["work", "mount"]).toContain(hit.piece.stuff);
+      expect(hit.piece.work).toBe(spot.work);
+      expect(plan.placements[spot.work].index).toBe(spot.work);
+    }
+  });
+
+  it("does not show a room with glass on the garden yet", () => {
+    const sizes = works(6).map((work) => outerSize(work.width, work.height, FRAMES.black));
+    expect(solidReady(planHanging(sizes))).toBe(true);
+    expect(solidReady(planHanging(sizes, { garden: true }))).toBe(false);
+    expect(solidReady(planHanging(sizes, { corners: { west: true } }))).toBe(false);
+  });
+
+  it("lets the grain of every slat run its length", () => {
+    const { solid } = room(12, "black", "slats");
+    const slats = litRoom(solid).pieces.filter((piece) => piece.stuff === "slat");
+    expect(slats.length).toBeGreaterThan(400);
+    // The pattern's first way is along the grain (`photo-shaders.ts`): it has to be the slat's long way.
+    for (const { u, v, at } of slats) {
+      expect(long(u)).toBeGreaterThan(20 * long(v));
+      expect(at[2]).toBeCloseTo(long(u), 6);
+    }
+  });
+
+  it("puts stretches together where they meet", () => {
+    expect(joined([[0.5, 0.7], [-0.2, 0.1], [0.69, 1.4], [0.105, 0.2]])).toEqual([[0, 0.2], [0.5, 1]]);
+  });
+});
+
+describe("the sheet of light", () => {
+  it.each([1, 12, 20, 30])("gives every lit piece of a room with %i works samples of its own", (count) => {
+    const lit = litRoom(room(count).solid);
+    // Which plane each sample was given to first: only pieces of one wall, which share their seams, may meet on one.
+    const owner = new Int32Array(lit.size * lit.size);
+    const planes = new Map<string, number>();
+    let used = 0;
+    lit.pieces.forEach((piece) => {
+      if (!piece.rect) return;
+      const [x, y, w, h] = piece.rect;
+      const n = facing(piece);
+      const plane = `${piece.stuff} ${n.map((v) => v.toFixed(3)).join()} ${(dot(n, piece.o) + 0.000123).toFixed(3)}`;
+      const own = planes.get(plane) ?? planes.size + 1;
+      planes.set(plane, own);
+      expect(Math.min(w, h)).toBeGreaterThanOrEqual(2);
+      expect(Math.min(x, y)).toBeGreaterThanOrEqual(1);
+      expect(Math.max(x + w, y + h)).toBeLessThan(lit.size);
+      let clash = 0;
+      for (let row = y; row < y + h; row += 1) {
+        for (let i = row * lit.size + x; i < row * lit.size + x + w; i += 1) {
+          if (owner[i] === 0) used += 1;
+          else if (owner[i] !== own) clash += 1;
+          owner[i] = own;
+        }
+      }
+      expect(clash, plane).toBe(0);
+    });
+    // Most of the sheet is used once a room is well hung.
+    if (count >= 20) expect(used / owner.length).toBeGreaterThan(0.6);
+  });
+
+  it("shares the samples on the seams of a wall", () => {
+    const lit = litRoom(room(12).solid);
+    const walls = lit.pieces.filter((piece) => piece.stuff === "wall" && piece.rect);
+    const same = (p: Triple, q: Triple) => long([p[0] - q[0], p[1] - q[1], p[2] - q[2]]) < 1e-6;
+    let seams = 0;
+    for (const a of walls) {
+      for (const b of walls) {
+        // b begins where a ends, to a's right.
+        if (a === b || !same(at(a, 1, 0), at(b, 0, 0)) || !same(at(a, 1, 1), at(b, 0, 1)) || dot(facing(a), facing(b)) < 0.99) continue;
+        const [[ax, ay, aw, ah], [bx, by, , bh]] = [a.rect!, b.rect!];
+        expect([bx, by, bh]).toEqual([ax + aw - 1, ay, ah]);
+        seams += 1;
+      }
+    }
+    expect(seams).toBeGreaterThan(10);
+  });
+
+  it("is read back as it was written", () => {
+    const lit = litRoom(room(20, "oak", "slats").solid);
+    const again = readRoom(JSON.parse(JSON.stringify(writeRoom(lit))));
+    expect(again.pieces).toHaveLength(lit.pieces.length);
+    expect(writeRoom(again)).toEqual(writeRoom(lit));
+    lit.pieces.forEach((piece, i) => {
+      expect(again.pieces[i].stuff).toBe(piece.stuff);
+      expect(again.pieces[i].rect).toEqual(piece.rect);
+      for (const side of [0, 1, 2]) expect(again.pieces[i].o[side]).toBeCloseTo(piece.o[side], 4);
+    });
+  });
+});
+
+describe("what lies that way", () => {
+  it.each([[6, "canvas", "none"], [20, "black", "black"], [30, "white", "slats"]] as const)("finds the same piece as going through all of them, with %i works", (count, frames, passage) => {
+    const lit = litRoom(room(count, frames, passage).solid);
+    const rays = raysOf(lit);
+    // The shader keeps this many boxes to come back to.
+    expect(rays.deep).toBeLessThan(24);
+    let seed = 11;
+    const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 400; i += 1) {
+      const from: Triple = [5 * chance() - 2.5, 0.3 + 2.6 * chance(), 5 * chance() - 2.5];
+      const [up, round] = [2 * chance() - 1, 2 * Math.PI * chance()];
+      const flat = Math.sqrt(1 - up * up);
+      const way: Triple = [flat * Math.cos(round), up, flat * Math.sin(round)];
+      const [slow, quick] = [met(lit, from, way), firstMet(rays, from, way)];
+      expect(quick?.far ?? null).toBeCloseTo(slow?.far ?? 0, 3);
+      if (slow && quick) expect(STUFFS[quick.info % 64]).toBe(slow.piece.stuff);
+    }
+  });
+});
+
+describe("the passage's slats from afar", () => {
+  it("names where the light of each lies: its front and both flanks, on the left, on the right and overhead", () => {
+    const { plan, solid } = room(12, "black", "slats");
+    const lit = litRoom(solid);
+    const far = farSlats(lit)!;
+    const { x, h } = plan.passage!;
+    expect([far.half, far.high]).toEqual([x / 2, h]);
+    expect(far.values).toHaveLength(far.count * 9 * 4);
+    const ways: Triple[] = [[1, 0, 0], [-1, 0, 0], [0, -1, 0]];
+    for (let row = 0; row < 9; row += 1) {
+      const lining = Math.floor(row / 3);
+      const way: Triple = row % 3 === 0 ? ways[lining] : [0, 0, row % 3 === 1 ? -1 : 1];
+      for (const k of [0, 7, far.count - 1]) {
+        const [s, t, ds, dt] = far.values.slice((row * far.count + k) * 4);
+        for (const along of [0, 0.3, 1]) {
+          // The place told for a slat that far along is on the piece of it that faces that way, just there.
+          const place: Triple = lining === 2 ? [(2 * along - 1) * far.half, 0, 0] : [0, along * h, 0];
+          const piece = lit.pieces.find((one) => {
+            if (one.stuff !== "slat" || dot(facing(one), way) < 0.99) return false;
+            const [x0, y0, w, high] = lightPlace(one.rect!, lit.size);
+            const [a, b] = [(s + ds * along - x0) / w, (t + dt * along - y0) / high];
+            if (Math.min(a, b) < -1e-4 || Math.max(a, b) > 1 + 1e-4) return false;
+            const on = at(one, a, b);
+            const middle = far.first + k * (SLAT.wide + SLAT.gap);
+            const beside = way[2] === 0 ? 0 : (way[2] * SLAT.wide) / 2;
+            return Math.abs(on[2] - middle - beside) < 1e-4 && (lining === 2 ? Math.abs(on[0] - place[0]) < 1e-3 : Math.abs(on[1] - place[1]) < 1e-3 && Math.sign(on[0]) === (lining === 0 ? -1 : 1));
+          });
+          expect(piece, `row ${row}, slat ${k}, ${along} along`).toBeDefined();
+        }
+      }
+    }
+    expect(farSlats(litRoom(room(12).solid))).toBeNull();
+  });
+});

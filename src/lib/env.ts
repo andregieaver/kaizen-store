@@ -40,6 +40,17 @@ export function autopilotWakeEnv(
 }
 
 /**
+ * The light tracer (D1080, `services/light`): where a showroom's room is posted to have its light worked out. Null when it is not set:
+ * every showroom then keeps the ordinary look. The service holds no key and asks for none: it writes only to addresses this server signed.
+ */
+export function showroomLightUrl(source: Record<string, string | undefined> = { SHOWROOM_LIGHT_URL: process.env.SHOWROOM_LIGHT_URL }): string | null {
+  const url = source.SHOWROOM_LIGHT_URL?.trim();
+  if (!url) return null;
+  if (!/^https:\/\/[a-z0-9.-]+\.modal\.run\/?$/.test(url)) throw new Error("SHOWROOM_LIGHT_URL must be the light service's own address (https://….modal.run).");
+  return url;
+}
+
+/**
  * Recommand, Kaizena Flow's Peppol access point (D1042, `docs/peppol-access-points.md`): an API key of Kaizena Flow's team there, its id and
  * its secret (HTTP Basic). Null without both: documents to buyers who receive e-invoices then wait and go by email (D463).
  * `RECOMMAND_TEST_URL` points the calls at a stand-in, and only at one on this machine, so no setting can send a document anywhere else.

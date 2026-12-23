@@ -28,6 +28,8 @@ export type ShowroomDoorProps = {
   sideCm: number | undefined;
   /** The works as the owner hung them by hand (D1068); none: the room hangs them. */
   hang?: ShowroomHanging;
+  /** Where the light of its photoreal room lies, or will once it is worked out (D1080); null for the ordinary look. */
+  light?: string | null;
   /** The store's name, lettered on the wall a visitor arrives by, and the owner's own heading under it when they wrote one. */
   name: string;
   line: string;
@@ -65,7 +67,7 @@ export type ShowroomDoorProps = {
  * sticker (D1052), and each time the room opens, for its labels. A showroom with dates its works can be bought between (D1053) says them
  * under its words, by the visitor's own clock; whether a work can be bought is the answer's, never the door's.
  */
-export function ShowroomDoor({ works, sets, prices, look, sideCm, hang, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, edit = null, eager = false, listed = true }: ShowroomDoorProps) {
+export function ShowroomDoor({ works, sets, prices, look, sideCm, hang, light = null, name, line, title, text, count, words, shop, stockAt, sticker, dates, track, edit = null, eager = false, listed = true }: ShowroomDoorProps) {
   const root = useRef<HTMLDivElement>(null);
   // What the door says of its dates now: when buying opens, the last moment to buy, or that the works are no longer for sale.
   const state = useBuyingState(dates);
@@ -210,6 +212,7 @@ export function ShowroomDoor({ works, sets, prices, look, sideCm, hang, name, li
           look={look}
           sideCm={sideCm}
           hang={hang}
+          light={light}
           name={name}
           line={line}
           words={words}

@@ -108,6 +108,9 @@ export default defineConfig({
         VIES_ALLOW_TEST_URL: "1",
         STRIPE_TEST_URL: `http://127.0.0.1:${stripePort}`,
         STRIPE_ALLOW_TEST_URL: "1",
+        // A photoreal showroom's light (e2e/signed-in/showroom-photo.spec.ts): there is a tracer as far as the pages know, and never one that is
+        // called, since this server holds no key to sign it an address with; the works' shapes are read from this machine's own pictures.
+        ...(signedIn ? { SHOWROOM_LIGHT_URL: "https://stand-in--light.modal.run", REPLICATE_ALLOW_PRIVATE: "1" } : {}),
       },
     },
     ...(money

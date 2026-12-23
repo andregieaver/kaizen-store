@@ -1,4 +1,4 @@
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { z } from "zod";
 
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
@@ -6,6 +6,7 @@ import { sameSite } from "@/lib/same-site";
 import { invalid, reply } from "@/server/editor-replies";
 import { showroomLiveWords } from "@/lib/showroom-live-words";
 import { readShowroomLook, saveShowroomLook } from "@/server/page-showroom-edit";
+import { lightPageNow } from "@/server/showroom-light-jobs";
 import { showroomSettingsWords } from "@/server/showroom-words";
 
 /**
@@ -64,5 +65,7 @@ export async function POST(request: Request) {
   const parsed = saveInput.safeParse(json);
   if (!parsed.success) return invalid();
   const result = await saveShowroomLook(parsed.data);
+  // A photoreal room's light (D1080) is asked for once the answer has gone back: whoever saved it stands in the room and waits for it.
+  if (result.ok && result.look.photo) after(() => lightPageNow(parsed.data.page));
   return result.ok ? reply(result, 200) : reply(result, result.status);
 }

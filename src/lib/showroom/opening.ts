@@ -1,0 +1,88 @@
+// What a room is before anything is drawn: the choices it opens with, and where its works hang. Apart from the drawing, for the server works
+// out the same room to have its light traced (`light-job.ts`, D1080): the two must agree to the millimetre, so both ask here. No three.js.
+
+import { BARE, FRAMES, HUNG_CLOSE, outerSize, planHanging } from "./hanging";
+import type { Glazing, HangingPlan, Work } from "./hanging";
+import { BLIND_LOOK, blindChoices, CEILING_FINISH, CEILINGS, finishChoices, FLOOR_GRAIN, FLOORS, gardenChoices, hangChoices, LAMP_NAMES, lampChoices, LAMPS, MOODS, PASSAGES, WALL_FINISH, WALLS } from "./options";
+import type { Choice, LampColourKey, LampKey, OpeningKey, RoomOptions, RoomSetup, RoomWork } from "./options";
+
+/** The choices a room opens with: its own, and over them those it is handed. */
+export function openingOptions(setup: { works: readonly unknown[]; options?: RoomSetup["options"] }): RoomOptions {
+  const options = {
+    mood: "daylight",
+    walls: "chalk",
+    wallColour: WALLS.chalk.colour,
+    wallShine: WALL_FINISH.shine,
+    wallGrain: WALL_FINISH.grain,
+    ceiling: "white",
+    ceilingColour: CEILINGS.white.colour,
+    ceilingShine: CEILING_FINISH.shine,
+    ceilingGrain: CEILING_FINISH.grain,
+    ceilingTint: "clear",
+    skylight: "clear",
+    floor: "concrete",
+    floorColour: FLOORS.concrete.tone,
+    floorShine: FLOORS.concrete.shine,
+    floorGrain: FLOOR_GRAIN,
+    floorTint: "clear",
+    frames: "black",
+    surface: "glass",
+    canvasEdge: "picture",
+    passage: "black",
+    count: setup.works.length,
+    quality: "auto",
+    stats: false,
+    glow: true,
+    lens: true,
+    hang: [] as RoomOptions["hang"],
+    plaques: "beside",
+    atLeast: 0,
+    garden: false,
+    cornerWest: false,
+    cornerEast: false,
+    garden2: false,
+    corner2West: false,
+    corner2East: false,
+    season: "summer",
+    blinds: "none",
+    blindTurn: BLIND_LOOK.turn,
+    blindColour: BLIND_LOOK.colour,
+    blindSheer: BLIND_LOOK.sheer,
+    cornerBlinds: "none",
+    cornerBlindTurn: BLIND_LOOK.turn,
+  } satisfies Omit<RoomOptions, LampKey | LampColourKey> as RoomOptions;
+  // Each lamp's dimmer under its own name ("strips") and its colour beside it ("stripsColour").
+  for (const name of LAMP_NAMES) {
+    options[name] = LAMPS[name].level;
+    options[`${name}Colour`] = LAMPS[name].colour;
+  }
+  // The choices to open with, when the page remembers some. Whatever it does not know keeps its default,
+  // so choices saved by an older version of the page can never break the room.
+  const asked = setup.options ?? {};
+  for (const [key, table] of Object.entries({ mood: MOODS, frames: FRAMES, passage: PASSAGES }) as [OpeningKey, Record<string, Choice>][]) {
+    if (typeof asked[key] === "string" && Object.hasOwn(table, asked[key])) (options as Record<OpeningKey, string>)[key] = asked[key];
+  }
+  Object.assign(options, finishChoices(asked));
+  if (Number.isInteger(asked.count) && asked.count! >= 1 && asked.count! <= 60) options.count = asked.count!;
+  if (["auto", "high", "low"].includes(asked.quality!)) options.quality = asked.quality!;
+  if (typeof asked.stats === "boolean") options.stats = asked.stats;
+  Object.assign(options, lampChoices(asked), hangChoices(asked), gardenChoices(asked), blindChoices(asked));
+  return options;
+}
+
+/** The works as a room hangs them, one by one, and what holds each on its wall. A work the owner made larger or smaller (D1068) is that size from here on. */
+export function hungWorks<W extends Pick<RoomWork, "width" | "height" | "bare">>(works: readonly W[], options: RoomOptions): { shown: W[]; items: Work[] } {
+  const hungBy = (i: number) => options.hang[i % works.length] ?? null;
+  const shown = Array.from({ length: options.count }, (_, i) => {
+    const work = works[i % works.length];
+    const scale = hungBy(i)?.scale ?? 1;
+    return scale === 1 ? work : { ...work, width: work.width * scale, height: work.height * scale };
+  });
+  const frame = FRAMES[options.frames];
+  return { shown, items: shown.map((work, i) => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin })) };
+}
+
+/** Where they hang. `glass`: the garden's windows, where the room has them. */
+export const hangingOf = (items: readonly Work[], options: RoomOptions, glass: Glazing = {}): HangingPlan =>
+  // With every plaque under its work, works hung by hand may hang close (D1077).
+  planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glass, ...(options.plaques === "below" ? HUNG_CLOSE : {}) });

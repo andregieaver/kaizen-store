@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeType, formatBytes, imageSize, savingWords } from "./image-size";
+import { describeType, drawingBox, drawingSize, formatBytes, imageSize, savingWords, shownTurned } from "./image-size";
 
 const bytes = (...parts: (string | number[])[]) =>
   Uint8Array.from(parts.flatMap((part) => (typeof part === "string" ? [...part].map((c) => c.charCodeAt(0)) : part)));
@@ -52,6 +52,57 @@ describe("a picture's size from its first bytes (D88)", () => {
     expect(imageSize(new Uint8Array())).toBeNull();
     expect(imageSize(Uint8Array.from([0xff, 0xd8, 0x00, 0x00, 0, 0, 0, 0, 0, 0, 0, 0]))).toBeNull();
     expect(imageSize(bytes("GIF89a", le16(0), le16(200), [0, 0, 0]))).toBeNull();
+  });
+});
+
+describe("how a picture is shown (D1080)", () => {
+  // A photograph with its camera's note of which way up it was held, written small end or large end first.
+  const photograph = (turn: number | null, small = true) => {
+    const n16 = small ? le16 : be16;
+    const n32 = small ? (n: number) => [...le16(n & 0xffff), ...le16(n >>> 16)] : be32;
+    const entries = [[0x010f, 7], ...(turn === null ? [] : [[0x0112, turn]])];
+    const note = [...bytes(small ? "II" : "MM"), ...n16(42), ...n32(8), ...n16(entries.length), ...entries.flatMap(([tag, value]) => [...n16(tag), ...n16(3), ...n32(1), ...n16(value), 0, 0]), ...n32(0)];
+    const app0 = [0xff, 0xe0, ...be16(16), ...bytes("JFIF", [0], [1, 1, 0], be16(72), be16(72), [0, 0])];
+    const app1 = [0xff, 0xe1, ...be16(8 + note.length), ...bytes("Exif", [0, 0]), ...note];
+    const sof = [0xff, 0xc0, ...be16(17), 8, ...be16(768), ...be16(1024), 3];
+    return Uint8Array.from([0xff, 0xd8, ...app0, ...app1, ...sof, 0, 0, 0, 0]);
+  };
+
+  it("reads a camera's note that a photograph is to be turned a quarter round", () => {
+    for (const small of [true, false]) {
+      for (const turn of [1, 2, 3, 4]) expect(shownTurned(photograph(turn, small))).toBe(false);
+      for (const turn of [5, 6, 7, 8]) expect(shownTurned(photograph(turn, small))).toBe(true);
+      expect(shownTurned(photograph(null, small))).toBe(false);
+    }
+    // Its size is read as it was written, the note or none.
+    expect(imageSize(photograph(6))).toEqual({ width: 1024, height: 768 });
+  });
+
+  it("finds no such note in other files, or in one cut off", () => {
+    expect(shownTurned(new Uint8Array())).toBe(false);
+    expect(shownTurned(bytes("GIF89a", le16(320), le16(200), [0, 0, 0]))).toBe(false);
+    const whole = photograph(6);
+    for (let end = 0; end < whole.length; end += 1) expect(typeof shownTurned(whole.subarray(0, end))).toBe("boolean");
+  });
+
+  it("reads a drawing's size from its root: its own where they are plain pixels, else its box's", () => {
+    const box = (width: string | null, height: string | null, viewBox: string | null) => drawingBox({ width, height, viewBox });
+    expect(box("640", "480px", null)).toEqual({ width: 640, height: 480, boxed: false });
+    expect(box(null, null, "0 0 300 450")).toEqual({ width: 300, height: 450, boxed: true });
+    expect(box("100%", "100%", "0,0,300,450")).toEqual({ width: 300, height: 450, boxed: true });
+    expect(box("12cm", "480", "0 0 300 450")).toEqual({ width: 300, height: 480, boxed: true });
+    expect(box("100%", "100%", null)).toBeNull();
+    expect(box("0", "0", "0 0 0 0")).toBeNull();
+    expect(box(null, null, "0 0 wide high")).toBeNull();
+  });
+
+  it("reads the same from a drawing's text", () => {
+    expect(drawingSize('<?xml version="1.0"?>\n<!-- a <drawing> -->\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450">')).toEqual({ width: 300, height: 450, boxed: true });
+    expect(drawingSize("<svg\n  width='640' height = '480'><rect width='3' height='4'/></svg>")).toMatchObject({ width: 640, height: 480 });
+    // A line's own width is not the drawing's, and a sign inside a quoted word ends nothing.
+    expect(drawingSize('<svg stroke-width="7" aria-label="a > b" viewBox="0 0 20 10"/>')).toMatchObject({ width: 20, height: 10 });
+    expect(drawingSize("<p>No drawing here</p>")).toBeNull();
+    expect(drawingSize('<svg viewBox="0 0 20')).toBeNull();
   });
 });
 

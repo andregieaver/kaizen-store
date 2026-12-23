@@ -464,6 +464,7 @@ export const COPY_RULES: Record<string, CopyRule> = {
   recordings: never("Recordings of visits to the original's pages (D656): another store's visitors, never copied."),
   privacy_officers: never("The data protection officer the original names for itself (D763); a copy uses its account's until its owner names another."),
   page_map_shots: never("Pictures of the original's pages under its heatmaps (D656); a copy's are taken of its own pages."),
+  showroom_lights: never("The light of the original's showrooms (D1080), kept by how the room hangs: a copy whose showroom hangs the same uses the same light."),
   speed_samples: never("How fast the original's pages loaded for its visitors (D336); a copy measures its own."),
   search_queries: never("A log of the original's searches."),
   shipments: never("Copied orders have no shipments."),

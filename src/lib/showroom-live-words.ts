@@ -11,6 +11,8 @@ export const SHOWROOM_LIVE_KEYS = [
   "rooms",
   "light",
   "moods",
+  "photo",
+  "photoNotes",
   "walls",
   "wallKinds",
   "ceiling",

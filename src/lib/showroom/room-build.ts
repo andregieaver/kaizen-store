@@ -647,17 +647,18 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
   }
 
   // The store's name on the wall a visitor arrives by, unless works hang there.
+  let sign: THREE.Mesh | null = null;
   if (!hungSouth) {
     const words = paint.lettering(setup.name, setup.line, setup.fonts);
     const map = keep(textureOf(words.canvas, { aniso: Math.min(4, sharp) }));
     letterMat.map = map;
     letterMat.needsUpdate = true;
     const width = Math.min(first.x * 0.5, 3.6);
-    const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(width, width / words.aspect)), letterMat);
+    sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(width, width / words.aspect)), letterMat);
     sign.position.set(first.cx, 1.82, first.cz + first.z / 2 - 0.005);
     sign.rotation.y = Math.PI;
     sign.renderOrder = 12;
     hanging.add(sign);
   }
-  return { glareMesh, stickers, outer: items, plaqueHigh: PLAQUE.wide / plaqueSheet.aspect };
+  return { glareMesh, stickers, outer: items, plaqueHigh: PLAQUE.wide / plaqueSheet.aspect, plaques: { sheet: plaqueSheet, map: plaqueMap }, sign };
 }

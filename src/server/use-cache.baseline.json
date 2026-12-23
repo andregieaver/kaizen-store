@@ -472,6 +472,12 @@
       "pagesTag(storeId)"
     ]
   },
+  "src/server/showroom-light.ts#pictureShapes": {
+    "life": "\"hours\" | \"days\"",
+    "tags": [
+      "catalogTag(storeId)"
+    ]
+  },
   "src/server/showroom.ts#showroomFacts": {
     "life": "\"tagged\" | until | \"hours\"",
     "tags": [

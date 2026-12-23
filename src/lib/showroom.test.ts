@@ -13,6 +13,7 @@ import {
   isDrawing,
   isSold,
   mixColours,
+  photoWaits,
   pictureSteps,
   roomChoices,
   resized,
@@ -27,6 +28,7 @@ import {
   showroomRoomOf,
   setsOf,
   sizeWords,
+  startFrom,
   type ShowroomSet,
   stickerWords,
   STILL_FLOORS,
@@ -63,6 +65,8 @@ import {
   type ShowroomLook,
 } from "./showroom-choices";
 import { SHOWROOM_CSS } from "./showroom-css";
+import { openingOptions } from "./showroom/opening";
+import { photoDraws } from "./showroom/photo-look";
 import {
   BLIND_LOOK,
   blindChoices,
@@ -137,13 +141,13 @@ describe("a showroom's names are the room's own (D1047)", () => {
   });
 
   it("hands the room a look it takes: the owner's keys, the way to a second room and every work hung", () => {
-    const look: ShowroomLook = { mood: "evening", walls: "clay", wallColour: "#445566", floor: "oak", strips: 0.4, glow: false, lens: false };
+    const look: ShowroomLook = { mood: "evening", walls: "clay", wallColour: "#445566", floor: "oak", strips: 0.4, glow: false, lens: false, photo: true };
     // The type is the test: a look's keys are the room's options.
     const choices: RoomChoices = roomChoices(look, 12);
-    expect(choices).toEqual({ mood: "evening", walls: "clay", wallColour: "#445566", floor: "oak", strips: 0.4, glow: false, passage: "black", count: 12, stats: false });
-    // The lens is the page's layer over the picture, not the room's.
-    expect(choices).not.toHaveProperty("lens");
-    expect(roomChoices(undefined, 3)).toEqual({ glow: true, passage: "none", count: 3, stats: false });
+    expect(choices).toEqual({ mood: "evening", walls: "clay", wallColour: "#445566", floor: "oak", strips: 0.4, glow: false, lens: false, passage: "black", count: 12, stats: false });
+    // How the room is drawn is told by the light it is handed (D1080), not by a choice.
+    expect(choices).not.toHaveProperty("photo");
+    expect(roomChoices(undefined, 3)).toEqual({ glow: true, lens: true, passage: "none", count: 3, stats: false });
     // Glass on a garden (D1069) is handed on only where the look has it: a room without it never asks for a garden.
     const glazed: RoomChoices = roomChoices({ garden: true, cornerWest: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, cornerBlinds: "vertical", cornerBlindTurn: 0.9, skylight: "tinted" }, 3);
     expect(glazed).toMatchObject({ garden: true, cornerWest: true, season: "autumn", blinds: "vertical", blindTurn: 0.4, cornerBlinds: "vertical", cornerBlindTurn: 0.9, skylight: "tinted" });
@@ -219,6 +223,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     plaques: "beside",
     passage: "black",
     glow: true,
+    lens: true,
     garden: false,
     cornerWest: false,
     cornerEast: false,
@@ -281,10 +286,11 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     }
   });
 
-  it("says every setting of the room's, the lens left to the page's own layer", () => {
+  it("says every setting of the room's, how it is drawn left to the light it is handed", () => {
     const all = roomSettings(undefined, 3);
-    expect(all).toMatchObject({ mood: "daylight", walls: "chalk", ceiling: "white", floor: "concrete", frames: "black", surface: "glass", glow: true, passage: "none", count: 3, stats: false });
-    expect(roomSettings({ lens: false }, 3)).not.toHaveProperty("lens");
+    expect(all).toMatchObject({ mood: "daylight", walls: "chalk", ceiling: "white", floor: "concrete", frames: "black", surface: "glass", glow: true, lens: true, passage: "none", count: 3, stats: false });
+    expect(roomSettings({ lens: false }, 3)).toMatchObject({ lens: false });
+    expect(roomSettings({ photo: true }, 3)).not.toHaveProperty("photo");
     // A paint's and a floor's own colour, and a floor's own shine and grain, come back with their name: said only where the look has its own.
     for (const key of ["wallColour", "ceilingColour", "floorColour", "floorShine", "floorGrain"]) expect(all).not.toHaveProperty(key);
     expect(roomSettings({ floorShine: 0.2 }, 3)).toMatchObject({ floor: "concrete", floorShine: 0.2 });
@@ -619,6 +625,47 @@ describe("a work that is sold (D1052)", () => {
     const reach = PLAQUE.off - PLAQUE.wide / 2 + STICKER.wide;
     expect(reach).toBeLessThan(0.45);
     expect(STICKER.high).toBeLessThan(PLAQUE.wide / 1.6);
+  });
+});
+
+describe("the photoreal look (D1080)", () => {
+  it("says what it cannot draw yet exactly where the room keeps the ordinary look", () => {
+    const some: ShowroomLook[] = [
+      {},
+      { floor: "concrete" },
+      ...SHOWROOM_FLOORS.map((floor) => ({ floor })),
+      ...SHOWROOM_CEILINGS.map((ceiling) => ({ ceiling })),
+      ...SHOWROOM_PASSAGES.flatMap((passage) => SHOWROOM_GLASS.map((glass) => ({ passage, [glass]: true }))),
+      ...SHOWROOM_GLASS.map((glass) => ({ [glass]: true })),
+      { mood: "spotlight", walls: "ink", ceiling: "ink", skylight: "tinted", frames: "canvas", plaques: "below" },
+    ];
+    let drawn = 0;
+    for (const look of some) {
+      for (const works of [1, SHOWROOM_ONE_ROOM_MAX, SHOWROOM_ONE_ROOM_MAX + 1, 24]) {
+        const draws = photoDraws(openingOptions({ works: Array(works).fill(0), options: roomChoices({ ...look, photo: true }, works) }));
+        expect([look, works, photoWaits(look, works) === null]).toEqual([look, works, draws]);
+        if (draws) drawn += 1;
+      }
+    }
+    expect(drawn).toBeGreaterThan(20);
+    // What it names is the setting to change; the second room's windows count only while there is one.
+    expect([photoWaits({ floor: "oak", ceiling: "mirror", garden: true }, 4), photoWaits({ ceiling: "mirror", garden: true }, 4), photoWaits({ garden: true }, 4)]).toEqual(["floor", "ceiling", "glass"]);
+    expect([photoWaits({ garden2: true }, 4), photoWaits({ garden2: true }, 12), photoWaits(undefined, 12)]).toEqual([null, "glass", null]);
+  });
+
+  it("is how a room is drawn, not which room it is: it stays on when another room is chosen", () => {
+    expect(showroomRoomOf({ photo: true })).toBe("gallery");
+    expect(showroomRoomOf({ ...SHOWROOM_ROOMS.dark, photo: true })).toBe("dark");
+    expect(startFrom("evening", { photo: true, wallShine: 0.4 })).toEqual({ ...SHOWROOM_ROOMS.evening, photo: true });
+    expect(startFrom("gallery", { mood: "evening" })).toEqual({});
+    expect(startFrom("dark", undefined)).toEqual(SHOWROOM_ROOMS.dark);
+  });
+
+  it("is kept by a page only when it is on", () => {
+    let next = 0;
+    const kept = (look: unknown) => (pageBlockSchema.parse({ ...newBlock("showroom", () => `n${(next += 1)}`), look }) as ShowroomBlock).look;
+    expect(kept({ photo: true })).toEqual({ photo: true });
+    expect(pageBlockSchema.safeParse({ ...newBlock("showroom", () => "n0"), look: { photo: "yes" } }).success).toBe(false);
   });
 });
 

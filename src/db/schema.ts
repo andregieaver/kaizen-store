@@ -10148,6 +10148,8 @@ export const pages = commerce.table(
     index("pages_updated_by_idx").on(t.updatedBy),
     // The few pages whose showrooms name buying dates (D1053): what a store's cart asks before it sells, nothing for a store with none.
     index("pages_buy_windows_idx").on(t.storeId).where(sql`${t.buyWindows} is not null`),
+    // The few pages with a photoreal showroom (D1080): what the every-minute job looks for, without reading any other page.
+    index("pages_photo_idx").on(t.updatedAt).where(sql`jsonb_path_exists(${t.published}, '$.**.photo ? (@ == true)')`),
     // A page's address may be nested under another page's (`projects/project-a`, at most four parts, each at most 80 characters); only pages nest.
     check(
       "pages_slug_format",
@@ -25427,3 +25429,43 @@ export const auctionBidders = commerce
   )
   .enableRLS();
 
+
+const SHOWROOM_LIGHT_STATUSES = ["wanted", "tracing", "done", "failed"] as const;
+
+/**
+ * The light of a showroom's room (D1080, `docs/showroom.md`), worked out beforehand by the tracer (`services/light`) and kept as files in the
+ * public `showroom-light` bucket under `key`: a hash of the room's shapes and colours, so a room that hangs just as another has the same
+ * light. Made when a showroom with the photoreal look is saved, or its works change; a visitor never makes one. No personal data: shapes and
+ * colours. Never copied with a store, whose showrooms ask for their own.
+ */
+export const showroomLights = commerce
+  .table(
+    "showroom_lights",
+    {
+      key: text("key").primaryKey(),
+      /** Whose showroom asked for it last; null for Kaizena Flow's own pages, and once the store is gone. */
+      storeId: uuid("store_id").references(() => stores.id, { onDelete: "set null" }),
+      pageId: uuid("page_id").references((): AnyPgColumn => pages.id, { onDelete: "set null" }),
+      status: text("status").notNull().default("wanted"),
+      /** What the tracer is handed (`lightJob()`), until the light is there. */
+      job: jsonb("job"),
+      tries: integer("tries").notNull().default(0),
+      /** How long the tracer took, in seconds. */
+      seconds: integer("seconds"),
+      problem: text("problem"),
+      askedAt: timestamp("asked_at", { withTimezone: true }).notNull().defaultNow(),
+      startedAt: timestamp("started_at", { withTimezone: true }),
+      doneAt: timestamp("done_at", { withTimezone: true }),
+      /** When a published showroom was last seen to hang this way: a light nobody has used for a long time goes, with its files. */
+      usedAt: timestamp("used_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+      index("showroom_lights_store_idx").on(t.storeId),
+      index("showroom_lights_page_idx").on(t.pageId),
+      index("showroom_lights_queue_idx").on(t.askedAt).where(sql`${t.status} in ('wanted', 'tracing')`),
+      check("showroom_lights_key", sql`${t.key} ~ '^[0-9a-f]{32}$'`),
+      check("showroom_lights_status", sql`${t.status} in (${sqlList(SHOWROOM_LIGHT_STATUSES)})`),
+      check("showroom_lights_problem", sql`char_length(${t.problem}) <= 200`),
+    ],
+  )
+  .enableRLS();

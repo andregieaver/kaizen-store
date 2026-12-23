@@ -85,6 +85,12 @@ export type ShowroomLook = {
   /** The camera's darker corners and fine grain over the room; on unless `false`. */
   lens?: false;
   /**
+   * The photoreal look (D1080): the room's light worked out beforehand for just this room (`src/server/showroom-light.ts`), and every
+   * reflection followed as light goes. Off unless set; until its light is there, and where the look cannot draw the room yet
+   * (`photoWaits()`), the room has its ordinary look.
+   */
+  photo?: true;
+  /**
    * A garden outside (D1069), seen through glass that is there only when set: `garden`, the first room's right-hand wall as a window from
    * floor to ceiling; `cornerWest` and `cornerEast`, a corner window by the entrance on a visitor's left and on their right, each by itself.
    * A second room has its own (D1070), seen while there is one: `garden2`, its right-hand wall; `corner2West` and `corner2East`, a corner

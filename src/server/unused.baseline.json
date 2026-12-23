@@ -417,6 +417,7 @@
     "src/db/schema.ts#shippingVatRules",
     "src/db/schema.ts#shopMoveItems",
     "src/db/schema.ts#shopMoves",
+    "src/db/schema.ts#showroomLights",
     "src/db/schema.ts#signupIncentives",
     "src/db/schema.ts#siteSpeeds",
     "src/db/schema.ts#siteStagingPages",

@@ -20,8 +20,10 @@ import {
   blindsHang,
   hasCornerWindow,
   hasWindowWall,
+  photoWaits,
   withBlinds,
   showroomRoomOf,
+  startFrom,
   stillOf,
   withGlass,
   type ShowroomRoomKey,
@@ -187,11 +189,13 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
   }, [roomOpen]);
 
   const look: Look = block.look ?? {};
-  /** Sets keys of the look; one set to undefined goes back to the room's own, and a look with none left is no look. */
+  /** A look with no key left is no look: the room as it comes. */
+  const wear = (next: Look) => onChange({ look: Object.keys(next).length > 0 ? next : undefined });
+  /** Sets keys of the look; one set to undefined goes back to the room's own. */
   const setLook = (patch: Partial<Look>) => {
     const next: Record<string, unknown> = { ...look, ...patch };
     for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
-    onChange({ look: Object.keys(next).length > 0 ? (next as Look) : undefined });
+    wear(next as Look);
   };
   const room = showroomRoomOf(block.look);
   const zone = own ? grid.timeZone : undefined;
@@ -268,7 +272,7 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
         ]}
         value={room ?? "own"}
         onChange={(key) => {
-          if (key !== "own") onChange({ look: Object.keys(SHOWROOM_ROOMS[key]).length > 0 ? { ...SHOWROOM_ROOMS[key] } : undefined });
+          if (key !== "own") wear(startFrom(key, block.look));
         }}
       />
 
@@ -428,6 +432,13 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             value={look.mood ?? "daylight"}
             onChange={(value) => setLook({ mood: value === "daylight" ? undefined : value })}
           />
+          {/* The photoreal look (D1080): what it is, else what it waits for. How many works hang is known only once they are read. */}
+          <Check
+            label={w.photo}
+            hint={w.photoNotes[look.photo ? (photoWaits(look, block.limit) ?? "publish") : "off"]}
+            checked={look.photo === true}
+            onChange={(on) => setLook({ photo: on ? true : undefined })}
+          />
 
           <Choices
             legend={w.walls}
@@ -586,9 +597,9 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             )}
           </fieldset>
 
-          {block.look !== undefined && (
+          {room !== "gallery" && (
             <div>
-              <Button kind="secondary" size="dense" onClick={() => onChange({ look: undefined })}>
+              <Button kind="secondary" size="dense" onClick={() => wear(startFrom("gallery", block.look))}>
                 {w.asItComes}
               </Button>
             </div>

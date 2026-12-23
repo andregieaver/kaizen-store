@@ -61,6 +61,49 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
   return null;
 }
 
+/**
+ * Whether a photograph (a JPEG) is shown turned a quarter round, by the note its camera wrote in it (EXIF): a browser shows it so, its
+ * width and height changed over from what `imageSize()` reads.
+ */
+export function shownTurned(bytes: Uint8Array): boolean {
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let at = 2; at + 20 < bytes.length && bytes[at] === 0xff && bytes[at + 1] !== 0xda; at += 2 + view.getUint16(at + 2)) {
+    if (bytes[at + 1] !== 0xe1 || String.fromCharCode(...bytes.subarray(at + 4, at + 8)) !== "Exif") continue;
+    const note = at + 10;
+    const small = bytes[note] === 0x49; // which end of a number comes first
+    const list = note + view.getUint32(note + 4, small);
+    if (list + 2 > bytes.length) return false;
+    const entries = view.getUint16(list, small);
+    for (let i = 0, entry = list + 2; i < entries && entry + 12 <= bytes.length; i += 1, entry += 12) {
+      if (view.getUint16(entry, small) === 0x0112) return view.getUint16(entry + 8, small) >= 5;
+    }
+    return false;
+  }
+  return false;
+}
+
+/** A drawing's (an SVG's) width and height from what its root element says: its own where they are plain numbers of pixels, else its box's. */
+export function drawingBox(said: { width: string | null; height: string | null; viewBox: string | null }): { width: number; height: number; boxed: boolean } | null {
+  const box = (said.viewBox ?? "").trim().split(/[\s,]+/).map(Number);
+  const boxed = box.length === 4 && box.every(Number.isFinite);
+  const own = (side: string | null) => (side !== null && /^\d*\.?\d+(?:px)?$/.test(side.trim()) ? Number.parseFloat(side) : 0);
+  const width = own(said.width) || (boxed ? box[2] : 0);
+  const height = own(said.height) || (boxed ? box[3] : 0);
+  return width > 0 && height > 0 ? { width, height, boxed } : null;
+}
+
+/** The same from a drawing's text, where there is no browser to read it. */
+export function drawingSize(text: string): { width: number; height: number } | null {
+  const root = /<svg\b(?:[^>"']|"[^"]*"|'[^']*')*>/i.exec(text)?.[0];
+  if (!root) return null;
+  const said = (name: string) => {
+    const found = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(root);
+    return found ? (found[1] ?? found[2]) : null;
+  };
+  return drawingBox({ width: said("width"), height: said("height"), viewBox: said("viewBox") });
+}
+
 /** A file's size for people: 512 B, 12.3 kB, 4.5 MB. */
 export function formatBytes(bytes: number): string {
   if (bytes < 1000) return `${bytes} B`;

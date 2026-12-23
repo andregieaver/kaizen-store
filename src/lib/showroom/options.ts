@@ -64,6 +64,8 @@ export type RoomOptions = LampSettings & {
   quality: Quality;
   stats: boolean;
   glow: boolean;
+  /** The camera's darker corners: the page lays them over the ordinary look, the photoreal one has its own (D1080). */
+  lens: boolean;
   /** The works as the owner hung them by hand (D1068), in the works' own order; a work without one hangs by the plan, at the size it comes in. */
   hang: readonly (RoomHang | null)[];
   /** Where the works' plaques hang (D1077). */
@@ -115,6 +117,8 @@ export interface RoomStats {
   tuned: { level: string; ms: number } | null;
   sky: { ticks: number; every: number; sun: number; cover: number; clock: number; glass: SkylightKey };
   blinds: { slats: number; turned: number; colour: string; sheer: number; sky: number; sun: number; gardenDrawn: boolean } | null;
+  /** The photoreal look, while it draws the room (D1080): how many pictures the one at rest is made of so far, and of how many. */
+  photo: { samples: number; of: number } | null;
   /** The corner windows' own blinds (D1072): how many slats hang in the room itself, how far they are turned, and how much of the sky's light they let past. */
   cornerBlinds: { slats: number; turned: number; sky: number } | null;
 }
@@ -136,7 +140,16 @@ export interface RoomSetup {
   onGarden?: (state: "coming" | "here" | "failed", error?: unknown) => void;
   /** Where the garden's pictures lie, with the slash at its end; the platform's own folder when not given. */
   gardenBase?: string;
+  /** Where this room's traced light lies (D1080), without a slash at its end: with it the room is drawn in its photoreal look, once that is here. */
+  light?: string | null;
+  /** What has become of that light (`Room.setLight()`). */
+  onLight?: (state: LightState) => void;
 }
+/**
+ * How the light a room was given last stands (D1080): `waiting`, it is not there yet (it is still being worked out); `coming`, it is being
+ * fetched; `on`, the room is drawn in it; `other`, it was traced for a room that hangs otherwise, or that the look does not draw.
+ */
+export type LightState = "off" | "waiting" | "coming" | "on" | "other" | "failed";
 export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; zoom: number; ox: number; oy: number }
 export type StandPose = Partial<Eye>;
 export interface MoveOptions { instant?: boolean; length?: number | null }
@@ -163,6 +176,8 @@ export interface Room {
   count(): number;
   rooms(): number;
   workAtIndex(index: number): RoomWork | undefined;
+  /** Another light for the room, by the address of its files, or none (D1080). */
+  setLight(url: string | null): void;
   /** Which works are sold, by their keys: each gets the sticker over its plaque, and any other loses it. */
   setSold(keys: readonly string[]): void;
   redraw(): void;
@@ -317,6 +332,8 @@ export const LAMP_NAMES = Object.keys(LAMPS) as LampKey[];
 export const HEX = /^#[0-9a-f]{6}$/i;
 /** Where the garden's pictures lie (D1069): the platform's own files, on whichever host the page is read from. */
 export const GARDEN_BASE = "/showroom/garden/";
+/** And the photoreal look's (D1080). */
+export const PHOTO_BASE = "/showroom/photo/";
 export const PICTURE_GAP = 50; // milliseconds: the lacquer's picture is taken again this often at most while a light changes
 
 // `ink` is the colour of the lettering on that wall. The three are paints to start from: the wall's own
@@ -566,7 +583,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
 // The same for the colour and finish of the walls, the ceiling and the floor, the works' surface and the
 // glow: whatever is not a choice is left out. Choosing a paint again without a colour puts the wall (or the
 // ceiling) back to that paint's colour; choosing a floor puts its colour, shine and grain back to its own.
-export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "skylight", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "canvasEdge", "glow"];
+export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "skylight", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "canvasEdge", "glow", "lens"];
 export function finishChoices(from: RoomChoices): RoomChoices {
   const found: RoomChoices = {};
   const known = (key: keyof RoomOptions, table: Record<string, Choice>) => typeof from[key] === "string" && Object.hasOwn(table, from[key]);
@@ -594,7 +611,7 @@ export function finishChoices(from: RoomChoices): RoomChoices {
   if (known("skylight", SKYLIGHTS)) found.skylight = from.skylight;
   if (known("surface", SURFACES)) found.surface = from.surface;
   if (known("canvasEdge", CANVAS_EDGES)) found.canvasEdge = from.canvasEdge;
-  if (typeof from.glow === "boolean") found.glow = from.glow;
+  for (const key of ["glow", "lens"] as const) if (typeof from[key] === "boolean") found[key] = from[key];
   return found;
 }
 

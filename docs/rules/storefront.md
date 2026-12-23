@@ -1097,6 +1097,25 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   (`auctionSaid()`), then `togetherSaid()`, then the dates' own sentence. Both are loaded with `import()` there.
 - A bundle's own answer is its parts': open while all of them are, `opens` the last part's (none where one has no date), `until` the first's.
 
+## Showroom: the photoreal look (D1080, `src/lib/showroom/photo-room.ts`, `photo.ts`, `solid.ts`, `src/server/showroom-light.ts`, `showroom-light-jobs.ts`, `services/light`, `docs/showroom.md` S18)
+
+- `ShowroomLook.photo` switches it on. The ordinary look (`room.ts`) stays whole beside it: it is what a room has until its light is there,
+  where the light is not this room's, and where the look cannot draw a choice yet (`photoWaits()`, said by the switch; `photoDraws()` holds
+  the engine to the same). A new choice of the room is added to both, or to what the switch waits for.
+- **One room, made twice.** The server and the browser build the same pieces from the same works and choices (`opening.ts`, `solidRoom()`,
+  `litRoom()`): pure, without three.js. Anything that moves or resizes a piece in the ordinary room (`room-build.ts`) changes `solid.ts` with
+  it. The browser compares the room it built with the one the light was traced for (`sameRoom()`, 6 mm) before it draws.
+- **A light's key** is a hash of `lightJob()` and the tracer's version (`TRACER`, raised when the tracer makes another light of the same
+  room). What only colours the light that is there (mood, lamps, shine, grain, the canvas's edge, glow, lens) is not in it
+  (`showroom-light.test.ts`); what changes shapes, or how much a surface throws back, is.
+- **Nobody waits, and no visitor asks.** The page names the light's address and the browser looks once for its `done.json`; only staff's
+  browser looks again, every ten seconds, while the room waits. A trace is asked for by the save in the room (`lightPageNow()`, after the
+  answer) and by the every-minute pages job (`runShowroomLights()`), never by a page's render.
+- **What it may cost has an end**: lights are claimed one at a time (`claim()`), at most `STORE_A_DAY` and `ALL_A_DAY`, three tries each.
+- **The tracer is told shapes and colours only**: never add a name, a title, a picture's address or a store to a job. It writes to addresses
+  signed for one file each, and neither side holds a key of the other's.
+- A work's picture keeps its own colours: it is shown past the camera's curve (`ownColour()` in `photo-shaders.ts`).
+
 ## Showroom: glass on a garden (D1069, D1070, `src/lib/showroom/garden.ts`, `wantGarden()`, `withGlass()`, `SHOWROOM_GLASS`, `docs/showroom.md`)
 
 - A room has glass only where its look says so, each `true` or left out: `garden` (the first room's right-hand wall as a

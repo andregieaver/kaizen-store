@@ -50,7 +50,8 @@ export type ShowroomRoomKey = keyof typeof SHOWROOM_ROOMS;
 
 /** The room a look is, when it is one of the three as they come; null for a look of the owner's own. */
 export function showroomRoomOf(look: ShowroomLook | undefined): ShowroomRoomKey | null {
-  const own = Object.entries(look ?? {}).filter(([, value]) => value !== undefined);
+  // How the room is drawn (`photo`, D1080) is not which room it is.
+  const own = Object.entries(look ?? {}).filter(([name, value]) => name !== "photo" && value !== undefined);
   for (const key of Object.keys(SHOWROOM_ROOMS) as ShowroomRoomKey[]) {
     const room = Object.entries(SHOWROOM_ROOMS[key]);
     if (room.length === own.length && room.every(([name, value]) => (look as Record<string, unknown>)[name] === value)) return key;
@@ -58,17 +59,20 @@ export function showroomRoomOf(look: ShowroomLook | undefined): ShowroomRoomKey 
   return null;
 }
 
+/** A room to start from as a whole look, drawn the way the look it takes the place of is drawn (`photo`, D1080). */
+export const startFrom = (room: ShowroomRoomKey, before: ShowroomLook | undefined): ShowroomLook => ({ ...SHOWROOM_ROOMS[room], ...(before?.photo ? { photo: true } : {}) });
+
 /** What lines the way to a second room for this many works: the owner's choice, else one room until it is full. */
 export const showroomPassage = (look: ShowroomLook | undefined, works: number): (typeof SHOWROOM_PASSAGES)[number] =>
   look?.passage ?? (works > SHOWROOM_ONE_ROOM_MAX ? "black" : "none");
 
 /**
  * A look as the room takes it (`createRoom()`'s options) for this many works: the owner's own keys, the way to a second room, and every
- * work hung. The lens is left out: it is the page's own layer over the room's picture (`ShowroomRoom`).
+ * work hung. `photo` (D1080) is left out: the room is told by the light it is handed.
  */
 export function roomChoices(look: ShowroomLook | undefined, works: number) {
-  const own = Object.fromEntries(Object.entries(look ?? {}).filter(([key, value]) => key !== "lens" && value !== undefined)) as Omit<ShowroomLook, "lens" | "glow" | "passage">;
-  return { ...own, glow: look?.glow !== false, passage: showroomPassage(look, works), count: works, stats: false };
+  const own = Object.fromEntries(Object.entries(look ?? {}).filter(([key, value]) => key !== "photo" && value !== undefined)) as Omit<ShowroomLook, "photo" | "lens" | "glow" | "passage">;
+  return { ...own, glow: look?.glow !== false, lens: look?.lens !== false, passage: showroomPassage(look, works), count: works, stats: false };
 }
 
 /**
@@ -81,6 +85,17 @@ export const SHOWROOM_GLASS_BY_ROOM = [
 ] as const;
 export const SHOWROOM_GLASS = [...SHOWROOM_GLASS_BY_ROOM[0], ...SHOWROOM_GLASS_BY_ROOM[1]] as const;
 export type ShowroomGlass = (typeof SHOWROOM_GLASS)[number];
+
+/**
+ * What in a look the photoreal look cannot draw yet (D1080), for this many works; null when it can draw the room. Until it can, such a room
+ * keeps the ordinary look, and its settings say why. The room asks the same of its own options (`photoDraws()`): a test holds the two together.
+ */
+export function photoWaits(look: ShowroomLook | undefined, works: number): "floor" | "ceiling" | "glass" | null {
+  if ((look?.floor ?? "concrete") !== "concrete") return "floor";
+  if (look?.ceiling === "mirror") return "ceiling";
+  const rooms = showroomPassage(look, works) === "none" ? SHOWROOM_GLASS_BY_ROOM.slice(0, 1) : SHOWROOM_GLASS_BY_ROOM;
+  return rooms.some((glass) => glass.some((one) => look?.[one])) ? "glass" : null;
+}
 /** Whether a look has a window wall, in either room: blinds hang at those. */
 export const hasWindowWall = (look: ShowroomLook | undefined): boolean => Boolean(look?.garden || look?.garden2);
 /** Whether a look has a corner window, in either room: those have blinds of their own (D1072). */
@@ -159,7 +174,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     cornerBlinds: "none",
     cornerBlindTurn: usual.blinds.turn,
     ...roomChoices(look, works),
-  } satisfies Omit<ShowroomLook, "lens" | "glow" | "passage" | ShowroomGlass> & Record<ShowroomGlass, boolean> & { glow: boolean; passage: string; count: number; stats: boolean };
+  } satisfies Omit<ShowroomLook, "photo" | "lens" | "glow" | "passage" | ShowroomGlass> & Record<ShowroomGlass, boolean> & { glow: boolean; lens: boolean; passage: string; count: number; stats: boolean };
 }
 
 /**

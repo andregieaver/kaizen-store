@@ -180,6 +180,7 @@ export const STORE_EXPORT_LEFT_OUT: Readonly<Record<string, LeftOutReason>> = {
   platform_incident_stores: "platform",
   click_cells: "record",
   page_map_shots: "record",
+  showroom_lights: "record",
   recordings: "record",
   speed_samples: "record",
   // Which companies visited (D890): counts of a store's visits by company, and Kaizena Flow's Leadfeeder key.

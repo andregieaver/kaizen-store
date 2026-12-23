@@ -1,0 +1,246 @@
+// Between the room (`room.ts`) and its photoreal look (`photo.ts`, D1080): fetches the look when the room is given a light, hands it what
+// hangs where, and says whether it may draw: only where the room is just as it was when its light was traced. Anywhere else, and until
+// everything is here, the room is drawn in its ordinary look.
+
+import * as THREE from "three";
+
+import type { HangingPlan } from "./hanging";
+import { PHOTO_BASE } from "./options";
+import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./options";
+import type { Photo } from "./photo";
+import type { PlaqueSheet } from "./textures";
+
+export interface PhotoParts {
+  plan: HangingPlan;
+  shown: readonly RoomWork[];
+  plaques: { sheet: PlaqueSheet; map: THREE.Texture };
+  stickers: THREE.InstancedMesh | null;
+  stickerMap: THREE.Texture | null;
+  sign: THREE.Mesh | null;
+  signMap: THREE.Texture | null;
+  ink: THREE.Color;
+}
+
+export interface PhotoHost {
+  sharp: number;
+  ring: THREE.Mesh;
+  options: RoomOptions;
+  parts: () => PhotoParts | null;
+  pictures: Map<string, Picture>;
+  changed: () => void;
+  /** The photoreal look has taken the room over, or given it back. */
+  turned: () => void;
+  /** It is known now whether the light the room opened with is there. */
+  settled: () => void;
+  told?: (state: LightState) => void;
+}
+
+/** A light that has come, and what says whether it is this room's. */
+interface Held {
+  address: string;
+  photo: Photo;
+  /** Whether this look draws a room with these choices at all. */
+  draws: (options: RoomOptions) => boolean;
+  fits: (parts: PhotoParts) => boolean;
+}
+
+export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
+  let held: Held | null = null;
+  let asked: string | null = null; // where the light lies that the room was given last: it may not be here yet
+  let state: LightState = "off";
+  let turn = 0; // each light asked for makes the one before it late
+  let due = false;
+  let on = false;
+  let drawn = false; // whether the room's choices were ones this look draws, when it last looked
+  let changes = 0;
+  let customising = false;
+  const over = new THREE.Scene();
+  const ring = new THREE.Mesh(room.ring.geometry, room.ring.material);
+  ring.matrixAutoUpdate = false;
+  over.add(ring);
+
+  function tell(next: LightState) {
+    const fresh = next !== state;
+    state = next;
+    if (fresh) room.told?.(next);
+    if (due && next !== "coming") {
+      due = false;
+      room.settled();
+    }
+  }
+  function take(next: boolean) {
+    if (next !== on) {
+      on = next;
+      room.turned();
+    }
+    room.changed();
+  }
+
+  /** After the room is built, or its light has come: whether the two belong together. */
+  function hung() {
+    const parts = room.parts();
+    if (!held || !parts) return;
+    drawn = held.draws(room.options);
+    const now = drawn && held.fits(parts);
+    if (now) {
+      const { cells } = parts.plaques.sheet;
+      const decals = [];
+      if (parts.sign && parts.signMap) {
+        parts.sign.updateMatrixWorld();
+        decals.push({ geometry: parts.sign.geometry as THREE.BufferGeometry, matrix: parts.sign.matrixWorld, map: parts.signMap, tint: [parts.ink.r, parts.ink.g, parts.ink.b] as Triple });
+      }
+      held.photo.build(
+        {
+          plan: parts.plan,
+          works: parts.shown.map((work, i) => ({ key: work.key, bare: work.bare === true, cell: cells[i] })),
+          plaques: parts.plaques.map,
+          sticker: parts.stickers && parts.stickerMap ? { mesh: parts.stickers, map: parts.stickerMap } : null,
+          decals,
+        },
+        room.options,
+      );
+    }
+    take(now);
+    // A light from before the last save goes on being shown while the new one is worked out: only the last asked for is spoken of.
+    if (held.address === asked) tell(now ? "on" : "other");
+  }
+
+  async function fetched(url: string, late: () => boolean): Promise<Held | null> {
+    const [code, solid, map, look] = await Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
+    if (late()) return null;
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, sharp: room.sharp, changed: room.changed });
+    try {
+      await photo.ready;
+      // The owner may be at the dimmers while it comes.
+      for (let seen = -1; !late() && seen !== changes; ) {
+        seen = changes;
+        await photo.wear(room.options, customising);
+      }
+      if (late()) throw new Error("Another light was asked for");
+    } catch (error) {
+      photo.dispose();
+      throw error;
+    }
+    return {
+      address: url,
+      photo,
+      draws: look.photoDraws,
+      fits: ({ plan, shown }) =>
+        solid.solidReady(plan) &&
+        photo.fits(
+          map.litRoom(
+            solid.solidRoom(
+              plan,
+              shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true })),
+              room.options,
+            ),
+          ),
+        ),
+    };
+  }
+
+  /**
+   * Gives the room its light (the address its files lie at), or takes it away. A light is worked out for minutes after its owner saved the
+   * room: until the last of its files is there the room goes on as it is (`waiting`), and may be given the same light again to look anew.
+   */
+  function light(url: string | null) {
+    if (url === asked && state !== "waiting" && state !== "failed") return;
+    asked = url;
+    turn += 1;
+    const mine = turn;
+    const late = () => mine !== turn;
+    if (!url) {
+      held?.photo.dispose();
+      held = null;
+      take(false);
+      tell("off");
+      return;
+    }
+    if (state === "off") due = true;
+    void (async () => {
+      const there = await fetch(`${url}/done.json`).then(
+        (answer) => answer.ok,
+        () => false,
+      );
+      if (late()) return;
+      if (!there) return tell("waiting");
+      tell("coming");
+      try {
+        const next = await fetched(url, late);
+        if (!next) return;
+        held?.photo.dispose();
+        held = next;
+        hung();
+      } catch (error) {
+        if (late()) return;
+        console.error("The room's light did not come:", error);
+        tell("failed");
+      }
+    })();
+  }
+
+  /** Every work's picture as the room holds it now. */
+  function pictures(photo: Photo) {
+    room.parts()!.shown.forEach((work, i) => photo.picture(i, room.pictures.get(work.key)?.material.map ?? null));
+  }
+
+  function marked(camera: THREE.PerspectiveCamera) {
+    if (!room.ring.visible) return;
+    room.ring.updateMatrix();
+    ring.matrix.copy(room.ring.matrix);
+    ring.matrixWorldNeedsUpdate = true;
+    const clears = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setRenderTarget(null);
+    renderer.clearDepth();
+    renderer.render(over, camera);
+    renderer.autoClear = clears;
+  }
+
+  return {
+    light,
+    hung,
+    /** Whether the photoreal look draws the room now. */
+    on: () => on,
+    /** Whether it is still not known if the light the room opened with is there. */
+    due: () => due,
+    /** The paints or the lamps have changed. `lamps`: only those. */
+    changed(lamps: boolean, dragged: boolean) {
+      customising ||= dragged;
+      changes += 1;
+      if (!held) return;
+      // Another floor or ceiling may be one this look does not draw, or one it does again.
+      if (held.draws(room.options) !== drawn) hung();
+      else if (!lamps) held.photo.paint(room.options);
+      void held.photo.wear(room.options, customising);
+    },
+    /** One picture on the move. */
+    move(camera: THREE.PerspectiveCamera, open: number) {
+      const { photo } = held!;
+      pictures(photo);
+      photo.move(camera, open);
+      marked(camera);
+    },
+    /** Whether the visitor sees just what the last picture shows. */
+    still(camera: THREE.PerspectiveCamera, open: number) {
+      const { photo } = held!;
+      pictures(photo);
+      return photo.still(camera, open);
+    },
+    /** One more picture into the one at rest; false once it is finished. */
+    rest(camera: THREE.PerspectiveCamera) {
+      const more = held!.photo.rest(camera);
+      marked(camera);
+      return more;
+    },
+    enough: (count: number) => held?.photo.enough(count),
+    dirty: () => held?.photo.dirty(),
+    state: () => (on && held ? held.photo.state() : null),
+    dispose() {
+      turn += 1;
+      on = false;
+      held?.photo.dispose();
+      held = null;
+    },
+  };
+}

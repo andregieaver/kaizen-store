@@ -1,6 +1,6 @@
 {
-  "id": "ecdbb8ab-844a-45a4-93eb-41e382bf881e",
-  "prevId": "205e3b63-5b69-40ec-adac-b67029b34c8c",
+  "id": "a417bd9f-2220-493f-84ba-8cab6b821a95",
+  "prevId": "bb4a9fde-37f7-4ec2-b05b-0a1ab6cb74b3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -67251,6 +67251,22 @@
           "method": "btree",
           "where": "\"commerce\".\"pages\".\"buy_windows\" is not null",
           "concurrently": false
+        },
+        "pages_photo_idx": {
+          "name": "pages_photo_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "jsonb_path_exists(\"commerce\".\"pages\".\"published\", '$.**.photo ? (@ == true)')",
+          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -94360,6 +94376,184 @@
         }
       },
       "isRLSEnabled": false
+    },
+    "commerce.showroom_lights": {
+      "name": "showroom_lights",
+      "schema": "commerce",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "page_id": {
+          "name": "page_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'wanted'"
+        },
+        "job": {
+          "name": "job",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tries": {
+          "name": "tries",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "seconds": {
+          "name": "seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "problem": {
+          "name": "problem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "asked_at": {
+          "name": "asked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "done_at": {
+          "name": "done_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "showroom_lights_store_idx": {
+          "name": "showroom_lights_store_idx",
+          "columns": [
+            {
+              "expression": "store_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "showroom_lights_page_idx": {
+          "name": "showroom_lights_page_idx",
+          "columns": [
+            {
+              "expression": "page_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "showroom_lights_queue_idx": {
+          "name": "showroom_lights_queue_idx",
+          "columns": [
+            {
+              "expression": "asked_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"commerce\".\"showroom_lights\".\"status\" in ('wanted', 'tracing')",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "showroom_lights_store_id_stores_id_fk": {
+          "name": "showroom_lights_store_id_stores_id_fk",
+          "tableFrom": "showroom_lights",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "tableTo": "stores",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        },
+        "showroom_lights_page_id_pages_id_fk": {
+          "name": "showroom_lights_page_id_pages_id_fk",
+          "tableFrom": "showroom_lights",
+          "columnsFrom": [
+            "page_id"
+          ],
+          "tableTo": "pages",
+          "schemaTo": "commerce",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "showroom_lights_key": {
+          "name": "showroom_lights_key",
+          "value": "\"commerce\".\"showroom_lights\".\"key\" ~ '^[0-9a-f]{32}$'"
+        },
+        "showroom_lights_status": {
+          "name": "showroom_lights_status",
+          "value": "\"commerce\".\"showroom_lights\".\"status\" in ('wanted', 'tracing', 'done', 'failed')"
+        },
+        "showroom_lights_problem": {
+          "name": "showroom_lights_problem",
+          "value": "char_length(\"commerce\".\"showroom_lights\".\"problem\") <= 200"
+        }
+      },
+      "isRLSEnabled": true
     },
     "commerce.signup_incentives": {
       "name": "signup_incentives",

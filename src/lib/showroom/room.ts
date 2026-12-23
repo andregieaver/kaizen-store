@@ -4,12 +4,14 @@
 
 
 import * as THREE from "three";
-import { arrival, BARE, FRAMES, HANGING, HUNG_CLOSE, inRoom, lookingOut, onFloor, outerSize, planHanging, regionOf, roundedPath, route, standpoint } from "./hanging";
+import { arrival, FRAMES, HANGING, inRoom, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
+import { hangingOf, hungWorks } from "./opening";
+import { photoRoom } from "./photo-room";
 import { pictureLoader } from "./pictures";
 import { cloudPass } from "./sky";
 import { pointerInput } from "./pointer";
@@ -32,6 +34,8 @@ const stride = (t: number) => {
   return top * (t - ramp / 2);
 };
 const shortTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+/** The photoreal picture at rest (D1080): the milliseconds it may take to finish, and how much longer one of its pictures takes than one on the move. */
+const PHOTO_REST = { time: 6000, dearer: 1.8 };
 type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 
 /**
@@ -457,6 +461,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
   let plaqueHigh = 0; // a plaque's own height
+  let labels: Pick<ReturnType<typeof buildHanging>, "plaques" | "sign"> | null = null; // the plaques' sheet and the store's name, as they were hung
   const sold = new Set<string>(); // the works that are sold, by key (`setSold()`)
   let floorMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null; // the floor, which is not in the picture a mirror floor shows
   let overCeiling: THREE.Object3D[] = []; // the ceilings, the glass over them and its bars, which are not in a mirror ceiling's
@@ -499,17 +504,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   }
 
   function build() {
-    // A work the owner made larger or smaller (D1068) is that size from here on: its frame, its lamp and its plaque follow.
-    const hungBy = (i: number) => options.hang[i % setup.works.length] ?? null;
-    shown = Array.from({ length: options.count }, (_, i) => {
-      const work = setup.works[i % setup.works.length];
-      const scale = hungBy(i)?.scale ?? 1;
-      return scale === 1 ? work : { ...work, width: work.width * scale, height: work.height * scale };
-    });
+    const { shown: hungNow, items } = hungWorks(setup.works, options);
+    shown = hungNow;
     const frame = FRAMES[options.frames];
-    const items = shown.map((work, i): Work => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin }));
-    // With every plaque under its work, works hung by hand may hang close (D1077).
-    plan = planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glazing(), ...(options.plaques === "below" ? HUNG_CLOSE : {}) });
+    plan = hangingOf(items, options, glazing());
     clearBuild();
     // The walls and what hangs on them are built in `room-build.ts`, of what this room is made of.
     const kit: Building = {
@@ -527,11 +525,31 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     };
     ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
     outStale = true;
-    ({ glareMesh, stickers, outer, plaqueHigh } = buildHanging(kit, plan, shown, benches, items, frame));
+    const hung = buildHanging(kit, plan, shown, benches, items, frame);
+    ({ glareMesh, stickers, outer, plaqueHigh } = hung);
+    labels = hung;
     hangStickers();
+    photo.hung();
     placeGarden();
     applyBlinds();
   }
+
+  // The photoreal look (D1080): it draws the room in place of all below while it has a light traced for this very room.
+  const photo = photoRoom(renderer, {
+    sharp,
+    ring: ringMesh,
+    options,
+    pictures,
+    parts: () => (plan && labels ? { plan, shown, plaques: labels.plaques, stickers, stickerMap, sign: labels.sign, signMap: letterMat.map, ink: lookOf(options).ink } : null),
+    changed: () => invalidate(),
+    turned: () => {
+      // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
+      tuneAsked = true;
+      retakePassage();
+    },
+    settled: () => readyIf(),
+    told: setup.onLight,
+  });
 
   // ---------------------------------------------------------------- the glass on the garden
 
@@ -899,10 +917,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   }
 
   // The room is ready once every work's first picture is drawn and, where it opens with glass on a garden, once the garden has come or
-  // is known not to: the walls are glass from the first look, never a wall that turns to glass a moment later.
+  // is known not to: the walls are glass from the first look, never a wall that turns to glass a moment later. The same for its light
+  // (D1080): a photoreal room is so from the first look.
   let gardenDue = false;
   function readyIf() {
-    if (firstDrawn && !gardenDue) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
+    if (firstDrawn && !gardenDue && !photo.due()) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
   }
 
   function firstPictureDone() {
@@ -1065,7 +1084,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   function skyWait() {
     clearTimeout(skyTimer);
     skyTimer = 0;
-    if (!active || !plan || gone || setup.reducedMotion || skyCost() > LIVE_MOST) return;
+    if (!active || !plan || gone || setup.reducedMotion || photo.on() || skyCost() > LIVE_MOST) return;
     if (skyGlass.uRoofCloud.value.x < 0.003) return; // a sky without clouds stands still
     skyTimer = window.setTimeout(skyTick, skyEvery());
   }
@@ -1094,6 +1113,18 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       }
       skyWait();
     });
+  }
+  // One more picture into the photoreal one at rest (D1080), drawn as sharp as this device draws one in good time. False once it is finished.
+  function addAtRest(): boolean {
+    if (!atRest) {
+      const auto = options.quality === "auto" && costs.alone > 0;
+      restLevel = auto ? restStep(costs.alone * PHOTO_REST.dearer) : level;
+      // It is finished within a few seconds; a device too slow for that keeps the picture it walks with.
+      photo.enough(auto ? PHOTO_REST.time / Math.max(1, costAt(restLevel, costs.alone) * PHOTO_REST.dearer) : Infinity);
+      atRest = true;
+      sizeDrawing();
+    }
+    return photo.rest(camera);
   }
   // Whether any of the roof glass is in the picture: itself, or in a floor that mirrors.
   function roofInView() {
@@ -1213,6 +1244,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   function draw() {
     renderer.info.reset();
+    if (photo.on()) return photo.move(camera, eyeOpen);
     const needed = sizeSharp();
     const allMirror = FLOORS[options.floor].mirror === true;
     // In a picture taken for one mirror, any other mirror shows the room's plain tones: a mirror in a mirror
@@ -1278,7 +1310,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       clearTimeout(restTimer);
       restTimer = 0;
     }
-    if (atRest) {
+    if (atRest && !photo.on()) {
       atRest = false;
       sizeDrawing();
     }
@@ -1345,7 +1377,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       }
     }
 
-    if (passageStale && plan.passage && options.passage === "black") {
+    if (photo.on()) {
+      // The photoreal look follows its reflections through the room itself: that picture waits until the ordinary look is back.
+    } else if (passageStale && plan.passage && options.passage === "black") {
       // While a light is changing (a fade, or a dimmer being dragged) the picture is taken some twenty times a
       // second at most, and once more when the light has settled.
       if (now - pictureTaken >= PICTURE_GAP) {
@@ -1374,7 +1408,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     skyOverhead();
     blindShares();
-    draw();
+    let adding = false; // the photoreal picture at rest is not finished yet
+    if (photo.on() && photo.still(camera, eyeOpen)) adding = addAtRest();
+    else {
+      if (atRest) {
+        atRest = false;
+        sizeDrawing();
+      }
+      draw();
+      adding = photo.on();
+    }
     skyDrawn = sunStrength();
 
     // "Auto" gives up sharpness when the room stutters while it moves. When a step down does not make it
@@ -1407,6 +1450,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       setup.onStats?.(describe());
     }
     if (moving || measuring || pointer.held()) invalidate();
+    else if (adding) {
+      lastFrame = 0;
+      invalidate();
+    } else if (photo.on()) lastFrame = 0;
     else {
       lastFrame = 0;
       if (options.quality === "auto" && level > 0) restTimer = window.setTimeout(rest, REST_WAIT);
@@ -1437,6 +1484,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       passage: plan && plan.passage ? { x: plan.passage.x, h: plan.passage.h, length: plan.passage.length } : null,
       eye: { x: eye.x, z: eye.z, yaw: eye.yaw, open: eyeOpen },
       pictures: held,
+      photo: photo.state(),
       blinds: blindsHung()
         ? {
             slats: blindRows.reduce((sum, row) => sum + row.own.length, 0),
@@ -1604,7 +1652,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");
     const repaint = (changed("wallColour") || changed("ceilingColour")) && !relight;
-    const refinish = (["wallShine", "wallGrain", "ceilingShine", "ceilingGrain", "surface", "canvasEdge", "glow", "frames"] as const).some(changed);
+    const refinish = (["wallShine", "wallGrain", "ceilingShine", "ceilingGrain", "surface", "canvasEdge", "glow", "lens", "frames"] as const).some(changed);
     const refloor = changed("floor");
     const repolish = !refloor && (["floorColour", "floorShine", "floorGrain", "floorTint"] as const).some(changed);
     const requality = changed("quality");
@@ -1652,6 +1700,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (relight) changeLook(false);
     // A dimmer or a colour takes hold at once: it is being dragged, and follows the finger.
     if (relamp) applyLamps(lookNow);
+    const recolour = relight || repaint || refinish || refloor || repolish;
+    if (recolour || relamp) photo.changed(!recolour, relamp || repaint);
     if (requality) {
       level = options.quality === "low" ? LEVELS.length - 1 : 0;
       autoBefore = null;
@@ -1717,6 +1767,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       win.uWinShade.value = null;
     }
     pointer.dispose();
+    photo.dispose();
     canvas.removeEventListener("webglcontextlost", onLost);
     clearBuild();
     for (const picture of pictures.values()) {
@@ -1767,6 +1818,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   for (const work of setup.works) want(pictureOf(work), 0);
   gardenDue = glassAsked();
   wantGarden();
+  photo.light(setup.light ?? null);
 
   return {
     ready,
@@ -1815,10 +1867,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     count: () => (plan ? plan.placements.length : 0),
     rooms: () => (plan ? plan.rooms.length : 0),
     workAtIndex: (index) => shown[index],
+    setLight: photo.light,
     setSold: (keys) => {
       sold.clear();
       for (const key of keys) sold.add(key);
       hangStickers();
+      photo.dirty();
       invalidate();
     },
     redraw: invalidate,

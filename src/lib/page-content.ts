@@ -4567,6 +4567,8 @@ const showroomBlock = z
         spotsColour: showroomColour,
         glow: showroomOff,
         lens: showroomOff,
+        // The photoreal look (D1080), there only when set.
+        photo: showroomOn,
         // The glass on a garden (D1069), each there only when set.
         garden: showroomOn,
         cornerWest: showroomOn,
