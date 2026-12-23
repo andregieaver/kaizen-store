@@ -41,6 +41,9 @@ describe("a floor's light", () => {
       expect(light(made.floor.tone) / light(made.wall.tone), floor).toBeLessThan(0.52);
     }
   });
+  it("is never so much that the pale one of two tiles would have to be lighter than any stone", () => {
+    for (const floorColour of ["#ffffff", "#ffe0c0", "#c0ffd0", FLOORS.tiles.tone]) expect(1.98 * Math.max(...madeOf(room({ floor: "tiles", floorColour })).floor.tone)).toBeLessThanOrEqual(0.8601);
+  });
   it("has the hue its owner chose, and is traced as it is drawn", () => {
     for (const floor of LAID.filter((key) => !FLOORS[key].mirror)) {
       const [options, chosen] = [room({ floor, floorColour: "#a04a32" }), amounts("#a04a32")];

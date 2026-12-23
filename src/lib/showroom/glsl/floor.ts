@@ -106,10 +106,11 @@ float soilAt(vec2 p) {
   return mix(leftAt(a, x, y), leftAt(other * a, other * x, other * y), smoothstep(0.42, 0.58, field(p * 0.8 + uOwn, 6.0)));
 }
 
-// The colour of a pale tile, and of the black one beside it: together they come to the floor's.
+// The colour of a pale tile, and of the dark stone beside it, which only leans to the owner's hue: together they come to the floor's.
+// The pale one is nearly twice as light as that, which photo-look.ts leaves room for (PALEST).
 vec3 tileOf(vec3 whole, float grain, bool pale) {
-  vec3 light = min(whole * mix(1.0, 1.94, min(grain, 1.0)), vec3(0.86));
-  return pale ? light : max(2.0 * whole - light, 0.03 * whole);
+  vec3 stone = mix(whole, 0.06 * mix(vec3(dot(whole, vec3(0.2126, 0.7152, 0.0722))), whole, 0.4), min(grain, 1.0));
+  return pale ? 2.0 * whole - stone : stone;
 }
 
 // How far off the nearest wall of its room is. Where the passage opens there is none.
@@ -288,11 +289,11 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       s.rough *= (1.0 + 0.8 * vein) * exp2((TILED ? 1.3 : 0.7) * shine);
       // Black marble, an owner's or that of the black tiles, has white veins, as in the ordinary look (floors.ts): thin in one piece, thick in the next, and paler where they lie deeper in the
       // stone. Nothing seeps out of those, so they are only what stands out from the few centimetres round it.
-      float black = TILED ? dark : 1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)));
+      float black = TILED ? dark * min(grain * grain, 1.0) : 1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)));
       if (black > 0.0) {
         vein = slabAt(which, place, gx * k + vec2(0.05, 0.0), gy * k + vec2(0.0, 0.10)).g - a.g;
         pale = black * (0.12 + 0.76 * a_.z) * smoothstep(0.02 + 0.09 * a_.y, 0.33, vein * min(grain, 1.0));
-        if (TILED) tone = vec3(exp2(2.2 * shade) / 1.1) * (1.0 + 0.2 * (some.x - 0.5) * vec3(1.0, 0.0, -1.0));
+        if (TILED) tone = mix(tone, vec3(exp2(2.2 * shade) / 1.1) * (1.0 + 0.2 * (some.x - 0.5) * vec3(1.0, 0.0, -1.0)), black);
       }
     } else {
       // Only a few slabs of the limestone have a bold vein, and where the stone is paler it takes less of a polish.

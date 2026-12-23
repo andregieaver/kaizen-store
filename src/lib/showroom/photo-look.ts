@@ -285,6 +285,12 @@ export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
  * An owner's own colour is told the same way, and keeps its hue.
  */
 export const THROWS: Record<FloorKey, number> = { concrete: 0.7, oak: 0.67, stone: 1, marble: 0.52, tiles: 0.52, parquet: 0.67, mirror: 1 };
+/** Of chequered tiles every other one is nearly twice as light as the floor taken as a whole (`tileOf` in glsl/floor.ts), and no stone throws back more than 0.86: so light such a floor may be. */
+export const PALEST = 0.86 / 1.98;
+function floorTone(options: RoomOptions): Triple {
+  const tone = by(amounts(options.floorColour), THROWS[options.floor]);
+  return options.floor === "tiles" ? by(tone, Math.min(1, PALEST / Math.max(...tone, 1e-3))) : tone;
+}
 
 /** The oak's own colour taken as a whole, for the light it throws back: natural oak, as the ordinary look has it. */
 const OAK: Triple = [0.42, 0.29, 0.17];
@@ -300,7 +306,7 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   return {
     wall: plain(wall, matt(options.wallShine), 0.04, 2 * options.wallGrain),
     ceiling: plain(amounts(options.ceiling === "mirror" ? CEILING_COLOUR : options.ceilingColour), matt(options.ceilingShine), 0.04, 2 * options.ceilingGrain),
-    floor: plain(by(amounts(options.floorColour), THROWS[options.floor]), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
+    floor: plain(floorTone(options), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
     gap: plain([0.01, 0.01, 0.01], 0.9, 0),
     lacquer: plain([0.004, 0.004, 0.004], 0.02, 0.0465),
     slat: plain(OAKEN, 0.46),
