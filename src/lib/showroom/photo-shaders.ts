@@ -343,7 +343,7 @@ void main() {
   vec3 around_ = L;
 #ifndef WORK
 #ifndef DULL
-  if (OF == ${id("floor")} && silver < 0) L *= standing(vPlace, wide);
+  if (OF == ${id("floor")}) L *= standing(vPlace, wide);
 #endif
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
   if (OF == ${id("wall")} && silver < 0) L *= besideWorks(vPlace, int(vNear.w + 0.5));

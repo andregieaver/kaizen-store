@@ -10,7 +10,7 @@ import { f, id } from "./words";
 /** How large the plates are, in metres: on the floor as they are sold, and smaller ones overhead, where somebody has to hold them up. */
 export const PLATES = { floor: [1.25, 2.5], ceiling: [1.25, 1.25] } as const;
 /** How thick the glass over the silver is, in metres: on the floor it carries people. */
-const THICK = { floor: 0.009, ceiling: 0.004 };
+const THICK = { floor: 0, ceiling: 0.004 };
 /** How much light bends on its way into it. */
 const BENDS = 1.5;
 /** What so thick a glass leaves of each colour beside what `SILVER` says of a thin one: who lays a floor of it takes the clear kind, that has only a breath of green left. */
@@ -29,6 +29,12 @@ const ROUGH = { floor: 0.003, ceiling: 0.0012 };
 /** The same where a shoe, a hand or a wet mop left its film, and how much of that is seen of itself. */
 const SMEARED = 0.035;
 const VEILED = 0.06;
+/**
+ * The mirror floor is no glass: it is dark stone under a clear coat that is polished until it mirrors. How much the coat mirrors seen straight on (at a flat look it is nearly all),
+ * and how light the stone under it is, as a share of the floor's own colour: that takes light and shadow as any floor does.
+ */
+const COAT = 0.18;
+const STONE = 0.42;
 /** Half the joint between two plates, and how wide the edge beside it is ground off, in metres. */
 const JOINT = 0.0008;
 const GROUND = 0.0024;
@@ -142,10 +148,18 @@ vec3 silverOf(int mirror, float c) {
   // Some of it is thrown back by the upper face from below, and comes round again.
   return (1.0 - face) * (1.0 - face) * back / (1.0 - face * back);
 }
+// How much of a look that meets the floor so straight, c, its coat throws back: the rest goes on into the stone.
+float coatOf(float c) { return ${f(COAT)} + ${f(1 - COAT)} * pow(1.0 - c, 5.0); }
+// And what the stone there throws back of the light on it: in clouds, and each slab cut from another place in the block.
+vec3 stoneOf(vec2 q, float c) {
+  float cloud = 0.62 * field(q * 1.9, 31.0) + 0.38 * field(q * 7.3, 32.0) + 0.5 * specks(q / plateSize(0), 57).x;
+  return (1.0 - coatOf(c)) * ${f(STONE)} * (0.72 + 0.37 * cloud) * uTone[${id("floor")}].rgb;
+}
 // A place on a mirror that a ray met. c: how straight. foot: how much of it a dot covers each way.
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
   vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), line = onLine(min(on, size - on), ${f(JOINT + 0.3 * GROUND)}, foot), lean = leanOf(mirror, q);
   c = clamp(c, 0.03, 1.0);
+  if (SILVERED && mirror == 0) return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), vec3(coatOf(c) * (1.0 - 0.8 * max(line.x, line.y))), stoneOf(q, c) + 0.006, vec3(0.0), 0.0, 0.0);
   return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), (faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y)), vec3(0.006), vec3(0.0), 0.0, 0.0);
 }
 #ifndef WORK
@@ -173,11 +187,12 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   float seam = max(line.x, line.y), ground = min(max(cut_.x, cut_.y), 1.0 - seam);
   // A thin veil hides more of what is behind it the flatter it is looked at.
   float veil = 1.0 - exp(-(0.002 + ${f(VEILED)} * worn) / max(c, 0.1));
-  Plate made = Plate(n, face + silverOf(mirror, c), vec3(0.5 * veil), up, 0.0, spreads);
+  bool stone = SILVERED && mirror == 0;
+  Plate made = Plate(n, stone ? vec3(coatOf(c)) : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, spreads);
   if (rest) {
     // From the glass's upper face, or from the silver under it. Both weigh as much, so nothing is left to chance where both show the same.
     float both = made.leaves.g;
-    if (r.x * both < face) { made.leaves = vec3(both); made.up = vec3(0.0); }
+    if (stone) {} else if (r.x * both < face) { made.leaves = vec3(both); made.up = vec3(0.0); }
     else made.leaves = (made.leaves - face) * both / (both - face);
     // A ground edge faces the joint, and shows, dull as it is, what lies across it and overhead. Of a plate that ends towards the eye it is hidden, and the next one's is seen.
     // It is ground by hand and at no one slope, so a lamp glints along a stretch of it and not at one spot.
@@ -190,7 +205,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   // What would come up under a wall is dark.
   made.leaves *= step(0.0, off) * (1.0 - 1.6 * veil) * (1.0 - seam) * mix(vec3(1.0), rest ? vec3(${EDGE.leaves.map(f).join(", ")}) : vec3(0.0), ground);
-  made.dust = mix(mix(made.dust, vec3(${EDGE.tone.map(f).join(", ")}) * (rest ? 1.0 : 3.4), ground), vec3(0.03), seam);
+  made.dust = mix(mix(made.dust, stone ? 1.5 * made.dust : vec3(${EDGE.tone.map(f).join(", ")}) * (rest ? 1.0 : 3.4), ground), vec3(0.03), seam);
   return made;
 }
 #endif
@@ -249,7 +264,7 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
     Met met;
     if (most > 0.002 && meets(i == 2 ? q + vec3(0.0, 0.0008, 0.0) : p + n * 0.0008, i == 1 ? down : s, most, true, met)) { if (i == 0) straight = 0.0; else back = 0.0; }
   }
-  return vec3(straight) + uMirror[0].rgb * back;
+  return vec3(straight) + coatOf(uSunWay.y) * back;
 }
 #else
 const int GOES = ${BOUNCES.plain};
