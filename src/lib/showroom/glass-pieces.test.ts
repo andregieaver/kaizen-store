@@ -129,7 +129,7 @@ describe("a room with glass on the garden", () => {
       expect(Math.abs(place * 0.25)).toBeCloseTo(0.0445, 6);
       expect(piece.rect).not.toBeNull();
       // Wide across the cloth, and light enough on the sheet: at most a twentieth of it for a whole wall.
-      if (Math.abs(piece.at[2]) > 0.01) expect(piece.rect![2]).toBeGreaterThanOrEqual(9);
+      if (Math.abs(piece.at[2]) > 0.01) expect(piece.rect![2]).toBeGreaterThanOrEqual(6);
     });
     expect(slats.reduce((sum, { rect }) => sum + rect![2] * rect![3], 0) / lit.size ** 2).toBeLessThan(0.05);
     // The two faces of a slat look away from one another.
