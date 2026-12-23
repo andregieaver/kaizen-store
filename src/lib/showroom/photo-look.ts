@@ -142,7 +142,7 @@ const hangsIn = (look: PhotoLook, felt: Felt): Triple => LIGHTS.reduce((sum, nam
 /** The daylight where the works hang, as bright as it is there and in its own colour: without what the room's floor and walls make of it. */
 const plainly = (name: "sky" | "sun", felt: Triple = FELT[name]): Triple => by(FELT[name], brightness(felt) / brightness(FELT[name]));
 /** Of the colour an oak floor in the sun throws on the walls, or a green wall on the ceiling, so much is left in the daylight: with all of it chalk is orange. */
-const TINTED = 0.25;
+const TINTED = 0.15;
 /** What the sheet of a light is multiplied by in a room whose works feel `felt` of it: as strong as it is, and the daylight's with the rest of that colour taken back. */
 export function onSheet(name: LightName, light: Triple, felt: Triple | undefined): Triple {
   if (!felt || (name !== "sky" && name !== "sun")) return light;
