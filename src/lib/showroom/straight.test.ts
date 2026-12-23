@@ -6,8 +6,8 @@ import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { BENCH, benchesOf, long, solidRoom, STUFFS, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, LIVE, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
+import { beam, BENCH, benchesOf, LEAF, leafOf, LEVER, long, solidRoom, STUFFS, type SolidWork } from "./solid";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -82,7 +82,43 @@ describe("the spots", () => {
     });
   });
 
-  it("are written down seven dots a work", () => {
+  it("throw no two alike, each with small faults of its own, and as much light on a work as an even beam", () => {
+    const { solid } = room(30, "white", "slats");
+    const lenses = solid.spots.map((spot, i) => lensOf(spot, i));
+    const steps = Array.from({ length: 60 }, (_, k) => k / 20);
+    const beams = steps.filter((r) => r <= 1.1);
+    const apart = (a: (r: number) => number, b: (r: number) => number) => Math.max(...steps.map((r) => Math.abs(a(r) - b(r))));
+    lenses.forEach((lens, i) => {
+      const inside = beams.map((r) => ({ much: lens(r), weighs: r * beam(r, 0, 1) }));
+      expect(inside.reduce((sum, { much, weighs }) => sum + much * weighs, 0) / inside.reduce((sum, { weighs }) => sum + weighs, 0)).toBeCloseTo(1, 1);
+      for (const r of steps) {
+        expect(lens(r), `lamp ${i} at ${r}`).toBeGreaterThan(0.5);
+        expect(lens(r), `lamp ${i} at ${r}`).toBeLessThan(1.45);
+      }
+      // Its middle is the hottest place, and where its second ring ends there is less than an even beam has.
+      expect(lens(0)).toBeGreaterThan(lens(1.2));
+      expect(lens(3)).toBeLessThan(0.9);
+      lenses.slice(0, i).forEach((other) => expect(apart(lens, other)).toBeGreaterThan(0.03));
+    });
+  });
+
+  it("are told to the shader ring by ring, each joined to the next", () => {
+    const { solid } = room(6);
+    const lens = lensOf(solid.spots[2], 2);
+    const rings = ringsOf(lens);
+    const at = ([a, b, c, d]: readonly number[], t: number) => ((a * t + b) * t + c) * t + d;
+    expect(rings).toHaveLength(RINGS.all);
+    rings.forEach((ring, k) => {
+      if (k > 0) expect(at(rings[k - 1], 1)).toBeCloseTo(at(ring, 0), 6);
+      if (k < RINGS.all - 2) expect(Math.abs(at(ring, 0.5) - lens((k + 0.5) / RINGS.each)), `ring ${k}`).toBeLessThan(0.03);
+    });
+    // Further out than the last of them nothing changes any more.
+    expect(at(rings[RINGS.all - 1], 0)).toBeCloseTo(at(rings[RINGS.all - 1], 1), 6);
+    const numbers = hungNumbers(solid.spots, solid.works);
+    rings[5].forEach((v, k) => expect(numbers[(2 * HUNG_DOTS + 7 + 5) * 4 + k]).toBeCloseTo(v, 5));
+  });
+
+  it("are written down seven dots a work, and then their rings", () => {
     const { solid } = room(6);
     const numbers = hungNumbers(solid.spots, solid.works);
     // Two of them are large: their second lamps have rows after all the works.
@@ -287,6 +323,28 @@ describe("the paint", () => {
       for (const p of low) for (const s of [0, 0.5, 1]) for (const t of [0, 1]) expect(off(p.o[0] + s * p.u[0] + t * p.v[0], p.o[2] + s * p.u[2] + t * p.v[2])).toBeLessThan(0.002);
       for (const { x, z } of benchesOf(plan)) expect(off(x, z)).toBeGreaterThan(0.5);
     }
+  });
+});
+
+describe("the service door", () => {
+  it("is drawn on its wall where its lever is, and nowhere in a room that has none", () => {
+    const { plan, lit } = room(6);
+    const [x, z, dx, dz] = leafNumbers(leafOf(plan, "beside"));
+    const lever = lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
+    expect(lever).toHaveLength(15);
+    expect(Math.hypot(dx, dz)).toBeCloseTo(1, 6);
+    for (const piece of lever) {
+      const [px, py, pz] = on(piece, 0.5, 0.5);
+      // As `onLeaf` in `glsl/paint.ts` has it: from the leaf's middle towards the lever, which stands out of the wall.
+      const along = (px - x) * dx + (pz - z) * dz;
+      expect(along).toBeGreaterThan(LEAF.wide / 4);
+      expect(along).toBeLessThan(LEAF.wide / 2);
+      expect(Math.abs((px - x) * dz - (pz - z) * dx)).toBeLessThan(0.06);
+      expect(Math.abs(py - LEAF.lever)).toBeLessThan(0.12);
+    }
+    const [one] = plan.rooms;
+    expect(Math.min(Math.abs(Math.abs(x - one.cx) - one.x / 2), Math.abs(Math.abs(z - one.cz) - one.z / 2))).toBeLessThan(1e-6);
+    expect(Math.hypot(...leafNumbers(null).slice(0, 2))).toBeGreaterThan(1000);
   });
 });
 
