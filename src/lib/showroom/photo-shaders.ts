@@ -46,7 +46,7 @@ uniform vec4 uRim;                   // how much of each side of an opening the 
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
-uniform float uFrame, uRest, uDot, uHaze, uUsual, uHeld;  // uUsual: the light the works hang in; uHeld: how much of it counts on them (cameraFor)
+uniform float uFrame, uRest, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
 uniform vec3 uEye;
@@ -233,6 +233,8 @@ void main() {
     vec2 in_ = (1.0 - abs(2.0 * vAt - 1.0)) * uHalf;
     bool over = abs(N.y) > 0.5;
     mine = clothSeen(s, vAt, 2.0 * uHalf, over ? in_.y : in_.x, over ? in_.x : in_.y, wide);
+    // A primed side, or a black one, is no part of the picture: it stands in the room's light as the wall beside it does.
+    if (uSides.a > 0.5) { s.tone = mine; picture = false; }
     s.n = normalize(N + uFacing * turnsAt(over ? in_.y : in_.x, ROUND_CLOTH, wide));
   } else if (picture) {
     vec2 q = (vAt - 0.5) * vSize, in_ = 0.5 * vSize - abs(q);
@@ -331,8 +333,8 @@ void main() {
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
-    // Fine scratches and dust in the lacquer light up round a lamp mirrored in it.
-    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0));
+    // Fine scratches and dust in the lacquer light up round a lamp mirrored in it. No ray may add much of that light by itself, or it would stay as a white dot.
+    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += held((0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0)), 0.25 * uUsual);
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
     // What it comes to by reckoning alone: at rest the rays only add how far they are from that.
@@ -391,6 +393,8 @@ void main() {
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
       // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch.
       float most = uUsual * (glass ? 9.0 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
+      // Among dark walls hardly any light lies on matt paint, and a lamp that one ray finds would stay on it like a star: no ray brings more than a few times what lies there.
+      if (plaster) most = min(most, mix(60.0 * uUsual, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b)), smoothstep(0.3, 0.5, soft)));
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
       vec3 fn = normalize(met.n);

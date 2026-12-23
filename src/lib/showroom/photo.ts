@@ -120,7 +120,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   const nothing = keep(new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1));
   nothing.needsUpdate = true;
-  const garden = setup.garden ? keep(photoGarden(renderer, setup.garden)) : null;
+  const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: plan.edges })) : null;
   const four = () => Array.from({ length: SUNNY }, () => new THREE.Vector4());
   const uniforms = {
     ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenAt: setup.garden.at, uGardenLit: garden.lit } : {}),
@@ -670,11 +670,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     else size.set(moving!.width, moving!.height);
     const share = seen.some((one) => one.fine) ? plan.garden : plan.sky(size.x * size.y);
     const [w, h] = [Math.ceil(size.x * share), Math.ceil(size.y * share)];
-    // A garden is all edges, which are smoothed as the room's are on the move.
-    const samples = garden ? plan.edges(w * h) : 0;
-    if (!layer || !fits(layer, w, h) || layer.samples !== samples) {
+    if (!layer || !fits(layer, w, h)) {
       layer?.dispose();
-      layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
+      layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: !garden });
     }
     outer.uOuter.value = layer.texture;
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
