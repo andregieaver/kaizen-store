@@ -50,9 +50,10 @@ uniform vec2 uHigh;                  // how high the roof's glass lies, and the 
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
 // Whether this is one of the pictures at rest or the walk's. Each has programs of its own: what only the other needs is left out before they are made.
 #ifdef STILL
-const float uRest = 1.0;
+const float uRest = 1.0, uMirrored = 1.0;
 #else
 const float uRest = 0.0;
+uniform float uMirrored;             // how much of what a surface mirrors is seen in it, over the light around: the programs that look for it come later, and it comes in softly
 #endif
 uniform float uFrame, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
@@ -528,7 +529,7 @@ void main() {
         pale = 0.05 + 0.6 * pale;
         if (silver < 0 && high > 0.7) { high = mix(1.0, (0.7 + pale * (1.0 - exp((0.7 - high) / pale))) / high, min(8.0 * sunny, 1.0)); L *= high; bright *= high; }
         // And it falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
-        if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(self, vec3(1.0)), 0.4, 1.8);
+        if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / max(dot(self, vec3(1.0)), 1e-4), 0.4, 1.8);
         if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
         L += uSunLit * bright + reached * spots + others;
       } else {

@@ -123,7 +123,9 @@ export function programsOf(renderer: Maker, processors = navigator.hardwareConcu
           }),
       );
       if (!timer && !gone) look();
-      return Promise.all(each).then((all) => all.every(Boolean));
+      // The first that is refused says so for them all, though others are still in the making: whoever wants them after all can ask again at once.
+      const refusal = new Promise<boolean>((tell, fail) => each.forEach((one) => one.then((made) => made || tell(false), fail)));
+      return Promise.race([refusal, Promise.all(each).then((all) => all.every(Boolean))]);
     },
     /** What is asked for and not there yet will never be. */
     dispose() {
@@ -136,10 +138,10 @@ export function programsOf(renderer: Maker, processors = navigator.hardwareConcu
 export type Programs = ReturnType<typeof programsOf>;
 
 /**
- * The programs a room is drawn with, by its kind (what it is made of): those of a walk through it, and those of the pictures at rest. Each is
- * made once, and of several kinds only the one wanted last is gone on with. `parts`: one of everything that has a program of its own.
+ * The programs a room is drawn with, by its kind (what it is made of) and in lots: those it needs at once, and those that can come later. Each
+ * is made once, and of several kinds only the one wanted last is gone on with. `parts`: one of everything in a lot that has a program of its own.
  */
-export function kitsOf<Kind extends object>(programs: Pick<Programs, "make">, parts: (kind: Kind, still: boolean) => THREE.Material[]) {
+export function kitsOf<Kind extends object>(programs: Pick<Programs, "make">, parts: (kind: Kind, lot: number) => THREE.Material[]) {
   const nameOf = (kind: Kind) => JSON.stringify(kind);
   const held = new Map<string, Promise<boolean>>();
   let wanted = "";
@@ -148,12 +150,13 @@ export function kitsOf<Kind extends object>(programs: Pick<Programs, "make">, pa
     want(kind: Kind) {
       wanted = nameOf(kind);
     },
+    wants: (kind: Kind) => wanted === nameOf(kind),
     /** Done once they are made. False where another kind was wanted before they were: then they can be asked for again. */
-    made(kind: Kind, still: boolean): Promise<boolean> {
-      const name = `${nameOf(kind)} ${still}`;
+    made(kind: Kind, lot: number): Promise<boolean> {
+      const name = `${nameOf(kind)} ${lot}`;
       const there = held.get(name);
       if (there) return there;
-      const coming = programs.make(parts(kind, still), () => wanted === nameOf(kind));
+      const coming = programs.make(parts(kind, lot), () => wanted === nameOf(kind));
       held.set(name, coming);
       coming.then((all) => all || held.delete(name), (error) => console.error("The room cannot be drawn so:", error));
       return coming;

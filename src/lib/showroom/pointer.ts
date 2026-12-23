@@ -9,6 +9,14 @@ import type { AimHit, Drag, Eye } from "./options";
 
 const { clamp, degToRad } = THREE.MathUtils;
 
+/** The steepest a finger turns the look up or down. */
+export const STEEPEST = 1.05;
+/** A finger's speed as it lets go is that of its last so many milliseconds, and it had none if it rested for so many before it was lifted. */
+const LAST = 60;
+const RESTED = 50;
+/** The milliseconds from one picture to the next. */
+const PICTURE = 17;
+
 /**
  * Listens on the canvas until `dispose()`. The room hands over what the visitor's hand moves (the eye, and the ring that marks a place on
  * the floor) and what a tap asks of it; `plan`, `gliding` and `flashing` are read as they stand when a finger moves.
@@ -33,13 +41,15 @@ export function pointerInput(
     focus: (index: number) => unknown;
     walkTo: (x: number, z: number) => unknown;
     stepBack: () => unknown;
-    settle: () => void;
+    /** The finger that turned the look has let go, at this speed in radians a millisecond and at this time. */
+    letGo: (yaw: number, pitch: number, start: number) => void;
   },
 ) {
-  const { camera, eye, view, ringMesh, ringMat, stopGlide, placeCamera, invalidate, focus, walkTo, stepBack, settle } = room;
+  const { camera, eye, view, ringMesh, ringMat, stopGlide, placeCamera, invalidate, focus, walkTo, stepBack, letGo } = room;
   const ray = new THREE.Vector3();
   const touches = new Map<number, { x: number; y: number }>();
   let drag: Drag | null = null;
+  let turned: { time: number; yaw: number; pitch: number }[] = []; // where the look was in the last moments of a drag
   let pinch: { apart: number; zoom: number } | null = null;
 
   function aimAt(clientX: number, clientY: number): AimHit {
@@ -99,7 +109,8 @@ export function pointerInput(
     // The room follows the finger: one screen height of dragging turns the view by its own field of view.
     const perPoint = (2 * Math.atan(Math.tan(degToRad(view.fov) / 2) / eye.zoom)) / view.h;
     eye.yaw += dx * perPoint;
-    eye.pitch = clamp(eye.pitch + dy * perPoint, -1.05, 1.05);
+    eye.pitch = clamp(eye.pitch + dy * perPoint, -STEEPEST, STEEPEST);
+    turned = [...turned.filter(({ time }) => event.timeStamp - time < LAST), { time: event.timeStamp, yaw: eye.yaw, pitch: eye.pitch }];
     placeCamera();
     invalidate();
   }
@@ -124,8 +135,14 @@ export function pointerInput(
       else if (hit.floor) walkTo(hit.floor.x, hit.floor.z);
       else stepBack(); // bare wall or ceiling: away from the work, if there is one in front of the visitor
     } else if (wasDrag) {
-      settle();
+      const [from, to] = [turned[0], turned.at(-1)];
+      // Two moves with nearly the same time are no sudden rush: no speed is taken over less than a picture's time.
+      const took = to && event.timeStamp - to.time < RESTED && to.time > from.time ? Math.max(PICTURE, to.time - from.time) : 0;
+      // The look has stood still since the finger's last move: it goes on from there, so that no picture is without a turn, nor any with two.
+      if (to && took > 0) letGo((to.yaw - from.yaw) / took, (to.pitch - from.pitch) / took, Math.max(to.time, event.timeStamp - PICTURE));
+      else letGo(0, 0, event.timeStamp);
     }
+    turned = [];
   }
 
   function hover(event: PointerEvent) {

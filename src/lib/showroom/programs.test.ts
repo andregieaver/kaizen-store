@@ -66,9 +66,9 @@ describe("the graphics card's programs, made beside the page", () => {
 
   it("come for the walk first, and for the pictures at rest after it", async () => {
     const { renderer, started, finish } = card();
-    const kits = kitsOf(programsOf(renderer, 4), (kind: { LAID: number }, still) => named(...(still ? ["room at rest", "work at rest"] : ["room", "work", "dull"]).map((part) => `${part} ${kind.LAID}`)));
+    const kits = kitsOf(programsOf(renderer, 4), (kind: { LAID: number }, lot) => named(...[["room", "work", "dull"], ["room at rest", "work at rest"]][lot].map((part) => `${part} ${kind.LAID}`)));
     kits.want({ LAID: 0 });
-    const [walked, still] = [kits.made({ LAID: 0 }, false), kits.made({ LAID: 0 }, true)];
+    const [walked, still] = [0, 1].map((lot) => kits.made({ LAID: 0 }, lot));
     const told: string[] = [];
     void walked.then(() => told.push("walked"));
     void still.then(() => told.push("still"));
@@ -78,7 +78,7 @@ describe("the graphics card's programs, made beside the page", () => {
     expect(told).toEqual(["walked", "still"]);
     expect(started).toEqual(["room 0", "work 0", "dull 0", "room at rest 0", "work at rest 0"]);
     // Once made they are not made again.
-    expect(await kits.made({ LAID: 0 }, false)).toBe(true);
+    expect(await kits.made({ LAID: 0 }, 0)).toBe(true);
     expect(started).toHaveLength(5);
   });
 
@@ -86,9 +86,9 @@ describe("the graphics card's programs, made beside the page", () => {
     const { renderer, started, finish } = card();
     const kits = kitsOf(programsOf(renderer, 4), ({ LAID }: { LAID: number }) => named(...["room", "work", "dull"].map((part) => `${part} ${LAID}`)));
     kits.want({ LAID: 0 });
-    const first = kits.made({ LAID: 0 }, false);
+    const first = kits.made({ LAID: 0 }, 0);
     kits.want({ LAID: 1 });
-    const second = kits.made({ LAID: 1 }, false);
+    const second = kits.made({ LAID: 1 }, 0);
     await finish("room 0", "work 0");
     expect(await first).toBe(false);
     await finish("room 1", "work 1");
@@ -97,10 +97,28 @@ describe("the graphics card's programs, made beside the page", () => {
     expect(started).toEqual(["room 0", "work 0", "room 1", "work 1", "dull 1"]);
     // Whoever changes back asks for the first again.
     kits.want({ LAID: 0 });
-    const again = kits.made({ LAID: 0 }, false);
+    const again = kits.made({ LAID: 0 }, 0);
     await finish("dull 0");
     await finish("dull 0");
     expect(await again).toBe(true);
+  });
+
+  it("are asked for anew where the first of three wishes comes back before the last of its programs is done", async () => {
+    const { renderer, started, finish } = card();
+    const kits = kitsOf(programsOf(renderer, 4), ({ LAID }: { LAID: number }) => named(...["room", "work", "dull"].map((part) => `${part} ${LAID}`)));
+    const wish = (LAID: number) => (kits.want({ LAID }), kits.made({ LAID }, 0));
+    const first = wish(0);
+    const second = wish(1);
+    // One of the first floor's is done while the second is wanted: its third is refused, though its second is still in the making.
+    await finish("room 0");
+    expect(await first).toBe(false);
+    expect([kits.wants({ LAID: 0 }), kits.wants({ LAID: 1 })]).toEqual([false, true]);
+    const third = wish(0);
+    await finish("work 0", "room 1");
+    expect(await second).toBe(false);
+    await finish("dull 0");
+    expect(await third).toBe(true);
+    expect(started).not.toContain("dull 1");
   });
 
   it("say so where the card cannot have one, and end quietly where the room is closed", async () => {

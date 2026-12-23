@@ -9,7 +9,7 @@ import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
-import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
+import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, tooWeak } from "./pace";
 import { photoRoom } from "./photo-room";
@@ -17,7 +17,8 @@ import { begun } from "./programs";
 import type { Drawing } from "./programs";
 import { pictureLoader, sharpest } from "./pictures";
 import { cloudPass } from "./sky";
-import { pointerInput } from "./pointer";
+import { COAST, carried, coasting, stride, timeFor } from "./gait";
+import { pointerInput, STEEPEST } from "./pointer";
 import { GARDEN_GLASS } from "./shaders";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
@@ -29,19 +30,16 @@ import type { BlindRow, Building, RoofBuilt } from "./room-build";
 
 const { clamp, lerp, degToRad, smoothstep } = THREE.MathUtils;
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-// A long walk: up to speed over the first third, steady, then slowing over the last third.
-const stride = (t: number) => {
-  const ramp = 0.32;
-  const top = 1 / (1 - ramp);
-  if (t < ramp) return (top * t * t) / (2 * ramp);
-  if (t > 1 - ramp) return 1 - (top * (1 - t) * (1 - t)) / (2 * ramp);
-  return top * (t - ramp / 2);
-};
 const shortTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 /** The photoreal picture at rest (D1080): the milliseconds it may take to finish, and how much longer one of its pictures takes than one on the move. */
 const PHOTO_REST = { time: 6000, dearer: 1.8 };
 /** How long a visitor at the door waits for the photoreal look once the ordinary one is there, in milliseconds: on some computers its programs take a minute. */
 const PHOTO_WAIT = 4000;
+// The door opens after a set time whatever is still to come (`showroom-room.tsx`), and never onto an empty page: a room nobody has seen yet is drawn
+// after so many milliseconds even where a program is not there, and the page stands still for that one.
+const MADE_WAIT = 9000;
+// A picture that never comes keeps the photoreal look waiting for so many milliseconds after the room was first drawn, and no longer.
+const FIRST_WAIT = 3000;
 type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 
 /**
@@ -675,6 +673,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let safe: SafeArea = { left: 0, right: 0, top: 0, bottom: 0 };
   let focused: number | null = null;
   let glide: Glide | null = null;
+  const speed: Motion = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 }; // of the visitor who is being moved, a millisecond, as of `steppedAt`
+  let steppedAt = 0;
 
   function facing(from: Vec3, to: Vec3) {
     const dx = to.x - from.x;
@@ -722,6 +722,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       focal,
       safeWidth: Math.max(120, view.w - safe.left - safe.right),
       safeHeight: Math.max(120, view.h - safe.top - safe.bottom),
+      // A plaque under the work is read with it, and so is the sticker under that.
+      foot: options.plaques === "below" ? PLAQUE.under + plaqueHigh + (sold.has(shown[index].key) ? STICKER.gap + STICKER.high : 0) + 0.02 : 0,
     });
     const clear = awayFromBenches(stand.x, stand.z, p.nx, p.nz);
     const look = facing({ x: clear.x, y: stand.y, z: clear.z }, { x: stand.tx, y: stand.ty, z: stand.tz });
@@ -737,10 +739,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     return { x: start.x, y: start.y, z: start.z, yaw: look.yaw, pitch: look.pitch, zoom: 1, ox: 0, oy: restOy() };
   }
 
-  // Takes the visitor to a place and a way of looking. A short step is one straight glide. A long walk, or
-  // one that has to go round by the passage, keeps a steady pace and looks where it is going on the way.
+  // Takes the visitor to a place and a way of looking. In one room they go straight there; a walk that has to go round by the passage looks
+  // where it is going on the way.
   function moveTo(target: Eye, { instant = false, length = null }: MoveOptions = {}): Promise<void> {
     return new Promise<void>((resolve) => {
+      // Whoever is walking already goes on from that, and from the last picture on: they do not stop dead first.
+      const kept = glide && performance.now() - steppedAt < 200 ? { ...speed } : null;
       if (glide) glide.resolve();
       const from = { ...eye };
       const to = { ...target };
@@ -768,17 +772,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       } else {
         to.yaw = from.yaw + shortTurn(to.yaw - from.yaw);
       }
-      const swing = Math.abs(to.yaw - from.yaw);
-      const walk = path !== null || far > 7.5;
-      const time = walk ? clamp((far / 2.7) * 1000 + swing * 120, 1700, 4600) : clamp(520 + far * 150 + swing * 260, 620, 1900);
-      glide = { from, to, path, heading, walk, start: performance.now(), length: length ?? time, resolve };
+      const time = length ?? timeFor(far, Math.abs(to.yaw - from.yaw));
+      glide = { from, to, path, heading, pace: (t) => stride(t, time), kept, start: kept ? steppedAt : performance.now(), length: time, resolve };
       invalidate();
     });
   }
 
   function stepGlide(now: number) {
     const t = clamp((now - glide!.start) / glide!.length, 0, 1);
-    const pace = glide!.walk ? stride : ease;
+    const { pace, kept } = glide!;
+    const before = { ...eye };
     const k = pace(t);
     const kTurn = pace(Math.min(1, t * 1.2));
     for (const key of ["x", "y", "z", "zoom", "ox", "oy"] as const) eye[key] = lerp(glide!.from[key], glide!.to[key], k);
@@ -798,6 +801,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       eye.yaw = lerp(eye.yaw, way + glide!.heading, follow);
       eye.pitch *= 1 - follow;
     }
+    const gap = now - steppedAt;
+    for (const key of ["x", "y", "z", "yaw", "pitch"] as const) {
+      if (kept) eye[key] += kept[key] * carried(now - glide!.start, glide!.length);
+      speed[key] = gap > 0 && gap < 200 ? (eye[key] - before[key]) / gap : 0;
+    }
+    steppedAt = now;
     if (t >= 1) {
       const done = glide!;
       glide = null;
@@ -811,6 +820,17 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const done = glide;
     glide = null;
     done.resolve();
+  }
+
+  // The look goes on a little after the finger that turned it, from the moment it let go and at its speed, in radians a millisecond, as a head comes to
+  // rest. Whoever asked for less motion gets none of it, nor does a device that is too weak to walk.
+  function letGo(yaw: number, pitch: number, start: number) {
+    const bit = COAST / 3;
+    if (setup.reducedMotion || (leaps && photo.on()) || Math.hypot(yaw, pitch) * bit < 0.002) return settle();
+    const to = { ...eye, yaw: eye.yaw + yaw * bit, pitch: clamp(eye.pitch + pitch * bit, -STEEPEST, STEEPEST) };
+    // A glide's turn is done after five sixths of its time.
+    glide = { from: { ...eye }, to, path: null, heading: 0, pace: coasting, kept: null, start, length: COAST * 1.2, resolve: () => undefined };
+    invalidate();
   }
 
   function focus(index: number, how: MoveOptions = {}) {
@@ -890,7 +910,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     focus,
     walkTo,
     stepBack,
-    settle,
+    letGo,
   });
 
   function onLost(event: Event) {
@@ -923,6 +943,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let tuneTimer = 0;
   let tunedAt: { level: string; ms: number } | null = null; // the step it settled on, and how long a frame took there
   const sized = { w: 0, h: 0 };
+  let sizeDue = false; // the page has another size now, and the drawing not yet
   let recent: number[] = []; // the lengths of the last frames drawn one after another, in milliseconds
   let measuring: { frames: number[]; start: number } | null = null;
   let autoBefore: number | null = null; // the frame length before the last automatic step down
@@ -950,6 +971,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let gardenDue = false;
   let whole = false; // the room has been drawn with everything that is in it
   let waited = 0; // the timer of `PHOTO_WAIT`
+  let drawn = false; // the room has been drawn at all
+  let firstLate = 0; // the timer of `FIRST_WAIT`
   function readyIf(late = false) {
     if (whole && (late || !photo.due())) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
   }
@@ -988,13 +1011,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // the picture on show stays, and the page never stands still for them.
   let unmade = true; // something stands in the room that may have none yet
   let made: (() => boolean) | null = null; // whether those begun last are there
+  let madeFrom = 0; // when they were begun
   function drawable(): boolean {
     if (photo.on()) return true;
     if (unmade) {
       unmade = false;
       made = begun(renderer, camera, drawings());
+      madeFrom = performance.now();
     }
-    if (made && !made()) return false;
+    if (made && !made() && (drawn || performance.now() - madeFrom < MADE_WAIT)) return false;
     made = null;
     return true;
   }
@@ -1398,9 +1423,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       restTimer = window.setTimeout(invalidate, 20);
       return;
     }
-    if (atRest && !photo.on()) {
+    if (sizeDue || (atRest && !photo.on())) {
       atRest = false;
       sizeDrawing();
+      if (sizeDue) garden?.setDetail(level, canvas.width * canvas.height);
+      sizeDue = false;
     }
     if (tuneAsked && firstDrawn) tune();
     // `lastFrame` is cleared whenever the room comes to rest, so a gap here is one frame after another.
@@ -1508,6 +1535,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       adding = photo.on();
     }
     skyDrawn = sunStrength();
+    if (!drawn) {
+      drawn = true;
+      firstLate = window.setTimeout(seenWhole, FIRST_WAIT);
+    }
     if (!whole && firstDrawn && !gardenDue) {
       whole = true;
       seenWhole();
@@ -1714,8 +1745,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     camera.fov = view.fov;
     camera.aspect = w / h;
     atRest = false;
-    sizeDrawing();
-    garden?.setDetail(level, canvas.width * canvas.height);
+    sizeDue = true; // in the next frame that is drawn: a drawing that is given another size is empty until then
     // A page of another size is another load: "Auto" times it again once the size has settled.
     if (firstDrawn && options.quality === "auto") {
       clearTimeout(tuneTimer);
@@ -1843,7 +1873,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (same) return;
     safe = { left: next.left ?? 0, right: next.right ?? 0, top: next.top ?? 0, bottom: next.bottom ?? 0 };
     if (!plan || measuring) return;
-    if (focused !== null) moveTo(viewOfWork(focused), { length: 420 });
+    // On a phone the label takes another height as soon as somebody sets out for the next work: they go on as calmly as they were going.
+    const left = glide ? glide.start + glide.length - performance.now() : 0;
+    if (focused !== null) moveTo(viewOfWork(focused), { length: Math.max(420, left) });
     else if (!glide) moveTo({ ...eye, oy: restOy() }, { length: 420 });
   }
 
@@ -1867,6 +1899,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     setActive(false);
     clearTimeout(tuneTimer);
     clearTimeout(waited);
+    clearTimeout(firstLate);
     if (garden) {
       scene.remove(garden.group);
       garden.dispose();
