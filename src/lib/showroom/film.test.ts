@@ -28,7 +28,7 @@ describe("the camera's curve", () => {
     for (const v of [0.004, 0.02, 0.1, 0.3, 0.5, 0.8, 1, 1.5, 2.5]) expect(back(on(v)) / v).toBeCloseTo(1, 4);
   });
 
-  it("gets ever brighter with the light, and never burns out", () => {
+  it("gets ever brighter with the light, however bright it is", () => {
     const { on } = camera(1.3);
     let last = -1;
     for (let v = 0; v < 40; v += 0.05) {
@@ -38,7 +38,7 @@ describe("the camera's curve", () => {
     expect(last).toBeLessThan(1);
   });
 
-  it("shows a white wall by day as white and what is painted black beside it as black, with a floor in the sun between the two whites", () => {
+  it("shows a white wall by day as white, what is painted black beside it as black, and a floor in the sun as brighter than both, with a bench's shadow plain on it", () => {
     const { bright, deep } = photoLook({ ...openingOptions({ works: [] }), mood: "daylight" });
     const { on } = camera(deep);
     const wall = screen(on(bright));
@@ -46,10 +46,12 @@ describe("the camera's curve", () => {
     expect(wall).toBeLessThan(243);
     // Black paint gives back two hundredths of the light, and its sheen as much again.
     expect(screen(on(0.04 * bright))).toBeLessThan(36);
-    // The sun's patch is held at a quarter more than a well lit white wall (photo-shaders.ts): there a joint half as dark is still seen in it.
-    const sun = 1.25 * bright;
-    expect(screen(on(sun)) - wall).toBeGreaterThan(3);
-    expect(screen(on(sun)) - screen(on(0.6 * sun))).toBeGreaterThan(8);
-    expect(screen(on(sun))).toBeLessThan(250);
+    // As traced for a room with an oak floor: twice and more of a lit wall's light comes from its boards in the sun, and three quarters of it from those in the shade.
+    const sun = screen(on(2.2 * bright));
+    expect(sun).toBeGreaterThan(wall + 5);
+    expect(sun).toBeLessThan(254);
+    expect(sun - screen(on(0.75 * bright))).toBeGreaterThan(18);
+    // A joint between them, half as bright, is still seen in the sun.
+    expect(sun - screen(on(1.1 * bright))).toBeGreaterThan(5);
   });
 });

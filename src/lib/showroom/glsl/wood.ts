@@ -159,18 +159,24 @@ void steelNear(inout Face s, vec3 p, vec3 n, float wide) {
   float in_ = ${f(BENCH.out - BENCH.tube)} - abs(q.x), low = q.y - ${f(BENCH.felt + BENCH.tube)}, far = top ? in_ : min(low, ${f(PLANK.high - PLANK.half[1] - BENCH.plate)} - q.y);
   if (in_ > -0.001 && abs(dot(n.xz, to)) < 0.5) s.n += (0.5 + texture(uPlaster, q.zz * 1.4).r) * (1.0 - smoothstep(0.001, 0.0045, far)) * min(1.0, 0.004 / max(wide, 0.004)) * (top ? -sign(q.x) * across : low < 0.1 ? up : -up);
   // Shoes and mops scuff it near the floor, and dust lies on what faces up.
-  float scuffed = smoothstep(0.62, 0.85, texture(uPlaster, vec2(q.z + q.x, q.y) * vec2(0.45, 2.2)).r) * exp(-q.y / 0.05), dust = top ? 0.22 + 0.3 * (texture(uPlaster, on * 0.15).g - 0.5) : 0.04;
+  float scuffed = smoothstep(0.62, 0.85, texture(uPlaster, vec2(q.z + q.x, top ? q.x - q.z : q.y) * vec2(0.45, 2.2)).r) * exp(-q.y / 0.05), dust = top ? 0.22 + 0.3 * (texture(uPlaster, q.xz * 0.15).g - 0.5) : 0.04;
   s.tone = mix(s.tone, vec3(0.13, 0.122, 0.112), min(0.45 * scuffed + 0.5 * dust, 1.0));
   s.rough = min(s.rough * (0.8 + 0.4 * texture(uPlaster, on * 0.05).r) + 0.3 * scuffed + 0.3 * dust, 0.9);
   s.n = normalize(s.n);
 }
-// What stands on the floor keeps light from it, most in the last finger's breadth, and there the sheet of light has a single sample. How much of its light is left, as a finer sheet has it.
-// Under the loop itself, which strips of felt hold off the floor, it is all but dark a finger's breadth in: that is the line a bench stands on.
+// What stands on the floor keeps light from it. The sheet of light has a sample every centimetre: it knows the wide shade of a seat, but not the last finger's breadth beside the
+// steel, nor that under it, where strips of felt hold it a hair off the floor, there is all but no light. That dark line is what a bench stands on. How much of the sheet's light is left, as a
+// far finer one has it, and a little less: in lamplight, which comes in under a seat from every wall, the eye would miss the bench's own shade.
 float standing(vec3 p, float wide) {
-  float which, soft = max(0.011, 0.7 * wide);
+  float which, soft = uRest > 0.5 ? 0.012 : max(0.012, 0.7 * wide);
   vec3 at = onBench(p, which);
   vec2 off = vec2(abs(at.x) - ${f(BENCH.out)}, abs(abs(at.z) - ${f(BENCH.loops)}) - ${f(BENCH.broad / 2)});
-  return (1.0 - 0.38 * exp(-length(max(off, 0.0)) / soft) * 0.011 / soft) * exp(min(max(off.x, off.y), 0.0) / 0.005);
+  float far = length(max(off, 0.0));
+  // How much of all that is overhead the seat takes from there.
+  vec4 rims = vec4(at.xz + vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}), at.xz - vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}));
+  rims /= sqrt(rims * rims + ${f((PLANK.high - PLANK.half[1]) ** 2)});
+  float over = 0.25 * (rims.x - rims.z) * (rims.y - rims.w);
+  return (1.0 - 0.40 * exp(-far / soft) * 0.012 / soft) * (1.0 - 0.22 * exp(-far / 0.045)) * exp(min(max(off.x, off.y), 0.0) / 0.0045) * (1.0 - (uSunLit.g > 0.0 ? 0.15 : 0.70) * over);
 }
 // The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
 void gapFace(inout Face s, vec3 p, float wide) {

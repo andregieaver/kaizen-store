@@ -625,7 +625,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
     film.uniforms.uGlow.value = look.glow;
     film.uniforms.uCorners.value = look.corners;
-    return Promise.all([mixLights(), look.sun[1] > 0 ? clouds() : null]).then(() => undefined);
+    return Promise.all([mixLights(), options.mood === "spotlight" ? null : clouds()]).then(() => undefined);
   }
 
   /** A work's picture as the room holds it just now, sharper or duller as the visitor comes and goes. */
@@ -1025,7 +1025,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     map.needsUpdate = true;
     uniforms.uSkyLow.value = map;
   }
-  /** The clouds, asked for by day only: their three pictures, put into one that goes on where it ends. Where they do not come the sky is clear. */
+  /** The clouds, asked for by day and at dusk, for at night nobody would see them: their three pictures, put into one that goes on where it ends. Where they do not come the sky is clear. */
   let coming: Promise<void> | null = null;
   const clouds = () =>
     (coming ??= Promise.all([pictureAt(`${setup.materials}clouds.webp`), passes]).then(

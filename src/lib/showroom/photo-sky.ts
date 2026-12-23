@@ -16,6 +16,8 @@ interface RoofGlass { mesh: THREE.Mesh; box: THREE.Box3; walls: Four }
 /** How fast the clouds go: the low ones and the high ones, in heights of theirs a second and the way they go (x and z). And how long a cloud lives, in seconds. */
 const WINDS = { low: [0.0062, -0.0038], high: [0.0012, -0.0021] } as const;
 const LIFE = 75;
+/** With more than this left of the day where the sun went down it is dusk, with less it is night (`MOODS` in photo-look.ts, and less than half of that among dark walls). */
+const DUSK = 0.012;
 /** Where the clouds are at a time of the clock: how far each layer has gone, in tiles of its picture, and how far the wave has come that wears them away and brings others up. */
 export function cloudsAt(clock: number): { drift: Four; age: number } {
   const gone = (way: number, tile: number) => (way * clock) / tile;
@@ -64,8 +66,8 @@ export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: S
       for (const { mesh, box, walls } of panes) mesh.visible = inView.intersectsBox(box) && canSee(eye, box, walls, door);
       return panes.some(({ mesh }) => mesh.visible);
     },
-    // After sunset there is nothing up there that moves.
-    moves: () => uniforms.uSunLit.value.y > 0 && uniforms.uClouds.value !== null,
+    // In a night sky there is nothing whose going anybody would see.
+    moves: () => uniforms.uClouds.value !== null && (uniforms.uSunLit.value.y > 0 || uniforms.uAfter.value.x > DUSK),
     draw(camera, _target, clock) {
       drift(clock, uniforms);
       renderer.render(scene, camera);

@@ -25,6 +25,10 @@ describe("the photoreal look's camera", () => {
     expect(Math.abs(pinkBlue / blue - 1)).toBeLessThan(0.15);
   });
 
+  it("has a light to take for white in a room of any paint, pitch black too", () => {
+    for (const wallColour of ["#000000", "#010101", "#ff0000", "#ffffff"]) for (const part of camera({ mood: "daylight", wallColour }).white) expect(part).toBeGreaterThan(0.01);
+  });
+
   it.each(MOOD_NAMES)("shows a dimmed room darker, but by less than its light went down (%s)", (mood) => {
     const [first, dimmed] = [camera({ mood }), camera({ mood, ...all(0.3) })];
     expect(dimmed.usual).toBeLessThan(first.usual);
@@ -95,7 +99,7 @@ describe("the photoreal look's camera", () => {
     const roof: Felt = { sky: [0.089, 0.097, 0.111], sun: [0.147, 0.135, 0.111], spots: [0.152, 0.136, 0.113] };
     const glass: Felt = { sky: [0.133, 0.146, 0.164], sun: [0.337, 0.318, 0.263], spots: [0.068, 0.062, 0.053] };
     const white = (mood: MoodKey, felt: Felt) => camera({ mood }, felt).open + Math.log2(camera({ mood }, felt).usual);
-    expect(white("daylight", roof) - white("daylight", glass)).toBeGreaterThan(0.2);
+    expect(white("daylight", roof) - white("daylight", glass)).toBeGreaterThan(0.1);
     expect(white("daylight", roof) - white("daylight", glass)).toBeLessThan(0.5);
     expect(white("evening", roof) - white("evening", glass)).toBeCloseTo(0, 5);
   });
@@ -128,7 +132,7 @@ describe("the photoreal look's camera", () => {
     const [[red, blue], [plainRed, plainBlue]] = [wall(felt), wall(marble)];
     expect(red).toBeLessThan(1.1);
     expect(blue).toBeGreaterThan(0.93);
-    expect(red / plainRed).toBeGreaterThan(0.98);
+    expect(red / plainRed).toBeGreaterThan(0.96);
     expect(blue / plainBlue).toBeLessThan(1.06);
   });
 

@@ -45,19 +45,20 @@ interface Mood {
   corners: number;
 }
 /**
- * By day the light is the sun's and the sky's, as they are to one another on a clear day, and the lamps only add to it on the works; in the
- * evening it is all theirs.
+ * By day the light is the sky's and the sun's, and the lamps only add to it on the works. A gallery has no bare sun on its walls: under a thin
+ * cloud, or a blind in the roof, a floor in the sun gets three times what lies beside it, and not six times. So its boards are still seen there,
+ * and a bench that stands in it throws a shadow. In the evening it is all the lamps'.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.48, 1.28], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.02, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.01, corners: 0.03 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.019, 0.029, 0.045], low: [0.11, 0.08, 0.068] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0019, 0.0032, 0.0054], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
 
 /** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
 const WHITES: Record<LampKey, Triple> = { spots: [1, 1, 1], strips: [0.9, 1, 1.15], halo: [0.9, 1, 1.15] };
 /** And by day the spots are nearer to the daylight, as in a gallery with a glass roof: a frame's shadow, where only they are missing, would be blue. */
-const BY_DAY: Triple = [0.9, 1, 1.13];
+const BY_DAY: Triple = [0.88, 1, 1.18];
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
 const SUN: Triple = [3.008, 3.075, 3.041];
@@ -161,6 +162,17 @@ function gives(options: RoomOptions): number {
   return Math.min(1, (0.5 * brightness(wall.tone) + 0.2 * brightness(ceiling.tone) + 0.3 * brightness(floor.tone)) / 0.68);
 }
 
+/**
+ * By day a camera takes a pale wall for white, for most of the way: chalk is a warm paint, and by daylight alone it is still nearly white. Of a
+ * paint with a colour of its own it takes nothing, or green walls would turn all else pink.
+ */
+const PALE = 0.5;
+function paleOf(paint: Triple): Triple {
+  if (Math.max(...paint) <= 0) return [1, 1, 1]; // pitch black has no colour to be taken for white
+  const own = by(paint, 1 / brightness(paint));
+  const colour = Math.max(...own) - Math.min(...own);
+  return own.map((c) => c ** (PALE * Math.min(1, Math.max(0, 2 - 5 * colour)))) as Triple;
+}
 /** So much of a hue the owner gives the lamps the eye gets used to: the rest of it stays to be seen. */
 const USED = 0.2;
 /** And so much of the warmth the camera leaves in the lamps' own white lies on the works too: with none of it they are blue beside a wall that has it all. */
@@ -190,10 +202,11 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): {
   const further = Math.min(2.3, -0.5 * Math.log2(pale)) * (look.sun[1] > 0 ? 0.5 : 1);
   const sunny = brightness(by(look.lights.sun, felt.sun ?? FELT.sun)) / light;
   const usual = light / 2 ** further;
-  const taken = plain.map((c, i) => 1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) as Triple;
+  const paint = look.sun[1] > 0 ? paleOf(madeOf(options).wall.tone) : [1, 1, 1];
+  const taken = plain.map((c, i) => (1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) * paint[i]) as Triple;
   const left = plain.map((c) => (c / white / (1 + (c / white - 1) * look.white)) ** SHARED) as Triple;
   return {
-    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.3),
+    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.08),
     white: taken,
     usual,
     // Shadows are deepened only where there are pale walls for them to lie on; a dark room is all shadow, and there they are opened.
@@ -268,7 +281,8 @@ export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
 /** The oak's own colour taken as a whole, for the light it throws back: natural oak, as the ordinary look has it. */
 const OAK: Triple = [0.42, 0.29, 0.17];
 /** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
-const OAKEN = OAK.map((v, i) => v / [0.2798, 0.1929, 0.1241][i]) as Triple;
+const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
+const OAKEN = OAK.map((v, i) => v / SCANNED[i]) as Triple;
 
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   const cloth = clothOf(options);

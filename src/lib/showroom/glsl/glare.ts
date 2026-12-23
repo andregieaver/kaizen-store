@@ -22,7 +22,7 @@ uniform vec2 uTall;                  // half the picture's width and height, a m
 uniform float uOpen;
 out vec2 vOff;                       // how far from the lens, in lengths a metre off
 flat out vec3 vLit;
-flat out vec3 vSize;                 // the lens's own radius so, the square's, and how much of a star this lamp has
+flat out vec3 vSize;                 // the lens's own radius so, the square's, and how much of a streak this lamp has
 void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vOff = vec2(0.0);
@@ -55,11 +55,11 @@ void main() {
   float reach = min(sqrt(${f(0.0022)} * much * uLensLit.g / (0.005 * exp2(-uOpen))), 0.3);
   if (reach < 0.002) return;
   vLit = much * uLensLit;
-  vSize = vec3(${f(HEAD.bore)} / far, reach + ${f(HEAD.bore)} / far, 3.0 * fract(float(i) * 0.618034 + 0.3));
+  vSize = vec3(${f(HEAD.bore)} / far, reach + ${f(HEAD.bore)} / far, 0.25 + 0.6 * fract(float(i) * 0.618034 + 0.3));
   vOff = position.xy * vSize.y;
   gl_Position = vec4((uv * 2.0 - 1.0) + vOff / uTall, 0.0, 1.0);
 }`;
-/** It thins out with the square of how far it is from the lens, as in any eye and any camera, and some of them have a faint star in it. */
+/** It thins out with the square of how far it is from the lens, as in any eye and any camera. A camera's own glass, wiped once too often, draws it out a little one way, for all lamps the same. */
 export const GLARE_FRAGMENT = /* glsl */ `
 precision highp float;
 in vec2 vOff;
@@ -70,7 +70,7 @@ uniform float uShare;
 void main() {
   float r = length(vOff), rest = 1.0 - r / vSize.y;
   if (rest <= 0.0) discard;
-  float round_ = atan(vOff.y, vOff.x), ray = pow(abs(cos(4.0 * round_ + 0.35)), 24.0) * (0.6 + 0.4 * cos(3.0 * round_ + 1.0));
+  float round_ = atan(vOff.y, vOff.x), ray = pow(abs(cos(round_ - 0.7)), 30.0) * (0.75 + 0.25 * cos(round_)) + 0.2 * pow(abs(cos(3.0 * round_ + 0.9)), 20.0);
   float far = max(r - 0.6 * vSize.x, 0.0) + 0.6 * vSize.x;
-  outColor = vec4(vLit * uShare * ${f(0.00055)} / (far * far) * (1.0 + vSize.z * ray * smoothstep(0.7, 1.6, r / vSize.x)) * rest * rest, 0.0);
+  outColor = vec4(vLit * uShare * ${f(0.00055)} / (far * far) * (1.0 + vSize.z * ray * smoothstep(0.7, 2.0, r / vSize.x)) * rest * rest, 0.0);
 }`;
