@@ -79,6 +79,12 @@ vec2 sawn(vec2 at, vec2 size, vec2 some, float lean, float k, vec2 gx, vec2 gy) 
   return stoneAt(0.03 + 0.5 * round_ + (${f(SLAB.scan)} - round_) * some + way * (at - 0.5 * size), 0.0, way * gx, way * gy);
 }
 
+// The colour of a pale tile, and of the black one beside it: together they come to the floor's.
+vec3 tileOf(vec3 whole, float grain, bool pale) {
+  vec3 light = min(whole * mix(1.0, 1.94, min(grain, 1.0)), vec3(0.86));
+  return pale ? light : max(2.0 * whole - light, 0.03 * whole);
+}
+
 // How far off the nearest wall of its room is. Where the passage opens there is none, and a second room that is not there has none either.
 float toWall(vec2 q) {
   float far = 9.0;
@@ -245,10 +251,9 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     if (fine > 0.0) tone *= 1.0 + fine * mix(0.11, 0.20, dark) * (0.6 * field(l.at * 820.0 + 41.0 * l.one, 51.0) + 0.4 * field(l.at * 310.0 + 41.0 * l.one, 52.0) - 0.5);
     gap = TILED ? 0.0012 : 0.0008; bevel = 0.0012; dirt *= 0.44;
     if (TILED) {
-      vec3 light = min(s.tone * mix(1.0, 1.94, min(grain, 1.0)), vec3(0.86));
-      vec3 black = max(2.0 * s.tone - light, 0.03 * s.tone);
-      s.tone = dark > 0.5 ? black : light;
-      beside = dark > 0.5 ? light : black;
+      vec3 whole = s.tone;
+      s.tone = tileOf(whole, grain, dark < 0.5);
+      beside = tileOf(whole, grain, dark > 0.5);
     }
   }
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), vec3(0.57, 0.555, 0.51), pale);
