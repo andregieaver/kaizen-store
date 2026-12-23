@@ -226,6 +226,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     on: () => on,
     /** Whether it is still not known if the light the room opened with is there. */
     due: () => due,
+    /** Whether programs of the look are still being made: before it is on, and then those for what the room mirrors and for its pictures at rest. */
+    making: () => due || state === "coming" || (on && held!.photo.making()),
     /** The paints or the lamps have changed. `lamps`: only those. */
     changed(lamps: boolean, dragged: boolean) {
       customising ||= dragged;
