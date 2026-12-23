@@ -107,7 +107,7 @@ vec3 clothSeen(inout Face s, vec2 at, vec2 size, float deep, float over, float w
     // Painted round by hand: the colours at the picture's edge go on over the side, drawn out, run together and a shade darker. Were the picture itself turned
     // over like a page, it would meet its own mirror image along the edge, and make a butterfly at the corner, as no canvas does.
     float run = lying ? at.x * size.x : at.y * size.y, high = lying ? size.y : size.x, gone = smoothstep(0.0, 0.009, deep), w = float(uWork);
-    float in_ = (0.2 * deep + 0.003 * gone * noise(vec3(run * 60.0, 1.0, w))) / high, along = (run + 0.45 * deep * (noise(vec3(run * 30.0, deep * 25.0, 5.0 + w)) - 0.5)) / (lying ? size.x : size.y);
+    float in_ = (0.2 * deep + 0.003 * gone * noise(vec3(run * 60.0, 1.0, w))) / high, along = (run + 0.18 * deep * (noise(vec3(run * 30.0, deep * 25.0, 5.0 + w)) - 0.5)) / (lying ? size.x : size.y);
     in_ = (lying ? at.y : at.x) > 0.5 ? 1.0 - in_ : in_;
     own = textureLod(uPicture, clamp(lying ? vec2(along, in_) : vec2(in_, along), 0.0, 1.0), max(log2(max(wide, 0.0036 * gone) * float(textureSize(uPicture, 0).x) / size.x), 0.0)).rgb;
     // The brush was drawn over the edge, and its hairs left their tracks.
