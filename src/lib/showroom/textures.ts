@@ -999,16 +999,32 @@ function wrapLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: strin
   return lines;
 }
 
-/** Lines as even as the words allow, and no more of them than it takes: a long one with a single word under it looks broken by a machine. */
-function evenLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: string, most: number): string[] {
-  const { length } = wrapLines(g, text, most);
-  let low = 0, high = most;
-  for (let i = 0; i < 9 && length > 1; i++) {
-    const middle = (low + high) / 2;
-    if (wrapLines(g, text, middle).length > length) low = middle;
-    else high = middle;
-  }
-  return wrapLines(g, text, high);
+/** A line that ends on "of", "on" or "og" leaves it hanging: a small word belongs to what follows. */
+const hangs = (line: string) => /(^|\s)\p{Ll}{1,3}$/u.test(line);
+/**
+ * Lines as a typesetter breaks them, and no more of them than it takes: about as long as each other, ended after a comma or before a small word rather than within a phrase, and
+ * with no small word left hanging. A line broken where the card ends, with a single word under it, is seen at once for a machine's.
+ */
+function setLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: string, most: number): string[] {
+  const words = text.split(" "), { length } = wrapLines(g, text, most);
+  if (length < 2) return [text];
+  const even = g.measureText(text).width / length;
+  const found = new Map<number, { cost: number; lines: string[] }>();
+  const from = (start: number, left: number): { cost: number; lines: string[] } => {
+    const key = start * length + left, known = found.get(key);
+    if (known) return known;
+    let best: { cost: number; lines: string[] } = { cost: Infinity, lines: [] };
+    for (let end = left ? start + 1 : words.length; end <= words.length - left; end++) {
+      const line = words.slice(start, end).join(" "), wide = g.measureText(line).width;
+      if (wide > most && end > start + 1) break;
+      const rest = left ? from(end, left - 1) : { cost: 0, lines: [] }, ends = !left ? 0 : hangs(line) ? 0.2 : /[,;:)\u2013]$/.test(line) || hangs(words[end]) ? -0.06 : 0;
+      const cost = ((wide - even) / most) ** 2 + ends + rest.cost;
+      if (cost < best.cost) best = { cost, lines: [line, ...rest.lines] };
+    }
+    found.set(key, best);
+    return best;
+  };
+  return from(0, length - 1).lines;
 }
 
 /**
@@ -1018,12 +1034,12 @@ function evenLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: strin
 export interface PlaqueStyle { wide: number; paper: string; rim: string | null; ink: string; second: string; type: [number, number, number]; weight: number; gaps: [number, number, number]; fits: boolean }
 const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", ink: "#1f1c18", second: "#4a433b", type: [31, 25, 25], weight: 500, gaps: [6, 6, 8], fits: false };
 /**
- * For the photoreal look (D1080), as a museum sets a label: a heavier title, the artist, then what the work is made of and when in a smaller type, close together. Black on
- * white card, finer the fewer there are; the light gives it its edge. The white has a breath of warmth: cream looks beige by lamplight, and a cold white like tracing paper by day.
+ * For the photoreal look (D1080), as a museum sets a label: a heavier title, and under it, all in one size, the artist, what the work is made of, and when, each on a line of its own.
+ * Black on white card, finer the fewer there are; the light gives it its edge. The white has a breath of warmth: cream looks beige by lamplight, and a cold white like tracing paper by day.
  */
-export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fffcf5", rim: null, ink: "#0e0d0c", second: "#262422", type: [25, 20, 18], weight: 600, gaps: [3, 7, 5], fits: true });
+export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fffcf5", rim: null, ink: "#0e0d0c", second: "#262422", type: [22, 19, 19], weight: 600, gaps: [4, 5, 7], fits: true });
 /** The good grotesque of each system, for a store whose theme has no typeface of its own: what a browser takes for "sans-serif" is a screen's type, and looks it on a wall. */
-export const labelType = (body: string) => (/^\s*["']?(sans-serif|system-ui|ui-sans-serif|arial|helvetica["']?\s*(,|$))/i.test(body) ? `"Helvetica Neue", Inter, Roboto, "Segoe UI", ${body}` : body);
+export const labelType = (body: string) => (/^\s*["']?(sans-serif|system-ui|ui-sans-serif|arial|helvetica["']?\s*(,|$))/i.test(body) ? `"Helvetica Neue", Roboto, "Segoe UI", Helvetica, ${body}` : body);
 
 const CARD = { w: 320, h: 200, edge: 22, first: 52 };
 /** A plaque's words line by line: how high each stands, and how large. Where they are made to fit, a line a little too long is set a little smaller, a longer one goes on in the next, and all are smaller where the card would be too full. */
@@ -1038,21 +1054,30 @@ export function plaqueWords(g: Pick<CanvasRenderingContext2D, "measureText" | "f
       fits &&= g.measureText(text).width <= most && at <= CARD.h - 14;
       at += (size + gap) * share;
     };
+    /** The words in their lines, in a type a little smaller, but no less than so much of it, where that saves a break or a small word from hanging. */
+    const lay = (text: string, weight: number, size: number, least: number) => {
+      const broken = (part: number) => {
+        g.font = `${weight} ${size * share * part}px ${body}`;
+        return setLines(g, text, most);
+      };
+      const whole = broken(1), bad = whole.slice(0, -1).some(hangs);
+      const part = whole.length > 1 && [0.97, 0.94, 0.91, 0.88, 0.85].find((less) => {
+        const lines = broken(less);
+        return less >= least && (lines.length < whole.length || (bad && !lines.slice(0, -1).some(hangs)));
+      });
+      return broken(part || 1);
+    };
     g.font = `${style.weight} ${title * share}px ${body}`;
-    for (const line of style.fits ? evenLines(g, entry.title, most) : wrapLines(g, entry.title, most).slice(0, 2)) put(line, title, true, close);
+    for (const line of style.fits ? lay(entry.title, style.weight, title, 0.94) : wrapLines(g, entry.title, most).slice(0, 2)) put(line, title, true, close);
     at += after;
-    entry.lines.forEach((line, i) => {
+    // The year stands by itself, not behind what the work is made of.
+    const facts = style.fits ? entry.lines.flatMap((line) => line.split(/, (?=[^,]{0,12}\d{4}(?:[\u2013/-]\d{2,4})?$)/)) : entry.lines;
+    facts.forEach((line, i) => {
       const size = i ? rest : second;
       g.font = `400 ${size * share}px ${body}`;
       if (!style.fits) return put(line, size, false, apart);
-      // A year, or a price, stays with the word before it. And where a type a little smaller saves a break, it is set in that.
-      const text = line.replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0");
-      const broken = (part: number) => {
-        g.font = `400 ${size * share * part}px ${body}`;
-        return evenLines(g, text, most);
-      };
-      const whole = broken(1).length;
-      for (const part of broken([0.97, 0.94, 0.91, 0.88, 0.85].find((less) => broken(less).length < whole) ?? 1)) put(part, size, false, apart);
+      // A number, such as a price, stays with the word before it.
+      for (const part of lay(line.replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0"), 400, size, 0.85)) put(part, size, false, apart);
     });
     return { rows, fits };
   };

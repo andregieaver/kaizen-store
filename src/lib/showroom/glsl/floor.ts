@@ -13,6 +13,8 @@ const laid = (floor: FloorKey) => `LAID == ${LAID.indexOf(floor)}`;
 export const BOARD = { wide: 0.15, long: 1.2, scan: 1.7, rows: 8 };
 /** The side of the squares a herringbone's blocks are laid out on: a block is five of them long. */
 export const BLOCK = 0.12;
+/** A slab of marble. Of the `scan` metres its scan may be read from, it takes no more than `finest` for each of its own, turned in the block by `lean` and for the fine veins `more`, all in radians. */
+export const SLAB = { long: 1.2, wide: 0.6, scan: 2.34, finest: 1.7, lean: 0.17, more: 0.1 };
 
 /** Which board of its row a place is on, and from where to where that one goes: z and the cuts are counted in `BOARD.long`. Its words are run by a test, too. */
 export const CUTS = /* glsl */ `
@@ -74,7 +76,13 @@ vec2 stoneAt(vec2 metres, float dark, vec2 gx, vec2 gy) {
 vec2 sawn(vec2 at, vec2 size, vec2 some, float lean, float k, vec2 gx, vec2 gy) {
   mat2 way = k * mat2(cos(lean), sin(lean), -sin(lean), cos(lean));
   vec2 round_ = k * (size + abs(lean) * size.yx);
-  return stoneAt(0.03 + 0.5 * round_ + (2.34 - round_) * some + way * (at - 0.5 * size), 0.0, way * gx, way * gy);
+  return stoneAt(0.03 + 0.5 * round_ + (${f(SLAB.scan)} - round_) * some + way * (at - 0.5 * size), 0.0, way * gx, way * gy);
+}
+
+// The colour of a pale tile, and of the black one beside it: together they come to the floor's.
+vec3 tileOf(vec3 whole, float grain, bool pale) {
+  vec3 light = min(whole * mix(1.0, 1.94, min(grain, 1.0)), vec3(0.86));
+  return pale ? light : max(2.0 * whole - light, 0.03 * whole);
 }
 
 // How far off the nearest wall of its room is. Where the passage opens there is none, and a second room that is not there has none either.
@@ -170,7 +178,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   Laid l;
   if (OAK) l = boards(p.xz);
   else if (WOOD) l = blocks(p.xz);
-  else l = slabs(p.xz, TILED ? vec2(0.4) : vec2(1.2, MARBLE ? 0.6 : 1.2), MARBLE ? 0.5 : 0.0, TILED ? SLANT : vec2(1.0, 0.0));
+  else l = slabs(p.xz, TILED ? vec2(0.4) : vec2(${f(SLAB.long)}, MARBLE ? ${f(SLAB.wide)} : ${f(SLAB.long)}), MARBLE ? 0.5 : 0.0, TILED ? SLANT : vec2(1.0, 0.0));
   // The same along and across the piece. The floor goes on over the joints, so these know nothing of them, and leave no seam there.
   vec2 across = vec2(-l.along.y, l.along.x);
   dx = vec2(dot(dx, l.along), dot(dx, across));
@@ -186,8 +194,8 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     vec2 per = vec2(1.0 / ${f(BOARD.scan)}, 236.0 / (${f(BOARD.wide)} * 2048.0));
     vec2 from = vec2(0.02 + (${f(BOARD.scan - 0.04)} - l.size.x) * some.x, (${f(BOARD.wide)} - l.size.y) * some.y);
     vec3 a = 2.0 * textureGrad(uFloor, (from + at) * per + vec2(0.0, (row * 256.0 + 10.0) / 2048.0), dx * turn * per, dy * turn * per).rgb;
-    // A few boards of every floor are a good deal darker than the rest, and browner.
-    float dark = step(0.93, own(l, 8.0));
+    // Some boards of every floor are darker than the rest, and browner: the fewer the darker.
+    float dark = smoothstep(0.80, 1.0, own(l, 8.0)) * 0.8;
     tone = (1.25 * a - 0.25) * (1.0 + 0.22 * shade - 0.24 * dark) / 0.983 * vec3(0.97 + 0.06 * some.x + 0.03 * dark, 1.0, 1.04 - 0.08 * some.x - 0.07 * dark);
     // No board is one tone from end to end: heartwood runs into paler sapwood, and the years' lines stand close here and wide there. The scan has
     // this only as fine grain, which is gone a few steps off.
@@ -195,7 +203,10 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // One board took more of the oil than the next. And what is seen flat shines: there the light no longer finds the small roughness of the finish.
     s.rough *= (1.0 + 0.7 * shine) * mix(1.25, 0.9, clamp(a.g, 0.0, 1.0));
     if (near) s.rough *= 1.0 - 0.42 * smoothstep(0.40, 0.12, normalize(uEye - p).y);
-    gap = 0.0003; bevel = 0.0012; dirt *= 0.16;
+    // Wood works: one joint is shut, the next stands open, and each comes and goes along the board.
+    float open = own(l, 21.0);
+    gap = 0.00012 + (0.00012 + 0.0009 * open * open * open) * (near ? 0.4 + 1.2 * field(vec2(l.at.x * 2.7, 4.0) + 53.0 * some, 33.0) : 1.0);
+    bevel = 0.0012; dirt *= 0.16;
   } else {
     float dark = TILED ? mod(l.one.x + l.one.y, 2.0) : MARBLE ? 0.0 : 1.0;
     vec2 gx = dx * turn, gy = dy * turn;
@@ -203,9 +214,9 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       // Slabs of one block: its veins run the same way through them all, give or take a few degrees, and still no two are alike. Some are nearly
       // empty, some have one strong vein, some hardly more than clouds. The bold veins, the fine ones and the clouds are each read from another
       // place and at another size, so none of them meets the same company twice.
-      float lean = 0.34 * (own(l, 2.0) - 0.5), few = own(l, 9.0), size_ = 0.78 + 0.5 * own(l, 7.0), much = few < 0.36 ? 0.10 + 0.5 * few : 0.6 + 1.5 * own(l, 8.0);
+      float lean = ${f(2 * SLAB.lean)} * (own(l, 2.0) - 0.5), few = own(l, 9.0), size_ = 0.78 + 0.5 * own(l, 7.0), much = few < 0.36 ? 0.10 + 0.5 * few : 0.6 + 1.5 * own(l, 8.0);
       vec2 bold = sawn(at, l.size, some, lean, size_, gx, gy);
-      vec2 thin = sawn(at, l.size, vec2(own(l, 13.0), own(l, 14.0)), lean + 0.2 * (own(l, 15.0) - 0.5), 1.7, gx, gy);
+      vec2 thin = sawn(at, l.size, vec2(own(l, 13.0), own(l, 14.0)), lean + ${f(2 * SLAB.more)} * (own(l, 15.0) - 0.5), ${f(SLAB.finest)}, gx, gy);
       vec2 soft = sawn(at, l.size, vec2(own(l, 16.0), own(l, 17.0)), lean, 0.62, gx, gy);
       float veins = much * bold.x + (0.15 + 0.75 * own(l, 18.0)) * thin.x;
       float vein = 1.0 - exp2(min(veins, 0.0)), rust = step(0.86, own(l, 19.0));
@@ -243,10 +254,9 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     if (fine > 0.0) tone *= 1.0 + fine * mix(0.11, 0.20, dark) * (0.6 * field(l.at * 820.0 + 41.0 * l.one, 51.0) + 0.4 * field(l.at * 310.0 + 41.0 * l.one, 52.0) - 0.5);
     gap = TILED ? 0.0012 : 0.0008; bevel = 0.0012; dirt *= 0.44;
     if (TILED) {
-      vec3 light = min(s.tone * mix(1.0, 1.94, min(grain, 1.0)), vec3(0.86));
-      vec3 black = max(2.0 * s.tone - light, 0.03 * s.tone);
-      s.tone = dark > 0.5 ? black : light;
-      beside = dark > 0.5 ? light : black;
+      vec3 whole = s.tone;
+      s.tone = tileOf(whole, grain, dark < 0.5);
+      beside = tileOf(whole, grain, dark > 0.5);
     }
   }
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), vec3(0.57, 0.555, 0.51), pale);

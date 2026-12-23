@@ -89,26 +89,39 @@ void lidded(inout Face s, vec3 p, float wide) {
   float off = max(hatch.x, hatch.y);
   if (abs(off) < 0.03 + wide) s.tone *= 1.0 - 0.55 * (1.0 - smoothstep(0.0006, 0.0006 + blur, abs(off))) * min(1.0, 0.0013 / max(wide, 0.0013));
 }
-void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
-  bool over = abs(n.y) > 0.5;
-  vec2 q = over ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
-  float side = dot(n, vec3(1.0, 3.0, 5.0)) + (uDoor.x > 0.0 && p.z < uDoor.w ? 20.0 : 9.0), grain = uFine[stuff].y;
-  // No two walls took the paint alike, and none is one tone all over: broad clouds of a hundredth or so.
-  vec2 cloud = textureLod(uPlaster, q / 4.3 + 0.31 * side, 3.5).ba - 0.5;
+// Where on its wall or ceiling a place lies, and which that is: none is painted quite like the next. cloud: how its paint is a little lighter here and darker there.
+vec2 onWall(vec3 p, vec3 n, out float side, out vec2 cloud) {
+  vec2 q = abs(n.y) > 0.5 ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
+  side = dot(n, vec3(1.0, 3.0, 5.0)) + (uDoor.x > 0.0 && p.z < uDoor.w ? 20.0 : 9.0);
+  cloud = textureLod(uPlaster, q / 4.3 + 0.31 * side, 3.5).ba - 0.5;
+  return q;
+}
+void paintFace(inout Face s, int stuff, vec3 p, vec3 n) {
+  float side;
+  vec2 cloud;
+  onWall(p, n, side, cloud);
   // What the surface itself mirrors is part of the colour a paint is known by: what lies under it gives that much less, or dark paint would look dusty.
   // Dark and matt it mirrors less too, straight on: no more than two thirds of the weakest of its colours, or ink would turn grey and bottle green pale.
   float matt = smoothstep(0.3, 0.6, s.rough), mirrored = bloom(s.f0, s.rough, 1.0), held = mix(1.0, min(1.0, 0.65 * min(s.tone.r, min(s.tone.g, s.tone.b)) / mirrored), matt);
   s.f0 *= held;
   s.tone -= matt * held * mirrored;
-  s.tone *= 1.0 + 0.012 * (speck(vec3(side, 4.0, 2.0)) - 0.5) + (0.035 + 0.05 * smoothstep(1.0, 2.0, grain)) * cloud.x;
-  if (!near) return;
+  // No two walls took the paint alike, and none is one tone all over: broad clouds of a hundredth or so.
+  s.tone *= 1.0 + 0.012 * (speck(vec3(side, 4.0, 2.0)) - 0.5) + (0.035 + 0.05 * smoothstep(1.0, 2.0, uFine[stuff].y)) * cloud.x;
+}
+// What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
+void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
+  bool over = abs(n.y) > 0.5;
+  float side, grain = uFine[stuff].y;
+  vec2 cloud, q = onWall(p, n, side, cloud);
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   // Up to the middle of its slider the grain is a roller's; from there on the wall is more and more one laid on by hand.
   float hand = smoothstep(1.0, 2.0, grain), roll = min(grain, 1.0) * (1.0 - 0.7 * hand);
-  // The roller goes up and down in lanes a hand's breadth or two wide. Each holds a little more or less paint than the next, and where two meet there is sometimes a low ridge.
-  float at = q.x / 0.235 + 7.31 * side + 0.9 * cloud.y, lane = floor(at), beside = at - lane;
+  // The roller goes up and down in lanes a hand's breadth or two wide, and straight: one that bent round a pool of light would look like that light drawn in steps.
+  // Each holds a little more or less paint than the next, and where two meet there is sometimes a low ridge.
+  float at = q.x / 0.235 + 7.31 * side + 0.15 * cloud.y, lane = floor(at), beside = at - lane;
   float laid = mix(speck(vec3(lane, side, 1.0)), speck(vec3(lane + 1.0, side, 1.0)), smoothstep(0.55, 1.0, beside)) - 0.5;
-  s.tone *= 1.0 + 0.02 * roll * laid;
+  // Nor does it lay the paint quite evenly from one thumb's breadth to the next.
+  s.tone *= 1.0 + 0.026 * roll * laid + 0.05 * (texture(uPlaster, q / 2.1 + 0.4 * side).r - 0.5);
   float ridge = (beside - 0.93) * 0.235 / max(0.003, wide), seldom = smoothstep(0.55, 0.8, speck(vec3(lane, side, floor(q.y / 1.7 + 3.0 * laid)))) * smoothstep(0.0, 0.3, fract(q.y / 1.7 + 3.0 * laid));
   vec2 lean = vec2(roll * 0.03 * seldom * min(1.0, 0.003 / max(wide, 0.003)) * -ridge * exp(1.0 - ridge * ridge), 0.0);
 
@@ -158,7 +171,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   // Behind the paint are boards, and where two meet the filler lies a hair higher, two hands wide: light along the wall shows it, if anything does.
   float board = q.x / 1.25 + 0.37 * side, row = over ? 2.5 * (fract(q.y / 2.5 + 0.21 * side) - 0.5) : q.y - (fract(0.5 * floor(board)) < 0.25 ? 2.5 : 1.25);
   vec2 rise = vec2(1.25 * (fract(board + 0.5) - 0.5), row) / 0.1;
-  lean -= (over ? 0.004 : 0.011) * (1.0 - hand) * (0.6 + 0.8 * abs(cloud)) * rise * exp(-0.5 * rise * rise);
+  lean -= (over ? 0.004 : 0.014) * (1.0 - hand) * (0.6 + 0.8 * abs(cloud)) * rise * exp(-0.5 * rise * rise);
   s.n = n - lean.x * a - lean.y * b;
   s.tone *= 1.0 - 0.006 * brushed * roll + 0.013 * filled;
   s.rough *= 1.0 - 0.06 * filled - 0.04 * brushed * roll + 0.045 * laid * roll;
@@ -182,6 +195,11 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     float worn = (1.0 - smoothstep(0.0, max(0.0022, wide), door - 0.002 * chip)) * smoothstep(0.45, 0.8, chip) * min(1.0, 0.0022 / max(wide, 0.0022));
     // What shows there is plaster, but on a dark wall never much paler than the paint: in the sun it would be a row of white dashes.
     s.tone = mix(s.tone, min(vec3(0.42, 0.40, 0.37), 1.5 * s.tone), 0.4 * worn);
+  }
+  // Hands leave a breath of grey beside an opening, and backs over the benches on either side of it.
+  if (door < 9.0) {
+    vec2 high = p.y - vec2(1.1, 0.72);
+    s.tone *= 1.0 - (0.05 * exp(-door / 0.07 - 12.0 * high.x * high.x) + 0.018 * exp(-40.0 * high.y * high.y) * (1.0 - smoothstep(0.4, 0.8, abs(abs(p.x) - 0.5 * (uDoor.x + wallsAt(p).y))))) * (0.5 + 5.0 * abs(cloud.x));
   }
   // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening.
   float foot = exp(-p.y / 0.09), busy = door < 9.0 ? exp(-door / 0.8) : 0.0;
@@ -208,12 +226,15 @@ void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   vec3 V = normalize(uEye - p);
   vec2 slant = near ? vec2(dot(V, vec3(n.z, 0.0, -n.x)), V.y) / max(dot(V, n), 0.15) : vec2(0.0);
   if (kind == 1.0) {
-    // Two sockets in one frame, each a round well with its two holes, a screw between them and the springs of its earth above and under.
+    // Two sockets in one frame, each a round well with its two holes, a screw between them and the springs of its earth above and under. In some frames
+    // one of the two is for data: two small dark openings.
+    bool data = q.x > 0.0 && fract(1.1 * (dot(p, vec3(n.z, 0.0, -n.x)) - q.x) + 0.1) < 0.5;
     q.x = abs(q.x) - 0.0355;
     slant.x *= sign(at.x - 10.0);
     s.tone *= 1.0 - 0.45 * between(within(q, vec2(0.0275)), vec2(-0.0007, 0.0), blur) * min(1.0, 0.0007 / max(wide, 0.0007));
     float well = length(q);
-    if (well < 0.0205 + wide) {
+    if (data) s.tone *= 1.0 - 0.93 * edge(within(vec2(abs(q.x) - 0.0115, q.y + 0.004), vec2(0.0065, 0.0055)), blur);
+    else if (well < 0.0205 + wide) {
       vec2 low = q - 0.0125 * slant;
       float deep = 1.0 - edge(length(low) - 0.0188, blur), up = q.y / 0.0195;
       // Light comes from over it: the upper side of the well is in its own shadow, and that falls on the floor of it.
