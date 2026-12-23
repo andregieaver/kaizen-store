@@ -121,7 +121,7 @@ designs come later.
   degree and waves a little, and they are laid so that none at a wall is a sliver (`platesLaid()`). What stands on the floor is sharp in it, and all is softer the further it is
   from it; at rest every dot of a picture looks aside alike by that softness, so it never shows as grain. A week's wear (`wear.webp`) blurs what is mirrored rather than lying over it. The sun by way of the floor is worked out live
   (`sunHere()`); for all else the tracer puts mirrored copies of the lamps beyond the mirror (`Mirrored` in `services/light/trace.py`), because a ray never finds a lamp in a
-  mirror by chance: against brute force the light agrees within about 2 %. The garden in a mirror is drawn once more from the eye behind it (`mirrored-eye.ts`), as sharp
+  mirror by chance: against brute force the light agrees within about 2 %. It lays the same coated stone, whose numbers the job of a room with a mirror floor brings along (`coated`), and only such a room's key has them. The garden in a mirror is drawn once more from the eye behind it (`mirrored-eye.ts`), as sharp
   as in the window; a phone draws it only at rest. A mirror floor changes no piece of the room; a mirror ceiling adds the LED strips' own light on the ledge, which only its mirror shows.
 - **On a walk** the photoreal room is drawn with at most one straight ray a dot, only where a visitor sees the room mirrored, and nothing left to chance: what a dull floor mirrors is drawn first at half the size,
   blurred as the floor is rough, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
