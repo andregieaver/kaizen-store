@@ -1112,10 +1112,14 @@ export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "bod
       g.strokeRect(x + 1, y + 1, cellW - 2, cellH - 2);
     }
     g.textBaseline = "alphabetic";
+    // Ink spreads in paper: print is a hair bolder than its type, and from across a room still told as writing.
+    g.lineWidth = 0.5;
+    g.lineJoin = "round";
     for (const { text, font, title, at } of plaqueWords(g, entry, style, body)) {
       g.font = font;
-      g.fillStyle = title ? style.ink : style.second;
+      g.fillStyle = g.strokeStyle = title ? style.ink : style.second;
       g.fillText(text, x + CARD.edge, y + at);
+      if (style.fits) g.strokeText(text, x + CARD.edge, y + at);
     }
     return {
       u0: x / (columns * cellW),
