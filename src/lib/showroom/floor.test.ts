@@ -96,12 +96,26 @@ describe("the pictures floors are drawn from", () => {
   const file = (name: string) => path.join(process.cwd(), "public/showroom/photo", name);
   const dots = async (name: string) => sharp(file(name)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
 
-  it("are there for every floor but the mirror, and small", async () => {
-    for (const floor of LAID) {
-      const scan = FLOOR_SCANS[floor];
-      expect(scan === null).toBe(FLOORS[floor].mirror === true);
-      if (scan) expect((await sharp(file(scan.file)).metadata()).width).toBeGreaterThanOrEqual(2048);
-    }
+  it("are there for every floor, and as fine as is seen of them", async () => {
+    // What lies on a mirror is soft, and half as many dots tell it.
+    for (const floor of LAID) expect((await sharp(file(FLOOR_SCANS[floor].file)).metadata()).width).toBeGreaterThanOrEqual(FLOORS[floor].mirror ? 1024 : 2048);
+  });
+
+  it("show a mirror floor as people leave it in a week: hardly dulled, with some marks, and going on where the picture ends", async () => {
+    const { data, info } = await dots("wear.webp");
+    const at = (x: number, y: number) => data[(y * info.width + x) * info.channels] / 255;
+    const all = Float64Array.from({ length: info.width * info.height }, (_, i) => data[i * info.channels] / 255).sort();
+    expect(all.reduce((sum, v) => sum + v, 0) / all.length).toBeLessThan(0.15);
+    expect(all[Math.floor(0.95 * all.length)]).toBeLessThan(0.3);
+    expect(all.at(-1)).toBeGreaterThan(0.6);
+    // From one row or column of dots to the next, taken over all of it: no more from the last to the first than between any two.
+    const side = info.width;
+    const step = (from: number, across: boolean) => {
+      let sum = 0;
+      for (let i = 0; i < side; i += 1) sum += across ? Math.abs(at(from, i) - at((from + 1) % side, i)) : Math.abs(at(i, from) - at(i, (from + 1) % side));
+      return sum / side;
+    };
+    for (const across of [true, false]) expect(step(side - 1, across)).toBeLessThan(1.3 * Math.max(...Array.from({ length: 24 }, (_, k) => step(40 * k + 20, across))));
   });
 
   it("come to 1 taken as a whole: wood counted from a half, stone in stops, concrete as its root", async () => {

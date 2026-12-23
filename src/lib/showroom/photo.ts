@@ -463,7 +463,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** Lays a floor. Its picture may have to come first: until then the one that lies there stays as it is. */
   function lay(floor: FloorKey, { tone, rough, mirrors, grain }: Made) {
     wanted = floor;
-    const down = (map: THREE.Texture | null) => {
+    const down = (map: THREE.Texture) => {
       if (gone || wanted !== floor) return;
       const i = STUFFS.indexOf("floor");
       uniforms.uFloor.value = map;
@@ -475,8 +475,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uFine.value[i].set(mirrors, grain);
       stale = true;
     };
-    const held = scans.get(FLOOR_SCANS[floor]?.file ?? "");
-    if (!FLOOR_SCANS[floor] || held) return down(held ?? null);
+    const held = scans.get(FLOOR_SCANS[floor].file);
+    if (held) return down(held);
     void scanOf(floor).then((map) => {
       down(map);
       setup.changed();
@@ -886,9 +886,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   };
   /** The pictures of floors that have been asked for, each by its file's name: two floors may share one. */
   const scans = new Map<string, THREE.Texture>();
-  async function scanOf(floor: FloorKey): Promise<THREE.Texture | null> {
+  async function scanOf(floor: FloorKey): Promise<THREE.Texture> {
     const scan = FLOOR_SCANS[floor];
-    if (!scan) return null;
     const map = scans.get(scan.file) ?? (await material(scan.file, scan.colour));
     scans.set(scan.file, map);
     return map;
