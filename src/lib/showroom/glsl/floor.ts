@@ -25,6 +25,9 @@ export const HERRINGBONE = /* glsl */ `
   bool lying = d < 4.5;
   float from = lying ? i - d : j - (9.0 - d);`;
 
+/** How much the concrete's scan throws back taken as a whole (floor.test.ts measures it): what it is counted from. */
+export const SAND = 0.147;
+
 export const FLOOR = /* glsl */ `
 uniform int uLaid;       // which floor lies here (photo-look.ts, LAID)
 
@@ -108,13 +111,13 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   mat2 turned = mat2(0.829, 0.559, -0.559, 0.829);
   vec2 q = vec2(p.x, -p.z), r = turned * q, qx = vec2(dx.x, -dx.y), qy = vec2(dy.x, -dy.y), rx = turned * qx, ry = turned * qy, w = max(abs(dx) + abs(dy), 1e-4);
   float dot_ = max(w.x, w.y);
-  float a = textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, b = textureGrad(uFloor, r / 4.7, rx / 4.7, ry / 4.7).r;
-  float sweep = max(textureGrad(uFloor, r / 6.3, rx / 3.2, ry / 3.2).b - 0.5, -0.2);
+  vec2 two = textureGrad(uFloor, r / 5.1, rx / 5.1, ry / 5.1).rb;  // the tone, and the sweeps, which are of another floor
+  float a = textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, b = two.x, sweep = max(two.y - 0.5, -0.2);
   float patch_ = field(r * 0.55, 3.0) + 0.5 * field(r * 1.7, 9.0) + 0.3 * field(q * 4.3, 5.0) - 0.9;
-  float cloud = (0.35 + 0.65 * (a * a + b * b) / 0.294) * (1.0 + 0.42 * sweep + 0.36 * patch_);
+  float cloud = (0.35 + 0.65 * (a * a + b * b) / ${f(2 * SAND)}) * (1.0 + 0.38 * sweep + 0.36 * patch_);
   // Close by the scan runs out of dots: the sand in it is told by the same scan, finer.
   float fine = near ? 1.0 - smoothstep(0.0012, 0.0035, dot_) : 0.0;
-  if (fine > 0.0) { float c = textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r; cloud *= 1.0 + fine * 0.55 * (c * c / 0.147 - 1.0); }
+  if (fine > 0.0) { float c = textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r; cloud *= 1.0 + fine * 0.55 * (c * c / ${f(SAND)} - 1.0); }
   s.tone *= max(mix(1.0, cloud, grain), 0.0);
   s.rough *= (1.47 + 1.35 * (a - 0.38)) * (1.0 + 0.35 * sweep + 0.45 * patch_);
   // Dust and the mop's edge leave it duller, and a little darker, along the walls.

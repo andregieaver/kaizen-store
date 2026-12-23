@@ -3,7 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { BLOCK, BOARD, CUTS, HERRINGBONE } from "./glsl/floor";
+import { BLOCK, BOARD, CUTS, HERRINGBONE, SAND } from "./glsl/floor";
 import { FLOORS } from "./options";
 import { FLOOR_SCANS, floorMirrors, floorRough, LAID } from "./photo-look";
 
@@ -88,7 +88,17 @@ describe("the pictures floors are drawn from", () => {
     }
   });
 
-  it("come to 1 taken as a whole: wood counted from a half, stone in stops", async () => {
+  it("come to 1 taken as a whole: wood counted from a half, stone in stops, concrete as its root", async () => {
+    const sand = await dots("floor.webp");
+    const all = [0, 0];
+    for (let i = 0; i < sand.data.length; i += sand.info.channels) {
+      all[0] += (sand.data[i] / 255) ** 2;
+      all[1] += sand.data[i + 2] / 255;
+    }
+    const [tone, sweeps] = all.map((one) => one / (sand.data.length / sand.info.channels));
+    expect(tone / SAND).toBeCloseTo(1, 1);
+    expect(sweeps).toBeCloseTo(0.5, 1);
+
     const wood = await dots("boards.webp");
     const light = Float64Array.from({ length: 256 }, (_, c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
     let sum = 0;
