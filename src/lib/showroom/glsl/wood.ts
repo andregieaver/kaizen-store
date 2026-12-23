@@ -1,7 +1,7 @@
 // Oak and lacquer: frames, the passage's slats and panels, the benches (D1080). Part of `photo-shaders.ts`.
 
 import { PANEL_WIDTH } from "../options";
-import { ENDS, SAWN, SLAT } from "../solid";
+import { BENCH, ENDS, SAWN, SLAT } from "../solid";
 import { f, id } from "./words";
 
 export const WOOD = /* glsl */ `
@@ -87,15 +87,25 @@ void steelFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
   s.tone = mix(s.tone * (1.0 + 0.4 * exp(-p.y / 0.03)), vec3(0.006), foot);
   s.rough = mix(s.rough, 0.85, foot);
 }
-uniform vec4 uStands[4];             // the benches: each one's middle, and how far from it its two runners lie, along x or along z (standNumbers)
-// What stands on the floor keeps light from it, most in the last finger's breadth, and there the sheet of light has a single sample. How much of its light is left, as a finer sheet has it.
-float standing(vec3 p, float wide) {
-  float off = 1.0, soft = max(0.011, 0.7 * wide);
+uniform vec4 uStands[4];             // the benches: each one's middle, and the way from there to one of its two loops (standNumbers)
+// Where a place is on the bench nearest to it: across the seat, over the floor and along the seat, from the bench's middle. which: the bench.
+vec3 onBench(vec3 p, out float which) {
+  vec3 at = vec3(1e4);
+  which = 0.0;
   for (int i = 0; i < 4; i++) {
-    vec4 one = uStands[i];
-    off = min(off, length(max(abs(abs(p.xz - one.xy) - one.zw) - (one.z > 0.0 ? vec2(0.013, 0.188) : vec2(0.188, 0.013)), 0.0)));
+    vec2 off = p.xz - uStands[i].xy, to = uStands[i].zw / ${f(BENCH.loops)};
+    vec3 here = vec3(dot(off, vec2(to.y, -to.x)), p.y, dot(off, to));
+    if (dot(here.xz, here.xz) < dot(at.xz, at.xz)) { at = here; which = float(i); }
   }
-  return 1.0 - 0.38 * exp(-off / soft) * 0.011 / soft;
+  return at;
+}
+// What stands on the floor keeps light from it, most in the last finger's breadth, and there the sheet of light has a single sample. How much of its light is left, as a finer sheet has it.
+// Under the loop itself, which strips of felt hold off the floor, it is all but dark a finger's breadth in: that is the line a bench stands on.
+float standing(vec3 p, float wide) {
+  float which, soft = max(0.011, 0.7 * wide);
+  vec3 at = onBench(p, which);
+  vec2 off = vec2(abs(at.x) - ${f(BENCH.out)}, abs(abs(at.z) - ${f(BENCH.loops)}) - ${f(BENCH.broad / 2)});
+  return (1.0 - 0.38 * exp(-length(max(off, 0.0)) / soft) * 0.011 / soft) * exp(min(max(off.x, off.y), 0.0) / 0.005);
 }
 // The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
 void gapFace(inout Face s, vec3 p, float wide) {

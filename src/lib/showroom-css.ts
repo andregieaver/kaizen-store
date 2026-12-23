@@ -59,7 +59,8 @@ dialog.kfs-room::backdrop{background:#14120f}
 .kfs-room :focus-visible{outline:2px solid #f1c9a8;outline-offset:3px}
 .kfs-stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
 .kfs-stage:focus-visible{outline:none}
-.kfs-lens{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+.kfs-lens{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;transition:opacity .5s ease,visibility .5s}
+.kfs-lens[data-gone]{opacity:0;visibility:hidden}
 .kfs-lens::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 78% 78% at 50% 50%,rgba(14,10,7,0) 52%,rgba(14,10,7,.08) 78%,rgba(14,10,7,.22) 100%)}
 .kfs-grain{position:absolute;inset:-128px;background-repeat:repeat;animation:kfs-grain .9s steps(1,end) infinite}
 @keyframes kfs-grain{0%{transform:translate(0,0)}12%{transform:translate(-61px,37px)}25%{transform:translate(43px,-89px)}37%{transform:translate(-17px,71px)}50%{transform:translate(97px,23px)}62%{transform:translate(-83px,-53px)}75%{transform:translate(29px,101px)}87%{transform:translate(-109px,-11px)}}
@@ -130,6 +131,6 @@ padding:.9rem calc(.4rem + env(safe-area-inset-right)) calc(.95rem + env(safe-ar
 }
 @media (prefers-reduced-motion:reduce){
 .kfs-grain{animation:none}
-.kfs-veil,.kfs-hint,.kfs-toast{transition:none}
+.kfs-veil,.kfs-lens,.kfs-hint,.kfs-toast{transition:none}
 }
 `;

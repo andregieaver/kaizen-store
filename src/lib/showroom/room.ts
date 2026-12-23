@@ -476,6 +476,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     changed: () => invalidate(),
     first,
     garden: { made: () => (gardenShown ? garden : null), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
+    turning: () => {
+      // What is on show is kept, for the other look to come in softly over it. Who does not see the room yet, is on the move or asked for less motion has that at once.
+      if (!entered || glide || pointer.held() || setup.reducedMotion || sizeDue || !drawable()) return;
+      draw();
+      kept = new THREE.FramebufferTexture(canvas.width, canvas.height);
+      kept.minFilter = kept.magFilter = THREE.LinearFilter;
+      renderer.copyFramebufferToTexture(kept);
+    },
     turned: () => {
       if (!photo.on()) {
         garden?.sun(null); // the garden has its own sun again
@@ -899,8 +907,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let waited = 0; // the timer of `PHOTO_WAIT`
   let drawn = false; // the room has been drawn at all
   let firstLate = 0; // the timer of `FIRST_WAIT`
+  let entered = false; // the visitor sees the room
+  let kept: THREE.Texture | null = null; // the ordinary look's last picture, until the photoreal one draws its first
   function readyIf(late = false) {
-    if (whole && (late || !photo.due())) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
+    if (!whole || (!late && photo.due())) return;
+    const enter = () => {
+      entered = true;
+      resolveReady();
+    };
+    requestAnimationFrame(() => requestAnimationFrame(enter));
   }
 
   function firstPictureDone() {
@@ -1450,6 +1465,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     skyOverhead();
     blindShares();
+    if (kept && photo.on()) photo.over(kept, camera);
+    else kept?.dispose();
+    kept = null;
     let adding = false; // the photoreal picture at rest is not finished yet
     if (photo.on() && photo.still(camera, eyeOpen)) adding = addAtRest();
     else {
@@ -1808,6 +1826,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     pointer.dispose();
     photo.dispose();
+    kept?.dispose();
     canvas.removeEventListener("webglcontextlost", onLost);
     clearBuild();
     for (const picture of pictures.values()) {
