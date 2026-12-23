@@ -3,7 +3,7 @@
 // phone's browser closes a page that takes too much of it. Plain numbers, no three.js.
 
 /** Two of these look the same on a phone: its dots are smaller than an eye can tell apart, and it has a quarter of a computer's memory for them. */
-const EDGES_MOST = { phone: 1.2e6, computer: 2.2e6 } as const;
+const EDGES_MOST = { phone: 0.8e6, computer: 2.2e6 } as const;
 /** The pictures at rest: beyond these the eye sees no more of the grain, on a phone's small dots sooner. */
 const PICTURES = { phone: 110, computer: 200 } as const;
 /** After the first ones, which take the walk's place, a device that runs on its battery draws one so many milliseconds after the last: it stays cool, and a visitor who walks on has spent less of it. */

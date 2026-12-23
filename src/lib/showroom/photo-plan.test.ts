@@ -24,6 +24,6 @@ describe("what the photoreal room takes of a device's memory", () => {
   });
 
   it("smooths edges with four looks where there is room for them", () => {
-    expect([planFor(true).edges(1e6), planFor(true).edges(1.5e6), planFor(false).edges(1.5e6), planFor(false).edges(5e6)]).toEqual([4, 2, 4, 2]);
+    expect([planFor(true).edges(0.7e6), planFor(true).edges(1.5e6), planFor(false).edges(1.5e6), planFor(false).edges(5e6)]).toEqual([4, 2, 4, 2]);
   });
 });
