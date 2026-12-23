@@ -12,6 +12,7 @@ import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
 import { glassOf } from "./glass-pieces";
 import type { Glass } from "./glass-pieces";
+import { DICE_SIDE, dice } from "./glsl/dice";
 import { DULL_FROM, waysFrom } from "./glsl/dull";
 import { FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
@@ -21,7 +22,8 @@ import { CANVAS_EDGES } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
-import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, mirrorsOf, ownNumber, photoLook, SUN_WAY } from "./photo-look";
+import { kindsOf } from "./photo-kinds";
+import { amounts, cameraFor, FLOOR_SCANS, LIGHTS, madeOf, mirrorsOf, ownNumber, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -120,6 +122,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   const nothing = keep(new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1));
   nothing.needsUpdate = true;
+  // Read dot for dot, and the same on every device: no smoothing, no smaller copies.
+  const chances = keep(new THREE.DataTexture(dice(), DICE_SIDE, DICE_SIDE));
+  chances.needsUpdate = true;
   const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: plan.edges })) : null;
   const four = () => Array.from({ length: SUNNY }, () => new THREE.Vector4());
   const uniforms = {
@@ -128,7 +133,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uGlassWay: { value: four() },
     uGlassBars: { value: four() },
     uGlassRow: { value: four() },
-    uLaid: { value: LAID.indexOf(setup.floor) },
+    uDice: { value: chances as THREE.Texture },
     uOwn: { value: new THREE.Vector2(-1, -1) },  // below 0: not known yet
     uBoxes: { value: null as THREE.Texture | null },
     uPieces: { value: null as THREE.Texture | null },
@@ -174,9 +179,22 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uHeld: { value: 1 },
     uCast: { value: new THREE.Vector3(1, 1, 1) },
   };
-  // A room with a mirror or with windows has longer programs, and only such a room has.
+  let traced: LitRoom | null = null;
+  // What the room's programs are made for (photo-kinds.ts): known whole once its pieces are, before the first of them is made.
   let silvered = setup.mirrors;
-  const kindOf = (more: Record<string, number>) => ({ ...more, ...(silvered ? { MIRRORS: 1 } : {}), ...(garden ? { GARDEN: 1 } : {}) });
+  let laid = setup.floor;
+  const kindOf = (more: Record<string, number>) => ({ ...kindsOf(traced?.pieces ?? [], { floor: laid, mirrors: silvered, garden: garden !== null }), ...more });
+  /** Everything drawn with those programs is given others: another floor lies here, or a first mirror. */
+  function remake() {
+    const each = (thing: THREE.Object3D) => {
+      if (!(thing instanceof THREE.Mesh) || thing.material === nearMaterial) return;
+      const material = thing.material as THREE.RawShaderMaterial;
+      const { WORK, DULL, MANY } = material.defines as Record<string, number>;
+      material.defines = kindOf({ ...(WORK && { WORK }), ...(DULL && { DULL }), ...(MANY && { MANY }) });
+      material.needsUpdate = true;
+    };
+    for (const place of [scene, dullScene]) place.traverse(each);
+  }
   const seenDull = { uDull: { value: null as THREE.Texture | null }, uDullDot: { value: new THREE.Vector2(1, 1) } };
   // The clouds as a mirror shows them stand still with its picture: those behind the roof's panes go on.
   const inMirror = { uClouds: { value: null as THREE.Texture | null }, uDrift: { value: new THREE.Vector4() }, uAge: { value: 0 }, uBare: { value: 1 } };
@@ -214,7 +232,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   // ---------------------------------------------------------------- the light
 
-  let traced: LitRoom | null = null;
   let mixed: THREE.WebGLRenderTarget | null = null;
   let sizeKnown = () => {};
   const sized = new Promise<void>((known) => (sizeKnown = known));
@@ -450,7 +467,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       if (gone || wanted !== floor) return;
       const i = STUFFS.indexOf("floor");
       uniforms.uFloor.value = map;
-      uniforms.uLaid.value = LAID.indexOf(floor);
+      if (laid !== floor) {
+        laid = floor;
+        remake();
+      }
       uniforms.uTone.value[i].set(...tone, rough);
       uniforms.uFine.value[i].set(mirrors, grain);
       stale = true;
@@ -467,15 +487,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   function glaze(on: boolean) {
     if (on === silvered) return;
     silvered = on;
-    for (const place of [scene, dullScene]) {
-      place.traverse((thing) => {
-        if (!(thing instanceof THREE.Mesh) || thing.material === nearMaterial) return;
-        const material = thing.material as THREE.RawShaderMaterial;
-        if (on) material.defines.MIRRORS = 1;
-        else delete material.defines.MIRRORS;
-        material.needsUpdate = true;
-      });
-    }
+    remake();
   }
 
   /** The paints, the woods and the works' surface: numbers only. */
@@ -638,7 +650,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let dullShot: THREE.WebGLRenderTarget | null = null; // what one dot in four meets in a dull mirror, and how far off it is
   let dullSoft: THREE.WebGLRenderTarget | null = null; // the same, as blurred as such a mirror shows it
   /** Whether the floor is one of those glsl/dull.ts takes care of. */
-  const dullLies = () => uniforms.uLaid.value !== LAID.indexOf("mirror") && uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
+  const dullLies = () => laid !== "mirror" && uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
   /** Before a picture on the move: what the dull floor in it mirrors. */
   function takeDull(camera: THREE.PerspectiveCamera, w: number, h: number) {
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
@@ -908,6 +920,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
    * the room's first picture. One of each kind is kept for as long as the look is, so whatever is hung later finds its own made.
    */
   async function programs() {
+    for (const [material, more] of [[roomMaterial, {}], [dullMaterial, { DULL: 1 }]] as const) material.defines = kindOf(more);
     const kinds = new THREE.Scene();
     const own = [surface({}, "WORK"), letter(nothing, [1, 1, 1], true), letter(nothing, [1, 1, 1], false)].map(keep);
     for (const kind of [sky.material, roomMaterial, dullMaterial, nearMaterial, mix, average, half, wider, glare, film, plaster, gather, cloudy, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
@@ -924,20 +937,17 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const ready = (async () => {
     // Light is added up in amounts finer than a screen's: without them there is no such look.
     if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float")) throw new Error("This graphics card cannot add light up");
-    const [room, floor, oak] = await Promise.all([
-      fetch(`${setup.light}/room.json`).then((answer) => {
-        if (!answer.ok) throw new Error("The room's light did not come");
-        return answer.json() as Promise<WrittenRoom>;
-      }),
-      scanOf(setup.floor),
-      material("oak.webp", true),
-      smoothSky(),
-      programs(),
-    ]);
+    const read = async () => {
+      const answer = await fetch(`${setup.light}/room.json`);
+      if (!answer.ok) throw new Error("The room's light did not come");
+      traced = readRoom((await answer.json()) as WrittenRoom);
+      await programs();
+      return traced;
+    };
+    const [room, floor, oak] = await Promise.all([read(), scanOf(setup.floor), material("oak.webp", true), smoothSky()]);
     Object.assign(uniforms.uFloor, { value: floor });
     Object.assign(uniforms.uOak, { value: oak });
-    traced = readRoom(room);
-    mixed = keep(new THREE.WebGLRenderTarget(traced.size, traced.size, { type: THREE.HalfFloatType, depthBuffer: false }));
+    mixed = keep(new THREE.WebGLRenderTarget(room.size, room.size, { type: THREE.HalfFloatType, depthBuffer: false }));
     uniforms.uLight.value = mixed.texture;
     sizeKnown();
   })();

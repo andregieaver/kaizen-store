@@ -48,6 +48,7 @@ float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) {
     float seen = kept(q.x, 0.0, g.z, soft.x);
     if (half_ > 0.0) seen *= 1.0 - kept(q.x - k * bar.x, -half_ - max(deep.x, deep.y), half_ - min(deep.x, deep.y), soft.x);
     seen *= kept(q.y, ${f(WINDOW.sill)} + (near ? 0.0 : ${f(SILL_DEEP / 2)}) * lean.y, g.w - ${f(WINDOW.head)} - ${f(WINDOW.deep / 2)} * lean.y, soft.y);
+#ifdef BLINDS
     if (row.z > 0.5 && !near) {
       float s = q.x - lean.x * ${f(BLIND.inside)}, blur = (disc * (far - ${f(BLIND.inside)} / straight) + 0.5 * wide) * slant.x, middle = floor((s - row.x) / row.y + 0.5), shade = 0.0;
       for (float j = -1.0; j < 1.5; j++) {
@@ -60,6 +61,7 @@ float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) {
       }
       seen *= max(0.0, 1.0 - shade);
     }
+#endif
     if (seen < 0.002) return 0.0;
     // To just short of the frame and the blinds, whose shadow is reckoned above; from close by, to the pane.
     float up = near ? far - 0.004 : max(0.0, inside - reach) / straight;
