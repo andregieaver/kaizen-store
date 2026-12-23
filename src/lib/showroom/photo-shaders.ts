@@ -7,7 +7,7 @@
 
 import { FLOOR } from "./glsl/floor";
 import { CURVE, PRESSED } from "./glsl/film";
-import { LAMPS } from "./glsl/lamps";
+import { HEADS_FACE, LAMPS } from "./glsl/lamps";
 import { PAINT } from "./glsl/paint";
 import { RAYS } from "./glsl/rays";
 import { SKY } from "./glsl/sky";
@@ -16,7 +16,8 @@ import { WOOD } from "./glsl/wood";
 import { id } from "./glsl/words";
 import { SLAT, STUFFS } from "./solid";
 
-export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, PLASTER_FRAGMENT } from "./glsl/film";
+export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, PLASTER_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
+export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PANE_FRAGMENT, PANE_VERTEX } from "./glsl/sky";
 
 export const PHOTO_COMMON = /* glsl */ `
@@ -53,7 +54,7 @@ float noise(vec3 p) {
 float remap(float v, float a, float b, float c, float d) { return mix(c, d, clamp((v - a) / (b - a), 0.0, 1.0)); }
 ${RAYS}${STRAIGHT}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
-${FLOOR}${PAINT}${WOOD}
+${FLOOR}${PAINT}${WOOD}${HEADS_FACE}
 // What a surface is made of, at a place on it. at: the place in its own pattern. wide: how much of it one look covers, in metres. near: it is
 // looked at, not met by a ray, so its pictures are read by how they lie on the screen.
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
@@ -65,6 +66,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if (stuff == ${id("slat")}) slatFace(s, at, wide, near);
   else if (stuff == ${id("seat")}) seatFace(s, at, wide, near);
   else if (stuff == ${id("lacquer")}) lacquerFace(s, p, n, near);
+  else if (stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
   return s;
 }
 ${SKY}
@@ -232,6 +234,7 @@ void main() {
     sunny = sunAt(vPlace, s.n, wide, turn);
     L += uSunLit * sunny;
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
+    L += inTube(vStuff, vPlace, N, vAt);
   }
 #ifdef WORK
   if (picture) {
@@ -307,7 +310,7 @@ void main() {
       if (stuff == ${id("pane")}) { sum += through * mix(min(skyAt(d), vec3(most)), around, lost); break; }
       vec3 fn = normalize(met.n);
       if (dot(fn, d) > 0.0) fn = -fn;
-      if (shines(stuff)) { sum += through * mix(min(lampSeen(stuff, d, fn), vec3(most)), around, max(lost, reckoned(rough, met.far))); break; }
+      if (shines(stuff)) { sum += through * mix(held(lampSeen(stuff, d, fn), most), around, max(lost, reckoned(rough, met.far))); break; }
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       float cone = wide + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       Face o = surface(stuff, q, fn, at.xy + at.zw * met.st, cone, false);

@@ -88,7 +88,7 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
 // What the spots send straight to a place that faces n. near: which of them reach the piece it is on, and which works stand close by, three to a number (straight.ts, drawnPieces).
 vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
   ivec4 list = ivec4(near + 0.5);
-  float sum = 0.0;
+  vec3 sum = vec3(0.0);
   for (int k = 0; k < 9; k++) {
     int i = ((list[k / 3] >> (8 * (k % 3))) & 255) - 1;
     if (i < 0) break;
@@ -101,15 +101,16 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide) {
     float z = -dot(d, aim.xyz);
     if (z < 0.1) continue;
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
-    float much = at.w * ${BEAM} * facing / (far * far2);
-    much -= ${f(LEAST)};
+    float beam = ${BEAM}, much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
     if (much <= 0.0) continue;
     for (int j = 0; j < 3; j++) {
       int work = ((list.w >> (8 * j)) & 255) - 1;
       if (work < 0) break;
       much *= past(p, at.xyz, work, work == own, wide);
     }
-    sum += much;
+    // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
+    float warm = 0.03 * (chance(uvec2(i, 77)).x - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
+    sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
   }
   return sum * uLensLit;
 }

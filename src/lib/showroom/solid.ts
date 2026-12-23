@@ -134,7 +134,7 @@ const times = (a: Triple, k: number): Triple => [a[0] * k, a[1] * k, a[2] * k];
 export const dot = (a: Triple, b: Triple) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: Triple, b: Triple): Triple => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const long = (a: Triple): number => Math.hypot(a[0], a[1], a[2]);
-const unit = (a: Triple): Triple => times(a, 1 / (long(a) || 1));
+export const unit = (a: Triple): Triple => times(a, 1 / (long(a) || 1));
 
 /** Three axes at right angles and where they start: a work's own, a bench's, or the room's. */
 interface Place { o: Triple; x: Triple; y: Triple; z: Triple }

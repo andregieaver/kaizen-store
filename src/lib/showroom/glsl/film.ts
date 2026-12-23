@@ -16,21 +16,26 @@ vec3 released(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.01); }`;
  */
 export const CURVE = /* glsl */ `
 uniform mat3 uBalance, uUnbalance;
-uniform float uOpen;
+uniform float uOpen, uDeep;
+// How dark a room is felt to be: raised to more than 1 it deepens what lies in the shade, and leaves what is lit as bright as it was.
+const float LIT = 0.9;
+vec3 deepened(vec3 v, float much) { return LIT * pow(max(v, 0.0) / LIT, vec3(much)); }
 // From DARK to FULL it rises evenly, STEEP; under that a little faster, and over it ever more slowly, LONG in letting go: sunlit plaster keeps some of its shape.
 const float DARK = 0.2, STEEP = 1.16, FULL = 0.56, LONG = 1.5, KNEE = DARK + (FULL - DARK) / STEEP;
 vec3 curve(vec3 v) {
+  v = deepened(v, uDeep);
   vec3 low = DARK * pow(max(v, 0.0) / DARK, vec3(STEEP)), middle = DARK + STEEP * (v - DARK), high = 1.0 - (1.0 - FULL) * pow(1.0 + STEEP * max(v - KNEE, 0.0) / (LONG * (1.0 - FULL)), vec3(-LONG));
   return mix(mix(low, middle, step(DARK, v)), high, step(KNEE, v));
 }
 vec3 uncurve(vec3 y) {
   vec3 low = DARK * pow(max(y, 0.0) / DARK, vec3(1.0 / STEEP)), middle = DARK + (y - DARK) / STEEP, high = KNEE + LONG * (1.0 - FULL) / STEEP * (pow(clamp((1.0 - y) / (1.0 - FULL), 0.004, 1.0), vec3(-1.0 / LONG)) - 1.0);
-  return mix(mix(low, middle, step(DARK, y)), high, step(FULL, y));
+  return deepened(mix(mix(low, middle, step(DARK, y)), high, step(FULL, y)), 1.0 / uDeep);
 }
 const float MIXED = 0.12, KEPT = 0.08;
 vec3 shown(vec3 x) {
   vec3 v = uBalance * x * exp2(uOpen);
-  vec3 y = curve(mix(v, vec3(dot(v, vec3(1.0 / 3.0))), MIXED));
+  // More of each goes into the others where it is far too bright: a blue strip turns pale as it burns out, not green.
+  vec3 y = curve(mix(v, vec3(dot(v, vec3(1.0 / 3.0))), MIXED + 0.3 * smoothstep(2.0, 6.0, max(v.r, max(v.g, v.b)))));
   return clamp((y - KEPT * dot(y, vec3(1.0 / 3.0))) / (1.0 - KEPT), 0.0, 1.0);
 }
 vec3 toScreen(vec3 v) { return mix(12.92 * v, 1.055 * pow(max(v, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, v)); }
@@ -118,7 +123,7 @@ uniform sampler2D uNow, uBefore;
 uniform float uShare;
 void main() { outColor = mix(texture(uBefore, vUv), clamp(texture(uNow, vUv), -1.0, 1.0), uShare); }`;
 
-/** A picture half as large, for the glow round what is very bright. */
+/** A picture half as large, for the glow round what is very bright: one after the other, down to a few dots across. */
 export const HALF_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
@@ -134,6 +139,22 @@ void main() {
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? whole(c, at) : c.rgb) * float((2 - abs(x)) * (2 - abs(y))); }
   outColor = vec4(s / 16.0 * uShare, 1.0);
 }`;
+/**
+ * And back up: each of them, spread softly over the next larger one, is added to what that has itself. So the light a lens scatters lies round
+ * what is bright as much of it twice as far off as at half that, and thins out evenly, with no ring where it ends.
+ */
+export const WIDER_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp sampler2D;
+in vec2 vUv;
+out vec4 outColor;
+uniform sampler2D uFrom;
+uniform vec2 uStep;
+void main() {
+  vec3 s = vec3(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uFrom, vUv + vec2(x, y) * uStep).rgb * float((2 - abs(x)) * (2 - abs(y)));
+  outColor = vec4(s / 16.0, 1.0);
+}`;
 
 /** The camera: white balance, exposure, the glow, slightly darker corners and the curve of its film. */
 export const FILM_FRAGMENT = /* glsl */ `
@@ -142,14 +163,14 @@ precision highp sampler2D;
 ${CURVE}
 in vec2 vUv;
 out vec4 outColor;
-uniform sampler2D uStill, uMoving, uGlowA, uGlowB, uGlowC;
+uniform sampler2D uStill, uMoving, uAround;  // uAround: what each place gets of the light its lens scatters
 uniform float uMoves, uGlow, uCorners, uAspect;
 ${PRESSED}${OUTSIDE}
 void main() {
   vec4 now = uMoves >= 1.0 ? texture(uMoving, vUv) : texture(uStill, vUv);
   if (uMoves > 0.0 && uMoves < 1.0) now = mix(now, texture(uMoving, vUv), uMoves);
   vec3 x = whole(now, vUv);
-  x = mix(x, texture(uGlowA, vUv).rgb * 0.45 + texture(uGlowB, vUv).rgb * 0.33 + texture(uGlowC, vUv).rgb * 0.22, uGlow);
+  x = mix(x, texture(uAround, vUv).rgb, uGlow);
   vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0);
   x *= 1.0 - uCorners * dot(q, q);
   vec3 o = toScreen(shown(x));

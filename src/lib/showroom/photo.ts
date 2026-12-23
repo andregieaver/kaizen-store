@@ -135,6 +135,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uBalance: { value: new THREE.Matrix3() },
     uUnbalance: { value: new THREE.Matrix3() },
     uOpen: { value: 0 },
+    uDeep: { value: 1 },
   };
   const surface = (own: Record<string, THREE.IUniform> = {}, work = false) =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: work ? { WORK: 1 } : {}, depthWrite: false });
@@ -157,6 +158,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   sheet.add(plane);
   const flatCamera = new THREE.Camera();
   const pass = (fragmentShader: string, own: Record<string, THREE.IUniform>) => keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.FLAT_VERTEX, fragmentShader, uniforms: own, depthTest: false, depthWrite: false }));
+  /** What such a pass draws is added to what is there. */
+  const adding = (material: THREE.RawShaderMaterial) => Object.assign(material, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
   function run(material: THREE.RawShaderMaterial, target: THREE.WebGLRenderTarget | null) {
     plane.material = material;
     renderer.setRenderTarget(target);
@@ -172,11 +175,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let look: PhotoLook | null = null;
   let opened = 0; // how far the camera is open for the light the works hang in, in stops
   let roof: RoofNumbers | null = null;
-  const mix = pass(S.MIX_FRAGMENT, { uLow: { value: null }, uFull: { value: null }, uWeight: { value: new THREE.Vector3() } });
-  mix.blending = THREE.CustomBlending;
-  mix.blendSrc = THREE.OneFactor;
-  mix.blendDst = THREE.OneFactor;
-  mix.transparent = true;
+  const mix = adding(pass(S.MIX_FRAGMENT, { uLow: { value: null }, uFull: { value: null }, uWeight: { value: new THREE.Vector3() } }));
 
   const lightPicture = async (name: string) => {
     const map = new THREE.Texture(await pictureAt(`${setup.light}/${name}.webp`));
@@ -286,6 +285,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const strips = traced.pieces.filter((p) => p.stuff === "strip");
     uniforms.uHung.value = numbers(hungNumbers(traced.spots, room.boxes, strips), Math.max(1, room.boxes.length + strips.length), HUNG_DOTS);
     uniforms.uMany.value = [room.boxes.length, strips.length];
+    glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(room.boxes.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
     roof = roofNumbers(room.plan.rooms, SUN_WAY);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));
     uniforms.uPanes.value.set(...roof.panes);
@@ -396,6 +396,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uHaze.value = look.haze;
     const { open, white, usual } = cameraFor(options, look, setup.felt);
     opened = open;
+    uniforms.uDeep.value = look.deep;
     uniforms.uUsual.value = usual;
     uniforms.uBalance.value.copy(whiteBalance(white));
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
@@ -428,9 +429,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     ...outer,
     uStill: { value: null },
     uMoving: { value: null },
-    uGlowA: { value: null },
-    uGlowB: { value: null },
-    uGlowC: { value: null },
+    uAround: { value: null },
     uMoves: { value: 1 },
     uGlow: { value: 0.03 },
     uCorners: { value: 0.1 },
@@ -438,14 +437,21 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uBalance: uniforms.uBalance,
     uUnbalance: uniforms.uUnbalance,
     uOpen: uniforms.uOpen,
+    uDeep: uniforms.uDeep,
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
   const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } });
   const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: 1 }, uPressed: { value: true } });
-  const halves = [0, 1, 2, 3, 4].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
-  film.uniforms.uGlowA.value = halves[2].texture;
-  film.uniforms.uGlowB.value = halves[3].texture;
-  film.uniforms.uGlowC.value = halves[4].texture;
+  // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
+  const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
+  const halves = [0, 1, 2, 3, 4, 5, 6].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
+  film.uniforms.uAround.value = halves[0].texture;
+  const { uHung, uLensLit, uUsual } = uniforms;
+  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uUsual, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
+  const glares = new THREE.Mesh(plane.geometry as THREE.BufferGeometry, glare);
+  glares.frustumCulled = false;
+  const dazzle = new THREE.Scene();
+  dazzle.add(glares);
   let moving: THREE.WebGLRenderTarget | null = null;
   let layer: THREE.WebGLRenderTarget | null = null; // what is seen through the glass
   let layered = 0; // when that was drawn last
@@ -514,20 +520,43 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.autoClear = clears;
   }
 
-  /** Puts the picture on the screen: `moves` is how much of the moving one is still shown over the one at rest. */
-  function show(camera: THREE.PerspectiveCamera, moves: number) {
-    lookOut(camera, count > 0 || moves < 1);
-    let from: THREE.Texture = moves > 0.5 || count === 0 ? moving!.texture : sums[count % 2].texture;
-    let [w, h] = moves > 0.5 || count === 0 ? [moving!.width, moving!.height] : [shot!.width, shot!.height];
-    for (const target of halves) {
+  /** What the lens scatters of a picture, for `film` to lay over it: as wide a share of a large picture as of a small one. */
+  function scatter(camera: THREE.PerspectiveCamera, picture: THREE.Texture, width: number, height: number) {
+    const used = halves.slice(0, Math.min(halves.length, Math.max(4, Math.round(Math.log2(height / 10)))));
+    let [from, w, h] = [picture, width, height];
+    for (const target of used) {
       const [a, b] = [Math.max(1, w >> 1), Math.max(1, h >> 1)];
       if (!fits(target, a, b)) target.setSize(a, b);
       half.uniforms.uFrom.value = from;
       half.uniforms.uPressed.value = target === halves[0];
+      half.uniforms.uShare.value = target === halves[0] ? 1 / used.length : 1;
       half.uniforms.uStep.value.set(1 / w, 1 / h);
       run(half, target);
       [from, w, h] = [target.texture, a, b];
     }
+    const clears = renderer.autoClear;
+    renderer.autoClear = false;
+    for (let k = used.length - 1; k > 0; k -= 1) {
+      wider.uniforms.uFrom.value = used[k].texture;
+      wider.uniforms.uStep.value.set(1 / used[k].width, 1 / used[k].height);
+      run(wider, used[k - 1]);
+    }
+    if (look!.lens[1] > 0) {
+      const p = camera.projectionMatrix.elements;
+      glare.uniforms.uFrom.value = picture;
+      glare.uniforms.uSeen.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+      glare.uniforms.uTall.value.set(1 / p[0], 1 / p[5]);
+      glare.uniforms.uShare.value = 1 / look!.glow;
+      renderer.render(dazzle, flatCamera);
+    }
+    renderer.autoClear = clears;
+  }
+
+  /** Puts the picture on the screen: `moves` is how much of the moving one is still shown over the one at rest. */
+  function show(camera: THREE.PerspectiveCamera, moves: number) {
+    lookOut(camera, count > 0 || moves < 1);
+    const now = moves > 0.5 || count === 0;
+    if (look && look.glow > 0) scatter(camera, now ? moving!.texture : sums[count % 2].texture, moving!.width, moving!.height);
     film.uniforms.uMoving.value = moving!.texture;
     film.uniforms.uStill.value = count > 0 ? sums[count % 2].texture : moving!.texture;
     film.uniforms.uMoves.value = moves;
@@ -549,6 +578,22 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     return closesFor({ eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] }, roof, SUN_WAY);
   }
 
+  let shut = 0; // how far it has closed for that by now
+  let shutAt = 0;
+  let before: number[] = new THREE.Matrix4().elements.slice(); // where the camera was then
+  /** It takes a moment over it, as an eye does, so nobody sees it happen. A view that is not the last one's next step starts with it done. */
+  function shuts(camera: THREE.PerspectiveCamera): number {
+    const wanted = closes(camera);
+    const now = performance.now();
+    const step = now - shutAt;
+    const m = camera.matrixWorld.elements;
+    const steps = step < 400 && m[8] * before[8] + m[9] * before[9] + m[10] * before[10] > 0.85 && Math.hypot(m[12] - before[12], m[14] - before[14]) < 0.8 && !setup.calm();
+    shut = steps ? shut + (wanted - shut) * (1 - Math.exp(-step * 0.0035)) : wanted;
+    shutAt = now;
+    before = m.slice();
+    return shut;
+  }
+
   /** One picture while the visitor moves. `open`: how far their eye has opened up in the dark. */
   function move(camera: THREE.PerspectiveCamera, open: number) {
     renderer.getDrawingBufferSize(size);
@@ -557,7 +602,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       moving = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: size.x * size.y > 2.2e6 ? 2 : 4 });
     }
     openNow = open;
-    uniforms.uOpen.value = opened + Math.log2(open) - closes(camera);
+    uniforms.uOpen.value = opened + Math.log2(open) - shuts(camera);
     uniforms.uRest.value = 0;
     uniforms.uFrame.value = 0;
     render(camera, moving!);
@@ -570,7 +615,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** Whether the picture on show is still what the visitor sees from here. */
   function still(camera: THREE.PerspectiveCamera, open: number): boolean {
     camera.updateMatrixWorld();
-    return !stale && moving !== null && open === openNow && nowFrom.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).equals(seenFrom);
+    return !stale && moving !== null && open === openNow && Math.abs(shut - closes(camera)) < 0.08 && nowFrom.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).equals(seenFrom);
   }
 
   /** One more picture for the one at rest, and shows it. False once there are enough: then the finished one is only shown again. */
@@ -638,7 +683,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function programs() {
     const kinds = new THREE.Scene();
     const own = [surface({}, true), letter(nothing, [1, 1, 1], true), letter(nothing, [1, 1, 1], false)].map(keep);
-    for (const kind of [sky.material, roomMaterial, nearMaterial, mix, average, half, film, plaster, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
+    for (const kind of [sky.material, roomMaterial, nearMaterial, mix, average, half, wider, glare, film, plaster, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
     // A browser that cannot tell when they are done is only asked to begin.
     if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(kinds, flatCamera);
     else renderer.compile(kinds, flatCamera);
