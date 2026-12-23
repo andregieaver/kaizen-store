@@ -123,7 +123,9 @@ export function programsOf(renderer: Maker, processors = navigator.hardwareConcu
           }),
       );
       if (!timer && !gone) look();
-      return Promise.all(each).then((all) => all.every(Boolean));
+      // The first that is refused says so for them all, though others are still in the making: whoever wants them after all can ask again at once.
+      const refusal = new Promise<boolean>((tell, fail) => each.forEach((one) => one.then((made) => made || tell(false), fail)));
+      return Promise.race([refusal, Promise.all(each).then((all) => all.every(Boolean))]);
     },
     /** What is asked for and not there yet will never be. */
     dispose() {
@@ -148,6 +150,7 @@ export function kitsOf<Kind extends object>(programs: Pick<Programs, "make">, pa
     want(kind: Kind) {
       wanted = nameOf(kind);
     },
+    wants: (kind: Kind) => wanted === nameOf(kind),
     /** Done once they are made. False where another kind was wanted before they were: then they can be asked for again. */
     made(kind: Kind, lot: number): Promise<boolean> {
       const name = `${nameOf(kind)} ${lot}`;

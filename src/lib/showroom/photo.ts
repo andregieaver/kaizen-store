@@ -492,6 +492,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** Whether such a lot is there. It is begun when it is first asked for. */
   function has(lot: number): boolean {
     if (there >= lot) return true;
+    if (!kits.wants(kind)) return false; // another floor is on its way, and would have it refused
     const coming = kits.made(kind, lot);
     if (coming === asked) return false;
     asked = coming;

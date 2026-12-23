@@ -335,12 +335,13 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
         setHung(hanging);
         if (edit || tool) setScene({ room: made, stage: canvas, works: hanging.map(({ work, drawing }) => ({ id: work.id, title: work.title, picture: drawing ?? work.pictures[0].url, bare: work.bare })) });
         setRooms(made.rooms());
-        await Promise.race([made.ready, wait(READY_WAIT_MS)]);
-        if (!live()) return;
       } else {
         made.setActive(true);
         made.resize();
       }
+      // Whoever left while it was still being made, and comes back, waits for it as well.
+      await Promise.race([made.ready, wait(READY_WAIT_MS)]);
+      if (!live()) return;
       report();
       // A link to one work opens the room in front of it.
       const at = start ? Array.from({ length: made.count() }, (_, index) => made.workAtIndex(index)?.key).indexOf(start) : -1;

@@ -529,7 +529,7 @@ void main() {
         pale = 0.05 + 0.6 * pale;
         if (silver < 0 && high > 0.7) { high = mix(1.0, (0.7 + pale * (1.0 - exp((0.7 - high) / pale))) / high, min(8.0 * sunny, 1.0)); L *= high; bright *= high; }
         // And it falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
-        if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(self, vec3(1.0)), 0.4, 1.8);
+        if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / max(dot(self, vec3(1.0)), 1e-4), 0.4, 1.8);
         if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
         L += uSunLit * bright + reached * spots + others;
       } else {
