@@ -187,7 +187,7 @@ export function shareOf(corners: readonly Triple[], { eye, ahead, right, up, hal
 
 /** How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in any photograph of a room. */
 export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple): number {
-  let bright = 0;
+  let [bright, sky] = [0, 0];
   roof.forEach(([x, z, a, b], i) => {
     if (a === 0) return;
     const [left, right, far, near] = walls[i];
@@ -199,11 +199,17 @@ export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, w
       return shareOf(ends.reduce((rest, [k, least, most]) => cut(cut(rest, (p) => p[k] - least), (p) => most - p[k]), shape), view);
     };
     // The sun stands to the right and in front, so its light goes to the floor, the wall on the left and the one ahead.
-    bright += shareOf(at(high[1], [-a, a, -b, b]), view)
+    const up = shareOf(at(high[1], [-a, a, -b, b]), view);
+    sky += up;
+    bright += up
       + 0.7 * lands((p) => p[1] / way[1], [0, left, right], [2, far, near])
       + lands((p) => (p[0] - left) / way[0], [1, 0, high[1]], [2, far, near])
       + lands((p) => (p[2] - far) / way[2], [1, 0, high[1]], [0, left, right]);
   });
-  const t = Math.min(1, Math.max(0, (bright - 0.1) / 0.5));
-  return 1.3 * t * t * (3 - 2 * t);
+  const soft = (v: number) => {
+    const t = Math.min(1, Math.max(0, v));
+    return t * t * (3 - 2 * t);
+  };
+  // Who looks up at the sky itself sees its blue and its clouds, and the roof round it dark, as in any photograph of one.
+  return 1.3 * soft((bright - 0.1) / 0.5) + 0.9 * soft((sky - 0.15) / 0.35);
 }

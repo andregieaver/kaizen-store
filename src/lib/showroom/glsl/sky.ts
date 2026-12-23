@@ -1,10 +1,25 @@
 // The sky (D1080), twice. `SKY`: as the room's floors and mirrors have it, smooth and still, for what a ray meets of it is one of many that
 // add up. `SKY_LIVE`: as it is seen through the glass of the roof, drawn anew as it moves (`photo-sky.ts`), and the glass itself.
 
+import { GLAZING } from "../options";
 import { f } from "./words";
 
 /** How far from straight up the picture of the sky goes. */
 const SKY_WIDE = (75 * Math.PI) / 180;
+
+/** How the panes of the roof lean, for what they mirror at night. */
+export const ASKEW = /* glsl */ `
+// No pane lies quite level, and the air shut in between two bends both, the one in and the other out: what they mirror bows towards their edges.
+vec3 askew(vec3 p, vec3 n, bool outer) {
+  int i = all(lessThan(abs(p.xz - uRoof[1].xy), uRoof[1].zw)) ? 1 : 0;
+  vec2 at = p.xz - uRoof[i].xy, half_ = vec2(0.5 * uRoof[i].z, 0.5 * (i == 0 ? uPanes.x : uPanes.y)), many = floor((at + uRoof[i].zw) / (2.0 * half_));
+  vec2 q = (at + uRoof[i].zw) / half_ - 2.0 * many - 1.0;
+  float any = float(i * 2) + (outer ? 1.0 : 0.0);
+  vec2 lean = 0.006 * (vec2(speck(vec3(many, 20.0 + any)), speck(vec3(many, 30.0 + any))) - 0.5);
+  lean += (outer ? 0.0045 : -0.003) * q * (1.0 - q * q) / max(half_, 0.2) * 0.6;
+  return normalize(n + vec3(lean.x, 0.0, lean.y));
+}
+`;
 
 const LATE = /* glsl */ `
 // After sunset: deepest straight up, a little lighter lower down all round, and what is left of the day where the sun went.
@@ -127,9 +142,11 @@ out vec4 outColor;
 uniform vec3 uEye;
 uniform float uBare, uUsual;  // uBare: how many times brighter the sky itself is than what mirrors it shows
 ${SKY_LIVE}
+// How far a place on the opening is from the middle of the bars beside it: along the ridge or the edge, and across.
+vec2 toBars(vec2 at) { return vec2(min(abs(at.x), vHalf.x - abs(at.x)), 0.5 * vHalf.z - abs(mod(at.y + vHalf.y, vHalf.z) - 0.5 * vHalf.z)); }
 // What rain leaves: dust that gathers along the lower edge, where each pane ends, and the rings of dried drops.
 float dirtAt(vec2 at) {
-  vec2 p = vec2(vHalf.x - abs(at.x), 0.5 * vHalf.z - abs(mod(at.y + vHalf.y, vHalf.z) - 0.5 * vHalf.z));  // to the lower edge, and to the bars across
+  vec2 p = vec2(vHalf.x - abs(at.x), toBars(at).y);  // it falls to both sides, from the bar down the middle
   float blot = noise(vec3(at * vec2(9.0, 23.0), 3.0)), fine = noise(vec3(at * vec2(31.0, 90.0), 5.0));
   float dust = (0.35 + 0.65 * blot) * (0.5 + 0.5 * fine) * (0.62 * exp(-max(p.x - 0.045, 0.0) / 0.035) + 0.3 * exp(-max(p.y - 0.03, 0.0) / 0.02));
   dust += 0.10 * smoothstep(0.45, 0.95, noise(vec3(at.y * 14.0, at.x * 1.3, 9.0))) * exp(-p.x / 0.5);
@@ -149,5 +166,10 @@ void main() {
     float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0), dirt = dirtAt(vAside);
     c = c * past * (1.0 - 0.5 * dirt) + (0.7 * (1.0 - past) + 0.5 * dirt) * uUsual * vec3(1.0, 0.99, 0.96);
   }
+  // The two panes are held apart by a strip of dull metal along their edges: a look that slants meets it above the rubber, and just inside it the green of the glass.
+  vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);
+  float in_ = min(there.x, there.y) - ${f(GLAZING.gasket / 2 + 0.004)}, wide = max(0.7 * fwidth(vAside.x) + 0.7 * fwidth(vAside.y), 0.0004);
+  c *= mix(vec3(0.80, 0.95, 0.90), vec3(1.0), smoothstep(0.0, 0.010, in_));
+  c = mix(vec3(0.10, 0.10, 0.105) * uUsual, c, smoothstep(-wide, wide, in_));
   outColor = vec4(c, 1.0);
 }`;
