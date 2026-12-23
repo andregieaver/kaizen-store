@@ -175,6 +175,23 @@ describe("the room as solid things", () => {
     }
   });
 
+  it("gives each work of a block a lamp clear of the others', and a plaque beside the work or under it that lies over nothing", () => {
+    // Two rows of three, close along the wall where the plaques hang under them, a large one beside them, and one above it.
+    const hung: SolidWork[] = [...Array.from({ length: 6 }, () => ({ width: 0.4, height: 0.4, bare: true })), { width: 1.2, height: 0.7, bare: true }, { width: 0.4, height: 0.3, bare: true }];
+    for (const [plaques, step] of [["beside", 0.75], ["below", 0.5]] as const) {
+      const at = [...[0, 1].flatMap((row) => [0, 1, 2].map((column) => ({ s: -2 + column * step, y: 1 + row * 0.8 }))), { s: 1.6, y: 1.1 }, { s: 1.6, y: 2 }];
+      const plan = planHanging(hung.map(({ width, height }, i) => ({ w: width, h: height, pin: { room: 0, wall: "north" as const, ...at[i] } })), plaques === "below" ? HUNG_CLOSE : {});
+      plan.placements.forEach((p, i) => expect([p.x, p.y]).toEqual([expect.closeTo(at[i].s, 9), at[i].y]));
+      const { spots, works } = solidRoom(plan, hung, { frames: "canvas", passage: "none", plaques });
+      expect(spots).toHaveLength(9);
+      spots.forEach((a, i) => spots.slice(0, i).forEach((b) => expect(long([a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]])).toBeGreaterThan(0.12)));
+      for (const spot of spots) expect(Math.abs(spot.at[0] - plan.placements[spot.work].x)).toBeLessThan(0.7);
+      // Each plaque's box against every work and every other plaque.
+      const boxes = works.flatMap(({ half, card }, i) => [{ x: at[i].s, y: at[i].y, w: half[0], h: half[1] }, { x: at[i].s + card[0], y: at[i].y + card[1], w: PLAQUE.wide / 2, h: CARD.high / 2 }]);
+      boxes.forEach((a, i) => boxes.slice(0, i).forEach((b) => expect(Math.max(Math.abs(a.x - b.x) - a.w - b.w, Math.abs(a.y - b.y) - a.h - b.h)).toBeGreaterThan(0.01)));
+    }
+  });
+
   it("lays the strips on the ledges in lengths, with a dark joint between two and more dark in a corner, none much weaker than the next", () => {
     const { plan, solid } = room(6);
     const [one] = plan.rooms;

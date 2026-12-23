@@ -35,7 +35,7 @@ function taken(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: PlaqueKey
     .filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz)
     .flatMap((p): Box[] => {
       const s = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
-      const label = plaquePlace(plaques, p.w, p.h, p.y, CARD.high);
+      const label = plaquePlace(plaques, p.w, p.h, p.y, CARD.high, p.rows);
       const [x, y] = [s + label.x, p.y + label.y];
       return [[s - p.w / 2, s + p.w / 2, p.y - p.h / 2, p.y + p.h / 2], [x - PLAQUE.wide / 2, x + PLAQUE.wide / 2, y - CARD.high / 2, y + CARD.high / 2]];
     });

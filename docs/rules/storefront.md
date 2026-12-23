@@ -1037,7 +1037,10 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   and `scale` (`SHOWROOM_SCALE`, against the size the work would hang at), with the rooms' `width` when first hung. At most
   `SHOWROOM_HUNG_MAX` works, each id a uuid. Without `hang` the room hangs them (`planHanging()`).
 - The plan decides what fits, never the page or the tool: `roomHanging()` hands the room pins and scales in metres, and
-  `planByHand()` settles them. On one wall the work to the left keeps its place and the others move along; nothing crosses a
+  `planByHand()` settles them. On one wall the work to the left keeps its place and the others at its height move along; a work above
+  another, clear of it by `HANGING.over` (`HUNG_CLOSE.over` with the plaques under the works), moves none and stays where it was put, so
+  works hang in rows and blocks. A wall with such works says so (`HungWork.rows`): a plaque there hangs beside its own work or
+  close under it, and each lamp takes a free place on the rail (`freeOnRail()`). Nothing crosses a
   corner (`HANGING.edge` at the left, `HANGING.end` at the right, where the plaque hangs; `HUNG_CLOSE` with the plaques under the works), the floor or the ceiling; the rooms
   grow until every wall holds its works and are never narrower than when first hung (`atLeast`); a work without a pin, or with one
   on a wall the rooms no longer have, goes on wall left free. A new part of the room that takes wall (a window, a door) is taken
