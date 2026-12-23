@@ -136,7 +136,8 @@ export function pointerInput(
       else stepBack(); // bare wall or ceiling: away from the work, if there is one in front of the visitor
     } else if (wasDrag) {
       const [from, to] = [turned[0], turned.at(-1)];
-      const took = to && event.timeStamp - to.time < RESTED ? to.time - from.time : 0;
+      // Two moves with nearly the same time are no sudden rush: no speed is taken over less than a picture's time.
+      const took = to && event.timeStamp - to.time < RESTED && to.time > from.time ? Math.max(PICTURE, to.time - from.time) : 0;
       // The look has stood still since the finger's last move: it goes on from there, so that no picture is without a turn, nor any with two.
       if (to && took > 0) letGo((to.yaw - from.yaw) / took, (to.pitch - from.pitch) / took, Math.max(to.time, event.timeStamp - PICTURE));
       else letGo(0, 0, event.timeStamp);

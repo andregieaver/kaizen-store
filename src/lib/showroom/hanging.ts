@@ -106,7 +106,7 @@ export interface HangingPlan { rooms: PlanRoom[]; passage: Passage | null; runs:
 export type FloorPlan = Pick<HangingPlan, "rooms" | "passage"> & { corners?: readonly PlanCorner[] };
 export interface Pose { x: number; y: number; z: number; tx: number; ty: number; tz: number }
 export interface Standpoint extends Pose { distance: number }
-export interface StandView { focal: number; safeWidth: number; safeHeight: number; pad?: number }
+export interface StandView { focal: number; safeWidth: number; safeHeight: number; pad?: number; /** How far under the work, in metres, there is something to be seen with it: its plaque. */ foot?: number }
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 export interface Segment { x0: number; z0: number; x1: number; z1: number }
 export interface WorkHit { index: number; t: number }
@@ -518,12 +518,17 @@ export function inRoom(x: number, z: number, room: RoomBounds, options: HangingO
 export function standpoint(p: HungWork, room: RoomBounds, view: StandView, options: HangingOptions = {}): Standpoint {
   const o = { ...HANGING, ...options };
   const pad = view.pad ?? 1.22;
-  const whole = Math.max((p.w * view.focal) / view.safeWidth, (p.h * view.focal) / view.safeHeight) * pad;
+  const foot = view.foot ?? 0;
+  const wall = (p.h * (pad - 1)) / 2; // as much of it is seen over the work, and under it
+  const whole = Math.max((p.w * pad * view.focal) / view.safeWidth, ((p.h + wall + Math.max(wall, foot)) * view.focal) / view.safeHeight);
   const across = p.nx !== 0 ? room.x : room.z;
   const distance = clamp(whole, 1.15, across - o.wallClearance);
   const stand = inRoom(p.x + p.nx * distance, p.z + p.nz * distance, room, o);
-  const y = clamp(o.eyeHeight, p.y - o.tilt * distance, p.y + o.tilt * distance);
-  return { x: stand.x, y, z: stand.z, tx: p.x, ty: p.y, tz: p.z, distance };
+  // The look goes down only as far as what hangs under the work needs, and never so far that the work's upper edge is lost.
+  const half = (distance * view.safeHeight) / view.focal / 2;
+  const ty = p.y - clamp(p.h / 2 + foot - half, 0, Math.max(0, half - p.h / 2));
+  const y = clamp(o.eyeHeight, ty - o.tilt * distance, ty + o.tilt * distance);
+  return { x: stand.x, y, z: stand.z, tx: p.x, ty, tz: p.z, distance };
 }
 
 /** A piece of glass on the garden, as the room's settings name it: the first room's, and the second room's. */
