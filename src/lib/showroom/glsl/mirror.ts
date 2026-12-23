@@ -56,6 +56,7 @@ export function platesLaid(rooms: readonly (readonly number[])[]): [number, numb
 /** How the plates lie: the letters on a wall go by it, too, where a mirror shows them. */
 export const PLATES_LIE = /* glsl */ `
 uniform vec4 uLaid;                  // where the joints run (platesLaid)
+const float ROUGH_FLOOR = ${f(ROUGH.floor)}, ROUGH_CEILING = ${f(ROUGH.ceiling)};
 vec2 plateSize(int mirror) { return mirror == 0 ? vec2(${PLATES.floor.map(f).join(", ")}) : vec2(${PLATES.ceiling.map(f).join(", ")}); }
 vec2 inPlates(int mirror, vec2 p) { return p - (mirror == 0 ? uLaid.xy : uLaid.zw); }
 // How far out of true the plate at q of them lies.
@@ -67,6 +68,9 @@ vec2 slopeOf(int mirror, vec2 q) {
   vec2 rests = (sin(on * vec2(11.0, 13.0) + 40.0 * mine) + sin(on.yx * vec2(17.0, 9.0) + 60.0 * mine.yx)) * (0.6 + 3.2 * out_ * out_);
   return leanOf(mirror, q) + (mirror == 0 ? ${f(RESTS)} : ${f(0.5 * RESTS)}) * rests + ${f(4 * BELLY)} * (mine.x - 0.35) * out_ + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(24.0 * on.y + 40.0 * mine.x));
 }
+// At rest each picture looks by one of all the slopes that so small a place has: the further off what it finds, the further they lie apart, and at a flat look most of all up and
+// down. spreads: how rough it is there. r: two numbers of chance.
+vec2 strays(float spreads, vec2 r) { float much = 0.92 * r.y, way = 44.0 * r.x; return spreads * sqrt(much / (1.0 - much)) * vec2(cos(way), sin(way)); }
 // How straight a look that meets the glass so straight, c, goes on through it; and how far along the mirror it comes up again, for the share of its way that goes along it. So much, times c, an image lies deeper than the glass's face.
 float inGlass(float c) { return sqrt(1.0 - (1.0 - c * c) / ${f(BENDS ** 2)}); }
 float aside(int mirror, float c) { return (mirror == 0 ? ${f((2 * THICK.floor) / BENDS)} : ${f((2 * THICK.ceiling) / BENDS)}) / inGlass(c); }
@@ -157,11 +161,11 @@ float wornAt(vec2 p, float off) {
 // A place on a mirror that is looked at from the way v. r: two numbers of chance. At rest each picture follows one of all the ways the light may have come, as often as it does.
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   bool rest = uRest > 0.5;
-  float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, spreads = ${f(ROUGH.ceiling)};
+  float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, spreads = ROUGH_CEILING;
   vec3 up = vec3(-v.x, 0.0, -v.z) * aside(mirror, c);
   float off = toWall(p.xz + up.xz);
   // What a sole or a wipe left there lies on the glass as a film: it is hardly seen itself, but blurs what is seen in it.
-  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); spreads = ${f(ROUGH.floor)} + ${f(SMEARED)} * smoothstep(0.03, 0.45, worn); }
+  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); spreads = ROUGH_FLOOR + ${f(SMEARED)} * smoothstep(0.03, 0.45, worn); }
   else worn = 0.1 * field(p.xz * 1.1, 2.0);
   vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), to = min(on, size - on), lean = slopeOf(mirror, q);
   // At rest a dot is looked at in two hundred places: a joint thinner than the dot would still be a row of dashes, if each of them found all of it or nothing.
@@ -179,9 +183,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
     // It is ground by hand and at no one slope, so a lamp glints along a stretch of it and not at one spot.
     vec2 edge = (0.5 + 0.8 * r.y) * sign(on - 0.5 * size) * cut_;
     lean += dot(v, n + vec3(edge.x, 0.0, edge.y)) > 0.0 ? edge : -edge;
-    // Each picture looks by one of all the slopes that so small a place has: the further off what it finds, the further they lie apart, and at a flat look most of all up and down.
-    float much = 0.92 * r.y, way = 44.0 * r.x;
-    lean += spreads * sqrt(much / (1.0 - much)) * vec2(cos(way), sin(way));
+    lean += strays(spreads, r);
     // No lamp that one of the wide ones finds may stay as a white dot.
     made.soft = max(0.3 * ground, 0.6 * spreads);
   }

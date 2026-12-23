@@ -479,6 +479,8 @@ void main() {
       // Black lacquer shows a room almost as sharp as a mirror does. Only another panel seen in it has edges nobody misses, and what that one mirrors would be lost there.
       cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, mirrored ? cone : wide + reach * uDot, past) : 1.0;
+      // What stands on a mirror ends in its own image: there is no going by between the two.
+      if (abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
       by = takes < 1.0;
       there = stuff != ${id("pane")} && stuff != ${id("window")};
     }
@@ -759,6 +761,7 @@ uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
 uniform int uIn;                     // the mirror they are seen in: 0 the floor, 1 the ceiling; -1 for the letters themselves
 uniform vec2 uHigh;
 uniform vec3 uEye;
+uniform float uFrame;
 precision highp int;
 precision highp sampler2D;
 ${DICE}${PLATES_LIE}
@@ -785,7 +788,8 @@ void main() {
   if (uIn >= 0) {
     // As the plate they are seen in lies, and as much deeper as its glass is thick.
     vec3 n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), on = mix(uEye, vec3(p.x, 2.0 * high - p.y, p.z), (uEye.y - high) / (uEye.y + p.y - 2.0 * high));
-    vec2 lean = slopeOf(uIn, inPlates(uIn, on.xz));
+    // At rest they stray from picture to picture as all else does that is seen in it (0: on the move).
+    vec2 lean = slopeOf(uIn, inPlates(uIn, on.xz)) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, fract(uFrame * vec2(0.7548776662, 0.5698402910)));
     vec3 leans = n + vec3(lean.x, 0.0, lean.y);
     float c = abs(normalize(uEye - on).y);
     p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans + aside(uIn, c) * c * n;
