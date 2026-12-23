@@ -17,7 +17,7 @@ const BENDS = 1.5;
 const GREEN = [0.87, 0.945, 0.885];
 /** How far out of true a plate lies at most, each way, as a slope (0.0026 is a seventh of a degree): they are laid by hand, and on a ceiling hung. */
 const LEAN = { floor: 0.0026, ceiling: 0.002 };
-/** How steep a plate that bellies is at its edge, and how steep the waves are that the rollers of the furnace leave in strong glass, a hand's breadth apart. */
+/** How steep a plate that bellies is at its edge, and how steep the waves are that the rollers of the furnace leave in strong glass, a foot apart. */
 const BELLY = 0.0013;
 const ROLLED = 0.0006;
 /** Half the joint between two plates, and how wide the edge beside it is ground off, in metres. */
@@ -34,6 +34,11 @@ vec2 plateSize(int mirror) { return mirror == 0 ? vec2(${PLATES.floor.map(f).joi
 vec2 inPlates(int mirror, vec2 p) { return p + (mirror == 0 ? vec2(0.0, 0.55) : vec2(0.625)); }
 // How far out of true the plate at q of them lies.
 vec2 leanOf(int mirror, vec2 q) { return (specks(q / plateSize(mirror), 23 + 10 * mirror) - 0.5) * (mirror == 0 ? ${f(2 * LEAN.floor)} : ${f(2 * LEAN.ceiling)}); }
+// The same with all that is not flat in it: it bellies a little, or is hollow, and the furnace's rollers left their waves in it.
+vec2 slopeOf(int mirror, vec2 q) {
+  vec2 size = plateSize(mirror), on = mod(q, size), mine = specks(q / size, 41 + mirror);
+  return leanOf(mirror, q) + ${f(4 * BELLY)} * (mine.x - 0.35) * (on / size - 0.5) + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(24.0 * on.y + 40.0 * mine.x));
+}
 // How straight a look that meets the glass so straight, c, goes on through it; and how far along the mirror it comes up again, for the share of its way that goes along it. So much, times c, an image lies deeper than the glass's face.
 float inGlass(float c) { return sqrt(1.0 - (1.0 - c * c) / ${f(BENDS ** 2)}); }
 float aside(int mirror, float c) { return (mirror == 0 ? ${f((2 * THICK.floor) / BENDS)} : ${f((2 * THICK.ceiling) / BENDS)}) / inGlass(c); }
@@ -98,7 +103,12 @@ int mirrorOf(int stuff, vec3 p, vec3 n) {
 vec2 onLine(vec2 to, float half_, vec2 foot) { return clamp((min(to + 0.5 * foot, vec2(half_)) - max(to - 0.5 * foot, vec2(-half_))) / foot, 0.0, 1.0); }
 // What the glass and the silver leave of a look that meets them so straight, c: apart, the upper face alone, and all that comes back through it.
 float faceOf(float c) { return 0.04 + 0.96 * pow(1.0 - c, 5.0); }
-vec3 silverOf(int mirror, float c) { float in_ = 1.0 - faceOf(c); return in_ * in_ * pow(uMirror[mirror].rgb * vec3(${GREEN.map(f).join(", ")}), vec3(1.0 / inGlass(c))); }
+vec3 silverOf(int mirror, float c) {
+  float face = faceOf(c);
+  vec3 back = pow(uMirror[mirror].rgb * vec3(${GREEN.map(f).join(", ")}), vec3(1.0 / inGlass(c)));
+  // Some of it is thrown back by the upper face from below, and comes round again.
+  return (1.0 - face) * (1.0 - face) * back / (1.0 - face * back);
+}
 // A place on a mirror that a ray met. c: how straight. foot: how much of it a dot covers each way.
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
   vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), line = onLine(min(on, size - on), ${f(JOINT + 0.5 * GROUND)}, foot), lean = leanOf(mirror, q);
@@ -106,9 +116,9 @@ Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
   return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), (faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y)), 0.006, vec3(0.0), 0.0);
 }
 #ifndef WORK
-// What visitors leave on a mirror floor in a week, from 0 to 1: the mop's strokes, dust, and the marks of shoes, most where they walk along the works and stand about a bench.
-float wornAt(vec2 p) {
-  float off = toWall(p), trod = smoothstep(0.1, 0.8, off) * (1.0 - 0.4 * smoothstep(1.7, 3.0, off));
+// What visitors leave on a mirror floor in a week, from 0 to 1: the mop's strokes, dust, and the marks of shoes, most where they walk along the works and stand about a bench. off: how far off the wall is.
+float wornAt(vec2 p, float off) {
+  float trod = smoothstep(0.1, 0.8, off) * (1.0 - 0.4 * smoothstep(1.7, 3.0, off));
   for (int i = 0; i < 2; i++) { float by = length(max(abs(p - uStands[i].xy) - uStands[i].zw, 0.0)) - 0.55; trod = max(trod, 1.3 * exp(-9.0 * by * by)); }
   // Read twice, turned and at two sizes that never line up: here the one is seen and there the other, so no shoe is met again.
   vec2 a = (p + uOwn) / ${f(WORN)}, x = dFdx(p) / ${f(WORN)}, y = dFdy(p) / ${f(WORN)};
@@ -119,30 +129,33 @@ float wornAt(vec2 p) {
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   bool rest = uRest > 0.5;
   float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, blurred = 0.01;
-  if (SILVERED && mirror == 0) { worn = wornAt(p.xz); blurred = 0.02 + 0.4 * smoothstep(0.2, 0.9, worn); }
+  vec3 up = vec3(-v.x, 0.0, -v.z) * aside(mirror, c);
+  float off = toWall(p.xz + up.xz);
+  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); blurred = 0.02 + 0.4 * smoothstep(0.2, 0.9, worn); }
   else worn = 0.1 * field(p.xz * 1.1, 2.0);
-  vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), t = on / size - 0.5, to = min(on, size - on), mine = specks(q / size, 41 + mirror);
+  vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), to = min(on, size - on), lean = slopeOf(mirror, q);
   if (rest) foot = vec2(1e-5);
   vec2 line = onLine(to, ${f(JOINT)}, foot), cut_ = onLine(to, ${f(JOINT + GROUND)}, foot) - line;
   float seam = max(line.x, line.y), ground = min(max(cut_.x, cut_.y), 1.0 - seam);
-  vec2 lean = leanOf(mirror, q) + ${f(4 * BELLY)} * (mine.x - 0.35) * t + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(24.0 * on.y + 40.0 * mine.x));
   // A thin veil hides more of what is behind it the flatter it is looked at.
   float veil = 1.0 - exp(-(0.002 + 0.055 * worn) / max(c, 0.1));
-  Plate made = Plate(n, face + silverOf(mirror, c), 0.5 * veil, vec3(-v.x, 0.0, -v.z) * aside(mirror, c), 0.0);
+  Plate made = Plate(n, face + silverOf(mirror, c), 0.5 * veil, up, 0.0);
   if (rest) {
-    // From the glass's upper face, or from the silver under it.
-    if (r.x < face) { made.leaves = vec3(1.0); made.up = vec3(0.0); }
-    else made.leaves = silverOf(mirror, c) / (1.0 - face);
+    // From the glass's upper face, or from the silver under it: the face often enough that its faint picture is a smooth one.
+    float often = max(face, 0.15);
+    if (r.x < often) { made.leaves = vec3(face / often); made.up = vec3(0.0); }
+    else made.leaves = silverOf(mirror, c) / (1.0 - often);
     // Where a sole left its grease the glass is dull: some of the light goes astray.
     if (r.y < blurred) { float a = 384.0 * r.x, w = r.y / blurred; lean += 0.1 * sqrt(w / (1.08 - w)) * vec2(cos(a), sin(a)); made.soft = 0.3; }
     // The ground edge faces the joint, and catches the light from there.
-    lean += 0.9 * sign(t) * step(0.5, cut_);
+    lean += 0.9 * sign(on - 0.5 * size) * step(0.5, cut_);
   } else {
     made.leaves *= 1.0 - blurred;
     made.dust += 0.6 * blurred;
   }
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
-  made.leaves *= (1.0 - 1.6 * veil) * (1.0 - seam) * (1.0 - (rest ? 0.35 : 1.0) * ground);
+  // What would come up under a wall is dark.
+  made.leaves *= step(0.0, off) * (1.0 - 1.6 * veil) * (1.0 - seam) * (1.0 - (rest ? 0.35 : 1.0) * ground);
   made.dust = mix(mix(made.dust, rest ? 0.12 : 0.4, ground), 0.045, seam);
   return made;
 }
