@@ -243,9 +243,9 @@ ${ON_GLASS}void main() {
   if (uSunLit.g <= 0.0) tracks = 0.12;
   vec2 dirt = dirtAt(vAside, 0.5 * wide);
   if (uSunLit.g > 0.0) {
-    // Two panes, four faces: a look that slants meets more of the room in them and less of the sky.
+    // Two panes, four faces: a look that slants meets more of the room in them and less of the sky. What it meets is the well, bright with day; a steep one meets the floor.
     float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
-    c = c * uBare * past + 0.7 * (1.0 - past) * room * vec3(1.0, 0.99, 0.96);
+    c = c * uBare * past + max(1.5 - 1.2 * abs(d.y), 0.4) * (1.0 - past) * room * vec3(1.0, 0.99, 0.96);
   }
   // Against the light dust is a grey veil, silt brown, and a leaf lets a little through. By lamplight they are paler than what is behind them, for they have the light of the room.
   c *= (1.0 - 0.8 * dirt.x) * (1.0 - dirt.y * vec3(0.94, 0.97, 1.0));

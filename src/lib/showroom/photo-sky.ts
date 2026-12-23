@@ -16,8 +16,8 @@ interface RoofGlass { mesh: THREE.Mesh; box: THREE.Box3; walls: Four }
 /** How fast the clouds go: the low ones and the high ones, in heights of theirs a second and the way they go (x and z). And how long a cloud lives, in seconds. */
 const WINDS = { low: [0.0062, -0.0038], high: [0.0012, -0.0021] } as const;
 const LIFE = 75;
-/** With more than this left of the day where the sun went down it is dusk, with less it is night (`MOODS` in photo-look.ts, and less than half of that among dark walls). */
-const DUSK = 0.012;
+/** With more than this left of the day where the sun went down it is dusk, tinted glass and dark walls or not; with less it is night (`MOODS` in photo-look.ts). */
+const DUSK = 0.005;
 /** Where the clouds are at a time of the clock: how far each layer has gone, in tiles of its picture, and how far the wave has come that wears them away and brings others up. */
 export function cloudsAt(clock: number): { drift: Four; age: number } {
   const gone = (way: number, tile: number) => (way * clock) / tile;
