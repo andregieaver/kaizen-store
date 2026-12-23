@@ -85,7 +85,6 @@ void heapsAt(vec2 at, float clearing, float soft, out vec2 much, out vec2 light,
   deep = vec2(one.r, two.r);
   deep += (0.06 + 0.75 * wear) * rags * smoothstep(0.02, 0.3, deep);
   much = clamp((deep - 0.03 - 1.05 * wear) / (0.70 + 0.3 * wear), 0.0, 1.0);
-  much *= 2.0 - much;
   light = (vec2(one.g, two.g) - 0.5) * 3.2;
 }
 // How much of the light the roof's two panes give back, by how straight they are looked through: each of their four faces a little, and aslant far more than any one face would.
@@ -106,6 +105,8 @@ vec3 cloudySky(vec3 d) {
     at = along;
   } else c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * highAt(at));
   heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), late ? 2.6 : 0.0, much, light, deep);
+  // How much was measured by its colour. By day a cloud is twice as bright as the blue behind it, so where it looks half white it hides no more than a third.
+  much *= late ? 2.0 - much : 1.0 / (2.0 - much);
   for (int k = 0; k < 2; k++) {
     float a = k == 0 ? much.x : much.y, l = k == 0 ? light.x : light.y, h = k == 0 ? deep.x : deep.y;
     if (a < 0.003) continue;
