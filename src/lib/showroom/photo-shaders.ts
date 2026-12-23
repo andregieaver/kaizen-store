@@ -383,6 +383,7 @@ void main() {
     float beside;
     bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
     int passed = 0;     // how many of them
+    int shown = 2;      // which of the two shows it: the floor (0), the ceiling (1), or neither by itself (2)
     bool by = false;    // this ray goes by the edge of what the last one met (mirror.ts, insideOf)
     vec3 d = -v, from = p, past, nearer, got;
     float takes = 1.0;
@@ -397,6 +398,7 @@ void main() {
         if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
         through *= plate.leaves;
         passed++;
+        shown = k == 0 ? silver : 2;
       } else {
         clear = clear && k == passed;
         vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
@@ -456,7 +458,7 @@ void main() {
         vec3 beyond = vec3(0.0);
         if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
 #ifdef GARDEN
-        else beyond = gardenAt(q, d, mirrored ? uDot : max(rough * rough, wide));  // a mirror spreads nothing: as fine as a dot sees it
+        else beyond = mirrored ? gardenSeen(q, d, shown) : gardenAt(q, d, max(rough * rough, uDot));
 #endif
         got = mix(min(beyond, vec3(most)), around, lost);
         sum += through * takes * got;

@@ -120,10 +120,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   const nothing = keep(new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1));
   nothing.needsUpdate = true;
-  const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: plan.edges })) : null;
+  const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: plan.edges, fine: plan.mirrored.fine })) : null;
   const four = () => Array.from({ length: SUNNY }, () => new THREE.Vector4());
   const uniforms = {
-    ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenAt: setup.garden.at, uGardenLit: garden.lit } : {}),
+    ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenAt: setup.garden.at, uGardenLit: garden.lit, ...garden.mirrored } : {}),
     uGlassAt: { value: four() },
     uGlassWay: { value: four() },
     uGlassBars: { value: four() },
@@ -659,6 +659,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   // The clouds go by the clock on the wall: who comes back a minute later finds them a minute further on.
   const clock = () => (setup.calm() ? 0 : (Date.now() / 1000) % 86400);
+  const dotsOf = ({ x, y }: THREE.Vector2, share: number) => ({ width: Math.ceil(x * share), height: Math.ceil(y * share) });
+  /** Draws the garden as the mirror floor and the mirror ceiling show it, for a picture of the room with so many dots that comes next. */
+  function mirrorGarden(camera: THREE.PerspectiveCamera, dots: THREE.Vector2, share: number) {
+    if (!garden || !silvered) return;
+    const [floor, ceiling] = uniforms.uMirror.value;
+    garden.mirror(camera, [floor.w > 0 ? 0 : null, ceiling.w > 0 ? uniforms.uHigh.value.y : null], dotsOf(renderer.getDrawingBufferSize(size), plan.garden), dotsOf(dots, plan.garden), share);
+  }
+
   /** Draws what is seen through the glass, for the picture that is shown next. While pictures add up at rest it need not be new each time; `again`: they are finished. */
   function lookOut(camera: THREE.PerspectiveCamera, atRest: boolean, again: boolean) {
     const now = performance.now();
@@ -795,6 +803,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uFrame.value = 0;
     if (dullLies()) takeDull(camera, w, h);
     if (silvered) sky.drift(clock(), inMirror);
+    mirrorGarden(camera, new THREE.Vector2(w, h), thrift ? 0 : plan.mirrored.move);
     render(camera, moving!);
     count = 0;
     stale = false;
@@ -823,6 +832,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       sums = (adds ? [0] : [0, 1]).map(() => new THREE.WebGLRenderTarget(size.x, size.y, { type, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
       count = 0;
     }
+    if (count === 0) mirrorGarden(camera, size.clone(), plan.mirrored.rest);
     const base = camera.projectionMatrix.clone();
     // Each picture is a little beside the last: bell-shaped round the dot, for a spread that ends sharply lets a pattern finer than the dots through as rings.
     const share = (v: number) => v - Math.floor(v);

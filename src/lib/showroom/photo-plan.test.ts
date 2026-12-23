@@ -4,11 +4,11 @@ import { planFor } from "./photo-plan";
 import { drawnBytes, megabytes, readBytes } from "./photo-plan-test-support";
 
 describe("what the photoreal room takes of a device's memory", () => {
-  const taken = (phone: boolean, page: number, share: number, works: number, garden = false) => {
+  const taken = (phone: boolean, page: number, share: number, works: number, garden = false, mirrors = false) => {
     const plan = planFor(phone);
     const walk = page * share * share;
     const dots = page * plan.garden ** 2;
-    return megabytes({ ...drawnBytes({ page, walk, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots) } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works), clouds: plan.clouds }) });
+    return megabytes({ ...drawnBytes({ page, walk, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots), mirrors: mirrors ? (plan.mirrored.fine ? 8 : 4) : 0 } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works, mirrors), clouds: plan.clouds }) });
   };
 
   it("stays under two hundred megabytes on a phone, whatever the pace of its walk", () => {
@@ -22,6 +22,17 @@ describe("what the photoreal room takes of a device's memory", () => {
   it("stays under seven hundred on the largest picture a computer draws", () => {
     expect(taken(false, 3840 * 2160, 1, 24)).toBeLessThan(700);
     expect(taken(false, 1536 * 864 * 1.5625, 1, 12)).toBeLessThan(330);
+  });
+
+  it("takes little more for the garden in a mirror floor: four megabytes on a phone, a fifteenth on a computer", () => {
+    const more = (phone: boolean, page: number) => taken(phone, page, 1, 12, true, true) - taken(phone, page, 1, 12, true);
+    expect(more(true, 448 * 998 * 4)).toBeLessThan(4);
+    for (const page of [1200 * 800, 1920 * 1080, 3840 * 2160]) {
+      expect(more(false, page)).toBeGreaterThan(5);
+      expect(more(false, page) / taken(false, page, 1, 12, true)).toBeLessThan(1 / 15);
+    }
+    // A phone draws it only once the visitor stands still.
+    expect(planFor(true).mirrored.move).toBe(0);
   });
 
   it("draws the sky dot for dot only where the dots are large", () => {

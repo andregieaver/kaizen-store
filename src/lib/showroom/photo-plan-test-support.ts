@@ -3,10 +3,10 @@
 /**
  * The bytes on the graphics card of the pictures the room is drawn into: `walk` dots on the move, `page` dots at rest. `adds`: the card adds up
  * into fine numbers by itself (EXT_float_blend), so the sum need not be held twice. `garden`: the dots that what is behind the windows is drawn
- * with, and the looks at each (it is drawn by itself, then softened into the panes); a room without any draws only the sky over its roof, with
- * `sky` of the page's dots each way.
+ * with, the looks at each (it is drawn by itself, then softened into the panes), and the bytes of each in the picture a mirror has of it; a room
+ * without any draws only the sky over its roof, with `sky` of the page's dots each way.
  */
-export function drawnBytes({ page, walk, edges, adds, garden = null, sky }: { page: number; walk: number; edges: number; adds: boolean; garden?: { dots: number; edges: number } | null; sky: number }) {
+export function drawnBytes({ page, walk, edges, adds, garden = null, sky }: { page: number; walk: number; edges: number; adds: boolean; garden?: { dots: number; edges: number; mirrors?: number } | null; sky: number }) {
   const colour = 8; // four half-precise numbers
   const depth = 4;
   const small = 4 / 3; // with all its smaller copies
@@ -18,6 +18,7 @@ export function drawnBytes({ page, walk, edges, adds, garden = null, sky }: { pa
     sum: page * 16 * (adds ? 1 : 2),
     glow: page * colour * (1 / 4 + 1 / 16 + 1 / 64 + 1 / 256 + 1 / 1024),
     outside: garden ? garden.dots * ((colour + depth) * garden.edges + 2 * colour) : page * sky * sky * colour,
+    mirrored: garden ? garden.dots * (garden.mirrors ?? 0) : 0,
   };
 }
 /** The bytes of what is read: the light, the materials and the works' small pictures. The works' own come on top, as the ordinary look holds them too. */
