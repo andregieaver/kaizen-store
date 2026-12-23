@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { paced, paceFrom, tooWeak } from "./pace";
+import { paced, paceFrom, restraint, tooWeak } from "./pace";
 import type { Pace } from "./pace";
 
 /** A walk on a device that takes `cost(share)` milliseconds over a picture and shows one every sixtieth of a second, or every second one. */
@@ -58,5 +58,11 @@ describe("how sharp a walk is drawn", () => {
     expect(tooWeak(30, 0.5)).toBe(false);
     expect(tooWeak(400, 1)).toBe(false);
     expect(tooWeak(700, 1)).toBe(true);
+  });
+
+  it("leaves the processors to the look's programs where they draw the garden as well, and a graphics card's garden alone", () => {
+    expect([8, 25].map(restraint)).toEqual([0, 0]);
+    // More than half of the time is the compiler's, whatever a picture takes.
+    for (const took of [30, 60, 100, 125, 200]) expect(took / restraint(took), `${took} ms`).toBeLessThanOrEqual(0.4);
   });
 });

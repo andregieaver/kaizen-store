@@ -175,7 +175,7 @@ async function pageFonts(box: HTMLElement): Promise<{ body: string; display: str
   const heading = box.querySelector("h2");
   const display = (heading && getComputedStyle(heading).fontFamily) || body;
   try {
-    const wanted = [`500 200px ${display}`, `500 31px ${body}`, `600 25px ${body}`, `400 25px ${body}`].map((font) => document.fonts.load(font));
+    const wanted = [`500 200px ${display}`, `500 31px ${body}`, `italic 400 25px ${body}`, `600 25px ${body}`, `400 25px ${body}`].map((font) => document.fonts.load(font));
     await Promise.race([Promise.all(wanted), wait(1800)]);
   } catch {
     // The fallback fonts will do.
