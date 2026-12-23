@@ -168,6 +168,11 @@ export const unit = (a: Triple): Triple => times(a, 1 / (long(a) || 1));
 interface Place { o: Triple; x: Triple; y: Triple; z: Triple }
 const ROOM: Place = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 const placeIn = (p: Place, x: number, y: number, z: number): Triple => add(add(p.o, times(p.x, x)), add(times(p.y, y), times(p.z, z)));
+/** How far along its wall a work hangs from the wall's middle, and how far from there the rail over it reaches. */
+const onRail = (work: HungWork, room: PlanRoom, p: Place) => ({
+  along: p.x[0] * (work.x - room.cx) + p.x[2] * (work.z - room.cz),
+  reach: (Math.abs(p.x[0]) > 0.5 ? room.x : room.z) / 2 - RAIL_OFFSET - 0.06,
+});
 
 type Side = "x-" | "x+" | "y-" | "y+" | "z-" | "z+";
 const ALL: Side[] = ["x-", "x+", "y-", "y+", "z-", "z+"];
@@ -647,7 +652,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       glow(s * (w - inset), 0, [0, h - inset, 0], times(p.x, s));
       glow(0, s * (h - inset), times(p.x, w - inset), [0, s, 0]);
     }
-    const two = Math.max(placement.w, placement.h) > LARGE;
+    const { along, reach } = onRail(placement, room, p);
+    const two = Math.max(placement.w, placement.h) > LARGE && Math.abs(along) < reach; // beyond the rail's end both would hang in one place
     buildSpot(placement, room, i, i, p, two ? -1 : 0);
     if (two) seconds.push(() => buildSpot(placement, room, i, spots.length, p, 1));
   }
@@ -660,8 +666,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     // Some way off to either side, but never by nothing.
     const off = (k: number, least: number, most: number) => Math.sign(by(k)) * (least + (most - least) * Math.abs(by(k)));
     const over = room.h - 0.21;
-    const along = p.x[0] * (placement.x - room.cx) + p.x[2] * (placement.z - room.cz);
-    const reach = (Math.abs(p.x[0]) > 0.5 ? room.x : room.z) / 2 - RAIL_OFFSET - 0.06;
+    const { along, reach } = onRail(placement, room, p);
     // At most as far as halfway to the next work's lamp.
     const next = plan.placements.reduce((least, q, k) => (k !== i && q.room === placement.room && q.nx === placement.nx && q.nz === placement.nz ? Math.min(least, Math.hypot(q.x - placement.x, q.z - placement.z)) : least), Infinity);
     const free = Math.min(0.42, next / 2 - 0.08);
