@@ -53,7 +53,7 @@ export interface PhotoRoom { plan: HangingPlan; works: PhotoWork[]; /** The same
  * it, is the room's picture's to know.
  */
 export interface Outside {
-  /** Whether it needs the layer as large as the picture: a sky is soft enough at half its size. */
+  /** Whether it needs the layer as large as the picture on any screen: a sky is soft enough at half its size on a large one. */
   fine: boolean;
   /** Whether any of its glass is in the picture. */
   seen(camera: THREE.PerspectiveCamera): boolean;
@@ -73,6 +73,8 @@ export interface GardenSeen {
 }
 /** So many milliseconds at least lie between two pictures of what is outside while the room stands still. */
 const OUTSIDE_GAP = 60;
+/** On a picture of fewer dots than this the layer is as large as it, whatever is in it: a larger one shows its dots so small that a sky half its size is as sharp. */
+const ORDINARY = 2.2e6;
 
 const lettersOf = (map: THREE.Texture | null, tint: Triple) => ({ uMap: { value: map }, uTint: { value: new THREE.Vector3(...tint) } });
 
@@ -570,7 +572,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     outer.uOuts.value = seen.length > 0;
     if (seen.length === 0) return;
     renderer.getDrawingBufferSize(size);
-    const share = seen.some((one) => one.fine) ? 1 : 2;
+    const share = seen.some((one) => one.fine) || size.x * size.y < ORDINARY ? 1 : 2;
     const [w, h] = [Math.ceil(size.x / share), Math.ceil(size.y / share)];
     // A garden is all edges, which are smoothed as the room's are on the move.
     if (!layer) layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: garden ? 4 : 0 });

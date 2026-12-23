@@ -48,7 +48,7 @@ export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: S
   };
 
   const outside: Outside = {
-    // Clouds are soft: half as many dots each way do.
+    // Clouds are soft: on a large screen half as many dots each way do.
     fine: false,
     seen(camera) {
       inView.setFromProjectionMatrix(seenFrom.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
