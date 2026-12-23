@@ -7,14 +7,14 @@ describe("what the photoreal room takes of a device's memory", () => {
     const plan = planFor(phone);
     const walk = page * share * share;
     const dots = page * plan.garden ** 2;
-    return megabytes({ ...drawnBytes({ page, walk, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots) } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works) }) });
+    return megabytes({ ...drawnBytes({ page, walk, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots) } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works), clouds: plan.clouds }) });
   };
 
   it("stays under two hundred megabytes on a phone, whatever the pace of its walk", () => {
     // Points of the page at two dots each way: an iPhone, the owner's Android, a large one.
     for (const [w, h] of [[393, 852], [412, 915], [448, 998]]) for (const share of [1, 0.89, 0.7, 0.45]) {
       expect(taken(true, w * h * 4, share, 12), `${w} x ${h} at ${share}`).toBeLessThan(200);
-      expect(taken(true, w * h * 4, share, 12, true), `${w} x ${h} at ${share}, with a garden`).toBeLessThan(230);
+      expect(taken(true, w * h * 4, share, 12, true), `${w} x ${h} at ${share}, with a garden`).toBeLessThan(232); // the clouds' picture is counted in it
     }
   });
 

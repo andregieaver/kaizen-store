@@ -999,30 +999,57 @@ function wrapLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: strin
   return lines;
 }
 
-/** How plaques are painted: so many dots across a card, its paper, the line round it, the ink of the title and of the lines, the size of their type on a card 320 wide, and whether long lines are made to fit. */
-export interface PlaqueStyle { wide: number; paper: string; rim: string | null; ink: string; second: string; type: [number, number]; fits: boolean }
-const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", ink: "#1f1c18", second: "#4a433b", type: [31, 25], fits: false };
-/** Black on white card, finer the fewer there are: for the photoreal look (D1080), where the light gives a card its edge. */
-export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fbfbf9", rim: null, ink: "#0e0d0c", second: "#262422", type: [27, 21], fits: true });
+/** Lines as even as the words allow, and no more of them than it takes: a long one with a single word under it looks broken by a machine. */
+function evenLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: string, most: number): string[] {
+  const { length } = wrapLines(g, text, most);
+  let low = 0, high = most;
+  for (let i = 0; i < 9 && length > 1; i++) {
+    const middle = (low + high) / 2;
+    if (wrapLines(g, text, middle).length > length) low = middle;
+    else high = middle;
+  }
+  return wrapLines(g, text, high);
+}
+
+/**
+ * How plaques are painted: so many dots across a card, its paper, the line round it, the ink of the title and of the lines, the size of the title's type, the
+ * first line's and the others' on a card 320 wide, how heavy the title is, the space between lines, and whether long lines are made to fit.
+ */
+export interface PlaqueStyle { wide: number; paper: string; rim: string | null; ink: string; second: string; type: [number, number, number]; weight: number; gaps: [number, number, number]; fits: boolean }
+const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", ink: "#1f1c18", second: "#4a433b", type: [31, 25, 25], weight: 500, gaps: [6, 6, 8], fits: false };
+/**
+ * For the photoreal look (D1080), as a museum sets a label: a heavier title, the artist, then what the work is made of and when in a smaller type, close together. Black on
+ * white card, finer the fewer there are; the light gives it its edge. The white has a breath of warmth: cream looks beige by lamplight, and a cold white like tracing paper by day.
+ */
+export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fffcf5", rim: null, ink: "#0e0d0c", second: "#262422", type: [25, 20, 16.5], weight: 600, gaps: [3, 7, 5], fits: true });
+/** The good grotesque of each system, for a store whose theme has no typeface of its own: what a browser takes for "sans-serif" is a screen's type, and looks it on a wall. */
+export const labelType = (body: string) => (/^\s*["']?(sans-serif|system-ui|ui-sans-serif|arial|helvetica["']?\s*(,|$))/i.test(body) ? `"Helvetica Neue", Inter, Roboto, "Segoe UI", ${body}` : body);
 
 const CARD = { w: 320, h: 200, edge: 22, first: 52 };
-/** A plaque's words line by line: how high each stands, and how large. Where they are made to fit, a line too long for the card goes on in the next, and all are set smaller where the card would be too full. */
+/** A plaque's words line by line: how high each stands, and how large. Where they are made to fit, a line a little too long is set a little smaller, a longer one goes on in the next, and all are smaller where the card would be too full. */
 export function plaqueWords(g: Pick<CanvasRenderingContext2D, "measureText" | "font">, entry: PlaqueEntry, style: PlaqueStyle, body: string): { text: string; font: string; title: boolean; at: number }[] {
   const most = CARD.w - 2 * CARD.edge;
+  const [title, second, rest] = style.type, [close, after, apart] = style.gaps;
   const set = (share: number) => {
     const rows: ReturnType<typeof plaqueWords> = [];
-    let at = CARD.first, fits = true;
-    const put = (text: string, size: number, title: boolean, gap: number) => {
-      rows.push({ text, font: g.font, title, at });
+    let at = style.fits ? CARD.edge + 0.8 * title : CARD.first, fits = true;
+    const put = (text: string, size: number, heading: boolean, gap: number) => {
+      rows.push({ text: text.replaceAll("\u00a0", " "), font: g.font, title: heading, at });
       fits &&= g.measureText(text).width <= most && at <= CARD.h - 14;
       at += (size + gap) * share;
     };
-    const [title, second] = style.type;
-    g.font = `500 ${title * share}px ${body}`;
-    for (const line of wrapLines(g, entry.title, most).slice(0, 2)) put(line, title, true, 6);
-    at += 6;
-    g.font = `400 ${second * share}px ${body}`;
-    for (const line of entry.lines) for (const part of style.fits ? wrapLines(g, line, most) : [line]) put(part, second, false, 8);
+    g.font = `${style.weight} ${title * share}px ${body}`;
+    for (const line of style.fits ? evenLines(g, entry.title, most) : wrapLines(g, entry.title, most).slice(0, 2)) put(line, title, true, close);
+    at += after;
+    entry.lines.forEach((line, i) => {
+      const size = i ? rest : second;
+      g.font = `400 ${size * share}px ${body}`;
+      if (!style.fits) return put(line, size, false, apart);
+      // A year, or a price, stays with the word before it.
+      const text = line.replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0"), room = (0.995 * most) / g.measureText(text).width;
+      if (room > 0.84) g.font = `400 ${size * share * Math.min(1, room)}px ${body}`;
+      for (const part of evenLines(g, text, most)) put(part, size, false, apart);
+    });
     return { rows, fits };
   };
   let share = 1, made = set(share);
@@ -1041,7 +1068,7 @@ export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "bod
   const columns = Math.min(4, Math.max(1, entries.length));
   const rows = Math.ceil(entries.length / columns);
   const canvas = canvasOf(columns * cellW * fine, rows * cellH * fine);
-  const g = canvas.getContext("2d")!;
+  const g = canvas.getContext("2d")!, body = style.fits ? labelType(fonts.body) : fonts.body;
   g.scale(fine, fine);
   const cells = entries.map((entry, i): PlaqueCell => {
     const x = (i % columns) * cellW;
@@ -1054,7 +1081,7 @@ export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "bod
       g.strokeRect(x + 1, y + 1, cellW - 2, cellH - 2);
     }
     g.textBaseline = "alphabetic";
-    for (const { text, font, title, at } of plaqueWords(g, entry, style, fonts.body)) {
+    for (const { text, font, title, at } of plaqueWords(g, entry, style, body)) {
       g.font = font;
       g.fillStyle = title ? style.ink : style.second;
       g.fillText(text, x + CARD.edge, y + at);

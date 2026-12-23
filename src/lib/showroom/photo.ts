@@ -27,9 +27,9 @@ import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
 import { roofSky } from "./photo-sky";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
-import { cross, LEDGE, long, STUFFS } from "./solid";
+import { benchesOf, cross, LEDGE, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers, standNumbers } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -156,6 +156,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uHigh: { value: new THREE.Vector2() },
     uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uDoor: { value: new THREE.Vector4() },
+    uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
     uMany: { value: [0, 0] },
@@ -350,6 +351,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // Where the walls stand and the opening in them is: paint is filled into their corners and worn on its edges.
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
     uniforms.uDoor.value.set(...doorNumbers(room.plan.passage));
+    standNumbers(benchesOf(room.plan)).forEach((one, i) => uniforms.uStands.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));
@@ -672,7 +674,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const [w, h] = [Math.ceil(size.x * share), Math.ceil(size.y * share)];
     if (!layer || !fits(layer, w, h)) {
       layer?.dispose();
-      layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: !garden });
+      layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
     }
     outer.uOuter.value = layer.texture;
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
@@ -878,16 +880,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const clouds = () =>
     (coming ??= pictureAt(`${setup.materials}clouds.webp`).then(
       (picture) => {
-        const [wide, tall] = [picture.naturalWidth, picture.naturalHeight];
-        if (gone || tall > renderer.capabilities.maxTextureSize) return;
+        if (gone || picture.naturalHeight > renderer.capabilities.maxTextureSize) return;
         const from = new THREE.Texture(picture);
         from.format = THREE.RedFormat;
         from.flipY = false;
         from.generateMipmaps = false;
-        from.minFilter = from.magFilter = THREE.NearestFilter;
+        // Read between its dots where fewer are asked for than it has.
+        from.minFilter = from.magFilter = THREE.LinearFilter;
         from.needsUpdate = true;
-        const side = wide - 2 * S.CLOUD_RIM;
-        const made = keep(new THREE.WebGLRenderTarget(side, side, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, setup.sharp) }));
+        const made = keep(new THREE.WebGLRenderTarget(plan.clouds, plan.clouds, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, setup.sharp) }));
         cloudy.uniforms.uFrom.value = from;
         run(cloudy, made);
         renderer.setRenderTarget(null);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CURVED, STROKE } from "./glsl/works";
-import { plaqueWords, printed } from "./textures";
+import { labelType, plaqueWords, printed } from "./textures";
 
 /** A few lines of the shader's language made into the browser's own, one number where the shader has two. */
 function run(words: string, names: string[], gives: string): (...values: number[]) => number[] {
@@ -56,7 +56,29 @@ describe("the words on a plaque (D1080)", () => {
   it("stand as they are where they fit", () => {
     const words = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895"]);
     expect(words.map(({ text }) => text)).toEqual(["Boats at Rest", "Arthur Wesley Dow", "Oil on canvas, 1895"]);
-    expect(words.map(({ font }) => size(font))).toEqual([27, 21, 21]);
+    expect(words.map(({ font }) => size(font))).toEqual([25, 20, 16.5]);
+    expect(words.map(({ font }) => font.split(" ")[0])).toEqual(["600", "400", "400"]);
+  });
+
+  it("are set a little smaller rather than broken, so that the year stays with what the work is made of", () => {
+    const words = set("The Coiffure", ["Mary Cassatt", "Color aquatint and drypoint, 1890\u201391"]);
+    expect(words.map(({ text }) => text)).toEqual(["The Coiffure", "Mary Cassatt", "Color aquatint and drypoint, 1890\u201391"]);
+    expect(size(words[2].font)).toBeLessThan(16.5);
+    expect(size(words[2].font)).toBeGreaterThan(13.8);
+  });
+
+  it("are broken into even lines, and never leave a year alone", () => {
+    const words = set("The Bay of Marseille, Seen from L\u2019Estaque", ["Paul Cezanne", "Oil on canvas mounted on a composition board, 1885"]).map(({ text }) => text);
+    expect(words[0].length).toBeGreaterThan(15);
+    expect(words[1].length).toBeGreaterThan(15);
+    expect(words.at(-1)).toMatch(/^\S.*board, 1885$/);
+    expect(Math.abs(words.at(-1)!.length - words.at(-2)!.length)).toBeLessThan(12);
+  });
+
+  it("take a good grotesque where the store has no typeface of its own", () => {
+    expect(labelType("sans-serif")).toBe('"Helvetica Neue", Inter, Roboto, "Segoe UI", sans-serif');
+    expect(labelType("Arial, sans-serif")).toContain("Helvetica Neue");
+    expect(labelType('"Fraunces", serif')).toBe('"Fraunces", serif');
   });
 
   it("go on in the next line where one is too long for the card, and lose nothing", () => {
@@ -69,7 +91,7 @@ describe("the words on a plaque (D1080)", () => {
 
   it("are set smaller where a card would be too full, and stay on it", () => {
     const words = set("The Wave off the Coast of Kanagawa, seen from the sea", ["Katsushika Hokusai, also known as Iitsu", "Woodblock print, ink and colour on paper, about 1831", "Demo store 2", "\u20ac 240"]);
-    expect(size(words[0].font)).toBeLessThan(27);
+    expect(size(words[0].font)).toBeLessThan(25);
     expect(size(words.at(-1)!.font)).toBeGreaterThan(11);
     for (const { at } of words) expect(at).toBeLessThanOrEqual(186);
   });
