@@ -26,9 +26,9 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(longest(plain)).toBeLessThan(61_000);
     expect(longest(plain, { WORK: 1 })).toBeLessThan(48_000);
     expect(longest(plain, { DULL: 1 })).toBeLessThan(42_000);
-    expect(longest(all)).toBeLessThan(76_000);
-    expect(longest(all, { WORK: 1 })).toBeLessThan(65_500);
-    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(16_500);
+    expect(longest(all)).toBeLessThan(71_000);
+    expect(longest(all, { WORK: 1 })).toBeLessThan(59_500);
+    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(14_500);
     // The pictures at rest have programs of their own, made after the walk's, and none is longer than those.
     const parts: Record<string, number>[] = [{}, { WORK: 1 }];
     for (const rooms of [plain, all]) for (const part of parts) expect(longest(rooms, { ...part, STILL: 1 })).toBeLessThan(longest(rooms, part));
