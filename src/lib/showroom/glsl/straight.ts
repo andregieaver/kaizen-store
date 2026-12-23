@@ -17,22 +17,22 @@ float edge(float v, float soft) { return smoothstep(-soft, soft, v); }
 float between(float v, vec2 at, float soft) { return edge(v - at.x, soft) * (1.0 - edge(v - at.y, soft)); }
 
 // How much of the sun a place gets that faces n: past the well, the glazing and its bars by their measures (straight.ts, roofNumbers), and past
-// all else in the room by a ray. Up in the well itself it is the ray alone that tells.
-float sunAt(vec3 p, vec3 n, float wide, vec2 r) {
+// all else in the room by a ray. Up in the well itself it is the ray alone that tells. roof: whether what comes by the roof counts: it may have been looked for by itself (sunAlong).
+float sunAt(vec3 p, vec3 n, float wide, vec2 r, bool roof) {
   float facing = dot(n, uSunWay);
   if (facing <= 0.0 || uSunLit.g <= 0.0) return 0.0;
   bool high = p.y > uHigh.y - 0.0005;
   float far = (uHigh.x - p.y) / uSunWay.y, seen = 0.0;
   vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
   for (int i = 0; i < 2; i++) {
-    vec4 roof = uRoof[i];
-    vec2 at = q - roof.xy;
-    if (abs(at.x) > roof.z + 0.1 || abs(at.y) > roof.w + 0.1) continue;
+    vec4 well = uRoof[i];
+    vec2 at = q - well.xy;
+    if (!roof || abs(at.x) > well.z + 0.1 || abs(at.y) > well.w + 0.1) continue;
     if (high) { seen = 1.0; break; }
-    seen = between(at.x, vec2(uRim.x - roof.z, roof.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - roof.w, roof.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
+    seen = between(at.x, vec2(uRim.x - well.z, well.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - well.w, well.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
     // The bar across that is nearest.
-    float bar = floor((at.y + roof.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
-    if (bar > 0.5 && bar < 2.0 * roof.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + roof.w - bar * uPanes[i], uBars.zw, soft.y);
+    float bar = floor((at.y + well.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
+    if (bar > 0.5 && bar < 2.0 * well.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + well.w - bar * uPanes[i], uBars.zw, soft.y);
     break;
   }
   // What does not come by the roof may come by a window (glsl/windows.ts).
@@ -50,12 +50,6 @@ float sunAt(vec3 p, vec3 n, float wide, vec2 r) {
     if (meets(p + n * 0.0008, d, up, true, met)) return 0.0;
   }
   return facing * seen;
-}
-
-// The sun through the windows alone: what comes by the roof was looked for by itself (sunAlong).
-float windowsOnly(vec3 p, vec3 n, float wide, vec2 r) {
-  float facing = dot(n, uSunWay);
-  return facing <= 0.0 || uSunLit.g <= 0.0 ? 0.0 : facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r);
 }
 
 // How deep in a rectangle round 0 a place lies.

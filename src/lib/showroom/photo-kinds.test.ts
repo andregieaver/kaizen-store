@@ -23,12 +23,12 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     const plain = (Object.keys(FLOORS) as FloorKey[]).filter((floor) => floor !== "mirror").map((floor) => kinds(floor, ["lacquer"]));
     const all = [kinds("mirror", ["slat", "blind"], true)];
     const longest = (rooms: Record<string, number>[], more: Record<string, number> = {}, text = PHOTO_FRAGMENT) => Math.max(...rooms.map((room) => wordsInPlace(text, { ...room, ...more })));
-    expect(longest(plain)).toBeLessThan(61_000);
-    expect(longest(plain, { WORK: 1 })).toBeLessThan(48_000);
-    expect(longest(plain, { DULL: 1 })).toBeLessThan(42_000);
-    expect(longest(all)).toBeLessThan(76_000);
-    expect(longest(all, { WORK: 1 })).toBeLessThan(65_500);
-    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(16_500);
+    expect(longest(plain)).toBeLessThan(49_000);
+    expect(longest(plain, { WORK: 1 })).toBeLessThan(38_500);
+    expect(longest(plain, { DULL: 1 })).toBeLessThan(37_000);
+    expect(longest(all)).toBeLessThan(56_000);
+    expect(longest(all, { WORK: 1 })).toBeLessThan(45_500);
+    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(14_300);
     // The pictures at rest have programs of their own, made after the walk's, and none is longer than those.
     const parts: Record<string, number>[] = [{}, { WORK: 1 }];
     for (const rooms of [plain, all]) for (const part of parts) expect(longest(rooms, { ...part, STILL: 1 })).toBeLessThan(longest(rooms, part));
