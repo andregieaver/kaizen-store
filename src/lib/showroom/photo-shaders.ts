@@ -245,7 +245,7 @@ void main() {
   }
   bool window_ = OF == ${id("window")}, pane = window_ || OF == ${id("pane")};
   int silver = -1;
-  Plate plate = Plate(N, vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
+  Plate plate = Plate(N, vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 0.0);
   vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
   // What is looked at. Of a work its own parts tell what they are made of, below, and the small picture of dull mirrors is of the floor alone.
 #if defined(WORK) || defined(DULL)
@@ -421,7 +421,7 @@ void main() {
   outGleam = vec3(0.0);
 #endif
   vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
-  float rough = s.rough, f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
+  float rough = max(s.rough, sqrt(plate.spreads)), f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
   if (ends) { p += V * 0.03 / max(dot(V, N), 0.05); rough = soft = 0.0; }
   // Oak and dark matt paint mirror the sun's patches all blurred, and too few of some dozen rays find one: the oak would look like sandpaper by day. So for the sun alone each
   // ray has eight looks, along ways reckoned through the bare rooms. A dull floor has them too. But things stand between it and the walls, so there they only count when the ray itself finds the bare room.
@@ -477,9 +477,9 @@ void main() {
         if (more >= 1.0 - takes) break;
       }
       // Black lacquer shows a room almost as sharp as a mirror does. Only another panel seen in it has edges nobody misses, and what that one mirrors would be lost there.
-      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, wide + reach * uDot, past) : 1.0;
-      by = takes < 1.0;
       cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
+      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, mirrored ? cone : wide + reach * uDot, past) : 1.0;
+      by = takes < 1.0;
       there = stuff != ${id("pane")} && stuff != ${id("window")};
     }
     // The joint at the foot of a wall. A mirror floor or ceiling has its own way with edges (insideOf).
@@ -648,7 +648,7 @@ void main() {
 #ifdef MIRRORS
     else if (silver >= 0) {
       d = reflect(-v, n);
-      if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
+      d.y = silver == 0 ? abs(d.y) : -abs(d.y);
       through *= plate.leaves;
       passed++;
       shown = first ? silver : 2;
