@@ -478,8 +478,8 @@ void main() {
       }
       // Black lacquer shows a room almost as sharp as a mirror does. Only another panel seen in it has edges nobody misses, and what that one mirrors would be lost there.
       takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, wide + reach * uDot, past) : 1.0;
-      // What stands on a mirror ends in its own image: there is no going by between the two.
-      if (abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
+      // What stands on a mirror ends in its own image: there is no going by between the two, nor back out from under it.
+      if (met.far < 8.0 * (wide + reach * uDot) || abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
       by = takes < 1.0;
       cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       there = stuff != ${id("pane")} && stuff != ${id("window")};
