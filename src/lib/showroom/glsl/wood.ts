@@ -9,7 +9,7 @@ export const WOOD = /* glsl */ `
 float pores(vec2 at, float seed, float wide) {
   float much = 1.0 - smoothstep(0.00035, 0.0012, wide);
   if (much <= 0.0) return 1.0;
-  float band = noise(vec3(at.x * 4.0, at.y * 170.0, seed)), dash = noise(vec3(at.x * 190.0, at.y * 2300.0, seed + 5.0));
+  float band = field(vec2(at.x * 4.0, at.y * 170.0), seed), dash = field(vec2(at.x * 190.0, at.y * 2300.0), seed + 5.0);
   return 1.0 + much * (0.03 - 0.42 * smoothstep(0.58, 0.82, dash) * smoothstep(0.35, 0.65, band));
 }
 void frameFace(inout Face s, int stuff, vec2 at, float wide, bool near) {

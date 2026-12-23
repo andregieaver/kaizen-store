@@ -4,7 +4,6 @@
 // found: far things blurred, and drawn out towards the visitor, what stands on the floor sharp where it touches it. Nothing in it is left to
 // chance, so nothing in it boils as the picture moves. Part of `photo-shaders.ts`; `photo.ts` runs it.
 
-import { LAID } from "../photo-look";
 import { f, id } from "./words";
 
 /**
@@ -44,7 +43,7 @@ uniform sampler2D uDull;             // what the dull mirrors in the picture sho
 uniform vec2 uDullDot;               // one dot of this picture, as a share of that one
 vec3 dullSeen(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 ? there.rgb / there.a : around; }
 #endif
-bool dullFloor(int stuff) { return stuff == ${id("floor")} && uLaid != ${LAID.indexOf("mirror")} && uTone[stuff].a >= ${f(DULL_FROM)}; }
+bool dullFloor(int stuff) { return stuff == ${id("floor")} && !SILVERED && uTone[stuff].a >= ${f(DULL_FROM)}; }
 // How much a surface as rough as this sends on of an even light all around it, seen from so far aside: all the rays of a picture at rest
 // together, as facet() deals them out (measured with a hundred thousand of them, and written down as the simplest curve that keeps to it).
 float sends(float f0, float rough, float c) {
