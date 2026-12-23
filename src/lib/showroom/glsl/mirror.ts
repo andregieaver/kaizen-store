@@ -16,9 +16,26 @@ const JOINT = 0.0011;
 /** How often a ray goes on in a room without a mirror, and in one with a mirror: between two of them it would never end. */
 export const BOUNCES = { plain: 3, mirror: 7 };
 
-/** What a room without a mirror has of this is told at its end: nothing, so its programs are no longer than they were. */
+/** What a room without a mirror has of this is told at its end: nothing but `insideOf`, which black lacquer goes by too, so its programs are hardly longer than they were. */
 export const MIRROR = /* glsl */ `
 struct Plate { vec3 n; vec3 leaves; float dust; };
+// On the move a dot has one ray, and what a mirror shows has no other smoothing of its edges. So a ray that meets a piece less than a dot from
+// where that piece ends lets the rest of the dot go by. Told here: how far inside the piece it lies, in dots and 1 at most, and in past a place
+// half a dot beyond the edge. one: how wide a dot is there.
+float insideOf(Met met, vec3 q, vec3 d, float one, out vec3 past) {
+  vec4 u = pieceDot(met.piece, 1), v = pieceDot(met.piece, 2);
+  past = q;
+  if (u.w >= 0.0) return 1.0;
+  float a = length(u.xyz), b = length(v.xyz);
+  vec3 U = u.xyz / a, W = v.xyz / b, x = cross(d, W), y = cross(d, U);
+  // Both edges as far off as they are seen, for whoever looks along the piece.
+  vec2 in_ = min(met.st, 1.0 - met.st) / vec2(a, b), slant = max(abs(vec2(dot(U, x), dot(W, y))) / max(vec2(length(x), length(y)), vec2(1e-4)), vec2(0.1)), off = in_ * slant / one;
+  if (off.x < off.y) past += U * (met.st.x < 0.5 ? -1.0 : 1.0) * (in_.x + 0.5 * one / slant.x);
+  else past += W * (met.st.y < 0.5 ? -1.0 : 1.0) * (in_.y + 0.5 * one / slant.y);
+  // What is hardly wider than a dot would all but vanish: there it is reckoned as further in.
+  off /= min(0.35 * slant / (vec2(a, b) * one), vec2(1.0));
+  return min(min(off.x, off.y), 1.0);
+}
 #ifdef MIRRORS
 uniform vec4 uMirror[2];             // the mirror floor and the mirror ceiling: what each leaves of the light, and whether it is there
 const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
@@ -92,23 +109,6 @@ Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot, bool near) {
   float dust = near ? dustOn(p.xz, max(foot.x, foot.y)) : 0.002;
   return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), leaves * (1.0 - dust), dust + 0.02 * joint);
 }
-// On the move a dot has one ray, and what a mirror shows has no other smoothing of its edges. So a ray that meets a piece less than a dot from
-// where that piece ends lets the rest of the dot go by. Told here: how far inside the piece it lies, in dots and 1 at most, and in past a place
-// half a dot beyond the edge. one: how wide a dot is there.
-float insideOf(Met met, vec3 q, vec3 d, float one, out vec3 past) {
-  vec4 u = pieceDot(met.piece, 1), v = pieceDot(met.piece, 2);
-  past = q;
-  if (u.w >= 0.0) return 1.0;
-  float a = length(u.xyz), b = length(v.xyz);
-  vec3 U = u.xyz / a, W = v.xyz / b, x = cross(d, W), y = cross(d, U);
-  // Both edges as far off as they are seen, for whoever looks along the piece.
-  vec2 in_ = min(met.st, 1.0 - met.st) / vec2(a, b), slant = max(abs(vec2(dot(U, x), dot(W, y))) / max(vec2(length(x), length(y)), vec2(1e-4)), vec2(0.1)), off = in_ * slant / one;
-  if (off.x < off.y) past += U * (met.st.x < 0.5 ? -1.0 : 1.0) * (in_.x + 0.5 * one / slant.x);
-  else past += W * (met.st.y < 0.5 ? -1.0 : 1.0) * (in_.y + 0.5 * one / slant.y);
-  // What is hardly wider than a dot would all but vanish: there it is reckoned as further in.
-  off /= min(0.35 * slant / (vec2(a, b) * one), vec2(1.0));
-  return min(min(off.x, off.y), 1.0);
-}
 // How much of the sun the roof lets in to a place, whatever else stands in the room (as sunAt has it), and how far up a ray has to be clear.
 float roofLets(vec3 p, float wide, out float up) {
   bool high = p.y > uHigh.y - 0.0005;
@@ -171,7 +171,6 @@ vec3 skySeen(vec3 d) { return skyAt(d); }
 #ifdef GARDEN
 vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenAt(p, d, uDot); }
 #endif
-float insideOf(Met met, vec3 q, vec3 d, float one, out vec3 past) { past = q; return 1.0; }
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot, bool near) { return Plate(n, vec3(0.0), 0.0); }
 vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) { straight = sunAt(p, n, wide, r); return vec3(straight); }
 #endif
