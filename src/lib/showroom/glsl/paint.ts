@@ -25,19 +25,21 @@ float cornerAt(vec3 p, vec3 n, out vec3 to) {
 // comes out (reckoned from what the sheets hold), to the ceiling from the strips along its edges, so low that every unevenness shows.
 vec3 comes(vec3 p, vec3 n, vec3 L) {
   vec4 w = wallsAt(p);
-  if (n.y < -0.5) {
+  if (n.y < -0.5 && p.y > uHigh.y - 0.01) {
     vec4 off = max(vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z) - ${f(COVE.off)}, 0.0), way = 1.3 * off / (off * off + ${f(COVE.under ** 2)}) / (1.0 + 0.25 * off);
     vec3 low = min(uStripLit.g / 60.0 / max(L.g, 1e-4), 3.0) * vec3(way.y - way.x, 0.0, way.w - way.z);
     return low / max(1.0, 0.25 * length(low));
   }
-  if (n.y > 0.5) return vec3(0.0);
+  if (abs(n.y) > 0.5) return vec3(0.0);
   vec3 aside = vec3(0.5 * (w.x + w.y) - p.x, 0.0, 0.5 * (w.z + w.w) - p.z);
   return vec3(0.0, 0.95, 0.0) + 0.12 * (aside - n * dot(aside, n));
 }
 // How much more or less of the stored light something gets that is turned from the way its piece faces (n) to another (to). What lies flat gets its light from all over, and loses little of it.
+// Nor does the ledge, over which the strips shine: its eased edge is as light as something between its front and its underside, and no dark line.
 float turnedTo(vec3 p, vec3 n, vec3 to, vec3 L) {
   float much = dot(to, n + comes(p, n, L));
-  return n.y > 0.5 ? 0.65 + 0.35 * much : max(much, 0.15);
+  bool ledge = abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick / 2)} - p.y) < ${f(LEDGE.thick / 2 + 0.001)};
+  return n.y > 0.5 || ledge ? 0.65 + 0.35 * much : max(much, 0.15);
 }
 // How much of the roof's sun lies where a way through the bare rooms ends, in the colour of what is there. Nothing that stands or hangs in them is asked for, nor the passage's own sides.
 vec3 sunAlong(vec3 p, vec3 d) {
@@ -135,7 +137,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   }
   float brushed = 1.0 - smoothstep(0.04, 0.075, rim + 0.05 * cloud.y);
   // Here and there a hole was filled, rubbed down and painted over: a spot the size of a palm, smoother than what is round it.
-  vec2 cell = q / vec2(1.45, 1.2) + 0.37 * side, lot = chance(uvec2(ivec2(floor(cell)) + 4000) + uvec2(97u * uint(side), 0u));
+  vec2 cell = q / vec2(1.45, 1.2) + 0.37 * side, lot = specks(cell, 24 + int(side));
   float filled = 0.0;
   if (lot.x < 0.17 && !over) {
     vec2 off = (fract(cell) - 0.2 - 0.6 * fract(lot * 57.0)) * vec2(1.45, 1.2);
@@ -165,31 +167,32 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   s.rough = sqrt(sqrt(dull * dull + 2.0 * lost * lost));
 
   if (over) { s.n = normalize(s.n); lidded(s, p, wide); return; }
-  // The corner itself is filled, and round by some millimetres: smoothed with a finger it shines a little, which a dark wall shows most. So is the edge of an opening, which hands and frames have worn besides.
-  if (corner < 0.01 + 1.2 * wide) {
-    float line = 0.0035 + 0.004 * noise(vec3(p.y * 6.0, side, 3.0)), reach = max(line, 1.2 * wide), turned = (1.0 - smoothstep(0.35 * reach, reach, corner)) * min(1.0, line / reach);
-    s.n += 0.8 * turned * to;
-    s.tone *= 1.0 + turned * mix(0.16, 0.02, smoothstep(0.05, 0.5, uTone[stuff].g));
+  // The corner itself is filled, and round by a millimetre. Only from close by is that a line: from further off it is told by the light alone, which falls off towards it.
+  if (corner < 0.004 + 1.2 * wide) {
+    float reach = max(0.0014, 1.2 * wide), turned = (1.0 - smoothstep(0.35 * reach, reach, corner)) * min(1.0, 0.0014 / reach);
+    s.n += 0.5 * turned * to;
     s.rough *= 1.0 - 0.15 * turned;
   }
   // Under the ledge no light comes into the joint.
   s.tone *= 1.0 - 0.05 * (1.0 - smoothstep(0.0, max(0.006, wide), crease)) * min(1.0, 0.006 / max(wide, 0.006));
+  // The edge of an opening is eased, and worn by hands and by what is carried through it.
   if (door < 0.1) {
     float chip = noise(vec3(p.xz * 60.0, p.y * 45.0)), edge_ = max(0.0028, 1.2 * wide);
     s.n += (1.0 - smoothstep(0.0, edge_, door)) * min(1.0, 0.0028 / edge_) * out_;
     float worn = (1.0 - smoothstep(0.0, max(0.0022, wide), door - 0.002 * chip)) * smoothstep(0.45, 0.8, chip) * min(1.0, 0.0022 / max(wide, 0.0022));
-    s.tone = mix(s.tone, vec3(0.42, 0.40, 0.37), 0.4 * worn);
+    // What shows there is plaster, but on a dark wall never much paler than the paint: in the sun it would be a row of white dashes.
+    s.tone = mix(s.tone, min(vec3(0.42, 0.40, 0.37), 1.5 * s.tone), 0.4 * worn);
   }
   // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening.
   float foot = exp(-p.y / 0.09), busy = door < 9.0 ? exp(-door / 0.8) : 0.0;
   s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * foot - 0.012 * exp(-p.y / 0.5);
   if (p.y < 0.75) {
-    vec2 mark = q / vec2(0.62, 0.25) + 0.71 * side, luck = chance(uvec2(ivec2(floor(mark)) + 4000) + uvec2(31u * uint(side), 7u));
+    vec2 mark = q / vec2(0.62, 0.25) + 0.71 * side, luck = specks(mark, 54 + int(side));
     if (luck.x < 0.10 + 0.3 * busy) {
       vec2 off = (fract(mark) - 0.5) * vec2(0.62, 0.25), way = vec2(cos(1.1 * luck.y - 0.5), sin(1.1 * luck.y - 0.5)), on = vec2(dot(off, way), dot(off, vec2(-way.y, way.x)));
       on.y += 1.4 * (luck.y - 0.5) * on.x * on.x;
       float half_ = 0.02 + 0.07 * fract(luck.y * 17.0), thin = 0.0011 + 0.0012 * fract(luck.y * 5.0);
-      float drawn = (1.0 - smoothstep(0.5 * thin, thin + wide, abs(on.y))) * min(1.0, thin / max(wide, thin)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / half_)) * (0.4 + 0.6 * noise(vec3(on.x * 160.0, luck.y * 9.0, 1.0)));
+      float drawn = (1.0 - smoothstep(0.5 * thin, thin + wide, abs(on.y))) * min(1.0, thin / max(wide, thin)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / half_)) * (0.4 + 0.6 * field(vec2(on.x * 160.0, luck.y * 9.0), 1.0));
       s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.22 * drawn);
     }
   }
@@ -260,7 +263,7 @@ void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
     s.tone *= 1.0 - 0.8 * between(down, vec2(0.0195, 0.0275), blur) * mix(0.75, step(0.28, fract(at.x * 171.0)), smoothstep(0.003, 0.001, wide));
   }
   // Plastic is a little cloudy, and dust lies on what faces up.
-  s.rough *= 0.95 + 0.1 * noise(p * 60.0);
+  s.rough *= 0.95 + 0.1 * field(at * 60.0, 6.0);
 }
 `;
 /** Needs what `lamps.ts` defines. */

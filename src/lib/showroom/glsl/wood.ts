@@ -2,14 +2,14 @@
 
 import { PANEL_WIDTH } from "../options";
 import { ENDS, SAWN, SLAT } from "../solid";
-import { f } from "./words";
+import { f, id } from "./words";
 
 export const WOOD = /* glsl */ `
 // Oak's pores: short dark strokes along the grain, in bands, finer than the scan holds them. at: along the grain and across it. Seen from further off they are gone, and the wood is as light as it was.
 float pores(vec2 at, float seed, float wide) {
   float much = 1.0 - smoothstep(0.00035, 0.0012, wide);
   if (much <= 0.0) return 1.0;
-  float band = noise(vec3(at.x * 4.0, at.y * 170.0, seed)), dash = noise(vec3(at.x * 190.0, at.y * 2300.0, seed + 5.0));
+  float band = field(vec2(at.x * 4.0, at.y * 170.0), seed), dash = field(vec2(at.x * 190.0, at.y * 2300.0), seed + 5.0);
   return 1.0 + much * (0.03 - 0.42 * smoothstep(0.58, 0.82, dash) * smoothstep(0.35, 0.65, band));
 }
 void frameFace(inout Face s, int stuff, vec2 at, float wide, bool near) {
@@ -74,11 +74,11 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
     lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.4 * (1.0 - smoothstep(0.0006, 0.002, seam)) * (1.0 - smoothstep(0.0006, 0.0016, covers));
   }
   s.n = normalize(n + lean.x * a + lean.y * b);
-  // Between two panels is nothing but dark.
+  // Between two panels is nothing but dark. A dot that has a share of it mirrors that much less, but as sharply as ever (main() reads its share off the tone):
+  // dulled by a trace it would lose its picture on the move, and leave a black dash.
   float gap = (1.0 - smoothstep(0.0006, 0.0006 + max(0.0006, covers), seam)) * min(1.0, 0.0012 / max(covers, 0.0012));
-  s.f0 *= 1.0 - gap;
   s.tone *= 1.0 - gap;
-  s.rough = mix(s.rough, 1.0, gap);
+  if (!near) s.f0 *= 1.0 - gap;
 }
 // The steel of a bench's legs: brushed, blackened, and standing on small feet of rubber.
 void steelFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
@@ -98,8 +98,9 @@ float standing(vec3 p, float wide) {
   return 1.0 - 0.58 * exp(-off / soft) * 0.007 / soft;
 }
 // The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
-void gapFace(inout Face s, vec3 p) {
-  float dust = noise(p * vec3(37.0, 0.0, 37.0)) * noise(p * vec3(210.0, 90.0, 210.0));
-  s.tone = vec3(0.10, 0.095, 0.088) * (0.2 + 1.6 * dust) * exp(-p.y / 0.003) + 0.003;
+void gapFace(inout Face s, vec3 p, float wide) {
+  // From afar it is of one tone, and dust is never paler than the floor it lies on: a dark one's edge would fray.
+  float dust = mix(noise(p * vec3(37.0, 0.0, 37.0)) * noise(p * vec3(210.0, 90.0, 210.0)), 0.25, smoothstep(0.002, 0.006, wide));
+  s.tone = vec3(0.10, 0.095, 0.088) * min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4))) * (0.2 + 1.6 * dust) * exp(-p.y / 0.003) + 0.012;
 }
 `;

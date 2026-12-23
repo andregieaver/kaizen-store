@@ -128,7 +128,11 @@ uniform sampler2D uNow, uBefore;
 uniform float uShare;
 void main() { outColor = mix(texture(uBefore, vUv), clamp(texture(uNow, vUv), -1.0, 1.0), uShare); }`;
 
-/** A picture half as large, for the glow round what is very bright: one after the other, down to a few dots across. */
+/**
+ * A picture half as large, for the glow round what is very bright: one after the other, down to a few dots across. The lit strips go along by
+ * themselves, as the fourth number: how much of a dot one fills. Its light is far more than a picture that is added up pressed can tell. And a
+ * patch of sun counts for as much more as was held back of it (held, in the room's own shader): its light spills over its edge.
+ */
 export const HALF_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
@@ -136,17 +140,28 @@ in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uFrom;
 uniform vec2 uStep;
-uniform float uShare;
+uniform vec4 uShare;
+uniform float uSpill, uUsual;
 uniform bool uPressed;
 ${PRESSED}${OUTSIDE}
 void main() {
-  vec3 s = vec3(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? whole(c, at) : c.rgb) * float((2 - abs(x)) * (2 - abs(y))); }
-  outColor = vec4(s / 16.0 * uShare, 1.0);
+  vec4 s = vec4(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 at = vUv + vec2(x, y) * uStep;
+    vec4 c = texture(uFrom, at);
+    if (uPressed) {
+      vec3 v = whole(c, at);
+      float most = max(v.r, max(v.g, max(v.b, 1e-4))) / uUsual;
+      if (c.a < 0.002) v *= 1.0 + uSpill * smoothstep(0.85, 1.0, most) / max(most, 1.0);
+      c = vec4(v, max(-c.a, 0.0));
+    }
+    s += c * float((2 - abs(x)) * (2 - abs(y)));
+  }
+  outColor = s / 16.0 * uShare;
 }`;
 /**
  * And back up: each of them, spread softly over the next larger one, is added to what that has itself. So the light a lens scatters lies round
- * what is bright as much of it twice as far off as at half that, and thins out evenly, with no ring where it ends.
+ * what is bright and thins out evenly, with no ring where it ends (`widths` in `photo.ts`).
  */
 export const WIDER_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -156,9 +171,9 @@ out vec4 outColor;
 uniform sampler2D uFrom;
 uniform vec2 uStep;
 void main() {
-  vec3 s = vec3(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uFrom, vUv + vec2(x, y) * uStep).rgb * float((2 - abs(x)) * (2 - abs(y)));
-  outColor = vec4(s / 16.0, 1.0);
+  vec4 s = vec4(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uFrom, vUv + vec2(x, y) * uStep) * float((2 - abs(x)) * (2 - abs(y)));
+  outColor = s / 16.0;
 }`;
 
 /** The camera: white balance, exposure, the glow, slightly darker corners and the curve of its film. */
@@ -171,6 +186,7 @@ in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uStill, uMoving, uAround;  // uAround: what each place gets of the light its lens scatters
 uniform float uMoves, uGlow, uCorners, uAspect;
+uniform vec3 uLines;                 // and what a lit strip that fills a dot gives to it
 uniform vec2 uWalked;                // the dots the moving picture has: fewer than the page's own where a walk would be slow with those
 ${PRESSED}${OUTSIDE}
 // The moving picture made as large as the page's, its edges kept (Catmull-Rom, sixteen dots in five reads).
@@ -201,7 +217,8 @@ void main() {
   vec4 now = uMoves >= 1.0 ? moving() : texture(uStill, vUv);
   if (uMoves > 0.0 && uMoves < 1.0) now = mix(now, moving(), uMoves);
   vec3 x = whole(now, vUv);
-  x = mix(x, texture(uAround, vUv).rgb, uGlow);
+  vec4 around = texture(uAround, vUv);
+  x = mix(x, around.rgb, uGlow) + around.a * uLines;
   vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0);
   x *= 1.0 - uCorners * dot(q, q);
   vec3 o = toScreen(shown(x));

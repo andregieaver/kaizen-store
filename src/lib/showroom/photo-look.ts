@@ -37,11 +37,12 @@ interface Mood {
   seen: number | { up: Triple; low: Triple };
   /** How strong the lamps are beside it: a spot gives the middle of its work 1 where a white wall in the sky's light gets about 0.1. */
   lamps: Record<LampKey, number>;
-  /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, and how much darker its corners are. */
+  /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, how much more of that a patch of sun has than it shows, and how much darker its corners are. */
   white: number;
   bright: number;
   deep: number;
   glow: number;
+  spill: number;
   corners: number;
 }
 /**
@@ -49,9 +50,9 @@ interface Mood {
  * evening it is all theirs.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.44, 1.12], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.002 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.006 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.005 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.44, 1.12], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.15, deep: 1.25, glow: 0.02, spill: 8, corners: 0.03 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, spill: 0, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, spill: 0, corners: 0.08 },
 };
 
 /** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
@@ -74,25 +75,28 @@ export interface PhotoLook {
   /** What the day has left along the horizon, and how many times brighter the sky itself is than what mirrors it shows. */
   afterglow: Triple;
   bare: number;
-  /** Each lamp's own face. */
+  /** Each lamp's own face, and what the lens scatters of a strip that fills a dot. */
   strip: Triple;
+  lines: Triple;
   lens: Triple;
   white: number;
   bright: number;
   deep: number;
   glow: number;
+  spill: number;
   corners: number;
 }
 
 /**
  * How strong each light is just now: a dimmer is felt evenly when the light goes by its square, and 1 is a lamp as it starts out. What is
- * behind the frames starts out as no more than a breath of light on the wall, and rises faster, so that it still gets to be a glow.
+ * behind the frames starts out dark: a gallery's frames throw a shadow, and a breath of light in it only made that pale. It comes as it is turned up.
  */
 export function photoLook(options: RoomOptions): PhotoLook {
   const mood = MOODS[options.mood];
   const roof = SKYLIGHTS[options.skylight];
   const tone = amounts(roof.tone);
-  const lamp = (key: LampKey) => by(by(amounts(options[`${key}Colour`]), WHITES[key]), mood.lamps[key] * (options[key] / LAMPS[key].level) ** (key === "halo" ? 3 : 2));
+  const up = (key: LampKey) => options[key] / LAMPS[key].level;
+  const lamp = (key: LampKey) => by(by(amounts(options[`${key}Colour`]), WHITES[key]), mood.lamps[key] * (key === "halo" ? Math.max(0, up(key) ** 3 - 1) : up(key) ** 2));
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
@@ -104,24 +108,38 @@ export function photoLook(options: RoomOptions): PhotoLook {
     afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),
     bare: typeof mood.seen === "number" ? mood.seen : 1,
     strip: by(strips, 60),
+    lines: by(strips, options.glow ? 16 : 0),
     lens: spots,
     white: mood.white,
     bright: mood.bright,
     deep: mood.deep,
     glow: options.glow ? mood.glow : 0,
+    spill: mood.spill,
     corners: options.lens ? mood.corners : 0,
   };
 }
 
 /** How much of each kind of light falls on the middle of a work, taken over all of them (`felt` in the tracer's `done.json`); of a spot's, only what comes by way of the room. */
 export type Felt = Partial<Record<LightName, Triple>>;
-/** The same in a room as most are, for a light that does not say. */
-const FELT: Record<LightName, Triple> = { sky: [0.08, 0.08, 0.08], sun: [0.1, 0.1, 0.095], spots: [0.1, 0.095, 0.09], strips: [0.33, 0.32, 0.31], halo: [0.11, 0.107, 0.103] };
+/** The same in a room as most are, with chalk walls over concrete: for a light that does not say, and for the daylight's own colour indoors. */
+const FELT: Record<LightName, Triple> = { sky: [0.074, 0.08, 0.092], sun: [0.109, 0.1, 0.082], spots: [0.1, 0.095, 0.09], strips: [0.33, 0.32, 0.31], halo: [0.11, 0.107, 0.103] };
 
 const plus = (a: Triple, b: Triple): Triple => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const brightness = (c: Triple) => Math.max(1e-4, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]);
 /** The light the works hang in: what the sheets say, and straight from its spot 1 for each. */
 const hangsIn = (look: PhotoLook, felt: Felt): Triple => LIGHTS.reduce((sum, name) => plus(sum, by(look.lights[name], felt[name] ?? FELT[name])), look.lens);
+
+/** The daylight where the works hang, as bright as it is there and in its own colour: without what the room's floor and walls make of it. */
+const plainly = (name: "sky" | "sun", felt: Triple = FELT[name]): Triple => by(FELT[name], brightness(felt) / brightness(FELT[name]));
+/** Of the colour an oak floor in the sun throws on the walls, or a green wall on the ceiling, so much is left in the daylight: with all of it chalk is orange. */
+const TINTED = 0.4;
+/** What the sheet of a light is multiplied by in a room whose works feel `felt` of it: as strong as it is, and the daylight's with the rest of that colour taken back. */
+export function onSheet(name: LightName, light: Triple, felt: Triple | undefined): Triple {
+  if (!felt || (name !== "sky" && name !== "sun")) return light;
+  const plain = plainly(name, felt);
+  const back = felt.map((c, i) => (plain[i] / Math.max(1e-4, c)) ** (1 - TINTED)) as Triple;
+  return by(by(light, back), brightness(felt) / brightness(by(felt, back)));
+}
 
 /** How deep the shadows are shown in a room that gives no light back at all (`deep` in `Mood`): opened, until its walls can be read. */
 const OPENED = 0.7;
@@ -138,7 +156,8 @@ const SHARED = 0.5;
 /**
  * How far the camera opens and the light it takes for white, by the light the works hang in: with the lamps as they are now, and as they are
  * at first. An owner who dims them all sees the room get darker, but by less than its light does: any camera, and any eye, opens up. Its white
- * is that of the lamps' first colours: one that made up for pink lamps would turn the daylight beside them green.
+ * is that of the lamps' first colours: one that made up for pink lamps would turn the daylight beside them green. And it is that of the daylight
+ * itself, whatever the room makes of it: one that made up for an oak floor showed the black bars in the roof, which the sky alone lights, as navy.
  *
  * Among dark walls it opens further, as an eye does that has got used to them: they stay dark, but there is a room to be seen. What hangs
  * there would then be too bright: `works` is how much of the light on it counts, as who hangs a dark room turns its spots down. And `usual`,
@@ -147,9 +166,10 @@ const SHARED = 0.5;
  * Where the sun comes in by whole windows, most of the light is what floor and walls throw about of it, and the walls beside them get far more
  * of that than the works do: it closes a little for those, or they would be as white as the sun's own patch.
  */
-export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { open: number; white: Triple; usual: number; deep: number; works: number; cast: Triple } {
+export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): { open: number; white: Triple; usual: number; deep: number; works: number; cast: Triple } {
   const colours = Object.fromEntries(LAMP_NAMES.map((key) => [`${key}Colour`, LAMPS[key].colour])) as Partial<RoomOptions>;
   const levels = Object.fromEntries(LAMP_NAMES.map((key) => [key, LAMPS[key].level])) as Partial<RoomOptions>;
+  const felt: Felt = { ...there, sky: plainly("sky", there.sky), sun: plainly("sun", there.sun) };
   const now = hangsIn(look, felt);
   const plain = hangsIn(photoLook({ ...options, ...colours }), felt);
   const [light, white, start] = [now, plain, hangsIn(photoLook({ ...options, ...colours, ...levels }), felt)].map(brightness);
@@ -204,22 +224,26 @@ export function clothOf(options: Pick<RoomOptions, "blindColour" | "blindSheer">
 }
 
 /**
- * A number of a showroom's own, from its measures and those of what hangs in it: its floor's boards, veins and stains go by it, so no two
- * showrooms have the same. In steps of 64, for the shader counts on from it, and never 0.
+ * Two numbers of a showroom's own, from its measures and those of what hangs in it: its floor's boards, veins and stains go by them, so no
+ * two showrooms have the same. They say how far along and how far across the shader begins to read its picture of chance numbers, which is
+ * 256 dots wide and high: whole, from 0 to 255.
  */
-export const ownNumber = (measures: readonly number[]): number => 64 + 64 * (measures.reduce((sum, v) => Math.imul(sum ^ Math.round(v * 1000), 16777619) >>> 0, 2166136261) % 4093);
+export const ownNumber = (measures: readonly number[]): [along: number, across: number] => {
+  const one = measures.reduce((sum, v) => Math.imul(sum ^ Math.round(v * 1000), 16777619) >>> 0, 2166136261) % 65521;
+  return [one % 256, Math.floor(one / 256)];
+};
 
 /** The floors by the number the shader knows each by. */
 export const LAID = Object.keys(FLOORS) as FloorKey[];
-/** The picture each floor is drawn from, fetched only where that floor lies. `colour`: it holds the material's own colours, as a screen counts them. */
-export const FLOOR_SCANS: Record<FloorKey, { file: string; colour: boolean } | null> = {
+/** The picture each floor is drawn from, fetched only where that floor lies: of a mirror floor, what a week's visitors leave on it. `colour`: it holds the material's own colours, as a screen counts them. */
+export const FLOOR_SCANS: Record<FloorKey, { file: string; colour: boolean }> = {
   concrete: { file: "floor.webp", colour: false },
   oak: { file: "boards.webp", colour: true },
   parquet: { file: "boards.webp", colour: true },
   stone: { file: "stones.webp", colour: false },
   marble: { file: "stones.webp", colour: false },
   tiles: { file: "stones.webp", colour: false },
-  mirror: null,
+  mirror: { file: "wear.webp", colour: false },
 };
 /** How rough a floor of this shine is: chalky at 0, all but a mirror at 1, and everything a real floor may be in between. */
 export const floorRough = (shine: number): number => Math.max(0.02, 0.62 * (1 - shine) ** 1.63);

@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
 import { PLAQUE, STICKER, type Triple } from "./options";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, CARD, cross, dot, HEAD, HEADS, joined, long, MOUNT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
+import { BACKING, benchesOf, CARD, cross, dot, HEAD, HEADS, joined, LIT, long, MOUNT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -81,6 +82,33 @@ describe("the room as solid things", () => {
     expect(ahead!.far).toBeGreaterThan(first.cz - (second.cz - second.z / 2) - 0.2);
     const up = met(lit, [first.cx + 0.2, 1.5, first.cz + 0.3], [0, 1, 0]);
     expect(up!.piece.stuff).toBe("pane");
+  });
+
+  it.each(["black", "slats"] as const)("lights floor and ceiling from behind the edges of the passage's lining (%s), and nothing under a bench", (lining) => {
+    const { plan, solid } = room(20, "black", lining);
+    const lit = litRoom(solid);
+    const { x, h, south, north } = plan.passage!;
+    const strips = solid.strips.filter((strip) => strip.group === "strips" && strip.at[2] < south && strip.at[2] > north);
+    expect(strips).toHaveLength(4);
+    for (const { at, way } of strips) {
+      // Behind the lining's face, and looking away from it into the passage at half a right angle.
+      expect(Math.abs(at[0])).toBeGreaterThan(x / 2);
+      expect(Math.sign(way[0])).toBe(-Math.sign(at[0]));
+      expect(Math.abs(way[1])).toBeCloseTo(Math.SQRT1_2, 9);
+      const hit = met(lit, at, way)!;
+      expect(way[1] < 0 ? ["floor"] : lining === "black" ? ["lacquer"] : ["slat", "felt"]).toContain(hit.piece.stuff);
+      expect(hit.far).toBeLessThan(0.1);
+      // Up the lining itself it sends nothing.
+      expect(met(lit, at, [0, -Math.sign(way[1]), 0])!.far).toBeLessThan(0.02);
+    }
+    // From any height in the passage the recess behind the edge is shut, to its ends.
+    for (const y of [0.01, 0.04, h - 0.04, h - 0.01]) {
+      for (const side of [-1, 1]) {
+        for (const along of [0, 0.3, 3, 30]) expect(met(lit, [side * (x / 2 + 0.03), y, (south + north) / 2], [side, 0, along])?.piece.stuff).toBe("metal");
+      }
+    }
+    // Under a bench there is its own shadow.
+    for (const { at } of solid.strips) for (const bench of benchesOf(plan)) expect(Math.hypot(at[0] - bench.x, at[2] - bench.z)).toBeGreaterThan(0.3);
   });
 
   it("aims a spot at every work with nothing in its way, and lights the wall behind each", () => {
@@ -294,6 +322,8 @@ describe("the passage's slats from afar", () => {
     const { x, h } = plan.passage!;
     expect([far.half, far.high]).toEqual([x / 2, h]);
     expect(far.values).toHaveLength(far.count * 9 * 4);
+    // How far along a slat the shader takes a place to be.
+    const words = new Function("over", "p", "uLining", `return ${/float along = (over .+?);/.exec(PHOTO_FRAGMENT)![1]};`);
     const ways: Triple[] = [[1, 0, 0], [-1, 0, 0], [0, -1, 0]];
     for (let row = 0; row < 9; row += 1) {
       const lining = Math.floor(row / 3);
@@ -302,7 +332,8 @@ describe("the passage's slats from afar", () => {
         const [s, t, ds, dt] = far.values.slice((row * far.count + k) * 4);
         for (const along of [0, 0.3, 1]) {
           // The place told for a slat that far along is on the piece of it that faces that way, just there.
-          const place: Triple = lining === 2 ? [(2 * along - 1) * far.half, 0, 0] : [0, along * h, 0];
+          const place: Triple = lining === 2 ? [(2 * along - 1) * (far.half + LIT.deep), 0, 0] : [0, LIT.high + along * (h - 2 * LIT.high), 0];
+          expect(words(lining === 2, { x: place[0], y: place[1] }, { y: far.half, z: far.high })).toBeCloseTo(along, 3);
           const piece = lit.pieces.find((one) => {
             if (one.stuff !== "slat" || dot(facing(one), way) < 0.99) return false;
             const [x0, y0, w, high] = lightPlace(one.rect!, lit.size);

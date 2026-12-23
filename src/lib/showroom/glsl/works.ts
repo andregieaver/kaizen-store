@@ -72,7 +72,7 @@ vec2 strokesAt(vec2 at, vec2 size, float reach, float level) {
 
 // Long low ridges side by side, none like the next nor the same for long: the threads of a cloth, or the tracks of a brush's hairs. across: which way it is over them, per: how many there are in
 // a metre across, and how often each changes along.
-vec2 ridges(vec2 q, vec2 across, vec2 per, float own) { return across * (noise(vec3(dot(q, across) * per.x, dot(q, vec2(-across.y, across.x)) * per.y, own)) - 0.5); }
+vec2 ridges(vec2 q, vec2 across, vec2 per, float own) { return across * (field(vec2(dot(q, across) * per.x, dot(q, vec2(-across.y, across.x)) * per.y), own) - 0.5); }
 
 // Paint on its cloth. q: metres from its middle. Its own colour is returned.
 vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
@@ -90,8 +90,8 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   // In a dark ground a file has no strokes to show, but the brush left them there too: from where the tracks of its hairs run together, one here and there still finds the lamp.
   float rim = 0.0;
   if (uRest > 0.5 && seen * uPainted > 0.0) {
-    float here = noise(vec3(q * 120.0, 2.0 + float(uWork))), some = dark * smoothstep(0.0005, 0.001, wide) * smoothstep(0.64, 0.84, here);
-    if (some > 0.0) lean += some * smoothstep(0.62, 0.84, noise(vec3(260.0 * q.x + 90.0 * q.y, 560.0 * q.y - 190.0 * q.x, 8.0))) * vec2(0.8 * swell.x, 0.2);
+    float here = field(q * 120.0, 2.0 + float(uWork)), some = dark * smoothstep(0.0005, 0.001, wide) * smoothstep(0.64, 0.84, here);
+    if (some > 0.0) lean += some * smoothstep(0.62, 0.84, field(vec2(260.0 * q.x + 90.0 * q.y, 560.0 * q.y - 190.0 * q.x), 8.0)) * vec2(0.8 * swell.x, 0.2);
     rim = seen * uPainted * smoothstep(0.07, 0.17, length(lean)) * smoothstep(0.52, 0.76, here);
     lean *= 1.0 + 1.8 * rim;
     s.rough = mix(s.rough, 0.3, 0.8 * rim);
@@ -101,11 +101,11 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   // Black paint has no colour for a relief to shade, only the lamp's gleam, and that would make an engraving of it: so it gets less.
   float close = 1.0 - smoothstep(0.0003, 0.00062, uRest > 0.5 ? wide : 1.8 * wide);
   if (close > 0.0) {
-    float thin = uPainted > 0.0 ? noise(vec3(q * 21.0, float(uWork))) - 0.55 : 0.2, much = close * (1.0 - rim) * (1.0 - 0.6 * dark) * smoothstep(0.0, 0.3, abs(thin));
+    float thin = uPainted > 0.0 ? field(q * 21.0, float(uWork)) - 0.55 : 0.2, much = close * (1.0 - rim) * (1.0 - 0.6 * dark) * smoothstep(0.0, 0.3, abs(thin));
     if (thin > 0.0) lean += 0.19 * much * (ridges(q, vec2(1.0, 0.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 31.0) + ridges(q, vec2(0.0, 1.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 32.0));
     else {
       vec2 run = strokesAt(at, size, 0.007, log2(0.006 * float(textureSize(uPicture, 0).x) / size.x)) + 0.1 * vec2(cos(9.0 * swell.x), sin(9.0 * swell.x));
-      float turned = atan(run.y, run.x) * 2.5464791 + 0.8 * noise(vec3(q * 90.0, 3.0)), way = floor(turned), turn = way * 0.3926991;
+      float turned = atan(run.y, run.x) * 2.5464791 + 0.8 * field(q * 90.0, 3.0), way = floor(turned), turn = way * 0.3926991;
       lean += 0.36 * much * uPainted * smoothstep(0.0, 0.12, 0.5 - abs(turned - way - 0.5)) * ridges(q, vec2(cos(turn), sin(turn)), vec2(1500.0, 60.0), 40.0 + mod(way, 8.0));
     }
   }
@@ -132,17 +132,17 @@ vec3 clothSeen(inout Face s, vec2 at, vec2 size, float deep, float over, float w
     // Painted round by hand: the colours at the picture's edge go on over the side, drawn out, run together and a shade darker. Were the picture itself turned
     // over like a page, it would meet its own mirror image along the edge, and make a butterfly at the corner, as no canvas does.
     float run = lying ? at.x * size.x : at.y * size.y, high = lying ? size.y : size.x, gone = smoothstep(0.0, 0.009, deep), w = float(uWork);
-    float in_ = (0.2 * deep + 0.003 * gone * noise(vec3(run * 60.0, 1.0, w))) / high, along = (run + 0.18 * deep * (noise(vec3(run * 30.0, deep * 25.0, 5.0 + w)) - 0.5)) / (lying ? size.x : size.y);
+    float in_ = (0.2 * deep + 0.003 * gone * wave(run * 60.0, w)) / high, along = (run + 0.18 * deep * (field(vec2(run * 30.0, deep * 25.0), 5.0 + w) - 0.5)) / (lying ? size.x : size.y);
     in_ = (lying ? at.y : at.x) > 0.5 ? 1.0 - in_ : in_;
     own = textureLod(uPicture, clamp(lying ? vec2(along, in_) : vec2(in_, along), 0.0, 1.0), max(log2(max(wide, 0.0036 * gone) * float(textureSize(uPicture, 0).x) / size.x), 0.0)).rgb;
     // The brush was drawn over the edge, and its hairs left their tracks; a print has none there either.
-    own *= 1.0 - gone * (0.12 + 0.34 * uPainted * (1.0 - smoothstep(0.0006, 0.0022, wide)) * (noise(vec3(run * 640.0, deep * 38.0, w)) * 0.6 + 0.4 * noise(vec3(run * 210.0, deep * 60.0, w)) - 0.5));
+    own *= 1.0 - gone * (0.12 + 0.34 * uPainted * (1.0 - smoothstep(0.0006, 0.0022, wide)) * (field(vec2(run * 640.0, deep * 38.0), w) * 0.6 + 0.4 * field(vec2(run * 210.0, deep * 60.0), w) - 0.5));
     s.rough = 0.66;
   } else if (dot(uSides.rgb, vec3(1.0)) > 1.0) {
     // Primed white, and here and there a stroke that went on past the edge.
     vec2 lies = lying ? vec2(at.x, step(0.5, at.y)) : vec2(step(0.5, at.x), at.y);
-    float along = dot(at * size, vec2(1.0)), past_ = 0.0035 * smoothstep(0.45, 0.9, noise(vec3(along * 38.0, 3.0, float(uWork)))) + 0.0012 * noise(vec3(along * 260.0, 9.0, float(uWork)));
-    own = mix(own * (0.97 + 0.04 * noise(vec3(along * 90.0, deep * 300.0, 1.0))), textureLod(uPicture, lies, 2.0).rgb, 0.85 * (1.0 - smoothstep(past_ - 0.0004 - wide, past_ + 0.0004 + wide, deep)));
+    float along = dot(at * size, vec2(1.0)), past_ = 0.0035 * smoothstep(0.45, 0.9, wave(along * 38.0, 3.0 + float(uWork))) + 0.0012 * wave(along * 260.0, 90.0 + float(uWork));
+    own = mix(own * (0.97 + 0.04 * field(vec2(along * 90.0, deep * 300.0), 1.0)), textureLod(uPicture, lies, 2.0).rgb, 0.85 * (1.0 - smoothstep(past_ - 0.0004 - wide, past_ + 0.0004 + wide, deep)));
   }
   float fold = abs(over - 0.004 - 0.55 * deep);
   own *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, max(0.0006, wide), fold)) * min(1.0, 0.0006 / max(wide, 0.0006));
@@ -168,7 +168,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
     float close = 1.0 - smoothstep(0.0003, 0.0009, wide);
     if (close > 0.0) {
       // Pores: short dark lines along the grain, open where the wood was sanded across them.
-      float pore = smoothstep(0.62, 0.86, noise(vec3((run + 0.41 * board) * 2300.0, along * 95.0 + 9.0 * board, 4.0))) * smoothstep(0.35, 0.6, noise(vec3(run * 260.0, along * 14.0, 7.0 + board)));
+      float pore = smoothstep(0.62, 0.86, field(vec2((run + 0.41 * board) * 2300.0, along * 95.0 + 9.0 * board), 4.0)) * smoothstep(0.35, 0.6, field(vec2(run * 260.0, along * 14.0), 7.0));
       s.tone *= 1.0 - 0.42 * close * pore;
       s.rough += 0.2 * close * pore;
     }
@@ -182,7 +182,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   }
   s.n = normalize(s.n);
   // Hands and years have rubbed its edges, here more and there less: paler there, and smoother.
-  float arris = front ? min(run, uBar - run) : min(abs(run), abs(run - uBar)), worn = (1.0 - smoothstep(0.0003, max(0.0014, 1.3 * wide), arris)) * min(1.0, 0.0011 / max(wide, 0.0011)) * smoothstep(0.38, 0.72, noise(vec3(along * 17.0, 31.0 * board, 3.0)));
+  float arris = front ? min(run, uBar - run) : min(abs(run), abs(run - uBar)), worn = (1.0 - smoothstep(0.0003, max(0.0014, 1.3 * wide), arris)) * min(1.0, 0.0011 / max(wide, 0.0011)) * smoothstep(0.38, 0.72, field(vec2(along * 17.0, 31.0 * board), 3.0));
   s.tone = mix(s.tone, 1.3 * s.tone + 0.02, 0.6 * worn);
   s.rough -= 0.07 * worn;
   if (front) {
@@ -199,4 +199,4 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
 `;
 
 /** What of a work lies behind its glass, where it has one. */
-export const GLAZED = `(vStuff == ${id("work")} || vStuff == ${id("mount")})`;
+export const GLAZED = `(OF == ${id("work")} || OF == ${id("mount")})`;
