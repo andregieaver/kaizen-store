@@ -152,7 +152,7 @@ vec3 clothSeen(inout Face s, vec3 own, vec2 at, vec2 size, float deep, float ove
 float onPane(vec2 q, vec2 lip) {
   vec2 arm = q - vec2(0.5 * speck(vec3(float(uWork), 4.0, 6.0)) - 0.25, -0.75);
   float wiped = field(vec2(length(arm) * 42.0, atan(arm.x, arm.y) * 2.3 + float(uWork)), 11.0);
-  return 0.013 * smoothstep(0.42, 0.85, wiped) + 0.02 * exp(-(lip.x + lip.y) / 0.011) + (q.y < 0.0 ? 0.014 * exp(-lip.y / 0.0035) : 0.0);
+  return 0.003 + 0.017 * smoothstep(0.4, 0.85, wiped) + 0.02 * exp(-(lip.x + lip.y) / 0.011) + (q.y < 0.0 ? 0.014 * exp(-lip.y / 0.0035) : 0.0);
 }
 
 // One of a frame's bars. in_: how far in from the frame's outer edges, sideways and up; run: the same across this bar, from its outer side (under 0)
@@ -203,7 +203,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   } else if (black) {
     // Ash stained black and waxed: the stain went deeper into one stick than into the next, on one the grain still shows and on another hardly, and no two frames are of the same black.
     float vein = grain.g / 0.193;
-    s.tone *= (1.4 + 1.8 * batch) * (0.8 + 0.4 * board) * mix(1.0, vein * vein * vein, 0.15 + 0.4 * fract(5.0 * board)) * (1.0 - 0.4 * pore) * mix(vec3(1.14, 1.0, 0.86), vec3(0.95, 1.0, 1.08), fract(13.0 * batch));
+    s.tone *= (1.1 + 1.5 * batch) * (0.8 + 0.4 * board) * mix(1.0, vein * vein * vein, 0.15 + 0.4 * fract(5.0 * board)) * (1.0 - 0.4 * pore) * mix(vec3(1.14, 1.0, 0.86), vec3(0.95, 1.0, 1.08), fract(13.0 * batch));
     s.rough = clamp(0.3 + 0.1 * (board - 0.5) + 0.35 * (1.0 - vein) + 0.2 * pore, 0.2, 0.42);
     // Its fibres lie along the stick and throw light across it: so a bar that lies shines under its lamp, and one that stands does not, and where the two meet one sees the mitre.
     if (uRest > 0.5) {
