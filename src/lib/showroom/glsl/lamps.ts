@@ -1,7 +1,7 @@
 // The lamps as they are seen, and as dull surfaces mirror them (D1080). Part of `photo-shaders.ts`.
 
 import { HEAD_RADIUS, RAIL_WIDE } from "../options";
-import { HEAD, HEADS, TRACK } from "../solid";
+import { HEAD, HEADS, LEDGE, TRACK } from "../solid";
 import { BEAM, LENS } from "./straight";
 import { f, id } from "./words";
 
@@ -95,6 +95,8 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     vec2 q = vec2(dot(w, two.xyz) / one.w, dot(w, up) / two.w) / z;
     much = PI * at.w * ${BEAM} / far2 * reckoned(rough, far);
   } else {
+    // Those on the ledge under the ceiling light that alone: from well below them the ledge is always in the way.
+    if (abs(at.y - uHigh.y + ${f(LEDGE.under)}) < 0.04 && p.y < at.y - 1.0) return 0.0;
     // Where along it: near the place the ray straight back from the surface passes it, and as far about that as the surface spreads its mirror.
     float reach = length(one.xyz);
     vec3 run = one.xyz / reach, w = p - at.xyz;

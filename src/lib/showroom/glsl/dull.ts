@@ -20,7 +20,7 @@ export function waysFrom(e: ArrayLike<number>, m: ArrayLike<number>): number[] {
 export const DULL_FROM = 0.05;
 /** How many places each dot gathers from. */
 const TAPS = 16;
-/** On the move a strip's mirror picture is asked for at so many places, and so many of the brightest lamps get a ray each: in the small picture, and in the large. */
+/** On the move a strip's mirror picture is asked for at so many places, and so many get a ray each, half of them lamps and half strips: in the small picture, and in the large. */
 const PLACES = 3;
 const LOOKED_FOR = [4, 2] as const;
 
@@ -52,36 +52,37 @@ float sends(float f0, float rough, float c) {
   return f0 * (1.0 - 1.2 * a * a) + (1.0 - f0) * pow(1.0 - c, 5.0) / (1.0 + lost);
 }
 // The lamps and strips in a dull surface as gleam() has them at rest, but with nothing left to chance: those that count most are each looked
-// for by a ray of their own, and the rest taken to be hidden as often as they are.
+// for by a ray of their own, and the rest taken to be hidden as often as they are: the lamps by the lamps' word, the strips by the strips'.
 vec3 gleams(vec3 p, vec3 v, vec3 n, float rough, float f0) {
+  const int EACH = LOOKED_FOR / 2;
   vec4 best[LOOKED_FOR];
-  bool strips[LOOKED_FOR];
   for (int k = 0; k < LOOKED_FOR; k++) best[k] = vec4(0.0);
-  vec3 back = reflect(-v, n), d, lit, got = vec3(0.0);
-  float sum = 0.0, looked = 0.0;
+  vec3 back = reflect(-v, n), d, lit;
+  vec2 sum = vec2(0.0), looked = vec2(0.0), got = vec2(0.0);
   for (int i = 0; i < uMany.x + uMany.y; i++) {
-    bool lamp = i < uMany.x;
-    int places = lamp ? 1 : ${PLACES};
+    int kind = i < uMany.x ? 0 : 1, places = kind == 0 ? 1 : ${PLACES};
     for (int j = 0; j < places; j++) {
       float much = asked(i, p, v, n, back, rough, f0, vec2(0.0, (float(j) + 0.5) / float(places)), false, d, lit) / float(places);
       if (!(much > 0.0)) continue;
-      sum += much;
-      int k = LOOKED_FOR - 1;
+      sum[kind] += much;
+      int from = kind * EACH, k = from + EACH - 1;
       if (much <= best[k].w) continue;
-      for (; k > 0 && much > best[k - 1].w; k--) { best[k] = best[k - 1]; strips[k] = strips[k - 1]; }
+      for (; k > from && much > best[k - 1].w; k--) best[k] = best[k - 1];
       best[k] = vec4(d, much);
-      strips[k] = !lamp;
     }
   }
-  if (sum < 0.0004 * uUsual) return got;
-  for (int k = 0; k < (uThrift ? 1 : LOOKED_FOR) && best[k].w > 0.03 * sum; k++) {
-    looked += best[k].w;
+  float all = sum.x + sum.y;
+  if (all < 0.0004 * uUsual) return vec3(0.0);
+  for (int k = 0; k < LOOKED_FOR; k++) {
+    int kind = k / EACH;
+    if (best[k].w <= 0.02 * all || uThrift && k > kind * EACH) continue;
+    looked[kind] += best[k].w;
     float off = length(best[k].xyz);
     Met met;
-    if (meets(p + n * 0.0006, best[k].xyz / off, off - 0.03, true, met)) continue;
-    got += best[k].w * (strips[k] ? uStripLit / uStripLit.g : uLensLit / uLensLit.g);
+    if (!meets(p + n * 0.0006, best[k].xyz / off, off - 0.03, true, met)) got[kind] += best[k].w;
   }
-  return got * sum / max(looked, 1e-6);
+  vec2 seen = got * sum / max(looked, vec2(1e-6));
+  return seen.x * uLensLit / max(uLensLit.g, 1e-6) + seen.y * uStripLit / max(uStripLit.g, 1e-6);
 }`;
 
 /**
