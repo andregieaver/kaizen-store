@@ -72,6 +72,20 @@ float windowsOnly(vec3 p, vec3 n, float wide, vec2 r) {
 
 // How deep in a rectangle round 0 a place lies.
 float within(vec2 p, vec2 size) { vec2 g = size - abs(p); return min(g.x, g.y); }
+vec4 within(vec2 p, vec2 way, vec4 far, vec2 size) { return min(size.x - abs(p.x + way.x * far), size.y - abs(p.y + way.y * far)); }
+// How deep light comes into a box on its way past, that goes way aside for each metre out: between the box's back and its face (from), at the
+// place where that is deepest. That is at one of the two, or where it lies in the middle of one side, or as far in by the one side as by the
+// other: only with all of those has the shadow of a frame's corner the slant that a solid thing gives it.
+float deepest(vec2 p, vec2 way, vec2 from, vec2 size) {
+  vec2 w = way + (step(0.0, way) - 0.5) * 2e-4;
+  vec4 ends = vec4(from, clamp(-p / w, from.x, from.y));
+  float d = size.x - size.y, a = w.x - w.y, b = w.x + w.y;
+  a += (step(0.0, a) - 0.5) * 2e-5;
+  b += (step(0.0, b) - 0.5) * 2e-5;
+  vec4 even = clamp(vec4(d - p.x + p.y, d - p.x - p.y, -d - p.x - p.y, -d - p.x + p.y) / vec4(a, b, b, a), from.x, from.y);
+  vec4 g = max(within(p, way, ends, size), within(p, way, even, size));
+  return max(max(g.x, g.y), max(g.z, g.w));
+}
 
 // How much of a lamp at a is seen from p past a work: past its frame and its plaque, or, from inside its frame (own), past the edge of that.
 float past(vec3 p, vec3 a, int work, bool own, float wide) {
@@ -91,15 +105,13 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   }
   float seen = 1.0;
   if (p.z < z.y) {
-    // Where it comes past the frame's back, its face, and in between the middle of it: the deepest of those tells.
-    vec2 from = vec2(max(z.x - p.z, 0.0), z.y - p.z), size = vec2(at.w, x.z), mid = clamp(-p.xy / (way + step(abs(way), vec2(1e-4)) * 2e-4), from.x, from.y);
-    float deep = max(max(within(p.xy + way * from.x, size), within(p.xy + way * from.y, size)), max(within(p.xy + way * mid.x, size), within(p.xy + way * mid.y, size)));
-    seen = 1.0 - edge(deep, lamp * from.y + least);
+    vec2 from = vec2(max(z.x - p.z, 0.0), z.y - p.z);
+    seen = 1.0 - edge(deepest(p.xy, way, from, vec2(at.w, x.z)), lamp * from.y + least);
   }
   float up = ${f(CARD.thick)} - p.z;
   if (up > 0.0001) {
     vec2 card = texelFetch(uHung, ivec2(6, work), 0).xy, size = vec2(${f(PLAQUE.wide / 2)}, ${f(CARD.high / 2)});
-    seen *= 1.0 - edge(max(within(p.xy - card, size), within(p.xy + way * up - card, size)), lamp * up + least);
+    seen *= 1.0 - edge(deepest(p.xy - card, way, vec2(0.0, up), size), lamp * up + least);
   }
   return seen;
 }
