@@ -862,5 +862,13 @@ void main() {
   }
   float straight;
   L += uSunLit * sunHere(vPlace, vWay, wide, vec2(0.0), true, straight);
-  outColor = vec4(pressed(own.rgb * uTint * L * leaves * uHeld), own.a);
+  own.rgb *= uTint;
+#ifndef MANY
+  // Letters cut from matt film and rubbed on by hand. Aslant they shine more than the paint round them, and nowhere quite evenly: a roller painted the wall they lie on, and here and there a little
+  // air was left under them. Their upper edges, a tenth of a millimetre high, hold a hairline of the light that comes from above; but a dot of their picture is wider than that, and so has its share.
+  vec2 q = vUv * vec2(3.6, 1.0);
+  float shine = (0.02 + 0.24 * pow(1.0 - max(dot(normalize(uEye - vPlace), vWay), 0.0), 4.0)) * (0.55 + 0.9 * field(q * 9.0, 5.0) + 0.7 * smoothstep(0.88, 0.95, field(q * 26.0, 6.0)));
+  own.rgb += shine + max(own.a - texture(uMap, vUv + vec2(0.0, 1.0 / float(textureSize(uMap, 0).y))).a, 0.0) * 0.0003 / max(wide, 0.0024);
+#endif
+  outColor = vec4(pressed(own.rgb * L * leaves * uHeld), own.a);
 }`;
