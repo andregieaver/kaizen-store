@@ -122,7 +122,7 @@ jobs:
           VIEWS: ${{ inputs.views }}
         run: |
           mkdir -p page/lights
-          cp -r services/light/page/index.html services/light/page/draw.mjs services/light/page/pictures page/
+          cp -r services/light/page/index.html services/light/page/*.mjs services/light/page/pictures page/
           cp -r public/showroom page/showroom
           if [ -n "$LOOKS" ]; then printf '%s' "$LOOKS" > page/looks.json; else cp services/light/looks.json page/looks.json; fi
           printf '%s' "$VIEWS" > page/views.json

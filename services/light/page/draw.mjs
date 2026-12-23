@@ -1,5 +1,5 @@
 // draw.mjs <page's folder> <views.json> <number of the view> <out folder> : draws one view of a room and writes <its name>.png. A view:
-// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, walk?: { from: { x, z, yaw, pitch }, pictures?: 6 } }.
+// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, angle?: "d3d11", walk?: { from: { x, z, yaw, pitch }, pictures?: 6 } }.
 // With `walk` the visitor comes to the pose from there: each picture on the way is written as it is seen on the move (<its name>-1.png and on, the last
 // of them from the pose itself), and then the one at rest. Drawn without a graphics card, so minutes a view. On Windows the browser hands the shaders
 // to Direct3D and on a Mac to Metal, as it does on visitors' own machines: how long they take to be made there is said for each view.
@@ -8,6 +8,8 @@ import { createServer } from "node:http";
 import path from "node:path";
 
 import { chromium } from "playwright-core";
+
+import { listen, said } from "./clock.mjs";
 
 const [folder, list, number, out] = process.argv.slice(2);
 const view = JSON.parse(readFileSync(list, "utf8"))[Number(number)];
@@ -26,18 +28,30 @@ const server = createServer((ask, answer) => {
     answer.writeHead(404).end();
   }
 }).listen(0);
-const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" }), args: [`--use-angle=${{ win32: "d3d11-warp", darwin: "metal" }[process.platform] ?? "swiftshader"}`, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" }), args: [`--use-angle=${view.angle ?? { win32: "d3d11-warp", darwin: "metal" }[process.platform] ?? "swiftshader"}`, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: view.scale ?? 1 });
 const wrong = [];
 page.on("pageerror", (error) => wrong.push(error.message));
 page.on("console", (message) => message.type() === "error" && wrong.push(message.text()));
 const more = JSON.stringify({ ...(view.scale > 1 ? {} : { quality: "low" }), ...view.more });
+const clock = view.clock ? await listen(page) : null;
 const opened = Date.now();
 await page.goto(`http://localhost:${server.address().port}/index.html?room=${view.room}&more=${encodeURIComponent(more)}${view.light ? `&light=${view.light}` : ""}`);
-await page.waitForFunction(() => window.room, null, { timeout: 60_000 });
+const card = await page.evaluate(() => {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  return gl ? gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL) : "no graphics card that knows WebGL 2";
+});
+console.log(`${view.name}: drawn by ${card}`);
+/** Waits for the page, and says what the page said where it does not come. */
+const until = (there, timeout) =>
+  page.waitForFunction(there, null, { timeout }).catch((error) => {
+    throw new Error(`${error.message} The page said: ${wrong.join(" ") || "nothing"}. Not there: ${missing.join(", ") || "nothing"}`);
+  });
+await until(() => window.room, 120_000);
 await page.evaluate(() => window.room.ready);
-await page.waitForFunction(() => ["on", "other", "failed"].includes(window.heard.at(-1)), null, { timeout: 900_000 });
+await until(() => ["on", "other", "failed"].includes(window.heard.at(-1)), 900_000);
 const look = Math.round((Date.now() - opened) / 1000);
+if (clock) console.log(`${view.name}: ${JSON.stringify(await page.evaluate(() => window.when))}\n${await said(page, clock)}`);
 const state = await page.evaluate(() => window.heard.at(-1));
 if (state !== "on") throw new Error(`The room did not take its light: ${state}. ${wrong.join(" ")}`);
 if (view.set) await page.evaluate((options) => window.room.set(options), view.set);
@@ -57,10 +71,6 @@ const { picture, samples } = await page.evaluate(([pose, most]) => window.take(p
 // A work that did not come hangs there grey, and the picture is worth nothing.
 if (missing.length > 0) throw new Error(`Not there: ${[...new Set(missing)].join(", ")}`);
 written(view.name, picture);
-const card = await page.evaluate(() => {
-  const gl = document.createElement("canvas").getContext("webgl2");
-  return gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info").UNMASKED_RENDERER_WEBGL);
-});
-console.log(`${view.name}: the look was there after ${look} s, ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s by ${card}${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
+console.log(`${view.name}: the look was there after ${look} s, ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
 await browser.close();
 server.close();
