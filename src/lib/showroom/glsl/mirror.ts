@@ -134,11 +134,11 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); blurred = 0.02 + 0.45 * smoothstep(0.15, 0.7, worn); }
   else worn = 0.1 * field(p.xz * 1.1, 2.0);
   vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), to = min(on, size - on), lean = slopeOf(mirror, q);
-  if (rest) foot = vec2(1e-5);
-  vec2 line = onLine(to, ${f(JOINT)}, foot), cut_ = onLine(to, ${f(JOINT + GROUND)}, foot) - line;
+  // At rest a dot is looked at in two hundred places: a joint thinner than the dot would still be a row of dashes, if each of them found all of it or nothing.
+  vec2 line = onLine(to, ${f(JOINT)}, rest ? 0.35 * foot : foot), cut_ = rest ? step(${f(JOINT)}, to) * step(to, vec2(${f(JOINT + GROUND)})) : onLine(to, ${f(JOINT + GROUND)}, foot) - line;
   float seam = max(line.x, line.y), ground = min(max(cut_.x, cut_.y), 1.0 - seam);
   // A thin veil hides more of what is behind it the flatter it is looked at.
-  float veil = 1.0 - exp(-(0.002 + 0.095 * worn) / max(c, 0.1));
+  float veil = 1.0 - exp(-(0.002 + 0.14 * worn) / max(c, 0.1));
   Plate made = Plate(n, face + silverOf(mirror, c), 0.5 * veil, up, 0.0);
   if (rest) {
     // From the glass's upper face, or from the silver under it. Both weigh as much, so nothing is left to chance where both show the same.
