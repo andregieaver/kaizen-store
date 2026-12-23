@@ -2,7 +2,7 @@
 
 import { RAIL_OFFSET } from "../options";
 import { LEDGE } from "../solid";
-import { f, id } from "./words";
+import { f, id, is } from "./words";
 
 /** How far under the ceiling the strips lie that light it, and how far from their wall (`ledge` in `solid.ts`). */
 const COVE = { under: LEDGE.under - 0.009, off: 0.04 };
@@ -287,4 +287,4 @@ void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
 }
 `;
 /** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or part of a bench has any to speak of. */
-export const RELIEF_STUFFS = (["wall", "ceiling", "plate", "seat", "steel"] as const).map((stuff) => `vStuff == ${id(stuff)}`).join(" || ");
+export const RELIEF_STUFFS = is("wall", "ceiling", "plate", "seat", "steel");

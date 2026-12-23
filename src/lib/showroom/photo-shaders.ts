@@ -18,7 +18,7 @@ import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
-import { f, id } from "./glsl/words";
+import { f, id, is } from "./glsl/words";
 import { AT_BACK, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
 import { BACKING, LIT, SLAT, STUFFS } from "./solid";
@@ -55,6 +55,28 @@ const float uRest = 1.0, uMirrored = 1.0;
 const float uRest = 0.0;
 uniform float uMirrored;             // how much of what a surface mirrors is seen in it, over the light around: the programs that look for it come later, and it comes in softly
 #endif
+// A room is drawn by several programs, each for some of what it is made of (photo-kinds.ts). What only the others draw is ruled out here, and with it all that hangs on it falls away
+// before a program is made. MATT: no ray goes on from what it draws. On a walk that is most of a room, since what a dull thing mirrors is blurred to the light around it; and such a
+// program is made in a tenth of the time that one takes which follows rays.
+#ifdef MATT
+const bool SENDS = false;
+#else
+const bool SENDS = true;
+#endif
+#if defined(WALLS)
+const bool PAINTED = true, UNDER = false, HOLLOW = false, THING = false, GLOSSY = false, SILVERY = false, HUNG = false;
+#elif defined(GROUND) || defined(DULL)
+const bool PAINTED = false, UNDER = true, HOLLOW = false, THING = false, GLOSSY = false, SILVERY = false, HUNG = false;
+#elif defined(THINGS)
+// Lacquer and glass are drawn as things among others until the program that shows the room in them is there.
+const bool PAINTED = false, UNDER = false, HOLLOW = false, THING = true, GLOSSY = true, SILVERY = false, HUNG = false;
+#elif defined(GLOSS)
+const bool PAINTED = false, UNDER = false, HOLLOW = false, THING = false, GLOSSY = true, SILVERY = true, HUNG = false;
+#elif defined(WORK)
+const bool PAINTED = false, UNDER = false, HOLLOW = false, THING = false, GLOSSY = false, SILVERY = false, HUNG = true;
+#else
+const bool PAINTED = true, UNDER = true, HOLLOW = true, THING = true, GLOSSY = true, SILVERY = true, HUNG = false;
+#endif
 uniform float uFrame, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
@@ -73,28 +95,33 @@ vec3 bleach(vec3 tone) { return 0.4 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
 ${FLOOR}${PAINT}${FOOT}${WOOD}${HEADS_FACE}${CLOTH}
 // What a surface is by its colour, shine and glass alone.
 Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a, uFine[stuff].x, n); }
-// What a surface is made of, at a place on it. at: the place in its own pattern. wide: how much of it one look covers, in metres. near: it is
-// looked at, not met by a ray, so its pictures are read by how they lie on the screen.
+// What a surface is made of, at a place on it. at: the place in its own pattern. wide: how much of it one look covers, in metres. near: it is looked at, not met by a ray, so its
+// pictures are read by how they lie on the screen; and it can only be of what this program draws.
+#ifdef MATT
+#define MET false
+#else
+#define MET !near
+#endif
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   Face s = plainFace(stuff, n);
-  if (stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
-  else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n);
-  else if (stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
-  else if (stuff == ${id("plate")}) plateFace(s, p, n, at, wide, near);
-  else if (stuff == ${id("gap")}) gapFace(s, p, wide);
-  else if (stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
+  if ((UNDER || MET) && stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
+  else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) paintFace(s, stuff, p, n);
+  else if (MET && stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
+  else if ((THING || MET) && stuff == ${id("plate")}) plateFace(s, p, n, at, wide, near);
+  else if ((HOLLOW || MET) && stuff == ${id("gap")}) gapFace(s, p, wide);
+  else if ((THING || MET) && stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
 #ifdef BENCHES
-  else if (stuff == ${id("seat")}) seatFace(s, at, wide, near);
-  else if (stuff == ${id("steel")}) steelFace(s, p, n, wide, near);
+  else if ((THING || MET) && stuff == ${id("seat")}) seatFace(s, at, wide, near);
+  else if ((THING || MET) && stuff == ${id("steel")}) steelFace(s, p, n, wide, near);
 #endif
 #ifdef SLATS
-  else if (stuff == ${id("slat")}) slatFace(s, p, at, wide, near);
+  else if ((THING || MET) && stuff == ${id("slat")}) slatFace(s, p, at, wide, near);
 #endif
 #ifdef LACQUER
-  else if (stuff == ${id("lacquer")}) lacquerFace(s, p, n, at, wide, near);
+  else if ((GLOSSY || MET) && stuff == ${id("lacquer")}) lacquerFace(s, p, n, at, wide, near);
 #endif
 #ifdef BLINDS
-  else if (stuff == ${id("blind")}) clothFace(s, p, n, at, wide, near);
+  else if ((THING || MET) && stuff == ${id("blind")}) clothFace(s, p, n, at, wide, near);
 #endif
   return s;
 }
@@ -220,8 +247,8 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
 }
 #endif
 
-// What the piece looked at is of. The small picture of dull mirrors is of the floor alone: told as a number that never changes, all else is left out of its program.
-#ifdef DULL
+// What the piece looked at is of. Where that is one stuff alone it is told as a number that never changes, and all else is left out of the program.
+#if defined(DULL) || defined(GROUND)
 const int OF = ${id("floor")};
 #else
 #define OF vStuff
@@ -232,13 +259,13 @@ void main() {
   if (APART && !dullFloor(vStuff)) discard;
   vec3 V = normalize(uEye - vPlace), N = normalize(vNormal);
   float far = distance(uEye, vPlace), wide = far * uDot;
-  if (shines(OF)) {
+  if ((THING || HUNG) && shines(OF)) {
     // A lit strip is burnt out and no more: drawn as bright as it is its edge would be all steps. How much of the dot it fills is told below nothing in the fourth number, for its glow (film.ts).
     bool line = OF == ${id("strip")};
     outColor = vec4(pressed(held(lampSeen(OF, -V, N), line ? 2.0 * uUsual : 1e3)), line ? -1.0 : 0.0);
     return;
   }
-  bool window_ = OF == ${id("window")}, pane = window_ || OF == ${id("pane")};
+  bool window_ = ${is("window")}, pane = window_ || ${is("pane")};
   int silver = -1;
   Plate plate = Plate(N, vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
   vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
@@ -249,11 +276,11 @@ void main() {
   floorFace(s, OF, vPlace, N, wide, true);
 #endif
 #else
-  silver = mirrorOf(OF, vPlace, N);
+  if (SILVERY) silver = mirrorOf(OF, vPlace, N);
   Face s = Face(vec3(0.0), 0.0, 0.0, N);
-  if (silver < 0) {
+  if (!SILVERY || silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
-    if (OF == ${id("wall")} || OF == ${id("ceiling")}) paintNear(s, OF, vPlace, N, wide);
+    if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, wide);
   } else {
     // A mirror: what is seen of it itself is what lies on it.
     plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
@@ -295,7 +322,7 @@ void main() {
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
   L *= 1.0 + 0.45 * (s.n.y - N.y);
 #else
-  if (OF == ${id("seat")} || OF == ${id("steel")} || OF == ${id("plate")} && vHole < 0.0 || OF == ${id("ceiling")} && min(vSize.x, vSize.y) < 0.15 || OF == ${id("slat")} && wide < 0.006) {
+  if (${is("seat", "steel")} || ${is("plate")} && vHole < 0.0 || ${is("ceiling")} && min(vSize.x, vSize.y) < 0.15 || ${is("slat")} && wide < 0.006) {
     // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
     float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : 0.0014, reach = max(round_, wide);
@@ -313,19 +340,17 @@ void main() {
     s.rough *= 1.0 - 0.25 * rubbed;
   }
 #endif
-  // On the move the look that ends in the joint at the foot of a wall is followed as a ray is.
-  bool ends = uRest < 0.5 && !APART && OF == ${id("gap")} && N.y > -0.5;
 #ifndef WORK
-  if (OF == ${id("gap")}) L = vec3(0.0);
-  if (uRest > 0.5 && OF == ${id("gap")} && N.y > -0.5) {
-    // That joint has no light of its own on the sheet: it gets what lies on the floor before it. A mirror floor throws nothing into it.
+  if (${is("gap")}) L = vec3(0.0);
+  if (${is("gap")} && N.y > -0.5) {
+    // The joint at the foot of a wall has no light of its own on the sheet: it gets what lies on the floor before it. A mirror floor throws nothing into it.
     Met below;
     if (meets(vPlace + N * 0.0006, normalize(0.05 * N - vec3(0.0, vPlace.y, 0.0)), 1.0, false, below) && mirrorOf(${id("floor")}, vPlace, vec3(0.0, 1.0, 0.0)) < 0) { vec4 lit = pieceDot(below.piece, 4); L = textureLod(uLight, lit.xy + lit.zw * below.st, 0.0).rgb; }
   }
 #endif
   vec3 around_ = L;
 #ifndef WORK
-  if (OF == ${id("floor")} && silver < 0) L *= standing(vPlace, wide);
+  if (${is("floor")} && silver < 0) L *= standing(vPlace, wide);
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
 #endif
   vec3 faces = s.n, others = vec3(0.0), instead = vec3(0.0);  // the way it faces for the light on it; what lamps add to that from close by; and what stands for it where it lies far off
@@ -342,19 +367,17 @@ void main() {
   }
   const bool plaster = false, matt = false;
 #else
-  bool plaster = OF == ${id("wall")} || OF == ${id("ceiling")};
-  if (!pane && !APART) {
-    others = inTube(OF, vPlace, N, vAt);
-    if (OF == ${id("ceiling")}) others += overLamps(vPlace);
-  }
+  bool plaster = ${is("wall", "ceiling")};
+  if (${is("metal")}) others = inTube(OF, vPlace, N, vAt);
+  if (${is("ceiling")}) others = overLamps(vPlace);
 #ifdef LACQUER
-  if (OF == ${id("lacquer")}) gloss = vec3(s.tone.g / uTone[OF].g);
+  if (${is("lacquer")}) gloss = vec3(s.tone.g / uTone[OF].g);
 #endif
 #ifdef SLATS
   vec3 whole = vec3(0.0);
   float much = 0.0;
-  bool cloth = OF == ${id("felt")};
-  if (cloth || OF == ${id("slat")}) {
+  bool cloth = ${is("felt")};
+  if (cloth || ${is("slat")}) {
     vec3 way;
     much = together(vPlace, V, wide, whole, instead, way);
     if (much > 0.0) {
@@ -378,14 +401,14 @@ void main() {
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
   }
-  bool matt = plaster || afar || OF == ${id("slat")} || OF == ${id("seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
+  bool matt = plaster || afar || ${is("slat", "seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
   // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
   // What goes astray on a mirror's grease or its ground edges is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
   // What sends a ray on: all that shines, and at rest matt paint, too.
   bool shiny = afar || glass || silver >= 0 || OF != ${id("gap")} && OF != ${id("felt")} && OF != ${id("card")} && OF != ${id("back")} && OF != ${id("mount")} && OF != ${id("slot")} && OF != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
-  bool rays = (shiny || ends) && dot(V, s.n) > 0.0;
+  bool rays = shiny && dot(V, s.n) > 0.0;
 #ifdef DULL
   outPacked = uvec4(0u);
   if (!rays) return;
@@ -393,7 +416,6 @@ void main() {
 #endif
   vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
   float rough = s.rough, f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
-  if (ends) { p += V * 0.03 / max(dot(V, N), 0.05); rough = soft = 0.0; }
   // Oak and dark matt paint mirror the sun's patches all blurred, and too few of some dozen rays find one: the oak would look like sandpaper by day. So for the sun alone each
   // ray has eight looks, along ways reckoned through the bare rooms. A dull floor has them too. But things stand between it and the walls, so there they only count when the ray itself finds the bare room.
   // Where a mirror throws the sun about there is no such reckoning, and its programs leave all of it out. No work is so.
@@ -416,14 +438,22 @@ void main() {
   int shown = 2;      // which of the two shows it: the floor (0), the ceiling (1), or neither by itself (2)
   bool by = false, again = false;  // the ray goes by the edge of what the last one met (mirror.ts, insideOf); and the last one did so
   bool mirrored = false;  // what it met is seen in mirrors alone
+  bool comes = false;     // a walk's rays go on from it
+  vec3 before = vec3(0.0);  // and what it shows without them
   vec3 d = -V, from = p, past = p, nearer = vec3(0.0);
   float takes = 1.0;
   Met met = Met(0.0, 0, 0.0, vec2(0.0), N);
-  for (int k = 0; k <= GOES; k++) {
+#ifdef MATT
+  const int k = 0;  // no ray goes on from here: there is the first turn alone
+#else
+  for (int k = 0; k <= GOES; k++)
+#endif
+  {
     bool first = k == 0, there = !pane && !APART;  // there: something that light falls on
     vec3 q = vPlace, fn = faces, flat_ = N, light = L, got = vec3(0.0);
     int stuff = OF, work = own, next = -1;
     float cone = wide, most = 0.0, lost = 0.0;
+#ifndef MATT
     if (!first) {
       q = from + d * met.far;
       stuff = int(mod(met.info, 64.0) + 0.5);
@@ -453,9 +483,10 @@ void main() {
       cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       there = stuff != ${id("pane")} && stuff != ${id("window")};
     }
+#endif
     // The joint at the foot of a wall. A mirror floor or ceiling has its own way with edges (insideOf).
-    if (uRest < 0.5 && there && (first ? OF != ${id("gap")} : !mirrored || uThrift) && q.y < 0.05 + 2.0 * cone && (stuff == ${id("wall")} || stuff == ${id("floor")} || stuff == ${id("gap")}) && flat_.y > -0.5) {
-      bool in_ = stuff == ${id("gap")}, under = stuff == ${id("floor")};
+    if ((PAINTED || UNDER || SENDS) && uRest < 0.5 && there && (first || !mirrored || uThrift) && q.y < 0.05 + 2.0 * cone && (stuff == ${id("wall")} || stuff == ${id("floor")} || stuff == ${id("gap")}) && flat_.y > -0.5) {
+      bool in_ = SENDS && stuff == ${id("gap")}, under = (UNDER || SENDS) && stuff == ${id("floor")};
       vec3 to = flat_;
       float fills = under ? jointBefore(q, d, cone, to) : in_ ? jointAt(q, d, flat_, cone) : jointIn(q.y, d, flat_, cone);
       if (in_ || under && fills > 0.0) {
@@ -471,6 +502,7 @@ void main() {
       if (k < 2 && !APART && joint <= 0.0) { joint = fills; behind = !first; shade = sum; } else through *= 1.0 - fills;
       if (in_ || fills > 0.0) { by = false; takes = 1.0; }
     }
+#ifndef MATT
     if (!first && !there) {
       // Out through glass.
       vec3 beyond = vec3(0.0);
@@ -495,10 +527,12 @@ void main() {
       if (!by) break;
       there = false;
     }
+#endif
     if (there) {
       vec4 near_ = vNear, at = vec4(0.0);
       vec2 on = vec2(0.0);
       bool counted = false;
+#ifndef MATT
       if (!first) {
         vec4 lit = pieceDot(met.piece, 4);
         light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
@@ -512,10 +546,11 @@ void main() {
         found = found || counted;
 #endif
       }
+#endif
       // The light that comes to it straight: from the sun, and from the spots. What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
       float straight, back = stuff == ${id("blind")} ? uFine[stuff].y : 1.0;
       vec3 bright = back * sunHere(q, fn, cone, first ? turn : fract(turn + 0.37), !counted, straight), spots = vec3(0.0);
-      if (live(stuff) && next < 0) {
+      if ((PAINTED || THING || HUNG || SENDS) && live(stuff) && next < 0) {
         vec3 mirrored_;
         spots = spotsAt(q, fn, near_, !first && (stuff == ${id("card")} || stuff == ${id("plate")}) ? -1 : work, cone, V, s.rough, first && dark > 0.0 ? s.f0 : 0.0, mirrored_);
         if (first) veil = dark * mirrored_;
@@ -523,16 +558,18 @@ void main() {
       if (first) {
         sunny = back * straight;
         // The camera holds a patch of sun by how bright it is as a whole, as whoever develops a photograph does. A white wall is all but burnt out there, oak and concrete are not: what the sun falls on can still be told.
-        vec3 self = OF == ${id("floor")} ? uTone[OF].rgb : s.tone;
-        if (OF == ${id("floor")} && TILED) self = tileOf(self, uFine[OF].y, s.tone.g > self.g);
+        vec3 self = ${is("floor")} ? uTone[OF].rgb : s.tone;
+        if (${is("floor")} && TILED) self = tileOf(self, uFine[OF].y, s.tone.g > self.g);
         float pale = dot(self, vec3(0.3333)), high = pale * dot(L + uSunLit * bright, vec3(0.3333)) / uUsual;
         pale = 0.05 + 0.6 * pale;
         if (silver < 0 && high > 0.7) { high = mix(1.0, (0.7 + pale * (1.0 - exp((0.7 - high) / pale))) / high, min(8.0 * sunny, 1.0)); L *= high; bright *= high; }
         // And it falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
-        if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(self, vec3(1.0)), 0.4, 1.8);
-        if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
+        if (${is("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(self, vec3(1.0)), 0.4, 1.8);
+        if (${is("wall")}) bleached = uSunLit * bright * bleach(s.tone);
         L += uSunLit * bright + reached * spots + others;
-      } else {
+      }
+#ifndef MATT
+      else {
         vec3 falls = uSunLit * bright;
         light += falls;
         if (next >= 0) {
@@ -564,7 +601,7 @@ void main() {
           if (stuff == ${id("wall")} && !counted) rad += falls * bleach(o.tone);
           bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
           // Matt paint has its faint bloom in a mirror as it has beside it.
-          if ((mirrored || ends && k == 1) && dull && o.rough >= 0.35) rad += 0.8 * light * bloom(o.f0, o.rough, max(-dot(o.n, d), 0.0));
+          if (mirrored && dull && o.rough >= 0.35) rad += 0.8 * light * bloom(o.f0, o.rough, max(-dot(o.n, d), 0.0));
 #if defined(SLATS) && !defined(WORK)
           if (mirrored && (stuff == ${id("slat")} || stuff == ${id("felt")})) {
             vec3 lining_, theirs, way;
@@ -582,16 +619,21 @@ void main() {
           }
         }
       }
+#endif
     }
     if (first) {
 #ifdef WORK
       L *= uHeld;
 #else
-      if (OF == ${id("plate")}) L *= uHeld;
+      if (${is("plate")}) L *= uHeld;
 #endif
       around = 0.62 * min(swapped ? instead : L, vec3(uUsual));
-      if (!rays) break;
     }
+    // And on from there: how much of what it mirrors is seen, and which way the ray goes.
+#ifdef MATT
+    if (rays)
+#else
+    if (first && !rays) break;
     if (by) {
       // The rest of a dot goes by the edge of what took a part of it.
       nearer = through * got;
@@ -600,37 +642,38 @@ void main() {
       d = normalize(past - from);
     }
     if (k == GOES) break;
-
-    // And on from there.
     vec3 h = n;
     again = by;
     by = false;
-    if (ends && first) clear = false;  // what ends in the joint goes on as it came
-    else if (again) passed++;
+    if (again) passed++;
     else if (silver >= 0) {
       d = reflect(-v, n);
       if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
       through *= plate.leaves;
       passed++;
       shown = first ? silver : 2;
-    } else {
+    } else
+#endif
+    {
       clear = clear && k == passed;
       vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
       bool handed = APART && first;  // how much of it is seen is the large picture's to say
       float sent = uRest < 0.5 || first ? sends(f0, rough, clamp(dot(n, v), 0.0, 1.0)) : 0.0, dust = 0.0;
-      if (!APART && first && (rough > 0.15 || uRest < 0.5 && dullFloor(OF))) {
-        vec3 all = through * sent * (dullFloor(OF) ? dullSeen(around) : around);
-        even = uRest > 0.5;
-        if (even) calm += all; else if (dullFloor(OF)) { sum += all; break; }
-        // What is duller than a floor shows nothing of the room that a walk would miss: only the light around, and the lamps.
-        else if (rough > 0.3) { sum += all; plain = true; }
+      // What is duller than a floor shows nothing of the room that a walk would miss: only the light around, and the lamps. A dull floor has both in a picture of its own.
+      bool below = UNDER && dullFloor(OF);
+      vec3 all = through * sent * (below ? dullSeen(around) : around);
+      if (!APART && first) {
+        even = uRest > 0.5 && rough > 0.15;
+        plain = uRest < 0.5 && (!SENDS || rough > 0.3 || below);
+        if (even) calm += all;
+        if (plain) sum += all;
       }
 #if defined(LACQUER) && !defined(WORK) && !defined(DULL)
       // Fine scratches and dust in the lacquer light up round a lamp mirrored in it. No ray may add much of that light by itself, or it would stay as a white dot.
-      if (first && OF == ${id("lacquer")} && wide < 0.005) dust = (0.006 + 0.03 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.0022, 0.0009, wide)) * smoothstep(0.005, 0.003, wide);
+      if (first && ${is("lacquer")} && wide < 0.005) dust = (0.006 + 0.03 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.0022, 0.0009, wide)) * smoothstep(0.005, 0.003, wide);
 #endif
       // Of the lamps' gleam on a floor a matt wall has no picture, nor has oak: one ray in hundreds would find it, and leave a white dot on a dark wall.
-      if (dust > 0.0 || k < passed + 2 && k < 4 && rough > (uRest > 0.5 ? ${f(POLISHED)} : 0.06) && rough < 0.46 && !(matt && !first && soft > 0.3)) {
+      if ((SENDS || THING || HUNG) && (dust > 0.0 || k < passed + 2 && k < 4 && rough > (uRest > 0.5 ? ${f(POLISHED)} : 0.06) && rough < 0.46 && !(matt && !first && soft > 0.3) && !(plain && below))) {
         float spreads = dust > 0.0 ? 0.26 : rough;
         vec3 lamps = uRest > 0.5 ? gleam(p, v, n, spreads, f0, fract(r.yx + 0.29)) : gleams(p, v, n, spreads, f0);
         // A frame shines under its lamp, but its bars are narrow: few rays from a dull floor find them, and each would stay as a speck.
@@ -641,20 +684,27 @@ void main() {
 #endif
         else sum += through * lamps;
       }
+#ifndef MATT
+      if (first && uRest < 0.5 && !APART) { comes = true; before = plain ? sum : sum + all; }
       if (plain) break;
       float w = 1.0;
       if (uRest > 0.5) h = facet(v, n, rough, r, w);
       d = reflect(-v, h);
       if (dot(d, n) <= 0.0) break;
       if (!handed) through *= uRest > 0.5 ? fresnel(f0, max(dot(v, h), 0.0)) * w : vec3(sent);
+#endif
     }
+#ifndef MATT
     if (max(through.x, max(through.y, through.z)) < 0.002) break;
     mirrored = clear && silver >= 0;
     if (!again) from = p + n * 0.0006;
     // The two panes of a window lie apart: every other ray comes back from the further one, a little aside.
     if (first && window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.5) < 0.5) from += (d - n * dot(d, n)) * 0.05 / max(dot(d, n), 0.1);
     if (!meets(from, d, 60.0, false, met)) break;
+#endif
   }
+  // The programs that follow rays come a few seconds after the others: until then a thing that mirrors is drawn by those, and what it mirrors comes in softly.
+  if (comes) sum = mix(before, sum, uMirrored);
 
   // What is looked at itself, in the light that was found for it.
 #ifdef WORK
@@ -680,10 +730,10 @@ void main() {
   itself += veil;
   itself += dusted;
   // The sun itself in a surface it falls on.
-  if (rays && !ends && sunny > 0.0 && s.rough > 0.06) itself += gloss * uSunLit * min(PI * sunny / max(dot(s.n, uSunWay), 0.05) * sheen(V, uSunWay, s.n, s.rough * s.rough, s.f0), 20.0);
+  if (rays && sunny > 0.0 && s.rough > 0.06) itself += gloss * uSunLit * min(PI * sunny / max(dot(s.n, uSunWay), 0.05) * sheen(V, uSunWay, s.n, s.rough * s.rough, s.f0), 20.0);
   calm += itself;
   sum += itself;
-  if (behind) shade += itself;
+  if (behind) { shade += itself; joint *= uMirrored; }
   if (looked && (!lies || found)) for (int j = 0; j < 8; j++) {
     float w;
     vec3 h = facet(V, s.n, s.rough, fract(shift.yx + mod(uFrame * 8.0 + float(j) + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910)), w), way = reflect(-V, h);

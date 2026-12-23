@@ -27,9 +27,9 @@ import { CANVAS_EDGES } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
-import { ceilingOf, groupOf, kindsOf, lotsOf, paintsOf, wordsOf } from "./photo-kinds";
-import type { Group, Words } from "./photo-kinds";
-import { amounts, cameraFor, FLOOR_SCANS, glowOf, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY, WIDE } from "./photo-look";
+import { ceilingOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
+import type { Group, Kind, Words } from "./photo-kinds";
+import { amounts, cameraFor, FLOOR_SCANS, glowOf, hasMirror, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -120,7 +120,7 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; floor: FloorKey; mirrors: boolean; sharp: number; phone: boolean; calm: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Where the room has windows. */ garden: GardenSeen | null }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; options: RoomOptions; sharp: number; phone: boolean; calm: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Where the room has windows. */ garden: GardenSeen | null }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
@@ -192,11 +192,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uCast: { value: new THREE.Vector3(1, 1, 1) },
   };
   let traced: LitRoom | null = null;
-  let laid = setup.floor; // the floor that is drawn
-  let kind: Words = {}; // the room as the programs in use know it, and what of it is drawn by itself: known once its pieces are
+  let laid = setup.options.floor; // the floor that is drawn
+  let kind: Kind = { words: {}, rays: {} }; // the room as the programs in use know it, and what of it is drawn by itself: known once its pieces are
   let groups: Group[] = [];
-  const kindFor = (floor: FloorKey, mirrors: boolean): Words => kindsOf(traced?.pieces ?? [], { floor, mirrors, garden: garden !== null });
-  const silvered = () => kind.MIRRORS === 1;
+  const kindFor = (options: RoomOptions): Kind => ({ words: kindsOf(traced?.pieces ?? [], { floor: options.floor, mirrors: hasMirror(options), garden: garden !== null }), rays: raysIn(options) });
+  const silvered = () => kind.words.MIRRORS === 1;
   const seenDull = { uDull: { value: null as THREE.Texture | null }, uDullDot: { value: new THREE.Vector2(1, 1) } };
   // The clouds as a mirror shows them stand still with its picture: those behind the roof's panes go on.
   const inMirror = { uClouds: { value: null as THREE.Texture | null }, uDrift: { value: new THREE.Vector4() }, uAge: { value: 0 }, uBare: { value: 1 } };
@@ -305,7 +305,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const dullScene = new THREE.Scene(); // the same room, for the small picture of what its dull floor mirrors
   // What is drawn with other programs on a walk than at rest, and until those of the walk are there (`paintsOf`), each over how near it is.
   let drawn: { mesh: THREE.Mesh; near: THREE.Mesh; early: THREE.Material | null; walked: THREE.Material | null; still: THREE.Material | null }[] = [];
-  let dressed: { material: THREE.RawShaderMaterial; words: readonly string[] }[] = []; // all of that, and the words of its program beside the room's
+  let dressed: { material: THREE.RawShaderMaterial; words: (of: Kind) => readonly string[] }[] = []; // all of that, and the words of its program beside the room's
   const rebuilt: { dispose(): void }[] = [];
   const once = <T extends { dispose(): void }>(thing: T): T => {
     rebuilt.push(thing);
@@ -392,15 +392,18 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const slats = farSlats(traced);
     lining.uSlats.value = slats ? numbers(slats.values, 9, slats.count) : nothing;
     if (slats) uniforms.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
-    const own = (words: readonly string[], material: THREE.RawShaderMaterial) => {
+    const own = (words: (of: Kind) => readonly string[], material: THREE.RawShaderMaterial) => {
       dressed.push({ material, words });
       return once(material);
     };
     const add = (group: Group, some: DrawnPiece[], its?: Record<string, THREE.IUniform>) => {
       if (some.length === 0) return;
       const shape = shapeOf(some);
-      const paints = paintsOf(group);
-      const paint = (words: readonly string[] | null) => words && own(words, surface(wordsOf(kind, words), its));
+      const paints = paintsOf(group, kind);
+      const paint = (when: keyof typeof paints) => {
+        const words = paints[when];
+        return words && own((of) => paintsOf(group, of)[when] ?? words, surface(wordsOf(kind, words), its));
+      };
       const put = (into: THREE.Scene, paint: THREE.Material, order: number) => {
         const mesh = new THREE.Mesh(shape, paint);
         mesh.matrixAutoUpdate = false;
@@ -409,13 +412,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         return mesh;
       };
       // How near everything is goes first, in the same drawing: a second one would have the card put the whole picture away and fetch it again.
-      drawn.push({ near: put(scene, nearMaterial, -1), mesh: put(scene, nearMaterial, 0), early: paint(paints.early), walked: paint(paints.walked), still: paint(paints.still) });
+      drawn.push({ near: put(scene, nearMaterial, -1), mesh: put(scene, nearMaterial, 0), early: paint("early"), walked: paint("walked"), still: paint("still") });
       if (paints.walked) put(dullScene, nearMaterial, -1);
-      if (group === "floor") put(dullScene, own(["DULL"], surface(wordsOf(kind, ["DULL"]))), 0);
+      if (group === "floor") put(dullScene, own(() => ["DULL"], surface(wordsOf(kind, ["DULL"]))), 0);
     };
     /** Hangs one work, or with -1 the room itself. */
     const hang = (work: number, its?: Record<string, THREE.IUniform>) => {
       const some = pieces.filter((p) => p.work === work && p.stuff !== "back").map((piece) => ({ piece, group: groupOf(piece, room.plan.rooms[0].h) }));
+      if (work < 0) some.push(...feetOf(pieces).map((piece) => ({ piece, group: "feet" as const })));
       for (const group of groups) add(group, some.filter((one) => one.group === group).map(({ piece }) => piece), its);
     };
     hang(-1);
@@ -462,14 +466,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     [letters, ...twins].forEach((place, i) => {
       if (room.sticker) {
         const { mesh, map: words } = room.sticker;
-        const many = new THREE.InstancedMesh(mesh.geometry, own(["MANY"], letter(words, [1, 1, 1], true, i - 1)), mesh.instanceMatrix.count);
+        const many = new THREE.InstancedMesh(mesh.geometry, own(() => ["MANY"], letter(words, [1, 1, 1], true, i - 1)), mesh.instanceMatrix.count);
         many.instanceMatrix = mesh.instanceMatrix;
         many.frustumCulled = false;
         stickers.push({ many, mesh });
         place.add(many);
       }
       for (const decal of room.decals) {
-        const mesh = new THREE.Mesh(decal.geometry, own([], letter(decal.map, decal.tint, false, i - 1)));
+        const mesh = new THREE.Mesh(decal.geometry, own(() => [], letter(decal.map, decal.tint, false, i - 1)));
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(decal.matrix);
         mesh.frustumCulled = i === 0;
@@ -482,7 +486,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let stickers: { many: THREE.InstancedMesh; mesh: THREE.InstancedMesh }[] = [];
 
   // One material for each program is kept for as long as the look is: whatever is hung later finds its own made.
-  const kits = kitsOf(programs, (of: Words, lot) => {
+  const kits = kitsOf(programs, (of: Kind, lot) => {
     const all = lotsOf(of, groups)[lot].map((words) => surface(words));
     if (lot === 0) all.push(...[true, false].map((many) => letter(nothing, [1, 1, 1], many, -1, of)));
     return all.map(keep);
@@ -504,12 +508,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     return false;
   }
   /** Everything that hangs here changes over to the programs of another kind of room, which has them up to this lot by now. */
-  function dress(next: Words, lot: number) {
+  function dress(next: Kind, lot: number) {
     kind = next;
     there = lot;
     asked = null;
     for (const { material, words } of dressed) {
-      material.defines = wordsOf(kind, words);
+      material.defines = wordsOf(kind, words(kind));
       material.needsUpdate = true;
     }
   }
@@ -518,11 +522,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
    * Lays a floor, and hangs the mirrors. Its picture may have to come first, and programs that know such a room: until all of it is there the
    * room stays as it is, and then everything changes in the same picture. Of several wishes only the last counts.
    */
-  async function lay(floor: FloorKey, { tone, rough, mirrors: shine, grain }: Made, mirrors: Mirrors): Promise<void> {
+  async function lay(options: RoomOptions, { tone, rough, mirrors: shine, grain }: Made, mirrors: Mirrors): Promise<void> {
     const mine = (laying += 1);
-    const wanted = kindFor(floor, Boolean(mirrors.floor || mirrors.ceiling));
+    const { floor } = options;
+    const wanted = kindFor(options);
     // A room that has lost its last mirror goes on with the programs it has.
-    const next = Object.entries(wanted).every(([word, value]) => kind[word] === value) ? kind : wanted;
+    if (Object.entries(wanted.words).every(([word, value]) => kind.words[word] === value)) wanted.words = kind.words;
+    const next = JSON.stringify(wanted) === JSON.stringify(kind) ? kind : wanted;
     kits.want(next);
     const scan = FLOOR_SCANS[floor];
     // What is all there is laid at once: the floor's sliders follow the finger.
@@ -566,7 +572,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       else own.uSides.value.set(0, 0, 0, 0);
     }
     stale = true;
-    return lay(options.floor, stuffs.floor, mirrorsOf(options));
+    return lay(options, stuffs.floor, mirrorsOf(options));
   }
 
   /** The lamps, the sky and the camera as the owner has them. `customising`: they are likely to change again. */
@@ -1021,8 +1027,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (!answer.ok) throw new Error("The room's light did not come");
     traced = readRoom((await answer.json()) as WrittenRoom);
     const high = ceilingOf(traced.pieces);
-    groups = [...new Set(traced.pieces.filter(({ stuff }) => stuff !== "back").map((piece) => groupOf(piece, high)))];
-    dress(kindFor(setup.floor, setup.mirrors), 0);
+    groups = [...new Set([...traced.pieces.filter(({ stuff }) => stuff !== "back").map((piece) => groupOf(piece, high)), "feet" as const])];
+    dress(kindFor(setup.options), 0);
     kits.want(kind);
     return traced;
   }
@@ -1049,7 +1055,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       await kits.made(kind, 1);
       there = mirrored = 1;
     });
-    const [floor, oak] = await Promise.all([scanOf(setup.floor), material("oak.webp", true), smoothSky(), lit(), walked]);
+    const [floor, oak] = await Promise.all([scanOf(setup.options.floor), material("oak.webp", true), smoothSky(), lit(), walked]);
     Object.assign(uniforms.uFloor, { value: floor });
     Object.assign(uniforms.uOak, { value: oak });
   })();
