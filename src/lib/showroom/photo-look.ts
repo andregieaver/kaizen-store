@@ -2,7 +2,7 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS, TINTS } from "./options";
 import type { FloorKey, LampKey, MoodKey, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
@@ -14,8 +14,6 @@ export type LightName = (typeof LIGHTS)[number];
 /** Whether a room has glass on the garden: then the look has the garden's part of its shader, and draws the garden (`photo-garden.ts`). */
 export const glazed = ({ garden, cornerWest, cornerEast, garden2, corner2West, corner2East, passage }: RoomOptions): boolean =>
   garden || cornerWest || cornerEast || (PASSAGES[passage].rooms > 1 && (garden2 || corner2West || corner2East));
-/** Whether the photoreal look can draw a room with these choices: all but a mirror underfoot or overhead, which come with a step of their own. One it cannot keeps the ordinary look, and its settings say so (`photoWaits()`). */
-export const photoDraws = ({ floor, ceiling }: RoomOptions): boolean => floor !== "mirror" && ceiling !== "mirror";
 
 /** A colour as amounts of light, from the six digits it is written with. */
 export function amounts(hex: string): Triple {
@@ -32,6 +30,11 @@ interface Mood {
   sky: Triple;
   sun: Triple;
   haze: number;
+  /**
+   * What is seen of the sky itself, which is not the light it gives. By day: so many times brighter than what mirrors it shows, as bright beside
+   * the room as a sky that gives this light is. Later: its own colour straight up, and what is left along the horizon where the sun went down.
+   */
+  seen: number | { up: Triple; low: Triple };
   /** How strong the lamps are beside it: a spot gives the middle of its work 1 where a white wall in the sky's light gets about 0.1. */
   lamps: Record<LampKey, number>;
   /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, and how much darker its corners are. */
@@ -46,9 +49,9 @@ interface Mood {
  * evening it is all theirs.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.9, 1.8, 1.65], haze: 0.35, lamps: { spots: 0.3, strips: 0.12, halo: 0.004 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, lamps: { spots: 1, strips: 0.26, halo: 0.014 }, white: 0.62, bright: 1.42, deep: 1.1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, lamps: { spots: 1.1, strips: 0.012, halo: 0.012 }, white: 0.62, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.9, 1.8, 1.65], haze: 0.35, seen: 2, lamps: { spots: 0.3, strips: 0.12, halo: 0.002 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.045, 0.125], low: [0.11, 0.075, 0.085] }, lamps: { spots: 1, strips: 0.26, halo: 0.006 }, white: 0.62, bright: 1.42, deep: 1.1, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0012, 0.0018, 0.0036], low: [0.011, 0.0075, 0.005] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.005 }, white: 0.62, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
@@ -65,6 +68,9 @@ export interface PhotoLook {
   /** What is seen of the sky through the roof's glass, and its haze. */
   seenSky: Triple;
   haze: number;
+  /** What the day has left along the horizon, and how many times brighter the sky itself is than what mirrors it shows. */
+  afterglow: Triple;
+  bare: number;
   /** Each lamp's own face. */
   strip: Triple;
   lens: Triple;
@@ -75,20 +81,25 @@ export interface PhotoLook {
   corners: number;
 }
 
-/** How strong each light is just now: a dimmer is felt evenly when the light goes by its square, and 1 is a lamp as it starts out. */
+/**
+ * How strong each light is just now: a dimmer is felt evenly when the light goes by its square, and 1 is a lamp as it starts out. What is
+ * behind the frames starts out as no more than a breath of light on the wall, and rises faster, so that it still gets to be a glow.
+ */
 export function photoLook(options: RoomOptions): PhotoLook {
   const mood = MOODS[options.mood];
   const roof = SKYLIGHTS[options.skylight];
   const tone = amounts(roof.tone);
-  const lamp = (key: LampKey) => by(amounts(options[`${key}Colour`]), mood.lamps[key] * (options[key] / LAMPS[key].level) ** 2);
+  const lamp = (key: LampKey) => by(amounts(options[`${key}Colour`]), mood.lamps[key] * (options[key] / LAMPS[key].level) ** (key === "halo" ? 3 : 2));
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
   return {
     lights: { sky, sun, spots, strips, halo },
     sun: by(sun, SUN),
-    seenSky: by(sky, SKY),
+    seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
     haze: mood.haze,
+    afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),
+    bare: typeof mood.seen === "number" ? mood.seen : 1,
     strip: by(strips, 60),
     lens: spots,
     white: mood.white,
@@ -109,25 +120,53 @@ const brightness = (c: Triple) => Math.max(1e-4, 0.2126 * c[0] + 0.7152 * c[1] +
 /** The light the works hang in: what the sheets say, and straight from its spot 1 for each. */
 const hangsIn = (look: PhotoLook, felt: Felt): Triple => LIGHTS.reduce((sum, name) => plus(sum, by(look.lights[name], felt[name] ?? FELT[name])), look.lens);
 
+/** How much of its light a room gives back, beside one with chalk walls, a white ceiling and a concrete floor (1). */
+function gives(options: RoomOptions): number {
+  const { wall, ceiling, floor } = madeOf(options);
+  return Math.min(1, (0.5 * brightness(wall.tone) + 0.2 * brightness(ceiling.tone) + 0.3 * brightness(floor.tone)) / 0.68);
+}
+
 /** So much of a hue the owner gives the lamps the eye gets used to: the rest of it stays to be seen. */
 const USED = 0.2;
 /**
  * How far the camera opens and the light it takes for white, by the light the works hang in: with the lamps as they are now, and as they are
  * at first. An owner who dims them all sees the room get darker, but by less than its light does: any camera, and any eye, opens up. Its white
  * is that of the lamps' first colours: one that made up for pink lamps would turn the daylight beside them green.
+ *
+ * Among dark walls it opens further, as an eye does that has got used to them: they stay dark, but there is a room to be seen. What hangs
+ * there would then be too bright: `works` is how much of the light on it counts, as who hangs a dark room turns its spots down.
  */
-export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { open: number; white: Triple; usual: number } {
+export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { open: number; white: Triple; usual: number; deep: number; works: number } {
   const colours = Object.fromEntries(LAMP_NAMES.map((key) => [`${key}Colour`, LAMPS[key].colour])) as Partial<RoomOptions>;
   const levels = Object.fromEntries(LAMP_NAMES.map((key) => [key, LAMPS[key].level])) as Partial<RoomOptions>;
   const now = hangsIn(look, felt);
   const plain = hangsIn(photoLook({ ...options, ...colours }), felt);
   const [light, white, start] = [now, plain, hangsIn(photoLook({ ...options, ...colours, ...levels }), felt)].map(brightness);
+  const pale = gives(options);
+  const further = Math.min(2.3, -0.5 * Math.log2(pale));
   return {
-    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)),
+    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further,
     white: now.map((c, i) => 1 + (USED * (c / light) + (1 - USED) * (plain[i] / white) - 1) * look.white) as Triple,
     usual: light,
+    // Shadows are deepened only where there are pale walls for them to lie on.
+    deep: 1 + (look.deep - 1) * pale,
+    works: 2 ** (-0.85 * further),
   };
 }
+
+/** What silver behind glass gives back of the light, before the owner's own tint: glass is a little green. */
+const SILVER: Triple = [0.9, 0.925, 0.905];
+/** The mirrors a room has, each with what it leaves of the light it mirrors. */
+export interface Mirrors { floor?: Triple; ceiling?: Triple }
+export function mirrorsOf(options: Pick<RoomOptions, "floor" | "floorTint" | "ceiling" | "ceilingTint">): Mirrors {
+  const leaves = (hex: string) => by(amounts(hex), SILVER).map((v) => Math.round(v * 1e4) / 1e4) as Triple;
+  return {
+    ...(FLOORS[options.floor].mirror ? { floor: leaves(TINTS[options.floorTint].colour) } : {}),
+    ...(options.ceiling === "mirror" ? { ceiling: leaves(TINTS[options.ceilingTint].colour) } : {}),
+  };
+}
+
+export const hasMirror = (options: Pick<RoomOptions, "floor" | "ceiling">): boolean => FLOORS[options.floor].mirror || options.ceiling === "mirror";
 
 /** What a stuff is: its colour, how rough it is, how much light it mirrors seen straight on, and its grain. */
 export interface Made { tone: Triple; rough: number; mirrors: number; grain: number }

@@ -99,8 +99,8 @@ jobs:
           LOOKS: ${{ inputs.looks }}
           VIEWS: ${{ inputs.views }}
         run: |
-          mkdir -p page/pictures page/lights
-          cp services/light/page/index.html services/light/page/draw.mjs page/
+          mkdir -p page/lights
+          cp -r services/light/page/index.html services/light/page/draw.mjs services/light/page/pictures page/
           cp -r public/showroom page/showroom
           if [ -n "$LOOKS" ]; then printf '%s' "$LOOKS" > page/looks.json; else cp services/light/looks.json page/looks.json; fi
           printf '%s' "$VIEWS" > page/views.json
@@ -111,20 +111,6 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/packages" "three@$(version three)" esbuild@0.28.2
           NODE_PATH="$RUNNER_TEMP/packages/node_modules" "$RUNNER_TEMP/packages/node_modules/.bin/esbuild" services/light/page/page.ts --bundle --format=esm --splitting --outdir=page
           npm install --no-save --prefix page "playwright-core@$(version playwright-core)"
-      - uses: actions/cache@v4
-        with:
-          path: page/pictures
-          key: showroom-pictures-${{ hashFiles('page/looks.json') }}
-          restore-keys: showroom-pictures-
-      - name: The works' pictures
-        run: |
-          jq -r '.shows[].works[].image' page/looks.json | sort -u | while read -r image; do
-            [ -s "page/pictures/$image.jpg" ] && continue
-            for size in 1200 843; do
-              curl -fsS --retry 3 --retry-delay 4 -A "showroom-pictures/1.0" -o "page/pictures/$image.jpg" "https://www.artic.edu/iiif/2/$image/full/$size,/0/default.jpg" && break
-            done
-            sleep 0.3
-          done
       - name: The light
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,7 +136,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 18
+      max-parallel: 14
       matrix:
         view: ${{ fromJSON(needs.page.outputs.views) }}
     steps:

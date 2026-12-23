@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sharpest } from "./pictures";
+import { painted, sharpest } from "./pictures";
 
 const work = (key: string, sizes = [480, 800, 1600]) => ({ key, sizes });
 
@@ -22,5 +22,23 @@ describe("which works are drawn from their largest file (D1080)", () => {
 
   it("leaves the ordinary look as it is: there no work takes any dots", () => {
     expect(sharpest(new Map([[work("a"), 0], [work("b"), 0]]))).toEqual([]);
+  });
+});
+
+describe("which works get the strokes of a brush (D1080)", () => {
+  /** Dots of a picture, each by its place among so many. */
+  const dots = (many: number, at: (share: number) => number[]) => Uint8ClampedArray.from(Array.from({ length: many }, (_, i) => [...at(i / many), 255]).flat());
+
+  it("are paintings: many hues beside each other", () => {
+    expect(painted(dots(2100, (s) => (s < 0.3 ? [180, 70, 40] : s < 0.6 ? [60, 90, 150] : [200, 190, 120])))).toBe(1);
+  });
+
+  it("are no photographs: from black to white in one hue, toned or not", () => {
+    expect(painted(dots(2100, (s) => [255 * s, 255 * s, 255 * s]))).toBe(0);
+    expect(painted(dots(2100, (s) => [250 * s, 232 * s, 200 * s]))).toBe(0);
+  });
+
+  it("go by what has a hue: a picture all but black gets none", () => {
+    expect(painted(dots(700, (s) => (s < 0.5 ? [20, 4, 0] : [0, 6, 24])))).toBe(0);
   });
 });
