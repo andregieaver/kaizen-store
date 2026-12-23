@@ -26,7 +26,7 @@ export async function listen(page) {
     gl.linkProgram = function (program) {
       const text = getAttachedShaders.call(this, program).map((shader) => getShaderSource.call(this, shader)).sort((a, b) => b.length - a.length)[0] ?? "";
       const words = [...text.matchAll(/^#define (\w+)\s*$/gm)].map((found) => found[1]).filter((word) => !/^(varying|attribute|USE_|HIGH|SHADER)/.test(word));
-      const one = { name: `${/#define SHADER_NAME (.+)/.exec(text)?.[1] ?? ""} ${words.join(" ")}`.trim(), length: text.length, began: Math.round(performance.now()), done: 0 };
+      const one = { texts: getAttachedShaders.call(this, program).map((shader) => [this.getShaderParameter(shader, 0x8b4f), getShaderSource.call(this, shader)]), name: `${/#define SHADER_NAME (.+)/.exec(text)?.[1] ?? ""} ${words.join(" ")}`.trim(), length: text.length, began: Math.round(performance.now()), done: 0 };
       clock.programs.push(one);
       const answer = counted.call(this, program);
       const look = () => {
@@ -61,3 +61,40 @@ export async function said(page, session) {
   for (const [name, ms] of [...own].sort((a, b) => b[1] - a[1]).slice(0, 30)) lines.push(`    ${Math.round(ms)} ${name}`);
   return lines.join("\n");
 }
+
+/**
+ * How long each program of the page takes to be made by itself: one at a time on a page with nothing else, in a browser that keeps none of them
+ * (`FRESH`), so what is slow is known by its name. `only`: a word that has to be in the program's text.
+ */
+export async function alone(browser, page, only) {
+  const programs = await page.evaluate(() => window.clock.programs.map(({ texts, name, length }) => ({ texts, name, length })));
+  const empty = await browser.newPage();
+  const lines = ["  each program by itself, ms:"];
+  const told = new Set();
+  for (const { texts, name, length } of programs.sort((a, b) => b.length - a.length)) {
+    const key = JSON.stringify(texts);
+    if (told.has(key) || (only && !key.includes(only))) continue;
+    told.add(key);
+    const ms = await empty.evaluate((given) => {
+      window.gl ??= document.createElement("canvas").getContext("webgl2");
+      for (const word of window.gl.getSupportedExtensions()) window.gl.getExtension(word);
+      const began = performance.now();
+      const program = window.gl.createProgram();
+      for (const [kind, text] of given) {
+        const shader = window.gl.createShader(kind);
+        window.gl.shaderSource(shader, text);
+        window.gl.compileShader(shader);
+        window.gl.attachShader(program, shader);
+      }
+      window.gl.linkProgram(program);
+      const made = window.gl.getProgramParameter(program, 0x8b82);
+      return `${Math.round(performance.now() - began)}${made ? "" : ` NOT MADE: ${window.gl.getProgramInfoLog(program)}`}`;
+    }, texts);
+    const heart = texts.map(([, text]) => text).sort((a, b) => b.length - a.length)[0];
+    const says = name || [...heart.matchAll(/^#define (\w+)/gm)].map((found) => found[1]).slice(0, 6).join(" ") || /uniform \w+ (\w+)/.exec(heart)?.[1] || "";
+    lines.push(`    ${ms}  (${length} letters) ${says}`);
+  }
+  await empty.close();
+  return lines.join("\n");
+}
+export const FRESH = ["--disable-gpu-program-cache", "--disable-gpu-shader-disk-cache"];
