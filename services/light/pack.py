@@ -8,7 +8,7 @@ from PIL import Image
 
 # The small picture has one dot for so many samples each way; what its 256 steps span, in stops from the darkest. A little is added to all
 # light before it is counted in stops and taken off again after: in what is all but black the stops would only follow the grain.
-STEP = 8
+STEP = 4
 DARKEST, STOPS = -8.0, 14.0
 ADDED = 2.0**DARKEST
 

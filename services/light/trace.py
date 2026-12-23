@@ -298,10 +298,48 @@ def grown(a, ids, known, steps=24):
     return a, known
 
 
-class Cleaner:
-    """Intel's Open Image Denoise, as it comes with Blender. Each sheet of the room is told as a colour of its own, so light is never smeared from one into the next."""
+def nearest(a, known):
+    """Fills what is not known from what is nearest to it, along the rows and then the columns."""
+    a, known = a.copy(), known.copy()
+    for axis in (1, 0):
+        n = a.shape[axis]
+        where = np.arange(n) if axis else np.arange(n)[:, None]
+        before = np.maximum.accumulate(np.where(known, where, -1), axis)
+        after = np.flip(np.minimum.accumulate(np.flip(np.where(known, where, 2 * n), axis), axis), axis)
+        pick = np.where((before >= 0) & ((where - before <= after - where) | (after >= n)), before, after)
+        found = pick < n
+        moved = np.take_along_axis(a, np.where(found, pick, 0)[..., None], axis)
+        a[~known & found] = moved[~known & found]
+        known |= found
+    return a
 
-    def __init__(self, ids):
+
+def sheets_of(ids):
+    """Every sheet of the room by itself: where its samples start on the sheet of light, and how many there are each way."""
+    order = np.argsort(ids, axis=None, kind="stable")
+    held = ids.ravel()[order]
+    starts = np.flatnonzero(np.diff(held, prepend=-1))
+    made = []
+    for at, end in zip(starts, [*starts[1:], ids.size]):
+        if held[at] > 0:
+            ys, xs = np.unravel_index(order[at:end], ids.shape)
+            made.append((int(xs.min()), int(ys.min()), int(xs.max() - xs.min()) + 1, int(ys.max() - ys.min()) + 1))
+    return made
+
+
+def slender(w, h, most):
+    """Whether a sheet is long and no more samples wide than that."""
+    return min(w, h) <= most and max(w, h) >= 4 * min(w, h)
+
+
+class Cleaner:
+    """Intel's Open Image Denoise, as it comes with Blender. Every sheet of the room is laid out by itself for it, with its own light mirrored
+    past its edges: the cleaner takes a sheet that ends for one that turns dark, and drew a dark line round every wall."""
+
+    MARGIN = 12  # samples past a sheet's edges
+    NARROW = 4  # a slender sheet no wider than this has too little for it to go by, and is only smoothed along itself (`combed`)
+
+    def __init__(self, ids, sheets):
         # Beside the package itself, some folders over the module that names itself `bpy`.
         libs = next(str(up / "lib") for up in Path(bpy.__file__).parents if (up / "lib").is_dir() and list((up / "lib").glob("libOpenImageDenoise.so*")))
         for name in sorted(glob.glob(libs + "/libOpenImageDenoise_core.so*")):
@@ -317,13 +355,41 @@ class Cleaner:
         o.oidnGetDeviceError.argtypes, o.oidnGetDeviceError.restype = [V, ctypes.POINTER(C)], ctypes.c_int
         self.device = o.oidnNewDevice(1)
         o.oidnCommitDevice(self.device)
-        shades = np.random.default_rng(3).random((int(ids.max()) + 1, 3)).astype(np.float32)
-        shades[0] = 0
-        self.guide = np.ascontiguousarray(shades[ids])
+        self.lay(ids, sheets)
+
+    def lay(self, ids, sheets):
+        """Where each sheet goes on the picture the cleaner is given: rows of them, the tallest first."""
+        self.known, m, self.sheets = ids > 0, self.MARGIN, []
+        wide, x, y, high = ids.shape[1] + 2 * m, 0, 0, 0
+        for sheet in sorted(sheets, key=lambda s: (-s[3], -s[2])):
+            w, h = sheet[2] + 2 * m, sheet[3] + 2 * m
+            if slender(*sheet[2:], self.NARROW):
+                continue
+            if x + w > wide:
+                x, y, high = 0, y + high, 0
+            self.sheets.append((*sheet, x, y))
+            x, high = x + w, max(high, h)
+        self.shape = (y + high, wide, 3)
+        # Each sheet is told as a colour of its own, so light is never smeared from one into the next.
+        shades = np.random.default_rng(3).random((len(self.sheets), 3)).astype(np.float32)
+        self.guide = np.zeros(self.shape, np.float32)
+        for (_, _, w, h, x, y), shade in zip(self.sheets, shades):
+            self.guide[y : y + h + 2 * m, x : x + w + 2 * m] = shade
 
     def __call__(self, a):
+        m, given = self.MARGIN, np.zeros(self.shape, np.float32)
+        for x, y, w, h, to_x, to_y in self.sheets:
+            part, known = a[y : y + h, x : x + w], self.known[y : y + h, x : x + w]
+            if not known.all():
+                part = nearest(part, known)
+            given[to_y : to_y + h + 2 * m, to_x : to_x + w + 2 * m] = np.pad(part, ((m, m), (m, m), (0, 0)), "symmetric")
+        cleaned, out = self.clean(given), np.zeros_like(a, np.float32)
+        for x, y, w, h, to_x, to_y in self.sheets:
+            out[y : y + h, x : x + w] = cleaned[to_y + m : to_y + m + h, to_x + m : to_x + m + w]
+        return np.where(self.known[..., None], out, 0)
+
+    def clean(self, a):
         o = self.o
-        a = np.ascontiguousarray(a, np.float32)
         out = np.zeros_like(a)
         h, w, _ = a.shape
         f = o.oidnNewFilter(self.device, b"RT")
@@ -352,23 +418,30 @@ def smooth(a, wide):
     return np.einsum("ij,j...->i...", w / w.sum(1, keepdims=True), a)
 
 
-def combed(raw, clean, pieces, ids):
+def steadied(found):
+    """A narrow sheet's strength along itself: taken over a long stretch where a short one differs from it by no more than the grain would
+    have it, or the grain would stay as blotches; and as fine as it was where the light really changes, as beside a lamp."""
+    one = found.mean(2)
+    near, far = smooth(one, 2.0), smooth(one, 8.0)
+    step = np.diff(one, axis=0, prepend=one[:1]) ** 2 / 2
+    grain = np.sqrt(smooth(step, 8.0) / 7.1)  # what is left of it in the short stretch, which is about seven samples
+    differs = np.abs(near - far) / (grain + 1e-7)
+    return far + (near - far) * np.clip((differs - 1.5) / 1.5, 0, 1)
+
+
+def combed(raw, clean, sheets, known):
     """Long and narrow sheets, such as an oak slat or the front of a ledge: too narrow for the cleaner to tell grain from light, so they are
     smoothed along themselves. The light's colour changes far more slowly than its strength and is taken over a longer way."""
     out = clean.copy()
-    for p in pieces.rows:
-        if not p["rect"] or p["hole"] >= 0:
+    for x, y, w, h in sheets:
+        if not slender(w, h, 12) or not known[y : y + h, x : x + w].all():
             continue
-        x, y, w, h = p["rect"]
-        if min(w, h) > 12 or max(w, h) < 4 * min(w, h):
-            continue
-        lying = w > h
-        cut = lambda a: a[y : y + h, x : x + w].swapaxes(0, 1) if lying else a[y : y + h, x : x + w]
+        cut = lambda a: a[y : y + h, x : x + w].swapaxes(0, 1) if w > h else a[y : y + h, x : x + w]
         found = cut(raw)
-        strength = smooth(found, 2.0).mean(2, keepdims=True) if min(w, h) <= 4 else cut(clean).mean(2, keepdims=True)
+        strength = steadied(found)[..., None] if slender(w, h, Cleaner.NARROW) else cut(clean).mean(2, keepdims=True)
         colour = smooth(found.mean(1, keepdims=True), 10.0) + 1e-7
         cut(out)[...] = strength * colour / colour.mean(2, keepdims=True)
-    return np.where((ids > 0)[..., None], out, 0)
+    return out
 
 
 def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
@@ -394,7 +467,8 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
     bake.use_pass_color = False
     bake.margin = 0
     ids, covered = masks(pieces)
-    cleaner = Cleaner(ids)
+    sheets = sheets_of(ids)
+    cleaner = Cleaner(ids, sheets)
     took, light = {"building": time.time() - started}, {}
     say(f"room built in {took['building']:.1f} s, traced by {where}")
     for group in groups:
@@ -411,8 +485,8 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
             raw = raw * np.array(GLASS, np.float32)
         known = (ids > 0) & ~covered
         a, known = grown(raw, ids, known)
-        b = np.clip(cleaner(np.where((ids > 0)[..., None], a, 0)), 0, 60000)
-        light[group] = combed(np.clip(a, 0, 60000), b, pieces, ids)
+        b = np.clip(cleaner(a), 0, 60000)
+        light[group] = combed(np.clip(a, 0, 60000), b, sheets, ids > 0)
         took[group] = time.time() - t
         say(f"{group}: {took[group]:.1f} s, mean {light[group][ids > 0].mean():.4f}, most {light[group].max():.2f}")
     return light, ids, took, where
