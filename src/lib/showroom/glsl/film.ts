@@ -94,6 +94,20 @@ void main() {
   outColor = vec4(0.5 + 1.1 * vec2(height(vUv + vec2(e, 0.0)) - h, height(vUv + vec2(0.0, e)) - h), 0.5, 1.0);
 }`;
 
+/**
+ * What is seen through the glass of the roof and the windows moves while the room stands still, so it is drawn by itself (`Outside` in
+ * `photo.ts`) and laid under the room's picture only here. That picture's fourth number says how much of a dot looks out: all of it in a pane,
+ * and as much as there is beside a bar. In a pane its colour is what the glass mirrors, and that is added in light, not in pressed light.
+ */
+export const OUTSIDE = /* glsl */ `
+uniform sampler2D uOuter;
+uniform bool uOuts;
+vec3 whole(vec4 x, vec2 at) {
+  if (!uOuts || x.a < 0.002) return released(x.rgb);
+  vec3 mirrored = released(x.rgb) * pow(min(x.a, 1.0), 8.0);
+  return released(x.rgb + x.a * (pressed(texture(uOuter, at).rgb + mirrored) - pressed(mirrored)));
+}`;
+
 /** One more picture into the one at rest. */
 export const AVERAGE_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -102,7 +116,7 @@ in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uNow, uBefore;
 uniform float uShare;
-void main() { outColor = vec4(mix(texture(uBefore, vUv).rgb, clamp(texture(uNow, vUv).rgb, -1.0, 1.0), uShare), 1.0); }`;
+void main() { outColor = mix(texture(uBefore, vUv), clamp(texture(uNow, vUv), -1.0, 1.0), uShare); }`;
 
 /** A picture half as large, for the glow round what is very bright. */
 export const HALF_FRAGMENT = /* glsl */ `
@@ -114,10 +128,10 @@ uniform sampler2D uFrom;
 uniform vec2 uStep;
 uniform float uShare;
 uniform bool uPressed;
-${PRESSED}
+${PRESSED}${OUTSIDE}
 void main() {
   vec3 s = vec3(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = texture(uFrom, vUv + vec2(x, y) * uStep).rgb; s += (uPressed ? released(c) : c) * float((2 - abs(x)) * (2 - abs(y))); }
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? whole(c, at) : c.rgb) * float((2 - abs(x)) * (2 - abs(y))); }
   outColor = vec4(s / 16.0 * uShare, 1.0);
 }`;
 
@@ -130,11 +144,11 @@ in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uStill, uMoving, uGlowA, uGlowB, uGlowC;
 uniform float uMoves, uGlow, uCorners, uAspect;
-${PRESSED}
+${PRESSED}${OUTSIDE}
 void main() {
-  vec3 x = uMoves >= 1.0 ? texture(uMoving, vUv).rgb : texture(uStill, vUv).rgb;
-  if (uMoves > 0.0 && uMoves < 1.0) x = mix(x, texture(uMoving, vUv).rgb, uMoves);
-  x = released(x);
+  vec4 now = uMoves >= 1.0 ? texture(uMoving, vUv) : texture(uStill, vUv);
+  if (uMoves > 0.0 && uMoves < 1.0) now = mix(now, texture(uMoving, vUv), uMoves);
+  vec3 x = whole(now, vUv);
   x = mix(x, texture(uGlowA, vUv).rgb * 0.45 + texture(uGlowB, vUv).rgb * 0.33 + texture(uGlowC, vUv).rgb * 0.22, uGlow);
   vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0);
   x *= 1.0 - uCorners * dot(q, q);

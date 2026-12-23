@@ -17,13 +17,14 @@ import { id } from "./glsl/words";
 import { SLAT, STUFFS } from "./solid";
 
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, PLASTER_FRAGMENT } from "./glsl/film";
+export { PANE_FRAGMENT, PANE_VERTEX } from "./glsl/sky";
 
 export const PHOTO_COMMON = /* glsl */ `
 precision highp float;
 precision highp int;
 precision highp sampler2D;
 precision highp sampler2DArray;
-uniform sampler2D uBoxes, uPieces, uHung, uLight, uFloor, uOak, uSky, uSkyLow, uPlaster;
+uniform sampler2D uBoxes, uPieces, uHung, uLight, uFloor, uOak, uSkyLow, uPlaster;
 uniform sampler2DArray uSmall;       // the works, small, for what mirrors them
 uniform vec4 uTone[${STUFFS.length}];  // each stuff's colour, and how rough it is
 uniform vec2 uFine[${STUFFS.length}];  // how much of light it mirrors seen straight on, and its grain
@@ -180,7 +181,7 @@ void main() {
   if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; }
   vec3 V = normalize(uEye - vPlace), N = normalize(vNormal);
   float far = distance(uEye, vPlace), wide = far * uDot;
-  if (shines(vStuff)) { outColor = vec4(pressed(lampSeen(vStuff, -V, N)), 1.0); return; }
+  if (shines(vStuff)) { outColor = vec4(pressed(lampSeen(vStuff, -V, N)), 0.0); return; }
   bool pane = vStuff == ${id("pane")};
   Face s = surface(vStuff, vPlace, N, vAt, wide, true);
   vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
@@ -253,7 +254,8 @@ void main() {
     sum = s.tone * L;
   }
 #else
-  sum = pane ? skyAt(-V) : s.tone * L;
+  // What is behind a pane is drawn by itself and laid under this picture (film.ts): here it has only what it mirrors.
+  sum = s.tone * L;
   bool cloth = vStuff == ${id("felt")};
   if (cloth || vStuff == ${id("slat")}) {
     vec3 whole, light, way;
@@ -321,7 +323,8 @@ void main() {
       p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0;
     }
   }
-  outColor = vec4(pressed(min(sum, vec3(200.0))), 1.0);
+  // The fourth number: how much of the dot looks out through glass.
+  outColor = vec4(pressed(min(sum, vec3(200.0))), pane ? 1.0 : 0.0);
 }`;
 
 /** Stickers and lettering: flat on a wall, in the light that wall has behind them. */

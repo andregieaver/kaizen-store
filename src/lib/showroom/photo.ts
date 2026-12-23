@@ -3,7 +3,8 @@
 // takes the ordinary drawing's place in `room.ts`, which keeps the visitor, the plan and the works' pictures.
 //
 // On the move each picture has one straight mirror ray a dot. When the visitor stands still, pictures with scattered rays add up over a
-// second or two into one without grain, and then nothing is drawn any more.
+// second or two into one without grain, and then nothing of the room is drawn any more. What is seen through its glass, which moves by itself,
+// is drawn apart from it (`Outside`) and laid under that picture some fifteen times a second for as long as any of it is in view.
 
 import * as THREE from "three";
 
@@ -16,6 +17,7 @@ import type { RoomOptions, Triple } from "./options";
 import { amounts, cameraFor, LIGHTS, madeOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, PhotoLook } from "./photo-look";
 import * as S from "./photo-shaders";
+import { roofSky } from "./photo-sky";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cross, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
@@ -39,6 +41,24 @@ export interface PhotoWork { key: string; bare: boolean; /** The plaque's place 
 /** What hangs flat on a wall over its paint: a sold work's sticker, the store's name. */
 export interface PhotoDecal { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; map: THREE.Texture; tint: Triple }
 export interface PhotoRoom { plan: HangingPlan; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
+
+/**
+ * Something seen through the room's glass: the sky, the garden. Each draws what comes through its own panes into one layer, in the look's own
+ * measure of light and as the glass lets it through: its tint, and what it mirrors away, taken off. Where a pane ends, and what stands before
+ * it, is the room's picture's to know.
+ */
+export interface Outside {
+  /** Whether it needs the layer as large as the picture: a sky is soft enough at half its size. */
+  fine: boolean;
+  /** Whether any of its glass is in the picture. */
+  seen(camera: THREE.PerspectiveCamera): boolean;
+  /** Whether it changes by itself just now. */
+  moves(): boolean;
+  /** Draws it into the layer, which is the renderer's target already. `clock`: seconds, which stand still for who asked for stillness. */
+  draw(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, clock: number): void;
+}
+/** So many milliseconds at least lie between two pictures of what is outside while the room stands still. */
+const OUTSIDE_GAP = 60;
 
 const lettersOf = (map: THREE.Texture | null, tint: Triple) => ({ uMap: { value: map }, uTint: { value: new THREE.Vector3(...tint) } });
 
@@ -71,7 +91,7 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; sharp: number; changed: () => void }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; sharp: number; calm: () => boolean; changed: () => void }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
@@ -90,7 +110,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uLight: { value: null as THREE.Texture | null },
     uFloor: { value: null as THREE.Texture | null },
     uOak: { value: null as THREE.Texture | null },
-    uSky: { value: null as THREE.Texture | null },
     uSkyLow: { value: null as THREE.Texture | null },
     uPlaster: { value: null as THREE.Texture | null },
     uSmall: { value: null as THREE.Texture | null },
@@ -119,11 +138,16 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   };
   const surface = (own: Record<string, THREE.IUniform> = {}, work = false) =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: work ? { WORK: 1 } : {}, depthWrite: false });
+  const { uEye, uSkyLow, uSkyLit, uHaze } = uniforms;
+  const above = { uEye, uSkyLow, uSkyLit, uHaze, uSky: { value: null as THREE.Texture | null } };
+  const sky = keep(roofSky(renderer, above));
+  /** What is seen through the room's glass, the furthest first. */
+  const outside: Outside[] = [sky.outside];
   const lining = { uSlats: { value: nothing as THREE.Texture }, uLining: { value: new THREE.Vector4() } };
   const roomMaterial = keep(surface(lining));
   /** What lies flat on a wall: the stickers (`many`: one drawing of all of them) and the lettering, in the light the wall behind them has. */
   const letter = (map: THREE.Texture, tint: Triple, many: boolean) =>
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint) }, defines: many ? { MANY: 1 } : {}, transparent: true, depthWrite: false });
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint) }, defines: many ? { MANY: 1 } : {}, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   // Drawn first, and only how near everything is: then each dot's rays are followed once, for what is seen there.
   const nearMaterial = keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.NEAR_FRAGMENT, colorWrite: false }));
 
@@ -279,6 +303,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     };
     const seen = pieces.filter((p) => p.stuff !== "back");
     add(seen.filter((p) => p.work < 0), roomMaterial);
+    sky.glaze(traced.pieces.filter((p) => p.stuff === "pane"));
     // The works' small pictures, for the floor and the lacquer to show.
     const side = room.works.length > 12 ? SMALL / 2 : SMALL;
     const map = once(new THREE.DataArrayTexture(new Uint8Array(side * side * 4 * Math.max(1, room.works.length)).fill(120), side, side, Math.max(1, room.works.length)));
@@ -398,7 +423,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   // ---------------------------------------------------------------- drawing
 
+  const outer = { uOuter: { value: nothing as THREE.Texture }, uOuts: { value: false } };
   const film = pass(S.FILM_FRAGMENT, {
+    ...outer,
     uStill: { value: null },
     uMoving: { value: null },
     uGlowA: { value: null },
@@ -414,12 +441,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
   const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } });
-  const half = pass(S.HALF_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: 1 }, uPressed: { value: true } });
+  const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: 1 }, uPressed: { value: true } });
   const halves = [0, 1, 2, 3, 4].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
   film.uniforms.uGlowA.value = halves[2].texture;
   film.uniforms.uGlowB.value = halves[3].texture;
   film.uniforms.uGlowC.value = halves[4].texture;
   let moving: THREE.WebGLRenderTarget | null = null;
+  let layer: THREE.WebGLRenderTarget | null = null; // what is seen through the glass
+  let layered = 0; // when that was drawn last
   let shot: THREE.WebGLRenderTarget | null = null;
   let sums: THREE.WebGLRenderTarget[] = [];
   let count = 0; // how many pictures the still one is made of
@@ -429,6 +458,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const seenFrom = new THREE.Matrix4();
   const nowFrom = new THREE.Matrix4();
   const size = new THREE.Vector2();
+  const cleared = new THREE.Color();
 
   const fits = (target: THREE.WebGLRenderTarget | null, w: number, h: number) => target !== null && target.width === w && target.height === h;
 
@@ -439,7 +469,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const clears = renderer.autoClear;
     renderer.autoClear = false;
     renderer.setRenderTarget(target);
+    renderer.getClearColor(cleared);
+    const alpha = renderer.getClearAlpha();
+    renderer.setClearColor(cleared, 0);
     renderer.clear();
+    renderer.setClearColor(cleared, alpha);
     scene.overrideMaterial = nearMaterial;
     renderer.render(scene, camera);
     scene.overrideMaterial = null;
@@ -449,8 +483,40 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.autoClear = clears;
   }
 
+  // The clouds go by the clock on the wall: who comes back a minute later finds them a minute further on.
+  const clock = () => (setup.calm() ? 0 : (Date.now() / 1000) % 86400);
+  /** Draws what is seen through the glass, for the picture that is shown next. At rest it need not be new each time. */
+  function lookOut(camera: THREE.PerspectiveCamera, atRest: boolean) {
+    const now = performance.now();
+    if (atRest && now - layered < OUTSIDE_GAP) return;
+    layered = now;
+    camera.updateMatrixWorld();
+    const seen = outside.filter((one) => one.seen(camera));
+    outer.uOuts.value = seen.length > 0;
+    if (seen.length === 0) return;
+    renderer.getDrawingBufferSize(size);
+    const share = seen.some((one) => one.fine) ? 1 : 2;
+    const [w, h] = [Math.ceil(size.x / share), Math.ceil(size.y / share)];
+    if (!layer) layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
+    else if (!fits(layer, w, h)) layer.setSize(w, h);
+    outer.uOuter.value = layer.texture;
+    uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
+    const clears = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setRenderTarget(layer);
+    renderer.getClearColor(cleared);
+    const alpha = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.setClearColor(cleared, alpha);
+    const time = clock();
+    for (const one of seen) one.draw(camera, layer, time);
+    renderer.autoClear = clears;
+  }
+
   /** Puts the picture on the screen: `moves` is how much of the moving one is still shown over the one at rest. */
-  function show(moves: number) {
+  function show(camera: THREE.PerspectiveCamera, moves: number) {
+    lookOut(camera, count > 0 || moves < 1);
     let from: THREE.Texture = moves > 0.5 || count === 0 ? moving!.texture : sums[count % 2].texture;
     let [w, h] = moves > 0.5 || count === 0 ? [moving!.width, moving!.height] : [shot!.width, shot!.height];
     for (const target of halves) {
@@ -498,7 +564,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     count = 0;
     stale = false;
     seenFrom.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-    show(1);
+    show(camera, 1);
   }
 
   /** Whether the picture on show is still what the visitor sees from here. */
@@ -510,7 +576,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** One more picture for the one at rest, and shows it. False once there are enough: then the finished one is only shown again. */
   function rest(camera: THREE.PerspectiveCamera): boolean {
     if (count >= most) {
-      show(count === 0 ? 1 : movesNow());
+      show(camera, count === 0 ? 1 : movesNow());
       return false;
     }
     renderer.getDrawingBufferSize(size);
@@ -538,7 +604,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     average.uniforms.uShare.value = 1 / (count + 1);
     run(average, sums[(count + 1) % 2]);
     count += 1;
-    show(movesNow());
+    show(camera, movesNow());
     return count < most;
   }
 
@@ -572,7 +638,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function programs() {
     const kinds = new THREE.Scene();
     const own = [surface({}, true), letter(nothing, [1, 1, 1], true), letter(nothing, [1, 1, 1], false)].map(keep);
-    for (const kind of [roomMaterial, nearMaterial, mix, average, half, film, plaster, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
+    for (const kind of [sky.material, roomMaterial, nearMaterial, mix, average, half, film, plaster, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
     // A browser that cannot tell when they are done is only asked to begin.
     if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(kinds, flatCamera);
     else renderer.compile(kinds, flatCamera);
@@ -586,7 +652,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const ready = (async () => {
     // Light is added up in amounts finer than a screen's: without them there is no such look.
     if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float")) throw new Error("This graphics card cannot add light up");
-    const [room, floor, oak, sky] = await Promise.all([
+    const [room, floor, oak, disc] = await Promise.all([
       fetch(`${setup.light}/room.json`).then((answer) => {
         if (!answer.ok) throw new Error("The room's light did not come");
         return answer.json() as Promise<WrittenRoom>;
@@ -597,12 +663,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       smoothSky(),
       programs(),
     ]);
-    sky.wrapS = sky.wrapT = THREE.ClampToEdgeWrapping;
-    sky.generateMipmaps = false;
-    sky.minFilter = THREE.LinearFilter;
+    disc.wrapS = disc.wrapT = THREE.ClampToEdgeWrapping;
     Object.assign(uniforms.uFloor, { value: floor });
     Object.assign(uniforms.uOak, { value: oak });
-    Object.assign(uniforms.uSky, { value: sky });
+    Object.assign(above.uSky, { value: disc });
     traced = readRoom(room);
     mixed = keep(new THREE.WebGLRenderTarget(traced.size, traced.size, { type: THREE.HalfFloatType, depthBuffer: false }));
     uniforms.uLight.value = mixed.texture;
@@ -619,6 +683,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     move,
     still,
     rest,
+    outside,
+    /** Whether something in the picture goes on moving while the visitor stands still. */
+    lives: (camera: THREE.PerspectiveCamera) => !setup.calm() && outside.some((one) => one.moves() && one.seen(camera)),
     /** How many pictures the one at rest is made of: fewer where each takes long, and none where a clean one would never come. */
     enough: (pictures: number) => {
       most = pictures < (FIRST + FADE) / 2 ? 0 : Math.max(FIRST + FADE + 1, Math.min(SAMPLES, Math.round(pictures)));
@@ -632,6 +699,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       for (const thing of [...made, ...rebuilt, ...sums]) thing.dispose();
       for (const pair of sheets.values()) for (const map of pair) map.dispose();
       moving?.dispose();
+      layer?.dispose();
       shot?.dispose();
     },
   };
