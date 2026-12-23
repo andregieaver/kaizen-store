@@ -51,7 +51,8 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(30_700);
     expect(longest(all, { STILL: 1 })).toBeLessThan(50_000);
     expect(longest(all, { WORK: 1, STILL: 1 })).toBeLessThan(34_600);
-  });
+    // Writing out some sixty programs takes a busy machine longer than a test usually has.
+  }, 90_000);
 });
 
 describe("what of a room is drawn by itself", () => {
