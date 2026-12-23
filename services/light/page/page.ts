@@ -22,10 +22,17 @@ const room = createRoom(canvas, {
   sticker: { text: "Sold", colour: "#b3382c" },
 } as never);
 
-/** Stands somewhere, waits until so many pictures have been added up, and hands over what is on the canvas. */
-const take = (pose: object, samples: number) =>
-  new Promise<object>((done) => {
+/** One picture of a walk: what is on the canvas in the moment the visitor comes to a place. */
+const passing = (pose: object) =>
+  new Promise<string>((done) => {
     void room.stand(pose as never, { instant: true });
+    requestAnimationFrame(() => done(canvas.toDataURL("image/png")));
+  });
+
+/** Stands somewhere, or stays (no pose), waits until so many pictures have been added up, and hands over what is on the canvas. */
+const take = (pose: object | null, samples: number) =>
+  new Promise<object>((done) => {
+    if (pose) void room.stand(pose as never, { instant: true });
     const look = () => {
       const { photo } = room.describe();
       if (photo && photo.samples >= Math.min(samples, photo.of)) done({ picture: canvas.toDataURL("image/png"), samples: photo.samples });
@@ -33,4 +40,4 @@ const take = (pose: object, samples: number) =>
     };
     requestAnimationFrame(look);
   });
-Object.assign(window, { room, heard, take });
+Object.assign(window, { room, heard, passing, take });

@@ -1,5 +1,7 @@
 // draw.mjs <page's folder> <views.json> <number of the view> <out folder> : draws one view of a room and writes <its name>.png. A view:
-// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200 }. Drawn without a graphics card, so minutes a view.
+// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, walk?: { from: { x, z, yaw, pitch }, pictures?: 6 } }.
+// With `walk` the visitor comes to the pose from there: each picture on the way is written as it is seen on the move (<its name>-1.png and on, the last
+// of them from the pose itself), and then the one at rest. Drawn without a graphics card, so minutes a view.
 import { createReadStream, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -35,9 +37,18 @@ if (state !== "on") throw new Error(`The room did not take its light: ${state}. 
 if (view.set) await page.evaluate((options) => window.room.set(options), view.set);
 const began = Date.now();
 page.setDefaultTimeout(0);
-const { picture, samples } = await page.evaluate(([pose, most]) => window.take(pose, most), [view.pose, view.samples ?? 200]);
 mkdirSync(out, { recursive: true });
-writeFileSync(path.join(out, `${view.name}.png`), Buffer.from(picture.split(",")[1], "base64"));
+const written = (name, picture) => writeFileSync(path.join(out, `${name}.png`), Buffer.from(picture.split(",")[1], "base64"));
+if (view.walk) {
+  const { from, pictures = 6 } = view.walk;
+  for (let i = 1; i <= pictures; i += 1) {
+    const share = pictures > 1 ? (i - 1) / (pictures - 1) : 1;
+    const pose = Object.fromEntries(Object.keys(view.pose).map((key) => [key, from[key] + (view.pose[key] - from[key]) * share]));
+    written(`${view.name}-${i}`, await page.evaluate((where) => window.passing(where), pose));
+  }
+}
+const { picture, samples } = await page.evaluate(([pose, most]) => window.take(pose, most), [view.walk ? null : view.pose, view.samples ?? 200]);
+written(view.name, picture);
 console.log(`${view.name}: ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
 await browser.close();
 server.close();
