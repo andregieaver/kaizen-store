@@ -114,7 +114,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   vec2 two = textureGrad(uFloor, r / 5.1, rx / 5.1, ry / 5.1).rb;  // the tone, and the sweeps, which are of another floor
   float a = textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, b = two.x, sweep = max(two.y - 0.5, -0.2);
   float patch_ = field(r * 0.55, 3.0) + 0.5 * field(r * 1.7, 9.0) + 0.3 * field(q * 4.3, 5.0) - 0.9;
-  float cloud = (0.2 + 0.8 * (a * a + b * b) / ${f(2 * SAND)}) * (1.0 + 0.5 * sweep + 0.55 * patch_);
+  float cloud = (0.16 + 0.8 * (a * a + b * b) / ${f(2 * SAND)}) * (1.0 + 0.5 * sweep + 0.55 * patch_);  // which adds four hundredths
   // Close by the scan runs out of dots: the sand in it is told by the same scan, finer.
   float fine = near ? 1.0 - smoothstep(0.0012, 0.0035, dot_) : 0.0;
   if (fine > 0.0) { float c = textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r; cloud *= 1.0 + fine * 0.55 * (c * c / ${f(SAND)} - 1.0); }
@@ -163,7 +163,7 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   vec2 w = max(abs(dx) + abs(dy), 1e-4);
   vec2 turn = vec2(own(l, 1.0) < 0.5 ? -1.0 : 1.0, own(l, 2.0) < 0.5 ? -1.0 : 1.0), at = mix(l.size - l.at, l.at, step(0.0, turn)), some = vec2(own(l, 3.0), own(l, 4.0));
   float shade = own(l, 5.0) - 0.5, shine = own(l, 6.0) - 0.5, gap, bevel, pale = 0.0;
-  vec3 tone, dirt = s.tone;  // what lies in the joints
+  vec3 tone, beside = s.tone, dirt = s.tone;  // of the piece itself, of those beside it, and of what lies in the joints
   if (wood) {
     float row = floor(${f(BOARD.rows)} * own(l, 7.0));
     vec2 per = vec2(1.0 / ${f(BOARD.scan)}, 236.0 / (${f(BOARD.wide)} * 2048.0));
@@ -188,7 +188,8 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     } else {
       a = 1.0 + (a - 1.0) * (0.45 + 0.9 * own(l, 9.0));
       float vein = clamp(1.0 - a, 0.0, 1.0);
-      tone = a * (1.0 + 0.05 * shade) * (1.0 - vein * vec3(0.10, 0.04, -0.06)) / 0.98;
+      // Small tiles come out of many blocks, some a little greyer or creamier than others; slabs that lie together are sawn from one.
+      tone = a * (1.0 + (tiled ? 0.14 : 0.07) * shade) * (1.0 - vein * vec3(0.10, 0.04, -0.06)) * (1.0 + (tiled ? 1.0 : 0.4) * (some.x - 0.5) * vec3(0.02, 0.0, -0.05)) / 0.98;
       s.rough *= 1.0 + 0.8 * vein;
       // An owner's black marble has white veins, as in the ordinary look (floors.ts).
       if (white) pale = (1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)))) * smoothstep(0.06, 0.42, vein * grain);
@@ -200,12 +201,17 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     gap = tiled ? 0.0012 : 0.0008; bevel = 0.0012; dirt *= 0.44;
     if (tiled) {
       vec3 light = min(s.tone * mix(1.0, 1.94, min(grain, 1.0)), vec3(0.86));
-      s.tone = dark > 0.5 ? max(2.0 * s.tone - light, 0.03 * s.tone) : light;
+      vec3 black = max(2.0 * s.tone - light, 0.03 * s.tone);
+      s.tone = dark > 0.5 ? black : light;
+      beside = dark > 0.5 ? light : black;
     }
   }
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), vec3(0.57, 0.555, 0.51), pale);
+  // A dot on the edge of a piece takes some of the next one, too: the one picture there is on the move would show steps there.
+  vec2 e = min(l.at, l.size - l.at), over = clamp(0.5 - e / w, 0.0, 0.5);
+  s.tone = mix(s.tone, beside, over.x + over.y - 2.0 * over.x * over.y);
   // The joint, and the edges beside it, which are taken off a little: this piece's own, and across the joint the next one's.
-  vec2 e = min(l.at, l.size - l.at), out_ = mix(vec2(1.0), vec2(-1.0), step(l.at, l.size - l.at));
+  vec2 out_ = mix(vec2(1.0), vec2(-1.0), step(l.at, l.size - l.at));
   vec2 line = strip(e, -gap, gap, w), mine = strip(e, gap, gap + bevel, w), next = strip(e, -gap - bevel, -gap, w);
   float seam = 1.0 - (1.0 - line.x) * (1.0 - line.y), side = min(1.0, max(mine.x + next.x, mine.y + next.y));
   s.tone = mix(s.tone * (1.0 - 0.18 * side), dirt, seam);

@@ -2,6 +2,7 @@
 // on from there, a little weaker, and what is told here is all that sets a real one apart from none at all: no plate lies quite true or is quite
 // flat, there is a hairline between two of them, and some dust on every one.
 
+import { SKY_IN_MIRROR } from "./sky";
 import { SUN_DISC } from "./straight";
 import { f, id } from "./words";
 
@@ -21,6 +22,14 @@ struct Plate { vec3 n; vec3 leaves; float dust; };
 #ifdef MIRRORS
 uniform vec4 uMirror[2];             // the mirror floor and the mirror ceiling: what each leaves of the light, and whether it is there
 const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
+
+${SKY_IN_MIRROR}
+// The sky by way of a mirror: with its clouds, and past the two panes of the roof (sky.ts, PANE_FRAGMENT).
+vec3 skySeen(vec3 d) {
+  if (uSunLit.g <= 0.0) return lateSky(d);
+  float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
+  return daySky(d) * uBare * past + 0.7 * (1.0 - past) * uUsual;
+}
 
 // Which mirror a piece is: 0 the floor, 1 the ceiling itself (not the wells in it, nor the ledge under it), or -1.
 int mirrorOf(int stuff, vec3 p, vec3 n) {
@@ -122,6 +131,7 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) {
 #else
 const int GOES = ${BOUNCES.plain};
 int mirrorOf(int stuff, vec3 p, vec3 n) { return -1; }
+vec3 skySeen(vec3 d) { return skyAt(d); }
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot, bool near) { return Plate(n, vec3(0.0), 0.0); }
 vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) { straight = sunAt(p, n, wide, r); return vec3(straight); }
 #endif

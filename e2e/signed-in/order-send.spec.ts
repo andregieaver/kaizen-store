@@ -114,3 +114,21 @@ test("sends one sweater, then the rest in a second parcel, and refuses a card th
   });
   await context.close();
 });
+
+test("the heading and the items show while another card still reads, and a link to Refund opens it when it comes", async ({ page }) => {
+  const sql = testDb();
+  try {
+    await sql.begin(async (tx) => {
+      // Whose friend the buyer is, is read by one card alone: nobody can read it until this lets go.
+      await tx`lock table commerce.affiliate_attributions in access exclusive mode`;
+      await page.goto(`/admin/${STORE}/orders/${orderId}#refund`, { waitUntil: "commit" });
+      await expect(page.getByRole("heading", { level: 1 })).toContainText(NUMBER);
+      await expect(page.locator("#items")).toBeAttached();
+      await expect(page.locator("#refund-cancel")).toHaveAttribute("open", "");
+      const [waiting] = await tx<{ n: number }[]>`select count(*)::int as n from pg_locks where not granted and relation = 'commerce.affiliate_attributions'::regclass`;
+      expect(waiting.n, "the card's read still waits").toBeGreaterThan(0);
+    });
+  } finally {
+    await sql.end();
+  }
+});

@@ -10,11 +10,14 @@ import { PALER } from "./glsl/windows";
 import type { GardenSeen, Outside } from "./photo";
 import { SUN_WAY } from "./photo-look";
 
-/** What the garden's own measure of light, in which white stone in the sun is just short of 1, comes to in this look's: by day it is the tracer's sun on white, in the evening by eye. */
-const LIT: Record<MoodKey, number> = { daylight: 6.2, evening: 0.4, spotlight: 0.3 };
+/**
+ * What the garden's own measure of light, in which white stone in the sun is just short of 1, comes to in this look's: by day it is the
+ * tracer's sun on white, warm beside the room, whose white is taken from the sky's light too; in the evening by eye.
+ */
+const LIT: Record<MoodKey, Triple> = { daylight: [6.6, 6.2, 5.6], evening: [0.4, 0.4, 0.4], spotlight: [0.3, 0.3, 0.3] };
 /** Two sheets of glass keep a little of what passes, red most: seen through them everything is a touch greener. A tenth is off already (`GARDEN_GLASS`). */
 const THROUGH: Triple = [0.88, 0.93, 0.9];
-export const gardenLit = (mood: MoodKey): Triple => THROUGH.map((v) => v * LIT[mood]) as Triple;
+export const gardenLit = (mood: MoodKey): Triple => THROUGH.map((v, i) => v * LIT[mood][i]) as Triple;
 
 const VERTEX = /* glsl */ `
 in vec3 position;
@@ -33,20 +36,31 @@ uniform vec3 uLit;
 uniform vec2 uStep;
 ${PALER}
 void main() {
-  vec2 at = gl_FragCoord.xy * uStep, off = max(vec2(0.55), 0.00055 / uStep) * uStep;
-  vec3 c = texture(uFrom, at + off * vec2(0.35, 1.0)).rgb + texture(uFrom, at + off * vec2(-1.0, 0.35)).rgb + texture(uFrom, at + off * vec2(-0.35, -1.0)).rgb + texture(uFrom, at + off * vec2(1.0, -0.35)).rgb;
-  outColor = vec4(paler(0.25 * c) * uLit, 1.0);
+  // As soft as a wide lens with its stop well open has what lies far behind the works it is set on.
+  vec2 at = gl_FragCoord.xy * uStep, off = max(0.6, 0.0009 / uStep.x) * uStep;
+  vec3 c = texture(uFrom, at).rgb;
+  for (int i = 0; i < 8; i++) { float turn = 0.3 + float(i) * 0.7853982; c += texture(uFrom, at + off * (i % 2 == 0 ? 1.0 : 0.55) * vec2(cos(turn), sin(turn))).rgb; }
+  outColor = vec4(paler(c / 9.0) * uLit, 1.0);
 }`;
 
 interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3 }
 
-export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively }: Pick<GardenSeen, "made" | "lively">) {
+/** `edges`: with how many looks at each dot the garden is drawn, for a picture of so many dots (`photo-plan.ts`). */
+export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, edges }: Pick<GardenSeen, "made" | "lively"> & { edges: (dots: number) => number }) {
   const lit = { value: new THREE.Vector3() };
   const uniforms = { uLit: lit, uFrom: { value: null as THREE.Texture | null }, uStep: { value: new THREE.Vector2() } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
-  // The garden is all edges: they are smoothed as the ordinary look has them.
-  const own = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
-  uniforms.uFrom.value = own.texture;
+  let own: THREE.WebGLRenderTarget | null = null;
+  /** The garden's picture of its own, as large as the one its panes are drawn into. It is all edges, which are smoothed here. */
+  function ownFor({ width, height }: THREE.WebGLRenderTarget): THREE.WebGLRenderTarget {
+    const samples = edges(width * height);
+    if (own && own.width === width && own.height === height && own.samples === samples) return own;
+    own?.dispose();
+    own = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
+    uniforms.uFrom.value = own.texture;
+    uniforms.uStep.value.set(1 / width, 1 / height);
+    return own;
+  }
   const scene = new THREE.Scene();
   const panes: Pane[] = [];
   const seenFrom = new THREE.Matrix4();
@@ -73,9 +87,10 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
         [y0, y1] = [Math.min(y0, corner.y / corner.w), Math.max(y1, corner.y / corner.w)];
       }
     }
-    const dot = (v: number, whole: number) => Math.min(whole, Math.max(0, (v * 0.5 + 0.5) * whole));
-    const [a, b] = [Math.floor(dot(x0, target.width)), Math.floor(dot(y0, target.height))];
-    return size.set(a, b, Math.ceil(dot(x1, target.width)) - a, Math.ceil(dot(y1, target.height)) - b);
+    // A few dots more on every side: the soft picture in a pane takes from beside it.
+    const dot = (v: number, whole: number, more: number) => Math.min(whole, Math.max(0, Math.round((v * 0.5 + 0.5) * whole) + more));
+    const [a, b] = [dot(x0, target.width, -4), dot(y0, target.height, -4)];
+    return size.set(a, b, dot(x1, target.width, 4) - a, dot(y1, target.height, 4) - b);
   }
 
   const outside: Outside = {
@@ -93,13 +108,12 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
       if (!made) return;
       const { x, y, z: w, w: h } = stretch(camera, target);
       if (w < 1 || h < 1) return;
-      if (own.width !== target.width || own.height !== target.height) own.setSize(target.width, target.height);
-      uniforms.uStep.value.set(1 / own.width, 1 / own.height);
       // There is one sun: the roof's patches of it and the garden's shadows go the same way.
       made.sun(SUN_WAY);
-      own.scissor.set(x, y, w, h);
-      own.scissorTest = true;
-      renderer.setRenderTarget(own);
+      const mine = ownFor(target);
+      mine.scissor.set(x, y, w, h);
+      mine.scissorTest = true;
+      renderer.setRenderTarget(mine);
       renderer.clear();
       made.drawn(camera);
       renderer.setRenderTarget(target);
@@ -134,7 +148,7 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     dispose() {
       clear();
       material.dispose();
-      own.dispose();
+      own?.dispose();
     },
   };
 }

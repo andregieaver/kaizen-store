@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+
+import type { Piece } from "./light-map";
+import { photoLook } from "./photo-look";
+import { openingOptions } from "./opening";
+import type { MoodKey, SkylightKey } from "./options";
+import { canSee, cloudsAt, roofSky } from "./photo-sky";
+
+const brightness = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+const lookOf = (mood: MoodKey, skylight: SkylightKey = "clear") => photoLook({ ...openingOptions({ works: [1, 2, 3] }), mood, skylight });
+
+describe("the clouds over the photoreal room", () => {
+  it("go by the clock on the wall, so who comes back finds them further on, and stand where it stands", () => {
+    expect(cloudsAt(0)).toEqual({ drift: [0, -0, 0, -0], age: 0 });
+    expect(cloudsAt(4000)).toEqual(cloudsAt(4000));
+  });
+
+  it("drift too slowly for one picture to jump to the next, the low ones faster than the high, and not the same way", () => {
+    const [now, next] = [cloudsAt(50_000), cloudsAt(50_000 + 1 / 15)];
+    // A tile is 2.6 heights of the clouds: a glance straight up at a screen 1000 dots high, half a radian tall, moves this many of its dots.
+    const dots = (i: number) => Math.abs(next.drift[i] - now.drift[i]) * 2.6 * 2000;
+    for (const i of [0, 1, 2, 3]) expect(dots(i)).toBeLessThan(1.5);
+    const speed = (i: number) => Math.hypot(next.drift[i] - now.drift[i], next.drift[i + 1] - now.drift[i + 1]);
+    expect(speed(0)).toBeGreaterThan(2 * speed(2));
+    const [low, high] = [cloudsAt(1).drift.slice(0, 2), cloudsAt(1).drift.slice(2)].map((v) => Math.atan2(v[1], v[0]));
+    expect(Math.abs(low - high)).toBeGreaterThan(0.3);
+  });
+
+  it("live long enough to be watched, and not so long that one only drifts by", () => {
+    const life = 1 / (cloudsAt(1).age - cloudsAt(0).age);
+    expect(life).toBeGreaterThan(40);
+    expect(life).toBeLessThan(180);
+  });
+});
+
+describe("the sky as the room's glass shows it", () => {
+  it("is brighter than it shows in a mirror by day, and has the sun's afterglow only in the evening", () => {
+    const [day, evening, night] = (["daylight", "evening", "spotlight"] as MoodKey[]).map((mood) => lookOf(mood));
+    expect(day.bare).toBeGreaterThan(1);
+    expect(day.afterglow).toEqual([0, 0, 0]);
+    expect([evening.bare, night.bare]).toEqual([1, 1]);
+    // Deep blue overhead, warm where the sun went; and at night far darker than at dusk, though never quite black.
+    expect(evening.seenSky[2]).toBeGreaterThan(2 * evening.seenSky[0]);
+    expect(evening.afterglow[0]).toBeGreaterThan(evening.afterglow[2]);
+    expect(brightness(evening.seenSky)).toBeGreaterThan(8 * brightness(night.seenSky));
+    expect(brightness(night.seenSky)).toBeGreaterThan(0);
+  });
+
+  it("is darker through tinted glass at any hour", () => {
+    for (const mood of ["daylight", "evening", "spotlight"] as MoodKey[]) {
+      const [clear, tinted] = [lookOf(mood), lookOf(mood, "tinted")];
+      expect(brightness(tinted.seenSky) / brightness(clear.seenSky)).toBeLessThan(0.45);
+      expect(brightness(tinted.afterglow)).toBeLessThanOrEqual(0.45 * brightness(clear.afterglow));
+      expect(tinted.bare).toBe(clear.bare);
+    }
+  });
+});
+
+describe("the roof's panes", () => {
+  // Two rooms of 8 by 10 metres and 3.6 high, one behind the other, with a passage of 4 metres and 2.7 high between them.
+  const walls: [number, number, number, number][] = [[-4, 4, -5, 5], [-4, 4, -19, -9]];
+  const glass = (z: number): Piece => ({ o: [-1.5, 3.88, z - 3], u: [3, 0, 0], v: [0, 0, 6], stuff: "pane" }) as unknown as Piece;
+  const roof = { roof: [[0, 0, 1.5, 3], [0, -14, 1.5, 3]] as [[number, number, number, number], [number, number, number, number]], panes: [1.2, 1.5] as [number, number], walls: walls as [(typeof walls)[0], (typeof walls)[0]] };
+  const box = (z: number) => new THREE.Box3(new THREE.Vector3(-1.5, 3.88, z - 3), new THREE.Vector3(1.5, 3.88, z + 3));
+
+  it("are seen from anywhere in their own room, and from the passage only while a look under its ceiling climbs to them", () => {
+    expect(canSee([3, 1.6, -4], box(0), walls[0], 2.7)).toBe(true);
+    expect(canSee([0, 1.6, -6], box(0), walls[0], 2.7)).toBe(true);
+    // From the far end of the other room the glass is behind the wall over the passage.
+    expect(canSee([0, 1.6, -18.5], box(0), walls[0], 2.7)).toBe(false);
+    expect(canSee([0, 1.6, 4.5], box(-14), walls[1], 2.7)).toBe(false);
+  });
+
+  const at = (y: number, pitch: number) => {
+    const camera = new THREE.PerspectiveCamera(50, 1.5, 0.05, 90);
+    camera.position.set(0, y, 1);
+    camera.rotation.set(pitch, 0, 0, "YXZ");
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    return camera;
+  };
+  const uniform = () => ({ value: new THREE.Vector3() }) as THREE.IUniform;
+  const skyOf = () => {
+    let drawn = 0;
+    const sky = roofSky({ render: () => void (drawn += 1) } as never, { uEye: uniform(), uSkyLit: uniform(), uAfter: uniform(), uSunLit: uniform(), uSunWay: uniform(), uHaze: uniform(), uUsual: uniform() });
+    sky.glaze([glass(0), glass(-14)], roof, 2.7);
+    return { sky, drawn: () => drawn };
+  };
+
+  it("have nothing drawn for them while no pane is in the picture, so a phone rests", () => {
+    const { sky } = skyOf();
+    expect(sky.outside.seen(at(1.6, 1.2))).toBe(true);
+    expect(sky.outside.seen(at(1.6, -0.5))).toBe(false);
+  });
+
+  it("move by day once their clouds have come, and never after sunset", () => {
+    const { sky } = skyOf();
+    sky.uniforms.uSunLit.value.set(5, 5, 5);
+    expect(sky.outside.moves()).toBe(false);
+    sky.uniforms.uClouds.value = new THREE.Texture();
+    expect(sky.outside.moves()).toBe(true);
+    sky.uniforms.uSunLit.value.set(0, 0, 0);
+    expect(sky.outside.moves()).toBe(false);
+  });
+
+  it("know how long the panes of their own opening are, which the bars and the dust along them go by", () => {
+    const { sky, drawn } = skyOf();
+    const long: number[] = [];
+    const camera = at(1.6, 1.2);
+    sky.outside.seen(camera);
+    sky.outside.draw(camera, null as never, 5);
+    expect(drawn()).toBe(1);
+    expect(sky.uniforms.uDrift.value.toArray()).toEqual(cloudsAt(5).drift);
+    sky.sheets().forEach((geometry) => long.push(geometry.getAttribute("sized").getZ(0)));
+    expect(long).toEqual([expect.closeTo(1.2, 5), expect.closeTo(1.5, 5)]);
+  });
+});

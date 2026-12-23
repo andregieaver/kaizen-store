@@ -5,6 +5,7 @@
 # and draws views of them with the branch's own code, a machine for each view: how the photoreal look is held against photographs.
 # MODAL_TOKEN_ID and MODAL_TOKEN_SECRET are the owner's, in this repository's Actions secrets.
 name: Showroom light
+run-name: Showroom light${{ inputs.mark && format(', {0}', inputs.mark) || '' }}
 
 on:
   push:
@@ -30,6 +31,18 @@ on:
         default: ""
       from:
         description: Earlier runs whose light to draw with, by number
+        default: ""
+      machines:
+        description: How many machines may draw at once (the repository's own checks need some)
+        default: "12"
+      each:
+        description: How many views a machine draws one after the other (small ones)
+        default: "1"
+      patch:
+        description: "A change to the branch's code to draw with, not to trace with: git diff | gzip | base64"
+        default: ""
+      mark:
+        description: A word to know the run by
         default: ""
 
 permissions:
@@ -61,7 +74,8 @@ jobs:
           case "$MODAL_TOKEN_ID" in ak-*) ;; *) echo "::error::MODAL_TOKEN_ID does not begin with ak-"; missing=1 ;; esac
           case "$MODAL_TOKEN_SECRET" in as-*) ;; *) echo "::error::MODAL_TOKEN_SECRET does not begin with as-"; missing=1 ;; esac
           exit "${missing:-0}"
-      - run: pip install modal==1.7.1
+      - run: pip install modal==1.7.1 numpy==2.5.5 pillow==13.0.0
+      - run: python services/light/pack_test.py
       - if: github.event_name == 'push'
         run: modal deploy services/light/app.py
       - name: Trace the sample rooms, or those asked for
@@ -94,8 +108,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - if: inputs.patch != ''
+        env:
+          PATCH: ${{ inputs.patch }}
+        run: printf '%s' "$PATCH" | base64 -d | gunzip | git apply
       - id: views
         env:
+          EACH: ${{ inputs.each }}
           LOOKS: ${{ inputs.looks }}
           VIEWS: ${{ inputs.views }}
         run: |
@@ -104,7 +123,7 @@ jobs:
           cp -r public/showroom page/showroom
           if [ -n "$LOOKS" ]; then printf '%s' "$LOOKS" > page/looks.json; else cp services/light/looks.json page/looks.json; fi
           printf '%s' "$VIEWS" > page/views.json
-          echo "numbers=$(jq -c '[range(length)]' page/views.json)" >> "$GITHUB_OUTPUT"
+          echo "numbers=$(jq -c --argjson each "$EACH" 'length as $all | [range(0; $all; $each) | [range(.; [. + $each, $all] | min)] | join(" ")]' page/views.json)" >> "$GITHUB_OUTPUT"
       - name: The room's code
         run: |
           version() { node -p "const p = require('./package.json'); (p.dependencies['$1'] ?? p.devDependencies['$1'])"; }
@@ -136,7 +155,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 14
+      max-parallel: ${{ fromJSON(inputs.machines) }}
       matrix:
         view: ${{ fromJSON(needs.page.outputs.views) }}
     steps:
@@ -150,9 +169,14 @@ jobs:
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=page" --jq '.artifacts[0].id')
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > page.zip
           mkdir page && unzip -qo page.zip -d page
-      - run: node page/draw.mjs page page/views.json ${{ matrix.view }} drawn
-      - uses: actions/upload-artifact@v7
+      - env:
+          VIEWS: ${{ matrix.view }}
+        run: |
+          for view in $VIEWS; do node page/draw.mjs page page/views.json "$view" drawn || wrong=1; done
+          exit "${wrong:-0}"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
         with:
-          name: drawn-${{ matrix.view }}
+          name: drawn-${{ strategy.job-index }}
           path: drawn
           retention-days: 7

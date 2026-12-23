@@ -88,7 +88,7 @@ export type ShowroomGlass = (typeof SHOWROOM_GLASS)[number];
 
 /**
  * What in a look the photoreal look cannot draw yet (D1080), for this many works; null when it can draw the room. Until it can, such a room
- * keeps the ordinary look, and its settings say why. The room asks the same of its own options (`photoDraws()`): a test holds the two together.
+ * keeps the ordinary look, and its settings say why.
  */
 export function photoWaits(look: ShowroomLook | undefined, works: number): "floor" | "ceiling" | "glass" | null {
   if (look?.floor === "mirror") return "floor";

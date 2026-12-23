@@ -2,10 +2,10 @@
 // reach each piece of the room and which works can stand in their way, so a dot on a wall asks after three lamps and not after thirty, and
 // what the roof's glazing lets past of the sun. Pure arithmetic, no three.js.
 
-import type { PlanRoom } from "./hanging";
+import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
-import { GLAZING, REVEAL, WELL_DEEP } from "./options";
+import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
 import type { Pair, Triple } from "./options";
 import { beam, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, SpotLamp, Stuff } from "./solid";
@@ -161,10 +161,13 @@ export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumber
   };
 }
 
+/** The opening between the rooms as the paint knows it: half its width and its height, where the plaster ends, and the two walls it is in; nothing where there is none. */
+export const doorNumbers = (passage: HangingPlan["passage"]): Four => (passage ? [passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north] : [0, 0, 0, 0]);
+
 /** What a camera sees: where it is, its way ahead, to the right and up, and half its picture's width and height a metre off. */
 export interface View { eye: Triple; ahead: Triple; right: Triple; up: Triple; half: Pair }
 /** What is left of a flat shape, its corners in turn, where `inside` is not below nothing. */
-const cut = (shape: readonly Triple[], inside: (p: Triple) => number): Triple[] =>
+export const cut = (shape: readonly Triple[], inside: (p: Triple) => number): Triple[] =>
   shape.flatMap((p, i) => {
     const q = shape[(i + 1) % shape.length];
     const [a, b] = [inside(p), inside(q)];
@@ -220,5 +223,5 @@ export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, w
     return t * t * (3 - 2 * t);
   };
   // Who looks up at the sky itself sees its blue and its clouds, and the roof round it dark, as in any photograph of one.
-  return 1.3 * soft((bright - 0.1) / 0.5) + 0.9 * soft((sky - 0.15) / 0.35);
+  return 1.3 * soft((bright - 0.1) / 0.5) + 1.2 * soft((sky - 0.15) / 0.35);
 }
