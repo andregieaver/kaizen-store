@@ -78,14 +78,14 @@ Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   Face s = plainFace(stuff, n);
   if (stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
-  else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n);
+  else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n, wide);
   else if (stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
-  else if (stuff == ${id("plate")}) plateFace(s, p, n, at, wide, near);
+  else if (stuff == ${id("plate")}) plateFace(s, at, wide);
   else if (stuff == ${id("gap")}) gapFace(s, p, wide);
   else if (stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
 #ifdef BENCHES
-  else if (stuff == ${id("seat")}) seatFace(s, at, wide, near);
-  else if (stuff == ${id("steel")}) steelFace(s, p, n, wide, near);
+  else if (stuff == ${id("seat")}) seatFace(s, p, n, wide, near);
+  else if (stuff == ${id("steel")}) steelFace(s, p);
 #endif
 #ifdef SLATS
   else if (stuff == ${id("slat")}) slatFace(s, p, at, wide, near);
@@ -259,6 +259,11 @@ void main() {
   if (silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
     if (OF == ${id("wall")} || OF == ${id("ceiling")}) paintNear(s, OF, vPlace, N, wide);
+    else if (OF == ${id("plate")}) plateNear(s, vPlace, N, vAt, wide);
+#ifdef BENCHES
+    else if (OF == ${id("seat")}) seatNear(s, vPlace, N, wide);
+    else if (OF == ${id("steel")}) steelNear(s, vPlace, N, wide);
+#endif
   } else {
     // A mirror: what is seen of it itself is what lies on it.
     plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
@@ -310,7 +315,7 @@ void main() {
   if (OF == ${id("seat")} || OF == ${id("steel")} || OF == ${id("plate")} && vHole < 0.0 || OF == ${id("ceiling")} && min(vSize.x, vSize.y) < 0.15 || OF == ${id("slat")} && wide < 0.006) {
     // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
-    float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : 0.0014, reach = max(round_, wide);
+    float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
     vec3 U = normalize(cross(abs(N.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), N)), W = cross(N, U);
     // Which of the two the piece's first edge runs along is told by how its place changes over the screen.
     vec3 along = normalize(dFdx(vPlace) * dFdx(vDisc.x) + dFdy(vPlace) * dFdy(vDisc.x) + 1e-9 * U);
@@ -319,8 +324,8 @@ void main() {
     b *= sign(dot(b, dFdx(vPlace) * dFdx(vDisc.y) + dFdy(vPlace) * dFdy(vDisc.y)) + 1e-12);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
     s.n = normalize(s.n + a * sign(vDisc.x) * off.x + b * sign(vDisc.y) * off.y);
-    // Wood is touched most along its edges: rubbed smooth there, and paler.
-    float rubbed = OF == ${id("seat")} || OF == ${id("slat")} ? max(off.x, off.y) : 0.0;
+    // A slat is touched most along its edges: rubbed smooth there, and paler.
+    float rubbed = OF == ${id("slat")} ? max(off.x, off.y) : 0.0;
     s.tone *= 1.0 + 0.2 * rubbed;
     s.rough *= 1.0 - 0.25 * rubbed;
   }
@@ -398,7 +403,7 @@ void main() {
   bool matt = plaster || afar || OF == ${id("slat")} || OF == ${id("seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
   // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
-  // What goes astray on a mirror's grease or its ground edges is held as short as what a dark wall mirrors.
+  // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
 #ifdef WORK
   // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on.

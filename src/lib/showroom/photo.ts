@@ -20,6 +20,7 @@ import { glassOf } from "./glass-pieces";
 import type { Glass } from "./glass-pieces";
 import { DICE_SIDE, dice } from "./glsl/dice";
 import { DULL_FROM, waysFrom } from "./glsl/dull";
+import { platesLaid } from "./glsl/mirror";
 import { FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
@@ -28,6 +29,7 @@ import { CANVAS_EDGES } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
+import { markNumbers, marksOf } from "./marks";
 import { ceilingOf, groupOf, kindsOf, lotsOf, paintsOf, wordsOf } from "./photo-kinds";
 import type { Group, Words } from "./photo-kinds";
 import { amounts, cameraFor, FLOOR_SCANS, glowOf, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY, WIDE } from "./photo-look";
@@ -37,9 +39,9 @@ import * as S from "./photo-shaders";
 import { roofSky } from "./photo-sky";
 import { kitsOf, programsOf } from "./programs";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
-import { benchesOf, cross, LEDGE, long, STUFFS } from "./solid";
+import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers, standNumbers, widensFor } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, standNumbers, widensFor } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -184,8 +186,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uBars: { value: new THREE.Vector4() },
     uHigh: { value: new THREE.Vector2() },
     uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+    uLaid: { value: new THREE.Vector4() },
     uDoor: { value: new THREE.Vector4() },
     uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
+    uLeaf: { value: new THREE.Vector4(...leafNumbers(null)) },
+    uMarks: { value: markNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uLining: { value: new THREE.Vector4() },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
@@ -394,11 +399,16 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uHigh.value.set(...roof.high);
     // Where the walls stand and the opening in them is: paint is filled into their corners and worn on its edges.
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
+    uniforms.uLaid.value.set(...platesLaid(roof.walls));
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
     if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
     [boxes, door] = [room.boxes, doorNumbers(room.plan.passage)];
     uniforms.uDoor.value.set(...door);
     standNumbers(benchesOf(room.plan)).forEach((one, i) => uniforms.uStands.value[i].set(...one));
+    // The light may have been made before a room had a service door: there is none without its lever.
+    const lever = traced.pieces.some(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
+    uniforms.uLeaf.value.set(...leafNumbers(lever ? leafOf(room.plan, options.plaques) : null));
+    markNumbers(marksOf(room.plan, options.plaques, [uniforms.uOwn.value.x, uniforms.uOwn.value.y])).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));

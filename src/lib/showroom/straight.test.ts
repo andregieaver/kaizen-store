@@ -6,8 +6,8 @@ import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, benchesOf, long, solidRoom, STUFFS, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
+import { beam, BENCH, benchesOf, LEAF, leafOf, LEVER, long, solidRoom, STUFFS, type SolidWork } from "./solid";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -323,6 +323,28 @@ describe("the paint", () => {
       for (const p of low) for (const s of [0, 0.5, 1]) for (const t of [0, 1]) expect(off(p.o[0] + s * p.u[0] + t * p.v[0], p.o[2] + s * p.u[2] + t * p.v[2])).toBeLessThan(0.002);
       for (const { x, z } of benchesOf(plan)) expect(off(x, z)).toBeGreaterThan(0.5);
     }
+  });
+});
+
+describe("the service door", () => {
+  it("is drawn on its wall where its lever is, and nowhere in a room that has none", () => {
+    const { plan, lit } = room(6);
+    const [x, z, dx, dz] = leafNumbers(leafOf(plan, "beside"));
+    const lever = lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
+    expect(lever).toHaveLength(15);
+    expect(Math.hypot(dx, dz)).toBeCloseTo(1, 6);
+    for (const piece of lever) {
+      const [px, py, pz] = on(piece, 0.5, 0.5);
+      // As `onLeaf` in `glsl/paint.ts` has it: from the leaf's middle towards the lever, which stands out of the wall.
+      const along = (px - x) * dx + (pz - z) * dz;
+      expect(along).toBeGreaterThan(LEAF.wide / 4);
+      expect(along).toBeLessThan(LEAF.wide / 2);
+      expect(Math.abs((px - x) * dz - (pz - z) * dx)).toBeLessThan(0.06);
+      expect(Math.abs(py - LEAF.lever)).toBeLessThan(0.12);
+    }
+    const [one] = plan.rooms;
+    expect(Math.min(Math.abs(Math.abs(x - one.cx) - one.x / 2), Math.abs(Math.abs(z - one.cz) - one.z / 2))).toBeLessThan(1e-6);
+    expect(Math.hypot(...leafNumbers(null).slice(0, 2))).toBeGreaterThan(1000);
   });
 });
 
