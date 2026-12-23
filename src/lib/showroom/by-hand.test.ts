@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ASIDE, byHand, LEANS } from "./by-hand";
+import { ASIDE, BY_EYE, byHand, LEANS, stuckOn } from "./by-hand";
 import type { Pair, Triple } from "./options";
 import type { HungBox } from "./solid";
 
@@ -32,8 +32,14 @@ describe("a work as somebody hung it (D1080)", () => {
     const turned = Array.from({ length: 12 }, (_, i) => byHand(work, i, "frame", corner)[1]);
     expect(new Set(turned.map((v) => v.toFixed(5))).size).toBe(12);
     expect(turned.some((v) => v > 0) && turned.some((v) => v < 0)).toBe(true);
-    const [a, b, c] = byHand(work, 3, "card", place(work, ...work.card, 0.003));
-    expect(Math.hypot(a, b, c)).toBeCloseTo(0, 9);
+    const labels = Array.from({ length: 12 }, (_, i) => stuckOn(work, i));
+    expect(new Set(labels.map(([, up]) => up.toFixed(5))).size).toBe(12);
+    labels.forEach(([right, up], i) => {
+      expect(Math.max(Math.abs(right - work.card[0]), Math.abs(up - work.card[1]))).toBeLessThanOrEqual(BY_EYE);
+      // Its middle is drawn where its shadow is reckoned from.
+      const [from, by] = [place(work, ...work.card, 0.003), byHand(work, i, "card", place(work, ...work.card, 0.003))];
+      place(work, right, up, 0.003).forEach((v, k) => expect(from[k] + by[k]).toBeCloseTo(v, 9));
+    });
   });
 
   it("leaves its lamp where it is", () => {

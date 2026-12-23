@@ -295,6 +295,11 @@ void main() {
     if (dot(N, uFacing) < 0.9) s.tone *= 1.07;
     else if (${AT_BACK}) reached = behindSheet(L, vAt - vec2(${f(BACKING)}, 0.0), wide);
     else L *= shadeInside(uHalf - uBar - abs(vAt));
+  } else if (OF == ${id("card")} && dot(N, uFacing) > 0.9) {
+    // A label is never quite flat: each leans its own way, and one of its lower corners has come a little loose.
+    vec2 lot = specks(vec2(float(uWork), 3.0), 9) - 0.5;
+    float loose = smoothstep(0.8, 2.0, (lot.x > 0.0 ? vAt.x : 1.0 - vAt.x) + 1.0 - vAt.y);
+    s.n = normalize(N + X * (0.08 * lot.x - 0.12 * sign(lot.x) * loose) + vec3(0.0, 0.06 * lot.y + 0.1 * loose, 0.0));
   }
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
   L *= 1.0 + 0.45 * (s.n.y - N.y);
@@ -671,7 +676,8 @@ void main() {
   // What is looked at itself, in the light that was found for it.
 #ifdef WORK
   if (OF == ${id("card")}) {
-    s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
+    // Print is never sharper than the eye that looks at it.
+    s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
     // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
     if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73);
     else {
