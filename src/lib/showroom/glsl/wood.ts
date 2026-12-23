@@ -63,13 +63,17 @@ vec3 onPlank(vec3 p, out float which) {
 }
 // Whether what faces n there is one of its two ends.
 bool cutAcross(vec3 n, float which) { return abs(dot(n.xz, uStands[int(which / 3.0)].zw)) > ${f(BENCH.loops / 2)}; }
+// How far a place on a plank is from its knot, across it and along: every other one has one. own: its two chance numbers.
+vec2 knotBy(vec3 q, vec2 own) { return fract(own.x * 13.7) < 0.5 ? vec2(9.0) : q.xz - vec2(0.07 * (fract(own.y * 5.3) - 0.5), 0.9 * (own.y - 0.5)); }
 // A seat's planks, each sawn from a board of its own: its tone and its grain go on over its edges, and where it is cut across it is darker, as all wood is.
 void seatFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
   float which;
   vec3 q = onPlank(p, which);
-  vec2 own = specks(vec2(which, 3.0), 7), at = vec2(0.53 + 0.41 * which + (q.x + (n.y > 0.5 ? 0.0 : sign(q.x) * (${f(PLANK.half[1])} - q.y))) / 1.4, q.z / 1.65 + own.x);
+  vec2 own = specks(vec2(which, 3.0), 7), at = vec2(0.53 + 0.41 * which + (q.x + (n.y > 0.5 ? 0.0 : sign(q.x) * (${f(PLANK.half[1])} - q.y))) / 1.4, q.z / 1.65 + own.x), by = knotBy(q, own);
+  // The grain runs round a knot.
+  at.x -= 0.7 * by.x * exp(-dot(by * vec2(45.0, 14.0), by * vec2(45.0, 14.0))) / 1.4;
   vec3 a = cutAcross(n, which) ? vec3(0.158, 0.103, 0.062) : near ? texture(uOak, at).rgb : textureLod(uOak, at, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb;
-  s.tone *= a * (0.84 + 0.30 * own.x) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.05), own.y);
+  s.tone *= a * (0.77 + 0.44 * own.x) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.05), own.y);
   s.rough *= mix(0.8, 1.25, 1.0 - a.r);
 }
 // What years have left on a bench. Told where it is looked at, not where a ray meets it. Its chance is the plaster's picture, laid wide or narrow: one look at it is a tenth of a field.
@@ -97,6 +101,12 @@ void seatNear(inout Face s, vec3 p, vec3 n, float wide) {
     // No plank stays flat or lies quite level: each is a little hollow or round, and leans its own way.
     s.n += across * (0.17 * side * q.x + 0.008 * (own.x - 0.5)) + 0.005 * (luck.y - 0.5) * along;
     s.tone *= 1.0 + 0.22 * mark(on, vec2(0.23, 0.11), 0.45, 30, 0.0006, wide);
+    // Its knot, and over each loop the two plugs of oak that close the holes of its screws: end grain of another board, with a dark line round it.
+    vec2 by = knotBy(q, own), plug = vec2(abs(q.x) - 0.032, abs(q.z) - ${f(BENCH.loops)});
+    float ring_ = length(by / vec2(0.8, 1.25)), round_ = length(plug) - 0.0065;
+    s.tone *= 1.0 - 0.62 * (1.0 - smoothstep(0.004, 0.011, ring_ + 0.006 * (texture(uPlaster, on * 0.9).r - 0.5))) - 0.22 * exp(-ring_ / 0.016) * (0.5 + 0.5 * sin(ring_ * 2100.0)) * (1.0 - smoothstep(0.001, 0.003, wide));
+    s.tone *= round_ < 0.0 ? 0.70 + 0.35 * fract(which * 0.37 + step(0.0, q.x) * 0.53 + step(0.0, q.z) * 0.29) : 1.0;
+    s.tone *= 1.0 - 0.6 * (1.0 - smoothstep(0.0002, 0.0005 + wide, abs(round_))) * min(1.0, 0.0008 / max(wide, 0.0008));
     // Here and there something hard fell on it.
     vec2 cell = on / vec2(0.19, 0.09), lot = specks(cell, 40), off = (fract(cell) - 0.2 - 0.6 * fract(lot * 57.0)) * vec2(0.19, 0.09) / (0.0022 + 0.003 * lot.y);
     float hit = lot.x < 0.35 ? exp(-dot(off, off)) * (1.0 - smoothstep(0.002, 0.005, wide)) : 0.0;
@@ -167,7 +177,7 @@ void steelNear(inout Face s, vec3 p, vec3 n, float wide) {
 }
 // What stands on the floor keeps light from it. The sheet of light has a sample every centimetre: it knows the wide shade of a seat, but not the last finger's breadth beside the
 // steel, nor that under it, where strips of felt hold it a hair off the floor, there is all but no light. That dark line is what a bench stands on. How much of the sheet's light is left, as a
-// far finer one has it, and a little less: in lamplight, which comes in under a seat from every wall, the eye would miss the bench's own shade.
+// far finer one has it, and less than that by as much as dust and the camera take: in lamplight, which comes in under a seat from every wall, the eye would miss the bench's own shade.
 float standing(vec3 p, float wide) {
   float which, soft = uRest > 0.5 ? 0.012 : max(0.012, 0.7 * wide);
   vec3 at = onBench(p, which);
@@ -177,12 +187,15 @@ float standing(vec3 p, float wide) {
   vec4 rims = vec4(at.xz + vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}), at.xz - vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}));
   rims /= sqrt(rims * rims + ${f((PLANK.high - PLANK.half[1]) ** 2)});
   float over = 0.25 * (rims.x - rims.z) * (rims.y - rims.w);
-  return (1.0 - 0.40 * exp(-far / soft) * 0.012 / soft) * (1.0 - 0.22 * exp(-far / 0.045)) * exp(min(max(off.x, off.y), 0.0) / 0.0045) * (1.0 - (uSunLit.g > 0.0 ? 0.15 : 0.70) * over);
+  return (1.0 - 0.50 * exp(-far / soft) * 0.012 / soft) * (1.0 - 0.38 * exp(-far / 0.050)) * exp(min(max(off.x, off.y), 0.0) / 0.0045) * (1.0 - (uSunLit.g > 0.0 ? 0.15 : 0.70) * over);
 }
-// The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
+// The joint at the foot of a wall. At its back is a strip of metal, grey, which has some light from the room before it, the less the higher up. On its floor lies dust, here a finger's
+// breadth high and there none: so the line is nowhere quite like it is a step further on.
 void gapFace(inout Face s, vec3 p, float wide) {
   // From afar it is of one tone, and dust is never paler than the floor it lies on: a dark one's edge would fray.
-  float dust = mix(noise(p * vec3(37.0, 0.0, 37.0)) * noise(p * vec3(210.0, 90.0, 210.0)), 0.25, smoothstep(0.002, 0.006, wide));
-  s.tone = vec3(0.10, 0.095, 0.088) * min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4))) * (0.2 + 1.6 * dust) * exp(-p.y / 0.003) + 0.012;
+  vec2 on = vec2(p.x + p.z, p.y);
+  float dust = 0.25 + 1.2 * (textureLod(uPlaster, on / 0.9, max(log2(max(wide, 1e-5) * 1140.0), 0.0)).r - 0.5), drift = textureLod(uPlaster, vec2(on.x / 5.0, 0.3), 1.0).b;
+  s.tone = vec3(0.105, 0.102, 0.097) * uTone[${id("wall")}].g * (0.8 + 0.8 * (drift - 0.5)) * exp(-p.y / 0.009)
+    + vec3(0.12, 0.114, 0.105) * min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4))) * (0.2 + 1.6 * dust) * exp(-p.y / (0.0012 + 0.009 * smoothstep(0.42, 0.72, drift))) + 0.010;
 }
 `;

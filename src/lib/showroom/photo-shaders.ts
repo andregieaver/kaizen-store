@@ -363,7 +363,7 @@ void main() {
   if (${is("gap")} && N.y > -0.5) {
     // The joint at the foot of a wall has no light of its own on the sheet: it gets what lies on the floor before it. A mirror floor throws nothing into it.
     Met below;
-    if (meets(vPlace + N * 0.0006, normalize(0.05 * N - vec3(0.0, vPlace.y, 0.0)), 1.0, false, below) && mirrorOf(${id("floor")}, vPlace, vec3(0.0, 1.0, 0.0)) < 0) { vec4 lit = pieceDot(below.piece, 4); L = textureLod(uLight, lit.xy + lit.zw * below.st, 0.0).rgb; }
+    if (meets(vPlace + N * 0.0006, normalize(0.03 * N - vec3(0.0, vPlace.y, 0.0)), 1.0, false, below) && mirrorOf(${id("floor")}, vPlace, vec3(0.0, 1.0, 0.0)) < 0) { vec4 lit = pieceDot(below.piece, 4); L = textureLod(uLight, lit.xy + lit.zw * below.st, 0.0).rgb; }
   }
 #endif
   vec3 around_ = L;
@@ -800,7 +800,8 @@ void main() {
 #else
   vec3 all = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
   // Pressed first, then mixed, as the pictures at rest add up: or in the sun, where all is burnt out, no more than single dots would be left of the line.
-  if (joint > 0.0) all = mix(all, pressed(shade), joint);
+  // On the move no light is looked for in there: what stands for it is what a still picture finds on the whole (gapFace).
+  if (joint > 0.0) all = mix(all, pressed(shade + (behind ? 0.0 : 0.058 * uTone[${id("wall")}].g + 0.02) * around_), joint);
   // The fourth number: how much of the dot looks out through glass.
   outColor = vec4(all, pane ? 1.0 : 0.0);
 #endif
