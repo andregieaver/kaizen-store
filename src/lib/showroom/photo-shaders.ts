@@ -795,11 +795,11 @@ void main() {
 #endif
 #endif
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then it shows how light it is where they would go.
-  if (plaster && uRest < 0.5 && !uRound && s.rough >= 0.35) itself += opposite * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
+  if (plaster && uRest < 0.5 && !uRound && s.rough >= 0.35) itself += opposite * sends(s.f0, s.rough, max(dot(V, s.n), 0.0));
   itself += veil;
   itself += dusted;
   // The sun itself in a surface it falls on.
-  if (rays && sunny > 0.0 && s.rough > 0.06) itself += gloss * uSunLit * min(PI * sunny / max(dot(s.n, uSunWay), 0.05) * sheen(V, uSunWay, s.n, s.rough * s.rough, s.f0), 20.0);
+  if ((rays || plaster && !uRound) && sunny > 0.0 && s.rough > 0.06) itself += gloss * uSunLit * min(PI * sunny / max(dot(s.n, uSunWay), 0.05) * sheen(V, uSunWay, s.n, s.rough * s.rough, s.f0), 20.0);
   calm += itself;
   sum += itself;
   if (behind) { shade += itself; joint *= uMirrored; }

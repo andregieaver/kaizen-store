@@ -756,7 +756,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.autoClear = clears;
   }
 
-  const laidOut = pass(S.ROUND_FRAGMENT, { uBox: { value: null }, uTone: uniforms.uTone, uSkyLit: uniforms.uSkyLit, uUsual: uniforms.uUsual });
+  const laidOut = pass(S.ROUND_FRAGMENT, { uBox: { value: null }, uNear: { value: false }, uSunny: { value: false }, uTone: uniforms.uTone, uSkyLit: uniforms.uSkyLit, uUsual: uniforms.uUsual });
   let roundDue = true; // something in the room has another colour or another light than when it was last looked at from its middle
   let rounded = -Infinity;
   /** What each room looks like all round from its middle, for its matt walls to mirror on a walk (glsl/round.ts). */
@@ -773,6 +773,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uFrame.value = 0;
     uniforms.uDot.value = 2 / ROUND_BOX;
     laidOut.uniforms.uBox.value = box.texture;
+    laidOut.uniforms.uSunny.value = uniforms.uSunLit.value.y > 0 && !silvered();
     renderer.getClearColor(cleared);
     const alpha = renderer.getClearAlpha();
     renderer.setClearColor(0x000000, 0);
@@ -785,8 +786,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uRoundAt.value[i].set(((i + 0.5) * ROUND) / side, (side + ROUND / 2) / mixed!.height, (ROUND / 2 - 1) / side, (ROUND / 2 - 1) / mixed!.height);
       uniforms.uEye.value.copy(eye.position);
       eye.update(renderer, scene);
-      for (const place of places) place.set(i * ROUND, side, ROUND, ROUND);
-      run(laidOut, mixed, true);
+      for (const near of [false, true]) {
+        laidOut.uniforms.uNear.value = near;
+        for (const place of places) place.set((near ? i + 2 : i) * ROUND, side, ROUND, ROUND);
+        run(laidOut, mixed, true);
+      }
     });
     for (const place of places) place.set(0, 0, side, side);
     uniforms.uRound.value = false;
