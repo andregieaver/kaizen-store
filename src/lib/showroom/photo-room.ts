@@ -34,6 +34,8 @@ export interface PhotoHost {
   parts: () => PhotoParts | null;
   pictures: Map<string, Picture>;
   changed: () => void;
+  /** Until the ordinary look has all it is drawn with: this look's programs keep the browser's makers busy for long. */
+  first: Promise<unknown>;
   /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
   garden: GardenSeen;
   /** The photoreal look has taken the room over, or given it back. */
@@ -56,6 +58,7 @@ const drawing = () => Promise.all([import("./photo"), import("./solid"), import(
 
 export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let held: Held | null = null;
+  let coming: Photo | null = null; // one that is still being made
   let asked: string | null = null; // where the light lies that the room was given last: it may not be here yet
   let state: LightState = "off";
   let turn = 0; // each light asked for makes the one before it late
@@ -122,19 +125,22 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, mirrors: look.hasMirror(room.options), sharp: room.sharp, phone, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, mirrors: look.hasMirror(room.options), sharp: room.sharp, phone, calm: room.calm, changed: room.changed, first: room.first, garden: look.glazed(room.options) ? room.garden : null });
+    coming = photo;
     try {
       let seen = changes;
       await Promise.all([photo.ready, photo.wear(room.options, customising)]);
-      // The owner may be at the dimmers while it comes.
+      // The owner may be at the dimmers while it comes, or lay another floor.
       while (!late() && seen !== changes) {
         seen = changes;
-        await photo.wear(room.options, customising);
+        await Promise.all([photo.wear(room.options, customising), photo.paint(room.options)]);
       }
       if (late()) throw new Error("Another light was asked for");
     } catch (error) {
       photo.dispose();
       throw error;
+    } finally {
+      if (coming === photo) coming = null;
     }
     return {
       address: url,
@@ -155,6 +161,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     if (url === asked && state !== "waiting" && state !== "failed") return;
     asked = url;
     turn += 1;
+    coming?.dispose();
     const mine = turn;
     const late = () => mine !== turn;
     if (!url) {
@@ -218,7 +225,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       customising ||= dragged;
       changes += 1;
       if (!held) return;
-      if (!lamps) held.photo.paint(room.options);
+      if (!lamps) void held.photo.paint(room.options);
       void held.photo.wear(room.options, customising);
     },
     /** One picture on the move, as sharp as the walk's pace has it. */
@@ -250,6 +257,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     dispose() {
       turn += 1;
       on = false;
+      coming?.dispose();
       held?.photo.dispose();
       held = null;
     },

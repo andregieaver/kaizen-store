@@ -48,7 +48,13 @@ uniform vec4 uRim;                   // how much of each side of an opening the 
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
-uniform float uFrame, uRest, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
+// Whether this is one of the pictures at rest or the walk's. Each has programs of its own: what only the other needs is left out before they are made.
+#ifdef STILL
+const float uRest = 1.0;
+#else
+const float uRest = 0.0;
+#endif
+uniform float uFrame, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
 uniform vec3 uEye;

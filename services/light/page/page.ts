@@ -41,8 +41,10 @@ const take = (pose: object | null, samples: number) =>
     if (pose) void room.stand(pose as never, { instant: true });
     const look = () => {
       const { photo } = room.describe();
-      if (photo && photo.samples >= Math.min(samples, photo.of)) done({ picture: canvas.toDataURL("image/png"), samples: photo.samples });
-      else requestAnimationFrame(look);
+      if (!photo || photo.samples < Math.min(samples, photo.of)) return requestAnimationFrame(look);
+      // A picture is on the canvas only in the frame that draws it: so the room shows it once more, and right after that it is taken.
+      room.redraw();
+      requestAnimationFrame(() => done({ picture: canvas.toDataURL("image/png"), samples: photo.samples }));
     };
     requestAnimationFrame(look);
   });
