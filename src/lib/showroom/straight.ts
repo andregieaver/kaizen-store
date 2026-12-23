@@ -6,7 +6,7 @@ import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
 import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
-import type { Pair, Triple } from "./options";
+import type { Pair, RoomBench, Triple } from "./options";
 import { beam, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, SpotLamp, Stuff } from "./solid";
 
@@ -163,6 +163,14 @@ export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumber
 
 /** The opening between the rooms as the paint knows it: half its width and its height, where the plaster ends, and the two walls it is in; nothing where there is none. */
 export const doorNumbers = (passage: HangingPlan["passage"]): Four => (passage ? [passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north] : [0, 0, 0, 0]);
+
+/** Where the benches' runners stand, for the shade they leave on the floor (`standing` in `glsl/wood.ts`): each bench's middle, and how far from it they lie along x or
+ * along z (`buildBench` in `solid.ts`). There are four benches at most; one that is not there stands far off. */
+export function standNumbers(benches: readonly RoomBench[]): Four[] {
+  const made = benches.slice(0, 4).map(({ x, z, turned }): Four => [x, z, turned ? 0.6 : 0, turned ? 0 : 0.6]);
+  while (made.length < 4) made.push([1e5, 1e5, 0.6, 0]);
+  return made;
+}
 
 /** What a camera sees: where it is, its way ahead, to the right and up, and half its picture's width and height a metre off. */
 export interface View { eye: Triple; ahead: Triple; right: Triple; up: Triple; half: Pair }

@@ -232,7 +232,7 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     ceiling: plain(amounts(options.ceiling === "mirror" ? CEILING_COLOUR : options.ceilingColour), matt(options.ceilingShine), 0.04, 2 * options.ceilingGrain),
     floor: plain(amounts(options.floorColour), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
     gap: plain([0.01, 0.01, 0.01], 0.9, 0),
-    lacquer: plain([0.004, 0.004, 0.004], 0.035, 0.0465),
+    lacquer: plain([0.004, 0.004, 0.004], 0.02, 0.0465),
     slat: plain([1, 1, 1], 0.46),
     felt: plain([0.012, 0.012, 0.012], 1, 0),
     metal: plain([0.012, 0.012, 0.012], 0.42),
