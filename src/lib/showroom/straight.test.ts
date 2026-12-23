@@ -7,7 +7,7 @@ import { SUN_WAY } from "./photo-look";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { BENCH, benchesOf, long, solidRoom, STUFFS, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, LIVE, roofNumbers, shareOf, spotAt, standNumbers, type View } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, LIVE, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -310,5 +310,32 @@ describe("the camera", () => {
     };
     expect(closesFor(into(-1, -1), roof, SUN_WAY)).toBeGreaterThan(0.3);
     expect(closesFor(into(1, 1), roof, SUN_WAY)).toBe(0);
+  });
+
+  it("opens in the dark where no lit work is before the visitor, and not for one that hangs behind a wall", () => {
+    const { plan, solid } = room(20);
+    const [door, high] = [doorNumbers(plan.passage), plan.rooms[0].h];
+    const to = (eye: Triple, at: Triple): View => {
+      const far = Math.hypot(at[0] - eye[0], at[2] - eye[2]);
+      const [x, z] = [(at[0] - eye[0]) / far, (at[2] - eye[2]) / far];
+      return { eye, ahead: [x, 0, z], right: [-z, 0, x], up: [0, 1, 0], half: [0.7, 0.47] };
+    };
+    const own = solid.works.filter(({ at }) => at[2] > door[2]);
+    const others = solid.works.filter(({ at }) => at[2] < door[3]);
+    const stands: Triple = [plan.rooms[0].cx, 1.6, plan.rooms[0].cz];
+    for (const work of own) expect(widensFor(to(stands, work.at), solid.works, door, high)).toBe(0);
+    // Two paces before the wall beside the passage there is nothing but wall, whatever hangs in the room behind it.
+    const wall: Triple = [door[0] + 1, 1.6, door[2]];
+    expect(widensFor(to([wall[0], 1.6, wall[2] + 1.5], wall), others, door, high)).toBe(1);
+    // Through the passage they are seen, and with no wall between even more of them.
+    const across = others.find(({ at, x }) => Math.abs(x[0]) > 0.9 && Math.abs(at[0]) < 0.6)!;
+    const through = to([0, 1.6, door[2] + 1], across.at);
+    expect(widensFor(through, others, door, high)).toBeLessThan(0.5);
+    expect(widensFor(through, others, [0, 0, 0, 0], high)).toBeLessThanOrEqual(widensFor(through, others, door, high));
+    // It goes over from one to the other by and by, as the visitor turns.
+    const turned = Array.from({ length: 361 }, (_, i) => widensFor(to(stands, [stands[0] + Math.sin((i * Math.PI) / 180), 0, stands[2] - Math.cos((i * Math.PI) / 180)]), own.slice(0, 1), door, high));
+    expect(Math.max(...turned)).toBe(1);
+    expect(Math.min(...turned)).toBe(0);
+    turned.slice(1).forEach((v, i) => expect(Math.abs(v - turned[i])).toBeLessThan(0.35));
   });
 });

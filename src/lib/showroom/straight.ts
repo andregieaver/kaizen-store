@@ -199,6 +199,36 @@ export function shareOf(corners: readonly Triple[], { eye, ahead, right, up, hal
   return Math.abs(flat.reduce((sum, [x, y], i) => sum + x * flat[(i + 1) % flat.length][1] - flat[(i + 1) % flat.length][0] * y, 0)) / 8;
 }
 
+/** A flat shape as a mirror shows it that lies `up` metres high. */
+const twin = (shape: readonly Triple[], up: number) => shape.map(([x, y, z]): Triple => [x, 2 * up - y, z]);
+
+const soft = (v: number) => {
+  const t = Math.min(1, Math.max(0, v));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * How far an eye opens in a dark room, from 0 to 1: as far as it can where nothing lit is before it, and not at all before a work under its
+ * lamp. The middle of the picture tells, as in a camera. Each work counts with the light round it, and one in the other room as far as it is
+ * seen through the passage (`door`, as the shader has it). `mirrors`: whether the floor is one, and the ceiling: they show it a second time.
+ */
+export function widensFor(view: View, works: readonly Pick<HungBox, "at" | "x" | "half">[], door: Four, high: number, mirrors: readonly [boolean, boolean] = [false, false]): number {
+  const { eye, half } = view;
+  const middle: View = { ...view, half: [0.8 * half[0], 0.8 * half[1]] };
+  const lit = works.reduce((sum, { at, x, half: [w, h] }) => {
+    let pool = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]): Triple => [at[0] + x[0] * s * (w + 0.3), at[1] + t * (h + 0.4), at[2] + x[2] * s * (w + 0.3)]);
+    for (const end of door[0] > 0 ? [door[2], door[3]] : []) {
+      // Only where this end of the passage lies between the visitor and the work is the work seen through it.
+      const [near, far] = [end - eye[2], at[2] - eye[2]];
+      if (near * far <= 0 || Math.abs(near) > Math.abs(far)) continue;
+      for (const [k, edge, side] of [[0, -door[0], 1], [0, door[0], -1], [1, door[1], -1]])
+        pool = cut(pool, (p) => side * Math.sign(near) * ((p[k] - eye[k]) * near - (edge - eye[k]) * (p[2] - eye[2])));
+    }
+    return sum + shareOf(pool, middle) + (mirrors[0] ? 0.8 * shareOf(twin(pool, 0), middle) : 0) + (mirrors[1] ? 0.8 * shareOf(twin(pool, high), middle) : 0);
+  }, 0);
+  return 1 - soft((lit - 0.004) / 0.056);
+}
+
 /**
  * How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in
  * any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). `mirrors`: whether the floor is
@@ -206,7 +236,6 @@ export function shareOf(corners: readonly Triple[], { eye, ahead, right, up, hal
  */
 export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, besides = 0, mirrors: readonly [boolean, boolean] = [false, false]): number {
   let [bright, sky] = [besides, 0];
-  const twin = (shape: readonly Triple[], up: number) => shape.map(([x, y, z]): Triple => [x, 2 * up - y, z]);
   const seen = (shape: readonly Triple[], overhead = false) => shareOf(shape, view) + (mirrors[0] ? 0.8 * shareOf(twin(shape, 0), view) : 0) + (mirrors[1] && !overhead ? 0.8 * shareOf(twin(shape, high[1]), view) : 0);
   roof.forEach(([x, z, a, b], i) => {
     if (a === 0) return;
@@ -229,10 +258,6 @@ export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, w
       + lands((p) => (p[0] - left) / way[0], [1, 0, high[1]], [2, far, near])
       + lands((p) => (p[2] - far) / way[2], [1, 0, high[1]], [0, left, right]);
   });
-  const soft = (v: number) => {
-    const t = Math.min(1, Math.max(0, v));
-    return t * t * (3 - 2 * t);
-  };
   // Who looks up at the sky itself sees its blue and its clouds, and the roof round it dark, as in any photograph of one.
   return 1.3 * soft((bright - 0.1) / 0.5) + 1.2 * soft((sky - 0.15) / 0.35);
 }

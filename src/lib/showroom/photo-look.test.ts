@@ -79,6 +79,17 @@ describe("the photoreal look's camera", () => {
     }
   });
 
+  it("lets the eye open further only where it is dark away from the works: between ink walls by lamplight, not between white ones, and never by day", () => {
+    const ink: Felt = { sky: [0.032, 0.039, 0.052], sun: [0.005, 0.005, 0.004], spots: [0.0064, 0.0061, 0.0056], strips: [0.017, 0.017, 0.017], halo: [0.0006, 0.0006, 0.0005] };
+    for (const mood of ["evening", "spotlight"] as const) {
+      expect(camera({ mood, walls: "ink", ceiling: "ink" }, ink).dim).toBeGreaterThan(0.9);
+      expect(camera({ mood }).dim).toBe(0);
+      // With the spots off no work is lit more than the walls are, and the whole camera has opened for that already.
+      expect(camera({ mood, walls: "ink", ceiling: "ink", spots: 0 }, ink).dim).toBe(0);
+    }
+    expect(camera({ mood: "daylight", walls: "ink", ceiling: "ink" }, ink).dim).toBe(0);
+  });
+
   it("closes a little where the sun comes in by whole windows, and only by day", () => {
     // What the tracer found in a room with a roof alone, and in one with a glass wall on the garden as well.
     const roof: Felt = { sky: [0.089, 0.097, 0.111], sun: [0.147, 0.135, 0.111], spots: [0.152, 0.136, 0.113] };

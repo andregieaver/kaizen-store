@@ -2,7 +2,6 @@
 
 import { RAIL_OFFSET } from "../options";
 import { LEDGE } from "../solid";
-import { BEAM } from "./straight";
 import { f, id } from "./words";
 
 /** How far under the ceiling the strips lie that light it, and how far from their wall (`ledge` in `solid.ts`). */
@@ -285,27 +284,6 @@ void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   }
   // Plastic is a little cloudy, and dust lies on what faces up.
   s.rough *= 0.95 + 0.1 * field(at * 60.0, 6.0);
-}
-`;
-/** Needs what `lamps.ts` defines. */
-export const VEIL = /* glsl */ `
-// The spots in paint that is all but matt. No ray finds a lamp in so wide a mirror, yet a dark wall shows them all the same: a soft veil over the works, not in the paint's own colour.
-vec3 veil(vec3 p, vec3 v, vec3 n, vec4 near, float rough, float f0) {
-  ivec4 list = ivec4(near + 0.5);
-  float sum = 0.0;
-  for (int k = 0; k < 9; k++) {
-    int i = ((list[k / 3] >> (8 * (k % 3))) & 255) - 1;
-    if (i < 0) break;
-    vec4 at = texelFetch(uHung, ivec2(0, i), 0), aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
-    vec3 d = at.xyz - p;
-    float far2 = dot(d, d);
-    d /= sqrt(far2);
-    float z = -dot(d, aim.xyz);
-    if (z < 0.1) continue;
-    vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
-    sum += at.w * ${BEAM} / far2 * sheen(v, d, n, rough * rough, f0);
-  }
-  return PI * sum * uLensLit;
 }
 `;
 /** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or part of a bench has any to speak of. */
