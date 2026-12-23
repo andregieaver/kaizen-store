@@ -64,7 +64,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   vec2 q = over ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
   float side = dot(n, vec3(1.0, 3.0, 5.0)) + (uDoor.x > 0.0 && p.z < uDoor.w ? 20.0 : 9.0), grain = uFine[stuff].y;
   // No two walls took the paint alike, and none is one tone all over: broad clouds of a hundredth or so.
-  vec2 cloud = (near ? texture(uPlaster, q / 4.3 + 0.31 * side, 4.0) : textureLod(uPlaster, q / 4.3 + 0.31 * side, 5.0)).ba - 0.5;
+  vec2 cloud = textureLod(uPlaster, q / 4.3 + 0.31 * side, 3.5).ba - 0.5;
   // What the surface itself mirrors is part of the colour a paint is known by: what lies under it gives that much less, or dark paint would look dusty.
   // Dark and matt it mirrors less too, straight on: no more than two thirds of the weakest of its colours, or ink would turn grey and bottle green pale.
   float matt = smoothstep(0.3, 0.6, s.rough), mirrored = bloom(s.f0, s.rough, 1.0), held = mix(1.0, min(1.0, 0.65 * min(s.tone.r, min(s.tone.g, s.tone.b)) / mirrored), matt);
@@ -84,7 +84,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
 
   // Beside a corner, under the ledge and over the floor the paint was cut in with a brush: smoother there, in a band as wide as the brush.
   vec3 to;
-  float corner = cornerAt(p, n, to), rim = corner;
+  float corner = cornerAt(p, n, to), crease = corner, rim = corner;
   bool jamb = false;
   float door = 9.0;
   vec3 out_ = vec3(0.0);
@@ -102,7 +102,8 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
       }
     }
     if (jamb) corner = 9.0;
-    rim = min(min(corner, abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick)} - p.y)), p.y);
+    crease = min(corner, abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick)} - p.y));
+    rim = min(crease, p.y);
   }
   float brushed = 1.0 - smoothstep(0.04, 0.075, rim + 0.05 * cloud.y);
   // Here and there a hole was filled, rubbed down and painted over: a spot the size of a palm, smoother than what is round it.
@@ -123,7 +124,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     s.rough *= 1.0 - 0.12 * hand * stroke.y;
   }
   // No wall is plane: over a metre or two it swells by a millimetre.
-  lean += 0.016 * (texture(uPlaster, q.yx / 7.3 + 0.23 * side, 3.5).ba - 0.5);
+  lean += 0.016 * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
   s.n = n - lean.x * a - lean.y * b;
   s.tone *= 1.0 - 0.006 * brushed * roll + 0.008 * filled;
   s.rough *= 1.0 - 0.06 * filled - 0.04 * brushed * roll + 0.045 * laid * roll;
@@ -135,7 +136,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   // The corner itself is filled, and round by a few millimetres; so is the edge of an opening, which hands and frames have worn besides.
   float reach = max(0.0035, 1.2 * wide), turned = (1.0 - smoothstep(0.0, reach, corner)) * min(1.0, 0.0035 / reach);
   s.n += turned * to;
-  s.tone *= 1.0 - 0.05 * (1.0 - smoothstep(0.0, max(0.006, wide), corner)) * min(1.0, 0.006 / max(wide, 0.006));
+  s.tone *= 1.0 - 0.05 * (1.0 - smoothstep(0.0, max(0.006, wide), crease)) * min(1.0, 0.006 / max(wide, 0.006));
   if (door < 0.1) {
     float chip = noise(vec3(p.xz * 60.0, p.y * 45.0)), edge_ = max(0.0028, 1.2 * wide);
     s.n += (1.0 - smoothstep(0.0, edge_, door)) * min(1.0, 0.0028 / edge_) * out_;

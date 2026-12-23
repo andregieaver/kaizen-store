@@ -99,7 +99,7 @@ describe("the room as solid things", () => {
   it("shows the way out over the opening of the second room, and a camera that no lamp shines through", () => {
     const { plan, solid } = room(20);
     // The shader draws a plate by its kind, told ten metres off for each: the sign is the fourth.
-    const signs = (sheets: Pick<Piece, "stuff" | "at">[]) => sheets.filter((sheet) => sheet.stuff === "plate" && Math.floor(sheet.at[0] / 10 + 0.5) === 4);
+    const signs = <T extends Pick<Piece, "stuff" | "at">>(sheets: readonly T[]) => sheets.filter((sheet) => sheet.stuff === "plate" && Math.floor(sheet.at[0] / 10 + 0.5) === 4);
     expect(signs(room(6).solid.sheets)).toHaveLength(0);
     const [sign, ...more] = signs(solid.sheets);
     expect(more).toHaveLength(0);
