@@ -223,9 +223,9 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
 /** The wall beside a work: for the room's own programs. */
 export const BESIDE = /* glsl */ `
 // Close by a frame a wall sees half as much of the room, and the sheet of light is too coarse for all of that shade: so it is darkest right beside the frame, and less and less so for
-// a hand's breadth. By day most of the light comes from the sky, and has it already. works: which stand close by, as spotsAt has them.
+// a hand's breadth. By day most of the light comes from the sky, and the sheet has more of it already. works: which stand close by, as spotsAt has them.
 float besideWorks(vec3 p, int works) {
-  float left = 1.0, much = uSunLit.g > 0.0 ? 0.1 : 0.36;
+  float left = 1.0, much = uSunLit.g > 0.0 ? 0.18 : 0.36;
   for (int j = 0; j < 3; j++) {
     int work = ((works >> (8 * j)) & 255) - 1;
     if (work < 0) break;
