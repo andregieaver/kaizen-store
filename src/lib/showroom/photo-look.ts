@@ -268,7 +268,8 @@ export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
 /** The oak's own colour taken as a whole, for the light it throws back: natural oak, as the ordinary look has it. */
 const OAK: Triple = [0.42, 0.29, 0.17];
 /** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
-const OAKEN = OAK.map((v, i) => v / [0.2798, 0.1929, 0.1241][i]) as Triple;
+export const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
+const OAKEN = OAK.map((v, i) => v / SCANNED[i]) as Triple;
 
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   const cloth = clothOf(options);
