@@ -56,36 +56,40 @@ vec2 strokesAt(vec2 at, vec2 size, float reach, float level) {
   return lean;
 }
 
-// Linen under the paint: one thread over, the next under, none quite as thick as its neighbour nor quite straight.
-vec2 linenAt(vec2 q) {
-  vec2 t = q / ${f(THREAD)} + 2.2 * (texture(uPlaster, q / 0.9).rg - 0.5), k = floor(t), g = t - k - 0.5;
-  vec2 thick = 0.45 + 1.1 * vec2(speck(vec3(k.x, 3.0, floor(q.y * 45.0))), speck(vec3(k.y, 8.0, floor(q.x * 45.0))));
-  return mod(k.x + k.y, 2.0) < 0.5 ? vec2(1.0, 0.35) * g * thick.x : vec2(0.35, 1.0) * g * thick.y;
-}
+// Long low ridges side by side, none like the next nor the same for long: the threads of a cloth, or the tracks of a brush's hairs. across: which way it is over them, per: how many there are in
+// a metre across, and how often each changes along.
+vec2 ridges(vec2 q, vec2 across, vec2 per, float own) { return across * (noise(vec3(dot(q, across) * per.x, dot(q, vec2(-across.y, across.x)) * per.y, own)) - 0.5); }
 
 // Paint on its cloth. q: metres from its middle. Its own colour is returned.
 vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   vec3 own = fileAt(at, size, wide);
-  vec2 q = (at - 0.5) * size, lean = 0.08 * (texture(uPlaster, q / 2.3 + 0.17 * float(uWork)).ba - 0.5);
+  vec2 q = (at - 0.5) * size, swell = texture(uPlaster, q / 2.3 + 0.17 * float(uWork)).ba - 0.5, lean = 0.08 * swell;
   float seen = 1.0 - smoothstep(0.0012, 0.0042, wide), dark = 1.0 - smoothstep(0.0, 0.25, dot(own, vec3(0.3, 0.6, 0.1)));
   if (seen > 0.0) {
     float dot_ = size.x / float(textureSize(uPicture, 0).x), fine = max(0.9 * dot_, wide), level = max(log2(fine / dot_), 0.0);
     if (uPainted > 0.0) lean += seen * uPainted * (0.6 * strokesAt(at, size, fine, level) + 0.32 * strokesAt(at, size, 3.2 * fine, level + 1.4));
-    // Where the paint is thin the cloth shows through it; where it is thick, or a stroke lies over it, it does not.
-    float close = 1.0 - smoothstep(0.0003, 0.00062, wide);
-    if (close > 0.0) {
-      float thin = 0.25 + 0.75 * smoothstep(0.35, 0.65, noise(vec3(q * 21.0, float(uWork))));
-      lean += close * thin * 0.42 * linenAt(q);
-    }
   }
   // Varnish: a broad soft sheen, a little sharper on dark paint, and nowhere the same for long.
   s.rough = mix(0.43, 0.35, dark) + 0.2 * (texture(uPlaster, q / 1.4 + 0.3).b - 0.5);
-  // It gathers on what stands out: a ridge that looks up at a steep lamp glints, but only here and there, for no stroke is whole. How far the lamp stands over
-  // the work decides where: mostly near its top. For who stands still only: on the move so small a light would flicker.
+  // Where a stroke ends the paint has a rim, steeper than all between, and there the varnish gathers: a rim that faces a steep lamp glints, but only here and there, for none is
+  // whole, and mostly near the top of a work. For who stands still only: on the move so small a light would flicker.
+  float rim = 0.0;
   if (uRest > 0.5 && seen * uPainted > 0.0) {
-    float ridge = seen * uPainted * smoothstep(0.05, 0.14, lean.y) * smoothstep(0.58, 0.8, noise(vec3(q * 190.0, 2.0 + float(uWork))));
-    lean.y *= 1.0 + 0.5 * ridge;
-    s.rough = mix(s.rough, 0.3, 0.8 * ridge);
+    rim = seen * uPainted * smoothstep(0.07, 0.17, length(lean)) * smoothstep(0.52, 0.76, noise(vec3(q * 120.0, 2.0 + float(uWork))));
+    lean *= 1.0 + 1.8 * rim;
+    s.rough = mix(s.rough, 0.3, 0.8 * rim);
+  }
+  // Where the paint is thin the cloth shows through it: threads over and under, softened by size and ground. Where it is thick the brush's hairs have left their tracks, along the stroke.
+  // Each stroke runs one of eight ways and ends where the next begins: turned by every small change in the picture its tracks would swirl. In an even ground they run as the painter's arm went.
+  float close = 1.0 - smoothstep(0.0003, 0.00062, uRest > 0.5 ? wide : 1.8 * wide);
+  if (close > 0.0) {
+    float thin = uPainted > 0.0 ? noise(vec3(q * 21.0, float(uWork))) - 0.55 : 0.2, much = close * (1.0 - rim) * smoothstep(0.0, 0.14, abs(thin));
+    if (thin > 0.0) lean += 0.26 * much * (ridges(q, vec2(1.0, 0.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 31.0) + ridges(q, vec2(0.0, 1.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 32.0));
+    else {
+      vec2 run = strokesAt(at, size, 0.007, log2(0.006 * float(textureSize(uPicture, 0).x) / size.x)) + 0.1 * vec2(cos(9.0 * swell.x), sin(9.0 * swell.x));
+      float turned = atan(run.y, run.x) * 2.5464791 + 0.8 * noise(vec3(q * 90.0, 3.0)), way = floor(turned), turn = way * 0.3926991;
+      lean += 0.36 * much * uPainted * smoothstep(0.0, 0.12, 0.5 - abs(turned - way - 0.5)) * ridges(q, vec2(cos(turn), sin(turn)), vec2(1500.0, 60.0), 40.0 + mod(way, 8.0));
+    }
   }
   s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
   // On the move there is one picture a moment: what glints would flicker, so its light is spread instead.
