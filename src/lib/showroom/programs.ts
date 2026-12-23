@@ -20,13 +20,13 @@ const BREATH = 120;
  */
 export const handsFor = (processors: number): number => Math.min(4, Math.max(2, processors - 2));
 
-/** Where one program cannot be asked after, all that the graphics card was given until now can. */
+/** Where one program cannot be asked after, all that the graphics card was given until now can. A card that was taken back answers nothing more, and is not waited for. */
 function fence(renderer: Maker): () => boolean {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   let sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   gl.flush();
   return () => {
-    if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    if (sync && !gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
     gl.deleteSync(sync);
     sync = null;
     return true;
@@ -35,30 +35,33 @@ function fence(renderer: Maker): () => boolean {
 /** Why the graphics card cannot have a program that is done, or null where it has it. */
 function refused(renderer: Maker, program: WebGLProgram): string | null {
   const gl = renderer.getContext();
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? null : `The graphics card cannot have this program: ${gl.getProgramInfoLog(program)}`;
+  return gl.isContextLost() || gl.getProgramParameter(program, gl.LINK_STATUS) ? null : `The graphics card cannot have this program: ${gl.getProgramInfoLog(program)}`;
 }
 
 /** What is to be drawn: a thing, where it stands (its lights and its air), and the picture it is drawn into; none is the screen. */
 export interface Drawing { thing: THREE.Object3D; place: THREE.Object3D; into: THREE.WebGLRenderTarget | null }
 /**
  * Begins, all at once, every program the ordinary look is still to draw these with, and answers whether they can be drawn without waiting. A
- * thing takes one program on the screen and another in a picture.
+ * thing takes one program on the screen and another in a picture. What the graphics card has no program for is said once and left out: the
+ * rest of the room is drawn, and not with an error in every picture.
  */
 export function begun(renderer: Maker & Pick<THREE.WebGLRenderer, "getRenderTarget" | "setRenderTarget">, camera: THREE.Camera, drawings: Iterable<Drawing>): () => boolean {
   const was = renderer.getRenderTarget();
-  const programs = new Set<Program>();
+  const programs = new Map<Program, THREE.Material[]>();
   for (const { thing, place, into } of drawings) {
     renderer.setRenderTarget(into);
-    for (const material of renderer.compile(thing, camera, place as THREE.Scene)) (renderer.properties.get(material) as { programs: Map<string, Program> }).programs.forEach((one) => programs.add(one));
+    for (const material of renderer.compile(thing, camera, place as THREE.Scene)) (renderer.properties.get(material) as { programs: Map<string, Program> }).programs.forEach((one) => programs.set(one, [...(programs.get(one) ?? []), material]));
   }
   renderer.setRenderTarget(was);
   const passed = tells(renderer) ? () => true : fence(renderer);
+  const lost = () => renderer.getContext().isContextLost();
   return () => {
     if (!passed()) return false;
-    for (const one of programs) {
-      if (one.program && !one.isReady()) return false;
-      const wrong = one.program && refused(renderer, one.program);
+    for (const [one, materials] of programs) {
+      if (one.program && !lost() && !one.isReady()) return false;
+      const wrong = one.program && materials.some((material) => material.visible) && refused(renderer, one.program);
       if (wrong) console.error(wrong);
+      if (wrong) materials.forEach((material) => (material.visible = false));
       programs.delete(one);
     }
     return true;
