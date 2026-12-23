@@ -99,11 +99,11 @@ vec3 cloudySky(vec3 d) {
   if (late) {
     // No dusk is of one blue: broad veils lie over all of it, the high clouds once more, too blurred to be known.
     vec2 along = mat2(0.60, -1.02, 0.45, 1.36) * at;
-    float veil = 0.6 * textureLod(uClouds, along * 0.17 - 0.5 * uDrift.zw, 4.5).b + 0.4 * textureLod(uClouds, along.yx * 0.41 - 0.7 * uDrift.zw, 3.5).b;
-    c = lateSky(d) * (0.72 + 0.5 * smoothstep(0.12, 0.58, veil)) + uAfter * to * (0.45 * highAt(at) + 0.16 * smoothstep(0.25, 0.65, veil));
+    float veil = 0.5 * textureLod(uClouds, along * 0.17 - 0.5 * uDrift.zw, 4.5).b + 0.5 * textureLod(uClouds, along.yx * vec2(0.62, 0.9) - 0.7 * uDrift.zw, 3.5).b;
+    c = lateSky(d) * (0.62 + 0.66 * smoothstep(0.12, 0.56, veil)) + uAfter * to * (0.6 * highAt(at) + 0.25 * smoothstep(0.25, 0.65, veil));
     at = along;
   } else c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * highAt(at));
-  heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), late ? 1.5 : 0.0, much, light, deep);
+  heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), late ? 2.6 : 0.0, much, light, deep);
   for (int k = 0; k < 2; k++) {
     float a = k == 0 ? much.x : much.y, l = k == 0 ? light.x : light.y, h = k == 0 ? deep.x : deep.y;
     if (a < 0.003) continue;
