@@ -272,6 +272,7 @@ void main() {
   }
 #endif
   float sunny = 0.0;
+  vec3 bleached = vec3(0.0);
   if (vStuff == ${id("gap")}) {
     // The joint at the foot of a wall has no light of its own on the sheet: it gets what lies on the floor before it.
     Met met;
@@ -290,6 +291,8 @@ void main() {
     // The sun falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
     if (vStuff == ${id("floor")}) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(uTone[vStuff].rgb, vec3(1.0)), 0.4, 1.8);
     L += uSunLit * bright;
+    // So much light bleaches a strong colour in any camera: dark green in the sun is a pale green, not a bright one.
+    if (vStuff == ${id("wall")}) bleached = 0.3 * uSunLit * bright * (dot(s.tone, vec3(1.0 / 3.0)) - s.tone);
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
     L += inTube(vStuff, vPlace, N, vAt);
     if (vStuff == ${id("ceiling")}) L += overLamps(vPlace);
@@ -316,7 +319,7 @@ void main() {
   }
 #else
   // What is behind a pane is drawn by itself and laid under this picture (film.ts): here it has only what it mirrors.
-  sum = s.tone * L;
+  sum = s.tone * L + bleached;
   bool cloth = vStuff == ${id("felt")};
   if (cloth || vStuff == ${id("slat")}) {
     vec3 whole, light, way;
@@ -385,7 +388,8 @@ void main() {
           // What is duller than a floor shows nothing of the room that a walk would miss: only the light around, and the lamps.
           else if (rough > 0.3) { sum += all; plain = true; }
         }
-        if (k < passed + 2 && k < 4 && rough > 0.06 && rough < 0.46) {
+        // Of the lamps' gleam on a floor a matt wall has no picture: one ray in hundreds would find it, and leave a white dot on a dark wall.
+        if (k < passed + 2 && k < 4 && rough > 0.06 && rough < 0.46 && !(plaster && k > 0 && soft > 0.3)) {
           vec3 lamps = uRest > 0.5 ? gleam(p, v, n, rough, f0, fract(r.yx + 0.29)) : gleams(p, v, n, rough, f0);
 #ifdef DULL
           if (first) outGleam = vec4(min(lamps / max(sent, 0.01), vec3(400.0)), 1.0); else
