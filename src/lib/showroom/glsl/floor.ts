@@ -163,7 +163,7 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   vec2 w = max(abs(dx) + abs(dy), 1e-4);
   vec2 turn = vec2(own(l, 1.0) < 0.5 ? -1.0 : 1.0, own(l, 2.0) < 0.5 ? -1.0 : 1.0), at = mix(l.size - l.at, l.at, step(0.0, turn)), some = vec2(own(l, 3.0), own(l, 4.0));
   float shade = own(l, 5.0) - 0.5, shine = own(l, 6.0) - 0.5, gap, bevel, pale = 0.0;
-  vec3 tone, dirt = s.tone;  // what lies in the joints
+  vec3 tone, beside = s.tone, dirt = s.tone;  // of the piece itself, of those beside it, and of what lies in the joints
   if (wood) {
     float row = floor(${f(BOARD.rows)} * own(l, 7.0));
     vec2 per = vec2(1.0 / ${f(BOARD.scan)}, 236.0 / (${f(BOARD.wide)} * 2048.0));
@@ -200,12 +200,17 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     gap = tiled ? 0.0012 : 0.0008; bevel = 0.0012; dirt *= 0.44;
     if (tiled) {
       vec3 light = min(s.tone * mix(1.0, 1.94, min(grain, 1.0)), vec3(0.86));
-      s.tone = dark > 0.5 ? max(2.0 * s.tone - light, 0.03 * s.tone) : light;
+      vec3 black = max(2.0 * s.tone - light, 0.03 * s.tone);
+      s.tone = dark > 0.5 ? black : light;
+      beside = dark > 0.5 ? light : black;
     }
   }
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), vec3(0.57, 0.555, 0.51), pale);
+  // A dot on the edge of a piece takes some of the next one, too: the one picture there is on the move would show steps there.
+  vec2 e = min(l.at, l.size - l.at), over = clamp(0.5 - e / w, 0.0, 0.5);
+  s.tone = mix(s.tone, beside, over.x + over.y - 2.0 * over.x * over.y);
   // The joint, and the edges beside it, which are taken off a little: this piece's own, and across the joint the next one's.
-  vec2 e = min(l.at, l.size - l.at), out_ = mix(vec2(1.0), vec2(-1.0), step(l.at, l.size - l.at));
+  vec2 out_ = mix(vec2(1.0), vec2(-1.0), step(l.at, l.size - l.at));
   vec2 line = strip(e, -gap, gap, w), mine = strip(e, gap, gap + bevel, w), next = strip(e, -gap - bevel, -gap, w);
   float seam = 1.0 - (1.0 - line.x) * (1.0 - line.y), side = min(1.0, max(mine.x + next.x, mine.y + next.y));
   s.tone = mix(s.tone * (1.0 - 0.18 * side), dirt, seam);
