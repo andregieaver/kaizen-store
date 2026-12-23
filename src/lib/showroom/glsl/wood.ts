@@ -42,7 +42,6 @@ void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
   if (near) s.tone *= pores(at, 40.0 * own.x, wide);
   s.rough *= mix(0.8, 1.25, 1.0 - a.r) * (0.92 + 0.16 * own.y);
 }
-uniform vec4 uStands[4];             // the benches: each one's middle, and the way from there to one of its two loops (standNumbers)
 // Where a place is on the bench nearest to it: across the seat, over the floor and along the seat, from the bench's middle. which: the bench.
 vec3 onBench(vec3 p, out float which) {
   vec3 at = vec3(1e4);
