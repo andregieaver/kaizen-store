@@ -617,7 +617,8 @@ void main() {
       }
       if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
       if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
-      rad = painted ? ownColour(o.tone, light) : o.tone * light;  // a work has its own colours in a mirror, too
+      // A work has its own colours in a mirror, too. They are made to be seen whole, though: a twentieth of them, in a pane or on a frame's inner edge, would be yellow where its paper is cream.
+      rad = painted && mirrored ? ownColour(o.tone, light) : o.tone * light;
       if (stuff == ${id("wall")}) rad += falls * bleach(o.tone);
       bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
       // Matt paint has its faint bloom in a mirror as it has beside it.
