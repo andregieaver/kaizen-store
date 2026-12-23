@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BOUNCES } from "./glsl/mirror";
+import { BOUNCES, PLATES, platesLaid } from "./glsl/mirror";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom } from "./light-map";
@@ -78,6 +78,26 @@ describe("a mirror ceiling", () => {
       const from: Triple = [middle[0] + lamp.way[0] * 0.2, middle[1] + lamp.way[1] * 0.2, middle[2] + lamp.way[2] * 0.2];
       const met = firstMet(rays, from, lamp.way.map((v) => -v) as Triple)!;
       expect(STUFFS[met.info % 64]).toBe("strip");
+    }
+  });
+});
+
+describe("the plates of a mirror", () => {
+  it("are laid out so that none is cut to a sliver at a wall", () => {
+    const choices: RoomChoices = { frames: "black", passage: "none", floor: "mirror", ceiling: "mirror" };
+    for (const [works, rooms, least] of [[WORKS.slice(0, 1), 1, 0.6], [WORKS.slice(0, 3), 1, 0.6], [WORKS, 1, 0.6], [MANY, 2, 0.3]] as const) {
+      const { plan } = room({ ...choices, passage: rooms > 1 ? "slats" : "none" }, [...works]);
+      expect(plan.rooms).toHaveLength(rooms);
+      const { walls } = roofNumbers(plan.rooms, SUN_WAY);
+      const laid = platesLaid(walls);
+      [PLATES.floor, PLATES.ceiling].forEach((size, mirror) => [0, 1].forEach((axis) => {
+        for (const wall of walls.slice(0, rooms)) {
+          for (const [at, way] of [[wall[2 * axis], 1], [wall[2 * axis + 1], -1]]) {
+            const joints = Array.from({ length: 200 }, (_, i) => laid[2 * mirror + axis] + (i - 100) * size[axis]);
+            expect(Math.min(...joints.map((one) => way * (one - at)).filter((off) => off > -1e-6))).toBeGreaterThan(least);
+          }
+        }
+      }));
     }
   });
 });
