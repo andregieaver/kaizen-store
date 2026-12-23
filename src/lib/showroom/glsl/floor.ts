@@ -203,7 +203,10 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // One board took more of the oil than the next. And what is seen flat shines: there the light no longer finds the small roughness of the finish.
     s.rough *= (1.0 + 0.7 * shine) * mix(1.25, 0.9, clamp(a.g, 0.0, 1.0));
     if (near) s.rough *= 1.0 - 0.42 * smoothstep(0.40, 0.12, normalize(uEye - p).y);
-    gap = 0.0003; bevel = 0.0012; dirt *= 0.16;
+    // Wood works: one joint is shut, the next stands open, and each comes and goes along the board.
+    float open = own(l, 21.0);
+    gap = 0.00012 + (0.00012 + 0.0009 * open * open * open) * (near ? 0.4 + 1.2 * field(vec2(l.at.x * 2.7, 4.0) + 53.0 * some, 33.0) : 1.0);
+    bevel = 0.0012; dirt *= 0.16;
   } else {
     float dark = TILED ? mod(l.one.x + l.one.y, 2.0) : MARBLE ? 0.0 : 1.0;
     vec2 gx = dx * turn, gy = dy * turn;
