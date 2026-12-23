@@ -19,9 +19,9 @@ import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { f, id } from "./glsl/words";
-import { GLAZED, WORKS } from "./glsl/works";
+import { AT_BACK, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
-import { SLAT, STUFFS } from "./solid";
+import { BACKING, LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
@@ -48,7 +48,13 @@ uniform vec4 uRim;                   // how much of each side of an opening the 
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
-uniform float uFrame, uRest, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
+// Whether this is one of the pictures at rest or the walk's. Each has programs of its own: what only the other needs is left out before they are made.
+#ifdef STILL
+const float uRest = 1.0;
+#else
+const float uRest = 0.0;
+#endif
+uniform float uFrame, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
 uniform vec3 uEye;
@@ -74,7 +80,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n, wide, near);
   else if (stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
   else if (stuff == ${id("plate")}) plateFace(s, p, n, at, wide, near);
-  else if (stuff == ${id("gap")}) gapFace(s, p);
+  else if (stuff == ${id("gap")}) gapFace(s, p, wide);
   else if (stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
 #ifdef BENCHES
   else if (stuff == ${id("seat")}) seatFace(s, at, wide, near);
@@ -179,7 +185,7 @@ ${DULL}
 uniform int uWork;                   // its place in the plan
 uniform sampler2D uPicture;          // the work
 uniform vec4 uCell;                  // where this work's plaque is on it
-uniform vec2 uHalf;                  // half the work's size on the wall, its frame included
+uniform vec2 uHalf, uSheet;          // half the work's size on the wall, its frame included, and half its picture's
 uniform vec3 uFacing;                // the way it faces
 uniform float uBar, uGlassy, uWood;
 uniform vec4 uSides;                 // a canvas's sides: their colour, and whether they have one
@@ -200,7 +206,7 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
   float much = uRest > 0.5 ? smoothstep(0.42, 0.8, slats) : smoothstep(0.34, 0.52, slats);
   if (much <= 0.0) return 0.0;
   int k = clamp(int(floor((p.z - uLining.x) / SLAT_NEXT + 0.5)), 0, int(uLining.w) - 1), side = over ? 6 : p.x > 0.0 ? 3 : 0;
-  float along = over ? 0.5 + 0.5 * p.x / uLining.y : p.y / uLining.z;
+  float along = over ? 0.5 + 0.5 * p.x / (uLining.y + ${f(LIT.deep)}) : (p.y - ${f(LIT.high)}) / (uLining.z - ${f(2 * LIT.high)});
   vec4 front = texelFetch(uSlats, ivec2(k, side), 0), flank = texelFetch(uSlats, ivec2(k, side + (V.z > 0.0 ? 2 : 1)), 0);
   L = textureLod(uLight, front.xy + front.zw * along, 0.0).rgb;
   // The further round it is seen, the more of the slats' flanks and the less of the cloth between them.
@@ -258,6 +264,7 @@ void main() {
   int own = -1;
   bool glass = false;  // it lies behind a pane of its own
   float outward = 0.0;  // and that so far before it
+  float reached = 1.0;  // how much of the lamps' light comes past what stands close before it
 #ifdef WORK
   bool picture = OF == ${id("work")} || OF == ${id("side")}, framed = OF == ${id("frame")}, mount = OF == ${id("mount")};
   glass = uGlassy > 0.5 && ${GLAZED};
@@ -276,11 +283,12 @@ void main() {
     mine = glass ? paperSeen(s, X, vAt, vSize, wide) : paintSeen(s, X, vAt, vSize, wide);
     // Cloth goes on round its stretcher, and bends there.
     if (uBar <= 0.0) s.n = normalize(s.n + X * sign(q.x) * turnsAt(in_.x, ROUND_CLOTH, wide) + vec3(0.0, sign(q.y) * turnsAt(in_.y, ROUND_CLOTH, wide), 0.0));
-    else L *= shadeInside(uHalf - uBar - abs(q), in_);
+    else L *= shadeInside(uHalf - uBar - abs(q));
   } else if (mount) {
     // The card is white through and through, and whitest where its window is cut.
     if (dot(N, uFacing) < 0.9) s.tone *= 1.07;
-    else L *= shadeInside(uHalf - uBar - abs(vAt), vec2(1.0));
+    else if (${AT_BACK}) reached = behindSheet(L, vAt - vec2(${f(BACKING)}, 0.0), wide);
+    else L *= shadeInside(uHalf - uBar - abs(vAt));
   }
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
   L *= 1.0 + 0.45 * (s.n.y - N.y);
@@ -336,7 +344,7 @@ void main() {
     if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(uTone[OF].rgb, vec3(1.0)), 0.4, 1.8);
     L += uSunLit * bright;
     if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
-    if (live(OF)) L += spotsAt(vPlace, s.n, vNear, own, wide);
+    if (live(OF)) L += reached * spotsAt(vPlace, s.n, vNear, own, wide);
     L += inTube(OF, vPlace, N, vAt);
     if (OF == ${id("ceiling")}) L += overLamps(vPlace);
   }
@@ -363,6 +371,9 @@ void main() {
 #else
   // What is behind a pane is drawn by itself and laid under this picture (film.ts): here it has only what it mirrors.
   sum = s.tone * L + bleached;
+#ifdef LACQUER
+  if (OF == ${id("lacquer")}) gloss = s.tone.g / uTone[OF].g;
+#endif
 #ifdef SLATS
   bool cloth = OF == ${id("felt")};
   if (cloth || OF == ${id("slat")}) {
