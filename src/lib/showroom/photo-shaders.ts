@@ -325,7 +325,9 @@ void main() {
 #endif
   vec3 around_ = L;
 #ifndef WORK
+#ifndef DULL
   if (OF == ${id("floor")} && silver < 0) L *= standing(vPlace, wide);
+#endif
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
 #endif
   vec3 faces = s.n, others = vec3(0.0), instead = vec3(0.0);  // the way it faces for the light on it; what lamps add to that from close by; and what stands for it where it lies far off
