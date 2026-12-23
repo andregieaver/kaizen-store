@@ -25,7 +25,7 @@ export { GATHER_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
 export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
-export { CLOUDS_FRAGMENT } from "./glsl/sky";
+export { CLOUD_RIM, CLOUDS_FRAGMENT } from "./glsl/sky";
 
 export const PHOTO_COMMON = /* glsl */ `
 precision highp float;
@@ -46,7 +46,7 @@ uniform vec4 uRim;                   // how much of each side of an opening the 
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
-uniform float uFrame, uRest, uDot, uHaze, uUsual, uHeld;  // uUsual: the light the works hang in; uHeld: how much of it counts on them (cameraFor)
+uniform float uFrame, uRest, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
 uniform vec3 uEye;
@@ -233,6 +233,8 @@ void main() {
     vec2 in_ = (1.0 - abs(2.0 * vAt - 1.0)) * uHalf;
     bool over = abs(N.y) > 0.5;
     mine = clothSeen(s, vAt, 2.0 * uHalf, over ? in_.y : in_.x, over ? in_.x : in_.y, wide);
+    // A primed side, or a black one, is no part of the picture: it stands in the room's light as the wall beside it does.
+    if (uSides.a > 0.5) { s.tone = mine; picture = false; }
     s.n = normalize(N + uFacing * turnsAt(over ? in_.y : in_.x, ROUND_CLOTH, wide));
   } else if (picture) {
     vec2 q = (vAt - 0.5) * vSize, in_ = 0.5 * vSize - abs(q);
@@ -391,6 +393,8 @@ void main() {
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
       // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch.
       float most = uUsual * (glass ? 9.0 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
+      // Among dark walls hardly any light lies on matt paint, and a lamp that one ray finds would stay on it like a star: no ray brings more than a few times what lies there.
+      if (plaster) most = min(most, mix(60.0 * uUsual, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b)), smoothstep(0.3, 0.5, soft)));
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
       vec3 fn = normalize(met.n);

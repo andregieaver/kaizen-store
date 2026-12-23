@@ -36,7 +36,7 @@ uniform vec3 uLit;
 uniform vec2 uStep;
 ${PALER}
 void main() {
-  // Half as wide as a lens of 24 mm at f/4.5 spreads a dot of it, that sees the works sharp, on a picture 36 mm wide.
+  // As soft as a wide lens with its stop well open has what lies far behind the works it is set on.
   vec2 at = gl_FragCoord.xy * uStep, off = max(0.6, 0.0009 / uStep.x) * uStep;
   vec3 c = texture(uFrom, at).rgb;
   for (int i = 0; i < 8; i++) { float turn = 0.3 + float(i) * 0.7853982; c += texture(uFrom, at + off * (i % 2 == 0 ? 1.0 : 0.55) * vec2(cos(turn), sin(turn))).rgb; }
@@ -45,13 +45,22 @@ void main() {
 
 interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3 }
 
-export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively }: Pick<GardenSeen, "made" | "lively">) {
+/** `edges`: with how many looks at each dot the garden is drawn, for a picture of so many dots (`photo-plan.ts`). */
+export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, edges }: Pick<GardenSeen, "made" | "lively"> & { edges: (dots: number) => number }) {
   const lit = { value: new THREE.Vector3() };
   const uniforms = { uLit: lit, uFrom: { value: null as THREE.Texture | null }, uStep: { value: new THREE.Vector2() } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
-  // The garden is all edges: they are smoothed as the ordinary look has them.
-  const own = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
-  uniforms.uFrom.value = own.texture;
+  let own: THREE.WebGLRenderTarget | null = null;
+  /** The garden's picture of its own, as large as the one its panes are drawn into. It is all edges, which are smoothed here. */
+  function ownFor({ width, height }: THREE.WebGLRenderTarget): THREE.WebGLRenderTarget {
+    const samples = edges(width * height);
+    if (own && own.width === width && own.height === height && own.samples === samples) return own;
+    own?.dispose();
+    own = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
+    uniforms.uFrom.value = own.texture;
+    uniforms.uStep.value.set(1 / width, 1 / height);
+    return own;
+  }
   const scene = new THREE.Scene();
   const panes: Pane[] = [];
   const seenFrom = new THREE.Matrix4();
@@ -78,9 +87,10 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
         [y0, y1] = [Math.min(y0, corner.y / corner.w), Math.max(y1, corner.y / corner.w)];
       }
     }
-    const dot = (v: number, whole: number) => Math.min(whole, Math.max(0, (v * 0.5 + 0.5) * whole));
-    const [a, b] = [Math.floor(dot(x0, target.width)), Math.floor(dot(y0, target.height))];
-    return size.set(a, b, Math.ceil(dot(x1, target.width)) - a, Math.ceil(dot(y1, target.height)) - b);
+    // A few dots more on every side: the soft picture in a pane takes from beside it.
+    const dot = (v: number, whole: number, more: number) => Math.min(whole, Math.max(0, Math.round((v * 0.5 + 0.5) * whole) + more));
+    const [a, b] = [dot(x0, target.width, -4), dot(y0, target.height, -4)];
+    return size.set(a, b, dot(x1, target.width, 4) - a, dot(y1, target.height, 4) - b);
   }
 
   const outside: Outside = {
@@ -98,13 +108,12 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
       if (!made) return;
       const { x, y, z: w, w: h } = stretch(camera, target);
       if (w < 1 || h < 1) return;
-      if (own.width !== target.width || own.height !== target.height) own.setSize(target.width, target.height);
-      uniforms.uStep.value.set(1 / own.width, 1 / own.height);
       // There is one sun: the roof's patches of it and the garden's shadows go the same way.
       made.sun(SUN_WAY);
-      own.scissor.set(x, y, w, h);
-      own.scissorTest = true;
-      renderer.setRenderTarget(own);
+      const mine = ownFor(target);
+      mine.scissor.set(x, y, w, h);
+      mine.scissorTest = true;
+      renderer.setRenderTarget(mine);
       renderer.clear();
       made.drawn(camera);
       renderer.setRenderTarget(target);
@@ -139,7 +148,7 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     dispose() {
       clear();
       material.dispose();
-      own.dispose();
+      own?.dispose();
     },
   };
 }

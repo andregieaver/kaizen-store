@@ -223,5 +223,5 @@ export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, w
     return t * t * (3 - 2 * t);
   };
   // Who looks up at the sky itself sees its blue and its clouds, and the roof round it dark, as in any photograph of one.
-  return 1.3 * soft((bright - 0.1) / 0.5) + 0.9 * soft((sky - 0.15) / 0.35);
+  return 1.3 * soft((bright - 0.1) / 0.5) + 1.2 * soft((sky - 0.15) / 0.35);
 }
