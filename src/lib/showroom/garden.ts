@@ -196,9 +196,10 @@ export interface Garden {
   sun(way: Triple | null): void;
   /**
    * Draws the garden by itself into the renderer's target, as `camera` sees it through a glass that mirrors nothing of the room: the photoreal
-   * look adds that itself. `air`: how much more the air between takes for each metre than it does in the garden's own look.
+   * look adds that itself. `air`: how much more the air between takes for each metre than it does in the garden's own look. `share`: so much of the sun
+   * is let by, by that look's own clouds instead of the garden's.
    */
-  drawn(camera: THREE.Camera, air?: number): void;
+  drawn(camera: THREE.Camera, air?: number, share?: number): void;
   setSeason(name: GardenSeason, instant?: boolean): void;
   setMood(name: GardenMood, instant?: boolean): void;
   /** How much the garden may cost: the room's sharpness step, and how many dots the room is drawn with. */
@@ -1378,7 +1379,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
       fitShadows();
       seenStale = true;
     },
-    drawn(camera, air = 0) {
+    drawn(camera, air = 0, share) {
       const veil = setup.inside.veil.value;
       const haze = U.uHaze.value.w;
       const shown = group.visible;
@@ -1388,9 +1389,17 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
       group.visible = true;
       hang(camera.position);
       shadows();
+      const sunlit = U.uSunLight.value.clone();
+      const cloud = U.uCloud.value.x;
+      if (share !== undefined) {
+        U.uSunLight.value.multiplyScalar(share);
+        U.uCloud.value.x = 0;
+      }
       mirrorIs.value.set(0, 0, 2, 2);
       renderer.setRenderTarget(target);
       renderer.render(group, camera);
+      U.uSunLight.value.copy(sunlit);
+      U.uCloud.value.x = cloud;
       group.visible = shown;
       setup.inside.veil.value = veil;
       U.uHaze.value.w = haze;

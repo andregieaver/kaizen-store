@@ -186,8 +186,8 @@ vec2 dirtAt(vec2 at, float wide) {
   float low = max(vHalf.x - abs(at.x) - ${f(GLAZING.edge + 0.012)}, 0.0), side = max(bars.y - ${f(GLAZING.gasket / 2)}, 0.0), top = max(bars.x - ${f(GLAZING.gasket / 2)}, 0.0);
   float blot = noise(vec3(at * 11.0, 3.0)), fine = mix(0.5, 0.6 * noise(vec3(at * 47.0, 5.0)) + 0.4 * noise(vec3(at * 130.0, 6.0)), smoothstep(0.016, 0.004, wide));
   // How far up from the edge it stood, and the line it left there; along the other bars there is only a little, that the wind brought.
-  float ended = (0.008 + 0.055 * noise(vec3(at.y * 5.0, at.x * 2.0, 7.0))) * (1.0 + 1.6 * exp(-side / 0.05)), line = max(0.003, wide);
-  float silt = (0.1 + 0.95 * blot) * (0.45 + 1.1 * fine) * smoothstep(ended + wide, 0.0, low + 0.025 * (fine - 0.5)) + 0.22 * exp(-pow((low - ended) / line, 2.0)) * blot * 0.003 / line;
+  float ended = (0.008 + 0.055 * noise(vec3(at.y * 5.0, at.x * 2.0, 7.0))) * (1.0 + 1.6 * exp(-side / 0.05)), line = max(0.003, wide), rise = (low - ended) / line;
+  float silt = (0.1 + 0.95 * blot) * (0.45 + 1.1 * fine) * smoothstep(ended + wide, 0.0, low + 0.025 * (fine - 0.5)) + 0.22 * exp(-rise * rise) * blot * 0.003 / line;
   silt = max(silt, 0.8 * blot * (0.3 + 1.2 * fine) * exp(-min(side, top) / 0.006));
   vec2 pane = floor((at + vHalf.xy) / vHalf.xz);
   float film = (0.03 + 0.07 * speck(vec3(pane, 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, 8.0)));
