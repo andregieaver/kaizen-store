@@ -7,7 +7,7 @@ import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
 import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
 import type { Pair, RoomBench, Triple } from "./options";
-import { beam, cross, dot, long, roofOf } from "./solid";
+import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, SpotLamp, Stuff } from "./solid";
 
 /** What a spot's light falls straight on: walls, works and what is on the walls. Everywhere else that light is on the sheet, with the rest (`LIVE` in `services/light/trace.py`). */
@@ -121,16 +121,14 @@ export const HUNG_DOTS = 7;
  * wide it is, half its length along the way it runs, and the way it faces.
  */
 export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = []): Float32Array<ArrayBuffer> {
-  const made = new Float32Array(Math.max(1, works.length + strips.length) * HUNG_DOTS * 4);
-  works.forEach(({ at, x, half, deep, open, card }, i) => {
-    const spot = spots.find((one) => one.work === i);
-    const lamp = spot ? [...spot.at, spot.power, ...spot.aim, spot.wide[0], ...spot.side, spot.wide[1]] : new Array(12).fill(0);
-    made.set([...lamp, ...at, half[0], x[0], x[2], half[1], 0, ...deep, ...(open?.half ?? [0, 0]), ...card, 0, 0], i * HUNG_DOTS * 4);
-  });
+  const lamps = Math.max(works.length, spots.length);
+  const made = new Float32Array(Math.max(1, lamps + strips.length) * HUNG_DOTS * 4);
+  spots.forEach((spot, i) => made.set([...spot.at, spot.power, ...spot.aim, spot.wide[0], ...spot.side, spot.wide[1]], i * HUNG_DOTS * 4));
+  works.forEach(({ at, x, half, deep, open, card }, i) => made.set([...at, half[0], x[0], x[2], half[1], 0, ...deep, ...(open?.half ?? [0, 0]), ...card, 0, 0], (i * HUNG_DOTS + 3) * 4));
   strips.forEach((strip, i) => {
     const [run, wide] = long(strip.u) > long(strip.v) ? [strip.u, strip.v] : [strip.v, strip.u];
     const n = facing(strip);
-    made.set([...on(strip, 0.5, 0.5), long(wide), ...run.map((v) => v / 2), 0, ...n, 0], (works.length + i) * HUNG_DOTS * 4);
+    made.set([...on(strip, 0.5, 0.5), long(wide), ...run.map((v) => v / 2), 0, ...n, 0], (lamps + i) * HUNG_DOTS * 4);
   });
   return made;
 }
@@ -164,11 +162,14 @@ export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumber
 /** The opening between the rooms as the paint knows it: half its width and its height, where the plaster ends, and the two walls it is in; nothing where there is none. */
 export const doorNumbers = (passage: HangingPlan["passage"]): Four => (passage ? [passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north] : [0, 0, 0, 0]);
 
-/** Where the benches' runners stand, for the shade they leave on the floor (`standing` in `glsl/wood.ts`): each bench's middle, and how far from it they lie along x or
- * along z (`buildBench` in `solid.ts`). There are four benches at most; one that is not there stands far off. */
+/** Where the benches stand (`benchPlace` in `solid.ts`): each one's middle on the floor, and which way from there one of its two loops is and how far, along x and along z.
+ * There are four benches at most; one that is not there stands far off. */
 export function standNumbers(benches: readonly RoomBench[]): Four[] {
-  const made = benches.slice(0, 4).map(({ x, z, turned }): Four => [x, z, turned ? 0.6 : 0, turned ? 0 : 0.6]);
-  while (made.length < 4) made.push([1e5, 1e5, 0.6, 0]);
+  const made = benches.slice(0, 4).map((bench, i): Four => {
+    const { o, z } = benchPlace(bench, i);
+    return [o[0], o[2], BENCH.loops * z[0], BENCH.loops * z[2]];
+  });
+  while (made.length < 4) made.push([1e5, 1e5, BENCH.loops, 0]);
   return made;
 }
 

@@ -348,6 +348,25 @@ describe("works hung by hand", () => {
     for (const [y, rise] of [[2.4, HANGING.tilt], [0.7, -HANGING.tilt]]) expect(seen(outerSize(0.6, 0.4, FRAMES.black), y).rise).toBeCloseTo(rise, 9);
     expect(arrival(planHanging(six).rooms[0]).y).toBe(HANGING.eyeHeight);
   });
+
+  it("is seen whole, and with it the plaque under it, on a wide screen and on a phone", () => {
+    const foot = 0.28;
+    for (const view of [{ focal: 965, safeWidth: 1000, safeHeight: 780 }, { focal: 640, safeWidth: 390, safeHeight: 520 }]) {
+      for (const [w, h] of [[0.3, 0.3], [0.5, 0.7], [0.8, 0.8], [0.9, 1.2], [1.6, 0.6], [1.9, 2.2]]) {
+        const plan = planHanging([outerSize(w, h, FRAMES.black)]);
+        const [p] = plan.placements;
+        const alone = standpoint(p, plan.rooms[0], view);
+        const stand = standpoint(p, plan.rooms[0], { ...view, foot });
+        const half = (stand.distance * view.safeHeight) / view.focal / 2;
+        expect(stand.ty + half).toBeGreaterThanOrEqual(p.y + p.h / 2 - 1e-9);
+        expect(stand.ty - half).toBeLessThanOrEqual(p.y - p.h / 2 - foot + 1e-9);
+        // No further off than the plaque asks for: a work's own margin holds most of it.
+        expect(stand.distance).toBeLessThanOrEqual(alone.distance + (foot * view.focal) / view.safeHeight);
+        expect(standpoint(p, plan.rooms[0], { ...view, foot: 0 })).toEqual(alone);
+        expect(alone.ty).toBe(p.y);
+      }
+    }
+  });
 });
 
 /**

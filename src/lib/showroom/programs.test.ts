@@ -103,6 +103,24 @@ describe("the graphics card's programs, made beside the page", () => {
     expect(await again).toBe(true);
   });
 
+  it("are asked for anew where the first of three wishes comes back before the last of its programs is done", async () => {
+    const { renderer, started, finish } = card();
+    const kits = kitsOf(programsOf(renderer, 4), ({ LAID }: { LAID: number }) => named(...["room", "work", "dull"].map((part) => `${part} ${LAID}`)));
+    const wish = (LAID: number) => (kits.want({ LAID }), kits.made({ LAID }, 0));
+    const first = wish(0);
+    const second = wish(1);
+    // One of the first floor's is done while the second is wanted: its third is refused, though its second is still in the making.
+    await finish("room 0");
+    expect(await first).toBe(false);
+    expect([kits.wants({ LAID: 0 }), kits.wants({ LAID: 1 })]).toEqual([false, true]);
+    const third = wish(0);
+    await finish("work 0", "room 1");
+    expect(await second).toBe(false);
+    await finish("dull 0");
+    expect(await third).toBe(true);
+    expect(started).not.toContain("dull 1");
+  });
+
   it("say so where the card cannot have one, and end quietly where the room is closed", async () => {
     const { renderer, finish } = card({ broken: ["room"] });
     const programs = programsOf(renderer, 4);
