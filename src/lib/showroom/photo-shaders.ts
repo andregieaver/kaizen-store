@@ -233,6 +233,8 @@ void main() {
     vec2 in_ = (1.0 - abs(2.0 * vAt - 1.0)) * uHalf;
     bool over = abs(N.y) > 0.5;
     mine = clothSeen(s, vAt, 2.0 * uHalf, over ? in_.y : in_.x, over ? in_.x : in_.y, wide);
+    // A primed side, or a black one, is no part of the picture: it stands in the room's light as the wall beside it does.
+    if (uSides.a > 0.5) { s.tone = mine; picture = false; }
     s.n = normalize(N + uFacing * turnsAt(over ? in_.y : in_.x, ROUND_CLOTH, wide));
   } else if (picture) {
     vec2 q = (vAt - 0.5) * vSize, in_ = 0.5 * vSize - abs(q);
