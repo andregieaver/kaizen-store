@@ -2,27 +2,29 @@
 // lies on the glass (`sky.ts`). First as sharp as it is, then as the sun's own breadth and the haze round it blur it on the way down. The floor, the
 // walls and all that stands in the room look it up there: one look, whatever there is on the roof, and no edge in it is sharper than one in a room.
 
-import { SUN_WAY } from "../photo-look";
 import { CHANCE, ON_GLASS, SKY_SIDE } from "./sky";
 import { f } from "./words";
 
 /** The picture is so many dots wide and high: in one corner the sky's small picture, and beside that each opening from above, one next to the other. */
 export const PATCH = { side: 256, each: 96 } as const;
-/** So far round an opening it goes, in metres: further than any light from it strays. */
-const MARGIN = 0.4;
+/** So far round an opening it goes, in metres. What little strays further is let go softly, or its end would be a line on the floor. */
+const MARGIN = 0.5;
 /** The sharp one, of both openings, has so many dots each way. */
 export const LETS_SIDE = 512;
 /**
  * How far the sun's light spreads on its way, for each metre of it. Its disc by itself would be 0.0047: but the air over a town is never clear, and what is nearest
- * to the disc is as bright as it. Then the haze, or thin cloud, in which a share of the light goes further astray: that share is the one at the floor.
+ * to the disc is as bright as it. Then the haze, in which a share of the light goes further astray.
  */
-const SPREAD = { disc: 0.0115, haze: 0.032, share: 0.34 } as const;
+const SPREAD = { disc: 0.0115, haze: 0.032 } as const;
+/** That share, at the floor: in clear air, and with as much of the sun gone (0 to 1) as a thin cloud before it takes. */
+export const hazy = (gone: number) => 0.34 + 0.9 * gone;
 
 const from = PATCH.side - 2 * PATCH.each;
 if (from < SKY_SIDE) throw new Error("The sky's small picture and the two openings do not lie side by side");
 
-/** For the room's own programs. uSkyLow: that picture. */
+/** For the room's own programs. uSkyLow: that picture. uHazy: how much of the light comes by way of the haze (`hazy`). */
 export const ROOF_LETS = /* glsl */ `
+uniform float uHazy;
 // How much of the sun the roof lets in to a place, whatever else stands in the room. far: how long the sun's way is from the glass to there. Near the glass its edges are twice as sharp as on
 // the floor, and what is thrown back by a mirror has come further than that. Up in the well itself a ray has to tell.
 float roofLets(vec3 p, float far, float wide) {
@@ -33,7 +35,7 @@ float roofLets(vec3 p, float far, float wide) {
   if (p.y > uHigh.y - 0.0005) return 1.0;
   vec3 lets = textureLod(uSkyLow, vec2(${f((from + PATCH.each / 2) / PATCH.side)} + ${f(PATCH.each / PATCH.side)} * (float(i) + 0.5 * at.x), 0.5 + 0.5 * at.y), 0.0).rgb;
   float soft = (far + ${f(0.5 / SPREAD.disc)} * wide) * uSunWay.y / uHigh.x;
-  return mix(mix(lets.g, lets.r, clamp(2.0 * soft - 1.0, 0.0, 1.0)), lets.b, min(${f(SPREAD.share)} * soft, 1.0));
+  return mix(mix(lets.g, lets.r, clamp(2.0 * soft - 1.0, 0.0, 1.0)), lets.b, min(uHazy * soft, 1.0));
 }
 `;
 
@@ -95,8 +97,6 @@ void main() {
     vec2 near = (d.xz / d.y - uSunWay.xz / uSunWay.y) * uHigh.x, wide = (e.xz / e.y - uSunWay.xz / uSunWay.y) * uHigh.x;
     sum += vec3(letsAt(i, at + near, 0.8), letsAt(i, at + 0.5 * near, 0.3), letsAt(i, at + wide, 3.0));
   }
-  outColor = vec4(sum / 64.0, 1.0);
+  vec2 end = smoothstep(vec2(0.0), vec2(0.2), uRoof[i].zw + ${f(MARGIN)} - abs(at));
+  outColor = vec4(sum / 64.0 * end.x * end.y, 1.0);
 }`;
-
-/** How far beside its edge an opening's light still falls on the floor, in metres on the glass: for the tests. */
-export const strays = (high: number) => (high * SPREAD.haze * Math.sqrt(-2 * Math.log(1 - 0.97))) / SUN_WAY[1] ** 2;

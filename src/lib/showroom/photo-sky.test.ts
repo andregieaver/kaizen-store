@@ -5,7 +5,7 @@ import type { Piece } from "./light-map";
 import { photoLook } from "./photo-look";
 import { openingOptions } from "./opening";
 import type { MoodKey, SkylightKey } from "./options";
-import { canSee, cloudsAt, roofSky } from "./photo-sky";
+import { canSee, cloudsAt, roofSky, sunBy } from "./photo-sky";
 
 const brightness = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const lookOf = (mood: MoodKey, skylight: SkylightKey = "clear") => photoLook({ ...openingOptions({ works: [1, 2, 3] }), mood, skylight });
@@ -31,6 +31,23 @@ describe("the clouds over the photoreal room", () => {
     const life = 1 / (cloudsAt(1).age - cloudsAt(0).age);
     expect(life).toBeGreaterThan(40);
     expect(life).toBeLessThan(180);
+  });
+});
+
+describe("the sun behind the clouds", () => {
+  const day = Array.from({ length: 86_400 }, (_, clock) => sunBy(clock));
+  const share = (which: (v: number) => boolean) => day.filter(which).length / day.length;
+
+  it("shines most of the time, and is never gone", () => {
+    expect(share((v) => v > 0.97)).toBeGreaterThan(0.5);
+    expect(share((v) => v < 0.75)).toBeGreaterThan(0.1);
+    expect(Math.min(...day.slice(0, 10_000))).toBeGreaterThanOrEqual(0.6);
+    // Whoever asked for stillness has it as it is at the clock's beginning.
+    expect(sunBy(0)).toBe(1);
+  });
+
+  it("comes and goes too slowly for anybody to see it change", () => {
+    for (let k = 1; k < day.length; k += 1) if (Math.abs(day[k] - day[k - 1]) > 0.02) throw new Error(`${k}: from ${day[k - 1]} to ${day[k]} in a second`);
   });
 });
 
@@ -94,13 +111,16 @@ describe("the roof's panes", () => {
     expect(sky.outside.seen(at(1.6, -0.5))).toBe(false);
   });
 
-  it("move by day once their clouds have come, and never after sunset", () => {
+  it("move by day and at dusk once their clouds have come, and never at night", () => {
     const { sky } = skyOf();
     sky.uniforms.uSunLit.value.set(5, 5, 5);
     expect(sky.outside.moves()).toBe(false);
     sky.uniforms.uClouds.value = new THREE.Texture();
     expect(sky.outside.moves()).toBe(true);
     sky.uniforms.uSunLit.value.set(0, 0, 0);
+    sky.uniforms.uAfter.value.set(...lookOf("evening").afterglow);
+    expect(sky.outside.moves()).toBe(true);
+    sky.uniforms.uAfter.value.set(...lookOf("spotlight").afterglow);
     expect(sky.outside.moves()).toBe(false);
   });
 

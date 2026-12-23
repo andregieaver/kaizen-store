@@ -34,7 +34,7 @@ import { amounts, cameraFor, FLOOR_SCANS, glowOf, LIGHTS, madeOf, mirrorsOf, onS
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
-import { roofSky } from "./photo-sky";
+import { roofSky, sunBy } from "./photo-sky";
 import { kitsOf, programsOf } from "./programs";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { benchesOf, cross, LEDGE, long, STUFFS } from "./solid";
@@ -177,6 +177,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uSkyLit: { value: new THREE.Vector3() },
     uAfter: { value: new THREE.Vector3() },
     uSunLit: { value: new THREE.Vector3() },
+    uHazy: { value: S.hazy(0) },
     uSunWay: { value: new THREE.Vector3(...SUN_WAY) },
     uRoof: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uPanes: { value: new THREE.Vector2(1, 1) },
@@ -899,6 +900,16 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     film.uniforms.uLines.value.set(...look!.lines).multiplyScalar(2 ** -more);
   }
 
+  let [through, shone] = [1, 0]; // how much of the sun the clouds let by, and when that was last asked
+  /** The clouds take some of the sun and give it back. The picture at rest keeps what it was begun with; who walks on after it sees the sun come to what it is by now. */
+  function shines() {
+    const [now, wanted] = [performance.now(), sunBy(clock())];
+    through = shone === 0 ? wanted : through + (wanted - through) * (1 - Math.exp(-Math.min(now - shone, 100) / 1500));
+    shone = now;
+    uniforms.uSunLit.value.set(...look!.sun).multiplyScalar(through);
+    uniforms.uHazy.value = S.hazy(1 - through);
+  }
+
   let mirrored: (() => number) | null = null;
   /** How much of what the room mirrors there is in the next picture. Its programs are begun with the look's first one. */
   function mirrors(): number {
@@ -919,6 +930,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     }
     openNow = open;
     adapts(camera, open);
+    shines();
     uniforms.uThrift.value = thrift;
     uniforms.uFrame.value = 0;
     uniforms.uMirrored.value = mirrors();
