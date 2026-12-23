@@ -32,7 +32,7 @@ describe("the oak", () => {
   it("is drawn for each of a bench's planks as one board, over its edges and all: every piece of it lies where the shader looks for that plank", () => {
     const works = Array.from({ length: 6 }, () => ({ width: 0.5, height: 0.7, bare: false }));
     const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 1 });
-    const { sheets } = solidRoom(plan, works, { frames: "black", passage: "none", plaques: "beside" });
+    const { sheets } = solidRoom(plan, works, { frames: "black", passage: "none", plaques: "beside", benches: true });
     const [cx, cz, a, b] = standNumbers(benchesOf(plan))[0];
     const [tx, tz] = [a / BENCH.loops, b / BENCH.loops];
     const planks = new Map<number, number>();

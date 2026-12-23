@@ -3,14 +3,17 @@ import { describe, expect, it } from "vitest";
 import { DICE_SIDE, dice } from "./glsl/dice";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { litRoom } from "./light-map";
+import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
-import type { FloorKey } from "./options";
-import { ceilingOf, groupOf, kindsOf, lotsOf, paintsOf, wordsOf } from "./photo-kinds";
-import type { Group } from "./photo-kinds";
+import type { FloorKey, RoomOptions } from "./options";
+import { ceilingOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
+import type { Group, Kind } from "./photo-kinds";
 import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { wordsInPlace } from "./shader-size-test-support";
-import { solidRoom } from "./solid";
+import { JOINT, long, solidRoom } from "./solid";
 import type { Stuff } from "./solid";
+import { drawnPieces } from "./straight";
+import type { DrawnPiece } from "./straight";
 
 const FULL: Stuff[] = ["wall", "floor", "seat", "steel"];
 const kinds = (floor: FloorKey, more: Stuff[] = [], garden = false) => kindsOf([...FULL, ...more].map((stuff) => ({ stuff })), { floor, mirrors: floor === "mirror", garden });
@@ -27,22 +30,36 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     const plain = (Object.keys(FLOORS) as FloorKey[]).filter((floor) => floor !== "mirror").map((floor) => kinds(floor, ["lacquer"]));
     const all = [kinds("mirror", ["slat", "blind"], true)];
     const longest = (rooms: Record<string, number>[], more: Record<string, number> = {}, text = PHOTO_FRAGMENT) => Math.max(...rooms.map((room) => wordsInPlace(text, { ...room, ...more })));
-    expect(longest(plain)).toBeLessThan(49_000);
-    expect(longest(plain, { WORK: 1 })).toBeLessThan(38_500);
-    expect(longest(plain, { DULL: 1 })).toBeLessThan(37_000);
-    expect(longest(all)).toBeLessThan(56_000);
-    expect(longest(all, { WORK: 1 })).toBeLessThan(45_500);
-    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(14_500);
-    // The pictures at rest have programs of their own, made after the walk's, and none is longer than those.
-    const parts: Record<string, number>[] = [{}, { WORK: 1 }];
-    for (const rooms of [plain, all]) for (const part of parts) expect(longest(rooms, { ...part, STILL: 1 })).toBeLessThan(longest(rooms, part));
+    const [walls, ground, things, hung] = ["WALLS", "GROUND", "THINGS", "WORK"].map((word) => ({ [word]: 1, MATT: 1 }));
+    // What the look comes on with: none of these follows a ray, and Direct3D's compiler is done with each in one to four seconds.
+    expect(longest(plain, walls)).toBeLessThan(17_400);
+    expect(longest(plain, ground)).toBeLessThan(12_200);
+    expect(longest(plain, things)).toBeLessThan(21_300);
+    expect(longest(plain, hung)).toBeLessThan(17_900);
+    expect(longest(all, walls)).toBeLessThan(20_200);
+    expect(longest(all, things)).toBeLessThan(25_600);
+    expect(longest(all, hung)).toBeLessThan(20_700);
+    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(11_200);
+    // What a visitor sees the room in: it takes fifteen to twenty seconds, and comes in softly.
+    expect(longest(plain, { GLOSS: 1 })).toBeLessThan(33_000);
+    expect(longest(plain, { WORK: 1 })).toBeLessThan(31_800);
+    expect(longest(plain, { DULL: 1 })).toBeLessThan(26_400);
+    expect(longest(all, { GLOSS: 1 })).toBeLessThan(35_300);
+    expect(longest(all, { WORK: 1 })).toBeLessThan(35_600);
+    // The pictures at rest: made after all of the walk's, while the visitor looks round.
+    expect(longest(plain, { STILL: 1 })).toBeLessThan(47_300);
+    expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(30_700);
+    expect(longest(all, { STILL: 1 })).toBeLessThan(50_000);
+    expect(longest(all, { WORK: 1, STILL: 1 })).toBeLessThan(34_600);
   });
 });
 
 describe("what of a room is drawn by itself", () => {
   const works = Array.from({ length: 14 }, () => ({ width: 0.5, height: 0.7, bare: false }));
   const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 2 });
-  const { pieces } = litRoom(solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside" }));
+  const room = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside", benches: true });
+  const lit = litRoom(room);
+  const { pieces } = lit;
   const high = ceilingOf(pieces);
   const of = (group: Group) => pieces.filter((piece) => groupOf(piece, high) === group);
 
@@ -56,15 +73,34 @@ describe("what of a room is drawn by itself", () => {
     expect(of("rest").every(({ work }) => work >= 0)).toBe(true);
   });
 
+  it("is every wall down to the floor on a walk, in the light of its lowest edge: the joint at its foot is told by its program", () => {
+    const walls = drawnPieces(lit, room.works, plan.rooms);
+    const feet = feetOf(walls);
+    const runs = (some: readonly DrawnPiece[], from: number) => some.filter(({ stuff, o }) => stuff === "wall" && Math.abs(o[1] - from) < 1e-6).reduce((sum, { u }) => sum + long(u), 0);
+    // All four walls of both rooms but for the doorway, and the plaster in it.
+    expect(runs(feet, 0)).toBeCloseTo(runs(walls, JOINT.high), 6);
+    expect(runs(feet, 0)).toBeGreaterThan(0.8 * plan.rooms.reduce((sum, { x, z }) => sum + 2 * (x + z), 0));
+    for (const { v, lit } of feet) expect([v, lit[3]]).toEqual([[0, JOINT.high, 0], 0]);
+  });
+
+  it("follows rays on a walk only where a visitor sees the room in it", () => {
+    const options: RoomOptions = { ...openingOptions({ works: [] }), mood: "daylight", frames: "black", surface: "glass" };
+    expect(raysIn(options)).toEqual({ shiny: "mirror", glazed: "mirror" });
+    expect(raysIn({ ...options, frames: "canvas" })).toEqual({ shiny: "mirror" });
+    expect(raysIn({ ...options, mood: "evening", ceiling: "mirror", wallShine: 1 })).toEqual({ shiny: "mirror", walls: "shine", feet: "shine", ceiling: "mirror", pane: "mirror", glazed: "mirror" });
+    expect(raysIn({ ...options, floor: "mirror" }).floor).toBe("mirror");
+    expect([0, 0.6, 1].map((floorShine) => raysIn({ ...options, floor: "concrete", floorShine }).floor)).toEqual([undefined, undefined, "shine"]);
+  });
+
   it("has all its programs in the end, and none of them twice: with the first the look is on", () => {
-    const groups = [...new Set(pieces.map((piece) => groupOf(piece, high)))];
+    const groups = [...new Set([...pieces.map((piece) => groupOf(piece, high)), "feet" as const])];
     for (const floor of ["concrete", "mirror"] as const) {
-      const kind = kinds(floor, ["lacquer"]);
+      const kind: Kind = { words: kinds(floor, ["lacquer"]), rays: { shiny: "mirror", glazed: "mirror", ...(floor === "mirror" ? { floor } : {}) } };
       const lots = lotsOf(kind, groups).map((lot) => lot.map((words) => JSON.stringify(words)));
       expect(new Set(lots.flat()).size).toBe(lots.flat().length);
       const by = (...upTo: number[]) => new Set(upTo.flatMap((lot) => lots[lot]));
       for (const group of groups) {
-        const { early, walked, still } = paintsOf(group);
+        const { early, walked, still } = paintsOf(group, kind);
         for (const [paint, there] of [[early, by(0)], [walked, by(0, 1)], [still, by(0, 1, 2)]] as const) if (paint) expect(there).toContain(JSON.stringify(wordsOf(kind, paint)));
       }
       // Only a dull floor has a small picture of what it mirrors.

@@ -75,10 +75,10 @@ designs come later.
   the visitor stands in a dark room with nothing lit before them (`widensFor()`). Over it all lies a camera's noise, still and under one of a
   screen's 255 steps (`film.ts`). A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
-- **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. Benches of three oak planks on
-  two loops of flat steel, a degree or so askew (`benchPlace()`); a service door flush in the first room's wall where no work, plaque or glass
-  is in its way, of which one sees the joint and the lever (`leafOf()`); a joint under the walls; sockets, a thermostat, a detector, a slot for the
-  air. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
+- **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
+  painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`); a joint under the walls; sockets, a
+  thermostat, a detector, a slot for the air. No benches yet: people who looked but once took ours for a model in a room they otherwise believed, so neither
+  this look nor the room it takes over from has any (`SolidChoices.benches`, `benched` in `room.ts`), while the ordinary look keeps its own. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone, marble, dark limestone and chequered tiles
@@ -103,17 +103,24 @@ designs come later.
   ninth field is `wear.webp`, the week's wear of the mirror floor, made by a script.
 - **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
-  view and something moves. By day two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away and form
-  again; after sunset the sky is still, and the glass mirrors the room twice, as two panes do. Reflections show a smooth average sky, and
-  clouds never dim the sun, whose light is part of the picture at rest. Windows on the garden are traced like the rest of the room: panes, frames
+  view and something moves. By day and at dusk two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away
+  and form again; at night the sky is still. By lamplight the glass mirrors the room twice, as two panes do. On it lie a film of dust, the tracks of
+  dried rain, silt along its lower edges and a leaf or two (`ON_GLASS` in `glsl/sky.ts`). Reflections show a smooth average sky. The sun's patch is
+  drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
+  looked up wherever the sun can fall. A visitor comes in while a thin cloud veils the sun, and it stays so for two thirds of the time: every minute or
+  two it comes out for less than one (`sunBy()`), because judges took the veiled room for a photograph far more often (53 of 100 against 33). A picture
+  at rest keeps the sun it was begun with. Windows on the garden are traced like the rest of the room: panes, frames
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
   look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
-- **On a walk** the photoreal room is drawn with one straight ray a dot and nothing left to chance: what a dull floor mirrors is drawn first at half
-  the size, blurred as the floor is rough, so that stopping changes little but the fineness. A walk's sharpness follows the clock (`pace.ts`), down to
-  0.42 of the dots each way; where even that takes a tenth of a second a picture, whoever goes somewhere is there at once. A finished room draws nothing
-  more; with clouds or a garden in view only what is behind the glass is drawn anew.
+- **On a walk** the photoreal room is drawn with one straight ray a dot and nothing left to chance: what a dull floor mirrors is drawn first at half the size,
+  blurred as the floor is rough, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
+  each room, a blurred one and a sharper one for what lies near (`glsl/round.ts`), drawn when the room is hung or its light changes: so a dark wall is as dark
+  on a walk as it is at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
+  a second a picture keeps the ordinary look for as long as the page is open: a few pictures are timed once, before anybody sees the look, and `data-light` says
+  `weak`. *Customise* says why, and shows the look all the same to staff who ask for it: there whoever goes somewhere is there at once. A finished room draws
+  nothing more; with clouds or a garden in view only what is behind the glass is drawn anew.
 - **How soon the look is there** goes by its graphics programs, above all on Windows, where every function is written out in each place it is called
   from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
   chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page

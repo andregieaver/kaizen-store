@@ -67,9 +67,11 @@ export interface Sheet {
 /**
  * A spot over a work: where its light leaves it, where it points, and the way across its beam. `wide`: how far to the side and up from there
  * its light has fallen to half, as the tangents of those angles (`beam`). `power`: what it gives where it points, such that the middle of any
- * work gets as much light as that of any other: 1, but for what sets each lamp a little apart from the next.
+ * work gets as much light as that of any other: 1, but for what sets each lamp a little apart from the next. `cut`: where a flap before the lens
+ * ends its light to one side, as one over so many widths of the beam, and to which by its sign; 0 without one. `warm`: how much warmer than the
+ * others it is. The tracer knows nothing of those two: hardly any of the light that is thrown about the room is theirs to change.
  */
-export interface SpotLamp { at: Triple; aim: Triple; side: Triple; wide: Pair; power: number; work: number }
+export interface SpotLamp { at: Triple; aim: Triple; side: Triple; wide: Pair; power: number; work: number; cut: number; warm: number }
 /** A strip of light: its middle, how far it runs (a half of it, as a vector), how wide it is, the way it shines and how widely (the whole angle, in radians), and how strong it is beside the others of its kind. */
 export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple; spread: number; power: number; group: "strips" | "halo" }
 /**
@@ -80,7 +82,11 @@ export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple
 export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; sheet: Pair }
 /** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
 export interface SolidWork { width: number; height: number; bare: boolean }
-export interface SolidChoices extends BlindsAsked { frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey }
+export interface SolidChoices extends BlindsAsked {
+  frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey;
+  /** Benches, which no room asks for yet: people who looked but once at one of ours took it for a model, in a room they otherwise believed (D1080). */
+  benches?: boolean;
+}
 export interface Solid {
   sheets: Sheet[];
   /** Sheets a little outside the room that only the tracer has: they keep daylight from coming in where two walls meet. */
@@ -120,8 +126,11 @@ export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.022 };
  * so far from the bench's middle and reach so far across it, so broad along it and so thick, on strips of felt that hold them so far off the floor.
  */
 export const BENCH = { half: [0.21, 0.8] as Pair, planks: 3, air: 0.021, thick: 0.048, loops: 0.6, out: 0.19, broad: 0.06, tube: 0.02, plate: 0.008, felt: 0.005 };
-/** The leaf of a service door that lies flush in its wall: so wide and so high; and its lever so high over the floor and so far in from the leaf's edge. */
-export const LEAF = { wide: 0.9, high: 2.1, lever: 1.05, in: 0.07 };
+/**
+ * A service door: its leaf so wide and so high, its lever so high over the floor and so far in from the leaf's edge. The leaf hangs so far behind the wall's face and so high over the
+ * floor, in a frame of sheet steel whose face is so broad, stands so far before the wall, and hides so much of it round the opening.
+ */
+export const LEAF = { wide: 0.9, high: 2.1, lever: 1.05, in: 0.07, back: 0.01, air: 0.007, frame: 0.055, proud: 0.014, hides: 0.025 };
 /** Where in the veneer each slat is cut from: so much further along it than the one before, and as much of that across it as `across`; to the right and overhead from elsewhere. */
 export const SAWN = { each: 0.377, right: 0.61, over: 0.29, across: 0.83 };
 /** How far inside a wall's face something behind it ends. */
@@ -137,8 +146,14 @@ export const TRACK = 10;
 export const HEADS = { from: 20, each: 20 };
 /** From the middle of a lamp's head to its open front, its back and its lens; and from there to where its light is reckoned to start. */
 export const HEAD = { front: 0.066, back: -HEAD_BACK, lens: 0.036, bore: 0.0295, light: 0.07 };
-/** Half the breadth of the pool of light a spot makes at its work with a narrow lens and with a wide one, where it has fallen to a half, in metres. */
-const POOLS: Pair = [0.44, 0.68];
+/** Half the breadth of the pool of light a spot makes at its work with a narrow lens, with a wide one and with one for floods, where it has fallen to a half, in metres. */
+const POOLS: Triple = [0.42, 0.68, 1];
+/**
+ * What sets a lamp plainly apart from those beside it, for whoever looks but once. A gallery's lamps were bought in several years and moved for every
+ * show: one is as it came out of its box, one has a lens for floods, and is weaker for it, one was knocked and points beside its work, one has a flap
+ * before one side of its light, and one is older, narrow and warm. Of any five in a row each is of another sort.
+ */
+const SORTS = ["plain", "flood", "knocked", "flap", "old"] as const;
 /** A work this long or high has two lamps. */
 const LARGE = 1.1;
 /** How fast a spot's beam falls off, and what it spills all round, as a share of what it sends where it points. */
@@ -271,7 +286,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     fittings(room);
   }
   if (passage) buildPassage();
-  benchesOf(plan).forEach(buildBench);
+  if (choices.benches) benchesOf(plan).forEach(buildBench);
   plan.placements.forEach(hang);
   for (const second of seconds) second();
   const glass = glassSheets(glassOf(plan, choices));
@@ -280,6 +295,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   return { sheets, shut, spots, strips, works: hungBoxes, touches };
 
   function buildRoom(room: PlanRoom) {
+    const leaf = room.index === 0 ? leafOf(plan, choices.plaques) : null;
     for (const wall of wallsOf(room)) {
       if (allGlass(plan, room, wall.name)) continue;
       const opened = passage !== null && wall.dz === 0 && (Math.abs(wall.oz - passage.south) < 1e-6 || Math.abs(wall.oz - passage.north) < 1e-6);
@@ -288,6 +304,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       const d: Triple = [wall.dx, 0, wall.dz];
       const span = to - from;
       const half = passage ? passage.x / 2 - PROUD : 0;
+      // The way through to the other room, or the hole a service door hangs in: no wall has both.
+      const through = opened ? { at: wall.length / 2, half, high: passage!.h - PROUD } : leaf?.wall.name === wall.name ? { at: leaf.at, half: LEAF.wide / 2 + LEAF.hides, high: LEAF.high + LEAF.hides } : null;
       // The wall up to the ledge that hides the LED strips, and what is left of it over the ledge.
       const bands: Pair[] = [[JOINT.high, room.h - LEDGE.under - LEDGE.thick], [room.h - LEDGE.under, room.h]];
       bands.forEach(([y0, y1], i) => {
@@ -295,12 +313,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         sheet("wall", [wall.ox + wall.dx * from, y0, wall.oz + wall.dz * from], times(d, span), [0, high, 0], FINE.wall, {
           at: [from, y0, span, high],
           near: i === 0 ? nearWorks(room, wall, from, span, high) : undefined,
-          ...(opened && i === 0 ? { cut: { kind: "hole", from: [(wall.length / 2 - half - from) / span, 0], to: [(wall.length / 2 + half - from) / span, (passage!.h - PROUD - y0) / high] } } : {}),
+          ...(through && i === 0 ? { cut: { kind: "hole", from: [(through.at - through.half - from) / span, 0], to: [(through.at + through.half - from) / span, (through.high - y0) / high] } } : {}),
         });
       });
       // The joint at its foot: the dark face a little way in, and the plaster's own underside over it.
-      const door = passage ? passage.x / 2 : 0;
-      const parts: Pair[] = opened ? [[from - JOINT.deep, wall.length / 2 - door], [wall.length / 2 + door, to + JOINT.deep]] : [[from - JOINT.deep, to + JOINT.deep]];
+      const door = opened ? passage!.x / 2 : LEAF.wide / 2 + LEAF.frame;
+      const parts: Pair[] = through ? [[from - JOINT.deep, through.at - door], [through.at + door, to + JOINT.deep]] : [[from - JOINT.deep, to + JOINT.deep]];
       for (const [a, b] of parts) {
         const foot: Triple = [wall.ox + wall.dx * a, 0, wall.oz + wall.dz * a];
         const run = times(d, b - a);
@@ -659,10 +677,11 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   }
 
   // A lamp for a work: an adapter in the rail, a stem and a head turned to the work. They were set one by one from a ladder: each hangs where there
-  // was room for it, up to an arm's length to one side, points a hand's breadth beside the middle, has one of two lenses, and burns stronger or
+  // was room for it, up to an arm's length to one side, points a hand's breadth beside the middle, has one of several lenses, and burns stronger or
   // weaker than the next. So no two pools of light are alike, nor two shadows under a frame. `side`: which of two lamps it is, the left (-1) or the right.
   function buildSpot(placement: HungWork, room: PlanRoom, i: number, lamp: number, p: Place, side: -1 | 0 | 1) {
     const by = (k: number) => lot(lamp + hand, k);
+    const sort = SORTS[(2 * lamp + hand) % SORTS.length];
     // Some way off to either side, but never by nothing.
     const off = (k: number, least: number, most: number) => Math.sign(by(k)) * (least + (most - least) * Math.abs(by(k)));
     const over = room.h - 0.21;
@@ -677,10 +696,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const high = over - placement.y;
     const about = Math.hypot(beside, high, RAIL_OFFSET) - HEAD.light;
     // A wide work takes the wide lens, any other what was at hand; a high one has its light drawn out in height.
-    const pool = Math.max(POOLS[placement.w > 0.8 || by(4) > 0 ? 1 : 0], placement.w / 1.5) / about;
-    const wide: Pair = [pool * (1 + 0.08 * by(5)), Math.max(0.9 * pool, Math.tan(Math.min(0.44, 0.96 * (upper - lower)))) * (1 + 0.08 * by(6))];
-    const down = Math.atan2(RAIL_OFFSET, high) - 0.22 * (upper - lower) - 0.3 * wide[1] + off(2, 0.01, 0.035);
-    const aim = unit(add(add(times(p.x, 0.2 * side * placement.w + off(3, 0.04, side === 0 ? 0.14 : 0.08) - beside), times(p.y, -RAIL_OFFSET / Math.tan(down))), times(p.z, -RAIL_OFFSET)));
+    const glass = sort === "flood" ? 2 : placement.w > 0.8 || sort === "flap" || (sort !== "old" && by(4) > 0) ? 1 : 0;
+    const pool = Math.max(POOLS[glass], placement.w / 1.5) / about;
+    const wide: Pair = [pool * (1 + 0.08 * by(5)), Math.max((sort === "flood" ? 0.65 : 0.9) * pool, Math.tan(Math.min(0.44, 0.96 * (upper - lower)))) * (1 + 0.08 * by(6))];
+    const knocked = sort === "knocked";
+    const down = Math.atan2(RAIL_OFFSET, high) - 0.22 * (upper - lower) - 0.3 * wide[1] + (knocked ? 0.04 + 0.04 * by(2) : off(2, 0.01, 0.035));
+    const aim = unit(add(add(times(p.x, 0.2 * side * placement.w + (knocked ? off(3, 0.14, 0.22) : off(3, 0.04, side === 0 ? 0.14 : 0.08)) - beside), times(p.y, -RAIL_OFFSET / Math.tan(down))), times(p.z, -RAIL_OFFSET)));
     const top = room.h - RAIL_HIGH;
     const steep = -aim[1];
     const joint = over + Math.min(HEAD_RADIUS / Math.max(Math.sqrt(1 - steep * steep), 1e-3), HEAD_BACK / Math.max(steep, 1e-3));
@@ -717,7 +738,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const z = dot(to, aim) / far;
     const middling = beam(dot(to, a) / far / z / wide[0], dot(to, head.y) / far / z / wide[1], z);
     const facing = -dot(to, p.z) / far;
-    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (side === 0 ? 1 : 0.55) * (1 + 0.18 * by(7)), work: i });
+    const strong = sort === "flood" ? 0.84 : 1 + 0.18 * by(7);
+    // A flap ends the light beside the work, never on it.
+    const flapped = Math.sign(by(8)) || 1;
+    const edge = add(to, times(p.x, (flapped * placement.w) / 2));
+    const cut = sort === "flap" ? flapped / Math.min(1.35, Math.max(0.6, (flapped * dot(edge, a)) / dot(edge, aim) / wide[0] + 0.35)) : 0;
+    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (side === 0 ? 1 : 0.55) * strong, work: i, cut, warm: sort === "old" ? 0.085 : 0 });
   }
 
   // What no real room is without: a smoke detector and an air slot overhead, sockets by the floor, a switch by the doorway and a small box
@@ -738,7 +764,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const on = (wall: Wall, s: number, y: number): Place => ({ o: [wall.ox + wall.dx * s, y, wall.oz + wall.dz * s], x: [wall.dx, 0, wall.dz], y: [0, 1, 0], z: [wall.nx, 0, wall.nz] });
     const leaf = room.index === 0 ? leafOf(plan, choices.plaques) : null;
     const free = (wall: Wall, s: number, y: number) =>
-      !(leaf && leaf.wall.name === wall.name && Math.abs(s - leaf.at) < LEAF.wide / 2 + 0.12) &&
+      !(leaf && leaf.wall.name === wall.name && Math.abs(s - leaf.at) < LEAF.wide / 2 + LEAF.frame + 0.12) &&
       plan.placements.every((q) => {
         if (q.room !== room.index || q.nx !== wall.nx || q.nz !== wall.nz) return true;
         const beside = Math.abs((q.x - wall.ox) * wall.dx + (q.z - wall.oz) * wall.dz - s) - q.w / 2;
@@ -758,9 +784,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       const [from, to] = builtStretch(plan, room, wall);
       return places.find((s) => s > from + 0.2 && s < to - 0.2 && free(wall, s, y));
     };
-    // Of a service door only its lever and the plate that is on stand out of the wall: its leaf is drawn in the wall's own paint, by where that plate is.
     if (leaf) {
-      const p = on(leaf.wall, leaf.at - leaf.hinge * (LEAF.wide / 2 - LEAF.in), LEAF.lever);
+      serviceDoor(on(leaf.wall, leaf.at, 0));
+      const front = on(leaf.wall, leaf.at - leaf.hinge * (LEAF.wide / 2 - LEAF.in), LEAF.lever), p: Place = { ...front, o: placeIn(front, 0, 0, -LEAF.back) };
       const steel = (x: Pair, y: Pair, z: Pair, sides: readonly Side[], at: Pair) => box(p, "plate", x, y, z, FINE.small, sides, { at: [10 * LEVER + at[0], at[1], 0, 0] });
       sheet("plate", placeIn(p, -0.02, -0.11, 0.006), times(p.x, 0.04), times(p.y, 0.17), FINE.card, { at: [10 * LEVER - 0.02, -0.11, 0.04, 0.17] });
       steel([-0.02, 0.02], [-0.11, 0.06], [0, 0.006], ["x-", "x+", "y-", "y+"], [0, 1]);
@@ -786,6 +812,31 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         if (s !== undefined) plate(on(wall, s, 1.42), [0.034, 0.05], 0.022, 3);
       }
     });
+  }
+
+  // The door's own pieces, from the foot of its leaf's middle: all of them are painted with the wall, and drawn by where they stand (`doorNear` in `glsl/door.ts`).
+  function serviceDoor(p: Place) {
+    const { back, air, proud } = LEAF;
+    const [w, h, broad, high] = [LEAF.wide / 2, LEAF.high, LEAF.wide / 2 + LEAF.frame, LEAF.high + LEAF.frame];
+    const part = (o: Triple, u: Triple, v: Triple, fine: number) => sheet("wall", o, u, v, fine);
+    const deep = times(p.z, proud + back);
+    part(placeIn(p, -w, air, -back), times(p.x, 2 * w), times(p.y, h - air), FINE.wall);
+    // The frame: on either side of the leaf its face, the side towards the leaf and the one towards the wall; and the same over it.
+    for (const s of [-1, 1]) {
+      part(placeIn(p, s < 0 ? -broad : w, 0, proud), times(p.x, LEAF.frame), times(p.y, high), FINE.card);
+      part(placeIn(p, s * w, 0, s < 0 ? proud : -back), times(deep, s), times(p.y, h), FINE.small);
+      part(placeIn(p, s * broad, 0, s < 0 ? 0 : proud), times(p.z, -s * proud), times(p.y, high), FINE.small);
+    }
+    part(placeIn(p, -w, h, proud), times(p.x, 2 * w), times(p.y, LEAF.frame), FINE.card);
+    part(placeIn(p, -w, h, -back), times(p.x, 2 * w), deep, FINE.small);
+    part(placeIn(p, -broad, high, proud), times(p.x, 2 * broad), times(p.z, -proud), FINE.small);
+    // The floor goes on up to the leaf. Under that there is only the dark of a store room.
+    const [a, b] = [placeIn(p, -w, 0, 0), placeIn(p, w, 0, -back)];
+    const [west, east, north, south] = [Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[2], b[2])];
+    sheet("floor", [west, 0, south], [east - west, 0, 0], [0, 0, north - south], FINE.floor, { at: [west, south, east - west, north - south] });
+    sheet("gap", placeIn(p, -w, 0, -back), times(p.x, 2 * w), times(p.z, -back), 0);
+    sheet("gap", placeIn(p, -w, 0, -2 * back), times(p.x, 2 * w), times(p.y, 2 * air), 0);
+    touches.push({ o: placeIn(p, -broad, 0, 0), u: times(p.x, 2 * broad), v: times(p.y, high) });
   }
 
   // Something round on the ceiling or a wall, in steps: each so wide, from so far out to so far. `upper`: what it is made of over its foot.
