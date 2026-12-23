@@ -156,7 +156,8 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec2 on;
   float deep = atDoor(p, on), beside_ = besideDoor(on, deep);
-  if (beside_ < 0.0005) { doorNear(s, p, n, on, deep, wide); return; }
+  // The wall goes on behind the frame, and the middle of a dot half of which is wall can lie there: it is wall.
+  if (beside_ < 0.0005 && deep > 0.0004) { doorNear(s, p, n, on, deep, wide); return; }
   bool over = abs(n.y) > 0.5;
   float side, grain = uFine[stuff].y;
   vec2 cloud, q = onWall(p, n, side, cloud);

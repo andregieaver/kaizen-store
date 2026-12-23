@@ -17,8 +17,8 @@ float atDoor(vec3 p, out vec2 at) {
   at = vec2(dot(off, uLeaf.zw), p.y);
   return abs(off.x * uLeaf.w - off.y * uLeaf.z);
 }
-// How far outside of its frame a place on its wall is; no more than nothing on the door itself, and metres on any other wall.
-float besideDoor(vec2 at, float deep) { return deep < ${f(LEAF.proud + 0.001)} ? max(abs(at.x) - ${f(BROAD)}, at.y - ${f(OVER)}) : 9.0; }
+// How far outside of its frame a place on its wall is; nothing on the door itself, and metres on any other wall.
+float besideDoor(vec2 at, float deep) { return deep < ${f(LEAF.proud + 0.001)} ? max(max(abs(at.x) - ${f(BROAD)}, at.y - ${f(OVER)}), 0.0) : 9.0; }
 #ifdef LETTERS
 // No word stands so close to a door that its frame could throw a shadow on it.
 float pastDoor(vec3 p, vec3 n, vec3 d, float wide) { return 1.0; }
