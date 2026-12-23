@@ -52,13 +52,13 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   s.tone *= 1.0 - 0.75 * cut;
   s.f0 *= 1.0 - 0.85 * cut;
 }
-// What a lamp's own lens throws on the inside of its tube: from beside the lamp that lit rim is all one sees of its light.
+// What a lamp's own lens throws on the inside of its tube: from beside the lamp that lit rim is all one sees of its light, and it is burnt out like the lens.
 vec3 inTube(int stuff, vec3 p, vec3 n, vec2 at) {
   vec3 aim, r;
   float z, far;
   if (stuff != ${id("metal")} || headAt(p, at, aim, r, z, far) < 0 || dot(r, n) > -0.7) return vec3(0.0);
   float out_ = max(z - ${f(HEAD.lens)}, 0.0);
-  return held(uLensLit, 1.5) * (150.0 * exp(-out_ / 0.006) + 9.0);
+  return held(uLensLit, 1.5) * (400.0 * exp(-out_ / 0.006) + 110.0);
 }
 `;
 
