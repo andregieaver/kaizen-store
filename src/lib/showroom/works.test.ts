@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CURVED, STROKE } from "./glsl/works";
+import { plaqueWords, printed } from "./textures";
 
 /** A few lines of the shader's language made into the browser's own, one number where the shader has two. */
 function run(words: string, names: string[], gives: string): (...values: number[]) => number[] {
@@ -40,5 +41,36 @@ describe("the relief a painting is given from its own picture (D1080)", () => {
   it("leans away from the lighter side, which lies higher", () => {
     expect(lean(0.2)).toBeLessThan(0);
     expect(lean(-0.2)).toBeCloseTo(-lean(0.2), 9);
+  });
+});
+
+describe("the words on a plaque (D1080)", () => {
+  /** A pen that takes every letter for half as wide as its type is high. */
+  const pen = () => {
+    const g = { font: "", measureText: (text: string) => ({ width: text.length * 0.5 * size(g.font) }) as TextMetrics };
+    return g;
+  };
+  const size = (font: string) => Number(/([\d.]+)px/.exec(font)![1]);
+  const set = (title: string, lines: string[]) => plaqueWords(pen(), { title, lines }, printed(12), "sans-serif");
+
+  it("stand as they are where they fit", () => {
+    const words = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895"]);
+    expect(words.map(({ text }) => text)).toEqual(["Boats at Rest", "Arthur Wesley Dow", "Oil on canvas, 1895"]);
+    expect(words.map(({ font }) => size(font))).toEqual([27, 21, 21]);
+  });
+
+  it("go on in the next line where one is too long for the card, and lose nothing", () => {
+    const long = "Colour aquatint and drypoint on laid paper, 1890 to 1891";
+    const words = set("Woman Bathing", ["Mary Cassatt", long]);
+    expect(words.length).toBeGreaterThan(3);
+    expect(words.slice(2).map(({ text }) => text).join(" ")).toBe(long);
+    for (const { text, font } of words) expect(text.length * 0.5 * size(font)).toBeLessThanOrEqual(276);
+  });
+
+  it("are set smaller where a card would be too full, and stay on it", () => {
+    const words = set("The Wave off the Coast of Kanagawa, seen from the sea", ["Katsushika Hokusai, also known as Iitsu", "Woodblock print, ink and colour on paper, about 1831", "Demo store 2", "\u20ac 240"]);
+    expect(size(words[0].font)).toBeLessThan(27);
+    expect(size(words.at(-1)!.font)).toBeGreaterThan(11);
+    for (const { at } of words) expect(at).toBeLessThanOrEqual(186);
   });
 });

@@ -983,7 +983,7 @@ export function oakStrip(): HTMLCanvasElement {
   return canvas;
 }
 
-function wrapLines(g: CanvasRenderingContext2D, text: string, most: number): string[] {
+function wrapLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: string, most: number): string[] {
   const lines: string[] = [];
   let line = "";
   for (const word of text.split(" ")) {
@@ -999,11 +999,36 @@ function wrapLines(g: CanvasRenderingContext2D, text: string, most: number): str
   return lines;
 }
 
-/** How plaques are painted: so many dots across a card, its paper, the line round it, the ink of the title and of the lines, and the size of their type on a card 320 wide. */
-export interface PlaqueStyle { wide: number; paper: string; rim: string | null; ink: string; second: string; type: [number, number] }
-const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", ink: "#1f1c18", second: "#4a433b", type: [31, 25] };
+/** How plaques are painted: so many dots across a card, its paper, the line round it, the ink of the title and of the lines, the size of their type on a card 320 wide, and whether long lines are made to fit. */
+export interface PlaqueStyle { wide: number; paper: string; rim: string | null; ink: string; second: string; type: [number, number]; fits: boolean }
+const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", ink: "#1f1c18", second: "#4a433b", type: [31, 25], fits: false };
 /** Black on white card, finer the fewer there are: for the photoreal look (D1080), where the light gives a card its edge. */
-export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fbfbf9", rim: null, ink: "#0e0d0c", second: "#262422", type: [27, 21] });
+export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fbfbf9", rim: null, ink: "#0e0d0c", second: "#262422", type: [27, 21], fits: true });
+
+const CARD = { w: 320, h: 200, edge: 22, first: 52 };
+/** A plaque's words line by line: how high each stands, and how large. Where they are made to fit, a line too long for the card goes on in the next, and all are set smaller where the card would be too full. */
+export function plaqueWords(g: Pick<CanvasRenderingContext2D, "measureText" | "font">, entry: PlaqueEntry, style: PlaqueStyle, body: string): { text: string; font: string; title: boolean; at: number }[] {
+  const most = CARD.w - 2 * CARD.edge;
+  const set = (share: number) => {
+    const rows: ReturnType<typeof plaqueWords> = [];
+    let at = CARD.first, fits = true;
+    const put = (text: string, size: number, title: boolean, gap: number) => {
+      rows.push({ text, font: g.font, title, at });
+      fits &&= g.measureText(text).width <= most && at <= CARD.h - 14;
+      at += (size + gap) * share;
+    };
+    const [title, second] = style.type;
+    g.font = `500 ${title * share}px ${body}`;
+    for (const line of wrapLines(g, entry.title, most).slice(0, 2)) put(line, title, true, 6);
+    at += 6;
+    g.font = `400 ${second * share}px ${body}`;
+    for (const line of entry.lines) for (const part of style.fits ? wrapLines(g, line, most) : [line]) put(part, second, false, 8);
+    return { rows, fits };
+  };
+  let share = 1, made = set(share);
+  while (style.fits && !made.fits && share > 0.6) made = set((share -= 0.05));
+  return made.rows;
+}
 
 /**
  * One sheet with every wall plaque on it. Returns the canvas and, for each plaque, the part of the sheet it
@@ -1011,8 +1036,7 @@ export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320
  * @param entries {{title: string, lines: string[]}[]}
  */
 export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "body">, style = PAINTED): PlaqueSheet {
-  const cellW = 320;
-  const cellH = 200;
+  const { w: cellW, h: cellH } = CARD;
   const fine = style.wide / cellW;
   const columns = Math.min(4, Math.max(1, entries.length));
   const rows = Math.ceil(entries.length / columns);
@@ -1029,20 +1053,11 @@ export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "bod
       g.lineWidth = 2;
       g.strokeRect(x + 1, y + 1, cellW - 2, cellH - 2);
     }
-    g.fillStyle = style.ink;
     g.textBaseline = "alphabetic";
-    g.font = `500 ${style.type[0]}px ${fonts.body}`;
-    let at = y + 52;
-    for (const line of wrapLines(g, entry.title, cellW - 44).slice(0, 2)) {
-      g.fillText(line, x + 22, at);
-      at += style.type[0] + 6;
-    }
-    g.fillStyle = style.second;
-    g.font = `400 ${style.type[1]}px ${fonts.body}`;
-    at += 6;
-    for (const line of entry.lines) {
-      g.fillText(line, x + 22, at);
-      at += style.type[1] + 8;
+    for (const { text, font, title, at } of plaqueWords(g, entry, style, fonts.body)) {
+      g.font = font;
+      g.fillStyle = title ? style.ink : style.second;
+      g.fillText(text, x + CARD.edge, y + at);
     }
     return {
       u0: x / (columns * cellW),
