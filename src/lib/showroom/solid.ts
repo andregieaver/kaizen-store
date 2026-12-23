@@ -8,7 +8,7 @@
 
 import { BARE, builtStretch, FRAMES, matWidth, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
-import { FRAME_SINK, GLAZING, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, SEAT_HIGH, WELL_DEEP } from "./options";
+import { FRAME_SINK, GLAZING, HEAD_BACK, HEAD_RADIUS, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, SEAT_HIGH, WELL_DEEP } from "./options";
 import type { CeilingKey, Pair, PassageKey, PlaqueKey, RoomBench, Triple } from "./options";
 import { allGlass, glassOf, glassSheets } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
@@ -75,9 +75,9 @@ export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple
 /**
  * A work as something in the way of its lamp's light, in its own measure (to its right, up, out from the wall; `at` is its middle on the wall
  * and `x` its right): half its size with the frame, where it starts and ends out from the wall, half the opening in its frame and how far out the
- * card or the picture in there lies (null: it has no frame), and the middle of its plaque.
+ * card or the picture in there lies (null: it has no frame), the middle of its plaque, and half the size of the picture itself.
  */
-export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair }
+export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; sheet: Pair }
 /** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
 export interface SolidWork { width: number; height: number; bare: boolean }
 export interface SolidChoices extends BlindsAsked { frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey }
@@ -99,6 +99,13 @@ export const STAND_OFF = 0.02;
 export const LEDGE = { under: 0.2, thick: 0.03, deep: 0.11 };
 /** The joint where a wall ends over the floor: so high, and so deep into the wall. */
 export const JOINT = { high: 0.014, deep: 0.008 };
+/**
+ * A mount is card this thick, cut on the slant round its window. The work lies free in there: so far from the cut, and so far off the card
+ * at the back, which goes on under it for `under`. So nothing of a sheet is covered, and its edge throws a shadow of its own.
+ */
+export const MOUNT = { card: 0.0024, clear: 0.005, lifted: 0.001, under: 0.0025 };
+/** Where the pattern of that card at the back starts, to tell it from the mount before it. */
+export const BACKING = 10;
 /** A work's plaque is a card this thick, and this high for its width (`paint.plaques`). */
 export const CARD = { thick: 0.003, high: PLAQUE.wide / 1.6 };
 /** The passage's oak slats: so wide, so far apart and standing so far off the cloth behind them. */
@@ -471,6 +478,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const p: Place = { o: [placement.x, placement.y, placement.z], x: [Math.cos(placement.yaw), 0, -Math.sin(placement.yaw)], y: [0, 1, 0], z: [placement.nx, 0, placement.nz] };
     const mine = { work: i };
     const [w, h] = [placement.w / 2, placement.h / 2];
+    const [pw, ph] = [work.width / 2, work.height / 2];
     const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high);
     const deep = canvas ? (frame.bar ? BARE.depth : frame.depth) : frame.depth;
     hungBoxes.push({
@@ -480,8 +488,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       deep: [STAND_OFF, STAND_OFF + deep],
       open: canvas ? null : { half: [w - frame.bar, h - frame.bar], sunk: STAND_OFF + deep - FRAME_SINK },
       card: [label.x, label.y],
+      sheet: [pw, ph],
     });
-    const [pw, ph] = [work.width / 2, work.height / 2];
     const picture = (z: number) => sheet("work", placeIn(p, -pw, -ph, z), times(p.x, 2 * pw), [0, 2 * ph, 0], FINE.work, { ...mine, at: [0, 0, 1, 1] });
     if (canvas) {
       // On its stretcher: the picture goes on round its four sides, as a mirror of its own edge.
@@ -518,20 +526,28 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       flank(placeIn(p, -iw, ih, sunk), times(p.x, 2 * iw), times(p.z, s), [-iw, ih - s, 2 * iw, s]);
       flank(placeIn(p, -iw, -ih, z1), times(p.x, 2 * iw), times(p.z, -s), [-iw, -ih, 2 * iw, s]);
       if (mat > 0) {
-        // The card with its window: one sheet with a hole, and the cut edge that slants down to the work.
+        // The card with its window: one sheet with a hole, and the cut edge that slants down to the card at the back.
+        const { card: c, clear, lifted, under } = MOUNT;
+        const [ow, oh, uw, uh] = [pw + clear, ph + clear, pw - under, ph - under];
         sheet("mount", placeIn(p, -iw, -ih, sunk), times(p.x, 2 * iw), [0, 2 * ih, 0], FINE.frame, {
           ...mine,
           at: [-iw, -ih, 2 * iw, 2 * ih],
-          cut: { kind: "hole", from: [(iw - pw - MOUNT_CARD) / (2 * iw), (ih - ph - MOUNT_CARD) / (2 * ih)], to: [(iw + pw + MOUNT_CARD) / (2 * iw), (ih + ph + MOUNT_CARD) / (2 * ih)] },
+          cut: { kind: "hole", from: [(iw - ow - c) / (2 * iw), (ih - oh - c) / (2 * ih)], to: [(iw + ow + c) / (2 * iw), (ih + oh + c) / (2 * ih)] },
         });
-        const c = MOUNT_CARD;
         const slant = (o: Triple, u: Triple, v: Triple) => sheet("mount", o, u, v, FINE.frame, { ...mine, at: [0, 0, long(u), 0] });
         const window = sunk - c;
-        slant(placeIn(p, -pw - c, -ph - c, sunk), add(times(p.x, c), times(p.z, -c)), [0, 2 * (ph + c), 0]);
-        slant(placeIn(p, pw, -ph - c, window), add(times(p.x, c), times(p.z, c)), [0, 2 * (ph + c), 0]);
-        slant(placeIn(p, -pw - c, ph, window), times(p.x, 2 * (pw + c)), add([0, c, 0], times(p.z, c)));
-        slant(placeIn(p, -pw - c, -ph - c, sunk), times(p.x, 2 * (pw + c)), add([0, c, 0], times(p.z, -c)));
-        picture(window);
+        slant(placeIn(p, -ow - c, -oh - c, sunk), add(times(p.x, c), times(p.z, -c)), [0, 2 * (oh + c), 0]);
+        slant(placeIn(p, ow, -oh - c, window), add(times(p.x, c), times(p.z, c)), [0, 2 * (oh + c), 0]);
+        slant(placeIn(p, -ow - c, oh, window), times(p.x, 2 * (ow + c)), add([0, c, 0], times(p.z, c)));
+        slant(placeIn(p, -ow - c, -oh - c, sunk), times(p.x, 2 * (ow + c)), add([0, c, 0], times(p.z, -c)));
+        // What is seen of the card at the back, all round the work.
+        const back = (x: Pair, y: Pair) => sheet("mount", placeIn(p, x[0], y[0], window), times(p.x, x[1] - x[0]), [0, y[1] - y[0], 0], FINE.frame, { ...mine, at: [BACKING + x[0], y[0], x[1] - x[0], y[1] - y[0]] });
+        back([-ow, ow], [uh, oh]);
+        back([-ow, ow], [-oh, -uh]);
+        back([-ow, -uw], [-uh, uh]);
+        back([uw, ow], [-uh, uh]);
+        touches.push({ o: placeIn(p, -pw, -ph, window), u: times(p.x, 2 * pw), v: [0, 2 * ph, 0] });
+        picture(window + lifted);
       } else picture(sunk);
     }
     sheet("back", placeIn(p, w, -h, STAND_OFF), times(p.x, -2 * w), [0, 2 * h, 0], 0, mine);
