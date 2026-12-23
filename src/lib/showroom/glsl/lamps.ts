@@ -155,11 +155,12 @@ vec3 overLamps(vec3 p) {
   }
   return 0.0035 * sum * uLensLit;
 }
-// How a lit strip's light lies over its opal cover, at a place on it, of so large a one: brightest along the middle and far less at its edges, a tenth less towards its two ends, where the
-// last diodes have no neighbour, and with one joint where two lengths of the profile meet. wide: how much of it one look covers.
-float taped(vec2 at, vec2 size, float wide) {
-  float across = 2.0 * at.y / size.y - 1.0, end = min(at.x, size.x - at.x);
-  return (1.0 - 0.75 * across * across) * (0.9 + 0.1 * smoothstep(0.0, 0.4, end)) * smoothstep(-0.02, 0.03, end) * (0.55 + 0.45 * smoothstep(0.0, 0.002 + wide, abs(at.x - 0.6 * size.x)));
+// How a lit strip's light lies over its opal cover, by where on it (a half either way of its middle): brightest along the middle and far less at its edges, a tenth less at its two ends, where the
+// last diodes have no neighbour, and with one joint where two lengths of the profile meet. wide: how much of its length one look covers.
+float taped(vec2 q, float wide) {
+  float joint = abs(q.x - 0.1);
+  q *= q;
+  return (1.0 - 3.0 * q.y) * (1.0 - 0.4 * q.x) * min(1.0, 0.5 + joint / (wide + 0.002));
 }
 bool shines(int stuff) { return stuff == ${id("strip")} || stuff == ${id("lens")}; }
 `;
