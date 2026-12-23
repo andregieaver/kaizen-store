@@ -104,8 +104,9 @@ designs come later.
 - **How soon the look is there** goes by its graphics programs, above all on Windows, where every function is written out in each place it is called
   from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
   chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page
-  (`programs.ts`), those of a walk first. A visitor at the door waits for them no more than four seconds after the ordinary look can be seen; until
-  they are there the room has that one.
+  (`programs.ts`) in three lots (`lotsOf`): with the first the look is on, with the second what the room mirrors comes in over a third of a second,
+  and the last are those of the pictures at rest. A room with a mirror floor or ceiling waits for the first two. A visitor at the door waits no more
+  than four seconds after the ordinary look can be seen; until the photoreal one is there the room has that.
 - **How the look is held against photographs.** The workflow `light.yml`, run by hand on a branch, traces and draws rooms of `looks.json` with
   that branch's code. The works it hangs are small copies of our own (`services/light/page/pictures/`, 31 paintings in the public domain from
   the Art Institute of Chicago's open collection, CC0); no store's page uses them.
@@ -191,7 +192,7 @@ designs come later.
 | `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `gait.ts` (how a visitor moves), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
 | `src/lib/showroom/solid.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
 | `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
-| `src/lib/showroom/photo-kinds.ts`, `programs.ts` | What the look's graphics programs are made for (a room without slats gets none that knows them), and their making beside the page: the walk's first, with which the look is on, those of the pictures at rest while the visitor looks round. `photo-kinds.test.ts` holds how long they may be, `programs.test.ts` their order |
+| `src/lib/showroom/photo-kinds.ts`, `programs.ts` | What the look's graphics programs are made for (a room without slats gets none that knows them), which of its pieces are drawn with which (`groupOf`, `paintsOf`), and their making beside the page: what the look needs first, what follows mirrors next, those of the pictures at rest last. `photo-kinds.test.ts` holds how long they may be, `programs.test.ts` their order |
 | `src/lib/showroom/photo-plan.ts`, `pace.ts` | How many dots, looks and pictures the look draws on a phone and a computer, what that takes of the graphics card's memory (`photo-plan.test.ts` holds it), and the pace of a walk |
 | `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`, `glass-light.ts` | What is seen through the room's glass, live under the picture at rest: the clouds over the roof, the living garden behind the windows as a lens has it, and the sun the windows let in |
 | `src/lib/showroom/glass-pieces.ts`, `garden-site.ts`, `outside-pieces.ts` | The same room's glass on the garden as solid pieces: its panes, joints and blinds, where the garden lies, and what stands outside for the tracer |

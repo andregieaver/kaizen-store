@@ -118,7 +118,7 @@ export interface RoomStats {
   sky: { ticks: number; every: number; sun: number; cover: number; clock: number; glass: SkylightKey };
   blinds: { slats: number; turned: number; colour: string; sheer: number; sky: number; sun: number; gardenDrawn: boolean } | null;
   /** The photoreal look, while it draws the room (D1080): how many pictures the one at rest is made of so far, and of how many. */
-  photo: { samples: number; of: number } | null;
+  photo: { samples: number; of: number; mirrored: number } | null;
   /** The corner windows' own blinds (D1072): how many slats hang in the room itself, how far they are turned, and how much of the sky's light they let past. */
   cornerBlinds: { slats: number; turned: number; sky: number } | null;
 }
