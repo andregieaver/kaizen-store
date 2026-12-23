@@ -57,7 +57,7 @@ uniform float uMirrored;             // how much of what a surface mirrors is se
 #endif
 uniform float uFrame, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
-uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
+uniform ivec2 uMany;                 // how many lamps uHung tells of, the works beside them, and after them how many lit strips
 uniform vec3 uEye;
 const float PI = 3.14159265;
 const float FAR = 1e6;
@@ -325,7 +325,9 @@ void main() {
 #endif
   vec3 around_ = L;
 #ifndef WORK
+#ifndef DULL
   if (OF == ${id("floor")} && silver < 0) L *= standing(vPlace, wide);
+#endif
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
 #endif
   vec3 faces = s.n, others = vec3(0.0), instead = vec3(0.0);  // the way it faces for the light on it; what lamps add to that from close by; and what stands for it where it lies far off
