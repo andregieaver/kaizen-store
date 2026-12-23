@@ -65,11 +65,12 @@ def matte(name, colour):
     return m
 
 
-def mesh_of(pieces, colours, live):
+def mesh_of(pieces, colours, live, name=None, among=None, shut=None):
     """Every solid piece in one mesh, or in two: what the browser lights by itself, and all else. An outer edge's sample stands for the half
-    of its square that is on the piece; a seam's is shared, so nothing is cut there."""
+    of its square that is on the piece; a seam's is shared, so nothing is cut there. A room with mirrors comes in more parts (`Mirrored`):
+    `among` says which pieces are in this one, and `shut` which of the plates round the room."""
     size = pieces.size
-    lit = [p for p in pieces.rows if p["stuff"] not in UNLIT and (p["stuff"] in LIVE) == live]
+    lit = [p for p in pieces.rows if p["stuff"] not in UNLIT and (p["stuff"] in LIVE) == live and (among is None or among(p))]
     # Which edges have a neighbour cut from the same sheet: one with the same samples on that edge, facing the same way.
     edges = {}
     for i, p in enumerate(lit):
@@ -117,14 +118,14 @@ def mesh_of(pieces, colours, live):
             for (t0, b0), (t1, b1) in zip(T, T[1:]):
                 if s1 - s0 > 1e-9 and t1 - t0 > 1e-9:
                     face([at(s0, t0), at(s1, t0), at(s1, t1), at(s0, t1)], [(a0, b0), (a1, b0), (a1, b1), (a0, b1)], p["stuff"])
-    for row in () if live else pieces.room["shut"]:
+    for row in (() if live else pieces.room["shut"]) if shut is None else shut:
         o, u, v = row[0:3], row[3:6], row[6:9]
         base = len(verts)
         verts.extend(to_blender(c) for c in (o, add(o, u), add(add(o, u), v), add(o, v)))
         faces.append(tuple(range(base, base + 4)))
         uvs.extend([(0, 0)] * 4)
         mats.append(len(names))
-    me = bpy.data.meshes.new("live" if live else "room")
+    me = bpy.data.meshes.new(name or ("live" if live else "room"))
     me.from_pydata(verts, [], faces)
     layer = me.uv_layers.new(name="light")
     layer.data.foreach_set("uv", np.array(uvs, np.float32).ravel())
@@ -136,6 +137,135 @@ def mesh_of(pieces, colours, live):
     room = bpy.data.objects.new(me.name, me)
     bpy.context.scene.collection.objects.link(room)
     return room
+
+
+# --- Mirrors -------------------------------------------------------------------------------------------------------------------------------
+
+
+def silver(name, leaves):
+    """A mirror without a flaw: what little a real one waves makes no other light of it."""
+    m = bpy.data.materials.new(name)
+    t = m.node_tree
+    t.nodes.clear()
+    out, face = t.nodes.new("ShaderNodeOutputMaterial"), t.nodes.new("ShaderNodeBsdfAnisotropic")
+    face.inputs["Color"].default_value = (*leaves, 1)
+    face.inputs["Roughness"].default_value = 0.0
+    t.links.new(face.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def unseen(ob, shadows=False):
+    """No ray meets it, but those that ask whether a lamp is seen, where it throws shadows."""
+    ob.visible_camera = ob.visible_diffuse = ob.visible_glossy = ob.visible_transmission = ob.visible_volume_scatter = False
+    ob.visible_shadow = shadows
+
+
+class Mirrored:
+    """A room with a mirror floor, a mirror ceiling or both. A ray that is thrown about by chance finds a wall in a mirror, but never a lamp:
+    a lens in it is a point, and all the light such a floor sends up would be missing, or come as sparkle. So each lamp stands there a second
+    time as its own mirror image, as far beyond the mirror as it is before it and weaker by what the mirror keeps, and shines through the
+    mirror into the room. What stands in its light stands there twice, too: the room as it is, and beyond the mirror the room's own image,
+    which nothing but such a lamp's light can see. An image seen in the other mirror again is left out: two mirrors dim it, and it is far off.
+
+    What the light does on its way from one wall over the mirror to the next is followed as any other."""
+
+    def __init__(self, pieces, colours, mirrors):
+        room = pieces.room
+        down = lambda p: p["u"][2] * p["v"][0] - p["u"][0] * p["v"][2] < 0
+        highest = lambda p: max(p["o"][1] + s * p["u"][1] + t * p["v"][1] for s in (0, 1) for t in (0, 1))
+        self.high = {"floor": 0.0, "ceiling": max(highest(p) for p in pieces.rows if p["stuff"] == "ceiling" and down(p))}
+        top, self.leaves = self.high["ceiling"], mirrors
+        mine = {"floor": lambda p: p["stuff"] == "floor", "ceiling": lambda p: p["stuff"] == "ceiling" and down(p) and highest(p) > top - 1e-3}
+        glass = lambda p: next((k for k in mirrors if mine[k](p)), None)
+        over = lambda p: "ceiling" in mirrors and highest(p) > top + 1e-3  # the wells and the glazing: a mirror ceiling ends round them
+        # The plates that keep daylight out: under the floor, over the ceiling and round its wells, and behind the walls.
+        plates = {"under": [], "beyond": [], "round": []}
+        for row in room["shut"]:
+            ys = [row[1] + s * row[4] + t * row[7] for s in (0, 1) for t in (0, 1)]
+            plates["under" if max(ys) < 0 else "beyond" if min(ys) > top - 1e-3 else "round"].append(row)
+        nothing = lambda p: False
+        self.parts = {
+            "room": mesh_of(pieces, colours, False, "room", lambda p: not glass(p) and not over(p), []),
+            "over": mesh_of(pieces, colours, False, "over", lambda p: not glass(p) and over(p), []),
+            "live": mesh_of(pieces, colours, True),
+            **{name: mesh_of(pieces, colours, False, name, nothing, rows) for name, rows in plates.items()},
+        }
+        self.dust, self.ghosts, self.lets = [], [], {}
+        for k, leaves in mirrors.items():
+            # The light that falls on the mirror itself is asked for by a thin sheet on it that nothing else meets: the dust on it is seen by that.
+            dust = mesh_of(pieces, {}, False, f"dust {k}", lambda p, k=k: glass(p) == k, [])
+            dust.location.z = 0.0003 if k == "floor" else -0.0003
+            unseen(dust)
+            self.dust.append(dust)
+            face = bpy.data.objects.new(f"mirror {k}", dust.data.copy())
+            face.data.materials.clear()
+            face.data.materials.append(silver(f"silver {k}", leaves))
+            face.data.polygons.foreach_set("material_index", np.zeros(len(face.data.polygons), np.int32))
+            bpy.context.scene.collection.objects.link(face)
+            self.parts[k] = face
+        self.real = self.held("the room", self.parts.values())
+        beyond = {"floor": ("under",), "ceiling": ("over", "beyond")}
+        for k in mirrors:
+            before = [ob for name, ob in self.parts.items() if name != k and name not in beyond[k]]
+            images = [self.image(ob, k) for ob in before]
+            if k == "ceiling":
+                images += [self.lid(r) for r in pieces.rows if r["stuff"] == "pane"]
+            self.ghosts += images
+            self.lets[k] = self.held(f"before the {k}", [*before, *images])
+
+    def held(self, name, obs):
+        made = bpy.data.collections.new(name)
+        for ob in obs:
+            made.objects.link(ob)
+        return made
+
+    def image(self, ob, k):
+        """The same part of the room, seen in the mirror."""
+        made = ob.copy()
+        made.name = f"{ob.name} in the {k}"
+        made.matrix_world = Matrix.Translation((0, 0, 2 * self.high[k])) @ Matrix.Scale(-1, 4, (0, 0, 1)) @ ob.matrix_world
+        bpy.context.scene.collection.objects.link(made)
+        unseen(made, True)
+        return made
+
+    def lid(self, pane):
+        """The opening in a mirror ceiling sends nothing back."""
+        o, u, v = ((p[0], 0, p[2]) for p in (pane["o"], pane["u"], pane["v"]))
+        o = (o[0], self.high["ceiling"] + 0.0004, o[2])
+        me = bpy.data.meshes.new("lid")
+        me.from_pydata([to_blender(c) for c in (o, add(o, u), add(add(o, u), v), add(o, v))], [], [(0, 1, 2, 3)])
+        made = bpy.data.objects.new("lid", me)
+        bpy.context.scene.collection.objects.link(made)
+        unseen(made, True)
+        return made
+
+    def lamps(self, room, sun, lamps):
+        """The lamps' images, by their kind; and each lamp, real or not, told what stands in its light."""
+        found = {group: [] for group in GROUPS}
+        for obs in lamps.values():
+            for ob in obs:
+                ob.visible_glossy = False
+                ob.light_linking.blocker_collection = self.real
+        for k, leaves in self.leaves.items():
+            over = lambda p: [p[0], 2 * self.high[k] - p[1], p[2]]
+            turn = lambda w: [w[0], -w[1], w[2]]
+            twin = {
+                "spots": [[*over(r[0:3]), *turn(r[3:6]), *turn(r[6:9]), *r[9:]] for r in room["spots"]],
+                "strips": [[*over(r[0:3]), *turn(r[3:6]), r[6], *turn(r[7:10]), *r[10:]] for r in room["strips"]],
+            }
+            for group, obs in lamps_of(twin, (sun[0], -sun[1])).items():
+                for ob in obs:
+                    if group == "sun" and k == "ceiling":
+                        # The sun shines down past a ceiling, not up at it.
+                        bpy.data.objects.remove(ob)
+                        continue
+                    ob.data.color = leaves
+                    ob.visible_glossy = False
+                    # A ray thrown by chance ends at the mirror and can never find the image behind it: it is always asked for.
+                    ob.data.cycles.use_multiple_importance_sampling = False
+                    ob.light_linking.blocker_collection = self.lets[k]
+                    found[group].append(ob)
+        return found
 
 
 def lamp(name, kind, at, way, **more):
@@ -513,22 +643,52 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
     pieces = Pieces(room)
     size = pieces.size
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    rest, live = (mesh_of(pieces, job["colours"], part) for part in (False, True))
+    mirrored = Mirrored(pieces, job["colours"], job["mirrors"]) if job.get("mirrors") else None
+    if mirrored:
+        live, rest = mirrored.parts["live"], [mirrored.parts["room"], mirrored.parts["over"], *mirrored.dust]
+    else:
+        room_, live = (mesh_of(pieces, job["colours"], part) for part in (False, True))
+        rest = [room_]
     lamps, back = lamps_of(room, sun), sky_over(room, sun)
+    images = mirrored.lamps(room, sun, lamps) if mirrored else {}
     where = cycles(device, samples, bounces)
+    if mirrored:
+        # A mirror passes on what it is shown, however often the light was thrown about before, and as sharp as it came.
+        c = bpy.context.scene.cycles
+        c.caustics_reflective, c.glossy_bounces, c.blur_glossy = True, bounces, 0.0
     picture = bpy.data.images.new("light", size, size, alpha=False, float_buffer=True)
     picture.colorspace_settings.name = "Non-Color"
-    for m in (*rest.data.materials, *live.data.materials):
+    for m in (*(m for ob in rest for m in ob.data.materials), *live.data.materials):
         node = m.node_tree.nodes.new("ShaderNodeTexImage")
         node.image = picture
         m.node_tree.nodes.active = node
 
+    # A part without a single face is not to be asked for its light.
+    rest = [ob for ob in rest if len(ob.data.polygons) > 0]
+
     def fall(on, straight, clear):
-        """The light that falls on these parts of the room, onto the sheet. `straight`: with what comes straight from the lamps."""
-        for ob in (rest, live):
+        """The light that falls on these parts of the room, onto the sheet. `straight`: with what comes straight from the lamps, or that alone (`only`)."""
+        for ob in (*rest, live):
             ob.select_set(ob in on)
         bpy.context.view_layer.objects.active = on[0]
-        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"} if straight else {"INDIRECT"}, margin=0, use_clear=clear)
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT"} if straight == "only" else {"DIRECT", "INDIRECT"} if straight else {"INDIRECT"}, margin=0, use_clear=clear)
+
+    def shine(kind, real=True):
+        """Puts out every lamp but those of a kind, or all but their images."""
+        for name, all_of in lamps.items():
+            for one in all_of:
+                one.hide_render = name != kind or not real
+        for name, all_of in images.items():
+            for one in all_of:
+                one.hide_render = name != kind
+        # The sky comes past a mirror ceiling as past any other: the room's image over it is there for the lamps alone.
+        for ghost in mirrored.ghosts if mirrored else ():
+            ghost.hide_render = kind == "sky"
+
+    def fallen():
+        raw = np.empty(size * size * 4, np.float32)
+        picture.pixels.foreach_get(raw)
+        return raw.reshape(size, size, 4)[:, :, :3]
 
     ids, covered = masks(pieces)
     sheets = sheets_of(ids)
@@ -538,18 +698,19 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
     say(f"room built in {took['building']:.1f} s, traced by {where}")
     for group in groups:
         t = time.time()
-        for kind, all_of in lamps.items():
-            for one in all_of:
-                one.hide_render = kind != group
+        shine(group)
         back.inputs["Strength"].default_value = SKY if group == "sky" else 0.0
         if group == "spots":
-            fall([rest], True, True)
+            fall(rest, True, True)
             fall([live], False, False)
         else:
-            fall([rest, live], group != "sun", True)
-        raw = np.empty(size * size * 4, np.float32)
-        picture.pixels.foreach_get(raw)
-        raw = raw.reshape(size, size, 4)[:, :, :3]
+            fall([*rest, live], group != "sun", True)
+        raw = fallen()
+        if group == "spots" and mirrored:
+            # The browser works out what a spot shines straight on, but not what it shines on by way of a mirror.
+            shine(group, False)
+            fall([live], "only", True)
+            raw = raw + fallen()
         if group in ("sky", "sun"):
             raw = raw * np.array(GLASS, np.float32)
         light[group] = cleaned(raw, ids, known, sheets, cleaner)

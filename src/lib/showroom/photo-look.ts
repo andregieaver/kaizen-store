@@ -2,7 +2,7 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, SKYLIGHTS } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, SKYLIGHTS, TINTS } from "./options";
 import type { LampKey, MoodKey, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
@@ -12,11 +12,11 @@ export const LIGHTS = ["sky", "sun", "spots", "strips", "halo"] as const;
 export type LightName = (typeof LIGHTS)[number];
 
 /**
- * Whether the photoreal look can draw a room with these choices. Not yet (they come with its next steps): glass on the garden, a mirror
- * ceiling, and any floor but the concrete. Such a room keeps the ordinary look, and its settings say so (`photoWaits()`).
+ * Whether the photoreal look can draw a room with these choices. Not yet (they come with its next steps): glass on the garden, and any floor
+ * but the concrete and the mirror. Such a room keeps the ordinary look, and its settings say so (`photoWaits()`).
  */
 export const photoDraws = (options: RoomOptions): boolean =>
-  options.floor === "concrete" && options.ceiling !== "mirror" && !options.garden && !options.cornerWest && !options.cornerEast && (options.passage === "none" || (!options.garden2 && !options.corner2West && !options.corner2East));
+  (options.floor === "concrete" || options.floor === "mirror") && !options.garden && !options.cornerWest && !options.cornerEast && (options.passage === "none" || (!options.garden2 && !options.corner2West && !options.corner2East));
 
 /** A colour as amounts of light, from the six digits it is written with. */
 export function amounts(hex: string): Triple {
@@ -116,6 +116,18 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
   const asAtFirst = Object.fromEntries(LAMP_NAMES.flatMap((key) => [[key, LAMPS[key].level], [`${key}Colour`, LAMPS[key].colour]])) as Partial<RoomOptions>;
   const [light, start] = [brightness(now), brightness(hangsIn(photoLook({ ...options, ...asAtFirst }), felt))];
   return { open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)), white: now.map((c) => 1 + (c / light - 1) * look.white) as Triple, usual: light };
+}
+
+/** What silver behind glass gives back of the light, before the owner's own tint: glass is a little green. */
+const SILVER: Triple = [0.9, 0.925, 0.905];
+/** The mirrors a room has, each with what it leaves of the light it mirrors. */
+export interface Mirrors { floor?: Triple; ceiling?: Triple }
+export function mirrorsOf(options: Pick<RoomOptions, "floor" | "floorTint" | "ceiling" | "ceilingTint">): Mirrors {
+  const leaves = (hex: string) => by(amounts(hex), SILVER).map((v) => Math.round(v * 1e4) / 1e4) as Triple;
+  return {
+    ...(FLOORS[options.floor].mirror ? { floor: leaves(TINTS[options.floorTint].colour) } : {}),
+    ...(options.ceiling === "mirror" ? { ceiling: leaves(TINTS[options.ceilingTint].colour) } : {}),
+  };
 }
 
 /** What a stuff is: its colour, how rough it is, how much light it mirrors seen straight on, and its grain. */

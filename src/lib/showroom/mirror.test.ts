@@ -1,0 +1,166 @@
+import { createHash } from "node:crypto";
+
+import { describe, expect, it } from "vitest";
+
+import { BOUNCES } from "./glsl/mirror";
+import { hangingOf, hungWorks, openingOptions } from "./opening";
+import { jobOf, lightJob } from "./light-job";
+import { facing, litRoom } from "./light-map";
+import type { RoomChoices, Triple } from "./options";
+import { mirrorsOf, SUN_WAY } from "./photo-look";
+import { firstMet } from "./rays-test-support";
+import { raysOf } from "./rays";
+import { dot, LEDGE, solidRoom, STUFFS } from "./solid";
+import { closesFor, drawnPieces, roofNumbers, type View } from "./straight";
+
+/**
+ * A mirror floor and a mirror ceiling (D1080): what the tracer is told of them, and that a ray between the two is followed far enough. A room
+ * without them must be asked for just as before they came: its light is kept under a key made of the job, and every room would be traced anew.
+ */
+
+const WORKS = [[1.043, 1.05], [0.926, 0.72], [0.915, 1.1], [0.896, 0.72], [0.777, 0.62], [0.79, 0.95], [0.797, 0.8]].map(([width, height]) => ({ width, height }));
+const MANY = [...WORKS, ...WORKS].slice(0, 12);
+
+function room(choices: RoomChoices, works = WORKS) {
+  const options = openingOptions({ works, options: choices });
+  const { shown, items } = hungWorks(works, options);
+  const plan = hangingOf(items, options);
+  const solid = solidRoom(plan, shown.map(({ width, height }) => ({ width, height, bare: false })), options);
+  const lit = litRoom(solid);
+  return { plan, solid, lit, rays: raysOf(drawnPieces(lit, solid.works, plan.rooms)) };
+}
+
+describe("the job of a room", () => {
+  it("is what it was where the room has no mirror", () => {
+    const told = (works: typeof WORKS, choices: RoomChoices) => createHash("sha256").update(JSON.stringify(jobOf(works, choices))).digest("hex").slice(0, 16);
+    // Changed on purpose? Then every photoreal room there is will have its light traced again: say so, and put the new numbers here.
+    expect([
+      told(WORKS, { frames: "canvas", passage: "none" }),
+      told(MANY, { frames: "black", passage: "black" }),
+      told(MANY, { frames: "white", passage: "slats", walls: "clay", wallColour: "#b47d64", plaques: "below" }),
+    ]).toEqual(["53810ac560ab5130", "4817fab41c861d6c", "c78bc2ec5627f7ad"]);
+  });
+
+  it("names a room's mirrors, each with what it leaves of the light", () => {
+    const plain: RoomChoices = { frames: "black", passage: "none" };
+    expect(jobOf(WORKS, plain)).not.toHaveProperty("mirrors");
+    const both = lightJob(WORKS, { ...plain, floor: "mirror", ceiling: "mirror", ceilingTint: "gold" })!.mirrors!;
+    expect(Object.keys(both)).toEqual(["floor", "ceiling"]);
+    // Silver behind glass keeps a tenth to a quarter, and least of the green; gold keeps the blue.
+    for (const share of both.floor!) expect(share).toBeGreaterThan(0.75);
+    for (const share of both.floor!) expect(share).toBeLessThan(0.9);
+    expect(both.floor![1]).toBe(Math.max(...both.floor!));
+    expect(both.ceiling![2]).toBeLessThan(0.4);
+    expect(lightJob(WORKS, { ...plain, floor: "mirror" })!.mirrors).toEqual({ floor: both.floor });
+  });
+
+  it("is the same room under a mirror floor, piece for piece, and has the ledge's strips to show under a mirror ceiling", () => {
+    const [plain, floor, ceiling] = [{}, { floor: "mirror" }, { ceiling: "mirror" }].map((more) => jobOf(WORKS, { frames: "black", passage: "none", ...more } as RoomChoices).room);
+    expect(floor).toEqual(plain);
+    const strip = STUFFS.indexOf("strip");
+    const more = ceiling.pieces.filter((row) => row[0] === strip && row[4] > 3);
+    expect(more).toHaveLength(4);
+    // Nothing else is another, down to its place on the sheet of light.
+    expect(ceiling.pieces.filter((row) => !more.includes(row))).toEqual(plain.pieces);
+  });
+});
+
+describe("a mirror ceiling", () => {
+  it("shows the strip on each ledge, turned the way its lamp shines", () => {
+    const { plan, solid, lit, rays } = room({ frames: "black", passage: "none", ceiling: "mirror" });
+    const [one] = plan.rooms;
+    const strips = lit.pieces.filter((p) => p.stuff === "strip" && p.o[1] > one.h - LEDGE.under - LEDGE.thick);
+    expect(strips).toHaveLength(4);
+    for (const strip of strips) {
+      const middle = [0, 1, 2].map((k) => strip.o[k] + (strip.u[k] + strip.v[k]) / 2) as Triple;
+      const lamp = solid.strips.find((s) => Math.hypot(...s.at.map((v, k) => v - middle[k])) < 1e-6)!;
+      expect(dot(facing(strip), lamp.way)).toBeCloseTo(1, 6);
+      // A ray that comes down from the glass over it finds it.
+      const from: Triple = [middle[0] + lamp.way[0] * 0.2, middle[1] + lamp.way[1] * 0.2, middle[2] + lamp.way[2] * 0.2];
+      const met = firstMet(rays, from, lamp.way.map((v) => -v) as Triple)!;
+      expect(STUFFS[met.info % 64]).toBe("strip");
+    }
+  });
+});
+
+describe("a ray between a mirror floor and a mirror ceiling", () => {
+  it("is followed until it meets the room, from wherever a visitor looks", () => {
+    const { plan, rays } = room({ frames: "black", passage: "none", floor: "mirror", ceiling: "mirror" });
+    const [one] = plan.rooms;
+    let [rest, all, most] = [0, 0, 0];
+    for (const [x, z] of [[0, 0], [1.6, 2.6], [-2.2, -2.9]]) {
+      for (let i = 0; i < 24; i += 1) {
+        for (let j = 0; j < 12; j += 1) {
+          // All round, and as far up and down as a picture reaches that is itself held a little up or down.
+          const [turn, pitch] = [(i / 24) * 2 * Math.PI, ((j + 0.5) / 12 - 0.5) * 2 * 0.75];
+          let [p, d]: [Triple, Triple] = [[one.cx + x, 1.6, one.cz + z], [Math.sin(turn) * Math.cos(pitch), Math.sin(pitch), -Math.cos(turn) * Math.cos(pitch)]];
+          let mirrors = 0;
+          for (; mirrors <= 20; mirrors += 1) {
+            const met = firstMet(rays, p, d)!;
+            const [stuff, y] = [STUFFS[met.info % 64], p[1] + d[1] * met.far];
+            if (stuff !== "floor" && !(stuff === "ceiling" && d[1] > 0 && Math.abs(y - one.h) < 1e-4)) break;
+            p = [p[0] + d[0] * met.far, y - Math.sign(d[1]) * 1e-3, p[2] + d[2] * met.far];
+            d = [d[0], -d[1], d[2]];
+          }
+          all += 1;
+          most = Math.max(most, mirrors);
+          // The last ray a dot has must be left for what it meets at the end.
+          if (mirrors > BOUNCES.mirror - 1) rest += 1;
+        }
+      }
+    }
+    expect(most).toBeGreaterThan(1);
+    expect(rest / all).toBeLessThan(0.002);
+    // And a room without a mirror pays for no more than it did.
+    expect(BOUNCES.plain).toBe(3);
+  });
+
+  it("brings the sun up from a mirror floor to the walls it does not reach itself", () => {
+    const { plan, rays } = room({ frames: "black", passage: "none", floor: "mirror" });
+    const [one] = plan.rooms;
+    const roof = roofNumbers(plan.rooms, SUN_WAY);
+    const [cx, cz, a, b] = roof.roof[0];
+    const down: Triple = [SUN_WAY[0], -SUN_WAY[1], SUN_WAY[2]];
+    // Up the wall on the left the light of the mirrored sun ends where a ray to it finds the roof's glass by way of the floor.
+    const lit = (y: number, z: number) => {
+      const p: Triple = [one.cx - one.x / 2 + 0.001, y, z];
+      const floor = firstMet(rays, p, down)!;
+      if (STUFFS[floor.info % 64] !== "floor") return false;
+      const q: Triple = [p[0] + down[0] * floor.far, 0.001, p[2] + down[2] * floor.far];
+      const up = firstMet(rays, q, SUN_WAY)!;
+      // The same as the shader's own two steps: the opening told by its measures (sunBack, sunAt), whose edges the well and the bars narrow.
+      const far = (roof.high[0] - q[1]) / SUN_WAY[1];
+      const inside = Math.abs(q[0] + SUN_WAY[0] * far - cx) < a && Math.abs(q[2] + SUN_WAY[2] * far - cz) < b;
+      const free = STUFFS[up.info % 64] === "pane";
+      if (free) expect(inside).toBe(true);
+      return free;
+    };
+    const heights = Array.from({ length: 60 }, (_, i) => 0.05 + i * 0.055);
+    const seen = heights.filter((y) => [-2.4, -2.1, -1.8, -1.5].some((z) => lit(y, one.cz + z)));
+    expect(seen.length).toBeGreaterThan(20);
+    // Light that falls at 48 degrees from an opening whose far edge is 1.2 m from the middle: worked out by hand it goes up to three metres.
+    expect(Math.max(...seen)).toBeGreaterThan(2.4);
+    expect(Math.max(...seen)).toBeLessThan(3.2);
+  });
+});
+
+describe("the camera before a mirror", () => {
+  it("closes for a sky that is seen again in the floor", () => {
+    const { plan } = room({ frames: "black", passage: "none" });
+    const [one] = plan.rooms;
+    const roof = roofNumbers(plan.rooms, SUN_WAY);
+    // Down at the floor in the middle of the room, away from the sun's own patch.
+    const down: View = { eye: [one.cx + 1.2, 1.6, one.cz + 2.2], ahead: [0, -0.8, -0.6], right: [1, 0, 0], up: [0, 0.6, -0.8], half: [0.8, 0.5] };
+    const [plain, mirror] = [closesFor(down, roof, SUN_WAY), closesFor(down, roof, SUN_WAY, [true, false])];
+    expect(mirror).toBeGreaterThan(plain);
+    // By a mirror ceiling, too, what lies on the floor counts twice for whoever looks up at it.
+    const up: View = { ...down, eye: [one.cx + 1.2, 1.6, one.cz - 1], ahead: [-0.5, 0.86, 0], right: [0, 0, -1], up: [0.86, 0.5, 0] };
+    expect(closesFor(up, roof, SUN_WAY, [false, true])).toBeGreaterThanOrEqual(closesFor(up, roof, SUN_WAY));
+  });
+});
+
+it("tints a mirror as its owner chose, and a floor that is none not at all", () => {
+  const options = openingOptions({ works: WORKS, options: { floor: "mirror", floorTint: "smoke" } });
+  expect(mirrorsOf(options).floor![0]).toBeLessThan(0.35);
+  expect(mirrorsOf(openingOptions({ works: WORKS, options: { floor: "oak", floorTint: "smoke" } }))).toEqual({});
+});

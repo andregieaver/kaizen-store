@@ -110,6 +110,9 @@ def problem_of(job):
     colours = job.get("colours")
     if not isinstance(colours, dict) or not all(c in room["stuffs"] and numbers(v, 3, 3) and all(0 <= p <= 1 for p in v) for c, v in colours.items()):
         return "colours are not as they should be"
+    mirrors = job.get("mirrors", {})
+    if not isinstance(mirrors, dict) or not all(k in ("floor", "ceiling") and numbers(v, 3, 3) and all(0 <= p <= 1 for p in v) for k, v in mirrors.items()):
+        return "mirrors are not as they should be"
     return None
 
 
@@ -143,7 +146,7 @@ def door():
 
         if not await asyncio.to_thread(put, job["to"]["started.json"], b"{}", "application/json"):
             return JSONResponse({"problem": "the addresses are not good"}, 403)
-        return JSONResponse({"ok": True}, 202, background=BackgroundTask(trace_room.remote.aio, {"room": job["room"], "colours": job["colours"]}, job["to"]))
+        return JSONResponse({"ok": True}, 202, background=BackgroundTask(trace_room.remote.aio, {k: job[k] for k in ("room", "colours", "mirrors") if k in job}, job["to"]))
 
     return api
 

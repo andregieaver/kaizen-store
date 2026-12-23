@@ -13,11 +13,12 @@ import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES } from "./options";
 import type { RoomOptions, Triple } from "./options";
-import { amounts, cameraFor, LIGHTS, madeOf, photoLook, SUN_WAY } from "./photo-look";
+import { BOUNCES } from "./glsl/mirror";
+import { amounts, cameraFor, LIGHTS, madeOf, mirrorsOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, PhotoLook } from "./photo-look";
 import * as S from "./photo-shaders";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
-import { cross, long, STUFFS } from "./solid";
+import { cross, LEDGE, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers } from "./straight";
 import type { DrawnPiece, RoofNumbers } from "./straight";
@@ -94,6 +95,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uSkyLow: { value: null as THREE.Texture | null },
     uPlaster: { value: null as THREE.Texture | null },
     uSmall: { value: null as THREE.Texture | null },
+    uCard: { value: nothing as THREE.Texture },
+    uCardWide: { value: new THREE.Vector2() },
+    uMirror: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+    uBounces: { value: BOUNCES.plain },
     uTone: { value: STUFFS.map(() => new THREE.Vector4()) },
     uFine: { value: STUFFS.map(() => new THREE.Vector2()) },
     uStripLit: { value: new THREE.Vector3() },
@@ -122,8 +127,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const lining = { uSlats: { value: nothing as THREE.Texture }, uLining: { value: new THREE.Vector4() } };
   const roomMaterial = keep(surface(lining));
   /** What lies flat on a wall: the stickers (`many`: one drawing of all of them) and the lettering, in the light the wall behind them has. */
-  const letter = (map: THREE.Texture, tint: Triple, many: boolean) =>
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint) }, defines: many ? { MANY: 1 } : {}, transparent: true, depthWrite: false });
+  const letter = (map: THREE.Texture, tint: Triple, many: boolean, seenIn = -1) =>
+    // In a mirror they are turned round, and so is the side they are seen from.
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint), uIn: { value: seenIn } }, defines: many ? { MANY: 1 } : {}, transparent: true, depthWrite: false, side: seenIn < 0 ? THREE.FrontSide : THREE.DoubleSide });
   // Drawn first, and only how near everything is: then each dot's rays are followed once, for what is seen there.
   const nearMaterial = keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.NEAR_FRAGMENT, colorWrite: false }));
 
@@ -205,6 +211,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   const scene = new THREE.Scene();
   const letters = new THREE.Scene();
+  const twins = [new THREE.Scene(), new THREE.Scene()]; // the same letters as the mirror floor shows them, and the mirror ceiling
   const rebuilt: { dispose(): void }[] = [];
   const once = <T extends { dispose(): void }>(thing: T): T => {
     rebuilt.push(thing);
@@ -255,12 +262,16 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     for (const thing of rebuilt.splice(0)) thing.dispose();
     scene.clear();
     letters.clear();
+    for (const twin of twins) twin.clear();
     const pieces = drawnPieces(traced, room.boxes, room.plan.rooms);
     const rays = raysOf(pieces);
     uniforms.uBoxes.value = numbers(rays.boxes, rays.boxRows);
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
-    const strips = traced.pieces.filter((p) => p.stuff === "strip");
-    uniforms.uHung.value = numbers(hungNumbers(traced.spots, room.boxes, strips), Math.max(1, room.boxes.length + strips.length), HUNG_DOTS);
+    // The strips on the ledges are seen in a mirror ceiling alone, and shine on nothing a visitor sees straight.
+    const strips = traced.pieces.filter((p) => p.stuff === "strip" && p.o[1] < room.plan.rooms[0].h - LEDGE.under - LEDGE.thick);
+    const told = hungNumbers(traced.spots, room.boxes, strips);
+    room.works.forEach(({ cell }, i) => told.set([cell.u0, cell.v0], (i * HUNG_DOTS + 6) * 4 + 2));
+    uniforms.uHung.value = numbers(told, Math.max(1, room.boxes.length + strips.length), HUNG_DOTS);
     uniforms.uMany.value = [room.boxes.length, strips.length];
     roof = roofNumbers(room.plan.rooms, SUN_WAY);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));
@@ -295,13 +306,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const cards = once(new THREE.CanvasTexture(room.plaques));
     cards.colorSpace = THREE.SRGBColorSpace;
     cards.anisotropy = setup.sharp;
+    uniforms.uCard.value = cards;
+    if (room.works.length > 0) uniforms.uCardWide.value.set(room.works[0].cell.u1 - room.works[0].cell.u0, room.works[0].cell.v1 - room.works[0].cell.v0);
     hung = room.works.map((work, index) => {
       const cell = work.cell;
       const p = room.plan.placements[index];
       const own: Record<string, THREE.IUniform> = {
         uWork: { value: index },
         uPicture: { value: nothing },
-        uCard: { value: cards },
         uCell: { value: new THREE.Vector4(cell.u0, cell.v0, cell.u1 - cell.u0, cell.v1 - cell.v0) },
         uHalf: { value: new THREE.Vector2(p.w / 2, p.h / 2) },
         uFacing: { value: new THREE.Vector3(p.nx, 0, p.nz) },
@@ -314,24 +326,27 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       return { work, index, own, shown: null };
     });
     paint(options);
-    if (room.sticker) {
-      const { mesh, map: words } = room.sticker;
-      const many = new THREE.InstancedMesh(mesh.geometry, once(letter(words, [1, 1, 1], true)), mesh.instanceMatrix.count);
-      many.instanceMatrix = mesh.instanceMatrix;
-      many.count = mesh.count;
-      many.frustumCulled = false;
-      stickers = { many, mesh };
-      letters.add(many);
-    } else stickers = null;
-    for (const decal of room.decals) {
-      const mesh = new THREE.Mesh(decal.geometry, once(letter(decal.map, decal.tint, false)));
-      mesh.matrixAutoUpdate = false;
-      mesh.matrix.copy(decal.matrix);
-      letters.add(mesh);
-    }
+    stickers = [];
+    [letters, ...twins].forEach((place, i) => {
+      if (room.sticker) {
+        const { mesh, map: words } = room.sticker;
+        const many = new THREE.InstancedMesh(mesh.geometry, once(letter(words, [1, 1, 1], true, i - 1)), mesh.instanceMatrix.count);
+        many.instanceMatrix = mesh.instanceMatrix;
+        many.frustumCulled = false;
+        stickers.push({ many, mesh });
+        place.add(many);
+      }
+      for (const decal of room.decals) {
+        const mesh = new THREE.Mesh(decal.geometry, once(letter(decal.map, decal.tint, false, i - 1)));
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.copy(decal.matrix);
+        mesh.frustumCulled = i === 0;
+        place.add(mesh);
+      }
+    });
     stale = true;
   }
-  let stickers: { many: THREE.InstancedMesh; mesh: THREE.InstancedMesh } | null = null;
+  let stickers: { many: THREE.InstancedMesh; mesh: THREE.InstancedMesh }[] = [];
 
   /** The paints, the woods and the works' surface: numbers only. */
   function paint(options: RoomOptions) {
@@ -341,6 +356,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uTone.value[i].set(...tone, rough);
       uniforms.uFine.value[i].set(mirrors, grain);
     });
+    const mirrors = mirrorsOf(options);
+    [mirrors.floor, mirrors.ceiling].forEach((leaves, i) => uniforms.uMirror.value[i].set(...(leaves ?? [0, 0, 0]), leaves ? 1 : 0));
+    uniforms.uBounces.value = mirrors.floor || mirrors.ceiling ? BOUNCES.mirror : BOUNCES.plain;
     const frame = FRAMES[options.frames];
     const edge = CANVAS_EDGES[options.canvasEdge].colour;
     for (const { work, own } of hung) {
@@ -444,8 +462,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.render(scene, camera);
     scene.overrideMaterial = null;
     renderer.render(scene, camera);
-    if (stickers) stickers.many.count = stickers.mesh.count;
-    if (letters.children.length > 0) renderer.render(letters, camera);
+    for (const { many, mesh } of stickers) many.count = mesh.count;
+    if (letters.children.length > 0) {
+      renderer.render(letters, camera);
+      twins.forEach((twin, i) => {
+        if (uniforms.uMirror.value[i].w > 0) renderer.render(twin, camera);
+      });
+    }
     renderer.autoClear = clears;
   }
 
@@ -480,7 +503,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     camera.updateMatrixWorld();
     const m = camera.matrixWorld.elements;
     const high = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
-    return closesFor({ eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] }, roof, SUN_WAY);
+    return closesFor({ eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] }, roof, SUN_WAY, [uniforms.uMirror.value[0].w > 0, uniforms.uMirror.value[1].w > 0]);
   }
 
   /** One picture while the visitor moves. `open`: how far their eye has opened up in the dark. */
