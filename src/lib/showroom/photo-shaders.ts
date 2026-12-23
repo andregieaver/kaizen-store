@@ -572,7 +572,7 @@ void main() {
             if (part > 0.0) rad = mix(rad, lining_, part);
           }
 #endif
-          got = mix(held(rad, most), around, lost);
+          got = mix(min(rad, vec3(most)), around, lost);
           sum += through * takes * got;
           if (!by) {
             through *= 1.0 - lost;  // the light around stands for all that would follow, too
