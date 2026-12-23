@@ -7,7 +7,7 @@ import * as THREE from "three";
 import type { HangingPlan } from "./hanging";
 import { PHOTO_BASE } from "./options";
 import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./options";
-import type { Photo } from "./photo";
+import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
 import type { HungBox } from "./solid";
 import { plaques, printed } from "./textures";
@@ -33,6 +33,8 @@ export interface PhotoHost {
   parts: () => PhotoParts | null;
   pictures: Map<string, Picture>;
   changed: () => void;
+  /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
+  garden: GardenSeen;
   /** The photoreal look has taken the room over, or given it back. */
   turned: () => void;
   /** It is known now whether the light the room opened with is there. */
@@ -118,7 +120,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, sharp: room.sharp, calm: room.calm, changed: room.changed });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, sharp: room.sharp, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
     try {
       await photo.ready;
       // The owner may be at the dimmers while it comes.

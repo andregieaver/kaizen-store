@@ -185,9 +185,9 @@ export function shareOf(corners: readonly Triple[], { eye, ahead, right, up, hal
   return Math.abs(flat.reduce((sum, [x, y], i) => sum + x * flat[(i + 1) % flat.length][1] - flat[(i + 1) % flat.length][0] * y, 0)) / 8;
 }
 
-/** How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in any photograph of a room. */
-export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple): number {
-  let bright = 0;
+/** How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). */
+export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, besides = 0): number {
+  let bright = besides;
   roof.forEach(([x, z, a, b], i) => {
     if (a === 0) return;
     const [left, right, far, near] = walls[i];

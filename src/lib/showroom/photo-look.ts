@@ -11,12 +11,11 @@ import type { Stuff } from "./solid";
 export const LIGHTS = ["sky", "sun", "spots", "strips", "halo"] as const;
 export type LightName = (typeof LIGHTS)[number];
 
-/** What it does not draw yet: a mirror underfoot or overhead, and glass on the garden in either room. Each comes with a step of its own. */
-const mirrored = ({ floor, ceiling }: RoomOptions) => floor === "mirror" || ceiling === "mirror";
-const glazed = ({ garden, cornerWest, cornerEast, garden2, corner2West, corner2East, passage }: RoomOptions) =>
+/** Whether a room has glass on the garden: then the look has the garden's part of its shader, and draws the garden (`photo-garden.ts`). */
+export const glazed = ({ garden, cornerWest, cornerEast, garden2, corner2West, corner2East, passage }: RoomOptions): boolean =>
   garden || cornerWest || cornerEast || (PASSAGES[passage].rooms > 1 && (garden2 || corner2West || corner2East));
-/** Whether the photoreal look can draw a room with these choices. One it cannot keeps the ordinary look, and its settings say so (`photoWaits()`). */
-export const photoDraws = (options: RoomOptions): boolean => !mirrored(options) && !glazed(options);
+/** Whether the photoreal look can draw a room with these choices: all but a mirror underfoot or overhead, which come with a step of their own. One it cannot keeps the ordinary look, and its settings say so (`photoWaits()`). */
+export const photoDraws = ({ floor, ceiling }: RoomOptions): boolean => floor !== "mirror" && ceiling !== "mirror";
 
 /** A colour as amounts of light, from the six digits it is written with. */
 export function amounts(hex: string): Triple {

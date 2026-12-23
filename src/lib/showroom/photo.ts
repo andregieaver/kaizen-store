@@ -8,12 +8,17 @@
 
 import * as THREE from "three";
 
+import type { Garden } from "./garden";
+import { glassBright, glassNumbers, SUNNY } from "./glass-light";
+import { glassOf } from "./glass-pieces";
+import type { Glass } from "./glass-pieces";
 import { FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, PROUD } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
+import { photoGarden } from "./photo-garden";
 import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
 import * as S from "./photo-shaders";
@@ -22,7 +27,7 @@ import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cross, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers } from "./straight";
-import type { DrawnPiece, RoofNumbers } from "./straight";
+import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest, and how many of them before the still one starts to take over. */
 const SAMPLES = 200;
@@ -56,6 +61,15 @@ export interface Outside {
   moves(): boolean;
   /** Draws it into the layer, which is the renderer's target already. `clock`: seconds, which stand still for who asked for stillness. */
   draw(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, clock: number): void;
+}
+/** The garden before the room's windows, as the room holds it, and its picture of itself for what mirrors it (`garden.ts`). */
+export interface GardenSeen {
+  /** None while none of the room's glass is in view. */
+  made: () => Garden | null;
+  /** Whether this device draws it often enough for it to move while the visitor stands still. */
+  lively: () => boolean;
+  picture: THREE.IUniform<THREE.Texture | null>;
+  at: THREE.IUniform<THREE.Vector4>;
 }
 /** So many milliseconds at least lie between two pictures of what is outside while the room stands still. */
 const OUTSIDE_GAP = 60;
@@ -91,7 +105,7 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; floor: FloorKey; sharp: number; calm: () => boolean; changed: () => void }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; floor: FloorKey; sharp: number; calm: () => boolean; changed: () => void; /** Where the room has windows. */ garden: GardenSeen | null }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
@@ -103,7 +117,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   const nothing = keep(new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1));
   nothing.needsUpdate = true;
+  const garden = setup.garden ? keep(photoGarden(renderer, setup.garden)) : null;
+  const four = () => Array.from({ length: SUNNY }, () => new THREE.Vector4());
   const uniforms = {
+    ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenAt: setup.garden.at, uGardenLit: garden.lit } : {}),
+    uGlassAt: { value: four() },
+    uGlassWay: { value: four() },
+    uGlassBars: { value: four() },
+    uGlassRow: { value: four() },
     uLaid: { value: LAID.indexOf(setup.floor) },
     uBoxes: { value: null as THREE.Texture | null },
     uPieces: { value: null as THREE.Texture | null },
@@ -140,18 +161,19 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uOpen: { value: 0 },
     uDeep: { value: 1 },
   };
+  const glazed: Record<string, number> = garden ? { GARDEN: 1 } : {};
   const surface = (own: Record<string, THREE.IUniform> = {}, work = false) =>
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: work ? { WORK: 1 } : {}, depthWrite: false });
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: { ...glazed, ...(work ? { WORK: 1 } : {}) }, depthWrite: false });
   const { uEye, uSkyLow, uSkyLit, uHaze } = uniforms;
   const above = { uEye, uSkyLow, uSkyLit, uHaze, uSky: { value: null as THREE.Texture | null } };
   const sky = keep(roofSky(renderer, above));
   /** What is seen through the room's glass, the furthest first. */
-  const outside: Outside[] = [sky.outside];
+  const outside: Outside[] = [...(garden ? [garden.outside] : []), sky.outside];
   const lining = { uSlats: { value: nothing as THREE.Texture }, uLining: { value: new THREE.Vector4() } };
   const roomMaterial = keep(surface(lining));
   /** What lies flat on a wall: the stickers (`many`: one drawing of all of them) and the lettering, in the light the wall behind them has. */
   const letter = (map: THREE.Texture, tint: Triple, many: boolean) =>
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint) }, defines: many ? { MANY: 1 } : {}, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint) }, defines: { ...glazed, ...(many ? { MANY: 1 } : {}) }, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   // Drawn first, and only how near everything is: then each dot's rays are followed once, for what is seen there.
   const nearMaterial = keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.NEAR_FRAGMENT, colorWrite: false }));
 
@@ -178,6 +200,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let look: PhotoLook | null = null;
   let opened = 0; // how far the camera is open for the light the works hang in, in stops
   let roof: RoofNumbers | null = null;
+  let glasses: Glass[] = [];
   const mix = adding(pass(S.MIX_FRAGMENT, { uLow: { value: null }, uFull: { value: null }, uWeight: { value: new THREE.Vector3() } }));
 
   const lightPicture = async (name: string) => {
@@ -300,6 +323,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const { passage } = room.plan;
     if (passage) uniforms.uDoor.value.set(passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north);
     else uniforms.uDoor.value.set(0, 0, 0, 0);
+    glasses = garden ? glassOf(room.plan, options) : [];
+    const glass = glassNumbers(glasses, SUN_WAY);
+    for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));
+    garden?.glaze(traced.pieces.filter((p) => p.stuff === "window"));
     const slats = farSlats(traced);
     lining.uSlats.value = slats ? numbers(slats.values, 9, slats.count) : nothing;
     if (slats) lining.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
@@ -429,6 +456,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSkyLit.value.set(...look.seenSky);
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
+    garden?.light(options.mood);
     const { open, white, usual } = cameraFor(options, look, setup.felt);
     opened = open;
     uniforms.uDeep.value = look.deep;
@@ -490,6 +518,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let moving: THREE.WebGLRenderTarget | null = null;
   let layer: THREE.WebGLRenderTarget | null = null; // what is seen through the glass
   let layered = 0; // when that was drawn last
+  const layeredFrom = new THREE.Matrix4(); // and from where
   let shot: THREE.WebGLRenderTarget | null = null;
   let sums: THREE.WebGLRenderTarget[] = [];
   let count = 0; // how many pictures the still one is made of
@@ -530,15 +559,19 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   function lookOut(camera: THREE.PerspectiveCamera, atRest: boolean) {
     const now = performance.now();
     if (atRest && now - layered < OUTSIDE_GAP) return;
-    layered = now;
     camera.updateMatrixWorld();
     const seen = outside.filter((one) => one.seen(camera));
+    // A garden that stands still, on a device it is too much for, is drawn once for each place it is seen from.
+    if (atRest && garden && seen.includes(garden.outside) && !garden.outside.moves() && layeredFrom.equals(seenFrom)) return;
+    layeredFrom.copy(seenFrom);
+    layered = now;
     outer.uOuts.value = seen.length > 0;
     if (seen.length === 0) return;
     renderer.getDrawingBufferSize(size);
     const share = seen.some((one) => one.fine) ? 1 : 2;
     const [w, h] = [Math.ceil(size.x / share), Math.ceil(size.y / share)];
-    if (!layer) layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
+    // A garden is all edges, which are smoothed as the room's are on the move.
+    if (!layer) layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: garden ? 4 : 0 });
     else if (!fits(layer, w, h)) layer.setSize(w, h);
     outer.uOuter.value = layer.texture;
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
@@ -610,7 +643,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     camera.updateMatrixWorld();
     const m = camera.matrixWorld.elements;
     const high = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
-    return closesFor({ eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] }, roof, SUN_WAY);
+    const view: View = { eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] };
+    return closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY));
   }
 
   let shut = 0; // how far it has closed for that by now
