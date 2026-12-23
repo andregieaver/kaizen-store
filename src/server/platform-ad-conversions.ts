@@ -97,9 +97,10 @@ export async function sendPlatformAdConversions({ deadline = Date.now() + 40_000
     const due = await typedRows(
       z.object({ id: col.uuid, request_id: col.uuid, platform: col.text, event: z.enum(["sign_up", "plan_paid"]), tries: col.int }),
       sql`
-        update commerce.platform_ad_conversions set next_at = now() + interval '5 minutes'
-        where id in (select id from commerce.platform_ad_conversions where status = 'pending' and next_at <= now() order by next_at limit 20 for update skip locked)
-        returning id, request_id, platform, event, tries
+        with due as materialized (select id from commerce.platform_ad_conversions where status = 'pending' and next_at <= now() order by next_at limit 20 for update skip locked)
+        update commerce.platform_ad_conversions c set next_at = now() + interval '5 minutes'
+        from due where c.id = due.id
+        returning c.id, c.request_id, c.platform, c.event, c.tries
       `,
     );
     if (due.length === 0) break;

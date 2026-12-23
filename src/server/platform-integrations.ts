@@ -450,14 +450,15 @@ export async function deliverPlatformDue(limit = 25): Promise<{ delivered: numbe
   const ids = await typedRows(
     z.object({ id: col.uuid }),
     sql`
-      update commerce.platform_integration_deliveries set next_attempt_at = now() + interval '5 minutes'
-      where id in (
+      with due as materialized (
         select id from commerce.platform_integration_deliveries
         where status = 'pending' and next_attempt_at <= now()
         order by next_attempt_at limit ${limit}
         for update skip locked
       )
-      returning id
+      update commerce.platform_integration_deliveries d set next_attempt_at = now() + interval '5 minutes'
+      from due where d.id = due.id
+      returning d.id
     `,
   );
   const claimed =

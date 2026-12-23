@@ -18,6 +18,7 @@ import {
 } from "@/lib/calendar-sync";
 
 import { audit, type Membership } from "./auth";
+import { col, typedRows } from "./typed-rows";
 
 /** Who changes a calendar: a store member, or a host in their own area (D71). */
 type Actor = Pick<Membership, "account" | "store">;
@@ -412,9 +413,8 @@ export async function syncFeed(storeId: string, feedId: string, fetcher: typeof 
 /** Reads the feeds not read for a quarter of an hour, a batch at a time (from the five-minute cron). */
 export async function syncDueFeeds(fetcher: typeof fetch = fetch): Promise<{ synced: number; failed: number }> {
   // Claimed by marking them read now, so an overlapping run takes others.
-  const due = await db().execute<Row>(sql`
-    update commerce.calendar_feeds f set synced_at = now()
-    where f.id in (
+  const due = await typedRows(z.object({ store_id: col.uuid, id: col.uuid }), sql`
+    with due as materialized (
       select f2.id from commerce.calendar_feeds f2
       join commerce.booking_resources r on r.store_id = f2.store_id and r.id = f2.resource_id
       where (f2.synced_at is null or f2.synced_at < now() - make_interval(mins => ${SYNC_MINUTES})) and commerce.store_is_active(f2.store_id)
@@ -424,9 +424,11 @@ export async function syncDueFeeds(fetcher: typeof fetch = fetch): Promise<{ syn
       limit ${SYNC_BATCH}
       for update of f2 skip locked
     )
+    update commerce.calendar_feeds f set synced_at = now()
+    from due where f.id = due.id
     returning f.store_id, f.id
   `);
-  const outcomes = await Promise.all(due.map((row) => syncFeed(String(row.store_id), String(row.id), fetcher)));
+  const outcomes = await Promise.all(due.map((row) => syncFeed(row.store_id, row.id, fetcher)));
   return { synced: outcomes.filter((o) => o.ok).length, failed: outcomes.filter((o) => !o.ok).length };
 }
 

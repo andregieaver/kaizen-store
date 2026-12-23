@@ -56,7 +56,7 @@ import { getStore, type Store } from "./stores";
 import { jobReport } from "./cache-events";
 import type { RedFlag } from "@/lib/register-facts";
 import { orgNumberSql } from "./register-sql";
-import { col, typedRow } from "./typed-rows";
+import { col, typedRow, typedRows } from "./typed-rows";
 import { regionName } from "@/lib/markets";
 
 type Row = Record<string, unknown>;
@@ -939,10 +939,20 @@ type Claimed = { id: string; storeId: string; event: "order.paid" | "return.requ
 /** When to try again after this many tries (2.11): 1, 5, 15 and 60 minutes, then every 6 hours. */
 export const retryMinutes = (attempts: number): number => BACKOFF_MINUTES[attempts - 1] ?? LATER_MINUTES;
 
+const CLAIMED_ROW = z.object({
+  id: col.uuid,
+  store_id: col.uuid,
+  event: z.enum(["order.paid", "return.requested"]),
+  subject_id: col.uuid,
+  attempts: col.int,
+  alerts_done: col.bool,
+  rules_done: col.bool,
+});
+
+/** The due events, the oldest where there are more than `limit`. They come back in no promised order: `returning` has none. */
 async function claimEvents(now: Date, limit: number, storeIds: readonly string[] | null): Promise<Claimed[]> {
-  const rows = await db().execute<Row>(sql`
-    update commerce.store_events e set lease_until = ${now.toISOString()}::timestamptz + make_interval(mins => ${LEASE_MINUTES}), attempts = e.attempts + 1
-    where e.id in (
+  const rows = await typedRows(CLAIMED_ROW, sql`
+    with due as materialized (
       select id from commerce.store_events
       where (alerts_done_at is null or rules_done_at is null) and failed_at is null and attempts < ${MAX_ATTEMPTS}
         and next_attempt_at <= ${now.toISOString()}::timestamptz and (lease_until is null or lease_until < ${now.toISOString()}::timestamptz)
@@ -951,16 +961,18 @@ async function claimEvents(now: Date, limit: number, storeIds: readonly string[]
       limit ${limit}
       for update skip locked
     )
+    update commerce.store_events e set lease_until = ${now.toISOString()}::timestamptz + make_interval(mins => ${LEASE_MINUTES}), attempts = e.attempts + 1
+    from due where e.id = due.id
     returning e.id, e.store_id, e.event, e.subject_id, e.attempts, e.alerts_done_at is not null as alerts_done, e.rules_done_at is not null as rules_done
   `);
   return rows.map((r) => ({
-    id: String(r.id),
-    storeId: String(r.store_id),
-    event: r.event as Claimed["event"],
-    subjectId: String(r.subject_id),
-    attempts: Number(r.attempts),
-    alertsDone: Boolean(r.alerts_done),
-    rulesDone: Boolean(r.rules_done),
+    id: r.id,
+    storeId: r.store_id,
+    event: r.event,
+    subjectId: r.subject_id,
+    attempts: r.attempts,
+    alertsDone: r.alerts_done,
+    rulesDone: r.rules_done,
   }));
 }
 
