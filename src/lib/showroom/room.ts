@@ -35,6 +35,11 @@ const shortTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle)
 const PHOTO_REST = { time: 6000, dearer: 1.8 };
 /** How long a visitor at the door waits for the photoreal look once the ordinary one is there, in milliseconds: on some computers its programs take a minute. */
 const PHOTO_WAIT = 4000;
+// The door opens after a set time whatever is still to come (`showroom-room.tsx`), and never onto an empty page: a room nobody has seen yet is drawn
+// after so many milliseconds even where a program is not there, and the page stands still for that one.
+const MADE_WAIT = 9000;
+// A picture that never comes keeps the photoreal look waiting for so many milliseconds after the room was first drawn, and no longer.
+const FIRST_WAIT = 3000;
 type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 
 /**
@@ -545,6 +550,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     changed: () => invalidate(),
     first,
     garden: { made: () => (gardenShown ? garden : null), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
+    turning: () => {
+      // What is on show is kept, for the other look to come in softly over it. Who does not see the room yet, is on the move or asked for less motion has that at once.
+      if (!entered || glide || pointer.held() || setup.reducedMotion || sizeDue || !drawable()) return;
+      draw();
+      kept = new THREE.FramebufferTexture(canvas.width, canvas.height);
+      kept.minFilter = kept.magFilter = THREE.LinearFilter;
+      renderer.copyFramebufferToTexture(kept);
+    },
     turned: () => {
       if (!photo.on()) {
         garden?.sun(null); // the garden has its own sun again
@@ -717,6 +730,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       focal,
       safeWidth: Math.max(120, view.w - safe.left - safe.right),
       safeHeight: Math.max(120, view.h - safe.top - safe.bottom),
+      // A plaque under the work is read with it, and so is the sticker under that.
+      foot: options.plaques === "below" ? PLAQUE.under + plaqueHigh + (sold.has(shown[index].key) ? STICKER.gap + STICKER.high : 0) + 0.02 : 0,
     });
     const clear = awayFromBenches(stand.x, stand.z, p.nx, p.nz);
     const look = facing({ x: clear.x, y: stand.y, z: clear.z }, { x: stand.tx, y: stand.ty, z: stand.tz });
@@ -936,6 +951,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let tuneTimer = 0;
   let tunedAt: { level: string; ms: number } | null = null; // the step it settled on, and how long a frame took there
   const sized = { w: 0, h: 0 };
+  let sizeDue = false; // the page has another size now, and the drawing not yet
   let recent: number[] = []; // the lengths of the last frames drawn one after another, in milliseconds
   let measuring: { frames: number[]; start: number } | null = null;
   let autoBefore: number | null = null; // the frame length before the last automatic step down
@@ -963,8 +979,17 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let gardenDue = false;
   let whole = false; // the room has been drawn with everything that is in it
   let waited = 0; // the timer of `PHOTO_WAIT`
+  let drawn = false; // the room has been drawn at all
+  let firstLate = 0; // the timer of `FIRST_WAIT`
+  let entered = false; // the visitor sees the room
+  let kept: THREE.Texture | null = null; // the ordinary look's last picture, until the photoreal one draws its first
   function readyIf(late = false) {
-    if (whole && (late || !photo.due())) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
+    if (!whole || (!late && photo.due())) return;
+    const enter = () => {
+      entered = true;
+      resolveReady();
+    };
+    requestAnimationFrame(() => requestAnimationFrame(enter));
   }
 
   function firstPictureDone() {
@@ -1001,13 +1026,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // the picture on show stays, and the page never stands still for them.
   let unmade = true; // something stands in the room that may have none yet
   let made: (() => boolean) | null = null; // whether those begun last are there
+  let madeFrom = 0; // when the first were begun: a garden that comes later must not put the first picture off again
   function drawable(): boolean {
     if (photo.on()) return true;
     if (unmade) {
       unmade = false;
       made = begun(renderer, camera, drawings());
+      madeFrom ||= performance.now();
     }
-    if (made && !made()) return false;
+    if (made && !made() && (drawn || performance.now() - madeFrom < MADE_WAIT)) return false;
     made = null;
     return true;
   }
@@ -1411,9 +1438,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       restTimer = window.setTimeout(invalidate, 20);
       return;
     }
-    if (atRest && !photo.on()) {
+    if (sizeDue || (atRest && !photo.on())) {
       atRest = false;
       sizeDrawing();
+      if (sizeDue) garden?.setDetail(level, canvas.width * canvas.height);
+      sizeDue = false;
     }
     if (tuneAsked && firstDrawn) tune();
     // `lastFrame` is cleared whenever the room comes to rest, so a gap here is one frame after another.
@@ -1510,6 +1539,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     skyOverhead();
     blindShares();
+    if (kept && photo.on()) photo.over(kept, camera);
+    else kept?.dispose();
+    kept = null;
     let adding = false; // the photoreal picture at rest is not finished yet
     if (photo.on() && photo.still(camera, eyeOpen)) adding = addAtRest();
     else {
@@ -1521,6 +1553,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       adding = photo.on();
     }
     skyDrawn = sunStrength();
+    if (!drawn) {
+      drawn = true;
+      firstLate = window.setTimeout(seenWhole, FIRST_WAIT);
+    }
     if (!whole && firstDrawn && !gardenDue) {
       whole = true;
       seenWhole();
@@ -1727,8 +1763,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     camera.fov = view.fov;
     camera.aspect = w / h;
     atRest = false;
-    sizeDrawing();
-    garden?.setDetail(level, canvas.width * canvas.height);
+    sizeDue = true; // in the next frame that is drawn: a drawing that is given another size is empty until then
     // A page of another size is another load: "Auto" times it again once the size has settled.
     if (firstDrawn && options.quality === "auto") {
       clearTimeout(tuneTimer);
@@ -1856,7 +1891,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (same) return;
     safe = { left: next.left ?? 0, right: next.right ?? 0, top: next.top ?? 0, bottom: next.bottom ?? 0 };
     if (!plan || measuring) return;
-    if (focused !== null) moveTo(viewOfWork(focused), { length: 420 });
+    // On a phone the label takes another height as soon as somebody sets out for the next work: they go on as calmly as they were going.
+    const left = glide ? glide.start + glide.length - performance.now() : 0;
+    if (focused !== null) moveTo(viewOfWork(focused), { length: Math.max(420, left) });
     else if (!glide) moveTo({ ...eye, oy: restOy() }, { length: 420 });
   }
 
@@ -1880,6 +1917,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     setActive(false);
     clearTimeout(tuneTimer);
     clearTimeout(waited);
+    clearTimeout(firstLate);
     if (garden) {
       scene.remove(garden.group);
       garden.dispose();
@@ -1888,6 +1926,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     pointer.dispose();
     photo.dispose();
+    kept?.dispose();
     canvas.removeEventListener("webglcontextlost", onLost);
     clearBuild();
     for (const picture of pictures.values()) {

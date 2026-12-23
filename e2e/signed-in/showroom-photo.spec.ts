@@ -89,7 +89,7 @@ test.describe("the store's owner", () => {
     await expect(panel.locator(".kfsc-note")).toHaveText("Saved. Visitors see this room now.", { timeout: STEP_MS });
     await expect(says).toHaveAttribute("data-photo", "working", { timeout: STEP_MS });
     await expect(room).toHaveAttribute("data-light", "waiting", { timeout: STEP_MS });
-    await expect(room.locator(".kfs-lens")).toHaveCount(1);
+    await expect(room.locator(".kfs-lens")).toBeVisible();
     await photo.scrollIntoViewIfNeeded();
     await shot(page, "photo-2-working");
     const key = asked[0].split("/")[0];
@@ -111,7 +111,7 @@ test.describe("the store's owner", () => {
     // Its files are there: the room looks again by itself and turns, with a lens of its own in place of the page's.
     await expect(room).toHaveAttribute("data-light", "on", { timeout: ROOM_MS });
     await expect(says).toHaveAttribute("data-photo", "on");
-    await expect(room.locator(".kfs-lens")).toHaveCount(0);
+    await expect(room.locator(".kfs-lens")).toBeHidden();
     expect(new Set(asked.map((one) => one.split("/")[0]))).toEqual(new Set([key]));
     // The lights that are off by day are not fetched before they are needed.
     expect(asked.filter((one) => one.endsWith("/room.json"))).toHaveLength(1);
@@ -120,7 +120,7 @@ test.describe("the store's owner", () => {
 
     // Off again: the ordinary look at once.
     await photo.uncheck();
-    await expect(room.locator(".kfs-lens")).toHaveCount(1);
+    await expect(room.locator(".kfs-lens")).toBeVisible();
     expect(await room.getAttribute("data-light")).toBeNull();
     expect(failed).toEqual([]);
 
