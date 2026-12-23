@@ -50,8 +50,8 @@ interface Mood {
  */
 const MOODS: Record<MoodKey, Mood> = {
   daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.48, 1.28], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.02, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.019, 0.029, 0.045], low: [0.11, 0.08, 0.068] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0019, 0.0032, 0.0054], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
 
 /** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
