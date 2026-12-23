@@ -226,6 +226,11 @@ export const floorRough = (shine: number): number => Math.max(0.02, 0.62 * (1 - 
 /** How much of the light it mirrors, seen straight on: what any varnish or polished stone does, and only near the end a little more. */
 export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
 
+/** The oak's own colour taken as a whole, for the light it throws back: natural oak, as the ordinary look has it. */
+const OAK: Triple = [0.42, 0.29, 0.17];
+/** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
+const OAKEN = OAK.map((v, i) => v / [0.2798, 0.1929, 0.1241][i]) as Triple;
+
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   const cloth = clothOf(options);
   const frame = FRAME_LOOKS[options.frames];
@@ -237,12 +242,12 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     floor: plain(amounts(options.floorColour), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
     gap: plain([0.01, 0.01, 0.01], 0.9, 0),
     lacquer: plain([0.004, 0.004, 0.004], 0.02, 0.0465),
-    slat: plain([1, 1, 1], 0.46),
+    slat: plain(OAKEN, 0.46),
     felt: plain([0.012, 0.012, 0.012], 1, 0),
     metal: plain([0.012, 0.012, 0.012], 0.42),
     rubber: plain([0.01, 0.01, 0.01], 0.8),
     steel: plain([0.02, 0.019, 0.018], 0.38, 0.05),
-    seat: plain([1, 1, 1], 0.42),
+    seat: plain(OAKEN, 0.42),
     frame: plain(frame.grain ? [1, 1, 1] : amounts(frame.colour), 0.8 * frame.rough),
     mount: plain(amounts(MOUNT_COLOUR), 0.9, 0),
     work: plain([0.4, 0.38, 0.35], 0, 0.0222),
@@ -261,8 +266,6 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     blind: plain(plus(cloth.back, cloth.through), 0.9, 0.02, cloth.back[1] / Math.max(1e-3, cloth.back[1] + cloth.through[1])),
   };
 }
-
-const OAK: Triple = [0.42, 0.29, 0.17]; // the oak's own colour taken as a whole, for the light it throws back
 
 const whole = (colour: Triple): Triple => colour.map((v) => Math.round(v * 1e4) / 1e4) as Triple;
 
