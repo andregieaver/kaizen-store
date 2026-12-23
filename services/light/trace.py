@@ -298,19 +298,25 @@ def grown(a, ids, known, steps=24):
     return a, known
 
 
-def nearest(a, known):
-    """Fills what is not known from what is nearest to it, along the rows and then the columns."""
-    a, known = a.copy(), known.copy()
-    for axis in (1, 0):
+def beyond(a, known, aside=5):
+    """Light for where there is none, past a sheet's edges and in its holes: what lies as far on the other side of the nearest edge, taken a
+    few samples beside, at random. Stretched or truly mirrored the grain makes a pattern, and a pattern is what the cleaner keeps."""
+    a, blank, known, axis = a.copy(), ~known, known.copy(), 1
+    while not known.all():
         n = a.shape[axis]
         where = np.arange(n) if axis else np.arange(n)[:, None]
         before = np.maximum.accumulate(np.where(known, where, -1), axis)
         after = np.flip(np.minimum.accumulate(np.flip(np.where(known, where, 2 * n), axis), axis), axis)
-        pick = np.where((before >= 0) & ((where - before <= after - where) | (after >= n)), before, after)
-        found = pick < n
-        moved = np.take_along_axis(a, np.where(found, pick, 0)[..., None], axis)
-        a[~known & found] = moved[~known & found]
+        back = (before >= 0) & ((where - before <= after - where) | (after >= n))
+        pick = np.where(back, 2 * before + 1 - where, 2 * after - 1 - where)
+        inside = (pick >= 0) & (pick < n)
+        pick = np.where(inside, pick, 0)
+        found = ~known & inside & np.take_along_axis(known, pick, axis)
+        a[found] = np.take_along_axis(a, pick[..., None], axis)[found]
         known |= found
+        axis = 1 - axis
+    chance, at = np.random.default_rng(5), np.nonzero(blank)
+    a[at] = a[tuple(np.clip(i + chance.integers(-aside, aside + 1, i.size), 0, n - 1) for i, n in zip(at, blank.shape))]
     return a
 
 
@@ -333,7 +339,7 @@ def slender(w, h, most):
 
 
 class Cleaner:
-    """Intel's Open Image Denoise, as it comes with Blender. Every sheet of the room is laid out by itself for it, with its own light mirrored
+    """Intel's Open Image Denoise, as it comes with Blender. Every sheet of the room is laid out by itself for it, and its own light goes on
     past its edges: the cleaner takes a sheet that ends for one that turns dark, and drew a dark line round every wall."""
 
     MARGIN = 12  # samples past a sheet's edges
@@ -379,10 +385,8 @@ class Cleaner:
     def __call__(self, a):
         m, given = self.MARGIN, np.zeros(self.shape, np.float32)
         for x, y, w, h, to_x, to_y in self.sheets:
-            part, known = a[y : y + h, x : x + w], self.known[y : y + h, x : x + w]
-            if not known.all():
-                part = nearest(part, known)
-            given[to_y : to_y + h + 2 * m, to_x : to_x + w + 2 * m] = np.pad(part, ((m, m), (m, m), (0, 0)), "symmetric")
+            part, known = np.pad(a[y : y + h, x : x + w], ((m, m), (m, m), (0, 0))), np.pad(self.known[y : y + h, x : x + w], m)
+            given[to_y : to_y + h + 2 * m, to_x : to_x + w + 2 * m] = beyond(part, known)
         cleaned, out = self.clean(given), np.zeros_like(a, np.float32)
         for x, y, w, h, to_x, to_y in self.sheets:
             out[y : y + h, x : x + w] = cleaned[to_y + m : to_y + m + h, to_x + m : to_x + m + w]
