@@ -139,6 +139,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uUnbalance: { value: new THREE.Matrix3() },
     uOpen: { value: 0 },
     uDeep: { value: 1 },
+    uHeld: { value: 1 },
   };
   const surface = (own: Record<string, THREE.IUniform> = {}, work = false) =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: work ? { WORK: 1 } : {}, depthWrite: false });
@@ -429,9 +430,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSkyLit.value.set(...look.seenSky);
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
-    const { open, white, usual } = cameraFor(options, look, setup.felt);
+    const { open, white, usual, deep, works } = cameraFor(options, look, setup.felt);
     opened = open;
-    uniforms.uDeep.value = look.deep;
+    uniforms.uDeep.value = deep;
+    uniforms.uHeld.value = works;
     uniforms.uUsual.value = usual;
     uniforms.uBalance.value.copy(whiteBalance(white));
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
@@ -481,8 +483,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
   const halves = [0, 1, 2, 3, 4, 5, 6].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
   film.uniforms.uAround.value = halves[0].texture;
-  const { uHung, uLensLit, uUsual } = uniforms;
-  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uUsual, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
+  const { uHung, uLensLit, uOpen } = uniforms;
+  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
   const glares = new THREE.Mesh(plane.geometry as THREE.BufferGeometry, glare);
   glares.frustumCulled = false;
   const dazzle = new THREE.Scene();

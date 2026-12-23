@@ -39,7 +39,7 @@ uniform vec4 uRim;                   // how much of each side of an opening the 
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
-uniform float uFrame, uRest, uDot, uHaze, uUsual;  // uUsual: the light the works hang in
+uniform float uFrame, uRest, uDot, uHaze, uUsual, uHeld;  // uUsual: the light the works hang in; uHeld: how much of it counts on them (cameraFor)
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
 uniform vec3 uEye;
 const float PI = 3.14159265;
@@ -257,6 +257,7 @@ void main() {
     L += inTube(vStuff, vPlace, N, vAt);
   }
 #ifdef WORK
+  L *= uHeld;
   if (vStuff == ${id("card")}) s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
   sum = picture ? ownColour(mine, L) : s.tone * L;
   if (glass) {
@@ -332,6 +333,7 @@ void main() {
       if (painted) o.tone = textureLod(uSmall, vec3(at.xy + at.zw * met.st, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)), 0.0)).rgb;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunAt(q, fn, cone, fract(turn + 0.37));
       if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
+      if (work >= 0) light *= uHeld;
       rad = painted ? ownColour(o.tone, light) : o.tone * light;  // a work has its own colours in a mirror, too
       sum += through * mix(min(rad, vec3(most)), around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too

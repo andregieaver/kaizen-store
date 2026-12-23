@@ -37,6 +37,20 @@ describe("the photoreal look's camera", () => {
     expect(Math.max(...shown) / Math.min(...shown)).toBeLessThan(1.4);
   });
 
+  it.each(MOOD_NAMES)("opens further among dark walls, and holds back the light on what hangs there (%s)", (mood) => {
+    const dark = camera({ mood, wallColour: "#2f2d2b", ceilingColour: "#2f2d2b", floorColour: "#383735" });
+    const [pale, green] = [camera({ mood }), camera({ mood, wallColour: "#1e4b38" })];
+    expect(pale.works).toBeGreaterThan(0.98);
+    expect(green.open - pale.open).toBeGreaterThan(0.3);
+    expect(dark.open - pale.open).toBeGreaterThan(1.2);
+    expect(dark.open - pale.open).toBeLessThanOrEqual(1.8);
+    for (const one of [green, dark]) {
+      const works = one.open + Math.log2(one.works) - pale.open - Math.log2(pale.works);
+      expect(works).toBeGreaterThan(0);
+      expect(works).toBeLessThan(0.4);
+    }
+  });
+
   it("lets a dimmer be felt evenly, and leaves a lamp that is off without light", () => {
     const at = (spots: number) => photoLook(room({ mood: "evening", spots })).lens[1];
     expect(at(0)).toBe(0);
