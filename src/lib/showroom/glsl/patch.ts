@@ -56,8 +56,8 @@ void main() {
   if (bar > 0.5 && bar < 2.0 * vHalf.y / vHalf.z - 0.5) lets *= 1.0 - between(at.y + vHalf.y - bar * vHalf.z, uBars.zw);
   if (lets > 0.0) {
     // Each pane is as clean as it is.
-    vec2 dirt = dirtAt(at, 0.006);
-    lets *= (1.0 - 1.2 * dirt.x) * (1.0 - dirt.y) * (1.0 - 0.9 * leafAt(at, 0.006));
+    vec2 dirt = dirtAt(at, 0.013);
+    lets *= (1.0 - 1.2 * dirt.x) * (1.0 - dirt.y) * (1.0 - 0.9 * leafAt(at, 0.013));
   }
   outColor = vec4(max(lets, 0.0));
 }`;
