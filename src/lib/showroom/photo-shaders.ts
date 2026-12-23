@@ -290,7 +290,15 @@ void main() {
   if (vStuff == ${id("plate")}) L *= uHeld;
 #ifdef WORK
   L *= uHeld;
-  if (vStuff == ${id("card")}) s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
+  if (vStuff == ${id("card")}) {
+    s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
+    // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
+    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73);
+    else {
+      vec2 to = turnsAt2(vAt * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.0007, wide), from = turnsAt2((1.0 - vAt) * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.0007, wide);
+      s.tone *= 1.0 + 0.08 * from.y - 0.2 * to.y - 0.1 * (to.x + from.x);
+    }
+  }
   sum = picture ? ownColour(mine, L) : s.tone * L;
   if (glass) {
     // The pane, a finger's breadth of air before print and card alike. No frame hangs quite straight: its top stands a little further out than its foot, each its own way.
