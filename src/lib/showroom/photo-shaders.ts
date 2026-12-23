@@ -183,7 +183,7 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
   bool over = p.y > uLining.z - 0.0005;
   way = over ? vec3(0.0, -1.0, 0.0) : vec3(p.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0);
   float slant = abs(V.z) / max(dot(V, way), 0.02), slats = wide * sqrt(1.0 + slant * slant) / SLAT_NEXT;
-  float much = uRest > 0.5 ? smoothstep(0.6, 1.0, slats) : smoothstep(0.34, 0.52, slats);
+  float much = uRest > 0.5 ? smoothstep(0.42, 0.8, slats) : smoothstep(0.34, 0.52, slats);
   if (much <= 0.0) return 0.0;
   int k = clamp(int(floor((p.z - uLining.x) / SLAT_NEXT + 0.5)), 0, int(uLining.w) - 1), side = over ? 6 : p.x > 0.0 ? 3 : 0;
   float along = over ? 0.5 + 0.5 * p.x / uLining.y : p.y / uLining.z;
@@ -277,6 +277,7 @@ void main() {
   }
   vec3 around_ = L;
 #ifndef WORK
+  if (vStuff == ${id("floor")} && silver < 0) L *= standing(vPlace, wide);
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
 #endif
   if (!pane && !APART) {
@@ -334,7 +335,7 @@ void main() {
     vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
     // Fine scratches and dust in the lacquer light up round a lamp mirrored in it. No ray may add much of that light by itself, or it would stay as a white dot.
-    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += held((0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0)), 0.25 * uUsual);
+    if (vStuff == ${id("lacquer")} && wide < 0.005) sum += held((0.006 + 0.03 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.0022, 0.0009, wide)) * smoothstep(0.005, 0.003, wide) * gleams(p, v, n, 0.26, f0), 0.06 * uUsual);
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
     // What it comes to by reckoning alone: at rest the rays only add how far they are from that.

@@ -20,7 +20,7 @@ void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
   vec3 a = near ? texture(uOak, at.yx / 1.4).rgb : textureLod(uOak, at.yx / 1.4, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb;
   // Each was sawn from a board of its own: a little lighter or darker, redder or greyer than the next.
   vec2 own = chance(uvec2(uint(floor(p.z / ${f(SLAT.wide + SLAT.gap)} + 4000.0)), p.y > uDoor.y - 0.01 ? 3u : p.x > 0.0 ? 1u : 2u));
-  s.tone *= a * (0.86 + 0.28 * own.x) * mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.04), own.y) * (near ? pores(at, 40.0 * own.x, wide) : 1.0);
+  s.tone *= a * (0.94 + 0.12 * own.x) * mix(vec3(1.02, 1.0, 0.97), vec3(0.985, 1.0, 1.025), own.y) * (near ? pores(at, 40.0 * own.x, wide) : 1.0);
   s.rough *= mix(0.8, 1.25, 1.0 - a.r) * (0.92 + 0.16 * own.y);
 }
 void seatFace(inout Face s, vec2 at, float wide, bool near) {
@@ -50,16 +50,18 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   float seam = min(in_, ${f(PANEL_WIDTH)} - in_);
   vec3 a = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -n.x), b = over ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
   // No two of them hang in one plane, and each is a little hollow: a line mirrored in them steps at every joint.
-  vec2 hung = chance(uvec2(uint(panel + 8.0), uint(side))) - 0.5, lean = vec2(0.0065, 0.004) * hung + vec2(0.003 * (in_ / ${f(PANEL_WIDTH)} - 0.5), 0.0);
+  vec2 hung = chance(uvec2(uint(panel + 8.0), uint(side))) - 0.5, lean = vec2(0.0022, 0.0016) * hung + vec2(0.0012 * (in_ / ${f(PANEL_WIDTH)} - 0.5), 0.0);
+  // Seen along it, a dot takes in much more of a panel than it is wide: the joints are laid over all of that, or they would break up into dots.
+  float across = near ? max(wide, fwidth(q.x)) : wide;
   if (near) {
     // The skin of sprayed and polished lacquer: waves of a finger's breadth and less, a thousandth of a millimetre high, over broader ones.
-    lean += 0.0022 * (texture(uPlaster, q / 1.75 + 0.29 * side).rg - 0.5) + 0.009 * (texture(uPlaster, q / 4.3 + 0.13 * side).ba - 0.5);
+    lean += 0.0006 * (texture(uPlaster, q / 1.75 + 0.29 * side).rg - 0.5) + 0.0035 * (texture(uPlaster, q / 4.3 + 0.13 * side).ba - 0.5);
     // The edges at a joint are eased, and close by they catch a line of light.
-    lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.4 * (1.0 - smoothstep(0.0006, 0.002, seam)) * (1.0 - smoothstep(0.0006, 0.0016, wide));
+    lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.4 * (1.0 - smoothstep(0.0006, 0.002, seam)) * (1.0 - smoothstep(0.0006, 0.0016, across));
   }
   s.n = normalize(n + lean.x * a + lean.y * b);
   // Between two panels is nothing but dark.
-  float gap = (1.0 - smoothstep(0.0006, 0.0006 + max(0.0006, wide), seam)) * min(1.0, 0.0012 / max(wide, 0.0012));
+  float gap = (1.0 - smoothstep(0.0006, 0.0006 + max(0.0006, across), seam)) * min(1.0, 0.0012 / max(across, 0.0012));
   s.f0 *= 1.0 - gap;
   s.tone *= 1.0 - gap;
   s.rough = mix(s.rough, 1.0, gap);
@@ -70,6 +72,16 @@ void steelFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
   s.rough *= near ? 0.86 + 0.28 * texture(uPlaster, vec2(dot(p, vec3(1.0, 0.0, 1.0)) * 6.0, p.y * 0.35)).r : 1.0;
   s.tone = mix(s.tone * (1.0 + 0.4 * exp(-p.y / 0.03)), vec3(0.006), foot);
   s.rough = mix(s.rough, 0.85, foot);
+}
+uniform vec4 uStands[4];             // the benches: each one's middle, and how far from it its two runners lie, along x or along z (standNumbers)
+// What stands on the floor keeps light from it, most in the last finger's breadth, and there the sheet of light has a single sample. How much of its light is left, as a finer sheet has it.
+float standing(vec3 p, float wide) {
+  float off = 1.0, soft = max(0.007, 0.7 * wide);
+  for (int i = 0; i < 4; i++) {
+    vec4 one = uStands[i];
+    off = min(off, length(max(abs(abs(p.xz - one.xy) - one.zw) - (one.z > 0.0 ? vec2(0.013, 0.188) : vec2(0.188, 0.013)), 0.0)));
+  }
+  return 1.0 - 0.7 * exp(-off / soft) * 0.007 / soft;
 }
 // The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
 void gapFace(inout Face s, vec3 p) {
