@@ -523,8 +523,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     opened = open;
     uniforms.uDeep.value = deep;
     uniforms.uHeld.value = works;
-    // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are.
-    if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter]) lit.value.multiplyScalar(works);
+    // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
+    if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
     uniforms.uCast.value.set(...cast);
     uniforms.uUsual.value = usual;
     uniforms.uBalance.value.copy(whiteBalance(white));
