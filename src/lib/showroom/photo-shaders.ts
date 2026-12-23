@@ -392,6 +392,8 @@ void main() {
         // Of the lamps' gleam on a floor a matt wall has no picture: one ray in hundreds would find it, and leave a white dot on a dark wall.
         if (k < passed + 2 && k < 4 && rough > 0.06 && rough < 0.46 && !(plaster && k > 0 && soft > 0.3)) {
           vec3 lamps = uRest > 0.5 ? gleam(p, v, n, rough, f0, fract(r.yx + 0.29)) : gleams(p, v, n, rough, f0);
+          // A frame shines under its lamp, but its bars are narrow: few rays from a dull floor find them, and each would stay as a speck.
+          if (k > passed) lamps = held(lamps, uUsual * mix(60.0, 0.35, smoothstep(0.03, 0.08, s.rough)));
 #ifdef DULL
           if (first) outGleam = vec4(min(lamps / max(sent, 0.01), vec3(400.0)), 1.0); else
 #endif
