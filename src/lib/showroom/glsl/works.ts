@@ -9,6 +9,8 @@ import { f, id } from "./words";
 const THREAD = 0.00074;
 /** The least a work's edges are taken off, in metres: a bar of a frame, and cloth turned round a stretcher. */
 const ROUND = { bar: 0.0012, cloth: 0.0036 };
+/** Inside the face of a black or an oak frame lies a lip, so wide and so much deeper, in metres. */
+const LIP = { wide: 0.0065, deep: 0.005 };
 /** The bars a canvas is stretched on are so wide, in metres: their inner edge presses through it. */
 const BARS = 0.047;
 
@@ -91,11 +93,11 @@ void paintSeen(inout Face s, vec3 own, vec3 X, vec2 at, vec2 size, float wide) {
       float turned = atan(run.y, run.x) * 2.5464791 + 0.8 * field(q * 90.0, 3.0), way = floor(turned), turn = way * 0.3926991;
       vec2 across = vec2(cos(turn), sin(turn)) * smoothstep(0.0, 0.12, 0.5 - abs(turned - way - 0.5));
       // What the brush pushed aside stands up in crests along the stroke, few of them steep: those catch a steep lamp and glint, now this one and now that as one walks by, and all between
-      // stays dull. The more paint there is the higher they stand. For who stands still only: on the move so small a light would flicker. Black paint has no colour for a relief to
-      // shade, only the lamp's gleam, and that would make an engraving of it: so it gets less.
+      // stays dull. They stand where the picture has strokes. From close by their own slopes are seen instead. For who stands still only: on the move so small a light would flicker. Black
+      // paint has no colour for a relief to shade, only the lamp's gleam, and that would make an engraving of it: so it gets less.
       if (uRest > 0.5) {
         vec2 crest = ridges(q, across, vec2(310.0, 34.0), 50.0 + mod(way, 8.0));
-        lean += 5.0 * seen * (0.4 + 0.6 * smoothstep(0.02, 0.12, length(lean))) * (1.0 - 0.4 * dark) * length(crest) * crest;
+        lean += 5.0 * seen * smoothstep(0.0007, 0.0018, wide) * (0.1 + 0.9 * smoothstep(0.02, 0.13, length(lean))) * (1.0 - 0.4 * dark) * length(crest) * crest;
       }
       // Its hairs' own tracks, from near by.
       if (thin < 0.0) lean += 0.36 * close * uPainted * (1.0 - 0.6 * dark) * smoothstep(0.0, 0.3, -thin) * ridges(q, across, vec2(1500.0, 60.0), 40.0 + mod(way, 8.0));
@@ -155,25 +157,41 @@ float onPane(vec2 q, vec2 lip) {
 
 // One of a frame's bars. in_: how far in from the frame's outer edges, sideways and up; run: the same across this bar, from its outer side (under 0)
 // over its front to the lip inside (over uBar).
-void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
+void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   bool front = dot(N, uFacing) > 0.9, lying = front ? in_.y < in_.x : abs(N.y) > 0.5, black = uWood < 0.5 && s.tone.g < 0.1;
   float run = lying ? in_.y : in_.x, along = lying ? vAt.x : vAt.y;
   // Each of the four bars is cut from another board, and the next frame's from another batch of wood: no two frames in the room are alike.
   float board = speck(vec3(float(uWork), lying ? (vAt.y > 0.0 ? 1.0 : 2.0) : (vAt.x > 0.0 ? 3.0 : 4.0), 5.0)), batch = speck(vec3(float(uWork), 7.0, 5.0));
   vec3 aside = lying ? vec3(0.0, sign(vAt.y), 0.0) : X * sign(vAt.x);
+  // A real frame is no plain box: its face ends in a step, and inside that a lip lies deeper. Its pieces know nothing of it, so what one sees past the face's edge is reckoned here, from where one
+  // stands. part: 0 the face, or an outer side; 1 the side of the step; 2 the lip; 3 the dark between that and the work. bar: how wide what is seen is, from run 0 on.
+  float bar = uBar, foot = 1.0, left = ${f(LIP.deep)} - (front ? 0.0 : run - uBar), past = min(run, uBar) - uBar + ${f(LIP.wide)};
+  int part = 0;
+  if ((black || uWood > 0.5) && run > 0.0 && left > 0.0) {
+    if (past > 0.0) {
+      past += left * dot(V, aside) / max(dot(V, uFacing), 0.2);
+      part = past < 0.0 ? 1 : past < ${f(LIP.wide)} ? 2 : 3;
+      run = past;
+      bar = ${f(LIP.wide)};
+      front = part == 2;
+      s.n = part == 1 ? -aside : uFacing;
+      // The lamp hangs over the work: the upper bar's step takes it from the lip under it. And in the corner at its foot it is always darker.
+      foot = part == 1 ? 0.8 : part == 3 ? 0.12 : (lying && vAt.y > 0.0 ? 0.42 : 0.92) * (1.0 - 0.45 * exp(-run / 0.0016));
+    } else bar -= ${f(LIP.wide)};
+  }
   // Its edges were taken off by hand, here more and there less, and what was sanded is never flat to its very edge. arris: how far off the next edge is, the outer one or the lip's.
-  bool lip = run > 0.5 * uBar;
-  float round_ = ${f(ROUND.bar)} * (0.7 + 0.8 * field(vec2(along * 11.0, 17.0 * board), 6.0)), over = 2.0 * run / uBar - 1.0, arris = abs(lip ? run - uBar : run), sharp = wide;
+  bool lip = run > 0.5 * bar;
+  float round_ = ${f(ROUND.bar)} * (0.7 + 0.8 * field(vec2(along * 11.0, 17.0 * board), 6.0)), over = part > 0 ? 0.0 : 2.0 * run / bar - 1.0, arris = part == 0 || lip ? abs(lip ? run - bar : run) : 1.0, sharp = wide;
   // Who stands still and near sees an edge as it is: flattened here and there where something struck it. From further off a glint so narrow would be found by a few of a dot's many looks and by none of
   // the next one's, and stand there as a row of dashes: so there all that is finer than a dot is spread over it, and its light with it. fine: how near he is.
   float fine = 1.0 - smoothstep(0.0028, 0.0045, wide);
   if (uRest > 0.5) {
-    round_ *= 1.2 + 1.5 * fine * smoothstep(0.64, 0.84, field(vec2(along * 37.0, 23.0 * board + (lip ? 9.0 : 0.0)), 5.0));
+    round_ *= part > 0 ? 0.6 : 1.2 + 1.1 * fine * smoothstep(0.64, 0.84, field(vec2(along * 37.0, 23.0 * board + (lip ? 9.0 : 0.0)), 5.0));
     sharp *= 1.0 - fine;
   }
-  float bends = turnsAt(arris, round_, sharp);
+  float bends = part == 1 ? 0.0 : turnsAt(arris, round_, sharp);
   if (front) s.n += aside * ((lip ? -bends : bends) - 0.11 * over * over * over);
-  else s.n += uFacing * bends;
+  else if (part == 0) s.n += uFacing * bends;
   vec2 q = vec2(run + 0.41 * board + 0.23 * batch, (board > 0.5 ? along : -along) + 1.7 * board + 2.9 * batch) / (0.85 + 0.5 * fract(7.0 * board));
   vec3 grain = texture(uOak, q, uRest > 0.5 ? -0.8 : 0.0).rgb;
   // Pores: short dark lines along the grain, open where the wood was sanded across them.
@@ -207,7 +225,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
     // The light runs unevenly along the wood, and in pieces along its edges: no hand planes a bar as flat as a drawing.
     s.tone *= (0.88 + 0.24 * wave(along * 5.0 + 31.0 * board, 41.0)) * (0.84 + 0.32 * field(vec2((run + 0.41 * board) * 230.0, along * 2.6 + 9.0 * board), 9.0));
     s.n += (lying ? X : vec3(0.0, 1.0, 0.0)) * bends * 0.9 * fine * (wave(along * 170.0 + 50.0 * board, 43.0) - 0.5);
-    s.rough = mix(s.rough, 0.43 - 0.13 * fine, 0.8 * bends);
+    s.rough = mix(s.rough, 0.43 - 0.05 * fine, 0.8 * bends);
     // One of its lower corners was once set down too hard.
     if (front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) worn = max(worn, 1.5 * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));
   }
@@ -215,7 +233,8 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   s.tone = mix(s.tone, black ? vec3(0.13, 0.1, 0.075) : 1.3 * s.tone + 0.02, 0.6 * worn);
   s.rough -= 0.07 * worn;
   // Its edges face more of the light that comes from above, or less.
-  if (uRest > 0.5) s.tone *= 1.0 + (s.n.y > N.y ? 1.0 : 0.5) * (s.n.y - N.y);
+  if (uRest > 0.5 && part != 1) s.tone *= 1.0 + (s.n.y > N.y ? 1.0 : 0.5) * (s.n.y - (part > 1 ? 0.0 : N.y));
+  s.tone *= foot;
   // Dust lies on what faces up.
   if (N.y > 0.5) s.tone += (black ? 0.05 : 0.02) * field(vAt * 90.0, 8.0);
   if (front) {

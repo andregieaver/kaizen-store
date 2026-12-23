@@ -283,7 +283,7 @@ void main() {
   if (picture || framed || mount) own = uWork;
   vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), mine = vec3(0.0);
   if (picture) mine = fileAt(vAt, OF == ${id("side")} ? 2.0 * uHalf : vSize, wide);
-  if (framed) barSeen(s, N, X, uHalf - abs(vAt), wide);
+  if (framed) barSeen(s, N, X, uHalf - abs(vAt), V, wide);
   else if (OF == ${id("side")}) {
     vec2 in_ = (1.0 - abs(2.0 * vAt - 1.0)) * uHalf;
     bool over = abs(N.y) > 0.5;
