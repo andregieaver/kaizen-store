@@ -167,15 +167,15 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   s.rough = sqrt(sqrt(dull * dull + 2.0 * lost * lost));
 
   if (over) { s.n = normalize(s.n); lidded(s, p, wide); return; }
-  // The corner itself is filled, and round by some millimetres: smoothed with a finger it shines a little, which a dark wall shows most. So is the edge of an opening, which hands and frames have worn besides.
-  if (corner < 0.01 + 1.2 * wide) {
-    float line = 0.0035 + 0.004 * wave(p.y * 6.0, side), reach = max(line, 1.2 * wide), turned = (1.0 - smoothstep(0.35 * reach, reach, corner)) * min(1.0, line / reach);
-    s.n += 0.8 * turned * to;
-    s.tone *= 1.0 + turned * mix(0.16, 0.02, smoothstep(0.05, 0.5, uTone[stuff].g));
+  // The corner itself is filled, and round by a millimetre. Only from close by is that a line: from further off it is told by the light alone, which falls off towards it.
+  if (corner < 0.004 + 1.2 * wide) {
+    float reach = max(0.0014, 1.2 * wide), turned = (1.0 - smoothstep(0.35 * reach, reach, corner)) * min(1.0, 0.0014 / reach);
+    s.n += 0.5 * turned * to;
     s.rough *= 1.0 - 0.15 * turned;
   }
   // Under the ledge no light comes into the joint.
   s.tone *= 1.0 - 0.05 * (1.0 - smoothstep(0.0, max(0.006, wide), crease)) * min(1.0, 0.006 / max(wide, 0.006));
+  // The edge of an opening is eased, and worn by hands and by what is carried through it.
   if (door < 0.1) {
     float chip = noise(vec3(p.xz * 60.0, p.y * 45.0)), edge_ = max(0.0028, 1.2 * wide);
     s.n += (1.0 - smoothstep(0.0, edge_, door)) * min(1.0, 0.0028 / edge_) * out_;
