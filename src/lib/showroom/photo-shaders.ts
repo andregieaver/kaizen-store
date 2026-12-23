@@ -242,7 +242,7 @@ void main() {
   }
   bool window_ = OF == ${id("window")}, pane = window_ || OF == ${id("pane")};
   int silver = -1;
-  Plate plate = Plate(N, vec3(0.0), 0.0, vec3(0.0), 0.0);
+  Plate plate = Plate(N, vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
   vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
   // What is looked at. Of a work its own parts tell what they are made of, below, and the small picture of dull mirrors is of the floor alone.
 #if defined(WORK) || defined(DULL)
@@ -259,7 +259,7 @@ void main() {
   } else {
     // A mirror: what is seen of it itself is what lies on it.
     plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
-    s.tone = vec3(plate.dust);
+    s.tone = plate.dust;
   }
 #endif
   vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
