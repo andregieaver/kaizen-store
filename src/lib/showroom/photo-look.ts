@@ -37,11 +37,12 @@ interface Mood {
   seen: number | { up: Triple; low: Triple };
   /** How strong the lamps are beside it: a spot gives the middle of its work 1 where a white wall in the sky's light gets about 0.1. */
   lamps: Record<LampKey, number>;
-  /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, and how much darker its corners are. */
+  /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, how much more of that a patch of sun has than it shows, and how much darker its corners are. */
   white: number;
   bright: number;
   deep: number;
   glow: number;
+  spill: number;
   corners: number;
 }
 /**
@@ -49,9 +50,9 @@ interface Mood {
  * evening it is all theirs.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.44, 1.12], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.002 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.006 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.005 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.44, 1.12], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.15, deep: 1.25, glow: 0.02, spill: 8, corners: 0.03 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, spill: 0, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, spill: 0, corners: 0.08 },
 };
 
 /** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
@@ -74,25 +75,28 @@ export interface PhotoLook {
   /** What the day has left along the horizon, and how many times brighter the sky itself is than what mirrors it shows. */
   afterglow: Triple;
   bare: number;
-  /** Each lamp's own face. */
+  /** Each lamp's own face, and what the lens scatters of a strip that fills a dot. */
   strip: Triple;
+  lines: Triple;
   lens: Triple;
   white: number;
   bright: number;
   deep: number;
   glow: number;
+  spill: number;
   corners: number;
 }
 
 /**
  * How strong each light is just now: a dimmer is felt evenly when the light goes by its square, and 1 is a lamp as it starts out. What is
- * behind the frames starts out as no more than a breath of light on the wall, and rises faster, so that it still gets to be a glow.
+ * behind the frames starts out dark: a gallery's frames throw a shadow, and a breath of light in it only made that pale. It comes as it is turned up.
  */
 export function photoLook(options: RoomOptions): PhotoLook {
   const mood = MOODS[options.mood];
   const roof = SKYLIGHTS[options.skylight];
   const tone = amounts(roof.tone);
-  const lamp = (key: LampKey) => by(by(amounts(options[`${key}Colour`]), WHITES[key]), mood.lamps[key] * (options[key] / LAMPS[key].level) ** (key === "halo" ? 3 : 2));
+  const up = (key: LampKey) => options[key] / LAMPS[key].level;
+  const lamp = (key: LampKey) => by(by(amounts(options[`${key}Colour`]), WHITES[key]), mood.lamps[key] * (key === "halo" ? Math.max(0, up(key) ** 3 - 1) : up(key) ** 2));
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
@@ -104,11 +108,13 @@ export function photoLook(options: RoomOptions): PhotoLook {
     afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),
     bare: typeof mood.seen === "number" ? mood.seen : 1,
     strip: by(strips, 60),
+    lines: by(strips, options.glow ? 16 : 0),
     lens: spots,
     white: mood.white,
     bright: mood.bright,
     deep: mood.deep,
     glow: options.glow ? mood.glow : 0,
+    spill: mood.spill,
     corners: options.lens ? mood.corners : 0,
   };
 }

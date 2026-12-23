@@ -7,7 +7,8 @@ import { f } from "./words";
 
 /**
  * One square a lamp, as large as its glare can be seen. How much light reaches the eye follows from the lamp's beam, from how far off it hangs and
- * from how much of its lens shows past the rim of its tube; and whether anything stands before it is asked of the picture itself.
+ * from how much of its lens shows past the rim of its tube; from further aside, where none of it shows, it is the lit inside of the tube that
+ * dazzles, far less. Whether anything stands before it is asked of the picture itself.
  */
 export const GLARE_VERTEX = /* glsl */ `
 precision highp float;
@@ -21,12 +22,12 @@ uniform vec2 uTall;                  // half the picture's width and height, a m
 uniform float uOpen;
 out vec2 vOff;                       // how far from the lens, in lengths a metre off
 flat out vec3 vLit;
-flat out vec2 vSize;                 // the lens's own radius so, and the square's
+flat out vec3 vSize;                 // the lens's own radius so, the square's, and how much of a star this lamp has
 void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vOff = vec2(0.0);
   vLit = vec3(0.0);
-  vSize = vec2(1.0);
+  vSize = vec3(1.0);
   int i = int(position.z + 0.5);
   vec4 at = texelFetch(uHung, ivec2(0, i), 0), aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
   vec3 lens = at.xyz - ${f(HEAD.light - HEAD.lens)} * aim.xyz, d = uEye - lens;
@@ -35,10 +36,10 @@ void main() {
   float z = dot(d, aim.xyz);
   if (z < 0.1 || at.w <= 0.0) return;
   vec3 aside = d - z * aim.xyz;
-  float hides = ${f((HEAD.front - HEAD.lens) / (2 * HEAD.bore))} * length(aside) / z;
-  if (hides >= 1.0) return;
+  float slant = ${f((HEAD.front - HEAD.lens) / (2 * HEAD.bore))} * length(aside) / z, hides = min(slant, 1.0);
   float share = 0.63662 * (acos(hides) - hides * sqrt(1.0 - hides * hides));
-  vec4 on = uSeen * vec4(lens - normalize(aside + 1e-6 * side.xyz) * hides * ${f(HEAD.bore)}, 1.0);
+  // Where to ask: in the middle of what shows of the lens, and up the far side of its tube as that hides it.
+  vec4 on = uSeen * vec4(lens - normalize(aside + 1e-6 * side.xyz) * hides * ${f(HEAD.bore)} + aim.xyz * ${f(HEAD.front - HEAD.lens)} * (1.0 - 0.6 / max(slant, 0.6)), 1.0);
   if (on.w < 0.1) return;
   vec2 uv = on.xy / on.w * 0.5 + 0.5, in_ = min(uv, 1.0 - uv);
   if (min(in_.x, in_.y) <= 0.0) return;
@@ -46,24 +47,24 @@ void main() {
   float seen = 0.0;
   for (int k = 0; k < 5; k++) {
     vec3 c = textureLod(uFrom, uv + round_ * (k == 0 ? vec2(0.0) : k == 1 ? vec2(1.0, 0.0) : k == 2 ? vec2(-1.0, 0.0) : k == 3 ? vec2(0.0, 1.0) : vec2(0.0, -1.0)), 0.0).rgb;
-    seen += 0.2 * smoothstep(0.85, 0.93, max(c.r, max(c.g, c.b)));
+    seen += 0.2 * smoothstep(0.66, 0.8, max(c.r, max(c.g, c.b)));
   }
   vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
-  float much = at.w * ${BEAM} * share / (far * far) * seen * smoothstep(0.0, 0.04, min(in_.x, in_.y));
+  float much = at.w * (${BEAM} * share + 0.04 * z) / (far * far) * seen * smoothstep(0.0, 0.04, min(in_.x, in_.y));
   // From where it comes to less than a two-hundredth of the light in the room, nobody sees it.
   float reach = min(sqrt(${f(0.0022)} * much * uLensLit.g / (0.005 * exp2(-uOpen))), 0.3);
   if (reach < 0.002) return;
   vLit = much * uLensLit;
-  vSize = vec2(${f(HEAD.bore)} / far, reach + ${f(HEAD.bore)} / far);
+  vSize = vec3(${f(HEAD.bore)} / far, reach + ${f(HEAD.bore)} / far, 3.0 * fract(float(i) * 0.618034 + 0.3));
   vOff = position.xy * vSize.y;
   gl_Position = vec4((uv * 2.0 - 1.0) + vOff / uTall, 0.0, 1.0);
 }`;
-/** It thins out with the square of how far it is from the lens, as in any eye and any camera, with a faint star in it. */
+/** It thins out with the square of how far it is from the lens, as in any eye and any camera, and some of them have a faint star in it. */
 export const GLARE_FRAGMENT = /* glsl */ `
 precision highp float;
 in vec2 vOff;
 flat in vec3 vLit;
-flat in vec2 vSize;
+flat in vec3 vSize;
 out vec4 outColor;
 uniform float uShare;
 void main() {
@@ -71,5 +72,5 @@ void main() {
   if (rest <= 0.0) discard;
   float round_ = atan(vOff.y, vOff.x), ray = pow(abs(cos(4.0 * round_ + 0.35)), 24.0) * (0.6 + 0.4 * cos(3.0 * round_ + 1.0));
   float far = max(r - 0.6 * vSize.x, 0.0) + 0.6 * vSize.x;
-  outColor = vec4(vLit * uShare * ${f(0.00055)} / (far * far) * (1.0 + ray * smoothstep(0.7, 1.6, r / vSize.x)) * rest * rest, 1.0);
+  outColor = vec4(vLit * uShare * ${f(0.00055)} / (far * far) * (1.0 + vSize.z * ray * smoothstep(0.7, 1.6, r / vSize.x)) * rest * rest, 0.0);
 }`;

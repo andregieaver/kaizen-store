@@ -549,6 +549,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uBalance.value.copy(whiteBalance(white));
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
     film.uniforms.uGlow.value = look.glow;
+    film.uniforms.uLines.value.set(...look.lines);
+    half.uniforms.uSpill.value = look.spill;
     film.uniforms.uCorners.value = look.corners;
     return Promise.all([mixLights(), look.sun[1] > 0 ? clouds() : null]).then(() => undefined);
   }
@@ -583,6 +585,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uMoves: { value: 1 },
     uWalked: { value: new THREE.Vector2(1, 1) },
     uGlow: { value: 0.03 },
+    uLines: { value: new THREE.Vector3() },
     uCorners: { value: 0.1 },
     uAspect: { value: 1.5 },
     uBalance: uniforms.uBalance,
@@ -598,7 +601,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const adds = fine && renderer.extensions.has("EXT_float_blend");
   if (adds) Object.assign(average, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor });
   const summed = () => sums[count % sums.length].texture;
-  const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: 1 }, uPressed: { value: true } });
+  const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uSpill: { value: 0 }, uUsual: uniforms.uUsual, uPressed: { value: true } });
   const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
   const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
@@ -720,16 +723,22 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.autoClear = clears;
   }
 
-  /** What the lens scatters of a picture, for `film` to lay over it: as wide a share of a large picture as of a small one. */
+  /**
+   * What the lens scatters of a picture, for `film` to lay over it: as wide a share of a large picture as of a small one. Close round what is
+   * bright lies most of it, or the light of a white room would lie over all that is black in it; only round a lit strip it thins out slowly.
+   */
   function scatter(camera: THREE.PerspectiveCamera, picture: THREE.Texture, width: number, height: number) {
     const used = halves.slice(0, Math.min(halves.length, Math.max(4, Math.round(Math.log2(height / 10)))));
+    const widths = used.map((_, k) => 1 / (1 + (2 ** (k + 1) * 400) / height));
+    const all = widths.reduce((sum, one) => sum + one, 0);
     let [from, w, h] = [picture, width, height];
-    for (const target of used) {
+    for (const [k, target] of used.entries()) {
       const [a, b] = [Math.max(1, w >> 1), Math.max(1, h >> 1)];
+      const share = k === 0 ? widths[0] / all : widths[k] / widths[k - 1];
       if (!fits(target, a, b)) target.setSize(a, b);
       half.uniforms.uFrom.value = from;
-      half.uniforms.uPressed.value = target === halves[0];
-      half.uniforms.uShare.value = target === halves[0] ? 1 / used.length : 1;
+      half.uniforms.uPressed.value = k === 0;
+      half.uniforms.uShare.value.set(share, share, share, k === 0 ? 1 / used.length : 1);
       half.uniforms.uStep.value.set(1 / w, 1 / h);
       run(half, target);
       [from, w, h] = [target.texture, a, b];
