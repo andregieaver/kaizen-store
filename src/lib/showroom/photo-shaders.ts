@@ -284,7 +284,7 @@ void main() {
 #endif
   float sunny = 0.0, joint = 0.0;  // how much of the dot the joint at the foot of a wall fills
   bool ends = false;               // the look ends in the joint: on the move it is followed as a ray is
-  vec3 to = N, bleached = vec3(0.0);
+  vec3 to = N, bleached = vec3(0.0), shade = vec3(0.0);  // shade: what is seen in the joint itself
 #ifndef WORK
   if (uRest < 0.5 && !APART && vPlace.y < 0.05 + 2.0 * wide) {
     ends = vStuff == ${id("gap")} && N.y > -0.5;
@@ -488,7 +488,7 @@ void main() {
           if (under) much *= found && there == ${id("gap")} ? 1.0 : 0.0;
           else if (found) { met = over; q = o - fn * over.far; stuff = there; }
         }
-        through *= 1.0 - much;
+        if (k == 0 && !APART && joint <= 0.0) { joint = much; shade = sum; } else through *= 1.0 - much;
         if (in_ || much > 0.0) { by = false; takes = 1.0; }
       }
       // One ray in many thousands from a matt wall finds a spot's lens, and would stay on it like a star. What sheen a spot gives there is reckoned (veil).
@@ -564,8 +564,11 @@ void main() {
 #ifdef DULL
   outColor = outFar = outGleam = vec4(0.0);
 #else
+  vec3 shown = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
+  // Pressed first, then mixed, as the pictures at rest add up: or in the sun, where all is burnt out, no more than single dots would be left of the line.
+  if (joint > 0.0) shown = mix(shown, pressed(shade), joint);
   // The fourth number: how much of the dot looks out through glass.
-  outColor = vec4(even ? pressedAbout(calm, sum) : pressed(min(sum * (1.0 - joint), vec3(200.0))), pane ? 1.0 : 0.0);
+  outColor = vec4(shown, pane ? 1.0 : 0.0);
 #endif
 }`;
 
