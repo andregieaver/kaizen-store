@@ -23,11 +23,11 @@ vec3 askew(vec3 p, vec3 n, bool outer) {
 `;
 
 const LATE = /* glsl */ `
-// After sunset: deepest straight up, a little lighter lower down all round, and what is left of the day where the sun went. toGlow: how near to that a look goes, from 0 to 1.
+// After sunset: deepest straight up, twice as light at the slant a visitor sees most of it, violet lower down all round, and what is left of the day where the sun went. toGlow: how near to that a look goes, from 0 to 1.
 float toGlow(vec3 d) { float to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uSunWay.xz)); return to * to; }
 vec3 lateSky(vec3 d) {
   float low = 1.0 - d.y;
-  return uSkyLit * (1.0 + 1.1 * low) + uAfter * (0.12 + low) * (0.2 + 0.8 * toGlow(d));
+  return uSkyLit * (0.55 + 2.0 * low * low + 0.6 * low) + uAfter * (0.02 + 1.7 * low * low) * (0.25 + 0.75 * toGlow(d));
 }
 `;
 
@@ -93,25 +93,24 @@ float givesBack(float c) { float a = 1.0 - clamp(c, 0.0, 1.0); return 0.15 + 0.8
 // under the horizon: it is paler than the sky, and a little warm. The heaps are below that already, grey against the blue, and paler only where they are thin or turned to where the sun went.
 vec3 cloudySky(vec3 d) {
   bool late = uSunLit.g <= 0.0;
+  // Read as soft at dusk whatever the picture's size is: in the last light nobody sees where a cloud ends.
+  float soft = late ? log2(float(textureSize(uClouds, 0).x)) - 6.4 : 0.0;
   float up = max(d.y, 0.0), toSun = dot(d, uSunWay), near = exp(-7.0 * (1.0 - toSun)), to = 0.35 + 0.65 * toGlow(d);
   vec2 at = d.xz * ${f(1 + ROUND)} / (up + ${f(ROUND)}), much, light, deep;
   vec3 c;
   if (late) {
-    // No dusk is of one blue: broad veils lie over all of it, the high clouds once more, too blurred to be known.
-    vec2 along = mat2(0.60, -1.02, 0.45, 1.36) * at;
-    float veil = 0.5 * textureLod(uClouds, along * 0.17 - 0.5 * uDrift.zw, 4.5).b + 0.5 * textureLod(uClouds, along.yx * vec2(0.62, 0.9) - 0.7 * uDrift.zw, 3.5).b;
-    c = lateSky(d) * (0.62 + 0.66 * smoothstep(0.12, 0.56, veil)) + uAfter * to * (0.6 * highAt(at) + 0.25 * smoothstep(0.25, 0.65, veil));
-    at = along;
+    // No dusk is of one blue: a broad veil lies over it, the high clouds once more, too blurred to be known.
+    c = lateSky(d) * (0.86 + 0.4 * smoothstep(0.1, 0.6, textureLod(uClouds, at * 0.13 - 0.5 * uDrift.zw, 5.5).b));
   } else c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * highAt(at));
-  heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), late ? 2.6 : 0.0, much, light, deep);
+  heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), soft, much, light, deep);
   // How much was measured by its colour. By day a cloud is twice as bright as the blue behind it, so where it looks half white it hides no more than a third.
-  much *= late ? 2.0 - much : 1.0 / (2.0 - much);
+  if (!late) much /= 2.0 - much;
   for (int k = 0; k < 2; k++) {
     float a = k == 0 ? much.x : much.y, l = k == 0 ? light.x : light.y, h = k == 0 ? deep.x : deep.y;
     if (a < 0.003) continue;
     if (late) {
       vec3 cloud = dot(uSkyLit, vec3(0.3333)) * vec3(0.86, 0.96, 1.18) * (0.55 + 0.45 * exp2(1.4 * l)) + uAfter * to * (0.05 + 0.22 * exp2(2.0 * l) * (1.0 - 0.8 * smoothstep(0.35, 0.95, h)));
-      c = mix(c, cloud, 0.85 * a * a * (3.0 - 2.0 * a));
+      c = mix(c, cloud, 0.6 * a);
       continue;
     }
     // Its thin edge lets the sun through, most where the sun stands behind it; its heart is grey underneath.
@@ -159,7 +158,7 @@ uniform sampler2D uClouds;
 uniform vec3 uSkyLit, uAfter, uSunLit, uSunWay;
 uniform float uHaze, uAge;   // uAge: the clouds' clock, in lives of a cloud
 uniform vec4 uDrift;         // how far the low layer has gone, and the high one, in tiles
-${CHANCE}vec4 cloudsAt(vec2 at, float soft) { return texture(uClouds, at, soft); }
+${CHANCE}vec4 cloudsAt(vec2 at, float soft) { return soft > 0.0 ? textureLod(uClouds, at, soft) : texture(uClouds, at); }
 ${LATE}${CLOUDY}
 `;
 
@@ -181,6 +180,7 @@ vec2 toBars(vec2 at) { return vec2(min(abs(at.x), vHalf.x - abs(at.x)), 0.5 * vH
 // What weather leaves on a roof, as the share of the light it keeps back: x, a film over all of it, on each pane its own, with the tracks and the rings of dried drops, and y,
 // what gathers where water stands. It runs to both sides, from the bar down the middle, and at each pane's lower edge it dries: there lie silt and a little moss, most in the corners.
 // wide: how much of the glass a dot covers. What is finer than that is left out: a dot looks at one place of it, and would tell a drop here and none there.
+float tracks = 1.0;
 vec2 dirtAt(vec2 at, float wide) {
   vec2 bars = toBars(at);
   float low = max(vHalf.x - abs(at.x) - ${f(GLAZING.edge + 0.012)}, 0.0), side = max(bars.y - ${f(GLAZING.gasket / 2)}, 0.0), top = max(bars.x - ${f(GLAZING.gasket / 2)}, 0.0);
@@ -191,7 +191,7 @@ vec2 dirtAt(vec2 at, float wide) {
   silt = max(silt, 0.8 * blot * (0.3 + 1.2 * fine) * exp(-min(side, top) / 0.006));
   vec2 pane = floor((at + vHalf.xy) / vHalf.xz);
   float film = (0.03 + 0.07 * speck(vec3(pane, 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, 8.0)));
-  film += 0.11 * smoothstep(0.42, 0.9, noise(vec3(at.y * 14.0, at.x * 1.3, 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
+  film += 0.11 * tracks * smoothstep(0.42, 0.9, noise(vec3(at.y * 14.0, at.x * 1.3, 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
   if (wide < 0.012) for (int k = 0; k < 2; k++) {
     vec2 cell = at * (k == 0 ? 26.0 : 61.0) + float(k) * 7.3, i = floor(cell), o = fract(cell) - 0.5;
     float any = speck(vec3(i, 11.0 + float(k * 10))), round_ = 0.05 + 0.14 * speck(vec3(i, 12.0 + float(k * 10)));
@@ -233,6 +233,8 @@ ${ON_GLASS}void main() {
   vec3 c = min(cloudySky(d), vec3(200.0));
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), leaf = leafAt(vAside, 0.5 * wide);
+  // Lit from below they would be stripes across a dark sky.
+  if (uSunLit.g <= 0.0) tracks = 0.12;
   vec2 dirt = dirtAt(vAside, 0.5 * wide);
   if (uSunLit.g > 0.0) {
     // Two panes, four faces: a look that slants meets more of the room in them and less of the sky.
