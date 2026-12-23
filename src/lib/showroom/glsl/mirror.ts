@@ -182,7 +182,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
 // How much of the sun the roof lets in to a place, whatever else stands in the room (as sunAt has it), and how far up a ray has to be clear.
 float sunOver(vec3 p, float wide, out float up) {
   float far = (uHigh.x - p.y) / uSunWay.y;
-  up = p.y > uHigh.y - 0.0005 ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
+  up = p.y > uHigh.y - 0.0005 ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - BELOW;
   return roofLets(p, far, wide);
 }
 // The sun where a room has a mirror: what comes straight, and what comes up from a mirror floor, as from a sun as far under the floor as the
@@ -193,9 +193,8 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
   if (uSunLit.g <= 0.0) return vec3(0.0);
   vec3 s = uSunWay;
   if (uRest > 0.5) {
-    vec3 a = normalize(vec3(-s.z, 0.0, s.x)), b = cross(a, s);
     float round_ = 6.2831853 * r.y;
-    s += sunWide() * sqrt(r.x) * (cos(round_) * a + sin(round_) * b);
+    s.xz += 1.2 * sunWide() * sqrt(r.x) * vec2(cos(round_), sin(round_));
   }
   vec3 down = vec3(s.x, -s.y, s.z);
   float up = 0.0, on = 0.0, back = 0.0, facing = dot(n, uSunWay), under = p.y > 0.002 && uMirror[0].a > 0.5 ? dot(n, down) : 0.0, far = p.y / s.y, blur = wide + ${f(2 * SUN_DISC)} * far, waves = 1.0;

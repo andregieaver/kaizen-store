@@ -1,6 +1,7 @@
 // Test support for the photoreal look (D1080): the memory it takes on the graphics card, which photo-plan.ts's numbers are chosen by. Not imported by the app.
 
 import { PATCH } from "./glsl/patch";
+import { ROUND } from "./glsl/round";
 
 /**
  * The bytes on the graphics card of the pictures the room is drawn into: `walk` dots on the move, `page` dots at rest. `adds`: the card adds up
@@ -28,7 +29,7 @@ export function drawnBytes({ page, walk, edges, adds, garden = null, sky, dull =
 export function readBytes({ light, works, small, clouds }: { light: number; works: number; small: number; clouds: number }) {
   const mips = 4 / 3;
   return {
-    light: light * light * 8,
+    light: light * (light + ROUND) * 8,
     floor: 2048 * 2048 * 4 * mips,
     oak: 1024 * 1024 * 4 * mips,
     plaster: 1024 * 1024 * 4 * mips,

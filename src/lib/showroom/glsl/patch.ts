@@ -2,11 +2,11 @@
 // lies on the glass (`sky.ts`). First as sharp as it is, then as the sun's own breadth blurs it on the way down, and as the haze does where a thin
 // cloud is before the sun. The floor, the walls and all that stands in the room look it up there: one look, whatever there is on the roof.
 
-import { CHANCE, ON_GLASS, SKY_SIDE, UNDER_SKY } from "./sky";
+import { CHANCE, ON_GLASS, SHARED, SKY_SIDE } from "./sky";
 import { f } from "./words";
 
 /** The picture's dots: the two openings from above beside one another, each half as wide as the picture is, and over them, in a corner, the sky's own small picture. */
-export const PATCH = { wide: UNDER_SKY, long: UNDER_SKY, high: UNDER_SKY + SKY_SIDE } as const;
+export const PATCH = { wide: SHARED[0], long: SHARED[1] - SKY_SIDE, high: SHARED[1] } as const;
 /** So far round an opening it goes, in metres. What little strays further is let go softly, or its end would be a line on the floor. */
 const MARGIN = 0.5;
 /** The sharp one, of both openings, has so many dots each way. */
@@ -25,6 +25,9 @@ const BENT = 1.6;
 export const ROOF_LETS = /* glsl */ `
 uniform float uHazy;
 uniform vec2 uPasses;
+// A ray up to it ends under the ceiling's rail and its lamps. None of the sun that comes by the opening meets them; the haze that is seen from beside the patch would, for its ray
+// goes to the sun's middle, and the rail was drawn into that soft light as a dark line.
+const float BELOW = 0.4;
 // How wide the sun is where a ray looks for it: all else in the room throws softer shadows, too, while the sky is hazy.
 float sunWide() { return ${f(SUN_DISC)} + ${f(2.5 * SUN_DISC)} * uHazy; }
 // Where only a part of it is seen its light is a little warmer.
@@ -34,9 +37,9 @@ vec3 sunny(float much) { return pow(vec3(much), vec3(0.93, 1.0, 1.12)); }
 float roofLets(vec3 p, float far, float wide) {
   vec2 q = p.xz + uSunWay.xz * far;
   int i = abs(q.y - uRoof[1].y) < uRoof[1].w + ${f(MARGIN)} ? 1 : 0;
-  vec2 at = (q - uRoof[i].xy) / (uRoof[i].zw + ${f(MARGIN)});
-  if (max(abs(at.x), abs(at.y)) > 0.98) return 0.0;
   if (p.y > uHigh.y - 0.0005) return 1.0;
+  // All round its rim the picture is black: so is everything further out.
+  vec2 at = clamp((q - uRoof[i].xy) / (uRoof[i].zw + ${f(MARGIN)}), -0.99, 0.99);
   vec3 lets = textureLod(uSkyLow, vec2(0.5 * float(i), 0.0) + (at + 1.0) * vec2(0.25, ${f((0.5 * PATCH.long) / PATCH.high)}), 0.0).rgb;
   float soft = min(1.0 - p.y / uHigh.x + 12.0 * wide, 1.0);
   return mix(mix(lets.g, lets.r, soft), lets.b, uHazy * soft) * (1.0 + uPasses.x * sin(q.x - 0.6 * q.y + uPasses.y));
