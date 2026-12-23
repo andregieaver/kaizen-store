@@ -71,6 +71,16 @@ designs come later.
   ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
   (`cameraFor()`), and further down for a picture full of sky or sun (`closesFor()`). A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
+- **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone, marble, dark limestone and chequered tiles
+  are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade, a shine and
+  a lean (up to 0.15 degrees) of its own, so what the floor mirrors breaks from piece to piece and nothing repeats in two rooms. Joints
+  and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
+  up, the trowel's sweeps, broad patches, a hairline crack in some panels, sawn cuts with worn edges, and a duller strip along the walls. The
+  tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts`) and the owner's colour stays what bounces.
+  *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
+  ordinary look. Where the pictures come from: `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of
+  `brushed_concrete`, `boards.webp` (eight oak boards, for both wooden floors) Poly Haven's `wood_floor`, all CC0; `stones.webp` (marble in its left half,
+  limestone in its right, both for the tiles) is our own, made by a script from noise. A visitor fetches only the one of the floor that lies there, 330 to 460 kB.
 - **What opens the room.** On a store's page: the online shop is on and the store's account has the Showroom extension
   (`showroomFacts().open`, kept with the store's tag and no longer than the extension lasts by date). Without it the page shows the same
   works as a product grid, so nothing an owner published disappears when a trial ends. A browser without scripts or 3D, a fetch that failed

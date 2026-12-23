@@ -220,7 +220,7 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
       // Wood shines across its grain: seen along it, it is darker than seen from the side.
       vec2 h = normalize(uEye - p).xz;
       float c = dot(h, l.along);
-      s.tone *= 1.0 + 0.10 * (dot(h, h) - 2.0 * c * c);
+      s.tone *= 1.0 + 0.10 * min(grain, 1.0) * (dot(h, h) - 2.0 * c * c);
     }
   }
 }
