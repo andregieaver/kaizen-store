@@ -18,6 +18,10 @@ paths:
   distinct from`: the ratchet counts that wording per file and only lets it fall (D622).
   A read of `product_media`, `product_variants` or `selling_plans` by product names the store too (`v.store_id = p.store_id and
   v.product_id = p.id`), so the `(store_id, product_id)` indexes serve it (D1035, D1038, `product-lookups.scan.test.ts`).
+- A job claims its batch as `with due as materialized (select id … order by … limit n for update skip locked) update … t set … from due
+  where t.id = due.id returning …`. In `where id in (select … limit n for update …)` Postgres may run the select again for each row, and
+  the limit is no limit (`queue-claims.scan.test.ts` refuses it; `queue-claims.int.test.ts` runs each queue's claim). `returning` promises
+  no order: work that needs one reads its rows again with `order by`, as `deliverDue()` does.
 - New server code logs through `log(level, event, fields, error)` (`src/server/log.ts`: one JSON line, ids and counts, never a
   person's data or a secret, D400: no `console.error` is left in `src/server` but `log.ts`). Every cron route has a `maxDuration`
   and runs inside `trackedRoute()`/`tracked()`, and the five-minute dispatcher runs each job through `runJobs()`

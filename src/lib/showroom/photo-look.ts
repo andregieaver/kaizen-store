@@ -2,7 +2,7 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, SKYLIGHTS } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS } from "./options";
 import type { FloorKey, LampKey, MoodKey, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
@@ -11,11 +11,11 @@ import type { Stuff } from "./solid";
 export const LIGHTS = ["sky", "sun", "spots", "strips", "halo"] as const;
 export type LightName = (typeof LIGHTS)[number];
 
-/**
- * Whether the photoreal look can draw a room with these choices. Not yet (they come with its next steps): a mirror ceiling, and any floor
- * but the concrete. Such a room keeps the ordinary look, and its settings say so (`photoWaits()`).
- */
-export const photoDraws = (options: RoomOptions): boolean => options.floor === "concrete" && options.ceiling !== "mirror";
+/** Whether a room has glass on the garden: then the look has the garden's part of its shader, and draws the garden (`photo-garden.ts`). */
+export const glazed = ({ garden, cornerWest, cornerEast, garden2, corner2West, corner2East, passage }: RoomOptions): boolean =>
+  garden || cornerWest || cornerEast || (PASSAGES[passage].rooms > 1 && (garden2 || corner2West || corner2East));
+/** Whether the photoreal look can draw a room with these choices: all but a mirror underfoot or overhead, which come with a step of their own. One it cannot keeps the ordinary look, and its settings say so (`photoWaits()`). */
+export const photoDraws = ({ floor, ceiling }: RoomOptions): boolean => floor !== "mirror" && ceiling !== "mirror";
 
 /** A colour as amounts of light, from the six digits it is written with. */
 export function amounts(hex: string): Triple {

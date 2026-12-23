@@ -200,15 +200,31 @@ async function secondCopy(id: string, storeId: string | null, messageId: string 
 
 export type InboundRun = { done: number; refused: number; failed: number };
 
-/** Takes the emails waiting (or one, `only`) and processes each; a failure is tried again later, `INBOUND_TRIES` in all. Never throws. */
+/** A received email as a run takes it. */
+const EMAIL_ROW = z.object({
+  id: col.uuid,
+  provider_id: col.text,
+  store_id: col.uuid.nullable(),
+  conversation_id: col.uuid.nullable(),
+  from_address: col.text,
+  subject: col.textOrNull,
+  message_id: col.textOrNull,
+  received_at: col.timestamp,
+  purpose: z.enum(["support", "filing", "books"]),
+  tries: col.int,
+});
+type EmailRow = z.infer<typeof EMAIL_ROW>;
+
+/**
+ * Takes the emails waiting (or one, `only`), the oldest where there are more than a run takes, and processes each, in no promised order
+ * (`returning` has none); a failure is tried again later, `INBOUND_TRIES` in all. Never throws.
+ */
 export async function processInboundEmails(deps: InboundDeps & { only?: string; limit?: number } = {}): Promise<InboundRun> {
   const out: InboundRun = { done: 0, refused: 0, failed: 0 };
-  let rows: Row[];
+  let rows: EmailRow[];
   try {
-    rows = await db().execute<Row>(sql`
-      update commerce.support_inbound_emails e set status = 'running', tries = e.tries + 1,
-        claimed_until = now() + make_interval(mins => ${INBOUND_CLAIM_MINUTES})
-      where e.id in (
+    rows = await typedRows(EMAIL_ROW, sql`
+      with due as materialized (
         select id from commerce.support_inbound_emails
         where ((status = 'pending' or (status = 'running' and claimed_until < now())) and tries < ${INBOUND_TRIES}
             -- Emails Resend would not give us with our key are read again now and then, so a fixed key reads them (D332).
@@ -217,7 +233,10 @@ export async function processInboundEmails(deps: InboundDeps & { only?: string; 
         order by created_at limit ${deps.limit ?? 20}
         for update skip locked
       )
-      returning e.*
+      update commerce.support_inbound_emails e set status = 'running', tries = e.tries + 1,
+        claimed_until = now() + make_interval(mins => ${INBOUND_CLAIM_MINUTES})
+      from due where e.id = due.id
+      returning e.id, e.provider_id, e.store_id, e.conversation_id, e.from_address, e.subject, e.message_id, e.received_at, e.purpose, e.tries
     `);
     // Emails whose tries ran out while held by a run that never finished.
     if (!deps.only) {
@@ -231,7 +250,7 @@ export async function processInboundEmails(deps: InboundDeps & { only?: string; 
     return out;
   }
   for (const row of rows) {
-    const id = String(row.id);
+    const { id } = row;
     try {
       const result = await processOne(row, deps);
       await db().execute(sql`
@@ -248,7 +267,7 @@ export async function processInboundEmails(deps: InboundDeps & { only?: string; 
       } else out.refused += 1;
     } catch (error) {
       out.failed += 1;
-      log("warn", "support.inbound_failed", { id, tries: Number(row.tries) }, error);
+      log("warn", "support.inbound_failed", { id, tries: row.tries }, error);
       await db()
         .execute(sql`
           update commerce.support_inbound_emails set claimed_until = null,
@@ -287,28 +306,28 @@ async function fetchEmail(providerId: string, deps: InboundDeps): Promise<Receiv
 const fails = (value: unknown) => String((value as { result?: unknown } | null)?.result ?? value ?? "").toLowerCase() === "fail";
 
 /** A mail to a store's filing address (S5, D476): read as every received email is, then filed on its people (`fileReceived()`). */
-async function fileOne(row: Row, storeId: string | null, deps: InboundDeps): Promise<Outcome> {
+async function fileOne(row: EmailRow, storeId: string | null, deps: InboundDeps): Promise<Outcome> {
   const env = deps.env ?? processEnv();
   if (!storeId) return refused("unknown_address");
-  const email = await fetchEmail(String(row.provider_id), deps);
+  const email = await fetchEmail(row.provider_id, deps);
   if (email === "key_refused") return { status: "failed", reason: "key_refused" };
   if (!email) return refused("not_set_up");
   const headers = email.headers ?? {};
-  const machine = automated(email.from ?? String(row.from_address), headers, emailSettings(env)?.from ?? null);
+  const machine = automated(email.from ?? row.from_address, headers, emailSettings(env)?.from ?? null);
   if (machine) return refused(machine);
   if (fails(email.authentication?.dmarc)) return refused("dmarc_fail");
   const list = (name: string) => (headerOf(headers, name) ?? "").split(",").map((part) => part.trim()).filter(Boolean);
   const filed = await fileReceived(
     storeId,
     {
-      from: email.from ?? String(row.from_address),
+      from: email.from ?? row.from_address,
       to: list("to"),
       cc: list("cc"),
-      subject: cleanSubject(email.subject ?? (row.subject ? String(row.subject) : null)),
+      subject: cleanSubject(email.subject ?? row.subject),
       text: email.text ?? null,
       html: email.html ?? null,
-      messageId: messageIdOf(email.message_id ?? (row.message_id ? String(row.message_id) : headerOf(headers, "message-id"))),
-      sentAt: new Date(String(row.received_at ?? new Date().toISOString())).toISOString(),
+      messageId: messageIdOf(email.message_id ?? (row.message_id || headerOf(headers, "message-id"))),
+      sentAt: row.received_at,
     },
     env,
   );
@@ -319,19 +338,19 @@ async function fileOne(row: Row, storeId: string | null, deps: InboundDeps): Pro
  * A mail to a store's books address (D504): its PDFs and pictures kept in the books' inbox (`keepInboxAttachments()`). A supplier's own
  * billing system sends it, so mail sent by a machine is taken; mail that fails DMARC is not.
  */
-async function booksOne(row: Row, storeId: string | null, deps: InboundDeps): Promise<Outcome> {
+async function booksOne(row: EmailRow, storeId: string | null, deps: InboundDeps): Promise<Outcome> {
   if (!storeId) return refused("unknown_address");
-  const email = await fetchEmail(String(row.provider_id), deps);
+  const email = await fetchEmail(row.provider_id, deps);
   if (email === "key_refused") return { status: "failed", reason: "key_refused" };
   if (!email) return refused("not_set_up");
   if (fails(email.authentication?.dmarc)) return refused("dmarc_fail");
   const kept = await keepInboxAttachments(
     storeId,
     {
-      providerId: String(row.provider_id),
-      from: email.from ?? String(row.from_address),
-      subject: cleanSubject(email.subject ?? (row.subject ? String(row.subject) : null)),
-      receivedAt: new Date(String(row.received_at ?? new Date().toISOString())).toISOString(),
+      providerId: row.provider_id,
+      from: email.from ?? row.from_address,
+      subject: cleanSubject(email.subject ?? row.subject),
+      receivedAt: row.received_at,
       attachments: Array.isArray(email.attachments) ? (email.attachments as ReceivedAttachment[]) : [],
     },
     { fetch: deps.fetch, env: deps.env, storage: deps.storage },
@@ -339,11 +358,11 @@ async function booksOne(row: Row, storeId: string | null, deps: InboundDeps): Pr
   return kept.status === "done" ? { status: "done" } : refused(kept.reason ?? "refused");
 }
 
-async function processOne(row: Row, deps: InboundDeps): Promise<Outcome> {
+async function processOne(row: EmailRow, deps: InboundDeps): Promise<Outcome> {
   const env = deps.env ?? processEnv();
   if (!inboundDomain(env.SUPPORT_INBOUND_DOMAIN)) return refused("not_set_up");
-  const storeId = row.store_id ? String(row.store_id) : null;
-  const from = String(row.from_address);
+  const storeId = row.store_id;
+  const from = row.from_address;
   if (row.purpose === "filing") return fileOne(row, storeId, deps);
   if (row.purpose === "books") return booksOne(row, storeId, deps);
   const desk = systemDesk(storeId);
@@ -352,7 +371,7 @@ async function processOne(row: Row, deps: InboundDeps): Promise<Outcome> {
   const site = await siteOf(storeId);
   if (!site) return refused("store_closed");
 
-  const email = await fetchEmail(String(row.provider_id), deps);
+  const email = await fetchEmail(row.provider_id, deps);
   if (email === "key_refused") return { status: "failed", reason: "key_refused" };
   if (!email) return refused("not_set_up");
   const headers = email.headers ?? {};
@@ -370,15 +389,15 @@ async function processOne(row: Row, deps: InboundDeps): Promise<Outcome> {
   if (Number(counts?.sender ?? 0) >= INBOUND_PER_SENDER_HOUR) return refused("sender_limit");
   if (Number(counts?.desk ?? 0) >= INBOUND_PER_DESK_DAY) return refused("desk_limit");
 
-  const messageId = messageIdOf(email.message_id ?? (row.message_id ? String(row.message_id) : headerOf(headers, "message-id")));
+  const messageId = messageIdOf(email.message_id ?? (row.message_id || headerOf(headers, "message-id")));
   // A reply address names its conversation; an email to the desk's own address may still continue one by its headers (D332).
-  const named = row.conversation_id ? String(row.conversation_id) : await threadOfHeaders(desk, from, referencedIds(headers));
+  const named = row.conversation_id ?? (await threadOfHeaders(desk, from, referencedIds(headers)));
   const thread = named ? await existingThread(desk, named, from) : null;
-  const message = messageOf({ text: email.text ?? null, html: email.html ?? null, subject: email.subject ?? (row.subject ? String(row.subject) : null) }, { withSubject: thread === null });
+  const message = messageOf({ text: email.text ?? null, html: email.html ?? null, subject: email.subject ?? row.subject }, { withSubject: thread === null });
   if (!message.body) return refused("empty");
 
   const spoken = inEmailLanguage(site, message.body);
-  const conversationId = thread ?? (await newConversation(desk, settings, spoken, { from, name: displayName(email.from ?? ""), subject: cleanSubject(email.subject ?? (row.subject ? String(row.subject) : null)), messageId }));
+  const conversationId = thread ?? (await newConversation(desk, settings, spoken, { from, name: displayName(email.from ?? ""), subject: cleanSubject(email.subject ?? row.subject), messageId }));
   if (thread) {
     await db().execute(sql`
       update commerce.support_conversations set email_message_id = coalesce(${messageId}, email_message_id),
