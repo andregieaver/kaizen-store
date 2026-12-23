@@ -23,7 +23,7 @@ import { GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
 import { SLAT, STUFFS } from "./solid";
 
-export { GATHER_FRAGMENT } from "./glsl/dull";
+export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
 export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
@@ -160,11 +160,7 @@ export const NEAR_FRAGMENT = /* glsl */ `
 precision highp float;
 in vec2 vDisc;
 flat in float vHole;
-out vec4 outColor;
-void main() {
-  if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; }
-  outColor = vec4(1.0);
-}`;
+void main() { if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; } }`;
 
 export const PHOTO_FRAGMENT = /* glsl */ `
 ${PHOTO_COMMON}
@@ -430,7 +426,7 @@ void main() {
     }
     if (!lies) sum += looks;
 #ifdef DULL
-    outGleam = vec4(0.0, 0.0, 0.0, 1.0);
+    outGleam = vec3(0.0);
 #endif
     float beside;
     bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
@@ -469,7 +465,7 @@ void main() {
           // A frame shines under its lamp, but its bars are narrow: few rays from a dull floor find them, and each would stay as a speck.
           if (k > passed) lamps = held(lamps, uUsual * mix(60.0, 0.35, smoothstep(0.03, 0.08, s.rough)));
 #ifdef DULL
-          if (first) outGleam = vec4(min(lamps / max(sent, 0.01), vec3(400.0)), 1.0); else
+          if (first) outGleam = min(lamps / max(sent, 0.01), vec3(400.0)); else
 #endif
           sum += through * lamps;
         }
@@ -611,12 +607,13 @@ void main() {
     }
 #ifdef DULL
     outColor = vec4(min(sum, vec3(200.0)), 1.0);
-    outFar = vec4(min(reach, 60.0), s.rough, far, 1.0);
+    outFar = vec2(min(reach, 60.0), s.rough);
+    handOver();
     return;
 #endif
   }
 #ifdef DULL
-  outColor = outFar = outGleam = vec4(0.0);
+  outPacked = uvec4(0u);
 #else
   vec3 shown = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
   // Pressed first, then mixed, as the pictures at rest add up: or in the sun, where all is burnt out, no more than single dots would be left of the line.
