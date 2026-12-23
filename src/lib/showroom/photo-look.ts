@@ -151,7 +151,7 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
   const further = Math.min(2.3, -0.5 * Math.log2(pale));
   const sunny = brightness(by(look.lights.sun, felt.sun ?? FELT.sun)) / light;
   const taken = plain.map((c, i) => 1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) as Triple;
-  const left = plain.map((c, i) => (c / white / (1 + (c / white - 1) * look.white)) ** SHARED) as Triple;
+  const left = plain.map((c) => (c / white / (1 + (c / white - 1) * look.white)) ** SHARED) as Triple;
   return {
     open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.3),
     white: taken,
