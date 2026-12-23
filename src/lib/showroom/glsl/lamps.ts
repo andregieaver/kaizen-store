@@ -72,7 +72,13 @@ float sheen(vec3 v, vec3 l, vec3 n, float a, float f0) {
 }
 // How much of a lamp mirrored in a dull surface is reckoned (gleam), so far off; what is left of it the rays have to find.
 float reckoned(float rough, float far) { return smoothstep(0.06, 0.12, rough) * (1.0 - smoothstep(0.36, 0.46, rough)) * smoothstep(0.08, 0.2, far); }
-// How much of lamp or lit strip i a dull surface sends on along v, were nothing in between. It is asked at one place, r: on a lens anywhere
+// Whether the wall between two rooms leaves the way from p along d open: only the opening in it does. The other room's lamps are most of them.
+bool openTo(vec3 p, vec3 d) {
+  if (uDoor.x <= 0.0) return true;
+  vec2 t = (uDoor.zw - p.z) / d.z, off = max(abs(p.x + t * d.x) - uDoor.x, p.y + t * d.y - uDoor.y);
+  return !(t.x > 0.0 && t.x < 1.0 && off.x > 0.03 || t.y > 0.0 && t.y < 1.0 && off.y > 0.03);
+}
+// How much of lamp or lit strip i a dull surface sends on along v, were nothing in between but the wall to the other room. It is asked at one place, r: on a lens anywhere
 // (spread) or its middle, on a strip most often where the surface mirrors it most. d: from p to that place; lit: how bright it is there.
 float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec2 r, bool spread, out vec3 d, out vec3 lit) {
   float a = rough * rough, much;
@@ -103,7 +109,7 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     float far2 = dot(d, d);
     much = at.w * abs(dot(two.xyz, d)) / (far2 * sqrt(far2)) * (to - from) * (wide * wide + x * x) / wide * reckoned(rough, sqrt(far2));
   }
-  return much * sheen(v, normalize(d), n, a, f0) * lit.g;
+  return openTo(p, d) ? much * sheen(v, normalize(d), n, a, f0) * lit.g : 0.0;
 }
 // The lamps and the lit strips as a dull surface mirrors them. A ray would find one of them once in a hundred times, and leave sparkle. So all
 // of them are reckoned together, and let through by one ray to one of them, each as often as it counts.

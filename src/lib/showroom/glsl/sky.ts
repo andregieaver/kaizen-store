@@ -105,6 +105,16 @@ vec3 daySky(vec3 d) {
 }
 `;
 
+const EVE = /* glsl */ `
+// After sunset the clouds lie as broad soft bands: they take from the blue, and give back a little of the glow that lights them from below.
+vec3 eveSky(vec3 d) {
+  vec2 at = d.xz * ${f(1 + ROUND)} / (max(d.y, 0.0) + ${f(ROUND)});
+  at += 0.5 * vec2(noise(vec3(at * 1.7, 21.0)), noise(vec3(at * 1.7, 22.0)));
+  float bands = 0.6 * noise(vec3(at * vec2(1.3, 3.1), 23.0)) + 0.27 * noise(vec3(at * vec2(3.4, 7.3), 24.0)) + 0.13 * noise(vec3(at * vec2(8.0, 15.0), 25.0));
+  return lateSky(d) * (1.0 - 0.45 * smoothstep(0.38, 0.72, bands)) + uAfter * 0.13 * smoothstep(0.42, 0.8, bands);
+}
+`;
+
 /** The live sky's own numbers and clouds, for a shader that has all else of it: a mirror shows the sky as the roof's glass does (`mirror.ts`). */
 export const SKY_IN_MIRROR = /* glsl */ `
 uniform sampler2D uClouds;
@@ -112,7 +122,7 @@ uniform float uAge, uBare;
 uniform vec4 uDrift;
 // How wide a dot is on the clouds is not known in the middle of a ray's way: they are read at one fineness.
 vec4 cloudsAt(vec2 at) { return textureLod(uClouds, at, 0.7); }
-${DAY.replaceAll("texture(uClouds, ", "cloudsAt(")}`;
+${DAY.replaceAll("texture(uClouds, ", "cloudsAt(")}${EVE}`;
 
 /**
  * The live sky. Two layers of photographed cloud drift over one another, each at its own pace: high ice and small flocks, slow, and under them
@@ -132,15 +142,7 @@ float noise(vec3 p) {
   return mix(mix(mix(speck(i), speck(i + vec3(1, 0, 0)), f.x), mix(speck(i + vec3(0, 1, 0)), speck(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(speck(i + vec3(0, 0, 1)), speck(i + vec3(1, 0, 1)), f.x), mix(speck(i + vec3(0, 1, 1)), speck(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-${LATE}
-${DAY}
-// After sunset the clouds lie as broad soft bands: they take from the blue, and give back a little of the glow that lights them from below.
-vec3 eveSky(vec3 d) {
-  vec2 at = d.xz * ${f(1 + ROUND)} / (max(d.y, 0.0) + ${f(ROUND)});
-  at += 0.5 * vec2(noise(vec3(at * 1.7, 21.0)), noise(vec3(at * 1.7, 22.0)));
-  float bands = 0.6 * noise(vec3(at * vec2(1.3, 3.1), 23.0)) + 0.27 * noise(vec3(at * vec2(3.4, 7.3), 24.0)) + 0.13 * noise(vec3(at * vec2(8.0, 15.0), 25.0));
-  return lateSky(d) * (1.0 - 0.45 * smoothstep(0.38, 0.72, bands)) + uAfter * 0.13 * smoothstep(0.42, 0.8, bands);
-}
+${LATE}${DAY}${EVE}
 vec3 liveSky(vec3 d) { return uSunLit.g > 0.0 ? daySky(d) : eveSky(d); }
 `;
 
