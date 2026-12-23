@@ -6,6 +6,7 @@ import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom } from "./light-map";
 import type { RoomChoices, Triple } from "./options";
 import { mirrorsOf, SUN_WAY } from "./photo-look";
+import { planFor } from "./photo-plan";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { dot, LEDGE, solidRoom, STUFFS } from "./solid";
@@ -160,4 +161,8 @@ it("tints a mirror as its owner chose, and a floor that is none not at all", () 
   const options = openingOptions({ works: WORKS, options: { floor: "mirror", floorTint: "smoke" } });
   expect(mirrorsOf(options).floor![0]).toBeLessThan(0.35);
   expect(mirrorsOf(openingOptions({ works: WORKS, options: { floor: "oak", floorTint: "smoke" } }))).toEqual({});
+});
+
+it("shows a full room's works as finely as a small one's on a computer, and no finer than a phone has memory for", () => {
+  expect([planFor(false).small(20), planFor(false).small(20, true), planFor(true).small(20, true)]).toEqual([256, 512, 256]);
 });

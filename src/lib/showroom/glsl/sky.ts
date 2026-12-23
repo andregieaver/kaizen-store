@@ -55,7 +55,7 @@ precision highp sampler2D;
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uFrom;
-float third(int k) { int wide = textureSize(uFrom, 0).x; return texelFetch(uFrom, ivec2(vUv * float(wide - ${2 * CLOUD_RIM})) + ${CLOUD_RIM} + ivec2(0, wide * k), 0).r; }
+float third(int k) { vec2 size = vec2(textureSize(uFrom, 0)); return textureLod(uFrom, (vUv * (size.x - ${2 * CLOUD_RIM}.0) + ${CLOUD_RIM}.0 + vec2(0.0, size.x * float(k))) / size, 0.0).r; }
 void main() { outColor = vec4(third(0), third(1), third(2), 1.0); }`;
 
 const DAY = /* glsl */ `
