@@ -745,7 +745,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const z = dot(to, aim) / far;
     const middling = beam(dot(to, a) / far / z / wide[0], dot(to, head.y) / far / z / wide[1], z);
     const facing = -dot(to, p.z) / far;
-    const strong = sort === "flood" ? 0.84 : 1 + 0.18 * by(7);
+    // Works in rows are lit together: whoever set the lamps turned each down by what its neighbours throw on its work, or a block of small works would glare beside a large one.
+    const together = (q: HungWork) => (q.room === placement.room && q.run === placement.run ? Math.exp(-(((q.s - placement.s) / 0.75) ** 2) - ((q.y - placement.y) / 0.75) ** 2) : 0);
+    const strong = (sort === "flood" ? 0.84 : 1 + 0.18 * by(7)) / (placement.rows ? plan.placements.reduce((sum, q) => sum + together(q), 0) : 1);
     // A flap ends the light beside the work, never on it.
     const flapped = Math.sign(by(8)) || 1;
     const edge = add(to, times(p.x, (flapped * placement.w) / 2));
