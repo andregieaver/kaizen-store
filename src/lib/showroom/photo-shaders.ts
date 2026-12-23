@@ -21,7 +21,7 @@ import { SLAT, STUFFS } from "./solid";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
 export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
-export { CLOUDS_FRAGMENT } from "./glsl/sky";
+export { CLOUD_RIM, CLOUDS_FRAGMENT } from "./glsl/sky";
 
 export const PHOTO_COMMON = /* glsl */ `
 precision highp float;

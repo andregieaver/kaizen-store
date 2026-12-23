@@ -45,6 +45,9 @@ const ROUND = 0.35;
 /** The high layer's tile is so much larger than the low one's. */
 export const HIGH_TILE = 1.3;
 
+/** Each of their pictures has so many dots of what comes after its edge round it, which kept the packing from leaving a line where it meets itself. */
+export const CLOUD_RIM = 16;
+
 /** The clouds as they are fetched, three grey pictures under one another, put into one: how deep in a heaped cloud a dot lies, that cloud's light in stops, and how much high cloud there is. */
 export const CLOUDS_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -52,8 +55,7 @@ precision highp sampler2D;
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uFrom;
-// Each has a rim of what comes after its edge, which kept the packing from leaving a line there: it is left out here.
-float third(int k) { int wide = textureSize(uFrom, 0).x; return texelFetch(uFrom, ivec2(vUv * float(wide - 32)) + 16 + ivec2(0, wide * k), 0).r; }
+float third(int k) { int wide = textureSize(uFrom, 0).x; return texelFetch(uFrom, ivec2(vUv * float(wide - ${2 * CLOUD_RIM})) + ${CLOUD_RIM} + ivec2(0, wide * k), 0).r; }
 void main() { outColor = vec4(third(0), third(1), third(2), 1.0); }`;
 
 /**

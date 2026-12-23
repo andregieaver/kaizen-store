@@ -17,7 +17,7 @@ import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, PROUD } from "./options";
-import type { FloorKey, RoomOptions, Triple } from "./options";
+import type { FloorKey, MoodKey, RoomOptions, Triple } from "./options";
 import { photoGarden } from "./photo-garden";
 import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
@@ -105,7 +105,7 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; floor: FloorKey; sharp: number; calm: () => boolean; changed: () => void; /** Where the room has windows. */ garden: GardenSeen | null }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; floor: FloorKey; mood: MoodKey; sharp: number; calm: () => boolean; changed: () => void; /** Where the room has windows. */ garden: GardenSeen | null }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
@@ -466,7 +466,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
     film.uniforms.uGlow.value = look.glow;
     film.uniforms.uCorners.value = look.corners;
-    return mixLights();
+    return Promise.all([mixLights(), look.sun[1] > 0 ? clouds() : null]).then(() => undefined);
   }
 
   /** A work's picture as the room holds it just now, sharper or duller as the visitor comes and goes. */
@@ -646,7 +646,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const m = camera.matrixWorld.elements;
     const high = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
     const view: View = { eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] };
-    return closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY));
+    // No further than a sunlit cloud asks for: under tinted glass it is not so bright.
+    const most = Math.log2(0.85 * look.seenSky[1] * look.bare) + opened;
+    return Math.min(Math.max(0, most), closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY)));
   }
 
   let shut = 0; // how far it has closed for that by now
@@ -756,23 +758,30 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     map.needsUpdate = true;
     uniforms.uSkyLow.value = map;
   }
-  /** The clouds' three pictures, put into one that goes on where it ends. */
-  async function clouds() {
-    const from = new THREE.Texture(await pictureAt(`${setup.materials}clouds.webp`));
-    from.format = THREE.RedFormat;
-    from.flipY = false;
-    from.generateMipmaps = false;
-    from.minFilter = from.magFilter = THREE.NearestFilter;
-    from.needsUpdate = true;
-    if (gone) return;
-    const side = (from.image as HTMLImageElement).naturalWidth - 2 * 16;
-    const made = keep(new THREE.WebGLRenderTarget(side, side, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, setup.sharp) }));
-    cloudy.uniforms.uFrom.value = from;
-    run(cloudy, made);
-    renderer.setRenderTarget(null);
-    from.dispose();
-    sky.uniforms.uClouds.value = made.texture;
-  }
+  /** The clouds, asked for by day only: their three pictures, put into one that goes on where it ends. Where they do not come the sky is clear. */
+  let coming: Promise<void> | null = null;
+  const clouds = () =>
+    (coming ??= pictureAt(`${setup.materials}clouds.webp`).then(
+      (picture) => {
+        const [wide, tall] = [picture.naturalWidth, picture.naturalHeight];
+        if (gone || tall > renderer.capabilities.maxTextureSize) return;
+        const from = new THREE.Texture(picture);
+        from.format = THREE.RedFormat;
+        from.flipY = false;
+        from.generateMipmaps = false;
+        from.minFilter = from.magFilter = THREE.NearestFilter;
+        from.needsUpdate = true;
+        const side = wide - 2 * S.CLOUD_RIM;
+        const made = keep(new THREE.WebGLRenderTarget(side, side, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, setup.sharp) }));
+        cloudy.uniforms.uFrom.value = from;
+        run(cloudy, made);
+        renderer.setRenderTarget(null);
+        from.dispose();
+        sky.uniforms.uClouds.value = made.texture;
+        setup.changed();
+      },
+      () => void (coming = null),
+    ));
   /**
    * The graphics card's programs, made beside the page: some computers take seconds over them, and the page would stand still for as long at
    * the room's first picture. One of each kind is kept for as long as the look is, so whatever is hung later finds its own made.
@@ -802,7 +811,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       scanOf(setup.floor),
       material("oak.webp", true),
       smoothSky(),
-      clouds(),
+      setup.mood === "daylight" ? clouds() : null,
       programs(),
     ]);
     Object.assign(uniforms.uFloor, { value: floor });

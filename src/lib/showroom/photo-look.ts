@@ -52,7 +52,7 @@ interface Mood {
  */
 const MOODS: Record<MoodKey, Mood> = {
   daylight: { sky: [2.3, 2.3, 2.3], sun: [1.9, 1.8, 1.65], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.004 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.022, 0.04, 0.105], low: [0.12, 0.085, 0.08] }, lamps: { spots: 1, strips: 0.26, halo: 0.014 }, white: 0.62, bright: 1.42, deep: 1.1, glow: 0.04, corners: 0.05 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.26, halo: 0.014 }, white: 0.62, bright: 1.42, deep: 1.1, glow: 0.04, corners: 0.05 },
   spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.012 }, white: 0.62, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
 

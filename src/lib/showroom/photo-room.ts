@@ -120,7 +120,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, sharp: room.sharp, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, mood: room.options.mood, sharp: room.sharp, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
     try {
       await photo.ready;
       // The owner may be at the dimmers while it comes.
