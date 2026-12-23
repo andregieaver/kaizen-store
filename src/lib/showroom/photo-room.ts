@@ -58,6 +58,10 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let drawn = false; // whether the room's choices were ones this look draws, when it last looked
   let changes = 0;
   let customising = false;
+  const phone = window.matchMedia("(pointer: coarse)").matches;
+  // A browser that says nothing of a battery is taken to be plugged in.
+  let battery: { charging: boolean } | null = null;
+  void (navigator as { getBattery?: () => Promise<{ charging: boolean }> }).getBattery?.().then((one) => (battery = one), () => undefined);
   const over = new THREE.Scene();
   const ring = new THREE.Mesh(room.ring.geometry, room.ring.material);
   ring.matrixAutoUpdate = false;
@@ -113,7 +117,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, sharp: room.sharp, changed: room.changed });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, sharp: room.sharp, phone, changed: room.changed });
     try {
       await photo.ready;
       // The owner may be at the dimmers while it comes.
@@ -213,11 +217,11 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       else if (!lamps) held.photo.paint(room.options);
       void held.photo.wear(room.options, customising);
     },
-    /** One picture on the move. */
-    move(camera: THREE.PerspectiveCamera, open: number) {
+    /** One picture on the move, with this share of the page's dots each way. */
+    move(camera: THREE.PerspectiveCamera, open: number, share: number) {
       const { photo } = held!;
       pictures(photo);
-      photo.move(camera, open);
+      photo.move(camera, open, share);
       marked(camera);
     },
     /** Whether the visitor sees just what the last picture shows. */
@@ -232,6 +236,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       marked(camera);
       return more;
     },
+    /** How long the next one may wait, in milliseconds. */
+    wait: () => held!.photo.wait(battery !== null && !battery.charging),
     enough: (count: number) => held?.photo.enough(count),
     dirty: () => held?.photo.dirty(),
     state: () => (on && held ? held.photo.state() : null),

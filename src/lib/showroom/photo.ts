@@ -15,6 +15,7 @@ import { CANVAS_EDGES } from "./options";
 import type { RoomOptions, Triple } from "./options";
 import { amounts, cameraFor, LIGHTS, madeOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, PhotoLook } from "./photo-look";
+import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cross, long, STUFFS } from "./solid";
@@ -22,16 +23,13 @@ import type { HungBox } from "./solid";
 import { closesFor, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers } from "./straight";
 import type { DrawnPiece, RoofNumbers } from "./straight";
 
-/** How many pictures are added up at rest, and how many of them before the still one starts to take over. */
-const SAMPLES = 200;
+/** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
 const FIRST = 6;
 const FADE = 30;
 /** How far beside one another those pictures are taken, in dots: the bell's own measure. */
 const BESIDE = 0.4;
 /** How far off a piece may be from the room the light was traced for, in metres. */
 const SAME = 0.006;
-/** The side of the small pictures of the works that the room's mirrors show. */
-const SMALL = 512;
 /** The side of the picture of how a painted wall leans. */
 const PLASTER = 1024;
 
@@ -71,13 +69,14 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; sharp: number; changed: () => void }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; sharp: number; phone: boolean; changed: () => void }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
     return thing;
   };
   let gone = false;
+  const plan = planFor(setup.phone);
 
   // ---------------------------------------------------------------- what every surface is drawn with
 
@@ -117,10 +116,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uUnbalance: { value: new THREE.Matrix3() },
     uOpen: { value: 0 },
   };
-  const surface = (own: Record<string, THREE.IUniform> = {}, work = false) =>
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: work ? { WORK: 1 } : {}, depthWrite: false });
+  const seenDull = { uDull: { value: null as THREE.Texture | null }, uDullDot: { value: new THREE.Vector2(1, 1) } };
+  const surface = (own: Record<string, THREE.IUniform> = {}, kind: "WORK" | "DULL" | null = null) =>
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...(kind === "DULL" ? null : seenDull), ...own }, defines: kind ? { [kind]: 1 } : {}, depthWrite: false });
   const lining = { uSlats: { value: nothing as THREE.Texture }, uLining: { value: new THREE.Vector4() } };
   const roomMaterial = keep(surface(lining));
+  const dullMaterial = keep(surface(lining, "DULL"));
   /** What lies flat on a wall: the stickers (`many`: one drawing of all of them) and the lettering, in the light the wall behind them has. */
   const letter = (map: THREE.Texture, tint: Triple, many: boolean) =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint) }, defines: many ? { MANY: 1 } : {}, transparent: true, depthWrite: false });
@@ -133,10 +134,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   sheet.add(plane);
   const flatCamera = new THREE.Camera();
   const pass = (fragmentShader: string, own: Record<string, THREE.IUniform>) => keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.FLAT_VERTEX, fragmentShader, uniforms: own, depthTest: false, depthWrite: false }));
-  function run(material: THREE.RawShaderMaterial, target: THREE.WebGLRenderTarget | null) {
+  function run(material: THREE.RawShaderMaterial, target: THREE.WebGLRenderTarget | null, over = false) {
     plane.material = material;
+    const clears = renderer.autoClear;
+    if (over) renderer.autoClear = false;
     renderer.setRenderTarget(target);
     renderer.render(sheet, flatCamera);
+    renderer.autoClear = clears;
   }
 
   // ---------------------------------------------------------------- the light
@@ -204,7 +208,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // ---------------------------------------------------------------- the room's pieces
 
   const scene = new THREE.Scene();
-  const letters = new THREE.Scene();
+  const letters = new THREE.Group();
+  const dullScene = new THREE.Scene(); // the same room, for the small picture of what its dull floor mirrors
   const rebuilt: { dispose(): void }[] = [];
   const once = <T extends { dispose(): void }>(thing: T): T => {
     rebuilt.push(thing);
@@ -255,6 +260,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     for (const thing of rebuilt.splice(0)) thing.dispose();
     scene.clear();
     letters.clear();
+    dullScene.clear();
     const pieces = drawnPieces(traced, room.boxes, room.plan.rooms);
     const rays = raysOf(pieces);
     uniforms.uBoxes.value = numbers(rays.boxes, rays.boxRows);
@@ -271,16 +277,25 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const slats = farSlats(traced);
     lining.uSlats.value = slats ? numbers(slats.values, 9, slats.count) : nothing;
     if (slats) lining.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
-    const add = (some: DrawnPiece[], material: THREE.Material) => {
+    const add = (some: DrawnPiece[], material: THREE.Material, dull?: THREE.Material) => {
       if (some.length === 0) return;
-      const mesh = new THREE.Mesh(shapeOf(some), material);
-      mesh.matrixAutoUpdate = false;
-      scene.add(mesh);
+      const shape = shapeOf(some);
+      const put = (into: THREE.Scene, paint: THREE.Material, order: number) => {
+        const mesh = new THREE.Mesh(shape, paint);
+        mesh.matrixAutoUpdate = false;
+        mesh.renderOrder = order;
+        into.add(mesh);
+      };
+      // How near everything is goes first, in the same drawing: a second one would have the card put the whole picture away and fetch it again.
+      put(scene, nearMaterial, -1);
+      put(scene, material, 0);
+      put(dullScene, nearMaterial, -1);
+      if (dull) put(dullScene, dull, 0);
     };
     const seen = pieces.filter((p) => p.stuff !== "back");
-    add(seen.filter((p) => p.work < 0), roomMaterial);
+    add(seen.filter((p) => p.work < 0), roomMaterial, dullMaterial);
     // The works' small pictures, for the floor and the lacquer to show.
-    const side = room.works.length > 12 ? SMALL / 2 : SMALL;
+    const side = plan.small(room.works.length);
     const map = once(new THREE.DataArrayTexture(new Uint8Array(side * side * 4 * Math.max(1, room.works.length)).fill(120), side, side, Math.max(1, room.works.length)));
     map.colorSpace = THREE.SRGBColorSpace;
     map.generateMipmaps = true;
@@ -310,7 +325,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         uWood: { value: 0 },
         uSides: { value: new THREE.Vector4() },
       };
-      add(seen.filter((piece) => piece.work === index), once(surface(own, true)));
+      add(seen.filter((piece) => piece.work === index), once(surface(own, "WORK")));
       return { work, index, own, shown: null };
     });
     paint(options);
@@ -329,6 +344,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       mesh.matrix.copy(decal.matrix);
       letters.add(mesh);
     }
+    scene.add(letters);
     stale = true;
   }
   let stickers: { many: THREE.InstancedMesh; mesh: THREE.InstancedMesh } | null = null;
@@ -405,6 +421,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uGlowB: { value: null },
     uGlowC: { value: null },
     uMoves: { value: 1 },
+    uWalked: { value: new THREE.Vector2(1, 1) },
     uGlow: { value: 0.03 },
     uCorners: { value: 0.1 },
     uAspect: { value: 1.5 },
@@ -413,8 +430,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uOpen: uniforms.uOpen,
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
-  const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } });
+  const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: nothing as THREE.Texture }, uShare: { value: 1 } });
+  // Most cards add one picture to the sum of those before it by themselves: then that sum is held once, not twice.
+  const fine = renderer.extensions.has("EXT_color_buffer_float");
+  const adds = fine && renderer.extensions.has("EXT_float_blend");
+  if (adds) Object.assign(average, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor });
+  const summed = () => sums[count % sums.length].texture;
   const half = pass(S.HALF_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: 1 }, uPressed: { value: true } });
+  const gather = pass(S.GATHER_FRAGMENT, { uSeen: { value: null }, uFar: { value: null }, uGleam: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
   const halves = [0, 1, 2, 3, 4].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
   film.uniforms.uGlowA.value = halves[2].texture;
   film.uniforms.uGlowB.value = halves[3].texture;
@@ -423,7 +446,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let shot: THREE.WebGLRenderTarget | null = null;
   let sums: THREE.WebGLRenderTarget[] = [];
   let count = 0; // how many pictures the still one is made of
-  let most = SAMPLES;
+  let most = plan.pictures;
   let stale = true; // something other than the visitor has changed since the last picture
   let openNow = 1;
   const seenFrom = new THREE.Matrix4();
@@ -432,26 +455,54 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   const fits = (target: THREE.WebGLRenderTarget | null, w: number, h: number) => target !== null && target.width === w && target.height === h;
 
-  function render(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget) {
+  function render(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, what = scene) {
     camera.updateMatrixWorld();
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
     uniforms.uDot.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / (target.height * camera.zoom);
+    seenDull.uDullDot.value.set(1 / target.width, 1 / target.height);
+    if (stickers) stickers.many.count = stickers.mesh.count;
     const clears = renderer.autoClear;
     renderer.autoClear = false;
     renderer.setRenderTarget(target);
     renderer.clear();
-    scene.overrideMaterial = nearMaterial;
-    renderer.render(scene, camera);
-    scene.overrideMaterial = null;
-    renderer.render(scene, camera);
-    if (stickers) stickers.many.count = stickers.mesh.count;
-    if (letters.children.length > 0) renderer.render(letters, camera);
+    renderer.render(what, camera);
     renderer.autoClear = clears;
   }
 
+  let dullShot: THREE.WebGLRenderTarget | null = null; // what one dot in four meets in a dull mirror, and how far off it is
+  let dullSoft: THREE.WebGLRenderTarget | null = null; // the same, as blurred as such a mirror shows it
+  const dark = new THREE.Color(0);
+  const clearing = new THREE.Color();
+  /** Before a picture on the move: what the dull floor in it mirrors (glsl/dull.ts). */
+  function takeDull(camera: THREE.PerspectiveCamera, w: number, h: number) {
+    const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
+    if (!fits(dullShot, a, b)) {
+      dullShot?.dispose();
+      dullSoft?.dispose();
+      dullShot = new THREE.WebGLRenderTarget(a, b, { count: 3, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      dullSoft = new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false });
+      seenDull.uDull.value = dullSoft.texture;
+    }
+    renderer.getClearColor(clearing);
+    const alpha = renderer.getClearAlpha();
+    renderer.setClearColor(dark, 0);
+    render(camera, dullShot!, dullScene);
+    renderer.setClearColor(clearing, alpha);
+    const { elements: e } = camera.projectionMatrix;
+    const m = camera.matrixWorld.elements;
+    // From a place in the picture (from -1 to 1, and 1) to the way it is looked at, in the room.
+    gather.uniforms.uWays.value.set(m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]).multiply(lens.set(1 / e[0], 0, e[8] / e[0], 0, 1 / e[5], e[9] / e[5], 0, 0, -1));
+    gather.uniforms.uSees.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+    gather.uniforms.uSeen.value = dullShot!.textures[0];
+    gather.uniforms.uFar.value = dullShot!.textures[1];
+    gather.uniforms.uGleam.value = dullShot!.textures[2];
+    run(gather, dullSoft);
+  }
+  const lens = new THREE.Matrix3();
+
   /** Puts the picture on the screen: `moves` is how much of the moving one is still shown over the one at rest. */
   function show(moves: number) {
-    let from: THREE.Texture = moves > 0.5 || count === 0 ? moving!.texture : sums[count % 2].texture;
+    let from: THREE.Texture = moves > 0.5 || count === 0 ? moving!.texture : summed();
     let [w, h] = moves > 0.5 || count === 0 ? [moving!.width, moving!.height] : [shot!.width, shot!.height];
     for (const target of halves) {
       const [a, b] = [Math.max(1, w >> 1), Math.max(1, h >> 1)];
@@ -463,8 +514,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       [from, w, h] = [target.texture, a, b];
     }
     film.uniforms.uMoving.value = moving!.texture;
-    film.uniforms.uStill.value = count > 0 ? sums[count % 2].texture : moving!.texture;
+    film.uniforms.uStill.value = count > 0 ? summed() : moving!.texture;
     film.uniforms.uMoves.value = moves;
+    film.uniforms.uWalked.value.set(moving!.width, moving!.height);
     renderer.getDrawingBufferSize(size);
     film.uniforms.uAspect.value = size.x / size.y;
     run(film, null);
@@ -483,17 +535,20 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     return closesFor({ eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] }, roof, SUN_WAY);
   }
 
-  /** One picture while the visitor moves. `open`: how far their eye has opened up in the dark. */
-  function move(camera: THREE.PerspectiveCamera, open: number) {
+  /** One picture while the visitor moves. `open`: how far their eye has opened up in the dark. `share`: how many of the page's dots each way it is drawn with. */
+  function move(camera: THREE.PerspectiveCamera, open: number, share = 1) {
     renderer.getDrawingBufferSize(size);
-    if (!fits(moving, size.x, size.y)) {
+    // By steps of eight dots: a new picture to draw in is made only where the change is worth one.
+    const [w, h] = share > 0.995 ? [size.x, size.y] : [size.x, size.y].map((dots) => Math.max(8, 8 * Math.round((dots * share) / 8)));
+    if (!fits(moving, w, h)) {
       moving?.dispose();
-      moving = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: size.x * size.y > 2.2e6 ? 2 : 4 });
+      moving = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: plan.edges(w * h), resolveDepthBuffer: false });
     }
     openNow = open;
     uniforms.uOpen.value = opened + Math.log2(open) - closes(camera);
     uniforms.uRest.value = 0;
     uniforms.uFrame.value = 0;
+    takeDull(camera, w, h);
     render(camera, moving!);
     count = 0;
     stale = false;
@@ -518,8 +573,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       shot?.dispose();
       for (const target of sums) target.dispose();
       shot = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType });
-      const type = renderer.extensions.has("EXT_color_buffer_float") ? THREE.FloatType : THREE.HalfFloatType;
-      sums = [0, 1].map(() => new THREE.WebGLRenderTarget(size.x, size.y, { type, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
+      const type = fine ? THREE.FloatType : THREE.HalfFloatType;
+      sums = (adds ? [0] : [0, 1]).map(() => new THREE.WebGLRenderTarget(size.x, size.y, { type, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
       count = 0;
     }
     const base = camera.projectionMatrix.clone();
@@ -534,9 +589,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     render(camera, shot!);
     camera.projectionMatrix.copy(base);
     average.uniforms.uNow.value = shot!.texture;
-    average.uniforms.uBefore.value = sums[count % 2].texture;
-    average.uniforms.uShare.value = 1 / (count + 1);
-    run(average, sums[(count + 1) % 2]);
+    if (adds) average.blendAlpha = 1 / (count + 1);
+    else {
+      average.uniforms.uBefore.value = summed();
+      average.uniforms.uShare.value = 1 / (count + 1);
+    }
+    run(average, sums[(count + 1) % sums.length], adds);
     count += 1;
     show(movesNow());
     return count < most;
@@ -571,8 +629,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
    */
   async function programs() {
     const kinds = new THREE.Scene();
-    const own = [surface({}, true), letter(nothing, [1, 1, 1], true), letter(nothing, [1, 1, 1], false)].map(keep);
-    for (const kind of [roomMaterial, nearMaterial, mix, average, half, film, plaster, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
+    const own = [surface({}, "WORK"), letter(nothing, [1, 1, 1], true), letter(nothing, [1, 1, 1], false)].map(keep);
+    for (const kind of [roomMaterial, dullMaterial, nearMaterial, mix, average, half, film, plaster, gather, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
     // A browser that cannot tell when they are done is only asked to begin.
     if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(kinds, flatCamera);
     else renderer.compile(kinds, flatCamera);
@@ -621,8 +679,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     rest,
     /** How many pictures the one at rest is made of: fewer where each takes long, and none where a clean one would never come. */
     enough: (pictures: number) => {
-      most = pictures < (FIRST + FADE) / 2 ? 0 : Math.max(FIRST + FADE + 1, Math.min(SAMPLES, Math.round(pictures)));
+      most = pictures < (FIRST + FADE) / 2 ? 0 : Math.max(FIRST + FADE + 1, Math.min(plan.pictures, Math.round(pictures)));
     },
+    /** How long the next picture at rest may wait, in milliseconds: the first have to take the walk's place at once. `battery`: the device runs on one. */
+    wait: (battery: boolean) => (count > FIRST + FADE && (setup.phone || battery) ? plan.gently : 0),
     dirty: () => {
       stale = true;
     },
@@ -633,6 +693,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       for (const pair of sheets.values()) for (const map of pair) map.dispose();
       moving?.dispose();
       shot?.dispose();
+      dullShot?.dispose();
+      dullSoft?.dispose();
     },
   };
 }

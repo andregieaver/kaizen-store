@@ -1,0 +1,61 @@
+// What the photoreal room asks of a device (D1080): how many looks at each dot smooth its edges on the move, how large the works' small
+// pictures are, how many pictures make the one at rest and how fast they come, and the memory all of that takes on the graphics card. A
+// phone's browser closes a page that takes too much of it. Plain numbers, no three.js.
+
+/** Two of these look the same on a phone: its dots are smaller than an eye can tell apart, and it has a quarter of a computer's memory for them. */
+const EDGES_MOST = { phone: 1.2e6, computer: 2.2e6 } as const;
+/** The pictures at rest: beyond these the eye sees no more of the grain, on a phone's small dots sooner. */
+const PICTURES = { phone: 110, computer: 200 } as const;
+/** After the first ones, which take the walk's place, a device that runs on its battery draws one so many milliseconds after the last: it stays cool, and a visitor who walks on has spent less of it. */
+const GENTLY = 45;
+
+export interface DevicePlan {
+  /** Looks at each dot's edges in a picture on the move with so many dots. */
+  edges: (dots: number) => 2 | 4;
+  /** The side of each work's small picture, which the floor and the lacquer mirror. */
+  small: (works: number) => number;
+  pictures: number;
+  /** Milliseconds between two pictures at rest on a battery, once the first are there. */
+  gently: number;
+}
+
+/** `phone`: a phone or a tablet, whatever is held in the hand. */
+export function planFor(phone: boolean): DevicePlan {
+  const kind = phone ? "phone" : "computer";
+  return {
+    edges: (dots) => (dots > EDGES_MOST[kind] ? 2 : 4),
+    small: (works) => (phone || works > 12 ? 256 : 512),
+    pictures: PICTURES[kind],
+    gently: GENTLY,
+  };
+}
+
+/**
+ * The bytes on the graphics card of the pictures the room is drawn into: `walk` dots on the move, `page` dots at rest. `adds`: the card adds up
+ * into fine numbers by itself (EXT_float_blend), so the sum need not be held twice.
+ */
+export function drawnBytes({ page, walk, edges, adds }: { page: number; walk: number; edges: number; adds: boolean }) {
+  const colour = 8; // four half-precise numbers
+  const depth = 4;
+  const small = 4 / 3; // with all its smaller copies
+  return {
+    moving: walk * ((colour + depth) * edges + colour),
+    // One dot in four: what is met, how far off, and the lamps; then the same blurred.
+    dull: (walk / 4) * (3 * colour * small + depth + colour),
+    shot: page * (colour + depth),
+    sum: page * 16 * (adds ? 1 : 2),
+    glow: page * colour * (1 / 4 + 1 / 16 + 1 / 64 + 1 / 256 + 1 / 1024),
+  };
+}
+/** The bytes of what is read: the light, the materials and the works' small pictures. The works' own come on top, as the ordinary look holds them too. */
+export function readBytes({ light, works, small }: { light: number; works: number; small: number }) {
+  const mips = 4 / 3;
+  return {
+    light: light * light * 8,
+    floor: 2048 * 2048 * 4 * mips,
+    oak: 1024 * 1024 * 4 * mips,
+    plaster: 1024 * 1024 * 4 * mips,
+    works: works * small * small * 4 * mips,
+  };
+}
+export const megabytes = (parts: Record<string, number>) => Object.values(parts).reduce((sum, bytes) => sum + bytes, 0) / 2 ** 20;

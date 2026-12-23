@@ -11,6 +11,7 @@ import { lookOf, mixLooks } from "./look";
 import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { hangingOf, hungWorks } from "./opening";
+import { paced, paceFrom } from "./pace";
 import { photoRoom } from "./photo-room";
 import { pictureLoader } from "./pictures";
 import { cloudPass } from "./sky";
@@ -547,6 +548,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
       tuneAsked = true;
       retakePassage();
+      // Nor does the photoreal look need any of the mirrors' pictures: it has their memory meanwhile.
+      if (photo.on()) for (const target of [passagePicture, outPicture]) target?.dispose();
+      outStale = true;
+      sizeMirror();
     },
     settled: () => readyIf(),
     told: setup.onLight,
@@ -884,6 +889,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let level = options.quality === "low" ? LEVELS.length - 1 : 0;
   let atRest = false; // the picture on show is the one drawn at rest, as sharp as this device draws one in good time
   let restLevel = 0; // the step that picture was drawn at
+  let strode = false; // the last picture was one of a walk through the photoreal room
+  let pace = paceFrom(1); // how sharp the photoreal room's next picture of a walk is, beside the one at rest (`pace.ts`)
   let costs = { whole: 0, alone: 0 }; // milliseconds a picture takes at the step "Auto" settled on: of the heaviest thing on show, and of the room alone
   let restTimer = 0;
   let skyTimer = 0; // a room at rest is to be drawn again: the clouds over it have moved on
@@ -944,7 +951,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   // Gives the picture its size, and the mirrors' pictures theirs: at rest (see `rest`) as sharp as it comes.
   function sizeDrawing() {
-    const ratio = ratioAt(LEVELS[atRest ? restLevel : level]);
+    // The photoreal look's page keeps the size it has at rest: a walk with fewer dots is made larger as it is shown, so neither starting nor stopping is seen.
+    const ratio = ratioAt(LEVELS[atRest || photo.on() ? restLevel : level]);
     if (Math.abs(renderer.getPixelRatio() - ratio) < 0.001 && sized.w === view.w && sized.h === view.h) return;
     sized.w = view.w;
     sized.h = view.h;
@@ -1010,10 +1018,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       skyOverhead();
     }
     atRest = false;
+    restLevel = 0;
     autoBefore = null;
     autoHeld = false;
     const trial = () => {
       sizeDrawing();
+      pace = paceFrom(ratioAt(LEVELS[level]) / ratioAt(LEVELS[0]));
       garden?.setDetail(level, canvas.width * canvas.height);
       const took = Math.max(0, timed() - asking);
       tunedAt = { level: LEVELS[level].name, ms: took };
@@ -1045,6 +1055,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     costs = { whole: took, alone };
     restCost = costAt(restStep(alone), alone);
+    if (photo.on()) {
+      restLevel = photoRest();
+      sizeDrawing();
+      // Where even the lowest step takes too long, the walk goes below it.
+      pace = paceFrom((ratioAt(LEVELS[level]) / ratioAt(LEVELS[restLevel])) * Math.min(1, Math.sqrt(SMOOTH_DRAW / Math.max(1, took))));
+    }
     if (garden) garden.group.visible = shown;
     recent = [];
     lastFrame = 0;
@@ -1115,13 +1131,18 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       skyWait();
     });
   }
-  // One more picture into the photoreal one at rest (D1080), drawn as sharp as this device draws one in good time. False once it is finished.
+  // The step the photoreal room is drawn at when it rests (D1080): the sharpest this device draws in good time.
+  function photoRest(): number {
+    const auto = options.quality === "auto" && costs.alone > 0;
+    const step = auto ? restStep(costs.alone * PHOTO_REST.dearer) : level;
+    // It is finished within a few seconds; a device too slow for that keeps the picture it walks with.
+    photo.enough(auto ? PHOTO_REST.time / Math.max(1, costAt(step, costs.alone) * PHOTO_REST.dearer) : Infinity);
+    return step;
+  }
+  // One more picture into the photoreal one at rest. False once it is finished.
   function addAtRest(): boolean {
     if (!atRest) {
-      const auto = options.quality === "auto" && costs.alone > 0;
-      restLevel = auto ? restStep(costs.alone * PHOTO_REST.dearer) : level;
-      // It is finished within a few seconds; a device too slow for that keeps the picture it walks with.
-      photo.enough(auto ? PHOTO_REST.time / Math.max(1, costAt(restLevel, costs.alone) * PHOTO_REST.dearer) : Infinity);
+      restLevel = photoRest();
       atRest = true;
       sizeDrawing();
     }
@@ -1149,7 +1170,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   function sizeMirror() {
     renderer.getDrawingBufferSize(mirrorSize.value);
-    mirror.setSize(Math.max(2, Math.round(mirrorSize.value.x / 2)), Math.max(2, Math.round(mirrorSize.value.y / 2)));
+    const share = photo.on() ? 0 : 0.5;
+    mirror.setSize(Math.max(2, Math.round(mirrorSize.value.x * share)), Math.max(2, Math.round(mirrorSize.value.y * share)));
     sizeSharp();
   }
 
@@ -1157,7 +1179,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // shine, a sharp one from under the floor for a floor that is all mirror, a sharp one from over the ceiling
   // for a mirror ceiling (also while it fades in or out). None on a phone that has stepped down for speed.
   function mirrorsNow() {
-    const on = LEVELS[level].mirror;
+    const on = LEVELS[level].mirror && !photo.on();
     const allMirror = FLOORS[options.floor].mirror === true;
     return {
       floorCopy: on && !allMirror && gloss.value.y > 0.001,
@@ -1245,7 +1267,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   function draw() {
     renderer.info.reset();
-    if (photo.on()) return photo.move(camera, eyeOpen);
+    if (photo.on()) return photo.move(camera, eyeOpen, options.quality === "auto" ? pace.share : 1);
     const needed = sizeSharp();
     const allMirror = FLOORS[options.floor].mirror === true;
     // In a picture taken for one mirror, any other mirror shows the room's plain tones: a mirror in a mirror
@@ -1427,7 +1449,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // It waits for some forty frames of a smooth walk, and for no more than a second of a crawl.
     const meanNow = recent.length >= 8 ? recent.reduce((sum, value) => sum + value, 0) / recent.length : 0;
     if (meanNow) walked = meanNow;
-    if (options.quality === "auto" && !autoHeld && !measuring && moving && recent.length >= clamp(Math.round(1200 / Math.max(meanNow, 1)), 8, 40)) {
+    // The time between two pictures of a walk, one after the other, says how sharp the next may be.
+    const strides = photo.on() && !atRest;
+    if (strides && strode && !measuring && (moving || pointer.held())) pace = paced(pace, gap);
+    strode = strides;
+    if (!photo.on() && options.quality === "auto" && !autoHeld && !measuring && moving && recent.length >= clamp(Math.round(1200 / Math.max(meanNow, 1)), 8, 40)) {
       const mean = meanNow;
       if (autoBefore !== null) {
         if (mean > autoBefore * 0.85) {
@@ -1453,7 +1479,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (moving || measuring || pointer.held()) invalidate();
     else if (adding) {
       lastFrame = 0;
-      invalidate();
+      const wait = atRest ? photo.wait() : 0;
+      if (wait > 0) restTimer = window.setTimeout(invalidate, wait);
+      else invalidate();
     } else if (photo.on()) lastFrame = 0;
     else {
       lastFrame = 0;
