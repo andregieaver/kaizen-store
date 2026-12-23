@@ -169,13 +169,16 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uOpen: { value: 0 },
     uDeep: { value: 1 },
     uHeld: { value: 1 },
+    uCast: { value: new THREE.Vector3(1, 1, 1) },
   };
   // A room with a mirror or with windows has longer programs, and only such a room has.
   let silvered = setup.mirrors;
   const kindOf = (more: Record<string, number>) => ({ ...more, ...(silvered ? { MIRRORS: 1 } : {}), ...(garden ? { GARDEN: 1 } : {}) });
   const seenDull = { uDull: { value: null as THREE.Texture | null }, uDullDot: { value: new THREE.Vector2(1, 1) } };
+  // The clouds as a mirror shows them stand still with its picture: those behind the roof's panes go on.
+  const inMirror = { uClouds: { value: null as THREE.Texture | null }, uDrift: { value: new THREE.Vector4() }, uAge: { value: 0 }, uBare: { value: 1 } };
   const surface = (own: Record<string, THREE.IUniform> = {}, kind: "WORK" | "DULL" | null = null) =>
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...(kind === "DULL" ? null : seenDull), ...own }, defines: kindOf(kind ? { [kind]: 1 } : {}), depthWrite: false });
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...inMirror, ...(kind === "DULL" ? null : seenDull), ...own }, defines: kindOf(kind ? { [kind]: 1 } : {}), depthWrite: false });
   const sky = keep(roofSky(renderer, uniforms));
   /** What is seen through the room's glass, the furthest first. */
   const outside: Outside[] = [...(garden ? [garden.outside] : []), sky.outside];
@@ -513,14 +516,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uLensLit.value.set(...look.lens);
     uniforms.uSkyLit.value.set(...look.seenSky);
     uniforms.uAfter.value.set(...look.afterglow);
-    sky.uniforms.uBare.value = look.bare;
+    sky.uniforms.uBare.value = inMirror.uBare.value = look.bare;
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood);
-    const { open, white, usual, deep, works } = cameraFor(options, look, setup.felt);
+    const { open, white, usual, deep, works, cast } = cameraFor(options, look, setup.felt);
     opened = open;
     uniforms.uDeep.value = deep;
     uniforms.uHeld.value = works;
+    uniforms.uCast.value.set(...cast);
     uniforms.uUsual.value = usual;
     uniforms.uBalance.value.copy(whiteBalance(white));
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
@@ -747,7 +751,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const m = camera.matrixWorld.elements;
     const high = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
     const view: View = { eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] };
-    return closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY), [uniforms.uMirror.value[0].w > 0, uniforms.uMirror.value[1].w > 0]);
+    return closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY, roof.walls), [uniforms.uMirror.value[0].w > 0, uniforms.uMirror.value[1].w > 0]);
   }
 
   let shut = 0; // how far it has closed for that by now
@@ -782,6 +786,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uThrift.value = thrift;
     uniforms.uFrame.value = 0;
     if (dullLies()) takeDull(camera, w, h);
+    if (silvered) sky.drift(clock(), inMirror);
     render(camera, moving!);
     count = 0;
     stale = false;
@@ -881,7 +886,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     run(cloudy, made);
     renderer.setRenderTarget(null);
     from.dispose();
-    sky.uniforms.uClouds.value = made.texture;
+    sky.uniforms.uClouds.value = inMirror.uClouds.value = made.texture;
   }
   /**
    * The graphics card's programs, made beside the page: some computers take seconds over them, and the page would stand still for as long at

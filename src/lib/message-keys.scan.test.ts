@@ -41,7 +41,7 @@ const MATCHED_TABLES: { path: string; readBy: string }[] = [
   { path: "admin-messages/work.en.ts#workEn.errors.messages", readBy: "src/server/work-errors.ts:WORK_ERROR_MESSAGES is read by the error's code" },
   { path: "admin-messages/books.en.ts#booksEn.vatReturn.tripletex.delivery", readBy: "src/app/admin/(gated)/[store]/settings/books/vat/[term]/page.tsx:t.delivery[status]" },
   { path: "admin-messages/platform.en.ts#platformEn.invoiceList.status", readBy: "src/components/admin/plan-invoices.tsx:words.status[invoice.status]" },
-  { path: "admin-messages/order.en.ts#orderEn.events", readBy: "src/app/admin/(gated)/[store]/orders/[orderId]/page.tsx:words.events[event.type]" },
+  { path: "admin-messages/order.en.ts#orderEn.events", readBy: "src/app/admin/(gated)/[store]/orders/[orderId]/order-event-line.tsx:words.events[event.type]" },
 ];
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
