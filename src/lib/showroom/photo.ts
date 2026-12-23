@@ -27,9 +27,9 @@ import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
 import { roofSky } from "./photo-sky";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
-import { cross, LEDGE, long, STUFFS } from "./solid";
+import { benchesOf, cross, LEDGE, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers, standNumbers } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -156,6 +156,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uHigh: { value: new THREE.Vector2() },
     uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uDoor: { value: new THREE.Vector4() },
+    uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
     uMany: { value: [0, 0] },
@@ -350,6 +351,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // Where the walls stand and the opening in them is: paint is filled into their corners and worn on its edges.
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
     uniforms.uDoor.value.set(...doorNumbers(room.plan.passage));
+    standNumbers(benchesOf(room.plan)).forEach((one, i) => uniforms.uStands.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));

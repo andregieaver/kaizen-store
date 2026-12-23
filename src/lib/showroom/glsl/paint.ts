@@ -83,7 +83,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   // The roller goes up and down in lanes a hand's breadth or two wide. Each holds a little more or less paint than the next, and where two meet there is sometimes a low ridge.
   float at = q.x / 0.235 + 7.31 * side + 0.9 * cloud.y, lane = floor(at), beside = at - lane;
   float laid = mix(speck(vec3(lane, side, 1.0)), speck(vec3(lane + 1.0, side, 1.0)), smoothstep(0.55, 1.0, beside)) - 0.5;
-  s.tone *= 1.0 + 0.012 * roll * laid;
+  s.tone *= 1.0 + 0.02 * roll * laid;
   float ridge = (beside - 0.93) * 0.235 / max(0.003, wide), seldom = smoothstep(0.55, 0.8, speck(vec3(lane, side, floor(q.y / 1.7 + 3.0 * laid)))) * smoothstep(0.0, 0.3, fract(q.y / 1.7 + 3.0 * laid));
   vec2 lean = vec2(roll * 0.03 * seldom * min(1.0, 0.003 / max(wide, 0.003)) * -ridge * exp(1.0 - ridge * ridge), 0.0);
 
@@ -129,9 +129,13 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     s.rough *= 1.0 - 0.12 * hand * stroke.y;
   }
   // No wall is plane: over a metre or two it swells by a millimetre.
-  lean += 0.016 * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
+  lean += 0.03 * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
+  // Behind the paint are boards, and where two meet the filler lies a hair higher, two hands wide: light along the wall shows it, if anything does.
+  float board = q.x / 1.25 + 0.37 * side, row = over ? 2.5 * (fract(q.y / 2.5 + 0.21 * side) - 0.5) : q.y - (fract(0.5 * floor(board)) < 0.25 ? 2.5 : 1.25);
+  vec2 rise = vec2(1.25 * (fract(board + 0.5) - 0.5), row) / 0.1;
+  lean -= (over ? 0.004 : 0.011) * (1.0 - hand) * (0.6 + 0.8 * abs(cloud)) * rise * exp(-0.5 * rise * rise);
   s.n = n - lean.x * a - lean.y * b;
-  s.tone *= 1.0 - 0.006 * brushed * roll + 0.008 * filled;
+  s.tone *= 1.0 - 0.006 * brushed * roll + 0.013 * filled;
   s.rough *= 1.0 - 0.06 * filled - 0.04 * brushed * roll + 0.045 * laid * roll;
   // Relief too fine for a dot to show still spreads what the paint mirrors.
   float lost = 0.019 * stipple * smoothstep(0.0003, 0.003, wide), dull = s.rough * s.rough;

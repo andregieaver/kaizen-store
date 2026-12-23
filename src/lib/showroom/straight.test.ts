@@ -6,8 +6,8 @@ import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { long, solidRoom, STUFFS, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, LIVE, roofNumbers, shareOf, spotAt, type View } from "./straight";
+import { benchesOf, long, solidRoom, STUFFS, type SolidWork } from "./solid";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, LIVE, roofNumbers, shareOf, spotAt, standNumbers, type View } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -207,6 +207,24 @@ describe("the paint", () => {
       if (n[1] < -0.5) expect(piece.o[1]).toBeCloseTo(high, 6);
     }
     expect(doorNumbers(room(6).plan.passage)).toEqual([0, 0, 0, 0]);
+  });
+
+  it("knows where the benches stand on the floor: every runner lies where the shade beside it is reckoned from, and nothing else does", () => {
+    for (const count of [6, 20]) {
+      const { plan, lit } = room(count);
+      const stands = standNumbers(benchesOf(plan));
+      expect(stands).toHaveLength(4);
+      // As `standing` in `glsl/wood.ts` has it: how far a place on the floor is from the nearest runner.
+      const off = (x: number, z: number) =>
+        Math.min(...stands.map(([cx, cz, a, b]) => {
+          const [w, l] = a > 0 ? [0.013, 0.188] : [0.188, 0.013];
+          return Math.hypot(Math.max(Math.abs(Math.abs(x - cx) - a) - w, 0), Math.max(Math.abs(Math.abs(z - cz) - b) - l, 0));
+        }));
+      const low = lit.pieces.filter((p) => p.stuff === "steel" && [0, 1].every((s) => [0, 1].every((t) => p.o[1] + s * p.u[1] + t * p.v[1] < 0.03)));
+      expect(low.length).toBeGreaterThan(0);
+      for (const p of low) for (const s of [0, 0.5, 1]) for (const t of [0, 1]) expect(off(p.o[0] + s * p.u[0] + t * p.v[0], p.o[2] + s * p.u[2] + t * p.v[2])).toBeLessThan(0.002);
+      for (const { x, z } of benchesOf(plan)) expect(off(x, z)).toBeGreaterThan(0.5);
+    }
   });
 });
 
