@@ -300,10 +300,11 @@ void main() {
   if (vStuff == ${id("gap")}) L = vec3(0.0);
   if (vStuff == ${id("gap")} && N.y > -0.5 && !ends || before) {
     // The joint at the foot of a wall has no light of its own on the sheet: it gets what lies on the floor before it. And the floor asks whether there is one: a door has none, nor has glass.
+    // A mirror floor throws nothing into it, and is wiped to its edge: dust would lie on the line there as a row of pale dashes, which a black wall shows.
     Met met;
     bool found = meets(before ? vec3(vPlace.x, 0.5 * JOINT_HIGH, vPlace.z) : vPlace + N * 0.0006, before ? -to : normalize(0.05 * N - vec3(0.0, vPlace.y, 0.0)), 1.0, false, met);
     if (before) joint *= found && int(mod(met.info, 64.0) + 0.5) == ${id("gap")} ? 1.0 : 0.0;
-    else if (found) { vec4 lit = pieceDot(met.piece, 4); L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb; }
+    else if (found && mirrorOf(${id("floor")}, vPlace, vec3(0.0, 1.0, 0.0)) < 0) { vec4 lit = pieceDot(met.piece, 4); L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb; }
   }
 #endif
   vec3 around_ = L;
