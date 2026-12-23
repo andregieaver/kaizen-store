@@ -50,9 +50,12 @@ interface Mood {
  */
 const MOODS: Record<MoodKey, Mood> = {
   daylight: { sky: [2.3, 2.3, 2.3], sun: [2, 1.8, 1.5], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.002 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.26, halo: 0.006 }, white: 0.62, bright: 1.42, deep: 1.1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.005 }, white: 0.62, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.11, halo: 0.006 }, white: 0.8, bright: 1.45, deep: 1.12, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.005 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
+
+/** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
+const WHITES: Record<LampKey, Triple> = { spots: [1, 1, 1], strips: [0.9, 1, 1.15], halo: [0.9, 1, 1.15] };
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
 const SUN: Triple = [3.008, 3.075, 3.041];
@@ -89,7 +92,7 @@ export function photoLook(options: RoomOptions): PhotoLook {
   const mood = MOODS[options.mood];
   const roof = SKYLIGHTS[options.skylight];
   const tone = amounts(roof.tone);
-  const lamp = (key: LampKey) => by(amounts(options[`${key}Colour`]), mood.lamps[key] * (options[key] / LAMPS[key].level) ** (key === "halo" ? 3 : 2));
+  const lamp = (key: LampKey) => by(by(amounts(options[`${key}Colour`]), WHITES[key]), mood.lamps[key] * (options[key] / LAMPS[key].level) ** (key === "halo" ? 3 : 2));
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);

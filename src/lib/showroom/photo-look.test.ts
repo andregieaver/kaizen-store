@@ -67,6 +67,17 @@ describe("the photoreal look's camera", () => {
     camera({ mood: "evening", spotsColour: "#ff2080" }).cast.forEach((c, i) => expect(c).toBeCloseTo(evening[i], 6));
   });
 
+  it("shows a white card in the spots' light as nearly white after sunset, and the strips' light as colder than theirs", () => {
+    for (const mood of ["evening", "spotlight"] as const) {
+      const { lens, lights } = photoLook(room({ mood }));
+      const { white } = camera({ mood });
+      const shown = lens.map((c, i) => c / white[i]);
+      for (const c of shown) expect(Math.abs(c / shown[1] - 1)).toBeLessThan(0.1);
+      expect(shown[0]).toBeGreaterThan(shown[2]);
+      expect(lights.strips[2] / lights.strips[0]).toBeGreaterThan((1.2 * lights.spots[2]) / lights.spots[0]);
+    }
+  });
+
   it("closes a little where the sun comes in by whole windows, and only by day", () => {
     // What the tracer found in a room with a roof alone, and in one with a glass wall on the garden as well.
     const roof: Felt = { sky: [0.089, 0.097, 0.111], sun: [0.147, 0.135, 0.111], spots: [0.152, 0.136, 0.113] };
