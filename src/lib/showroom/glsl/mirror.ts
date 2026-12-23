@@ -205,16 +205,15 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
     vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(q.xz + vec2(0.0, 0.55), plate), line = onLine(min(at, plate - at), ${f(JOINT + 0.3 * GROUND)}, vec2(1.4 * blur));
     waves = (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (field(q.xz * 3.1, 8.0) + 0.6 * field(q.xz * 7.7, 9.0) - 0.8));
   }
-  bool side = false;
 #ifdef GARDEN
-  // What does not come by the roof may come by a window (windows.ts), which looks for itself whether its way is clear.
-  if (straight < 0.002 && facing > 0.0) { straight = facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r); up = 0.0; }
-  if (back < 0.002 && under > 0.0) { back = under * windowSun(q, vec3(0.0, 1.0, 0.0), ${f(SUN_DISC)}, blur, r); side = true; }
+  // What does not come by the roof may come by a window (windows.ts).
+  if (straight < 0.002 && facing > 0.0) straight = facing * windowSun(p, ${f(SUN_DISC)}, wide, up);
+  if (back < 0.002 && under > 0.0) back = under * windowSun(q, ${f(SUN_DISC)}, blur, on);
 #endif
   back *= waves;
-  // Up to the roof from here; down to the floor; and from there up to the roof.
+  // Up to the roof or the window from here; down to the floor; and from there up to it.
   for (int i = 0; i < 3; i++) {
-    if ((i == 0 ? straight : back) < 0.002 || i == 2 && side) continue;
+    if ((i == 0 ? straight : back) < 0.002) continue;
     float most = i == 0 ? up : i == 1 ? far - 0.004 : on;
     Met met;
     if (most > 0.002 && meets(i == 2 ? q + vec3(0.0, 0.0008, 0.0) : p + n * 0.0008, i == 1 ? down : s, most, true, met)) { if (i == 0) straight = 0.0; else back = 0.0; }
