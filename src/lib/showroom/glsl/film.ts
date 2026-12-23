@@ -7,7 +7,13 @@
  */
 export const PRESSED = /* glsl */ `
 vec3 pressed(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
-vec3 released(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.01); }`;
+vec3 released(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.01); }
+// One of many samples that differ by chance alone, round a value known beforehand (about): pressed by as much as that is, so that in the end
+// they add up as light does. Pressed one by one, the bright ones would count for less, and a dull mirror's picture come out too dark.
+vec3 pressedAbout(vec3 about, vec3 c) {
+  float m = max(about.r, max(about.g, about.b)), held = 1.0 + m;
+  return (about * (held + m - max(c.r, max(c.g, c.b))) + (c - about) * held) / (held * held);
+}`;
 
 /**
  * The camera: its white, how far it is open, and its curve, both ways. Each colour goes along the curve by itself, as in a camera, so what is
@@ -143,10 +149,22 @@ in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uStill, uMoving, uAround;  // uAround: what each place gets of the light its lens scatters
 uniform float uMoves, uGlow, uCorners, uAspect;
+uniform vec2 uWalked;                // the dots the moving picture has: fewer than the page's own where a walk would be slow with those
 ${PRESSED}${OUTSIDE}
+// The moving picture made as large as the page's, its edges kept (Catmull-Rom, sixteen dots in five reads).
+vec4 moving() {
+  vec2 at = vUv * uWalked;
+  if (abs(uWalked.x * dFdx(vUv.x)) > 0.99) return texture(uMoving, vUv);
+  vec2 q = floor(at - 0.5) + 0.5, f = at - q;
+  vec2 a = f * (-0.5 + f * (1.0 - 0.5 * f)), b = 1.0 + f * f * (-2.5 + 1.5 * f), c = f * (0.5 + f * (2.0 - 1.5 * f)), d = f * f * (-0.5 + 0.5 * f), bc = b + c;
+  vec2 low = (q - 1.0) / uWalked, mid = (q + c / bc) / uWalked, high = (q + 2.0) / uWalked;
+  vec4 sum = texture(uMoving, mid) * bc.x * bc.y + texture(uMoving, vec2(low.x, mid.y)) * a.x * bc.y + texture(uMoving, vec2(high.x, mid.y)) * d.x * bc.y
+    + texture(uMoving, vec2(mid.x, low.y)) * bc.x * a.y + texture(uMoving, vec2(mid.x, high.y)) * bc.x * d.y;
+  return clamp(sum / (bc.x * bc.y + (a.x + d.x) * bc.y + bc.x * (a.y + d.y)), 0.0, 1.0);
+}
 void main() {
-  vec4 now = uMoves >= 1.0 ? texture(uMoving, vUv) : texture(uStill, vUv);
-  if (uMoves > 0.0 && uMoves < 1.0) now = mix(now, texture(uMoving, vUv), uMoves);
+  vec4 now = uMoves >= 1.0 ? moving() : texture(uStill, vUv);
+  if (uMoves > 0.0 && uMoves < 1.0) now = mix(now, moving(), uMoves);
   vec3 x = whole(now, vUv);
   x = mix(x, texture(uAround, vUv).rgb, uGlow);
   vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0);
