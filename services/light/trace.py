@@ -344,6 +344,33 @@ class Cleaner:
         return out
 
 
+def smooth(a, wide):
+    """Along the first way of a sheet, by its neighbours that near."""
+    n = a.shape[0]
+    d = np.arange(n)[:, None] - np.arange(n)[None, :]
+    w = np.exp(-0.5 * (d / wide) ** 2).astype(np.float32)
+    return np.einsum("ij,j...->i...", w / w.sum(1, keepdims=True), a)
+
+
+def combed(raw, clean, pieces, ids):
+    """Long and narrow sheets, such as an oak slat or the front of a ledge: too narrow for the cleaner to tell grain from light, so they are
+    smoothed along themselves. The light's colour changes far more slowly than its strength and is taken over a longer way."""
+    out = clean.copy()
+    for p in pieces.rows:
+        if not p["rect"] or p["hole"] >= 0:
+            continue
+        x, y, w, h = p["rect"]
+        if min(w, h) > 12 or max(w, h) < 4 * min(w, h):
+            continue
+        lying = w > h
+        cut = lambda a: a[y : y + h, x : x + w].swapaxes(0, 1) if lying else a[y : y + h, x : x + w]
+        found = cut(raw)
+        strength = smooth(found, 2.0).mean(2, keepdims=True) if min(w, h) <= 4 else cut(clean).mean(2, keepdims=True)
+        colour = smooth(found.mean(1, keepdims=True), 10.0) + 1e-7
+        cut(out)[...] = strength * colour / colour.mean(2, keepdims=True)
+    return np.where((ids > 0)[..., None], out, 0)
+
+
 def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
     """Every kind of light on the whole room: {kind: (size, size, 3) light, rows from the bottom up}, and how long each part took."""
     started = time.time()
@@ -385,7 +412,7 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
         known = (ids > 0) & ~covered
         a, known = grown(raw, ids, known)
         b = np.clip(cleaner(np.where((ids > 0)[..., None], a, 0)), 0, 60000)
-        light[group] = np.where((ids > 0)[..., None], b, 0)
+        light[group] = combed(np.clip(a, 0, 60000), b, pieces, ids)
         took[group] = time.time() - t
         say(f"{group}: {took[group]:.1f} s, mean {light[group][ids > 0].mean():.4f}, most {light[group].max():.2f}")
     return light, ids, took, where

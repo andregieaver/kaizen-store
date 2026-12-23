@@ -1,13 +1,16 @@
-"""Writes a sheet of light small enough for a page: a small picture of how bright each part is, in stops and without loss, and a full-size one of
-how much every sample differs from that. The browser puts the two together (`photo-shaders.ts`, `lightOf`)."""
+"""Writes a sheet of light small enough for a page: a small picture of how bright each part is, in stops and without loss, and a large one of how
+much every sample differs from that, with the light's colour above it at half the size. All of it is grey: a picture format that keeps its
+colours coarsely would smear one surface's into the next. The browser puts the parts together (`photo-shaders.ts`, `LIGHT_OF`)."""
 import io
 
 import numpy as np
 from PIL import Image
 
-# The small picture has one dot for so many samples each way; what its 256 steps span, in stops from the darkest.
+# The small picture has one dot for so many samples each way; what its 256 steps span, in stops from the darkest. A little is added to all
+# light before it is counted in stops and taken off again after: in what is all but black the stops would only follow the grain.
 STEP = 8
-DARKEST, STOPS = -14.0, 20.0
+DARKEST, STOPS = -8.0, 14.0
+ADDED = 2.0**DARKEST
 
 
 def spread(a, known):
@@ -36,26 +39,40 @@ def enlarged(low, step):
 def webp(picture, **how):
     # A picture's first row is its top: the sheet's rows run from the bottom up.
     held = io.BytesIO()
-    Image.fromarray(picture[::-1]).save(held, "WEBP", method=6, **how)
+    Image.fromarray(picture[::-1]).convert("RGB").save(held, "WEBP", method=6, **how)
     return held.getvalue()
 
 
-def packed(light, ids, quality=92, step=STEP):
-    """(the small picture's file, the full one's file, how far off the light is once read back: the middle and the 95th hundredth of samples)."""
+def folded(x):
+    """A difference in stops as a grey: fine near none, and never out of room."""
+    return 0.5 + 0.5 * x / (1 + np.abs(x))
+
+
+def unfolded(c):
+    y = c * 2 - 1
+    return y / np.maximum(1 - np.abs(y), 0.004)
+
+
+def packed(light, ids, quality=90, step=STEP):
+    """(the small picture's file, the large one's file, how far off the light is once read back: the middle and the 95th hundredth of samples)."""
     size = light.shape[0]
-    stops = np.log2(np.clip(light, 2.0**DARKEST, 2.0 ** (DARKEST + STOPS)))
-    whole = spread(stops, ids > 0)
-    low = whole.reshape(size // step, step, size // step, step, 3).mean((1, 3))
-    small = np.round((low - DARKEST) / STOPS * 255).astype(np.uint8)
-    base = enlarged(small.astype(np.float32) / 255 * STOPS + DARKEST, step)
-    x = whole - base
-    full = np.round((0.5 + 0.5 * x / (1 + np.abs(x))) * 255).astype(np.uint8)
-    files = webp(small, lossless=True, exact=True), webp(full, quality=quality)
-    back = np.asarray(Image.open(io.BytesIO(files[1])).convert("RGB"), np.float32)[::-1] / 255
-    y = back * 2 - 1
-    read = 2.0 ** (base + y / np.maximum(1 - np.abs(y), 0.004))
+    stops = spread(np.log2(np.clip(light + ADDED, ADDED, 2.0 ** (DARKEST + STOPS))), ids > 0)
+    grey = stops.mean(2)
+    small = np.round((grey.reshape(size // step, step, size // step, step).mean((1, 3)) - DARKEST) / STOPS * 255).astype(np.uint8)
+    base = enlarged(small[..., None].astype(np.float32) / 255 * STOPS + DARKEST, step)[..., 0]
+    half = size // 2
+    large = np.zeros((size + half, size), np.float32)
+    large[:size] = folded(grey - base)
+    # The colour: how many stops its red and its blue lie over its green.
+    for k, one in enumerate((0, 2)):
+        large[size:, k * half : (k + 1) * half] = folded((stops[..., one] - stops[..., 1]).reshape(half, 2, half, 2).mean((1, 3)))
+    files = webp(small, lossless=True, exact=True), webp(np.round(large * 255).astype(np.uint8), quality=quality)
+    back = np.asarray(Image.open(io.BytesIO(files[1])).convert("RGB"), np.float32)[::-1, :, 1] / 255
+    red, blue = (enlarged(unfolded(back[size:, k * half : (k + 1) * half])[..., None], 2)[..., 0] for k in (0, 1))
+    green = base + unfolded(back[:size]) - (red + blue) / 3
+    read = 2.0 ** np.clip(np.dstack([green + red, green, green + blue]), -20, 8) - ADDED
     on = (ids > 0) & (light.max(2) > 0.004)
-    off = np.abs(read - light)[on] / np.maximum(light[on], 0.004)
+    off = np.abs(read - light).max(2)[on] / np.maximum(light.max(2)[on], 0.02)
     return files[0], files[1], float(np.median(off)), float(np.quantile(off, 0.95))
 
 

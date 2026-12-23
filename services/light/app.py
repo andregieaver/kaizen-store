@@ -65,8 +65,13 @@ def lit(job, samples):
     return files, {"where": where, "samples": samples, "seconds": {k: round(v, 1) for k, v in took.items()}, "off": off, "bytes": sum(len(f) for f in files.values())}
 
 
-@app.function(image=tracer, gpu=["L4", "A10"], region="eu", timeout=900, max_containers=2, scaledown_window=20, cpu=4, memory=16384)
-def light(job, to=None, samples=SAMPLES):
+# Where a function runs and the way its jobs are sent there are two settings, and the second can only be given when a function is first made:
+# both are in the EU (Dublin is the only way in there is).
+EU = {"region": "eu", "routing_region": "eu-west"}
+
+
+@app.function(image=tracer, gpu=["L4", "A10"], timeout=900, max_containers=2, scaledown_window=20, cpu=4, memory=16384, **EU)
+def trace_room(job, to=None, samples=SAMPLES):
     try:
         files, told = lit(job, samples)
     except Exception as error:
@@ -108,11 +113,14 @@ def problem_of(job):
     return None
 
 
-@app.function(image=front, region="eu", timeout=90, max_containers=3)
-@modal.asgi_app(label="kaizen-light")
-def web():
+# A door is held open while its room is traced: a job sent by way of the EU is waited for by whoever sent it.
+@app.function(image=front, timeout=1200, max_containers=3, **EU)
+@modal.concurrent(max_inputs=20)
+@modal.asgi_app(label="kaizen-room-light")
+def door():
     from fastapi import FastAPI, Request
     from fastapi.responses import JSONResponse
+    from starlette.background import BackgroundTask
 
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -135,8 +143,7 @@ def web():
 
         if not await asyncio.to_thread(put, job["to"]["started.json"], b"{}", "application/json"):
             return JSONResponse({"problem": "the addresses are not good"}, 403)
-        await light.spawn.aio({"room": job["room"], "colours": job["colours"]}, job["to"])
-        return JSONResponse({"ok": True}, 202)
+        return JSONResponse({"ok": True}, 202, background=BackgroundTask(trace_room.remote.aio, {"room": job["room"], "colours": job["colours"]}, job["to"]))
 
     return api
 
@@ -149,7 +156,7 @@ def sample(out: str = "light-sample", samples: int = SAMPLES):
     with gzip.open(os.path.join(HERE, "sample.json.gz")) as f:
         job = json.load(f)
     began = time.time()
-    files, told = light.remote(job, None, samples)
+    files, told = trace_room.remote(job, None, samples)
     told["whole"] = round(time.time() - began, 1)
     os.makedirs(out, exist_ok=True)
     for name, body in files.items():
