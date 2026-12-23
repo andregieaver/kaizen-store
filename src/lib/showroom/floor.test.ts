@@ -4,8 +4,10 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import { BLOCK, BOARD, CUTS, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
+import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
-import { FLOOR_SCANS, floorMirrors, floorRough, LAID, ownNumber } from "./photo-look";
+import type { RoomOptions, Triple } from "./options";
+import { amounts, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, tracedColours } from "./photo-look";
 
 /**
  * The floors of the photoreal look (D1080). What lies on them is worked out in the shader, for every dot: its own words are run here without a
@@ -26,6 +28,26 @@ describe("a floor's shine", () => {
     });
     expect([floorRough(0), floorRough(1)]).toEqual([0.62, 0.02]);
     expect(floorMirrors(0.65)).toBeLessThan(0.06);
+  });
+});
+
+describe("a floor's light", () => {
+  const room = (change: Partial<RoomOptions>): RoomOptions => ({ ...openingOptions({ works: [] }), ...change });
+  const light = ([r, g, b]: Triple) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // Daylight from the roof falls on a floor twice as strongly as on the walls: one that threw back as much as they do would glow like paper.
+  it("is no more than half of what chalk walls throw back, whatever is laid", () => {
+    for (const floor of LAID.filter((key) => !FLOORS[key].mirror)) {
+      const made = madeOf(room({ floor, floorColour: FLOORS[floor].tone }));
+      expect(light(made.floor.tone) / light(made.wall.tone), floor).toBeLessThan(0.52);
+    }
+  });
+  it("has the hue its owner chose, and is traced as it is drawn", () => {
+    for (const floor of LAID.filter((key) => !FLOORS[key].mirror)) {
+      const [options, chosen] = [room({ floor, floorColour: "#a04a32" }), amounts("#a04a32")];
+      const { tone } = madeOf(options).floor;
+      tone.forEach((v, i) => expect(v / tone[0], floor).toBeCloseTo(chosen[i] / chosen[0], 9));
+      tracedColours(options).floor!.forEach((v, i) => expect(v, floor).toBeCloseTo(tone[i], 3.5));
+    }
   });
 });
 

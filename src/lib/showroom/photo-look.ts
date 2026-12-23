@@ -159,7 +159,7 @@ export const WIDE = { stops: 1.3, deep: 0.82 };
 /** How much of its light a room gives back, beside one with chalk walls, a white ceiling and a concrete floor (1). */
 function gives(options: RoomOptions): number {
   const { wall, ceiling, floor } = madeOf(options);
-  return Math.min(1, (0.5 * brightness(wall.tone) + 0.2 * brightness(ceiling.tone) + 0.3 * brightness(floor.tone)) / 0.68);
+  return Math.min(1, (0.5 * brightness(wall.tone) + 0.2 * brightness(ceiling.tone) + 0.3 * brightness(floor.tone)) / 0.65);
 }
 
 /**
@@ -278,6 +278,14 @@ export const floorRough = (shine: number): number => Math.max(0.02, 0.62 * (1 - 
 /** How much of the light it mirrors, seen straight on: what any varnish or polished stone does, and only near the end a little more. */
 export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
 
+/**
+ * How much of the colour it is chosen by each floor throws back. Those colours are how a floor looks in a picture of a showroom, and there its light
+ * is already in them: daylight from the roof falls on a floor twice as strongly as on the walls. Lit once more by rays, concrete by day was as light
+ * as chalk walls and marble a quarter lighter, where in photographs of galleries a floor has a fifth to three quarters of the light its walls have.
+ * An owner's own colour is told the same way, and keeps its hue.
+ */
+export const THROWS: Record<FloorKey, number> = { concrete: 0.7, oak: 0.67, stone: 1, marble: 0.52, tiles: 0.52, parquet: 0.67, mirror: 1 };
+
 /** The oak's own colour taken as a whole, for the light it throws back: natural oak, as the ordinary look has it. */
 const OAK: Triple = [0.42, 0.29, 0.17];
 /** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
@@ -292,7 +300,7 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   return {
     wall: plain(wall, matt(options.wallShine), 0.04, 2 * options.wallGrain),
     ceiling: plain(amounts(options.ceiling === "mirror" ? CEILING_COLOUR : options.ceilingColour), matt(options.ceilingShine), 0.04, 2 * options.ceilingGrain),
-    floor: plain(amounts(options.floorColour), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
+    floor: plain(by(amounts(options.floorColour), THROWS[options.floor]), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
     gap: plain([0.01, 0.01, 0.01], 0.9, 0),
     lacquer: plain([0.004, 0.004, 0.004], 0.02, 0.0465),
     slat: plain(OAKEN, 0.46),
