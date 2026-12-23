@@ -1082,6 +1082,7 @@ Each decision's text is its own file in docs/decisions/; this table is written b
 | D1077 | **Showroom: a label under its work so works that belong together hang close, and the list under the door optional** | 2026-12-22 | [text](decisions/D1077.md) |
 | D1078 | **Showroom: works sold together as a package, beside or instead of one by one** | 2026-12-22 | [text](decisions/D1078.md) |
 | D1079 | **Showroom: a set of works auctioned as one lot** | 2026-12-22 | [text](decisions/D1079.md) |
+| D1080 | **The showroom's photoreal look: its light traced beforehand on Modal, reflections live** | 2026-12-23 | [text](decisions/D1080.md) |
 <!-- /decisions:index -->
 
 ### Selling from Norway to Sweden and Denmark
