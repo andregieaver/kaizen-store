@@ -4,6 +4,7 @@
 // found: far things blurred, and drawn out towards the visitor, what stands on the floor sharp where it touches it. Nothing in it is left to
 // chance, so nothing in it boils as the picture moves. Part of `photo-shaders.ts`; `photo.ts` runs it.
 
+import { LAID } from "../photo-look";
 import { f, id } from "./words";
 
 /**
@@ -30,18 +31,26 @@ const LOOKED_FOR = [4, 2] as const;
 export const DULL = /* glsl */ `
 #ifdef DULL
 const bool APART = true;             // this is the small picture: only what a dull mirror's straight ray meets, and how far off
-layout(location = 0) out vec4 outColor;
-layout(location = 1) out vec4 outFar;
-layout(location = 2) out vec4 outGleam;
+// All of it goes into one picture, two numbers in each of its four. Direct3D makes a program for the first picture it draws into, and for one
+// with several it does so a second time, with the page standing still, as it is first drawn with. SPREAD_FRAGMENT sets it out again.
+out highp uvec4 outPacked;
+vec4 outColor;
+vec3 outGleam;                       // the lamps in it
+vec2 outFar;                         // how far off what the ray met is, and how rough the mirror is
+void handOver() { outPacked = uvec4(packHalf2x16(outColor.rg), packHalf2x16(vec2(outColor.b, outGleam.r)), packHalf2x16(outGleam.gb), packHalf2x16(outFar)); }
 const int LOOKED_FOR = ${LOOKED_FOR[0]};
 vec3 dullSeen(vec3 around) { return around; }
 #else
 const bool APART = false;
 const int LOOKED_FOR = ${LOOKED_FOR[1]};
 out vec4 outColor;
+#if LAID == ${LAID.indexOf("mirror")}
+vec3 dullSeen(vec3 around) { return around; }  // a mirror floor is not dull, and its programs have no picture to spare
+#else
 uniform sampler2D uDull;             // what the dull mirrors in the picture show, already as blurred as they are, and where there is one
 uniform vec2 uDullDot;               // one dot of this picture, as a share of that one
 vec3 dullSeen(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 ? there.rgb / there.a : around; }
+#endif
 #endif
 bool dullFloor(int stuff) { return stuff == ${id("floor")} && !SILVERED && uTone[stuff].a >= ${f(DULL_FROM)}; }
 // How much a surface as rough as this sends on of an even light all around it, seen from so far aside: all the rays of a picture at rest
@@ -84,30 +93,46 @@ vec3 gleams(vec3 p, vec3 v, vec3 n, float rough, float f0) {
   return seen.x * uLensLit / max(uLensLit.g, 1e-6) + seen.y * uStripLit / max(uStripLit.g, 1e-6);
 }`;
 
+/** Sets out of that picture what the gathering reads between its dots and from smaller copies. Where there is no dull mirror nothing is rough. */
+export const SPREAD_FRAGMENT = /* glsl */ `
+precision highp float;
+precision highp usampler2D;
+layout(location = 0) out vec4 outColor;
+layout(location = 1) out vec2 outFar;
+uniform usampler2D uPacked;
+void main() {
+  uvec4 all = texelFetch(uPacked, ivec2(gl_FragCoord.xy), 0);
+  outFar = unpackHalf2x16(all.w);
+  outColor = outFar.y > 0.0 ? vec4(unpackHalf2x16(all.x), unpackHalf2x16(all.y).x, 1.0) : vec4(0.0);
+}`;
+
 /**
- * The gathering. `uSeen`: what each dot's ray met, and 1 where there is a dull mirror; `uFar`: how far off that is, how rough it is there, and
- * how far off the dot itself is; `uGleam`: the lamps in it, which are reckoned as blurred as they are and need no gathering.
+ * The gathering. `uSeen`: what each dot's ray met, and 1 where there is a dull mirror; `uFar`: how far off that is, and how rough it is there;
+ * `uPacked`: all of it as it was handed over, for the lamps in it, which are reckoned as blurred as they are and need no gathering.
  */
 export const GATHER_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
+precision highp usampler2D;
 in vec2 vUv;
 out vec4 outColor;
-uniform sampler2D uSeen, uFar, uGleam;
+uniform sampler2D uSeen, uFar;
+uniform usampler2D uPacked;
 uniform mat4 uSees;                  // from the room to the picture
 uniform mat3 uWays;                  // from a place in the picture to the way it is looked at
 uniform vec3 uEye;
 vec2 placed(vec3 p) { vec4 q = uSees * vec4(p, 1.0); return 0.5 + 0.5 * q.xy / q.w; }
 void main() {
   // Beside a mirror's edge a dot goes by the mirror next to it: the large picture reads between the two.
-  float beside = 0.0;
-  vec4 own = textureLod(uFar, vUv, 0.0);
-  while (beside < 4.0 && own.a < 0.05) own = textureLod(uFar, vUv, ++beside);
-  if (own.a < 0.05) { outColor = vec4(0.0); return; }
+  float beside = 0.0, much = textureLod(uSeen, vUv, 0.0).a;
+  while (beside < 4.0 && much < 0.05) much = textureLod(uSeen, vUv, ++beside).a;
+  if (much < 0.05) { outColor = vec4(0.0); return; }
   // How far off what it shows is: its own ray's word, and that of those around it, for a thin thing's image is seen past on both sides.
-  vec4 about = textureLod(uFar, vUv, 2.5);
-  float far = mix(own.x / own.a, about.x / max(about.a, 1e-3), about.a > 0.05 ? 0.4 : 0.0), rough = own.y / own.a, off = own.z / own.a;
+  vec2 own = textureLod(uFar, vUv, beside).xy / much;
+  float around = textureLod(uSeen, vUv, 2.5).a, far = mix(own.x, textureLod(uFar, vUv, 2.5).x / max(around, 1e-3), around > 0.05 ? 0.4 : 0.0), rough = own.y;
+  // The floor lies at no height: that says how far off the dot itself is.
   vec3 d = normalize(uWays * vec3(vUv * 2.0 - 1.0, 1.0)), n = vec3(0.0, 1.0, 0.0);
+  float off = uEye.y / max(-d.y, 1e-3);
   float c = clamp(-dot(d, n), 0.03, 1.0), whole = off + far;
   // Its rays leave the straight way twice as far as the little mirrors lean: all of that up and down, and aside the less the flatter it is seen.
   vec3 up = normalize(n - d * dot(n, d)), side = normalize(cross(d, n)), at = uEye + d * whole;
@@ -123,10 +148,15 @@ void main() {
     vec4 seen = textureLod(uSeen, q, level);
     if (seen.a < 0.02) continue;
     // What lies nearer to the mirror than this dot's own ray went is met by rays that lean further: it counts for less, and spreads less.
-    vec4 there = textureLod(uFar, q, level);
-    float met = max(there.x / max(there.a, 1e-4), 0.001), lean = (off + met) / met * far / whole, l2 = lean * lean, share = (1.0 + r2) / (1.0 + l2 * r2);
+    float met = max(textureLod(uFar, q, level).x / seen.a, 0.001), lean = (off + met) / met * far / whole, l2 = lean * lean, share = (1.0 + r2) / (1.0 + l2 * r2);
     sum += seen * min(l2 * share * share, 3.0);
   }
-  vec4 lamps = textureLod(uGleam, vUv, beside);
-  outColor = sum.a > 0.0 ? vec4(sum.rgb / sum.a + lamps.rgb / max(lamps.a, 0.01), 1.0) : vec4(0.0);
+  // The lamps: the dot's own, or those of the mirror's dots around it.
+  vec4 lamps = vec4(0.0);
+  int reach = beside > 0.5 ? int(exp2(beside - 1.0)) : 0;
+  for (int i = reach > 0 ? 0 : 4; i < (reach > 0 ? 9 : 5); i++) {
+    uvec4 all = texelFetch(uPacked, clamp(ivec2(gl_FragCoord.xy) + reach * (ivec2(i % 3, i / 3) - 1), ivec2(0), textureSize(uPacked, 0) - 1), 0);
+    if (unpackHalf2x16(all.w).y > 0.0) lamps += vec4(unpackHalf2x16(all.y).y, unpackHalf2x16(all.z), 1.0);
+  }
+  outColor = sum.a > 0.0 ? vec4(sum.rgb / sum.a + lamps.rgb / max(lamps.a, 1.0), 1.0) : vec4(0.0);
 }`;

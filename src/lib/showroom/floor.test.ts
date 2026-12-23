@@ -96,12 +96,23 @@ describe("the pictures floors are drawn from", () => {
   const file = (name: string) => path.join(process.cwd(), "public/showroom/photo", name);
   const dots = async (name: string) => sharp(file(name)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
 
-  it("are there for every floor but the mirror, and small", async () => {
-    for (const floor of LAID) {
-      const scan = FLOOR_SCANS[floor];
-      expect(scan === null).toBe(FLOORS[floor].mirror === true);
-      if (scan) expect((await sharp(file(scan.file)).metadata()).width).toBeGreaterThanOrEqual(2048);
-    }
+  it("are there for every floor, and as fine as is seen of them", async () => {
+    // What lies on a mirror is soft, and half as many dots tell it.
+    for (const floor of LAID) expect((await sharp(file(FLOOR_SCANS[floor].file)).metadata()).width).toBeGreaterThanOrEqual(FLOORS[floor].mirror ? 1024 : 2048);
+  });
+
+  it("show a mirror floor as people leave it in a week: hardly dulled, with some marks, and going on where the picture ends", async () => {
+    const { data, info } = await dots("wear.webp");
+    const at = (x: number, y: number) => data[(y * info.width + x) * info.channels] / 255;
+    const all = Float64Array.from({ length: info.width * info.height }, (_, i) => data[i * info.channels] / 255).sort();
+    expect(all.reduce((sum, v) => sum + v, 0) / all.length).toBeLessThan(0.15);
+    expect(all[Math.floor(0.95 * all.length)]).toBeLessThan(0.3);
+    expect(all.at(-1)).toBeGreaterThan(0.6);
+    // From the last row or column of dots to the first it changes no more than it does within the picture where a mop's edge went.
+    const side = info.width;
+    const across = Array.from({ length: side }, (_, i) => Math.abs(at(side - 1, i) - at(0, i))).reduce((sum, v) => sum + v, 0) / side;
+    const down = Array.from({ length: side }, (_, i) => Math.abs(at(i, side - 1) - at(i, 0))).reduce((sum, v) => sum + v, 0) / side;
+    expect(Math.max(across, down)).toBeLessThan(0.016);
   });
 
   it("come to 1 taken as a whole: wood counted from a half, stone in stops, concrete as its root", async () => {
