@@ -424,7 +424,7 @@ void main() {
         vec3 beyond = vec3(0.0);
         if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
 #ifdef GARDEN
-        else beyond = gardenAt(q, d, max(rough * rough, wide));
+        else beyond = gardenAt(q, d, mirrored ? uDot : max(rough * rough, wide));  // a mirror spreads nothing: as fine as a dot sees it
 #endif
         sum += through * takes * mix(min(beyond, vec3(most)), around, lost);
         if (by) { THE_REST }
