@@ -339,8 +339,8 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
         made.setActive(true);
         made.resize();
       }
-      // Whoever left while it was still being made, and comes back, waits for it as well.
-      await Promise.race([made.ready, wait(READY_WAIT_MS)]);
+      // Whoever left while it was still being made, and comes back, waits for it as well; who has seen it has it at once.
+      if (!lifted) await Promise.race([made.ready, wait(READY_WAIT_MS)]);
       if (!live()) return;
       report();
       // A link to one work opens the room in front of it.
