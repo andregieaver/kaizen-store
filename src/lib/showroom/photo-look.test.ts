@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { openingOptions } from "./opening";
 import { LAMP_NAMES, LAMPS } from "./options";
 import type { MoodKey, RoomOptions, Triple } from "./options";
-import { cameraFor, photoLook } from "./photo-look";
+import { cameraFor, LIGHTS, onSheet, photoLook } from "./photo-look";
 import type { Felt } from "./photo-look";
 
 /** The photoreal look's camera (D1080): what the owner's dimmers and hues do to a picture, and what they must leave alone. */
@@ -87,6 +87,49 @@ describe("the photoreal look's camera", () => {
     expect(white("daylight", roof) - white("daylight", glass)).toBeGreaterThan(0.2);
     expect(white("daylight", roof) - white("daylight", glass)).toBeLessThan(0.5);
     expect(white("evening", roof) - white("evening", glass)).toBeCloseTo(0, 5);
+  });
+
+  // What the tracer found where the works hang, by day: under chalk walls over marble, over oak boards and oak laid in herringbone, and between clay and green walls over oak.
+  const marble: Felt = { sky: [0.128, 0.137, 0.152], sun: [0.29, 0.27, 0.224], spots: [0.288, 0.259, 0.213], strips: [0.611, 0.546, 0.444] };
+  const tinted: [string, Felt][] = [
+    ["oak boards", { sky: [0.097, 0.088, 0.091], sun: [0.175, 0.11, 0.06], spots: [0.175, 0.126, 0.088], strips: [0.402, 0.306, 0.225] }],
+    ["oak in herringbone", { sky: [0.099, 0.088, 0.09], sun: [0.207, 0.12, 0.06], spots: [0.239, 0.172, 0.122], strips: [0.336, 0.252, 0.186] }],
+    ["clay walls", { sky: [0.071, 0.062, 0.068], sun: [0.106, 0.053, 0.026], spots: [0.082, 0.037, 0.021], strips: [0.229, 0.143, 0.109] }],
+    ["green walls", { sky: [0.057, 0.059, 0.066], sun: [0.069, 0.046, 0.023], spots: [0.032, 0.025, 0.016], strips: [0.14, 0.124, 0.1] }],
+  ];
+  const options = room({ mood: "daylight" });
+  const look = photoLook(options);
+  const over = (light: Triple, white: Triple) => light.map((c, i) => c / white[i]) as Triple;
+
+  it.each(tinted)("shows what the sky alone lights, as the black bars in the roof, no bluer than in a white room (%s)", (_, felt) => {
+    const [red, blue] = tilt(over(look.seenSky, cameraFor(options, look, felt).white));
+    const [plainRed, plainBlue] = tilt(over(look.seenSky, cameraFor(options, look, marble).white));
+    expect(red / plainRed).toBeGreaterThan(0.96);
+    expect(blue / plainBlue).toBeLessThan(1.02);
+  });
+
+  it.each(tinted)("leaves a white wall a little of the room's warmth by day, and never turns it yellow (%s)", (_, felt) => {
+    /** A chalk wall at the height of the works, between the spots' pools. */
+    const wall = (there: Felt) => {
+      const sheets = LIGHTS.map((name) => onSheet(name, look.lights[name], there[name]).map((c, i) => c * (there[name]?.[i] ?? 0)));
+      return tilt(over([0, 1, 2].map((i) => sheets.reduce((sum, light) => sum + light[i], 0)) as Triple, cameraFor(options, look, there).white));
+    };
+    const [[red, blue], [plainRed, plainBlue]] = [wall(felt), wall(marble)];
+    expect(red).toBeLessThan(1.1);
+    expect(blue).toBeGreaterThan(0.93);
+    expect(red / plainRed).toBeGreaterThan(0.98);
+    expect(blue / plainBlue).toBeLessThan(1.06);
+  });
+
+  it.each(tinted)("takes back hue, not light, and only the daylight's (%s)", (_, felt) => {
+    const bright = (light: Triple, there: Triple) => 0.2126 * light[0] * there[0] + 0.7152 * light[1] * there[1] + 0.0722 * light[2] * there[2];
+    for (const name of LIGHTS) {
+      const light = look.lights[name];
+      const there: Triple = felt[name] ?? [0.1, 0.1, 0.1];
+      const kept = onSheet(name, light, felt[name]);
+      if (name === "sky" || name === "sun") expect(Math.abs(bright(kept, there) / bright(light, there) - 1)).toBeLessThan(0.03);
+      else expect(kept).toEqual(light);
+    }
   });
 
   it("lets a dimmer be felt evenly, and leaves a lamp that is off without light", () => {

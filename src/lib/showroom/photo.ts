@@ -23,7 +23,7 @@ import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { kindsOf } from "./photo-kinds";
-import { amounts, cameraFor, FLOOR_SCANS, LIGHTS, madeOf, mirrorsOf, ownNumber, photoLook, SUN_WAY } from "./photo-look";
+import { amounts, cameraFor, FLOOR_SCANS, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -280,7 +280,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     on.forEach((name, i) => {
       mix.uniforms.uLow.value = pairs[i][0];
       mix.uniforms.uFull.value = pairs[i][1];
-      mix.uniforms.uWeight.value.set(...lights[name]);
+      mix.uniforms.uWeight.value.set(...onSheet(name, lights[name], setup.felt[name]));
       run(mix, mixed);
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
     });

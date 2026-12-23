@@ -115,13 +115,25 @@ export function photoLook(options: RoomOptions): PhotoLook {
 
 /** How much of each kind of light falls on the middle of a work, taken over all of them (`felt` in the tracer's `done.json`); of a spot's, only what comes by way of the room. */
 export type Felt = Partial<Record<LightName, Triple>>;
-/** The same in a room as most are, for a light that does not say. */
-const FELT: Record<LightName, Triple> = { sky: [0.08, 0.08, 0.08], sun: [0.1, 0.1, 0.095], spots: [0.1, 0.095, 0.09], strips: [0.33, 0.32, 0.31], halo: [0.11, 0.107, 0.103] };
+/** The same in a room as most are, with chalk walls over concrete: for a light that does not say, and for the daylight's own colour indoors. */
+const FELT: Record<LightName, Triple> = { sky: [0.074, 0.08, 0.092], sun: [0.109, 0.1, 0.082], spots: [0.1, 0.095, 0.09], strips: [0.33, 0.32, 0.31], halo: [0.11, 0.107, 0.103] };
 
 const plus = (a: Triple, b: Triple): Triple => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const brightness = (c: Triple) => Math.max(1e-4, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]);
 /** The light the works hang in: what the sheets say, and straight from its spot 1 for each. */
 const hangsIn = (look: PhotoLook, felt: Felt): Triple => LIGHTS.reduce((sum, name) => plus(sum, by(look.lights[name], felt[name] ?? FELT[name])), look.lens);
+
+/** The daylight where the works hang, as bright as it is there and in its own colour: without what the room's floor and walls make of it. */
+const plainly = (name: "sky" | "sun", felt: Triple = FELT[name]): Triple => by(FELT[name], brightness(felt) / brightness(FELT[name]));
+/** Of the colour an oak floor in the sun throws on the walls, or a green wall on the ceiling, so much is left in the daylight: with all of it chalk is orange. */
+const TINTED = 0.4;
+/** What the sheet of a light is multiplied by in a room whose works feel `felt` of it: as strong as it is, and the daylight's with the rest of that colour taken back. */
+export function onSheet(name: LightName, light: Triple, felt: Triple | undefined): Triple {
+  if (!felt || (name !== "sky" && name !== "sun")) return light;
+  const plain = plainly(name, felt);
+  const back = felt.map((c, i) => (plain[i] / Math.max(1e-4, c)) ** (1 - TINTED)) as Triple;
+  return by(by(light, back), brightness(felt) / brightness(by(felt, back)));
+}
 
 /** How deep the shadows are shown in a room that gives no light back at all (`deep` in `Mood`): opened, until its walls can be read. */
 const OPENED = 0.7;
@@ -138,7 +150,8 @@ const SHARED = 0.5;
 /**
  * How far the camera opens and the light it takes for white, by the light the works hang in: with the lamps as they are now, and as they are
  * at first. An owner who dims them all sees the room get darker, but by less than its light does: any camera, and any eye, opens up. Its white
- * is that of the lamps' first colours: one that made up for pink lamps would turn the daylight beside them green.
+ * is that of the lamps' first colours: one that made up for pink lamps would turn the daylight beside them green. And it is that of the daylight
+ * itself, whatever the room makes of it: one that made up for an oak floor showed the black bars in the roof, which the sky alone lights, as navy.
  *
  * Among dark walls it opens further, as an eye does that has got used to them: they stay dark, but there is a room to be seen. What hangs
  * there would then be too bright: `works` is how much of the light on it counts, as who hangs a dark room turns its spots down. And `usual`,
@@ -147,9 +160,10 @@ const SHARED = 0.5;
  * Where the sun comes in by whole windows, most of the light is what floor and walls throw about of it, and the walls beside them get far more
  * of that than the works do: it closes a little for those, or they would be as white as the sun's own patch.
  */
-export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { open: number; white: Triple; usual: number; deep: number; works: number; cast: Triple } {
+export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): { open: number; white: Triple; usual: number; deep: number; works: number; cast: Triple } {
   const colours = Object.fromEntries(LAMP_NAMES.map((key) => [`${key}Colour`, LAMPS[key].colour])) as Partial<RoomOptions>;
   const levels = Object.fromEntries(LAMP_NAMES.map((key) => [key, LAMPS[key].level])) as Partial<RoomOptions>;
+  const felt: Felt = { ...there, sky: plainly("sky", there.sky), sun: plainly("sun", there.sun) };
   const now = hangsIn(look, felt);
   const plain = hangsIn(photoLook({ ...options, ...colours }), felt);
   const [light, white, start] = [now, plain, hangsIn(photoLook({ ...options, ...colours, ...levels }), felt)].map(brightness);
