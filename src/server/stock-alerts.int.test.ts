@@ -71,7 +71,8 @@ describe("telling the owners when stock crosses the level they set", () => {
     // It says the stock and the level and the SKU, and nothing about sales, customers or prices.
     expect(String(sent[0].text)).toContain("DEMO-TOTE");
     expect(String(sent[0].text)).toContain("3 left, level 5");
-    expect(String(sent[0].text)).not.toMatch(/order|customer|price|kr\b/i);
+    // The store's address is left out of it: it is made at random, and one that ended in "kr" was taken for a price.
+    expect(String(sent[0].text).replaceAll(store.slug, "")).not.toMatch(/order|customer|price|kr\b/i);
     expect(String(sent[0].text)).toContain(`/admin/${store.slug}/inventory?status=low`);
     expect((await alertOf("DEMO-TOTE"))?.notified_at).not.toBeNull();
     // Run again, and again after more sales: still one.
