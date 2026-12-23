@@ -4,7 +4,7 @@
 // until it mirrors: a third of the light at one's feet and nearly all of it far off, and under that lie the stone's own light and shadow. No plate
 // lies quite true or is quite flat, there is a joint between two of them, and people have walked on the floor since it was last wiped.
 
-import { COATED, SILVER } from "../photo-look";
+import { COATED } from "../photo-look";
 import { SKY_IN_MIRROR } from "./sky";
 import { SUN_DISC } from "./patch";
 import { f, id } from "./words";
@@ -147,17 +147,15 @@ vec3 silverOf(int mirror, float c) {
 }
 // How much of a look that meets the floor so straight, c, its coat throws back: the rest goes on into the stone.
 float coatOf(float c) { return ${f(COATED.mirrors)} + ${f(1 - COATED.mirrors)} * pow(1.0 - c, 5.0); }
-// The owner's own tint of the floor: what it leaves of the light, less what silver would take.
-vec3 tinted() { return vec3(${SILVER.map((v) => f(1 / v)).join(", ")}) * uMirror[0].rgb; }
 // What a mirror leaves of a look at q of its plates, joints and all, for whoever sees it in passing. foot: how much of it a dot covers each way.
 vec3 leavesOf(int mirror, vec2 q, float c, vec2 foot) {
   vec2 size = plateSize(mirror), on = mod(q, size), line = onLine(min(on, size - on), ${f(JOINT + 0.3 * GROUND)}, foot);
-  return (SILVERED && mirror == 0 ? coatOf(c) * tinted() : faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y));
+  return (SILVERED && mirror == 0 ? coatOf(c) * uMirror[0].rgb : faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y));
 }
 // And what the stone there throws back of the light on it: in clouds, and each slab cut from another place in the block.
 vec3 stoneOf(vec2 q, float c) {
   float cloud = 0.62 * field(q * 1.9, 31.0) + 0.38 * field(q * 7.3, 32.0) + 0.5 * specks(q / plateSize(0), 57).x;
-  return (1.0 - coatOf(c)) * ${f(COATED.stone)} * (0.72 + 0.37 * cloud) * tinted() * uTone[${id("floor")}].rgb;
+  return (1.0 - coatOf(c)) * ${f(COATED.stone)} * (0.72 + 0.37 * cloud) * uMirror[0].rgb * uTone[${id("floor")}].rgb;
 }
 // A place on a mirror that a ray met. c: how straight. foot: how much of it a dot covers each way.
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
@@ -193,7 +191,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) {
   // A thin veil hides more of what is behind it the flatter it is looked at.
   float veil = 1.0 - exp(-(0.002 + ${f(VEILED)} * worn) / max(c, 0.1));
   bool stone = SILVERED && mirror == 0;
-  Plate made = Plate(n, stone ? coatOf(c) * tinted() : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, smeared + (mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING));
+  Plate made = Plate(n, stone ? coatOf(c) * uMirror[0].rgb : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, smeared + (mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING));
   if (rest) {
     // From the glass's upper face, or from the silver under it. Both weigh as much, so nothing is left to chance where both show the same.
     float both = made.leaves.g;
@@ -266,7 +264,7 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
     vec2 plate = plateSize(0), on = mod(inPlates(0, q.xz), plate), line = onLine(min(on, plate - on), ${f(JOINT + 0.3 * GROUND)}, vec2(1.4 * soft));
     lets *= (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (field(q.xz * 3.1, 8.0) + 0.6 * field(q.xz * 7.7, 9.0) - 0.8));
   }
-  return sunny(straight) + coatOf(uSunWay.y) * tinted() * lets;
+  return sunny(straight) + coatOf(uSunWay.y) * uMirror[0].rgb * lets;
 }
 #else
 const int GOES = ${BOUNCES.plain};
