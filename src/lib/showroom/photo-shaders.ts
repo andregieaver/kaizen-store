@@ -186,8 +186,10 @@ uniform float uPainted;              // how far its picture is a painting (pictu
 ${WORKS}
 #else
 uniform sampler2D uSlats;            // where the light of the passage's slats lies (rays.ts, farSlats)
-uniform vec4 uLining;                // the first slat's middle, half the passage's width, its height, and how many slats there are
 const float SLAT_WIDE = ${SLAT.wide.toFixed(4)}, SLAT_GAP = ${SLAT.gap.toFixed(4)}, SLAT_DEEP = ${SLAT.deep.toFixed(4)}, SLAT_NEXT = SLAT_WIDE + SLAT_GAP;
+// What part one of its dots has in what the slats' faces mirror, as far as they run together (much): the slats' sides and the cloth take as much of it
+// as the faces give up, so on the whole it stays the same from near to far.
+float partOf(bool face, float much) { return (face ? 1.0 : much) * mix(1.0, SLAT_WIDE / SLAT_NEXT, face ? much : 1.0); }
 // The passage's slats where several of them meet in one dot: what they come to together, or rings would run over them as the visitor walks.
 // How much of that is seen is returned; way: how the lining they make faces. L: the light on it.
 float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 way) {
@@ -202,7 +204,10 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
   L = textureLod(uLight, front.xy + front.zw * along, 0.0).rgb;
   // The further round it is seen, the more of the slats' flanks and the less of the cloth between them.
   vec3 beside = textureLod(uLight, flank.xy + flank.zw * along, 0.0).rgb;
-  sum = uTone[${id("slat")}].rgb * textureLod(uOak, vec2(0.5), 12.0).rgb * (SLAT_WIDE * L + min(SLAT_DEEP * slant, SLAT_GAP) * beside) / SLAT_NEXT;
+  // No slat is quite as light as the next, and by that a lining is known for wood from afar. A dot tells it as far as it does not hold too many of them.
+  float at = (p.z - uLining.x) / SLAT_NEXT, low = floor(at), far = over ? p.x + uLining.y : p.y;
+  vec3 own = mix(oakAfar(low, lining(p), far), oakAfar(low + 1.0, lining(p), far), clamp((at - low - 0.5) / slats + 0.5, 0.0, 1.0));
+  sum = uTone[${id("slat")}].rgb * mix(textureLod(uOak, vec2(0.5), 12.0).rgb, own, 1.0 / max(slats, 1.0)) * (SLAT_WIDE * L + min(SLAT_DEEP * slant, SLAT_GAP) * beside) / SLAT_NEXT;
   return much;
 }
 #endif
@@ -347,10 +352,11 @@ void main() {
     float much = together(vPlace, V, wide, whole, light, way);
     if (much > 0.0) {
       sum = mix(sum, whole, much);
-      // The cloth takes its part in what the slats mirror too, or each dot of it would show.
-      gloss = (cloth ? much : 1.0) * mix(1.0, SLAT_WIDE / SLAT_NEXT, cloth ? 1.0 : much);
-      if (cloth || much > 0.5) {
-        s.n = way; s.rough = uTone[${id("slat")}].a; s.f0 = uFine[${id("slat")}].x; L = light;
+      bool face = !cloth && dot(N, way) > 0.5;
+      gloss = partOf(face, much);
+      if (!face || much > 0.5) {
+        // As rough as they are up close, taken as a whole (slatFace).
+        s.n = way; s.rough = 1.12 * uTone[${id("slat")}].a; s.f0 = uFine[${id("slat")}].x; L = light;
         // The lining mirrors with its face: from down between two slats a ray would only find the next one.
         outward = max(way.y < 0.0 ? vPlace.y - uLining.z : abs(vPlace.x) - uLining.y, 0.0);
       }
