@@ -118,11 +118,13 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     float z = -dot(d, aim.xyz);
     if (z < 0.1) continue;
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
-    // Where its reflector ends, a beam has a second edge, soft and faint, on some lamps plain to see, and never quite round.
-    vec2 lot = chance(uvec2(i, 31));
-    float ring = dot(q, q), odd = float(i);
-    float beam = ${BEAM} + (0.015 + 0.05 * lot.x * lot.x) * (1.0 - smoothstep(0.88, 1.12, sqrt(ring) * (1.0 + 0.1 * (q.x * q.x - q.x * q.y) / (ring + 0.1)) / (2.0 + 0.6 * lot.y)));
-    float much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
+    // Somebody aimed and focused each of them by hand: a little below the middle of its work, or the wall over it, which is nearer to the lamp, would outshine it.
+    // And a few centimetres aside, a little wider or closer, a little stronger or weaker, each its own way.
+    vec2 lot = chance(uvec2(i, 31)), set = fract(lot * 57.31);
+    q = (q + 0.26 * (lot - 0.5) - vec2(0.0, 0.3)) * (0.93 + 0.14 * set.x);
+    // And where its reflector ends, a beam has a second edge, faint and soft.
+    float beam = ${BEAM} + 0.022 * (1.0 - smoothstep(0.86, 1.14, length(q) / (2.1 + 0.5 * set.y)));
+    float much = (0.92 + 0.16 * fract(set.y * 31.7)) * at.w * beam * facing / (far * far2) - ${f(LEAST)};
     if (much <= 0.0) continue;
     for (int j = 0; j < 3; j++) {
       int work = ((list.w >> (8 * j)) & 255) - 1;
@@ -130,9 +132,10 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
       much *= past(p, at.xyz, work, work == own, wide);
     }
     // No lens throws an even light: there are faint rings in it and it leans a little to one side, on each lamp another way.
-    much *= 1.0 + (0.05 * sin(3.1 * ring + 1.7 * odd) + 0.06 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd)) / (1.0 + 0.1 * ring);
+    float ring = dot(q, q), odd = float(i);
+    much *= 1.0 + (0.04 * sin(3.1 * ring + 1.7 * odd) + 0.04 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd)) / (1.0 + 0.1 * ring);
     // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
-    float warm = 0.03 * (fract(lot.x * 57.31) - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
+    float warm = 0.03 * (fract(set.x * 17.3) - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
     if (f0 > 0.0) mirrored += much * far / facing * sheen(v, d, n, rough * rough, f0);
   }
