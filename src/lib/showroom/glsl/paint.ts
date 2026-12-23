@@ -1,39 +1,224 @@
 // Painted plaster, and the white plastic of what is screwed to it (D1080). Part of `photo-shaders.ts`.
 
+import { LEDGE } from "../solid";
+import { BEAM } from "./straight";
+import { f, id } from "./words";
+
+/** How far under the ceiling the strips lie that light it, and how far from their wall (`ledge` in `solid.ts`). */
+const COVE = { under: LEDGE.under - 0.009, off: 0.04 };
+
 export const PAINT = /* glsl */ `
-void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
-  // Paint put on with a roller, seen close by, and a wall skimmed by hand, which is nowhere quite flat: only light that comes along it shows that.
-  if (near) {
-    vec2 q = abs(n.y) > 0.5 ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
-    vec2 close = texture(uPlaster, q / 0.61).rg - 0.5, broad = texture(uPlaster, q.yx / 5.3).rg - 0.5;
-    vec2 lean = uFine[stuff].y * (0.125 * close + (abs(n.y) > 0.5 ? 0.012 : 0.035) * broad);
-    vec3 a = abs(n.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = abs(n.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-    s.n = normalize(n - lean.x * a - lean.y * b);
-    s.tone *= 1.0 - 0.06 * uFine[stuff].y * close.y;
-  }
-  s.tone *= 0.982 + 0.036 * noise(p * 1.7);
+uniform vec4 uDoor;                  // the opening to the passage: half its width, its height, and the two walls it is in (no width: there is none)
+
+vec4 wallsAt(vec3 p) { return uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] : uWalls[0]; }
+// How far a place is from the four corners of its room, and the way the wall there faces: the nearest one.
+float cornerAt(vec3 p, vec3 n, out vec3 to) {
+  vec4 w = wallsAt(p), off = vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z);
+  if (abs(n.x) > 0.5) off.xy = vec2(9.0);
+  if (abs(n.z) > 0.5) off.zw = vec2(9.0);
+  float d = min(min(off.x, off.y), min(off.z, off.w));
+  to = d == off.x ? vec3(1.0, 0.0, 0.0) : d == off.y ? vec3(-1.0, 0.0, 0.0) : d == off.z ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -1.0);
+  return d;
 }
-void plateFace(inout Face s, vec3 n, vec2 at, float wide) {
-  float kind = floor(at.x / 10.0 + 0.5);
-  vec2 q = at - vec2(10.0 * kind, 0.0);
-  float blur = max(0.0007, wide);
-  if (kind == 1.0) {
-    // Two sockets, each a round well with its two holes.
-    q.x = abs(q.x) - 0.0355;
-    float well = length(q);
-    s.tone *= 1.0 - 0.35 * between(well, vec2(0.0195, 0.0215), blur) - (0.10 + 0.22 * smoothstep(-0.02, 0.02, q.y)) * (1.0 - edge(well - 0.0195, blur));
-    s.tone *= 1.0 - 0.9 * (1.0 - edge(length(vec2(abs(q.x) - 0.0095, q.y)) - 0.0026, blur));
-    s.tone *= 1.0 - 0.3 * (1.0 - edge(abs(at.x - 10.0) - 0.0004, blur));
-  } else if (kind == 2.0) {
-    // A switch: its rocker stands in a frame.
-    float rocker = within(q, vec2(0.0275));
-    s.tone *= 1.0 - 0.45 * between(rocker, vec2(-0.0009, 0.0), blur);
-    if (rocker > 0.0) s.n = normalize(n + vec3(0.0, 0.05, 0.0));
-  } else if (kind == 3.0) {
-    // A small window with dark figures.
-    float glass = within(q - vec2(0.0, 0.018), vec2(0.022, 0.013));
-    s.tone *= mix(1.0, 0.55, edge(glass, blur));
-    s.tone *= 1.0 - 0.6 * edge(glass - 0.004, blur) * step(0.5, fract(q.x * 210.0)) * step(abs(q.y - 0.018), 0.005);
+// The stored light does not say where it comes from, and relief is nothing but light from one side. To a wall it comes from over it, as steeply as it
+// comes out (reckoned from what the sheets hold), to the ceiling from the strips along its edges, so low that every unevenness shows.
+vec3 comes(vec3 p, vec3 n, vec3 L) {
+  vec4 w = wallsAt(p);
+  if (n.y < -0.5) {
+    vec4 off = max(vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z) - ${f(COVE.off)}, 0.0), way = 1.3 * off / (off * off + ${f(COVE.under ** 2)}) / (1.0 + 0.25 * off);
+    vec3 low = min(uStripLit.g / 60.0 / max(L.g, 1e-4), 3.0) * vec3(way.y - way.x, 0.0, way.w - way.z);
+    return low / max(1.0, 0.25 * length(low));
   }
+  if (n.y > 0.5) return vec3(0.0);
+  vec3 aside = vec3(0.5 * (w.x + w.y) - p.x, 0.0, 0.5 * (w.z + w.w) - p.z);
+  return vec3(0.0, 0.95, 0.0) + 0.12 * (aside - n * dot(aside, n));
+}
+// What a matt surface mirrors of the light around it, all blurred into one: a wall's faint bloom, stronger along it than straight on.
+float bloom(float f0, float rough, float c) {
+  vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
+  float a = min(r.x * r.x, exp2(-9.28 * c)) * r.x + r.y;
+  return max(f0 * (r.z - 1.04 * a) + r.w + 1.04 * a, 0.0);
+}
+
+// What lies flush in a ceiling: the lids over its sprinklers, each round and with a shadow about it, and a hatch to what runs over it, that is no more than a line.
+void lidded(inout Face s, vec3 p, float wide) {
+  if (abs(p.y - uHigh.y) > 0.01) return;
+  vec4 w = wallsAt(p);
+  vec2 mid = 0.5 * (w.xz + w.yw), half_ = 0.5 * (w.yw - w.xz), at = p.xz - mid;
+  // Between the lamp rail and the opening in the roof, where nothing else is.
+  float line = 0.5 * (half_.x - 1.25 + 0.36 * half_.x), blur = max(0.0006, 0.7 * wide);
+  vec2 lid = vec2(abs(at.x) - line, abs(at.y) - 0.6 * half_.y);
+  float round_ = length(lid);
+  if (round_ < 0.06) {
+    float gap = between(round_, vec2(0.0405, 0.0425), blur) * min(1.0, 0.002 / max(wide, 0.002));
+    s.tone *= (1.0 - 0.8 * gap) * (1.0 + 0.02 * (1.0 - edge(round_ - 0.0405, blur)));
+    s.n = normalize(s.n + 0.35 * vec3(lid.x * sign(at.x), 0.0, lid.y * sign(at.y)) / 0.04 * between(round_, vec2(0.037, 0.0405), blur));
+  }
+  vec2 hatch = abs(at - vec2(line, -0.2 * half_.y)) - 0.2;
+  float off = max(hatch.x, hatch.y);
+  if (abs(off) < 0.03 + wide) s.tone *= 1.0 - 0.55 * (1.0 - smoothstep(0.0006, 0.0006 + blur, abs(off))) * min(1.0, 0.0013 / max(wide, 0.0013));
+}
+void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
+  bool over = abs(n.y) > 0.5;
+  vec2 q = over ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
+  float side = dot(n, vec3(1.0, 3.0, 5.0)) + (uDoor.x > 0.0 && p.z < uDoor.w ? 20.0 : 9.0), grain = uFine[stuff].y;
+  // No two walls took the paint alike, and none is one tone all over: broad clouds of a hundredth or so.
+  vec2 cloud = (near ? texture(uPlaster, q / 4.3 + 0.31 * side, 4.0) : textureLod(uPlaster, q / 4.3 + 0.31 * side, 5.0)).ba - 0.5;
+  // What the surface itself mirrors is part of the colour a paint is known by: what lies under it gives that much less, or dark paint would look dusty.
+  s.tone = max(s.tone - smoothstep(0.3, 0.6, s.rough) * bloom(s.f0, s.rough, 1.0), 0.4 * s.tone);
+  s.tone *= 1.0 + 0.012 * (speck(vec3(side, 4.0, 2.0)) - 0.5) + (0.035 + 0.05 * smoothstep(1.0, 2.0, grain)) * cloud.x;
+  if (!near) return;
+  vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+  // Up to the middle of its slider the grain is a roller's; from there on the wall is more and more one laid on by hand.
+  float hand = smoothstep(1.0, 2.0, grain), roll = min(grain, 1.0) * (1.0 - 0.7 * hand);
+  // The roller goes up and down in lanes a hand's breadth or two wide. Each holds a little more or less paint than the next, and where two meet there is sometimes a low ridge.
+  float at = q.x / 0.235 + 7.31 * side + 0.9 * cloud.y, lane = floor(at), beside = at - lane;
+  float laid = mix(speck(vec3(lane, side, 1.0)), speck(vec3(lane + 1.0, side, 1.0)), smoothstep(0.55, 1.0, beside)) - 0.5;
+  s.tone *= 1.0 + 0.012 * roll * laid;
+  float ridge = (beside - 0.93) * 0.235 / max(0.003, wide), seldom = smoothstep(0.55, 0.8, speck(vec3(lane, side, floor(q.y / 1.7 + 3.0 * laid)))) * smoothstep(0.0, 0.3, fract(q.y / 1.7 + 3.0 * laid));
+  vec2 lean = vec2(roll * 0.03 * seldom * min(1.0, 0.003 / max(wide, 0.003)) * -ridge * exp(1.0 - ridge * ridge), 0.0);
+
+  // Beside a corner, under the ledge and over the floor the paint was cut in with a brush: smoother there, in a band as wide as the brush.
+  vec3 to;
+  float corner = cornerAt(p, n, to), rim = corner;
+  bool jamb = false;
+  float door = 9.0;
+  vec3 out_ = vec3(0.0);
+  if (!over) {
+    if (uDoor.x > 0.0) {
+      jamb = p.z < uDoor.z - 0.002 && p.z > uDoor.w + 0.002;
+      if (jamb) {
+        bool south = p.z > 0.5 * (uDoor.z + uDoor.w);
+        door = south ? uDoor.z - p.z : p.z - uDoor.w;
+        out_ = vec3(0.0, 0.0, south ? 1.0 : -1.0);
+      } else if (abs(n.z) > 0.5 && min(abs(p.z - uDoor.z), abs(p.z - uDoor.w)) < 0.002) {
+        vec2 off = vec2(abs(p.x) - uDoor.x, p.y - uDoor.y);
+        door = off.x > 0.0 && off.y > 0.0 ? length(off) : max(off.x, off.y);
+        out_ = off.x > off.y ? vec3(-sign(p.x), 0.0, 0.0) : vec3(0.0, -1.0, 0.0);
+      }
+    }
+    if (jamb) corner = 9.0;
+    rim = min(min(corner, abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick)} - p.y)), p.y);
+  }
+  float brushed = 1.0 - smoothstep(0.04, 0.075, rim + 0.05 * cloud.y);
+  // Here and there a hole was filled, rubbed down and painted over: a spot the size of a palm, smoother than what is round it.
+  vec2 cell = q / vec2(1.45, 1.2) + 0.37 * side, lot = chance(uvec2(ivec2(floor(cell)) + 4000) + uvec2(97u * uint(side), 0u));
+  float filled = 0.0;
+  if (lot.x < 0.17 && !over) {
+    vec2 off = (fract(cell) - 0.2 - 0.6 * fract(lot * 57.0)) * vec2(1.45, 1.2);
+    filled = 1.0 - smoothstep(0.6, 1.25, length(off * vec2(1.0, 0.8)) / (0.03 + 0.03 * lot.y) + 0.6 * cloud.x);
+  }
+  float stipple = roll * (0.9 + 0.4 * laid) * (1.0 - 0.6 * brushed) * (1.0 - 0.7 * filled);
+  vec2 fine = texture(uPlaster, q / 0.61).rg - 0.5;
+  lean += 0.105 * (stipple + 0.12 * hand) * fine;
+  // Laid on by hand: the trowel's swells and ridges, lighter where it pressed.
+  if (hand > 0.0) {
+    vec2 stroke = texture(uPlaster, q / 2.6 + 0.17 * side).ba - 0.5;
+    lean += 0.17 * hand * stroke;
+    s.tone *= 1.0 + 0.09 * hand * (stroke.x + 0.5 * stroke.y);
+    s.rough *= 1.0 - 0.12 * hand * stroke.y;
+  }
+  // No wall is plane: over a metre or two it swells by a millimetre.
+  lean += 0.016 * (texture(uPlaster, q.yx / 7.3 + 0.23 * side, 3.5).ba - 0.5);
+  s.n = n - lean.x * a - lean.y * b;
+  s.tone *= 1.0 - 0.006 * brushed * roll + 0.008 * filled;
+  s.rough *= 1.0 - 0.06 * filled - 0.05 * brushed * roll + 0.08 * laid * roll;
+  // Relief too fine for a dot to show still spreads what the paint mirrors.
+  float lost = 0.019 * stipple * smoothstep(0.0004, 0.004, wide), dull = s.rough * s.rough;
+  s.rough = sqrt(sqrt(dull * dull + 2.0 * lost * lost));
+
+  if (over) { s.n = normalize(s.n); lidded(s, p, wide); return; }
+  // The corner itself is filled, and round by a few millimetres; so is the edge of an opening, which hands and frames have worn besides.
+  float reach = max(0.0035, 1.2 * wide), turned = (1.0 - smoothstep(0.0, reach, corner)) * min(1.0, 0.0035 / reach);
+  s.n += turned * to;
+  s.tone *= 1.0 - 0.05 * (1.0 - smoothstep(0.0, max(0.006, wide), corner)) * min(1.0, 0.006 / max(wide, 0.006));
+  if (door < 0.1) {
+    float chip = noise(vec3(p.xz * 60.0, p.y * 45.0)), edge_ = max(0.0028, 1.2 * wide);
+    s.n += (1.0 - smoothstep(0.0, edge_, door)) * min(1.0, 0.0028 / edge_) * out_;
+    float worn = (1.0 - smoothstep(0.0, max(0.0022, wide), door - 0.002 * chip)) * smoothstep(0.45, 0.8, chip) * min(1.0, 0.0022 / max(wide, 0.0022));
+    s.tone = mix(s.tone, vec3(0.42, 0.40, 0.37), 0.4 * worn);
+  }
+  // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening.
+  float foot = exp(-p.y / 0.09), busy = door < 9.0 ? exp(-door / 0.8) : 0.0;
+  s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * foot - 0.012 * exp(-p.y / 0.5);
+  if (p.y < 0.75) {
+    vec2 mark = q / vec2(0.62, 0.25) + 0.71 * side, luck = chance(uvec2(ivec2(floor(mark)) + 4000) + uvec2(31u * uint(side), 7u));
+    if (luck.x < 0.10 + 0.3 * busy) {
+      vec2 off = (fract(mark) - 0.5) * vec2(0.62, 0.25), way = vec2(cos(1.1 * luck.y - 0.5), sin(1.1 * luck.y - 0.5)), on = vec2(dot(off, way), dot(off, vec2(-way.y, way.x)));
+      on.y += 1.4 * (luck.y - 0.5) * on.x * on.x;
+      float half_ = 0.02 + 0.07 * fract(luck.y * 17.0), thin = 0.0011 + 0.0012 * fract(luck.y * 5.0);
+      float drawn = (1.0 - smoothstep(0.5 * thin, thin + wide, abs(on.y))) * min(1.0, thin / max(wide, thin)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / half_)) * (0.4 + 0.6 * noise(vec3(on.x * 160.0, luck.y * 9.0, 1.0)));
+      s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.22 * drawn);
+    }
+  }
+  s.n = normalize(s.n);
+}
+// White plastic: sockets, a switch, a small box with a window, and the detector on the ceiling. at: from the plate's middle, ten metres off for each kind (fittings in solid.ts).
+void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
+  float kind = floor(at.x / 10.0 + 0.5), blur = max(0.0004, 0.7 * wide);
+  vec2 q = at - vec2(10.0 * kind, 0.0);
+  // How far aside one looks for each metre in: what lies deeper is seen shifted by it.
+  vec3 V = normalize(uEye - p);
+  vec2 slant = near ? vec2(dot(V, vec3(n.z, 0.0, -n.x)), V.y) / max(dot(V, n), 0.15) : vec2(0.0);
+  if (kind == 1.0) {
+    // Two sockets in one frame, each a round well with its two holes, a screw between them and the springs of its earth above and under.
+    q.x = abs(q.x) - 0.0355;
+    slant.x *= sign(at.x - 10.0);
+    s.tone *= 1.0 - 0.45 * between(within(q, vec2(0.0275)), vec2(-0.0007, 0.0), blur) * min(1.0, 0.0007 / max(wide, 0.0007));
+    float well = length(q);
+    if (well < 0.0205 + wide) {
+      vec2 low = q - 0.0125 * slant;
+      float deep = 1.0 - edge(length(low) - 0.0188, blur), up = q.y / 0.0195;
+      // Light comes from over it: the upper side of the well is in its own shadow, and that falls on the floor of it.
+      float shade = mix(0.62 - 0.34 * up, 0.80 - 0.42 * smoothstep(-0.006, 0.017, low.y), deep);
+      float hole = 1.0 - edge(length(vec2(abs(low.x) - 0.0095, low.y)) - 0.0025, blur), screw = 1.0 - edge(length(low) - 0.0032, blur);
+      shade *= 1.0 - deep * (0.92 * hole + screw * (0.35 + 0.5 * (1.0 - edge(abs(low.x + low.y) - 0.0006, blur))));
+      vec3 inner = mix(s.tone * shade, vec3(0.30, 0.29, 0.27) * shade, deep * step(abs(low.x), 0.0022) * step(0.0135, abs(low.y)));
+      s.tone = mix(inner, s.tone, edge(well - 0.0195, blur));
+      s.rough = mix(0.5, s.rough, edge(well - 0.0195, blur));
+      s.n = normalize(s.n - 0.6 * between(well, vec2(0.0190, 0.0204), blur) * (vec3(n.z, 0.0, -n.x) * q.x * sign(at.x - 10.0) + vec3(0.0, q.y, 0.0)) / max(well, 0.001));
+    }
+  } else if (kind == 2.0) {
+    // A switch: its rocker stands in a frame, pressed in at one end.
+    float rocker = within(q, vec2(0.0275));
+    s.tone *= 1.0 - 0.55 * between(rocker, vec2(-0.0008, 0.0), blur) * min(1.0, 0.0008 / max(wide, 0.0008));
+    if (rocker > 0.0) s.n = normalize(n + vec3(0.0, 0.07 + 0.35 * (1.0 - edge(rocker - 0.001, blur)) * sign(q.y), 0.0));
+  } else if (kind == 3.0) {
+    // A small window with dark figures, and a slot under it for the air.
+    float glass = within(q - vec2(0.0, 0.018), vec2(0.022, 0.013));
+    s.tone *= mix(1.0, 0.5, edge(glass, blur));
+    s.rough = mix(s.rough, 0.08, edge(glass, blur));
+    s.tone *= 1.0 - 0.6 * edge(glass - 0.004, blur) * step(0.5, fract(q.x * 210.0)) * step(abs(q.y - 0.018), 0.005);
+    for (int i = 0; i < 4; i++) s.tone *= 1.0 - 0.7 * (1.0 - edge(abs(q.y + 0.024 + 0.0045 * float(i)) - 0.0008, blur)) * step(abs(q.x), 0.018) * min(1.0, 0.0016 / max(wide, 0.0016));
+  } else if (p.y > uHigh.y - 0.05 && abs(n.y) < 0.5) {
+    // Round a detector runs the grating the air goes in by.
+    float down = uHigh.y - p.y;
+    s.tone *= 1.0 - 0.8 * between(down, vec2(0.0195, 0.0275), blur) * mix(0.75, step(0.28, fract(at.x * 171.0)), smoothstep(0.003, 0.001, wide));
+  }
+  // Plastic is a little cloudy, and dust lies on what faces up.
+  s.rough *= 0.95 + 0.1 * noise(p * 60.0);
 }
 `;
+/** Needs what `lamps.ts` defines. */
+export const VEIL = /* glsl */ `
+// The spots in paint that is all but matt. No ray finds a lamp in so wide a mirror, yet a dark wall shows them all the same: a soft veil over the works, not in the paint's own colour.
+vec3 veil(vec3 p, vec3 v, vec3 n, vec4 near, float rough, float f0) {
+  ivec4 list = ivec4(near + 0.5);
+  float sum = 0.0;
+  for (int k = 0; k < 9; k++) {
+    int i = ((list[k / 3] >> (8 * (k % 3))) & 255) - 1;
+    if (i < 0) break;
+    vec4 at = texelFetch(uHung, ivec2(0, i), 0), aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
+    vec3 d = at.xyz - p;
+    float far2 = dot(d, d);
+    d /= sqrt(far2);
+    float z = -dot(d, aim.xyz);
+    if (z < 0.1) continue;
+    vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
+    sum += at.w * ${BEAM} / far2 * sheen(v, d, n, rough * rough, f0);
+  }
+  return PI * sum * uLensLit;
+}
+`;
+/** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or part of a bench has any to speak of. */
+export const RELIEF_STUFFS = ["wall", "ceiling", "plate", "seat", "steel"].map((stuff) => `vStuff == ${id(stuff as "wall")}`).join(" || ");

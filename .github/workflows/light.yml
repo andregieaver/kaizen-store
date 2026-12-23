@@ -1,6 +1,8 @@
-# Installs the showroom's light tracer on Modal (D1080, docs/showroom.md) when it changes, and traces the sample rooms with it. The store's own
+# Installs the showroom's light tracer on Modal (D1080, docs/showroom.md) when it changes, and traces three sample rooms with it. The store's own
 # deploy (ci.yml) does not wait for it: a room asks for its light after it is saved, and is shown in the ordinary look until that is there.
-# Run by hand it traces the rooms it is given (as in services/light/rooms.json) with the branch's own tracer, and installs nothing.
+#
+# Run by hand it installs nothing. It traces rooms of services/light/looks.json, or of a list given in its place, with the branch's own tracer,
+# and draws views of them with the branch's own code, a machine for each view: how the photoreal look is held against photographs.
 # MODAL_TOKEN_ID and MODAL_TOKEN_SECRET are the owner's, in this repository's Actions secrets.
 name: Showroom light
 
@@ -8,28 +10,41 @@ on:
   push:
     branches: [main]
     paths:
-      - "services/light/**"
+      - "services/light/*.py"
+      - "services/light/sky.hdr"
+      - "services/light/jobs.ts"
       - ".github/workflows/light.yml"
   workflow_dispatch:
     inputs:
       rooms:
-        description: The rooms to trace, as in services/light/rooms.json
-        required: true
-      samples:
+        description: The rooms to trace, by name
+        default: ""
+      looks:
+        description: A list like services/light/looks.json in its place
+        default: ""
+      rays:
         description: How many rays for each sample of light
         default: "256"
+      views:
+        description: "The views to draw, as services/light/page/draw.mjs takes them"
+        default: ""
+      from:
+        description: Earlier runs whose light to draw with, by number
+        default: ""
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: showroom-light-${{ github.event_name == 'push' && 'install' || github.run_id }}
   cancel-in-progress: false
 
 jobs:
-  install:
+  trace:
+    if: github.event_name == 'push' || inputs.rooms != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
       MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
@@ -51,15 +66,107 @@ jobs:
         run: modal deploy services/light/app.py
       - name: Trace the sample rooms, or those asked for
         env:
-          ROOMS: ${{ inputs.rooms }}
-          SAMPLES: ${{ inputs.samples || '256' }}
+          LOOKS: ${{ inputs.looks }}
+          ROOMS: ${{ inputs.rooms || 'gallery-lacquer gallery-canvas gallery-slats' }}
+          RAYS: ${{ inputs.rays || '256' }}
         run: |
-          if [ -n "$ROOMS" ]; then printf '%s' "$ROOMS" > "$RUNNER_TEMP/rooms.json"; else cp services/light/rooms.json "$RUNNER_TEMP/rooms.json"; fi
+          if [ -n "$LOOKS" ]; then printf '%s' "$LOOKS" > "$RUNNER_TEMP/looks.json"; else cp services/light/looks.json "$RUNNER_TEMP/looks.json"; fi
           npx --yes esbuild@0.28.2 services/light/jobs.ts --bundle --platform=node --outfile="$RUNNER_TEMP/jobs.cjs"
-          node "$RUNNER_TEMP/jobs.cjs" "$RUNNER_TEMP/rooms.json" "$RUNNER_TEMP/jobs.json"
-          modal run services/light/app.py::sample --rooms "$RUNNER_TEMP/jobs.json" --out light-sample --samples "$SAMPLES"
+          read -ra names <<< "$ROOMS"
+          node "$RUNNER_TEMP/jobs.cjs" "$RUNNER_TEMP/looks.json" "$RUNNER_TEMP/jobs.json" "${names[@]}"
+          modal run services/light/app.py::sample --rooms "$RUNNER_TEMP/jobs.json" --out light-sample --samples "$RAYS"
       - uses: actions/upload-artifact@v7
         with:
           name: light-sample
           path: light-sample
+          retention-days: 7
+
+  # The page the views are drawn on, made once: the room's code, the works' pictures (CC0, from the museum that has them) and the light.
+  page:
+    needs: trace
+    if: ${{ !cancelled() && inputs.views != '' && needs.trace.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      views: ${{ steps.views.outputs.numbers }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - id: views
+        env:
+          LOOKS: ${{ inputs.looks }}
+          VIEWS: ${{ inputs.views }}
+        run: |
+          mkdir -p page/pictures page/lights
+          cp services/light/page/index.html services/light/page/draw.mjs page/
+          cp -r public/showroom page/showroom
+          if [ -n "$LOOKS" ]; then printf '%s' "$LOOKS" > page/looks.json; else cp services/light/looks.json page/looks.json; fi
+          printf '%s' "$VIEWS" > page/views.json
+          echo "numbers=$(jq -c '[range(length)]' page/views.json)" >> "$GITHUB_OUTPUT"
+      - name: The room's code
+        run: |
+          version() { node -p "const p = require('./package.json'); (p.dependencies['$1'] ?? p.devDependencies['$1'])"; }
+          npm install --no-save --prefix "$RUNNER_TEMP/packages" "three@$(version three)" esbuild@0.28.2
+          NODE_PATH="$RUNNER_TEMP/packages/node_modules" "$RUNNER_TEMP/packages/node_modules/.bin/esbuild" services/light/page/page.ts --bundle --format=esm --splitting --outdir=page
+          npm install --no-save --prefix page "playwright-core@$(version playwright-core)"
+      - uses: actions/cache@v4
+        with:
+          path: page/pictures
+          key: showroom-pictures-${{ hashFiles('page/looks.json') }}
+          restore-keys: showroom-pictures-
+      - name: The works' pictures
+        run: |
+          jq -r '.shows[].works[].image' page/looks.json | sort -u | while read -r image; do
+            [ -s "page/pictures/$image.jpg" ] && continue
+            for size in 1200 843; do
+              curl -fsS --retry 3 --retry-delay 4 -A "showroom-pictures/1.0" -o "page/pictures/$image.jpg" "https://www.artic.edu/iiif/2/$image/full/$size,/0/default.jpg" && break
+            done
+            sleep 0.3
+          done
+      - name: The light
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+          TRACED: ${{ needs.trace.result == 'success' && github.run_id || '' }}
+        run: |
+          for run in $FROM $TRACED; do
+            id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" --jq '.artifacts[] | select(.name == "light-sample") | .id' | head -1)
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > light.zip
+            unzip -qo light.zip -d page/lights
+          done
+          ls page/lights
+      - uses: actions/upload-artifact@v7
+        with:
+          name: page
+          path: page
+          retention-days: 3
+
+  draw:
+    needs: page
+    if: ${{ !cancelled() && needs.page.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        view: ${{ fromJSON(needs.page.outputs.views) }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=page" --jq '.artifacts[0].id')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > page.zip
+          mkdir page && unzip -qo page.zip -d page
+      - run: node page/draw.mjs page page/views.json ${{ matrix.view }} drawn
+      - uses: actions/upload-artifact@v7
+        with:
+          name: drawn-${{ matrix.view }}
+          path: drawn
           retention-days: 7

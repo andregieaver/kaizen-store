@@ -6,6 +6,17 @@ import * as THREE from "three";
 import type { FetchJob, Picture, RoomWork } from "./options";
 import { ROOF_PARS, ROOM_SEEN, WORK_PARS, WORK_PLACE, WORK_SURFACE } from "./shaders";
 
+/** How many works the visitor is not at may be held at their sharpest beside the one they are at: a large file takes some 14 MB of the graphics card's memory. */
+const SHARPEST = 3;
+/** The works that take more dots on the screen (`wide`) than their middle size has, the largest first: those are worth their largest file. */
+export function sharpest(wide: ReadonlyMap<Pick<RoomWork, "key" | "sizes">, number>, most = SHARPEST): string[] {
+  return [...wide]
+    .filter(([{ sizes }, dots]) => sizes.length > 2 && dots > 1.1 * sizes[1])
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, most)
+    .map(([{ key }]) => key);
+}
+
 export function pictureLoader({
   pictures,
   uniforms,

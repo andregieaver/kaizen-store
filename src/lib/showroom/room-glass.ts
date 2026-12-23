@@ -4,7 +4,7 @@
 // Used by `room.ts`, which builds the rooms and draws them.
 import * as THREE from "three";
 import type { Garden } from "./garden";
-import type { GardenHouse } from "./garden-layout";
+import { gardenSite } from "./garden-site";
 import type { HangingPlan } from "./hanging";
 import { BLIND } from "./options";
 import type { RoomBase } from "./room-base";
@@ -18,33 +18,6 @@ export interface GlassRoom {
   rows: () => BlindRow[];
   garden: () => Garden | null;
   mirrors: () => { floorCopy: boolean; floorSharp: boolean; ceiling: boolean };
-}
-
-/**
- * Where the garden lies before a house built so. Its long axis runs out from the middle of a stretch of the
- * east wall: of the rooms whose east wall is a window, so that a window wall looks down the axis, or, where
- * no room has one, of the rooms that have a corner window. `house` says how the house stands to that stretch
- * where a corner window sees round it (`GardenHouse`), and is null where none does.
- */
-export function gardenSite(plan: Pick<HangingPlan, "rooms" | "windows" | "corners">) {
-  const { rooms, windows, corners } = plan;
-  const first = rooms[0];
-  const last = rooms[rooms.length - 1];
-  const walled = rooms.filter((room) => windows.some((pane) => pane.room === room.index));
-  const before = walled.length > 0 ? walled : rooms.filter((room) => corners.some((corner) => corner.room === room.index));
-  const stretch = before.length > 0 ? before : [first];
-  const south = Math.max(...stretch.map((room) => room.cz + room.z / 2));
-  const north = Math.min(...stretch.map((room) => room.cz - room.z / 2));
-  const house: GardenHouse | null =
-    corners.length > 0
-      ? {
-          wide: first.x,
-          north: north - (last.cz - last.z / 2),
-          south: first.cz + first.z / 2 - south,
-          ends: { north: corners.some((corner) => corner.end < 0), south: corners.some((corner) => corner.end > 0) },
-        }
-      : null;
-  return { origin: { x: first.cx + first.x / 2, y: 0, z: (north + south) / 2 }, length: south - north, height: first.h, house, north, south };
 }
 
 /** The blinds and the views of one room: made once, of what the room is made of (`room-base.ts`). */

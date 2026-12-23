@@ -1,6 +1,7 @@
 // Oak and lacquer: frames, the passage's slats and panels, the benches (D1080). Part of `photo-shaders.ts`.
 
-import { ENDS } from "../solid";
+import { PANEL_WIDTH } from "../options";
+import { ENDS, SLAT } from "../solid";
 import { f } from "./words";
 
 export const WOOD = /* glsl */ `
@@ -8,10 +9,12 @@ void frameFace(inout Face s, int stuff, vec2 at, float wide, bool near) {
   // Oak bars seen in a mirror; those looked at are told where each bar's grain runs (main).
   if (!near && uTone[stuff].r > 0.99) s.tone *= textureLod(uOak, at.xy / 1.1, max(log2(max(wide / 1.1 * 1024.0, 1e-4)), 2.0)).rgb;
 }
-void slatFace(inout Face s, vec2 at, float wide, bool near) {
+void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
   vec3 a = near ? texture(uOak, at.yx / 1.4).rgb : textureLod(uOak, at.yx / 1.4, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb;
-  s.tone *= a;
-  s.rough *= mix(0.8, 1.25, 1.0 - a.r);
+  // Each was sawn from a board of its own: a little lighter or darker, redder or greyer than the next.
+  vec2 own = chance(uvec2(uint(floor(p.z / ${f(SLAT.wide + SLAT.gap)} + 4000.0)), p.y > uDoor.y - 0.01 ? 3u : p.x > 0.0 ? 1u : 2u));
+  s.tone *= a * (0.86 + 0.28 * own.x) * mix(vec3(1.03, 1.0, 0.95), vec3(0.98, 1.0, 1.04), own.y);
+  s.rough *= mix(0.8, 1.25, 1.0 - a.r) * (0.92 + 0.16 * own.y);
 }
 void seatFace(inout Face s, vec2 at, float wide, bool near) {
   // A board glued up of staves, each from a place of its own in the scan and a little lighter or darker than the next.
@@ -31,14 +34,38 @@ void seatFace(inout Face s, vec2 at, float wide, bool near) {
   s.tone *= a * (0.9 + 0.2 * one) * (1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.0005, wide), seam)) * min(1.0, 0.0005 / max(wide, 0.0005)));
   s.rough *= mix(0.8, 1.25, 1.0 - a.r);
 }
-void lacquerFace(inout Face s, vec3 p, vec3 n, bool near) {
+// Black lacquer sprayed on panels, each hung by itself: it mirrors as sharply as a piano, and like one never quite straight. at: along the passage and up, or across it and along.
+void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
+  bool over = abs(n.y) > 0.5;
+  vec2 q = over ? at.yx : at;
+  float panel = floor(q.x / ${f(PANEL_WIDTH)}), in_ = q.x - panel * ${f(PANEL_WIDTH)}, side = over ? 3.0 : n.x > 0.0 ? 1.0 : 2.0;
+  float seam = min(in_, ${f(PANEL_WIDTH)} - in_);
+  vec3 a = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -n.x), b = over ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+  // No two of them hang in one plane, and each is a little hollow: a line mirrored in them steps at every joint.
+  vec2 hung = chance(uvec2(uint(panel + 8.0), uint(side))) - 0.5, lean = vec2(0.0065, 0.004) * hung + vec2(0.003 * (in_ / ${f(PANEL_WIDTH)} - 0.5), 0.0);
   if (near) {
-    // Sprayed lacquer has the faintest wave.
-    float e = 0.1;
-    vec3 c = p * 3.0;
-    float h = noise(c);
-    vec3 g = vec3(noise(c + vec3(e, 0, 0)) - h, noise(c + vec3(0, e, 0)) - h, noise(c + vec3(0, 0, e)) - h) / e;
-    s.n = normalize(n - 0.0011 * (g - n * dot(g, n)));
+    // The skin of sprayed and polished lacquer: waves of a finger's breadth and less, a thousandth of a millimetre high, over broader ones.
+    lean += 0.0022 * (texture(uPlaster, q / 1.75 + 0.29 * side).rg - 0.5) + 0.009 * (texture(uPlaster, q / 4.3 + 0.13 * side).ba - 0.5);
+    // The edges at a joint are eased, and close by they catch a line of light.
+    lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.4 * (1.0 - smoothstep(0.0006, 0.002, seam)) * (1.0 - smoothstep(0.0006, 0.0016, wide));
   }
+  s.n = normalize(n + lean.x * a + lean.y * b);
+  // Between two panels is nothing but dark.
+  float gap = (1.0 - smoothstep(0.0006, 0.0006 + max(0.0006, wide), seam)) * min(1.0, 0.0012 / max(wide, 0.0012));
+  s.f0 *= 1.0 - gap;
+  s.tone *= 1.0 - gap;
+  s.rough = mix(s.rough, 1.0, gap);
+}
+// The steel of a bench's legs: brushed, blackened, and standing on small feet of rubber.
+void steelFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
+  float foot = 1.0 - smoothstep(0.005, 0.005 + max(0.0008, wide), p.y);
+  s.rough *= near ? 0.86 + 0.28 * texture(uPlaster, vec2(dot(p, vec3(1.0, 0.0, 1.0)) * 6.0, p.y * 0.35)).r : 1.0;
+  s.tone = mix(s.tone * (1.0 + 0.4 * exp(-p.y / 0.03)), vec3(0.006), foot);
+  s.rough = mix(s.rough, 0.85, foot);
+}
+// The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
+void gapFace(inout Face s, vec3 p) {
+  float dust = noise(p * vec3(37.0, 0.0, 37.0)) * noise(p * vec3(210.0, 90.0, 210.0));
+  s.tone = vec3(0.10, 0.095, 0.088) * (0.2 + 1.6 * dust) * exp(-p.y / 0.003) + 0.003;
 }
 `;

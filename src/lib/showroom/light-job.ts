@@ -3,27 +3,34 @@
 
 import { litRoom, writeRoom } from "./light-map";
 import type { WrittenRoom } from "./light-map";
-import { hangingOf, hungWorks, openingOptions } from "./opening";
+import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import type { RoomChoices, RoomWork, Triple } from "./options";
-import { mirrorsOf, photoDraws, tracedColours } from "./photo-look";
+import { outsideOf } from "./outside-pieces";
+import type { OutsideRow } from "./outside-pieces";
+import { mirrorsOf, photoDraws, tracedColours, tracedThrough } from "./photo-look";
 import type { Mirrors } from "./photo-look";
 import type { Stuff } from "./solid";
 import { solidRoom } from "./solid";
 
-/** `mirrors` is there only in a room that has one: any other room's job, and so the key its light is kept under, is what it was before mirrors were traced. */
-export interface LightJob { room: WrittenRoom; colours: Partial<Record<Stuff, Triple>>; mirrors?: Mirrors }
+/** `outside`, `through` (what a cloth lets through) and `mirrors` are only there for a room with glass on the garden, with blinds, and with a mirror: any other room's job, and so its light's key, is as it always was. */
+export interface LightJob { room: WrittenRoom; colours: Partial<Record<Stuff, Triple>>; outside?: OutsideRow[]; through?: Partial<Record<Stuff, Triple>>; mirrors?: Mirrors }
 
 type Shape = Pick<RoomWork, "width" | "height" | "bare">;
 
-/** What the tracer is asked for a room: its sheets and lamps, and what colour each stuff throws back. */
+/** What the tracer is asked for a room: its sheets and lamps, what colour each stuff throws back, and what lies outside its glass. */
 export function jobOf(works: readonly Shape[], choices: RoomChoices): LightJob {
   const options = openingOptions({ works, options: choices });
   const { shown, items } = hungWorks(works, options);
-  const plan = hangingOf(items, options);
+  const plan = hangingOf(items, options, glazingOf(options));
+  const solid = solidRoom(plan, shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true })), options);
+  const blinds = solid.sheets.some((sheet) => sheet.stuff === "blind");
+  const outside = outsideOf(plan, options.season);
   const mirrors = mirrorsOf(options);
   return {
-    room: writeRoom(litRoom(solidRoom(plan, shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true })), options))),
-    colours: tracedColours(options),
+    room: writeRoom(litRoom(solid)),
+    colours: tracedColours(options, blinds),
+    ...(outside.length > 0 ? { outside } : {}),
+    ...(blinds ? { through: tracedThrough(options) } : {}),
     ...(mirrors.floor || mirrors.ceiling ? { mirrors } : {}),
   };
 }
