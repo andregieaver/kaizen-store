@@ -134,7 +134,14 @@ float noise(vec3 p) {
 }
 ${LATE}
 ${DAY}
-vec3 liveSky(vec3 d) { return uSunLit.g > 0.0 ? daySky(d) : lateSky(d); }
+// After sunset the clouds lie as broad soft bands: they take from the blue, and give back a little of the glow that lights them from below.
+vec3 eveSky(vec3 d) {
+  vec2 at = d.xz * ${f(1 + ROUND)} / (max(d.y, 0.0) + ${f(ROUND)});
+  at += 0.5 * vec2(noise(vec3(at * 1.7, 21.0)), noise(vec3(at * 1.7, 22.0)));
+  float bands = 0.6 * noise(vec3(at * vec2(1.3, 3.1), 23.0)) + 0.27 * noise(vec3(at * vec2(3.4, 7.3), 24.0)) + 0.13 * noise(vec3(at * vec2(8.0, 15.0), 25.0));
+  return lateSky(d) * (1.0 - 0.45 * smoothstep(0.38, 0.72, bands)) + uAfter * 0.13 * smoothstep(0.42, 0.8, bands);
+}
+vec3 liveSky(vec3 d) { return uSunLit.g > 0.0 ? daySky(d) : eveSky(d); }
 `;
 
 /** The roof's panes, as far as the sky behind them goes. aside: where on the opening, in metres from its middle. sized: half its size, and how long a pane is. */
