@@ -1029,17 +1029,19 @@ function setLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: string
 
 /**
  * How plaques are painted: so many dots across a card, its paper, the line round it, the ink of the title and of the lines, the size of the title's type, the
- * first line's and the others' on a card 320 wide, how heavy the title is, the space between lines, and whether long lines are made to fit.
+ * first line's and the others' on a card 320 wide, how heavy the title is, the space between lines, and whether it is set as a printer sets it: long lines made to fit, the title in italics.
  */
 export interface PlaqueStyle { wide: number; paper: string; rim: string | null; ink: string; second: string; type: [number, number, number]; weight: number; gaps: [number, number, number]; fits: boolean }
 const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", ink: "#1f1c18", second: "#4a433b", type: [31, 25, 25], weight: 500, gaps: [6, 6, 8], fits: false };
 /**
- * For the photoreal look (D1080), as a museum sets a label: a heavier title, and under it, all in one size, the artist, what the work is made of, and when, each on a line of its own.
- * Black on white card, finer the fewer there are; the light gives it its edge. The white has a breath of warmth: cream looks beige by lamplight, and a cold white like tracing paper by day.
+ * For the photoreal look (D1080), as a museum prints a label: the title in italics, and close under it, all in one size, the artist, what the work is made of, and when, each on a line of its
+ * own. Finer the fewer there are; the light gives the card its edge. Its white is not the wall's, and a printer's black on it is a dark grey.
  */
-export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#fffcf5", rim: null, ink: "#0e0d0c", second: "#262422", type: [22, 19, 19], weight: 600, gaps: [4, 5, 7], fits: true });
-/** The good grotesque of each system, for a store whose theme has no typeface of its own: what a browser takes for "sans-serif" is a screen's type, and looks it on a wall. */
-export const labelType = (body: string) => (/^\s*["']?(sans-serif|system-ui|ui-sans-serif|arial|helvetica["']?\s*(,|$))/i.test(body) ? `"Helvetica Neue", Roboto, "Segoe UI", Helvetica, ${body}` : body);
+export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#f8f6f1", rim: null, ink: "#2f2b28", second: "#383431", type: [24, 19, 19], weight: 400, gaps: [3, 0, 3], fits: true });
+/** For a store whose theme has no typeface of its own: what a browser takes for "sans-serif" is a screen's type, and looks it on a wall. This one is print's, and every system has it. */
+export const labelType = (body: string) => (/^\s*["']?(sans-serif|system-ui|ui-sans-serif|arial|helvetica["']?\s*(,|$))/i.test(body) ? '"Times New Roman", Times, serif' : body);
+/** Italics are for the scripts that have them: a title in Japanese or in Hebrew only stands heavier. */
+const slants = (title: string) => /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\P{L}]*$/u.test(title);
 
 const CARD = { w: 320, h: 200, edge: 22, first: 52 };
 /** A plaque's words line by line: how high each stands, and how large. Where they are made to fit, a line a little too long is set a little smaller, a longer one goes on in the next, and all are smaller where the card would be too full. */
@@ -1048,14 +1050,14 @@ export function plaqueWords(g: Pick<CanvasRenderingContext2D, "measureText" | "f
   const [title, second, rest] = style.type, [close, after, apart] = style.gaps;
   const set = (share: number) => {
     const rows: ReturnType<typeof plaqueWords> = [];
-    let at = style.fits ? CARD.edge + 0.8 * title : CARD.first, fits = true;
+    let at = style.fits ? CARD.edge + 0.7 * title : CARD.first, fits = true;
     const put = (text: string, size: number, heading: boolean, gap: number) => {
       rows.push({ text: text.replaceAll("\u00a0", " "), font: g.font, title: heading, at });
       fits &&= g.measureText(text).width <= most && at <= CARD.h - 14;
       at += (size + gap) * share;
     };
     /** The words in their lines, in a type a little smaller, but no less than so much of it, where that saves a break or a small word from hanging. */
-    const lay = (text: string, weight: number, size: number, least: number) => {
+    const lay = (text: string, weight: number | string, size: number, least: number) => {
       const broken = (part: number) => {
         g.font = `${weight} ${size * share * part}px ${body}`;
         return setLines(g, text, most);
@@ -1068,7 +1070,7 @@ export function plaqueWords(g: Pick<CanvasRenderingContext2D, "measureText" | "f
       return broken(part || 1);
     };
     g.font = `${style.weight} ${title * share}px ${body}`;
-    for (const line of style.fits ? lay(entry.title, style.weight, title, 0.94) : wrapLines(g, entry.title, most).slice(0, 2)) put(line, title, true, close);
+    for (const line of style.fits ? lay(entry.title, slants(entry.title) ? `italic ${style.weight}` : 600, title, 0.94) : wrapLines(g, entry.title, most).slice(0, 2)) put(line, title, true, close);
     at += after;
     // The year stands by itself, not behind what the work is made of.
     const facts = style.fits ? entry.lines.flatMap((line) => line.split(/, (?=[^,]{0,12}\d{4}(?:[\u2013/-]\d{2,4})?$)/)) : entry.lines;

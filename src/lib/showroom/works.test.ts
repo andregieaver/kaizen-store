@@ -56,8 +56,8 @@ describe("the words on a plaque (D1080)", () => {
   it("stand as they are where they fit, and the year by itself", () => {
     const words = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895"]);
     expect(words.map(({ text }) => text)).toEqual(["Boats at Rest", "Arthur Wesley Dow", "Oil on canvas", "1895"]);
-    expect(words.map(({ font }) => size(font))).toEqual([22, 19, 19, 19]);
-    expect(words.map(({ font }) => font.split(" ")[0])).toEqual(["600", "400", "400", "400"]);
+    expect(words.map(({ font }) => size(font))).toEqual([24, 19, 19, 19]);
+    expect(words.map(({ font }) => font.split(" ")[0])).toEqual(["italic", "400", "400", "400"]);
   });
 
   it("part only a year from what stands before it, never a price or a size", () => {
@@ -85,9 +85,15 @@ describe("the words on a plaque (D1080)", () => {
     expect(size(words[2].font)).toBeCloseTo(size(words[3].font), 6);
   });
 
-  it("take a good grotesque where the store has no typeface of its own", () => {
-    expect(labelType("sans-serif")).toBe('"Helvetica Neue", Roboto, "Segoe UI", Helvetica, sans-serif');
-    expect(labelType("Arial, sans-serif")).toContain("Helvetica Neue");
+  it("slant the title in scripts that have italics, and make it heavier in the others", () => {
+    const first = (title: string) => set(title, [])[0].font;
+    for (const title of ["\u00c5rets f\u00f8rste sn\u00f8, nr. 3", "\u0420\u0430\u0441\u0441\u0432\u0435\u0442", "1917"]) expect(first(title)).toMatch(/^italic 400 /);
+    for (const title of ["\u795e\u5948\u5ddd\u6c96\u6d6a\u88cf", "\u05d1\u05d5\u05e7\u05e8"]) expect(first(title)).toMatch(/^600 /);
+  });
+
+  it("take a printer's typeface where the store has none of its own", () => {
+    expect(labelType("sans-serif")).toBe('"Times New Roman", Times, serif');
+    expect(labelType("Arial, sans-serif")).toContain("Times");
     expect(labelType('"Fraunces", serif')).toBe('"Fraunces", serif');
   });
 
@@ -101,7 +107,7 @@ describe("the words on a plaque (D1080)", () => {
 
   it("are set smaller where a card would be too full, and stay on it", () => {
     const words = set("The Wave off the Coast of Kanagawa, seen from the sea", ["Katsushika Hokusai, also known as Iitsu", "Woodblock print, ink and colour on paper, about 1831", "Demo store 2", "\u20ac 240"]);
-    expect(size(words[0].font)).toBeLessThan(22);
+    expect(size(words[0].font)).toBeLessThan(24);
     expect(size(words.at(-1)!.font)).toBeGreaterThan(11);
     for (const { at } of words) expect(at).toBeLessThanOrEqual(186);
   });
