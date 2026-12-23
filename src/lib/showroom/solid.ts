@@ -99,8 +99,11 @@ export const STAND_OFF = 0.02;
 export const LEDGE = { under: 0.2, thick: 0.03, deep: 0.11 };
 /** The joint where a wall ends over the floor: so high, and so deep into the wall. */
 export const JOINT = { high: 0.009, deep: 0.008 };
-/** The passage's lining ends so high over the floor and so far under the ceiling, before a dark recess so deep. Along its edge there lies a lit strip so wide. */
-export const LIT = { high: 0.045, deep: 0.04, wide: 0.012 };
+/**
+ * The passage's lining ends so high over the floor and so far under the ceiling, before a dark recess so deep. Along its edge there lies a lit strip so
+ * wide, and of such a strength that by evening its glow is seen on the floor for 30 cm.
+ */
+export const LIT = { high: 0.045, deep: 0.04, wide: 0.012, power: 1.3 };
 /**
  * A mount is card this thick, cut on the slant round its window. The work lies free in there: so far from the cut, and so far off the card
  * at the back, which goes on under it for `under`. So nothing of a sheet is covered, and its edge throws a shadow of its own.
@@ -433,15 +436,15 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       sheet("metal", [s * half, top, from + s * run], [s * LIT.deep, 0, 0], times(along, -1), FINE.small);
       if (lining === "slats") {
         // Between two slats one looks onto it.
-        sheet("metal", [s * half, low + 0.002, from + s * run], [s * SLAT.deep, 0, 0], times(along, -1), FINE.small);
-        sheet("metal", [s * half, top - 0.002, from], [s * SLAT.deep, 0, 0], along, FINE.small);
+        sheet("metal", [s * half, low + 0.0002, from + s * run], [s * SLAT.deep, 0, 0], times(along, -1), FINE.small);
+        sheet("metal", [s * half, top - 0.0002, from], [s * SLAT.deep, 0, 0], along, FINE.small);
       }
-      // Its two ends, behind the plaster of the doorways.
-      const [a, b] = s < 0 ? [-far, PROUD - half] : [half - PROUD, far];
-      for (const [y0, y1] of [[0, low], [top, h]]) {
-        sheet("metal", [a, y0, z1], [b - a, 0, 0], [0, y1 - y0, 0], FINE.small);
-        sheet("metal", [b, y0, z0], [a - b, 0, 0], [0, y1 - y0, 0], FINE.small);
-      }
+      // Its two ends are shut behind the plaster of the doorways, and so is the ceiling's at each end.
+      const inner = half - PROUD;
+      const [a, b] = s < 0 ? [-far, -inner] : [inner, far];
+      sheet("metal", [a, 0, z1], [b - a, 0, 0], [0, h + over, 0], FINE.small);
+      sheet("metal", [b, 0, z0], [a - b, 0, 0], [0, h + over, 0], FINE.small);
+      sheet("metal", [s * inner, h - PROUD, s < 0 ? z1 : z0], [-2 * s * inner, 0, 0], [0, PROUD + over, 0], FINE.small);
       for (const up of [false, true]) {
         const [way, short] = [up ? 1 : -1, 0.004];
         const o: Triple = [s * (half + 0.002), (up ? top : low) + way * 0.002, z0 - short];
@@ -450,7 +453,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         // Turned so that it looks the way its light goes.
         const flip = s === way;
         sheet("strip", flip ? add(o, back) : o, flip ? times(back, -1) : back, away, 0, { seenOnly: true });
-        strips.push({ at: add(add(o, times(back, 0.5)), add(times(away, 0.5), [-s * 0.002, way * 0.002, 0])), half: times(back, 0.5), wide: LIT.wide * Math.SQRT2, way: unit([-s, way, 0]), spread: Math.PI, power: 0.7, group: "strips" });
+        strips.push({ at: add(add(o, times(back, 0.5)), add(times(away, 0.5), [-s * 0.002, way * 0.002, 0])), half: times(back, 0.5), wide: LIT.wide * Math.SQRT2, way: unit([-s, way, 0]), spread: Math.PI, power: LIT.power, group: "strips" });
       }
     }
     // Round the passage, for the tracer alone.

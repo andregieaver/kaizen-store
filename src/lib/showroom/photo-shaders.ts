@@ -234,7 +234,12 @@ void main() {
   if (APART && !dullFloor(vStuff)) discard;
   vec3 V = normalize(uEye - vPlace), N = normalize(vNormal);
   float far = distance(uEye, vPlace), wide = far * uDot;
-  if (shines(OF)) { outColor = vec4(pressed(lampSeen(OF, -V, N)), 0.0); return; }
+  if (shines(OF)) {
+    // A lit strip is burnt out and no more: drawn as bright as it is its edge would be all steps. How much of the dot it fills is told below nothing in the fourth number, for its glow (film.ts).
+    bool line = OF == ${id("strip")};
+    outColor = vec4(pressed(held(lampSeen(OF, -V, N), line ? 2.0 * uUsual : 1e3)), line ? -1.0 : 0.0);
+    return;
+  }
   bool window_ = OF == ${id("window")}, pane = window_ || OF == ${id("pane")};
   int silver = -1;
   Plate plate = Plate(N, vec3(0.0), 0.0, vec3(0.0), 0.0);
@@ -340,8 +345,11 @@ void main() {
     vec3 bright = sunHere(vPlace, s.n, wide, turn, sunny);
     // What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
     if (OF == ${id("blind")}) { bright *= uFine[OF].y; sunny *= uFine[OF].y; }
-    // The sun falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
-    if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(uTone[OF].rgb, vec3(1.0)), 0.4, 1.8);
+    // The camera holds a patch of sun by how bright it is as a whole, as whoever develops a photograph does: nearly white, and what it lies on can still be told.
+    float high = dot(uTone[OF].rgb, vec3(0.3333)) * dot(L + uSunLit * bright, vec3(0.3333)) / uUsual;
+    if (sunny > 0.0 && high > 0.7) { high = (0.7 + 0.35 * (1.0 - exp((0.7 - high) / 0.35))) / high; L *= high; bright *= high; }
+    // And it falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
+    if (OF == ${id("floor")} && silver < 0) { float grain = clamp(dot(s.tone, vec3(1.0)) / dot(uTone[OF].rgb, vec3(1.0)), 0.5, 1.6); bright *= grain * grain; }
     L += uSunLit * bright;
     if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
     if (live(OF)) L += reached * spotsAt(vPlace, s.n, vNear, own, wide);

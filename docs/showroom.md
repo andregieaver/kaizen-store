@@ -84,7 +84,9 @@ designs come later.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
   ordinary look. Where the pictures come from: `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of
   `brushed_concrete`, `boards.webp` (eight oak boards, for both wooden floors) Poly Haven's `wood_floor`, all CC0; `stones.webp` (marble in its left half,
-  limestone in its right, both for the tiles) is our own, made by a script from noise. A visitor fetches only the one of the floor that lies there, 285 to 385 kB.
+  its veins in red and green and its clouds in blue, limestone in its right, both for the tiles) is our own, made by a script from noise. The marble's
+  slabs come of one block: the veins run one way through them all, and bold veins, fine ones and clouds are each read from another place and at another
+  size, so that some slabs are nearly empty and none is the twin of another. A visitor fetches only the one of the floor that lies there, 285 to 385 kB.
 - **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
   view and something moves. By day two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away and form
