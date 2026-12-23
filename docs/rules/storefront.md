@@ -1099,9 +1099,8 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 
 ## Showroom: the photoreal look (D1080, `src/lib/showroom/photo-room.ts`, `photo.ts`, `solid.ts`, `src/server/showroom-light.ts`, `showroom-light-jobs.ts`, `services/light`, `docs/showroom.md` S18)
 
-- `ShowroomLook.photo` switches it on. The ordinary look (`room.ts`) stays whole beside it: it is what a room has until its light is there,
-  where the light is not this room's, and where the look cannot draw a choice yet (`photoWaits()`, said by the switch: for such a room no light
-  is asked). A new choice of the room is added to both, or to what the switch waits for.
+- `ShowroomLook.photo` switches it on. The ordinary look (`room.ts`) stays whole beside it: it is what a room has until its light is there
+  and where the light is not this room's. The look draws every choice of the room; a new one is added to both.
 - **One room, made twice.** The server and the browser build the same pieces from the same works and choices (`opening.ts`, `solidRoom()`,
   `litRoom()`): pure, without three.js. Anything that moves or resizes a piece in the ordinary room (`room-build.ts`) changes `solid.ts` with
   it. The browser compares the room it built with the one the light was traced for (`sameRoom()`, 6 mm) before it draws.

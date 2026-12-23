@@ -15,7 +15,7 @@ import { SUN_WAY } from "./photo-look";
  * over all of it. By day a camera set for works on a wall has a sunlit terrace two or three stops too bright: stone and sky burn out, and lawn
  * and leaves are pale, with little between their lights and their shadows. In the evening it is by eye.
  */
-const LIT: Record<MoodKey, readonly [number, number, number, number]> = { daylight: [13.2, 12.4, 11.2, 0.4], evening: [0.4, 0.4, 0.4, 0], spotlight: [0.3, 0.3, 0.3, 0] };
+const LIT: Record<MoodKey, readonly [number, number, number, number]> = { daylight: [14.6, 14.2, 13.2, 0.18], evening: [0.4, 0.4, 0.4, 0], spotlight: [0.3, 0.3, 0.3, 0] };
 /** Two sheets of glass keep a little of what passes, red most: seen through them everything is a touch greener. A tenth is off already (`GARDEN_GLASS`). */
 const THROUGH = [0.88, 0.93, 0.9, 1] as const;
 export const gardenLit = (mood: MoodKey) => LIT[mood].map((v, i) => v * THROUGH[i]) as [number, number, number, number];
