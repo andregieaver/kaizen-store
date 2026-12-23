@@ -570,8 +570,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.getDrawingBufferSize(size);
     const share = seen.some((one) => one.fine) ? 1 : 2;
     const [w, h] = [Math.ceil(size.x / share), Math.ceil(size.y / share)];
-    // A garden is all edges, which are smoothed as the room's are on the move.
-    if (!layer) layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: garden ? 4 : 0 });
+    if (!layer) layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType });
     else if (!fits(layer, w, h)) layer.setSize(w, h);
     outer.uOuter.value = layer.texture;
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
