@@ -391,8 +391,8 @@ void main() {
       reach += met.far;
       vec3 rad;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
-      // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch.
-      float most = uUsual * (glass ? 9.0 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
+      // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch. Seen aslant it mirrors three times as much, so little is let into it at all.
+      float most = uUsual * (glass ? 2.6 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
       // Among dark walls hardly any light lies on matt paint, and a lamp that one ray finds would stay on it like a star: no ray brings more than a few times what lies there.
       if (plaster) most = min(most, mix(60.0 * uUsual, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b)), smoothstep(0.3, 0.5, soft)));
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
