@@ -62,6 +62,8 @@ vec3 inTube(int stuff, vec3 p, vec3 n, vec2 at) {
 }
 `;
 
+/** From how rough on a surface at rest has the lamps in it reckoned. */
+export const POLISHED = 0.045;
 /** How bright the strip under a bench is beside one of the passage's: of less power, and wider (solid.ts). */
 export const UNDER_BENCH = 0.33;
 
@@ -77,8 +79,9 @@ float sheen(vec3 v, vec3 l, vec3 n, float a, float f0) {
   float seen = (cv + sqrt(a2 + (1.0 - a2) * cv * cv)) * (c + sqrt(a2 + (1.0 - a2) * c * c));
   return fresnel(f0, max(dot(v, h), 0.0)).x * a2 * c / (PI * d * d * seen);
 }
-// How much of a lamp mirrored in a dull surface is reckoned (gleam), so far off; what is left of it the rays have to find.
-float reckoned(float rough, float far) { return smoothstep(0.06, 0.12, rough) * (1.0 - smoothstep(0.36, 0.46, rough)) * smoothstep(0.08, 0.2, far); }
+// How much of a lamp mirrored in a dull surface is reckoned (gleam), so far off; what is left of it the rays have to find. At rest a strip is asked across its width, too, and
+// so it is right in polished stone as well: there the few rays that found one left dots along it.
+float reckoned(float rough, float far) { return (uRest > 0.5 ? smoothstep(${f(POLISHED)}, 0.07, rough) : smoothstep(0.06, 0.12, rough)) * (1.0 - smoothstep(0.36, 0.46, rough)) * smoothstep(0.08, 0.2, far); }
 // Whether the wall between two rooms leaves the way from p along d open: only the opening in it does. The other room's lamps are most of them.
 bool openTo(vec3 p, vec3 d) {
   if (uDoor.x <= 0.0) return true;
@@ -114,7 +117,7 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     float far = length(q), aside = length(q - back * max(dot(q, back), 0.0)), wide = sqrt(aside * aside + 4.0 * a * a * far * far) + 1e-4;
     float from = atan((-reach - t) / wide), to = atan((reach - t) / wide), x = wide * tan(mix(from, to, r.y));
     lit = stripLit(two.xyz);
-    d = q + x * run;
+    d = q + x * run + (spread ? (fract(5.3 * r.x + 0.41) - 0.5) * at.w * cross(run, two.xyz) : vec3(0.0));
     float far2 = dot(d, d);
     much = at.w * abs(dot(two.xyz, d)) / (far2 * sqrt(far2)) * (to - from) * (wide * wide + x * x) / wide * reckoned(rough, sqrt(far2));
   }

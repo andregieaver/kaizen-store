@@ -9,7 +9,7 @@ import { DULL } from "./glsl/dull";
 import { FLOOR } from "./glsl/floor";
 import { FOOT } from "./glsl/foot";
 import { CURVE, PRESSED } from "./glsl/film";
-import { HEADS_FACE, LAMPS } from "./glsl/lamps";
+import { HEADS_FACE, LAMPS, POLISHED } from "./glsl/lamps";
 import { MIRROR } from "./glsl/mirror";
 import { PAINT, RELIEF_STUFFS, VEIL } from "./glsl/paint";
 import { RAYS } from "./glsl/rays";
@@ -430,7 +430,7 @@ void main() {
           else if (rough > 0.3) { sum += all; plain = true; }
         }
         // Of the lamps' gleam on a floor a matt wall has no picture, nor has oak: one ray in hundreds would find it, and leave a white dot on a dark wall.
-        if (k < passed + 2 && k < 4 && rough > 0.06 && rough < 0.46 && !(matt && k > 0 && soft > 0.3)) {
+        if (k < passed + 2 && k < 4 && rough > (uRest > 0.5 ? ${f(POLISHED)} : 0.06) && rough < 0.46 && !(matt && k > 0 && soft > 0.3)) {
           vec3 lamps = uRest > 0.5 ? gleam(p, v, n, rough, f0, fract(r.yx + 0.29)) : gleams(p, v, n, rough, f0);
           // A frame shines under its lamp, but its bars are narrow: few rays from a dull floor find them, and each would stay as a speck.
           if (k > passed) lamps = held(lamps, uUsual * mix(60.0, 0.35, smoothstep(0.03, 0.08, s.rough)));
