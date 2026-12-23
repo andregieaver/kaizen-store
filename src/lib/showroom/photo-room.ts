@@ -38,12 +38,16 @@ export interface PhotoHost {
   first: Promise<unknown>;
   /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
   garden: GardenSeen;
+  /** What the ordinary look's black lacquer mirrors: this look's shows it, too, until the programs are there that look for it. */
+  passage: () => THREE.Texture | null;
   /** The photoreal look is about to take the room over. */
   turning: () => void;
   /** It has, or has given it back. */
   turned: () => void;
   /** It is known now whether the light the room opened with is there. */
   settled: () => void;
+  /** Whether this device can walk through the look, which nobody has seen yet: `picture` draws a walk's. */
+  walks: (picture: (camera: THREE.PerspectiveCamera, open: number, pace: { share: number; thrift: boolean }) => void) => boolean;
   told?: (state: LightState) => void;
 }
 
@@ -54,6 +58,9 @@ interface Held {
   /** What hangs in the room as it is now, as solid things; null where the light is another room's. */
   fits: (parts: PhotoParts) => readonly HungBox[] | null;
 }
+
+/** Whether this device is too weak for the look. It is found out once, before anybody sees the look, and holds for as long as the page is open: the room never changes back. */
+let weak: boolean | null = null;
 
 /** What the look is drawn with, fetched once however often it is asked for. */
 const drawing = () => Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
@@ -119,16 +126,29 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
         },
         room.options,
       );
+      weak ??= !room.walks((...how) => {
+        pictures(held!.photo);
+        held!.photo.tried(...how);
+      });
+      if (weak) return leave();
     }
     take(boxes !== null);
     // A light from before the last save goes on being shown while the new one is worked out: only the last asked for is spoken of.
     if (held.address === asked) tell(boxes ? "on" : "other");
   }
 
+  /** The room keeps its ordinary look, and the graphics card gets back what this one took of it. */
+  function leave() {
+    held?.photo.dispose();
+    held = null;
+    take(false);
+    tell("weak");
+  }
+
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, mirrors: look.hasMirror(room.options), sharp: room.sharp, phone, calm: room.calm, changed: room.changed, first: room.first, garden: look.glazed(room.options) ? room.garden : null });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, options: room.options, sharp: room.sharp, phone, calm: room.calm, changed: room.changed, first: room.first, garden: look.glazed(room.options) ? room.garden : null, passage: room.passage });
     coming = photo;
     try {
       let seen = changes;
@@ -159,9 +179,11 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   /**
    * Gives the room its light (the address its files lie at), or takes it away. A light is worked out for minutes after its owner saved the
    * room: until the last of its files is there the room goes on as it is (`waiting`), and may be given the same light again to look anew.
+   * `anyDevice`: whoever sets the room up wants to see what they chose, however slowly it is drawn here.
    */
-  function light(url: string | null) {
-    if (url === asked && state !== "waiting" && state !== "failed") return;
+  function light(url: string | null, anyDevice = false) {
+    if (anyDevice) weak = false;
+    if (url === asked && state !== "waiting" && state !== "failed" && state !== "weak") return;
     asked = url;
     turn += 1;
     coming?.dispose();
@@ -174,6 +196,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       tell("off");
       return;
     }
+    if (weak) return leave();
     if (state === "off") due = true;
     void (async () => {
       // It comes beside the light's own note, not after it: a visitor waits at the door until both are here.

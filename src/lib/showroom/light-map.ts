@@ -187,7 +187,7 @@ export function writeRoom(room: LitRoom) {
     pieces: room.pieces.map((p) => [STUFFS.indexOf(p.stuff), p.work, round(p.hole), ...flat(p.o, p.u, p.v, ...p.at), ...(p.rect ?? [])]),
     shut: room.shut.map(({ o, u, v }) => flat(o, u, v)),
     touches: room.touches.map(({ o, u, v }) => flat(o, u, v)),
-    spots: room.spots.map(({ at, aim, side, wide, power, work }) => [...flat(at, aim, side, wide[0], wide[1], power), work]),
+    spots: room.spots.map(({ at, aim, side, wide, power, work, cut, warm }) => [...flat(at, aim, side, wide[0], wide[1], power), work, ...flat(cut, warm)]),
     strips: room.strips.map(({ at, half, wide, way, spread, power, group }) => [...flat(at, half, wide, way, spread, power), group === "halo" ? 1 : 0]),
   };
 }
@@ -214,7 +214,7 @@ export function readRoom(written: WrittenRoom): LitRoom {
     })),
     shut: written.shut.map(sideOf),
     touches: written.touches.map(sideOf),
-    spots: written.spots.map((row) => ({ at: three(row, 0), aim: three(row, 3), side: three(row, 6), wide: [row[9], row[10]], power: row[11], work: row[12] })),
+    spots: written.spots.map((row) => ({ at: three(row, 0), aim: three(row, 3), side: three(row, 6), wide: [row[9], row[10]], power: row[11], work: row[12], cut: row[13] ?? 0, warm: row[14] ?? 0 })),
     strips: written.strips.map((row) => ({ at: three(row, 0), half: three(row, 3), wide: row[6], way: three(row, 7), spread: row[10], power: row[11], group: row[12] ? "halo" : "strips" })),
   };
 }

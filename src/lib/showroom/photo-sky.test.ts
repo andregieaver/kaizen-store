@@ -5,7 +5,7 @@ import type { Piece } from "./light-map";
 import { photoLook } from "./photo-look";
 import { openingOptions } from "./opening";
 import type { MoodKey, SkylightKey } from "./options";
-import { canSee, cloudsAt, roofSky } from "./photo-sky";
+import { canSee, cloudsAt, roofSky, sunBy } from "./photo-sky";
 
 const brightness = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const lookOf = (mood: MoodKey, skylight: SkylightKey = "clear") => photoLook({ ...openingOptions({ works: [1, 2, 3] }), mood, skylight });
@@ -31,6 +31,30 @@ describe("the clouds over the photoreal room", () => {
     const life = 1 / (cloudsAt(1).age - cloudsAt(0).age);
     expect(life).toBeGreaterThan(40);
     expect(life).toBeLessThan(180);
+  });
+});
+
+describe("the sun behind the clouds", () => {
+  const visit = Array.from({ length: 4 * 3600 }, (_, since) => sunBy(since));
+  const share = (which: (v: number) => boolean) => visit.filter(which).length / visit.length;
+
+  it("is behind a thin one when a visitor comes in, and for more than a minute after", () => {
+    for (const v of visit.slice(0, 75)) expect(Math.abs(v - 0.6)).toBeLessThan(0.05);
+    // Whoever asked for stillness has it as it is at first, and a clock that was put back tells no other time.
+    expect([sunBy(0), sunBy(-30)]).toEqual([0.6, 0.6]);
+  });
+
+  it("then comes out, and goes again: two thirds of the time it is veiled, and never gone", () => {
+    expect(share((v) => v < 0.8)).toBeGreaterThan(0.6);
+    expect(share((v) => v < 0.8)).toBeLessThan(0.74);
+    expect(share((v) => v === 1)).toBeGreaterThan(0.18);
+    expect(Math.min(...visit)).toBeGreaterThan(0.55);
+    // The times that draw.mjs names for a picture with the sun out.
+    expect([sunBy(95), sunBy(110), sunBy(135)]).toEqual([1, 1, 1]);
+  });
+
+  it("takes ten seconds and more over it", () => {
+    for (let k = 1; k < visit.length; k += 1) if (Math.abs(visit[k] - visit[k - 1]) > 0.065) throw new Error(`${k}: from ${visit[k - 1]} to ${visit[k]} in a second`);
   });
 });
 
@@ -94,13 +118,16 @@ describe("the roof's panes", () => {
     expect(sky.outside.seen(at(1.6, -0.5))).toBe(false);
   });
 
-  it("move by day once their clouds have come, and never after sunset", () => {
+  it("move by day and at dusk once their clouds have come, and never at night", () => {
     const { sky } = skyOf();
     sky.uniforms.uSunLit.value.set(5, 5, 5);
     expect(sky.outside.moves()).toBe(false);
     sky.uniforms.uClouds.value = new THREE.Texture();
     expect(sky.outside.moves()).toBe(true);
     sky.uniforms.uSunLit.value.set(0, 0, 0);
+    sky.uniforms.uAfter.value.set(...lookOf("evening").afterglow);
+    expect(sky.outside.moves()).toBe(true);
+    sky.uniforms.uAfter.value.set(...lookOf("spotlight").afterglow);
     expect(sky.outside.moves()).toBe(false);
   });
 

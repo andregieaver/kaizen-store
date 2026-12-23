@@ -4,47 +4,33 @@
 import { PLAQUE } from "../options";
 import { CARD, FALLS, SPILL, STUFFS } from "../solid";
 import { LEAST, LIVE, RINGS } from "../straight";
+import { ROOF_LETS } from "./patch";
 import { f } from "./words";
 
-/** How large a spot's lens is, and the sun as it is seen: a half of each (`SPOT_SIZE` in `trace.py`). The sun is half as large again as it is in a clear sky: some haze is always round it, and softens its shadows. */
+/** How large a spot's lens is: a half of it (`SPOT_SIZE` in `trace.py`). */
 export const LENS = 0.028;
-export const SUN_DISC = 0.007;
 /** What a spot sends some way (solid.ts, beam): q is how far beside its middle, in widths of its beam, and z the cosine of the whole angle. */
 export const BEAM = `(1.0 / (1.0 + pow(dot(q, q), ${FALLS})) + ${f(SPILL)} * z * z * z * z)`;
 
 export const STRAIGHT = /* glsl */ `
 float edge(float v, float soft) { return smoothstep(-soft, soft, v); }
 float between(float v, vec2 at, float soft) { return edge(v - at.x, soft) * (1.0 - edge(v - at.y, soft)); }
-
-// How much of the sun a place gets that faces n: past the well, the glazing and its bars by their measures (straight.ts, roofNumbers), and past
+${ROOF_LETS}
+// How much of the sun a place gets that faces n: past the well, the glazing and its bars by the picture that is drawn of them (patch.ts), and past
 // all else in the room by a ray. Up in the well itself it is the ray alone that tells. roof: whether what comes by the roof counts: it may have been looked for by itself (sunAlong).
 float sunAt(vec3 p, vec3 n, float wide, vec2 r, bool roof) {
   float facing = dot(n, uSunWay);
   if (facing <= 0.0 || uSunLit.g <= 0.0) return 0.0;
   bool high = p.y > uHigh.y - 0.0005;
-  float far = (uHigh.x - p.y) / uSunWay.y, seen = 0.0;
-  vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
-  for (int i = 0; i < 2; i++) {
-    vec4 well = uRoof[i];
-    vec2 at = q - well.xy;
-    if (!roof || abs(at.x) > well.z + 0.1 || abs(at.y) > well.w + 0.1) continue;
-    if (high) { seen = 1.0; break; }
-    seen = between(at.x, vec2(uRim.x - well.z, well.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - well.w, well.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
-    // The bar across that is nearest.
-    float bar = floor((at.y + well.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
-    if (bar > 0.5 && bar < 2.0 * well.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + well.w - bar * uPanes[i], uBars.zw, soft.y);
-    break;
-  }
+  float far = (uHigh.x - p.y) / uSunWay.y, seen = roof ? roofLets(p, far, wide) : 0.0;
+  float up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - BELOW;
   // What does not come by the roof may come by a window (glsl/windows.ts).
-  if (seen < 0.002) return facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r);
-  // To just short of the ceiling: where that ends is reckoned above, softly, and a ray would cut it off short.
-  float up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
-  if (up > 0.002) {
+  if (seen < 0.002) seen = windowSun(p, sunWide(), wide, up);
+  if (seen >= 0.002 && up > 0.002) {
     vec3 d = uSunWay;
     if (uRest > 0.5) {
-      vec3 a = normalize(cross(d, vec3(0.0, 1.0, 0.0))), b = cross(a, d);
       float round_ = 6.2831853 * r.y;
-      d = normalize(d + ${f(SUN_DISC)} * sqrt(r.x) * (cos(round_) * a + sin(round_) * b));
+      d.xz += 1.2 * sunWide() * sqrt(r.x) * vec2(cos(round_), sin(round_));
     }
     Met met;
     if (meets(p + n * 0.0008, d, up, true, met)) return 0.0;
@@ -77,6 +63,8 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   a -= at.xyz;
   p = vec3(dot(p, X), p.y, dot(p, Z));
   a = vec3(dot(a, X), a.y, dot(a, Z));
+  // No shadow on the wall reaches further than that, nor hangs a plaque so far off.
+  if (!own && (p.z > z.y || max(abs(p.x) - at.w, abs(p.y) - x.z) > 0.5)) return 1.0;
   // For each metre out from the wall the light comes so far aside, and the lamp is so wide: what shines round its lens softens the shadow, too.
   float off = max(a.z - p.z, 0.05), lamp = ${f(1.4 * LENS)} / off, least = 0.5 * wide + 0.0002;
   vec2 way = (a.xy - p.xy) / off;
@@ -88,7 +76,9 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   float seen = 1.0;
   if (p.z < z.y) {
     vec2 from = vec2(max(z.x - p.z, 0.0), z.y - p.z);
-    seen = 1.0 - edge(deepest(p.xy, way, from, vec2(at.w, x.z)), lamp * from.y + least);
+    // The lens is bright and its rim and the tube about it are dim: a sharp edge, and over it a wide and faint one.
+    float deep = deepest(p.xy, way, from, vec2(at.w, x.z)), soft = lamp * from.y + least;
+    seen = 1.0 - mix(edge(deep, soft), edge(deep, 4.0 * soft + 0.002), 0.35);
   }
   float up = ${f(CARD.thick)} - p.z;
   if (up > 0.0001) {
@@ -120,19 +110,30 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
     float ring = dot(q, q), odd = float(i), beam = ${BEAM}, much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
     if (much <= 0.0) continue;
-    for (int j = 0; j < 3; j++) {
-      int work = ((list.w >> (8 * j)) & 255) - 1;
+    much *= pastDoor(p, n, d, wide);
+    // Hardly ever does one lamp alone light a work: a fifth comes from the next one on the rail, whose shadow lies over the first, fainter and further to one side.
+    // And no shadow is black: a little light comes from the glass's own dust and the lit inside of the tube.
+    vec4 apart = texelFetch(uHung, ivec2(${7 + RINGS.all}, i), 0), glass = texelFetch(uHung, ivec2(${8 + RINGS.all}, i), 0);
+    float seen = 0.0;
+    for (int j = 0; j < 6; j++) {
+      int work = ((list.w >> (8 * (j >> 1))) & 255) - 1;
       if (work < 0) break;
-      // No shadow is black: some of a lamp's light comes from beside its lens, from the glass's own dust and the lit inside of its tube.
-      much *= mix(0.06, 1.0, past(p, at.xyz, work, work == own, wide));
+      bool next = (j & 1) == 1;
+      float now = past(p, next ? at.xyz + side.xyz * apart.z : at.xyz, work, work == own, wide);
+      if (next) much *= mix(0.06, 1.0, mix(seen, now, 0.2));
+      seen = now;
     }
-    // What its lens makes of the beam (straight.ts, lensOf): it is never quite round, and leans a little to one side, on each lamp another way.
-    float out_ = ${f(RINGS.each)} * sqrt(ring) * (1.0 + 0.06 * (q.x * q.x - q.x * q.y) / (ring + 0.1)), k_ = min(floor(out_), ${f(RINGS.all - 1)});
+    // What its lens makes of the beam (straight.ts, lensOf): its hottest place lies a little beside the middle, on each lamp another way, and its rings are never quite round.
+    vec2 o = q - glass.xy;
+    float out_ = ${f(RINGS.each)} * length(o) * (1.0 + 0.06 * (q.x * q.x - q.x * q.y) / (ring + 0.1)), k_ = min(floor(out_), ${f(RINGS.all - 1)}), turn = atan(o.y, o.x);
     vec4 lens = texelFetch(uHung, ivec2(7 + int(k_), i), 0);
     out_ = min(out_ - k_, 1.0);
-    much *= (((lens.x * out_ + lens.y) * out_ + lens.z) * out_ + lens.w) * (1.0 + 0.06 * sin(2.6 * q.x + 2.3 * odd) * cos(2.1 * q.y + odd) / (1.0 + 0.1 * ring));
-    // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: there it is a little warmer.
-    float warm = 0.03 * (fract(dot(at.xz, vec2(91.7, 57.3))) - 0.5) + 0.02 * (1.0 - min(beam, 1.0));
+    // And streaks lie over it where one facet of its reflector throws more than the next: none in the middle, and wider further out.
+    much *= (((lens.x * out_ + lens.y) * out_ + lens.z) * out_ + lens.w) * (1.0 + glass.z * (sin(5.0 * turn + odd) + sin(8.0 * turn + 2.0 * odd)) * ring / (0.6 + ring + 0.1 * ring * ring));
+    // A flap before it, or the next lamp's head in the way, takes one side of its light away, softly: it is too near the lens to have an edge. What is astray further out gets past it.
+    much *= 1.0 - 0.9 * smoothstep(0.55, 1.5, -q.x * apart.x) / (1.0 + 0.1 * ring);
+    // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: most are a little warmer there, and some colder.
+    float warm = apart.y + glass.w * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
     if (f0 > 0.0) mirrored += much * far / facing * sheen(v, d, n, rough * rough, f0);
   }

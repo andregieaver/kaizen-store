@@ -6,7 +6,7 @@
 
 import { COATED, SILVER } from "../photo-look";
 import { SKY_IN_MIRROR } from "./sky";
-import { SUN_DISC } from "./straight";
+import { SUN_DISC } from "./patch";
 import { f, id } from "./words";
 
 /** How large the plates are, in metres: on the floor as they are sold, and smaller ones overhead, where somebody has to hold them up. */
@@ -25,9 +25,9 @@ const LEAN = { floor: 0.0035, ceiling: 0.0026 };
 const BELLY = 0.0013;
 const ROLLED = 0.0006;
 /** How uneven a plate rests on what is under it, as the slope of waves two hands to an arm long. Overhead it hangs by its edges, and does so half as much. */
-const RESTS = 0.0008;
+export const RESTS = 0.0008;
 /** How rough the mirror itself is, as the slope that half of its light goes by: too little to see near by, so what stands on it is sharp and what is far off is soft. */
-const ROUGH = { floor: 0.003, ceiling: 0.0012 };
+export const ROUGH = { floor: 0.003, ceiling: 0.0012 };
 /** The same where a shoe, a hand or a wet mop left its film, and how much of that is seen of itself. */
 const SMEARED = 0.035;
 const VEILED = 0.06;
@@ -104,7 +104,6 @@ float insideOf(Met met, vec3 q, vec3 d, float one, out vec3 past) {
 #ifdef MIRRORS
 uniform vec4 uMirror[2];             // the mirror floor and the mirror ceiling: what each leaves of the light, and whether it is there
 const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
-const vec3 TINTED = vec3(${SILVER.map((v) => f(1 / v)).join(", ")});  // the owner's own tint of the floor is what it leaves of the light, less what silver takes
 
 ${PLATES_LIE}${SKY_IN_MIRROR}
 // The sky by way of a mirror: with its clouds, and past the two panes of the roof (sky.ts, PANE_FRAGMENT).
@@ -148,15 +147,17 @@ vec3 silverOf(int mirror, float c) {
 }
 // How much of a look that meets the floor so straight, c, its coat throws back: the rest goes on into the stone.
 float coatOf(float c) { return ${f(COATED.mirrors)} + ${f(1 - COATED.mirrors)} * pow(1.0 - c, 5.0); }
+// The owner's own tint of the floor: what it leaves of the light, less what silver would take.
+vec3 tinted() { return vec3(${SILVER.map((v) => f(1 / v)).join(", ")}) * uMirror[0].rgb; }
 // What a mirror leaves of a look at q of its plates, joints and all, for whoever sees it in passing. foot: how much of it a dot covers each way.
 vec3 leavesOf(int mirror, vec2 q, float c, vec2 foot) {
   vec2 size = plateSize(mirror), on = mod(q, size), line = onLine(min(on, size - on), ${f(JOINT + 0.3 * GROUND)}, foot);
-  return (SILVERED && mirror == 0 ? coatOf(c) * TINTED * uMirror[0].rgb : faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y));
+  return (SILVERED && mirror == 0 ? coatOf(c) * tinted() : faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y));
 }
 // And what the stone there throws back of the light on it: in clouds, and each slab cut from another place in the block.
 vec3 stoneOf(vec2 q, float c) {
   float cloud = 0.62 * field(q * 1.9, 31.0) + 0.38 * field(q * 7.3, 32.0) + 0.5 * specks(q / plateSize(0), 57).x;
-  return (1.0 - coatOf(c)) * ${f(COATED.stone)} * (0.72 + 0.37 * cloud) * TINTED * uMirror[0].rgb * uTone[${id("floor")}].rgb;
+  return (1.0 - coatOf(c)) * ${f(COATED.stone)} * (0.72 + 0.37 * cloud) * tinted() * uTone[${id("floor")}].rgb;
 }
 // A place on a mirror that a ray met. c: how straight. foot: how much of it a dot covers each way.
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
@@ -192,7 +193,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) {
   // A thin veil hides more of what is behind it the flatter it is looked at.
   float veil = 1.0 - exp(-(0.002 + ${f(VEILED)} * worn) / max(c, 0.1));
   bool stone = SILVERED && mirror == 0;
-  Plate made = Plate(n, stone ? coatOf(c) * TINTED * uMirror[0].rgb : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, smeared + (mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING));
+  Plate made = Plate(n, stone ? coatOf(c) * tinted() : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, smeared + (mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING));
   if (rest) {
     // From the glass's upper face, or from the silver under it. Both weigh as much, so nothing is left to chance where both show the same.
     float both = made.leaves.g;
@@ -210,7 +211,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) {
   }
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   // What would come up under a wall is dark.
-  made.leaves *= step(0.0, off) * (1.0 - 1.6 * veil) * (1.0 - seam) * mix(vec3(1.0), rest ? vec3(${EDGE.leaves.map(f).join(", ")}) : vec3(0.0), ground);
+  made.leaves *= step(0.0, off) * (1.0 - 1.6 * veil) * (1.0 - seam) * mix(vec3(1.0), !rest ? vec3(0.0) : stone ? vec3(0.8) : vec3(${EDGE.leaves.map(f).join(", ")}), ground);
   // On the move no ray looks for what a ground edge shows: walls, most of all.
   vec3 cut = (stone ? 1.5 * made.dust : vec3(${EDGE.tone.map(f).join(", ")})) + (rest ? 0.0 : 0.45) * uTone[${id("wall")}].rgb;
   made.dust = mix(mix(made.dust, cut, ground), vec3(0.03), seam);
@@ -218,22 +219,10 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) {
 }
 #endif
 // How much of the sun the roof lets in to a place, whatever else stands in the room (as sunAt has it), and how far up a ray has to be clear.
-float roofLets(vec3 p, float wide, out float up) {
-  bool high = p.y > uHigh.y - 0.0005;
+float sunOver(vec3 p, float wide, out float up) {
   float far = (uHigh.x - p.y) / uSunWay.y;
-  up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
-  vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
-  for (int i = 0; i < 2; i++) {
-    vec4 roof = uRoof[i];
-    vec2 at = q - roof.xy;
-    if (abs(at.x) > roof.z + 0.1 || abs(at.y) > roof.w + 0.1) continue;
-    if (high) return 1.0;
-    float seen = between(at.x, vec2(uRim.x - roof.z, roof.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - roof.w, roof.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
-    float bar = floor((at.y + roof.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
-    if (bar > 0.5 && bar < 2.0 * roof.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + roof.w - bar * uPanes[i], uBars.zw, soft.y);
-    return seen;
-  }
-  return 0.0;
+  up = p.y > uHigh.y - 0.0005 ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - BELOW;
+  return roofLets(p, far, wide);
 }
 // The sun where a room has a mirror: what comes straight, and what comes up from a mirror floor, as from a sun as far under the floor as the
 // real one is over it. For that a place on the floor has to have the sun, and nothing may stand between. Where the plates wave the light
@@ -243,42 +232,47 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
   if (uSunLit.g <= 0.0) return vec3(0.0);
   vec3 s = uSunWay;
   if (uRest > 0.5) {
-    vec3 a = normalize(cross(s, vec3(0.0, 1.0, 0.0))), b = cross(a, s);
     float round_ = 6.2831853 * r.y;
-    s = normalize(s + ${f(SUN_DISC)} * sqrt(r.x) * (cos(round_) * a + sin(round_) * b));
+    s.xz += 1.2 * sunWide() * sqrt(r.x) * vec2(cos(round_), sin(round_));
   }
-  vec3 down = vec3(s.x, -s.y, s.z);
-  float up = 0.0, on = 0.0, back = 0.0, facing = dot(n, uSunWay), under = p.y > 0.002 && uMirror[0].a > 0.5 ? dot(n, down) : 0.0, far = p.y / s.y, blur = wide + ${f(2 * SUN_DISC)} * far, waves = 1.0;
-  vec3 q = vec3(p.x + down.x * far, 0.0, p.z + down.z * far);
-  // Each plate sends its share of the patch a little aside.
-  if (under > 0.0) q.xz -= 2.0 * p.y * leanOf(0, inPlates(0, q.xz));
-  if (facing > 0.0) straight = facing * roofLets(p, wide, up);
-  if (under > 0.0) {
-    back = under * roofLets(q, blur, on);
-    vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(inPlates(0, q.xz), plate), line = onLine(min(at, plate - at), ${f(JOINT + 0.3 * GROUND)}, vec2(1.4 * blur));
-    waves = (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (field(q.xz * 3.1, 8.0) + 0.6 * field(q.xz * 7.7, 9.0) - 0.8));
-  }
-  bool side = false;
-#ifdef GARDEN
-  // What does not come by the roof may come by a window (windows.ts), which looks for itself whether its way is clear.
-  if (straight < 0.002 && facing > 0.0) { straight = facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r); up = 0.0; }
-  if (back < 0.002 && under > 0.0) { back = under * windowSun(q, vec3(0.0, 1.0, 0.0), ${f(SUN_DISC)}, blur, r); side = true; }
-#endif
-  back *= waves;
-  // Up to the roof from here; down to the floor; and from there up to the roof.
+  vec3 down = vec3(s.x, -s.y, s.z), q = p;
+  float far = p.y / s.y, up = 0.0, lets = 0.0, soft = wide;
+  // In three turns: what comes straight to here; what falls on the floor there, and comes up from it; and whether its way from there to here is clear.
   for (int i = 0; i < 3; i++) {
-    if ((i == 0 ? straight : back) < 0.002 || i == 2 && side) continue;
-    float most = i == 0 ? up : i == 1 ? far - 0.004 : on;
+    if (i == 1) {
+      if (!SILVERED || p.y < 0.002) break;
+      q = vec3(p.x + down.x * far, 0.0, p.z + down.z * far);
+      // Each plate sends its share of the patch a little aside.
+      q.xz -= 2.0 * p.y * leanOf(0, inPlates(0, q.xz));
+      soft += ${f(2 * SUN_DISC)} * far;
+    }
+    if (i < 2) {
+      lets = max(dot(n, i == 0 ? uSunWay : down), 0.0);
+      if (lets > 0.0) {
+        float comes = sunOver(q, soft, up);
+#ifdef GARDEN
+        // What does not come by the roof may come by a window (windows.ts).
+        if (comes < 0.002) comes = windowSun(q, sunWide(), soft, up);
+#endif
+        lets *= comes;
+      }
+    }
+    float most = i < 2 ? up : far - 0.004;
     Met met;
-    if (most > 0.002 && meets(i == 2 ? q + vec3(0.0, 0.0008, 0.0) : p + n * 0.0008, i == 1 ? down : s, most, true, met)) { if (i == 0) straight = 0.0; else back = 0.0; }
+    if (lets > 0.002 && most > 0.002 && meets(i == 1 ? q + vec3(0.0, 0.0008, 0.0) : p + n * 0.0008, i < 2 ? s : down, most, true, met)) lets = 0.0;
+    if (i == 0) { straight = lets; lets = 0.0; }
   }
-  return vec3(straight) + coatOf(uSunWay.y) * back;
+  if (lets > 0.0) {
+    vec2 plate = plateSize(0), on = mod(inPlates(0, q.xz), plate), line = onLine(min(on, plate - on), ${f(JOINT + 0.3 * GROUND)}, vec2(1.4 * soft));
+    lets *= (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (field(q.xz * 3.1, 8.0) + 0.6 * field(q.xz * 7.7, 9.0) - 0.8));
+  }
+  return sunny(straight) + coatOf(uSunWay.y) * tinted() * lets;
 }
 #else
 const int GOES = ${BOUNCES.plain};
 int mirrorOf(int stuff, vec3 p, vec3 n) { return -1; }
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) { return Plate(n, vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 0.0); }
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) { return plateOf(mirror, p, n, 1.0, foot); }
-vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) { straight = sunAt(p, n, wide, r, roof); return vec3(straight); }
+vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) { straight = sunAt(p, n, wide, r, roof); return sunny(straight); }
 #endif
 `;

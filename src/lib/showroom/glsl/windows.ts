@@ -26,55 +26,54 @@ uniform vec4 uGlassAt[${SUNNY}], uGlassWay[${SUNNY}], uGlassBars[${SUNNY}], uGla
 // How much of the sun is kept back by what goes from a to b: softly at both ends, so that things side by side add up to all of it.
 float kept(float v, float a, float b, float soft) { return smoothstep(-soft, soft, v - a) - smoothstep(-soft, soft, v - b); }
 
-// How much of the sun a place gets through the windows. disc: half the sun as it is seen. Far from the glass its bars and slats are told by
-// their measures, softer the further off they are. Close to it a ray tells.
-float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) {
+// How much of the sun a place gets through the windows, as far as their own measures tell. disc: half the sun as it is seen. Far from the glass its bars and slats are told by
+// their measures, softer the further off they are. Close to it a ray tells. up: how far it has to look for all else that may stand in the way.
+// The one stretch the light comes by is looked for first, and all that hangs on it is reckoned after that loop, and the ray is followed by whoever asks: with a ray inside of it Direct3D's
+// compiler took a quarter of an hour over a room with a garden.
+float windowSun(vec3 p, float disc, float wide, out float up) {
+  int by = -1;
+  float inside = 0.0, straight = 1.0;
+  vec2 lean = vec2(0.0), q = vec2(0.0);
   for (int i = 0; i < ${SUNNY}; i++) {
-    vec4 g = uGlassAt[i], w = uGlassWay[i], bar = uGlassBars[i], row = uGlassRow[i];
-    if (g.w <= 0.0) break;
-    vec2 from = p.xz - g.xy;
-    float inside = -dot(from, w.zw), straight = dot(uSunWay.xz, w.zw), far = inside / straight;
-    if (inside < 0.002) continue;
+    vec4 one = uGlassAt[i], w = uGlassWay[i];
+    if (by >= 0 || one.w <= 0.0) break;
+    vec2 from = p.xz - one.xy;
+    inside = -dot(from, w.zw);
+    straight = dot(uSunWay.xz, w.zw);
     // So far along the glass, and up, the light has come for each metre out.
-    vec2 lean = vec2(dot(uSunWay.xz, w.xy), uSunWay.y) / straight, q = vec2(dot(from, w.xy), p.y) + lean * inside;
-    if (q.x < -0.02 || q.x > g.z + 0.02 || q.y < 0.0 || q.y > g.w) continue;
-    float reach = row.z > 0.5 ? ${f(NEAR_GLASS.hung)} : ${f(NEAR_GLASS.bare)};
-    // On the move one ray a dot would only now and then meet a slat it sees from the edge, and leave specks at their feet: there the sum serves from the blinds on.
-    bool near = inside < (row.z > 0.5 && uRest < 0.5 ? ${f(BLIND.inside)} : reach);
-    vec2 slant = sqrt(1.0 + lean * lean), soft = (disc * far + 0.5 * wide) * slant;
-    // A bar is deep and the sun comes aslant: it hides more than its width.
-    vec2 deep = ${f(WINDOW.deep / 2)} * lean.x * vec2(near ? 0.0 : -1.0, 1.0);
-    float k = clamp(floor((q.x + 0.5 * (deep.x + deep.y)) / bar.x + 0.5), 0.0, floor(g.z / bar.x + 0.5)), half_ = k < 0.5 ? bar.z : k * bar.x > g.z - 0.01 ? bar.w : bar.y;
-    float seen = kept(q.x, 0.0, g.z, soft.x);
-    if (half_ > 0.0) seen *= 1.0 - kept(q.x - k * bar.x, -half_ - max(deep.x, deep.y), half_ - min(deep.x, deep.y), soft.x);
-    seen *= kept(q.y, ${f(WINDOW.sill)} + (near ? 0.0 : ${f(SILL_DEEP / 2)}) * lean.y, g.w - ${f(WINDOW.head)} - ${f(WINDOW.deep / 2)} * lean.y, soft.y);
-#ifdef BLINDS
-    if (row.z > 0.5 && !near) {
-      float s = q.x - lean.x * ${f(BLIND.inside)}, blur = (disc * (far - ${f(BLIND.inside)} / straight) + 0.5 * wide) * slant.x, middle = floor((s - row.x) / row.y + 0.5), shade = 0.0;
-      for (float j = -1.0; j < 1.5; j++) {
-        float one = middle + j;
-        if (one < 0.0 || one > row.z - 0.5) continue;
-        // Each hangs a little beside the angle they share.
-        float turn = row.w + ${f(BLIND.twist)} * (dot(specks(vec2(one, float(i)), 3), vec2(1.0)) - 1.0) * (0.25 + 0.75 * cos(row.w) * cos(row.w));
-        float hides = ${f(BLIND.wide / 2)} * abs(sin(turn) - cos(turn) * lean.x), at = row.x + one * row.y;
-        shade += kept(s, at - hides, at + hides, blur);
-      }
-      seen *= max(0.0, 1.0 - shade);
-    }
-#endif
-    if (seen < 0.002) return 0.0;
-    // To just short of the frame and the blinds, whose shadow is reckoned above; from close by, to the pane.
-    float up = near ? far - 0.004 : max(0.0, inside - reach) / straight;
-    vec3 d = uSunWay;
-    if (uRest > 0.5) {
-      vec3 a = normalize(cross(d, vec3(0.0, 1.0, 0.0)));
-      d = normalize(d + disc * sqrt(r.x) * (cos(2.0 * PI * r.y) * a + sin(2.0 * PI * r.y) * cross(a, d)));
-    }
-    Met met;
-    if (up > 0.002 && meets(p + n * 0.0008, d, up, true, met)) return 0.0;
-    return seen;
+    lean = vec2(dot(uSunWay.xz, w.xy), uSunWay.y) / straight;
+    q = vec2(dot(from, w.xy), p.y) + lean * inside;
+    if (inside >= 0.002 && q.x >= -0.02 && q.x <= one.z + 0.02 && q.y >= 0.0 && q.y <= one.w) by = i;
   }
-  return 0.0;
+  up = 0.0;
+  if (by < 0) return 0.0;
+  vec4 g = uGlassAt[by], bar = uGlassBars[by], row = uGlassRow[by];
+  float far = inside / straight, reach = row.z > 0.5 ? ${f(NEAR_GLASS.hung)} : ${f(NEAR_GLASS.bare)};
+  // On the move one ray a dot would only now and then meet a slat it sees from the edge, and leave specks at their feet: there the sum serves from the blinds on.
+  bool near = inside < (row.z > 0.5 && uRest < 0.5 ? ${f(BLIND.inside)} : reach);
+  vec2 slant = sqrt(1.0 + lean * lean), soft = (disc * far + 0.5 * wide) * slant;
+  // A bar is deep and the sun comes aslant: it hides more than its width.
+  vec2 deep = ${f(WINDOW.deep / 2)} * lean.x * vec2(near ? 0.0 : -1.0, 1.0);
+  float k = clamp(floor((q.x + 0.5 * (deep.x + deep.y)) / bar.x + 0.5), 0.0, floor(g.z / bar.x + 0.5)), half_ = k < 0.5 ? bar.z : k * bar.x > g.z - 0.01 ? bar.w : bar.y;
+  float seen = kept(q.x, 0.0, g.z, soft.x);
+  if (half_ > 0.0) seen *= 1.0 - kept(q.x - k * bar.x, -half_ - max(deep.x, deep.y), half_ - min(deep.x, deep.y), soft.x);
+  seen *= kept(q.y, ${f(WINDOW.sill)} + (near ? 0.0 : ${f(SILL_DEEP / 2)}) * lean.y, g.w - ${f(WINDOW.head)} - ${f(WINDOW.deep / 2)} * lean.y, soft.y);
+#ifdef BLINDS
+  if (row.z > 0.5 && !near) {
+    float s = q.x - lean.x * ${f(BLIND.inside)}, blur = (disc * (far - ${f(BLIND.inside)} / straight) + 0.5 * wide) * slant.x, middle = floor((s - row.x) / row.y + 0.5), shade = 0.0;
+    for (int j = -1; j < 2; j++) {
+      float one = middle + float(j);
+      // Each hangs a little beside the angle they share.
+      float turn = row.w + ${f(BLIND.twist)} * (dot(specks(vec2(one, float(by)), 3), vec2(1.0)) - 1.0) * (0.25 + 0.75 * cos(row.w) * cos(row.w));
+      float hides = ${f(BLIND.wide / 2)} * abs(sin(turn) - cos(turn) * lean.x), at = row.x + one * row.y;
+      if (one >= 0.0 && one <= row.z - 0.5) shade += kept(s, at - hides, at + hides, blur);
+    }
+    seen *= max(0.0, 1.0 - shade);
+  }
+#endif
+  // To just short of the frame and the blinds, whose shadow is reckoned above; from close by, to the pane.
+  up = near ? far - 0.004 : max(0.0, inside - reach) / straight;
+  return seen;
 }
 
 ${OUTDOORS}
@@ -87,7 +86,7 @@ vec3 gardenAt(vec3 p, vec3 d, float blur) {
   return outdoors(textureLod(uGarden, there - uGardenAt.xyz, log2(max(blur, 0.0031 / uGardenAt.w) * 326.0 * uGardenAt.w)).rgb, uGardenLit);
 }
 #else
-float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) { return 0.0; }
+float windowSun(vec3 p, float disc, float wide, out float up) { up = 0.0; return 0.0; }
 #endif
 `;
 

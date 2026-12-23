@@ -5,17 +5,20 @@ import { allGlass } from "./glass-pieces";
 import { builtStretch, wallsOf } from "./hanging";
 import type { HangingPlan, PlanRoom, Wall } from "./hanging";
 import { PLAQUE, plaquePlace } from "./options";
-import type { Pair, PlaqueKey } from "./options";
+import type { Pair, PlaqueKey, Triple } from "./options";
 import { CARD, LEAF, leafOf } from "./solid";
+import type { Sheet } from "./solid";
 
 /** So many a showroom has at most: the shader asks each of them for every dot of a wall. */
 export const MARKS = 24;
 /** What each kind is, by its number in the shader (`mended` in `glsl/paint.ts`): how far it reaches from its middle, along the wall and up, how high its middle lies, and how many of so many are of it. */
-export const MARK_KINDS: readonly { name: "rolled" | "brushed" | "filled" | "rubbed"; half: Pair; high: Pair; often: number }[] = [
+export const MARK_KINDS: readonly { name: "rolled" | "brushed" | "filled" | "rubbed" | "touched"; half: Pair; high: Pair; often: number }[] = [
   { name: "rolled", half: [0.17, 0.24], high: [0.6, 2.5], often: 9 },
   { name: "brushed", half: [0.13, 0.12], high: [0.4, 2.4], often: 5 },
   { name: "filled", half: [0.32, 0.06], high: [1.5, 2.1], often: 4 },
   { name: "rubbed", half: [0.16, 0.05], high: [0.5, 1.2], often: 2 },
+  // The grey that hands leave round a switch: only where there is one, never by chance.
+  { name: "touched", half: [0.15, 0.13], high: [1, 1.1], often: 0 },
 ];
 /** A wall has one of them on so many metres, or on more where a showroom has long walls. */
 const EACH = 2.3;
@@ -39,7 +42,7 @@ function taken(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: PlaqueKey
   const { passage } = plan;
   if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(wall.oz - z) < 1e-6)) boxes.push([(wall.length - passage.x) / 2 - 0.1, (wall.length + passage.x) / 2 + 0.1, 0, passage.h + 0.3]);
   const leaf = room.index === 0 ? leafOf(plan, plaques) : null;
-  if (leaf?.wall.name === wall.name) boxes.push([leaf.at - LEAF.wide / 2, leaf.at + LEAF.wide / 2, 0, LEAF.high]);
+  if (leaf?.wall.name === wall.name) boxes.push([leaf.at - LEAF.wide / 2 - LEAF.frame, leaf.at + LEAF.wide / 2 + LEAF.frame, 0, LEAF.high + LEAF.frame]);
   return boxes;
 }
 
@@ -48,10 +51,14 @@ const kindBy = (lot: number): number => {
   return Math.max(0, MARK_KINDS.findIndex(({ often }) => (left -= often) < 0));
 };
 
-/** All of a showroom's. `own`: its own two numbers (`ownNumber`), so no two showrooms have the same and one that is opened again has its own. */
-export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number]): Mark[] {
+/** Where the light is switched on: the middles of the plates that are switches, by the number `fittings` in `solid.ts` gives them. */
+export const switchesAmong = (pieces: readonly Pick<Sheet, "stuff" | "at" | "o" | "u" | "v">[]): Triple[] =>
+  pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === 2).map(({ o, u, v }) => o.map((x, i) => x + (u[i] + v[i]) / 2) as Triple);
+
+/** All of a showroom's. `own`: its own two numbers (`ownNumber`), so no two showrooms have the same and one that is opened again has its own. `switches`: where the light is switched on. */
+export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], switches: readonly Triple[] = []): Mark[] {
   const walls = plan.rooms.flatMap((room) => wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).map((wall) => ({ room, wall, stretch: builtStretch(plan, room, wall) })));
-  const each = Math.max(EACH, walls.reduce((sum, { stretch: [from, to] }) => sum + to - from, 0) / (MARKS - walls.length / 2));
+  const each = Math.max(EACH, walls.reduce((sum, { stretch: [from, to] }) => sum + to - from, 0) / (MARKS - switches.length - walls.length / 2));
   const made: Mark[] = [];
   walls.forEach(({ room, wall, stretch: [from, to] }, k) => {
     let last = Math.imul(1 + own[0] + 256 * own[1], 7919) + Math.imul(k + 1, 104729);
@@ -60,7 +67,9 @@ export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [nu
       return last / 2 ** 32;
     };
     const boxes = taken(plan, room, wall, plaques);
-    const here: Mark[] = [];
+    const here: Mark[] = switches
+      .filter(([x, , z]) => Math.abs((x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz) < 0.05)
+      .map(([x, y, z]) => ({ wall, s: (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz, y, kind: MARK_KINDS.length - 1, lot: 0.02 + 0.96 * chance() }));
     const count = Math.max(1, Math.round((to - from) / each));
     for (let i = 0; i < count; i += 1) {
       const wanted = kindBy(chance());
