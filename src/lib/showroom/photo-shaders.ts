@@ -329,7 +329,7 @@ void main() {
   // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
   float dim = vStuff == ${id("wall")} ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : 0.0;
   if (dim > 0.0) sum += dim * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
-  bool shiny = afar || glass || silver >= 0 || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && vStuff != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && uRest > 0.5 || uSunLit.g <= 0.0);
+  bool shiny = afar || glass || silver >= 0 || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && vStuff != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
@@ -391,10 +391,8 @@ void main() {
       reach += met.far;
       vec3 rad;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
-      // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch.
-      float most = uUsual * (glass ? 9.0 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
-      // Among dark walls hardly any light lies on matt paint, and a lamp that one ray finds would stay on it like a star: no ray brings more than a few times what lies there.
-      if (plaster) most = min(most, mix(60.0 * uUsual, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b)), smoothstep(0.3, 0.5, soft)));
+      // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch. Seen aslant it mirrors three times as much, so little is let into it at all.
+      float most = uUsual * (glass ? 2.6 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
       vec3 fn = normalize(met.n);
@@ -411,11 +409,18 @@ void main() {
         continue;
       }
       if (dot(fn, d) > 0.0) fn = -fn;
-      if (shines(stuff)) { sum += through * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far))); break; }
+      // One ray in many thousands from a matt wall finds a spot's lens, and would stay on it like a star. What sheen a spot gives there is reckoned (veil).
+      float star = stuff == ${id("lens")} && !mirrored ? smoothstep(0.3, 0.46, soft) : 0.0;
+      if (shines(stuff)) { sum += (1.0 - star) * through * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far))); break; }
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       float cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       vec2 on = at.xy + at.zw * met.st;
-      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
+      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
+      // Dull wood and paint blur the sun's patches: each of their rays tells how much sun lies about the place it finds, or the patches would come out as grains.
+      float about = uRest > 0.5 && !mirrored && rough > 0.3 && (plaster || vStuff == ${id("slat")} || vStuff == ${id("seat")}) && stuff != ${id("blind")} ? sunAbout(q, met.far * rough * rough) : -1.0;
+      vec3 sunlit = uSunLit * max(dot(fn, uSunWay), 0.0);
+      if (about < 0.0) light += uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
+      else light += uSunLit * windowsOnly(q, fn, cone, fract(turn + 0.37));
       int next = mirrorOf(stuff, q, fn);
       if (next >= 0) {
         // Another mirror, or this one again by way of something else.
@@ -449,7 +454,9 @@ void main() {
         if (much > 0.0) rad = mix(rad, whole, much);
       }
 #endif
-      sum += through * mix(min(rad, vec3(most)), around, lost);
+      rad = min(rad, vec3(most));
+      if (about > 0.0) rad = mix(rad, min(rad + o.tone * sunlit, vec3(most)), about);
+      sum += through * mix(rad, around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
       if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35)) break;
       if (uThrift && !mirrored) break;

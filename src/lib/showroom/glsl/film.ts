@@ -40,11 +40,13 @@ vec3 uncurve(vec3 y) {
   return deepened(mix(mix(low, middle, step(DARK, y)), high, step(FULL, y)), 1.0 / uDeep);
 }
 const float MIXED = 0.12, KEPT = 0.08;
+// Light astray in lens and sensor: no black in a photograph is quite black.
+const float FOOT = 0.0018;
 vec3 shown(vec3 x) {
   vec3 v = uBalance * x * exp2(uOpen);
   // More of each goes into the others where it is far too bright: a blue strip turns pale as it burns out, not green.
   vec3 y = curve(mix(v, vec3(dot(v, vec3(1.0 / 3.0))), MIXED + 0.3 * smoothstep(2.0, 6.0, max(v.r, max(v.g, v.b)))));
-  return clamp((y - KEPT * dot(y, vec3(1.0 / 3.0))) / (1.0 - KEPT), 0.0, 1.0);
+  return FOOT + (1.0 - FOOT) * clamp((y - KEPT * dot(y, vec3(1.0 / 3.0))) / (1.0 - KEPT), 0.0, 1.0);
 }
 vec3 toScreen(vec3 v) { return mix(12.92 * v, 1.055 * pow(max(v, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, v)); }
 vec3 ownColour(vec3 own, vec3 L) {

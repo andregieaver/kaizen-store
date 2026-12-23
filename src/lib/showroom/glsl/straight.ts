@@ -52,8 +52,40 @@ float sunAt(vec3 p, vec3 n, float wide, vec2 r) {
   return facing * seen;
 }
 
+// How much of a stretch from v - soft to v + soft lies between two places: as much is told outside of them as is missing inside.
+float covered(float v, vec2 at, float soft) { return clamp((min(v + soft, at.y) - max(v - soft, at.x)) / (2.0 * soft), 0.0, 1.0); }
+// How much sun lies about a place, as far as spread, for a surface that blurs what it mirrors so far. None of it is lost or added, and nothing that
+// stands in the room is asked for. Less than nothing: it cannot be told this way, in the passage between the rooms.
+float sunAbout(vec3 p, float spread) {
+  int i = uWalls[1].y > uWalls[1].x && p.z < uWalls[1].w + 0.01 ? 1 : 0;
+  if (p.z > uWalls[i].w + 0.01 || p.z < uWalls[i].z - 0.01 || p.y > uHigh.y - 0.0005) return -1.0;
+  vec4 roof = uRoof[i];
+  vec2 at = p.xz + uSunWay.xz * (uHigh.x - p.y) / uSunWay.y - roof.xy, soft = max(spread, 0.02) * sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y));
+  float open = (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes[i]);
+  return open * covered(at.x, vec2(uRim.x - roof.z, roof.z - uRim.y), soft.x) * covered(at.y, vec2(uRim.z - roof.w, roof.w - uRim.w), soft.y);
+}
+// The sun through the windows alone, for the same.
+float windowsOnly(vec3 p, vec3 n, float wide, vec2 r) {
+  float facing = dot(n, uSunWay);
+  return facing <= 0.0 || uSunLit.g <= 0.0 ? 0.0 : facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r);
+}
+
 // How deep in a rectangle round 0 a place lies.
 float within(vec2 p, vec2 size) { vec2 g = size - abs(p); return min(g.x, g.y); }
+vec4 within(vec2 p, vec2 way, vec4 far, vec2 size) { return min(size.x - abs(p.x + way.x * far), size.y - abs(p.y + way.y * far)); }
+// How deep light comes into a box on its way past, that goes way aside for each metre out: between the box's back and its face (from), at the
+// place where that is deepest. That is at one of the two, or where it lies in the middle of one side, or as far in by the one side as by the
+// other: only with all of those has the shadow of a frame's corner the slant that a solid thing gives it.
+float deepest(vec2 p, vec2 way, vec2 from, vec2 size) {
+  vec2 w = way + (step(0.0, way) - 0.5) * 2e-4;
+  vec4 ends = vec4(from, clamp(-p / w, from.x, from.y));
+  float d = size.x - size.y, a = w.x - w.y, b = w.x + w.y;
+  a += (step(0.0, a) - 0.5) * 2e-5;
+  b += (step(0.0, b) - 0.5) * 2e-5;
+  vec4 even = clamp(vec4(d - p.x + p.y, d - p.x - p.y, -d - p.x - p.y, -d - p.x + p.y) / vec4(a, b, b, a), from.x, from.y);
+  vec4 g = max(within(p, way, ends, size), within(p, way, even, size));
+  return max(max(g.x, g.y), max(g.z, g.w));
+}
 
 // How much of a lamp at a is seen from p past a work: past its frame and its plaque, or, from inside its frame (own), past the edge of that.
 float past(vec3 p, vec3 a, int work, bool own, float wide) {
@@ -73,15 +105,13 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   }
   float seen = 1.0;
   if (p.z < z.y) {
-    // Where it comes past the frame's back, its face, and in between the middle of it: the deepest of those tells.
-    vec2 from = vec2(max(z.x - p.z, 0.0), z.y - p.z), size = vec2(at.w, x.z), mid = clamp(-p.xy / (way + step(abs(way), vec2(1e-4)) * 2e-4), from.x, from.y);
-    float deep = max(max(within(p.xy + way * from.x, size), within(p.xy + way * from.y, size)), max(within(p.xy + way * mid.x, size), within(p.xy + way * mid.y, size)));
-    seen = 1.0 - edge(deep, lamp * from.y + least);
+    vec2 from = vec2(max(z.x - p.z, 0.0), z.y - p.z);
+    seen = 1.0 - edge(deepest(p.xy, way, from, vec2(at.w, x.z)), lamp * from.y + least);
   }
   float up = ${f(CARD.thick)} - p.z;
   if (up > 0.0001) {
     vec2 card = texelFetch(uHung, ivec2(6, work), 0).xy, size = vec2(${f(PLAQUE.wide / 2)}, ${f(CARD.high / 2)});
-    seen *= 1.0 - edge(max(within(p.xy - card, size), within(p.xy + way * up - card, size)), lamp * up + least);
+    seen *= 1.0 - edge(deepest(p.xy - card, way, vec2(0.0, up), size), lamp * up + least);
   }
   return seen;
 }
