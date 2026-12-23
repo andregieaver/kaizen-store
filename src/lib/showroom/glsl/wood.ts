@@ -44,11 +44,10 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   // No two of them hang in one plane, and each is a little hollow: a line mirrored in them steps at every joint.
   vec2 hung = chance(uvec2(uint(panel + 8.0), uint(side))) - 0.5, lean = vec2(0.0065, 0.004) * hung + vec2(0.003 * (in_ / ${f(PANEL_WIDTH)} - 0.5), 0.0);
   if (near) {
-    // The skin of sprayed lacquer, orange peel: waves of a finger's breadth and less, a thousandth of a millimetre high.
-    lean += 0.0062 * (texture(uPlaster, q / 1.45 + 0.29 * side).rg - 0.5) + 0.011 * (texture(uPlaster, q / 3.7 + 0.13 * side).ba - 0.5);
-    // The edges at a joint are eased, and catch a line of light.
-    float reach = max(0.0014, wide);
-    lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.5 * (1.0 - smoothstep(0.0006, reach + 0.0006, seam)) * min(1.0, 0.0014 / reach);
+    // The skin of sprayed and polished lacquer: waves of a finger's breadth and less, a thousandth of a millimetre high, over broader ones.
+    lean += 0.0022 * (texture(uPlaster, q / 1.75 + 0.29 * side).rg - 0.5) + 0.009 * (texture(uPlaster, q / 4.3 + 0.13 * side).ba - 0.5);
+    // The edges at a joint are eased, and close by they catch a line of light.
+    lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.4 * (1.0 - smoothstep(0.0006, 0.002, seam)) * (1.0 - smoothstep(0.0006, 0.0016, wide));
   }
   s.n = normalize(n + lean.x * a + lean.y * b);
   // Between two panels is nothing but dark.
@@ -67,6 +66,6 @@ void steelFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
 // The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
 void gapFace(inout Face s, vec3 p) {
   float dust = noise(p * vec3(37.0, 0.0, 37.0)) * noise(p * vec3(210.0, 90.0, 210.0));
-  s.tone = vec3(0.10, 0.095, 0.088) * (0.25 + 1.6 * dust) * exp(-p.y / 0.0035) + 0.004;
+  s.tone = vec3(0.10, 0.095, 0.088) * (0.2 + 1.6 * dust) * exp(-p.y / 0.003) + 0.003;
 }
 `;
