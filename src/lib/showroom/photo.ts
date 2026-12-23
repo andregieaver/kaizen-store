@@ -599,7 +599,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   if (adds) Object.assign(average, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor });
   const summed = () => sums[count % sums.length].texture;
   const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: 1 }, uPressed: { value: true } });
-  const gather = pass(S.GATHER_FRAGMENT, { uSeen: { value: null }, uFar: { value: null }, uGleam: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
+  const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
+  const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
   const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
   const halves = [0, 1, 2, 3, 4, 5, 6].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
@@ -647,7 +648,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.autoClear = clears;
   }
 
-  let dullShot: THREE.WebGLRenderTarget | null = null; // what one dot in four meets in a dull mirror, and how far off it is
+  let dullMet: THREE.WebGLRenderTarget | null = null; // what one dot in four meets in a dull mirror, how far off it is, and the lamps
+  let dullShot: THREE.WebGLRenderTarget | null = null; // the same but for the lamps, as it can be read between its dots
   let dullSoft: THREE.WebGLRenderTarget | null = null; // the same, as blurred as such a mirror shows it
   /** Whether the floor is one of those glsl/dull.ts takes care of. */
   const dullLies = () => laid !== "mirror" && uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
@@ -655,18 +657,20 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   function takeDull(camera: THREE.PerspectiveCamera, w: number, h: number) {
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
     if (!fits(dullShot, a, b)) {
-      dullShot?.dispose();
-      dullSoft?.dispose();
-      dullShot = new THREE.WebGLRenderTarget(a, b, { count: 3, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      for (const target of [dullMet, dullShot, dullSoft]) target?.dispose();
+      dullMet = new THREE.WebGLRenderTarget(a, b, { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      dullShot = new THREE.WebGLRenderTarget(a, b, { count: 2, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
+      dullShot.textures[1].format = THREE.RGFormat;
       dullSoft = new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false });
       seenDull.uDull.value = dullSoft.texture;
     }
-    render(camera, dullShot!, dullScene);
+    render(camera, dullMet!, dullScene);
     gather.uniforms.uWays.value.fromArray(waysFrom(camera.projectionMatrix.elements, camera.matrixWorld.elements)).transpose();
+    gather.uniforms.uPacked.value = dullMet!.texture;
+    run(spread, dullShot);
     gather.uniforms.uSees.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
     gather.uniforms.uSeen.value = dullShot!.textures[0];
     gather.uniforms.uFar.value = dullShot!.textures[1];
-    gather.uniforms.uGleam.value = dullShot!.textures[2];
     run(gather, dullSoft);
   }
 
@@ -933,7 +937,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     for (const [material, more] of [[roomMaterial, {}], [dullMaterial, { DULL: 1 }]] as const) material.defines = kindOf(more);
     const kinds = new THREE.Scene();
     const own = [surface({}, "WORK"), letter(nothing, [1, 1, 1], true), letter(nothing, [1, 1, 1], false)].map(keep);
-    for (const kind of [sky.material, roomMaterial, dullMaterial, nearMaterial, mix, average, half, wider, glare, film, plaster, gather, cloudy, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
+    for (const kind of [sky.material, roomMaterial, dullMaterial, nearMaterial, mix, average, half, wider, glare, film, plaster, spread, gather, cloudy, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
     // A browser that cannot tell when they are done is only asked to begin.
     if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(kinds, flatCamera);
     else renderer.compile(kinds, flatCamera);
@@ -993,8 +997,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       moving?.dispose();
       layer?.dispose();
       shot?.dispose();
-      dullShot?.dispose();
-      dullSoft?.dispose();
+      for (const target of [dullMet, dullShot, dullSoft]) target?.dispose();
     },
   };
 }

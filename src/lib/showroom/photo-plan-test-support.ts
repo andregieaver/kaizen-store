@@ -13,8 +13,8 @@ export function drawnBytes({ page, walk, edges, adds, garden = null, sky, dull =
   const small = 4 / 3; // with all its smaller copies
   return {
     moving: walk * ((colour + depth) * edges + colour),
-    // One dot in four: what is met, how far off, and the lamps; then the same blurred.
-    dull: dull ? (walk / 4) * (3 * colour * small + depth + colour) : 0,
+    // One dot in four: what is met, how far off, and the lamps; the same set out, but for the lamps; and blurred.
+    dull: dull ? (walk / 4) * (2 * colour + depth + (colour + colour / 2) * small + colour) : 0,
     shot: page * (colour + depth),
     sum: page * 16 * (adds ? 1 : 2),
     glow: page * colour * (1 / 4 + 1 / 16 + 1 / 64 + 1 / 256 + 1 / 1024),
