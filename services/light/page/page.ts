@@ -42,9 +42,12 @@ const take = (pose: object | null, samples: number) =>
     const look = () => {
       const { photo } = room.describe();
       if (!photo || photo.samples < Math.min(samples, photo.of)) return requestAnimationFrame(look);
-      // A picture is on the canvas only in the frame that draws it: so the room shows it once more, and right after that it is taken.
-      room.redraw();
-      requestAnimationFrame(() => done({ picture: canvas.toDataURL("image/png"), samples: photo.samples }));
+      // A picture is on the canvas only in the frame that draws it: so the room shows it once more, and right after that it is taken. Asked for
+      // between two frames: from within one, this page's turn in the next could come before the room's, and the canvas would be empty.
+      setTimeout(() => {
+        room.redraw();
+        requestAnimationFrame(() => done({ picture: canvas.toDataURL("image/png"), samples: photo.samples }));
+      });
     };
     requestAnimationFrame(look);
   });
