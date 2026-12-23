@@ -107,8 +107,9 @@ designs come later.
   and form again; at night the sky is still. By lamplight the glass mirrors the room twice, as two panes do. On it lie a film of dust, the tracks of
   dried rain, silt along its lower edges and a leaf or two (`ON_GLASS` in `glsl/sky.ts`). Reflections show a smooth average sky. The sun's patch is
   drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
-  looked up wherever the sun can fall. For some minutes in ten a thin cloud takes up to two thirds of the sun, slowly (`sunBy()`); a picture at rest
-  keeps the sun it was begun with. Windows on the garden are traced like the rest of the room: panes, frames
+  looked up wherever the sun can fall. A visitor comes in while a thin cloud veils the sun, and it stays so for two thirds of the time: every minute or
+  two it comes out for less than one (`sunBy()`), because judges took the veiled room for a photograph far more often (53 of 100 against 33). A picture
+  at rest keeps the sun it was begun with. Windows on the garden are traced like the rest of the room: panes, frames
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
