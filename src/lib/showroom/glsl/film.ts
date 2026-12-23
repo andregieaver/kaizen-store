@@ -70,30 +70,6 @@ uniform vec3 uWeight;
 ${LIGHT_OF}
 void main() { outColor = vec4(lightOf(uLow, uFull, vUv) * uWeight, 1.0); }`;
 
-/** Which way a painted wall leans, dot for dot: bumps a few millimetres wide, as a roller leaves them, over broader ones. It goes on where it ends. */
-export const PLASTER_FRAGMENT = /* glsl */ `
-precision highp float;
-precision highp int;
-in vec2 vUv;
-out vec4 outColor;
-uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float speck(ivec2 p, int every, uint seed) { p = ((p % every) + every) % every; return float(pcg(uint(p.x) + pcg(uint(p.y) + pcg(seed)))) / 4294967296.0; }
-float hill(vec2 at, int every, uint seed) {
-  vec2 p = at * float(every), i = floor(p), f = p - i;
-  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  ivec2 c = ivec2(i);
-  return mix(mix(speck(c, every, seed), speck(c + ivec2(1, 0), every, seed), f.x), mix(speck(c + ivec2(0, 1), every, seed), speck(c + ivec2(1, 1), every, seed), f.x), f.y);
-}
-// Each layer is turned its own way, by whole steps so that it still goes on where it ends: none of them shows its rows and columns.
-float height(vec2 at) {
-  float bumps = 0.6 * hill(mat2(2, 1, -1, 2) * at, 85, 1u) + 0.4 * hill(mat2(1, 3, -3, 1) * at + 0.37, 104, 2u);
-  return 1.15 * smoothstep(0.25, 0.85, bumps) + 1.1 * hill(mat2(1, 1, -1, 1) * at, 43, 3u) + 2.2 * hill(mat2(1, 2, -2, 1) * at, 8, 4u) + 3.0 * hill(mat2(1, 1, -1, 1) * at + 0.21, 5, 5u);
-}
-void main() {
-  float e = 1.0 / 1024.0, h = height(vUv);
-  outColor = vec4(0.5 + 1.1 * vec2(height(vUv + vec2(e, 0.0)) - h, height(vUv + vec2(0.0, e)) - h), 0.5, 1.0);
-}`;
-
 /** One more picture into the one at rest. */
 export const AVERAGE_FRAGMENT = /* glsl */ `
 precision highp float;
