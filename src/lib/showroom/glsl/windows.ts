@@ -11,7 +11,13 @@ import { f } from "./words";
  * than one photographed through a window. By day it is far too bright for that camera: it lets the colours go, and the light it is flooded with
  * lies over the dark places too (`w`).
  */
-export const OUTDOORS = /* glsl */ `vec3 outdoors(vec3 c, vec4 lit) { return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, lit.w > 0.0 ? 0.5 : 0.7) * lit.rgb + lit.w; }`;
+export const OUTDOORS = /* glsl */ `
+vec3 outdoors(vec3 c, vec4 lit) {
+  bool day = lit.w > 0.0;
+  // Leaves and grass with the sun on them are yellower than a screen's green.
+  if (day) c *= mix(vec3(1.0), vec3(1.1, 1.0, 0.72), clamp(3.0 * (c.g - max(c.r, c.b)) / max(c.g, 1e-4), 0.0, 1.0));
+  return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, day ? 0.62 : 0.7) * lit.rgb + lit.w;
+}`;
 
 export const WINDOWS = /* glsl */ `
 #ifdef GARDEN
