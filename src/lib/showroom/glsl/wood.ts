@@ -177,7 +177,7 @@ void steelNear(inout Face s, vec3 p, vec3 n, float wide) {
 }
 // What stands on the floor keeps light from it. The sheet of light has a sample every centimetre: it knows the wide shade of a seat, but not the last finger's breadth beside the
 // steel, nor that under it, where strips of felt hold it a hair off the floor, there is all but no light. That dark line is what a bench stands on. How much of the sheet's light is left, as a
-// far finer one has it, and a little less: in lamplight, which comes in under a seat from every wall, the eye would miss the bench's own shade.
+// far finer one has it, and less than that by as much as dust and the camera take: in lamplight, which comes in under a seat from every wall, the eye would miss the bench's own shade.
 float standing(vec3 p, float wide) {
   float which, soft = uRest > 0.5 ? 0.012 : max(0.012, 0.7 * wide);
   vec3 at = onBench(p, which);
@@ -187,7 +187,7 @@ float standing(vec3 p, float wide) {
   vec4 rims = vec4(at.xz + vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}), at.xz - vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}));
   rims /= sqrt(rims * rims + ${f((PLANK.high - PLANK.half[1]) ** 2)});
   float over = 0.25 * (rims.x - rims.z) * (rims.y - rims.w);
-  return (1.0 - 0.40 * exp(-far / soft) * 0.012 / soft) * (1.0 - 0.22 * exp(-far / 0.045)) * exp(min(max(off.x, off.y), 0.0) / 0.0045) * (1.0 - (uSunLit.g > 0.0 ? 0.15 : 0.70) * over);
+  return (1.0 - 0.50 * exp(-far / soft) * 0.012 / soft) * (1.0 - 0.38 * exp(-far / 0.050)) * exp(min(max(off.x, off.y), 0.0) / 0.0045) * (1.0 - (uSunLit.g > 0.0 ? 0.15 : 0.70) * over);
 }
 // The joint at the foot of a wall. At its back is a strip of metal, grey, which has some light from the room before it, the less the higher up. On its floor lies dust, here a finger's
 // breadth high and there none: so the line is nowhere quite like it is a step further on.
