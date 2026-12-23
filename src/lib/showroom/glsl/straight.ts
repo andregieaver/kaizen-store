@@ -52,19 +52,7 @@ float sunAt(vec3 p, vec3 n, float wide, vec2 r) {
   return facing * seen;
 }
 
-// How much of a stretch from v - soft to v + soft lies between two places: as much is told outside of them as is missing inside.
-float covered(float v, vec2 at, float soft) { return clamp((min(v + soft, at.y) - max(v - soft, at.x)) / (2.0 * soft), 0.0, 1.0); }
-// How much sun lies about a place, as far as spread, for a surface that blurs what it mirrors so far. None of it is lost or added, and nothing that
-// stands in the room is asked for. Less than nothing: it cannot be told this way, in the passage between the rooms.
-float sunAbout(vec3 p, float spread) {
-  int i = uWalls[1].y > uWalls[1].x && p.z < uWalls[1].w + 0.01 ? 1 : 0;
-  if (p.z > uWalls[i].w + 0.01 || p.z < uWalls[i].z - 0.01 || p.y > uHigh.y - 0.0005) return -1.0;
-  vec4 roof = uRoof[i];
-  vec2 at = p.xz + uSunWay.xz * (uHigh.x - p.y) / uSunWay.y - roof.xy, soft = max(spread, 0.02) * sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y));
-  float open = (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes[i]);
-  return open * covered(at.x, vec2(uRim.x - roof.z, roof.z - uRim.y), soft.x) * covered(at.y, vec2(uRim.z - roof.w, roof.w - uRim.w), soft.y);
-}
-// The sun through the windows alone, for the same.
+// The sun through the windows alone: what comes by the roof was looked for by itself (sunAlong).
 float windowsOnly(vec3 p, vec3 n, float wide, vec2 r) {
   float facing = dot(n, uSunWay);
   return facing <= 0.0 || uSunLit.g <= 0.0 ? 0.0 : facing * windowSun(p, n, ${f(SUN_DISC)}, wide, r);
