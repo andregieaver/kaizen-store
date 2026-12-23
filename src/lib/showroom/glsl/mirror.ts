@@ -14,9 +14,9 @@ const THICK = { floor: 0.009, ceiling: 0.004 };
 /** How much light bends on its way into it. */
 const BENDS = 1.5;
 /** What so thick a glass leaves of each colour beside what `SILVER` says of a thin one: looked at from its edge it is as green as a bottle. */
-const GREEN = [0.87, 0.945, 0.885];
-/** How far out of true a plate lies at most, each way, as a slope (0.0026 is a seventh of a degree): they are laid by hand, and on a ceiling hung. */
-const LEAN = { floor: 0.0026, ceiling: 0.002 };
+const GREEN = [0.885, 0.945, 0.9];
+/** How far out of true a plate lies at most, each way, as a slope (0.0035 is a fifth of a degree): they are laid by hand, and on a ceiling hung. */
+const LEAN = { floor: 0.0035, ceiling: 0.0026 };
 /** How steep a plate that bellies is at its edge, and how steep the waves are that the rollers of the furnace leave in strong glass, a foot apart. */
 const BELLY = 0.0013;
 const ROLLED = 0.0006;
@@ -131,20 +131,20 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, blurred = 0.01;
   vec3 up = vec3(-v.x, 0.0, -v.z) * aside(mirror, c);
   float off = toWall(p.xz + up.xz);
-  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); blurred = 0.02 + 0.4 * smoothstep(0.2, 0.9, worn); }
+  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); blurred = 0.02 + 0.45 * smoothstep(0.15, 0.7, worn); }
   else worn = 0.1 * field(p.xz * 1.1, 2.0);
   vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), to = min(on, size - on), lean = slopeOf(mirror, q);
   if (rest) foot = vec2(1e-5);
   vec2 line = onLine(to, ${f(JOINT)}, foot), cut_ = onLine(to, ${f(JOINT + GROUND)}, foot) - line;
   float seam = max(line.x, line.y), ground = min(max(cut_.x, cut_.y), 1.0 - seam);
   // A thin veil hides more of what is behind it the flatter it is looked at.
-  float veil = 1.0 - exp(-(0.002 + 0.055 * worn) / max(c, 0.1));
+  float veil = 1.0 - exp(-(0.002 + 0.095 * worn) / max(c, 0.1));
   Plate made = Plate(n, face + silverOf(mirror, c), 0.5 * veil, up, 0.0);
   if (rest) {
-    // From the glass's upper face, or from the silver under it: the face often enough that its faint picture is a smooth one.
-    float often = max(face, 0.15);
-    if (r.x < often) { made.leaves = vec3(face / often); made.up = vec3(0.0); }
-    else made.leaves = silverOf(mirror, c) / (1.0 - often);
+    // From the glass's upper face, or from the silver under it. Both weigh as much, so nothing is left to chance where both show the same.
+    float both = made.leaves.g;
+    if (r.x * both < face) { made.leaves = vec3(both); made.up = vec3(0.0); }
+    else made.leaves = (made.leaves - face) * both / (both - face);
     // Where a sole left its grease the glass is dull: some of the light goes astray.
     if (r.y < blurred) { float a = 384.0 * r.x, w = r.y / blurred; lean += 0.1 * sqrt(w / (1.08 - w)) * vec2(cos(a), sin(a)); made.soft = 0.3; }
     // The ground edge faces the joint, and catches the light from there.
