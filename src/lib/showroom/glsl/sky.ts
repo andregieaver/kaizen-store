@@ -94,7 +94,9 @@ vec3 daySky(vec3 d) {
     if (a < 0.003) continue;
     // Its thin edge lets the sun through, most where the sun stands behind it; its heart is grey underneath.
     float stops = 2.1 * l - 0.7 * smoothstep(0.6, 1.0, h) + near * (0.7 + 0.9 * (1.0 - a)) + 0.25 * (1.0 - a);
-    c = mix(c, mix(vec3(0.92, 0.95, 1.07), vec3(1.02, 1.0, 0.97), smoothstep(-0.8, 0.5, stops)) * (0.40 * exp2(stops) + 0.13), a);
+    vec3 cloud = mix(vec3(0.92, 0.95, 1.07), vec3(1.02, 1.0, 0.97), smoothstep(-0.8, 0.5, stops)) * (0.40 * exp2(stops) + 0.13);
+    // Against the light a thin edge is brighter than the sky beside it, never a dark line.
+    c = mix(c, max(cloud, c * (0.7 + 0.5 * near) * (1.0 - a * a)), a);
   }
   // The sun itself, and the haze it lights.
   float bare = (1.0 - much.x) * (1.0 - much.y);
