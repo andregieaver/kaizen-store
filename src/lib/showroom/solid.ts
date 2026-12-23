@@ -103,6 +103,8 @@ export const JOINT = { high: 0.014, deep: 0.008 };
 export const CARD = { thick: 0.003, high: PLAQUE.wide / 1.6 };
 /** The passage's oak slats: so wide, so far apart and standing so far off the cloth behind them. */
 export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.022 };
+/** Where in the veneer each slat is cut from: so much further along it than the one before, and as much of that across it as `across`; to the right and overhead from elsewhere. */
+export const SAWN = { each: 0.377, right: 0.61, over: 0.29, across: 0.83 };
 /** How far inside a wall's face something behind it ends. */
 const INSIDE = 0.005;
 /** How many samples of light a metre of each thing is given. */
@@ -393,13 +395,13 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       for (let k = 0; k < count; k += 1) {
         const from = z1 + spare + k * (SLAT.wide + SLAT.gap);
         const z: Pair = [from, from + SLAT.wide];
-        const place = k * 0.377;
+        const place = k * SAWN.each;
         for (const s of [-1, 1]) {
           const inner: Side = s < 0 ? "x+" : "x-";
           const x01: Pair = s < 0 ? [-half - SLAT.deep, -half] : [half, half + SLAT.deep];
-          slat(ROOM, x01, [0, h], z, [inner, "z-", "z+"], place + (s > 0 ? 0.61 : 0));
+          slat(ROOM, x01, [0, h], z, [inner, "z-", "z+"], place + (s > 0 ? SAWN.right : 0));
         }
-        slat(ROOM, [-half, half], [h, h + SLAT.deep], z, ["y-", "z-", "z+"], place + 0.29);
+        slat(ROOM, [-half, half], [h, h + SLAT.deep], z, ["y-", "z-", "z+"], place + SAWN.over);
       }
     } else {
       sheet("lacquer", [-half, 0, south], [0, 0, -length], [0, h, 0], FINE.lining, { at: [0, 0, length, h] });
@@ -432,7 +434,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const before = sheets.length;
     box(p, "slat", x, y, z, FINE.slat, sides);
     for (const made of sheets.slice(before)) {
-      made.at = [place, 0.83 * place, long(made.u), long(made.v)];
+      made.at = [place, SAWN.across * place, long(made.u), long(made.v)];
       if (long(made.u) < long(made.v)) turnSheet(made);
     }
   }

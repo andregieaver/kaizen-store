@@ -158,6 +158,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uDoor: { value: new THREE.Vector4() },
     uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
+    uLining: { value: new THREE.Vector4() },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
     uMany: { value: [0, 0] },
@@ -184,7 +185,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const sky = keep(roofSky(renderer, uniforms));
   /** What is seen through the room's glass, the furthest first. */
   const outside: Outside[] = [...(garden ? [garden.outside] : []), sky.outside];
-  const lining = { uSlats: { value: nothing as THREE.Texture }, uLining: { value: new THREE.Vector4() } };
+  const lining = { uSlats: { value: nothing as THREE.Texture } };
   const roomMaterial = keep(surface(lining));
   const dullMaterial = keep(surface(lining, "DULL"));
   /** What lies flat on a wall: the stickers (`many`: one drawing of all of them) and the lettering, in the light the wall behind them has. */
@@ -362,7 +363,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     garden?.glaze(traced.pieces.filter((p) => p.stuff === "window"));
     const slats = farSlats(traced);
     lining.uSlats.value = slats ? numbers(slats.values, 9, slats.count) : nothing;
-    if (slats) lining.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
+    if (slats) uniforms.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
     const add = (some: DrawnPiece[], material: THREE.Material, dull?: THREE.Material) => {
       if (some.length === 0) return;
       const shape = shapeOf(some);

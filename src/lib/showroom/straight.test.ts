@@ -156,34 +156,84 @@ describe("the sun", () => {
     expect(off / tried).toBeLessThan(0.012);
   });
 
-  /** How much of it lies about a place, as a surface sees it that blurs so much (`sunAbout` in `glsl/straight.ts`), of all that `past` lets through. */
-  const about = ({ roof, panes, rim, bars, high }: ReturnType<typeof roofNumbers>, i: number, p: Triple, spread: number) => {
+  /** What a dull surface's look for the sun finds of it at a place: the bars are left out there, and only take their share (`sunAlong` in `glsl/paint.ts`). */
+  const looked = ({ roof, panes, rim, bars, high }: ReturnType<typeof roofNumbers>, i: number, p: Triple) => {
     const far = (high[0] - p[1]) / SUN_WAY[1];
-    const covered = (v: number, from: number, to: number, soft: number) => Math.min(1, Math.max(0, (Math.min(v + soft, to) - Math.max(v - soft, from)) / (2 * soft)));
     const [cx, cz, a, b] = roof[i];
-    const [sx, sz] = [0, 2].map((k) => spread * Math.hypot(1, SUN_WAY[k] / SUN_WAY[1]));
-    const open = (1 - (bars[1] - bars[0]) / (2 * a)) * (1 - (bars[3] - bars[2]) / panes[i]);
-    return open * covered(p[0] + SUN_WAY[0] * far - cx, rim[0] - a, a - rim[1], sx) * covered(p[2] + SUN_WAY[2] * far - cz, rim[2] - b, b - rim[3], sz);
+    const [x, z] = [p[0] + SUN_WAY[0] * far - cx, p[2] + SUN_WAY[2] * far - cz];
+    const inside = x >= rim[0] - a && x <= a - rim[1] && z >= rim[2] - b && z <= b - rim[3];
+    return inside ? (1 - (bars[1] - bars[0]) / (2 * a)) * (1 - (bars[3] - bars[2]) / panes[i]) : 0;
   };
 
-  it("loses nothing where a dull surface blurs its patches: a ray that tells of the sun about a place brings as much as many that find it or miss it", () => {
+  it("loses nothing where a dull surface blurs its patches: a look that leaves the bars out brings as much as all that comes past them", () => {
     const { plan } = room(20);
     const numbers = roofNumbers(plan.rooms, SUN_WAY);
     plan.rooms.forEach((_, i) => {
       // Its own opening alone: the other room's lies where nothing falls through it.
       const alone: typeof numbers = { ...numbers, roof: [numbers.roof[i], [1000, 1000, 0, 0]] };
-      for (const spread of [0.05, 0.4, 1.5]) {
-        let [sharp, soft] = [0, 0];
-        // Over a stretch of floor so wide that all of the blurred patch lies on it, walls or not.
-        for (let k = 0; k < 60000; k += 1) {
-          const p: Triple = [plan.rooms[i].cx + (((k * 0.754877) % 1) - 0.5) * 16, 0, plan.rooms[i].cz + (((k * 0.56984) % 1) - 0.5) * 16];
-          sharp += past(alone, p) ? 1 : 0;
-          soft += about(numbers, i, p, spread);
-        }
-        expect(sharp).toBeGreaterThan(500);
-        expect(Math.abs(soft / sharp - 1), `blurred by ${spread} m in room ${i}`).toBeLessThan(0.02);
+      let [sharp, soft] = [0, 0];
+      // Over a stretch of floor so wide that all of the patch lies on it, walls or not.
+      for (let k = 0; k < 60000; k += 1) {
+        const p: Triple = [plan.rooms[i].cx + (((k * 0.754877) % 1) - 0.5) * 16, 0, plan.rooms[i].cz + (((k * 0.56984) % 1) - 0.5) * 16];
+        sharp += past(alone, p) ? 1 : 0;
+        soft += looked(numbers, i, p);
       }
+      expect(sharp).toBeGreaterThan(500);
+      expect(Math.abs(soft / sharp - 1), `in room ${i}`).toBeLessThan(0.02);
     });
+  });
+
+  it("is found by ways reckoned through the bare rooms where real rays find it, and as much of it: so oak and dark paint mirror it", () => {
+    const { plan, lit, drawn } = room(20, "black", "slats");
+    const rays = raysOf(drawn);
+    const numbers = roofNumbers(plan.rooms, SUN_WAY);
+    const [half, top, south, north] = doorNumbers(plan.passage);
+    // As `sunAlong` in `glsl/paint.ts` has it, but for the colour of what is found: where a way ends, and how much sun lies there.
+    const along = (from: Triple, d: Triple): { at: Triple; sun: number } | null => {
+      let p = from;
+      let i = p[2] < 0.5 * (south + north) ? 1 : 0;
+      if (p[2] < south && p[2] > north) {
+        i = d[2] > 0 ? 0 : 1;
+        const t = ((i === 0 ? south : north) - p[2]) / d[2];
+        p = [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
+        if (Math.abs(p[0]) > half || p[1] < 0 || p[1] > top) return null;
+      }
+      const w = numbers.walls[i];
+      const t = [((d[0] > 0 ? w[1] : w[0]) - p[0]) / d[0], ((d[1] > 0 ? numbers.high[1] : 0) - p[1]) / d[1], ((d[2] > 0 ? w[3] : w[2]) - p[2]) / d[2]];
+      const far = Math.min(...t);
+      const k = t.indexOf(far);
+      const at: Triple = [p[0] + d[0] * far, p[1] + d[1] * far, p[2] + d[2] * far];
+      if (k !== 1 && Math.abs(at[0]) < half && at[1] < top && Math.abs(at[2] - (i === 0 ? south : north)) < 0.002) return null;
+      const facing = Math.max(-Math.sign(d[k]) * SUN_WAY[k], 0);
+      const [cx, cz, a, b] = numbers.roof[i];
+      const up = (numbers.high[0] - at[1]) / SUN_WAY[1];
+      const [x, z] = [at[0] + SUN_WAY[0] * up - cx, at[2] + SUN_WAY[2] * up - cz];
+      const open = x > numbers.rim[0] - a && x < a - numbers.rim[1] && z > numbers.rim[2] - b && z < b - numbers.rim[3];
+      const { bars, panes } = numbers;
+      return { at, sun: open ? facing * (1 - (bars[1] - bars[0]) / (2 * a)) * (1 - (bars[3] - bars[2]) / panes[i]) : 0 };
+    };
+    const high = Math.min(...lit.pieces.filter((one) => one.stuff === "slat").map((one) => Math.max(...[0, 1].flatMap((s) => [0, 1].map((t) => on(one, s, t)[1])))).filter((y) => y > top - 0.1));
+    let [real, reckoned, off, same] = [0, 0, 0, 0];
+    for (let i = 0; i < 6000; i += 1) {
+      const turn = 2 * Math.PI * ((i * 0.754877) % 1);
+      const down = 0.05 + 0.6 * ((i * 0.56984) % 1);
+      const from: Triple = [half * 1.6 * (((i * 0.381966) % 1) - 0.5), high - 0.03, south + (north - south) * (0.1 + 0.8 * ((i * 0.618034) % 1))];
+      const way: Triple = [Math.sin(turn) * Math.sqrt(1 - down * down), -down, Math.cos(turn) * Math.sqrt(1 - down * down)];
+      const met = firstMet(rays, from, way);
+      const got = along(from, way);
+      // What stands or hangs in the rooms is in nobody's way here, and the passage's own sides are not asked for.
+      if (!met || !got || !["wall", "floor"].includes(STUFFS[met.info % 64])) continue;
+      const at: Triple = [from[0] + way[0] * met.far, from[1] + way[1] * met.far, from[2] + way[2] * met.far];
+      if (Math.hypot(at[0] - got.at[0], at[1] - got.at[1], at[2] - got.at[2]) > 0.03) off += 1;
+      else same += 1;
+      const k = Math.abs(at[1]) < 0.002 ? 1 : Math.abs(at[0] - got.at[0]) < 0.002 && Math.abs(Math.abs(at[0]) - plan.rooms[0].x / 2) < 0.01 ? 0 : 2;
+      real += past(numbers, at) ? Math.max(-Math.sign(way[k]) * SUN_WAY[k], 0) : 0;
+      reckoned += got.sun;
+    }
+    expect(same).toBeGreaterThan(1500);
+    expect(off / same).toBeLessThan(0.01);
+    expect(real).toBeGreaterThan(50);
+    expect(Math.abs(reckoned / real - 1)).toBeLessThan(0.05);
   });
 });
 
