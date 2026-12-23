@@ -11,7 +11,7 @@ import { lookOf, mixLooks } from "./look";
 import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
-import { paced, paceFrom, tooWeak } from "./pace";
+import { paced, paceFrom, restraint, tooWeak } from "./pace";
 import { photoRoom } from "./photo-room";
 import { begun } from "./programs";
 import type { Drawing } from "./programs";
@@ -40,6 +40,8 @@ const PHOTO_WAIT = 4000;
 const MADE_WAIT = 9000;
 // A picture that never comes keeps the photoreal look waiting for so many milliseconds after the room was first drawn, and no longer.
 const FIRST_WAIT = 3000;
+/** Behind the door's veil the garden and the clouds are drawn no oftener than after so many milliseconds. */
+const UNSEEN_GAP = 250;
 type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 
 /**
@@ -1211,7 +1213,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     return options.quality === "auto" ? restCost || walked : walked || restCost;
   }
   function skyEvery() {
-    return Math.max(83, (skyCost() || 20) * 4);
+    return Math.max(83, (skyCost() || 20) * 4, calm());
+  }
+  // How long what moves by itself waits for its next picture at least: while the programs of the photoreal look are made on a device that has to
+  // do both by itself, and as long as nobody sees the room.
+  function calm() {
+    return Math.max(entered ? 0 : UNSEEN_GAP, photo.making() ? restraint(costs.whole || walked) : 0);
   }
   function skyTick() {
     skyTimer = 0;
@@ -1526,16 +1533,20 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
     placeCamera();
     driftOn(now);
-    // The garden lives: while any of it is in view the room is drawn again and again, as it is on a walk.
+    // The garden lives: while any of it is in view the room is drawn again and again, as it is on a walk, or only now and then (calm).
     // Not on a device that takes longer than `LIVE_MOST` over one such picture: there the garden is drawn
     // when the visitor moves, and stands still between.
+    let later = 0;
     if (garden && glassy()) {
       gardenShown = windowInView() && (cornerInView() || blindsLetSee());
       garden.group.visible = gardenShown;
       gardenParts();
-      const lively = garden.update(now);
+      const wait = calm();
+      const lively = garden.update(now, wait > 0 ? 0.5 : undefined);
       // In the photoreal look the garden is a picture of its own, and is drawn anew by itself (`lives` below).
-      if ((gardenShown && lively && costs.whole <= LIVE_MOST && !photo.on()) || garden.fading()) moving = true;
+      const alive = gardenShown && lively && costs.whole <= LIVE_MOST && !photo.on();
+      if (alive) later = wait;
+      if ((alive && wait === 0) || garden.fading()) moving = true;
     }
     skyOverhead();
     blindShares();
@@ -1607,10 +1618,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       lastFrame = 0;
       // The clouds and the garden go on by themselves: the finished picture is shown again with them anew.
       const wait = photo.lives(camera);
-      if (wait > 0) restTimer = window.setTimeout(invalidate, wait);
+      if (wait > 0) restTimer = window.setTimeout(invalidate, Math.max(wait, calm()));
     } else {
       lastFrame = 0;
-      if (options.quality === "auto" && level > 0) restTimer = window.setTimeout(rest, REST_WAIT);
+      if (later > 0) restTimer = window.setTimeout(invalidate, later);
+      else if (options.quality === "auto" && level > 0) restTimer = window.setTimeout(rest, REST_WAIT);
       skyWait();
     }
   }

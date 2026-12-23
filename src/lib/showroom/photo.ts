@@ -1105,6 +1105,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     dirty: () => {
       stale = true;
     },
+    making: () => there < 2,
     state: () => ({ samples: count, of: most, mirrored: uniforms.uMirrored.value }),
     dispose() {
       gone = true;
