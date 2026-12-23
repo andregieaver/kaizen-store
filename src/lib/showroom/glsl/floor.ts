@@ -30,11 +30,12 @@ export const SAND = 0.147;
 
 export const FLOOR = /* glsl */ `
 uniform int uLaid;       // which floor lies here (photo-look.ts, LAID)
+uniform float uOwn;      // a number of this showroom's own (photo-look.ts, ownNumber): no other has the same boards, or the same stains
 
 // One piece of a floor: where on it a place is, along it and across from its corner, its size, the way it lies, and a pair of numbers no other has.
 struct Laid { vec2 at; vec2 size; vec2 along; vec2 one; };
 const vec2 SLANT = vec2(0.70710678);
-float own(Laid l, float k) { return speck(vec3(l.one, k)); }
+float own(Laid l, float k) { return speck(vec3(l.one, k + uOwn)); }
 
 // Smooth chance along a line, and on the floor: noise() asks four times and twice as often for as much.
 float wave(float x, float k) { float i = floor(x), f = x - i; return mix(speck(vec3(i, k, 77.0)), speck(vec3(i + 1.0, k, 77.0)), f * f * (3.0 - 2.0 * f)); }
@@ -44,9 +45,9 @@ float field(vec2 p, float k) {
   return mix(mix(speck(vec3(i, k)), speck(vec3(i + vec2(1.0, 0.0), k)), f.x), mix(speck(vec3(i + vec2(0.0, 1.0), k)), speck(vec3(i + 1.0, k)), f.x), f.y);
 }
 
-float cut(float row, float i) { return 0.32 * (speck(vec3(i, row, 11.0)) - 0.5); }
+float cut(float row, float i) { return 0.32 * (speck(vec3(i, row, 11.0 + uOwn)) - 0.5); }
 Laid boards(vec2 p) {
-  float row = floor(-p.x / ${f(BOARD.wide)}), z = p.y / ${f(BOARD.long)} + 0.382 * row + 0.2 * speck(vec3(row, 5.0, 12.0)), i = floor(z);${CUTS}
+  float row = floor(-p.x / ${f(BOARD.wide)}), z = p.y / ${f(BOARD.long)} + 0.382 * row + 0.2 * speck(vec3(row, 5.0, 12.0 + uOwn)), i = floor(z);${CUTS}
   return Laid(vec2((z - a) * ${f(BOARD.long)}, -p.x - row * ${f(BOARD.wide)}), vec2((b - a) * ${f(BOARD.long)}, ${f(BOARD.wide)}), vec2(0.0, 1.0), vec2(i, row));
 }
 Laid blocks(vec2 p) {
@@ -74,14 +75,14 @@ float stoneAt(vec2 metres, float dark, vec2 gx, vec2 gy) {
   return exp2(0.5 * c / (1.0 - abs(c)));
 }
 
-// How far off the nearest wall of its room is. Where the passage opens there is none.
+// How far off the nearest wall of its room is. Where the passage opens there is none, and a second room that is not there has none either.
 float toWall(vec2 q) {
   float far = 9.0;
   bool open = uWalls[1].y > uWalls[1].x && abs(q.x) < 1.1;
   for (int i = 0; i < 2; i++) {
     vec4 room = uWalls[i];
     vec4 off = vec4(q.x - room.x, room.y - q.x, q.y - room.z, room.w - q.y);
-    if (min(min(off.x, off.y), min(off.z, off.w)) < -0.02) continue;
+    if (room.y <= room.x || min(min(off.x, off.y), min(off.z, off.w)) < -0.02) continue;
     if (open && i == 0) off.z = 9.0;
     if (open && i == 1) off.w = 9.0;
     far = min(min(off.x, off.y), min(off.z, off.w));
@@ -89,13 +90,13 @@ float toWall(vec2 q) {
   return far;
 }
 
-const vec2 PANEL = vec2(3.25, 3.4);  // how far apart the saw cuts of a poured floor lie
-// A hairline crack across a panel, from cut to cut: some have one. It wanders, and here and there it closes.
-float crackAt(vec2 at, vec2 panel, float wide) {
-  float any = speck(vec3(panel, 31.0));
+// A hairline crack across a panel between the saw's cuts: some have one. It wanders, and here and there it closes. at: how many panels in, and which.
+float crackAt(vec2 at, vec2 panel, float mine, float wide) {
+  vec2 which = floor(at);
+  float any = speck(vec3(which, 13.0 + mine));
   if (any > 0.6) return 0.0;
-  float round_ = 6.2831853 * speck(vec3(panel, 32.0)), other = floor(900.0 * any);
-  vec2 way = vec2(cos(round_), sin(round_)), c = at - PANEL * (0.3 + 0.4 * vec2(speck(vec3(panel, 33.0)), speck(vec3(panel, 34.0))));
+  float round_ = 6.2831853 * speck(vec3(which, 14.0 + mine)), other = floor(900.0 * any);
+  vec2 way = vec2(cos(round_), sin(round_)), c = panel * (at - which - 0.3 - 0.4 * vec2(speck(vec3(which, 15.0 + mine)), speck(vec3(which, 16.0 + mine))));
   float s = dot(c, way), t = dot(c, vec2(-way.y, way.x));
   if (abs(t) > 0.22) return 0.0;
   t += 0.30 * (wave(s * 1.1, other) - 0.5) + 0.07 * (wave(s * 5.3, other + 1.0) - 0.5);
@@ -108,8 +109,12 @@ float crackAt(vec2 at, vec2 panel, float wide) {
 void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool near) {
   // Ground and polished concrete: a scan laid twice at sizes that never line up, so no tile shows, over that the sweeps of the trowel, broad
   // patches where it dried sooner or later, and sawn joints. Where the trowel went over it longer it is darker, and shines more.
-  mat2 turned = mat2(0.829, 0.559, -0.559, 0.829);
-  vec2 q = vec2(p.x, -p.z), r = turned * q, qx = vec2(dx.x, -dx.y), qy = vec2(dy.x, -dy.y), rx = turned * qx, ry = turned * qy, w = max(abs(dx) + abs(dy), 1e-4);
+  // Each room was poured by itself, so none has another's stains: the scan starts elsewhere there, and lies another way round.
+  bool pair = uWalls[1].y > uWalls[1].x, further = pair && p.z < uWalls[1].w;
+  float mine = uOwn + (further ? 32.0 : 0.0), round_ = 6.2831853 * speck(vec3(1.0, 1.0, mine));
+  mat2 lies = mat2(cos(round_), sin(round_), sin(round_), -cos(round_)), turned = mat2(0.829, 0.559, -0.559, 0.829);
+  vec2 q = lies * p.xz + 40.0 * vec2(speck(vec3(2.0, 1.0, mine)), speck(vec3(3.0, 1.0, mine))), r = turned * q;
+  vec2 qx = lies * dx, qy = lies * dy, rx = turned * qx, ry = turned * qy, w = max(abs(dx) + abs(dy), 1e-4);
   float dot_ = max(w.x, w.y);
   vec2 two = textureGrad(uFloor, r / 5.1, rx / 5.1, ry / 5.1).rb;  // the tone, and the sweeps, which are of another floor
   float a = textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, b = two.x, sweep = max(two.y - 0.5, -0.2);
@@ -118,7 +123,16 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   // Close by the scan runs out of dots: the sand in it is told by the same scan, finer.
   float fine = near ? 1.0 - smoothstep(0.0012, 0.0035, dot_) : 0.0;
   if (fine > 0.0) { float c = textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r; cloud *= 1.0 + fine * 0.55 * (c * c / ${f(SAND)} - 1.0); }
-  s.tone *= max(mix(1.0, cloud, grain), 0.0);
+  // Sand in the cement, and pinholes where there was air: further off all that is left of them is that no floor is smooth. The moving picture
+  // looks once at each dot, and would boil with them.
+  float see = !near ? 0.0 : uRest > 0.5 ? 1.0 : 1.0 - smoothstep(0.0009, 0.0022, dot_), hole = 0.0;
+  if (see > 0.0) {
+    cloud *= 1.0 + see * 0.42 * (0.5 * field(q * 520.0, 41.0) + 0.5 * field(q * 210.0, 42.0) - 0.5);
+    vec2 cell = floor(q / 0.045);
+    float any = speck(vec3(cell, 43.0));
+    if (any < 0.5) hole = see * min(grain, 1.0) * (1.0 - smoothstep(0.6, 1.2, length(q / 0.045 - cell - 0.1 - 0.8 * vec2(speck(vec3(cell, 44.0)), speck(vec3(cell, 45.0)))) * 0.045 / (0.0005 + 0.011 * any * any * any)));
+  }
+  s.tone *= max(mix(1.0, cloud, grain), 0.0) * (1.0 - 0.6 * hole);
   s.rough = min(s.rough * (1.47 + 1.35 * (a - 0.38)) * (1.0 + 0.35 * sweep + 0.45 * patch_), 1.0);
   // Dust and the mop's edge leave it duller, and a little darker, along the walls.
   float foot = near ? toWall(p.xz) : 9.0;
@@ -127,12 +141,17 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
     s.tone *= 1.0 - 0.13 * dull;
     s.rough = mix(s.rough, max(s.rough, 0.42), dull);
   }
-  vec2 at = mod(q + vec2(0.35, 1.2), PANEL), e = min(at, PANEL - at);
+  // The saw's cuts share each room out, more or less evenly, and the passage was poured up to a joint at either end.
+  vec4 room = uWalls[further ? 1 : 0];
+  vec2 size = room.yw - room.xz, many = max(floor(size / 3.3 + 0.5), 1.0), panel = size / many;
+  vec2 at = (p.xz - room.xz) / panel - 0.3 * (vec2(speck(vec3(4.0, 1.0, mine)), speck(vec3(5.0, 1.0, mine))) - 0.5);
+  vec2 e = mix(vec2(9.0), panel * abs(at - clamp(floor(at + 0.5), vec2(1.0), max(many - 1.0, 1.0))), step(1.5, many));
+  if (pair) e.y = min(e.y, min(abs(p.z - uWalls[0].z), abs(p.z - uWalls[1].w)));
   // The saw's cut, its edges a little worn.
   vec2 half_ = near && min(e.x, e.y) < 0.02 ? vec2(0.0014 + 0.0011 * smoothstep(0.4, 0.95, field(q * 17.0, 21.0))) : vec2(0.0017);
   vec2 line = vec2(strip(e, -half_.x, half_.x, w));
   float seam = 1.0 - (1.0 - line.x) * (1.0 - line.y);
-  if (near && dot_ < 0.02) seam = max(seam, 0.75 * crackAt(at, floor((q + vec2(0.35, 1.2)) / PANEL), dot_));
+  if (near && dot_ < 0.02) seam = max(seam, 0.75 * crackAt(at, panel, mine, dot_));
   s.tone *= 1.0 - 0.86 * seam;
   s.rough = mix(s.rough, 1.0, seam);
   s.f0 *= 1.0 - 0.9 * seam;
@@ -195,7 +214,7 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
       if (white) pale = (1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)))) * smoothstep(0.06, 0.42, vein * grain);
     }
     // Close by the scan runs out of dots: the crystals of the marble and the grain of the limestone go on.
-    float fine = near ? 1.0 - smoothstep(0.0006, 0.0017, max(w.x, w.y)) : 0.0;
+    float fine = !near ? 0.0 : uRest > 0.5 ? 1.0 : 1.0 - smoothstep(0.0006, 0.0017, max(w.x, w.y));
     if (fine > 0.0) tone *= 1.0 + fine * mix(0.07, 0.20, dark) * (0.6 * field(l.at * 820.0, 51.0) + 0.4 * field(l.at * 310.0, 52.0) - 0.5);
     s.rough *= 1.0 + 0.25 * shine;
     gap = tiled ? 0.0012 : 0.0008; bevel = 0.0012; dirt *= 0.44;
@@ -219,7 +238,7 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   s.f0 *= 1.0 - 0.9 * seam;
   // Feet, mops and years: nowhere does a floor shine quite as it does a step further on, and least of all along the walls.
   float dull = near ? 1.0 - smoothstep(0.0, 0.16, toWall(p.xz)) : 0.0;
-  s.rough = min(s.rough * (0.86 + 0.28 * field(p.xz * 1.9, 3.0)) * (1.0 + 0.5 * dull), 1.0);
+  s.rough = min(s.rough * (0.86 + 0.28 * field(p.xz * 1.9, 3.0 + uOwn)) * (1.0 + 0.5 * dull), 1.0);
   s.tone *= 1.0 - 0.07 * dull;
   if (near) {
     // No two pieces lie quite level, and none is quite flat.

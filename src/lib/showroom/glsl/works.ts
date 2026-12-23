@@ -45,7 +45,8 @@ vec3 fileAt(vec2 at, vec2 size, float wide) {
   return mix(plain, max(sum / (w.x * w.y + (w0.x + w3.x) * w.y + w.x * (w0.y + w3.y)), 0.0), curved);
 }
 
-float weight(vec2 at, float level) { return log(dot(textureLod(uPicture, at, level).rgb, vec3(0.3, 0.6, 0.1)) + 0.08); }
+// Counted from a dark grey, not from black: in a near-black ground a file has little but its own noise, and paint made of that looks like crumpled leather.
+float weight(vec2 at, float level) { return 1.15 * log(dot(textureLod(uPicture, at, level).rgb, vec3(0.3, 0.6, 0.1)) + 0.2); }
 // Which way paint leans that a brush put on, told by the file's own light and dark: light paint lies thicker than dark. A small change from one
 // dot to the next is a stroke; where a colour ends sharply at another it may lie as flat as a print, and nothing is made of it.
 vec2 strokesAt(vec2 at, vec2 size, float reach, float level) {
@@ -69,7 +70,7 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   float seen = 1.0 - smoothstep(0.0012, 0.0042, wide), dark = 1.0 - smoothstep(0.0, 0.25, dot(own, vec3(0.3, 0.6, 0.1)));
   if (seen > 0.0) {
     float dot_ = size.x / float(textureSize(uPicture, 0).x), fine = max(0.9 * dot_, wide), level = max(log2(fine / dot_), 0.0);
-    if (uPainted > 0.0) lean += seen * uPainted * (0.62 * strokesAt(at, size, fine, level) + 0.46 * strokesAt(at, size, 3.2 * fine, level + 1.4));
+    if (uPainted > 0.0) lean += seen * uPainted * (0.6 * strokesAt(at, size, fine, level) + 0.32 * strokesAt(at, size, 3.2 * fine, level + 1.4));
     // Where the paint is thin the cloth shows through it; where it is thick, or a stroke lies over it, it does not.
     float close = 1.0 - smoothstep(0.0003, 0.00062, wide);
     if (close > 0.0) {
@@ -80,9 +81,9 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   // Varnish: a broad soft sheen, a little sharper on dark paint, and nowhere the same for long.
   s.rough = mix(0.43, 0.35, dark) + 0.2 * (texture(uPlaster, q / 1.4 + 0.3).b - 0.5);
   // It gathers on what stands out: a ridge that looks up at a steep lamp glints, but only here and there, for no stroke is whole. How far the lamp stands over the work decides where: mostly near its top.
-  float ridge = seen * uPainted * smoothstep(0.025, 0.1, lean.y) * smoothstep(0.42, 0.66, noise(vec3(q * 260.0, 2.0 + float(uWork))));
-  lean.y *= 1.0 + 1.1 * ridge;
-  s.rough = mix(s.rough, 0.27, 0.85 * ridge);
+  float ridge = seen * uPainted * smoothstep(0.05, 0.14, lean.y) * smoothstep(0.58, 0.8, noise(vec3(q * 190.0, 2.0 + float(uWork))));
+  lean.y *= 1.0 + 0.5 * ridge;
+  s.rough = mix(s.rough, 0.3, 0.8 * ridge);
   s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
   // On the move there is one picture a moment: what glints would flicker, so its light is spread instead.
   if (uRest < 0.5) s.rough = min(0.45, s.rough + 0.25 * length(lean));
@@ -106,12 +107,11 @@ vec3 clothSeen(inout Face s, vec2 at, vec2 size, float deep, float over, float w
     // Painted round by hand: the colours at the picture's edge go on over the side, drawn out, run together and a shade darker. Were the picture itself turned
     // over like a page, it would meet its own mirror image along the edge, and make a butterfly at the corner, as no canvas does.
     float run = lying ? at.x * size.x : at.y * size.y, high = lying ? size.y : size.x, gone = smoothstep(0.0, 0.009, deep), w = float(uWork);
-    vec2 drift = vec2(noise(vec3(run * 90.0, deep * 60.0, w)), noise(vec3(run * 60.0, deep * 90.0, 5.0 + w)));
-    float in_ = (0.2 * deep + 0.004 * gone * drift.x) / high, along = (run + 0.014 * gone * (drift.y - 0.5)) / (lying ? size.x : size.y);
+    float in_ = (0.2 * deep + 0.003 * gone * noise(vec3(run * 60.0, 1.0, w))) / high, along = (run + 0.45 * deep * (noise(vec3(run * 30.0, deep * 25.0, 5.0 + w)) - 0.5)) / (lying ? size.x : size.y);
     in_ = (lying ? at.y : at.x) > 0.5 ? 1.0 - in_ : in_;
-    own = textureLod(uPicture, clamp(lying ? vec2(along, in_) : vec2(in_, along), 0.0, 1.0), max(log2(mix(wide, 0.006, gone) * float(textureSize(uPicture, 0).x) / size.x), 0.0)).rgb;
-    // The brush went along the side, not across it.
-    own *= 1.0 - gone * (0.12 + 0.16 * (1.0 - smoothstep(0.0005, 0.002, wide)) * (noise(vec3(run * 22.0, deep * 620.0, w)) - 0.5));
+    own = textureLod(uPicture, clamp(lying ? vec2(along, in_) : vec2(in_, along), 0.0, 1.0), max(log2(max(wide, 0.0036 * gone) * float(textureSize(uPicture, 0).x) / size.x), 0.0)).rgb;
+    // The brush was drawn over the edge, and its hairs left their tracks.
+    own *= 1.0 - gone * (0.12 + 0.34 * (1.0 - smoothstep(0.0006, 0.0022, wide)) * (noise(vec3(run * 640.0, deep * 38.0, w)) * 0.6 + 0.4 * noise(vec3(run * 210.0, deep * 60.0, w)) - 0.5));
     s.rough = 0.66;
   } else if (dot(uSides.rgb, vec3(1.0)) > 1.0) {
     // Primed white, and here and there a stroke that went on past the edge.
@@ -130,7 +130,7 @@ vec3 clothSeen(inout Face s, vec2 at, vec2 size, float deep, float over, float w
 void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   bool front = dot(N, uFacing) > 0.9, lying = front ? in_.y < in_.x : abs(N.y) > 0.5;
   float run = lying ? in_.y : in_.x, along = lying ? vAt.x : vAt.y;
-  // Bars that lie and bars that stand are cut from other boards, and so are those of the next frame.
+  // Each of the four bars is cut from another board, and the next frame's from another batch of wood: no two frames in the room are alike.
   float board = speck(vec3(float(uWork), lying ? (vAt.y > 0.0 ? 1.0 : 2.0) : (vAt.x > 0.0 ? 3.0 : 4.0), 5.0)), batch = speck(vec3(float(uWork), 7.0, 5.0));
   vec3 aside = lying ? vec3(0.0, sign(vAt.y), 0.0) : X * sign(vAt.x);
   if (front) s.n += aside * (turnsAt(run, ${f(ROUND.bar)}, wide) - turnsAt(uBar - run, ${f(ROUND.bar)}, wide));
@@ -138,7 +138,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   if (uWood > 0.5) {
     vec2 q = vec2(run + 0.41 * board + 0.23 * batch, (board > 0.5 ? along : -along) + 1.7 * board + 2.9 * batch) / (0.85 + 0.5 * fract(7.0 * board));
     vec3 grain = texture(uOak, q, uRest > 0.5 ? -0.8 : 0.0).rgb;
-    s.tone *= grain * (0.84 + 0.22 * board) * (0.94 + 0.12 * batch) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board));
+    s.tone *= grain * (0.84 + 0.22 * board) * (0.88 + 0.22 * batch) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board));
     s.rough = 0.36 + 0.14 * (1.0 - grain.r);
     float close = 1.0 - smoothstep(0.0003, 0.0009, wide);
     if (close > 0.0) {
