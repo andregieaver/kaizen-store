@@ -31,6 +31,10 @@ export const ROUGH = { floor: 0.003, ceiling: 0.0012 };
 /** The same where a shoe, a hand or a wet mop left its film, and how much of that is seen of itself. */
 const SMEARED = 0.035;
 const VEILED = 0.06;
+/** And by how much more, all over, where people walk along the works: there the polish is worn dull, by no more than is seen beside a stretch that nobody walks on. */
+const WALKED = 0.003;
+/** Up to a wall no mop goes: what is left there darkens the floor's last two fingers' breadths by so much at its edge. */
+const UNWIPED = 0.4;
 /** Half the joint between two plates, and how wide the edge beside it is ground off, in metres. */
 const JOINT = 0.0008;
 const GROUND = 0.0024;
@@ -167,31 +171,34 @@ Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
 }
 #ifndef WORK
 // What visitors leave on a mirror floor in a week, from 0 to 1: the mop's strokes, dust, and the marks of shoes, most where they walk along the works and stand about a bench. off: how far off the wall is.
-float wornAt(vec2 p, float off) {
+// Beside it, how much is walked there at all.
+vec2 wornAt(vec2 p, float off) {
   float trod = smoothstep(0.1, 0.8, off) * (1.0 - 0.4 * smoothstep(1.7, 3.0, off));
   for (int i = 0; i < 4; i++) { float by = length(max(abs(p - uStands[i].xy) - abs(uStands[i].zw), 0.0)) - 0.55; trod = max(trod, 1.3 * exp(-9.0 * by * by)); }
   // Read twice, turned and at two sizes that never line up: here the one is seen and there the other, so no shoe is met again.
   vec2 a = (p + uOwn) / ${f(WORN)}, x = dFdx(p) / ${f(WORN)}, y = dFdy(p) / ${f(WORN)};
   mat2 other = mat2(0.654, 0.511, -0.511, 0.654);
-  return trod * max(mix(textureGrad(uFloor, a, x, y).r, textureGrad(uFloor, other * a, other * x, other * y).r, smoothstep(0.42, 0.58, field(p * 0.8 + uOwn, 6.0))) - ${f(EVERYWHERE)}, 0.0);
+  float here = field(p * 0.8 + uOwn, 6.0);
+  return trod * vec2(max(mix(textureGrad(uFloor, a, x, y).r, textureGrad(uFloor, other * a, other * x, other * y).r, smoothstep(0.42, 0.58, here)) - ${f(EVERYWHERE)}, 0.0), 0.4 + 1.2 * here);
 }
 // A place on a mirror that is looked at from the way v. At rest each picture follows one of all the ways the light may have come, as often as it does, and all its dots the same one:
 // so what is soft in a mirror has no grain, as it would if each dot threw its own dice.
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) {
   bool rest = uRest > 0.5;
   vec2 r = alike(uFrame);
-  float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, smeared = 0.0;
+  float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), smeared = 0.0;
+  vec2 worn = vec2(0.0);
   vec3 up = vec3(-v.x, 0.0, -v.z) * aside(mirror, c);
   float off = toWall(p.xz + up.xz);
   // What a sole or a wipe left there lies on the glass as a film: it is hardly seen itself, but blurs what is seen in it.
-  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); smeared = ${f(SMEARED)} * smoothstep(0.03, 0.45, worn); }
-  else worn = 0.1 * field(p.xz * 1.1, 2.0);
+  if (SILVERED && mirror == 0) { worn = wornAt(p.xz, off); smeared = ${f(SMEARED)} * smoothstep(0.03, 0.45, worn.x) + ${f(WALKED)} * worn.y; }
+  else worn.x = 0.1 * field(p.xz * 1.1, 2.0);
   vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), to = min(on, size - on), lean = slopeOf(mirror, q);
   // At rest a dot is looked at in two hundred places: a joint thinner than the dot would still be a row of dashes, if each of them found all of it or nothing.
   vec2 line = onLine(to, ${f(JOINT)}, rest ? 0.35 * foot : foot), cut_ = rest ? step(${f(JOINT)}, to) * step(to, vec2(${f(JOINT + GROUND)})) : onLine(to, ${f(JOINT + GROUND)}, foot) - line;
   float seam = max(line.x, line.y), ground = min(max(cut_.x, cut_.y), 1.0 - seam);
   // A thin veil hides more of what is behind it the flatter it is looked at.
-  float veil = 1.0 - exp(-(0.002 + ${f(VEILED)} * worn) / max(c, 0.1));
+  float veil = 1.0 - exp(-(0.002 + ${f(VEILED)} * worn.x + ${f(WALKED)} * worn.y) / max(c, 0.1));
   bool stone = SILVERED && mirror == 0;
   Plate made = Plate(n, stone ? coatOf(c) * tinted() : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, smeared + (mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING));
   if (rest) {
@@ -215,6 +222,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) {
   // On the move no ray looks for what a ground edge shows: walls, most of all.
   vec3 cut = (stone ? 1.5 * made.dust : vec3(${EDGE.tone.map(f).join(", ")})) + (rest ? 0.0 : 0.45) * uTone[${id("wall")}].rgb;
   made.dust = mix(mix(made.dust, cut, ground), vec3(0.03), seam);
+  if (stone) made.dust *= 1.0 - ${f(UNWIPED)} * exp(-max(off, 0.0) * 60.0);
   return made;
 }
 #endif
