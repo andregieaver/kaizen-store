@@ -396,7 +396,7 @@ void main() {
       vec3 fn = normalize(met.n);
       if (stuff == ${id("pane")} || stuff == ${id("window")}) {
         vec3 beyond = vec3(0.0);
-        if (stuff == ${id("pane")}) beyond = skyAt(d);
+        if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
 #ifdef GARDEN
         else beyond = gardenAt(q, d, max(rough * rough, wide));
 #endif

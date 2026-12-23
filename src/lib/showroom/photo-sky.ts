@@ -26,6 +26,15 @@ export function roofSky(renderer: THREE.WebGLRenderer, shared: Record<"uEye" | "
     scene.clear();
   };
 
+  /** Where the clouds are by the clock, told to whatever draws them: the panes themselves, and a mirror under them. */
+  function drift(clock: number, to: Record<"uDrift" | "uAge", THREE.IUniform>) {
+    const { low, high } = WINDS;
+    // Counted here, where a day's seconds are still exact, and as far as the shader needs them.
+    const gone = (way: number) => (way * clock) / S.CLOUD_TILE;
+    (to.uDrift.value as THREE.Vector4).set(gone(low[0]), gone(low[1]), gone(high[0]) / S.HIGH_TILE, gone(high[1]) / S.HIGH_TILE);
+    to.uAge.value = clock / LIFE;
+  }
+
   const outside: Outside = {
     fine: false,
     seen(camera) {
@@ -35,11 +44,7 @@ export function roofSky(renderer: THREE.WebGLRenderer, shared: Record<"uEye" | "
     },
     moves: () => uniforms.uClouds.value !== null,
     draw(camera, _target, clock) {
-      const { low, high } = WINDS;
-      // Counted here, where a day's seconds are still exact, and as far as the shader needs them.
-      const gone = (way: number) => (way * clock) / S.CLOUD_TILE;
-      uniforms.uDrift.value.set(gone(low[0]), gone(low[1]), gone(high[0]) / S.HIGH_TILE, gone(high[1]) / S.HIGH_TILE);
-      uniforms.uAge.value = clock / LIFE;
+      drift(clock, uniforms);
       renderer.render(scene, camera);
     },
   };
@@ -48,6 +53,7 @@ export function roofSky(renderer: THREE.WebGLRenderer, shared: Record<"uEye" | "
     material,
     uniforms,
     outside,
+    drift,
     /** The room's roof has these panes now: the flat piece each opening's glass is, and how long the panes are that bars part it into. */
     glaze(pieces: readonly Piece[], long: (x: number, z: number) => number) {
       clear();

@@ -175,8 +175,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let silvered = setup.mirrors;
   const kindOf = (more: Record<string, number>) => ({ ...more, ...(silvered ? { MIRRORS: 1 } : {}), ...(garden ? { GARDEN: 1 } : {}) });
   const seenDull = { uDull: { value: null as THREE.Texture | null }, uDullDot: { value: new THREE.Vector2(1, 1) } };
+  // The clouds as a mirror shows them stand still with its picture: those behind the roof's panes go on.
+  const inMirror = { uClouds: { value: null as THREE.Texture | null }, uDrift: { value: new THREE.Vector4() }, uAge: { value: 0 }, uBare: { value: 1 } };
   const surface = (own: Record<string, THREE.IUniform> = {}, kind: "WORK" | "DULL" | null = null) =>
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...(kind === "DULL" ? null : seenDull), ...own }, defines: kindOf(kind ? { [kind]: 1 } : {}), depthWrite: false });
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...inMirror, ...(kind === "DULL" ? null : seenDull), ...own }, defines: kindOf(kind ? { [kind]: 1 } : {}), depthWrite: false });
   const sky = keep(roofSky(renderer, uniforms));
   /** What is seen through the room's glass, the furthest first. */
   const outside: Outside[] = [...(garden ? [garden.outside] : []), sky.outside];
@@ -514,7 +516,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uLensLit.value.set(...look.lens);
     uniforms.uSkyLit.value.set(...look.seenSky);
     uniforms.uAfter.value.set(...look.afterglow);
-    sky.uniforms.uBare.value = look.bare;
+    sky.uniforms.uBare.value = inMirror.uBare.value = look.bare;
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood);
@@ -784,6 +786,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uThrift.value = thrift;
     uniforms.uFrame.value = 0;
     if (dullLies()) takeDull(camera, w, h);
+    if (silvered) sky.drift(clock(), inMirror);
     render(camera, moving!);
     count = 0;
     stale = false;
@@ -883,7 +886,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     run(cloudy, made);
     renderer.setRenderTarget(null);
     from.dispose();
-    sky.uniforms.uClouds.value = made.texture;
+    sky.uniforms.uClouds.value = inMirror.uClouds.value = made.texture;
   }
   /**
    * The graphics card's programs, made beside the page: some computers take seconds over them, and the page would stand still for as long at
