@@ -110,7 +110,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 3.3 | Stop re-drawing the canvas | FB2 | M | Done | 23 Dec (incident 201465b3): on a 30-row page of 90 components a keystroke draws one, before all 90; held by `e2e/signed-in/builder-redraw.spec.ts`. The checker runs a moment behind the typing. |
 | 3.4 | Load the builder's dialogs on demand | FB8 | M | Done | 20 Nov 2026: done by bloat review step 2.30 (D860, c0e16999a): the twelve dialogs load when first opened; Tiptap by 2.29. |
 | 3.5 | Split the product editor | FB10 | M | Open | |
-| 3.6 | A ceiling for page files | FS10 | L | Open | |
+| 3.6 | A ceiling for page files | FS10 | L | In progress | 23 Dec (incident 869bf061): the order page is 252 lines (1,233 before); each card (`orders/[orderId]/order-*.tsx`) reads its own data in Suspense. The customer page, the rest and the scan stay open. |
 | 3.7 | Stage `placeOrder` | FV3 | L | Open | |
 | 3.8 | Cut the repeated round trips | FF4, FV8 | S | In progress | FF4 done 4 Dec 2026 (b2c53cfd); 16 Dec, D1030: the cart reads each fact once, CI fails a statement sent twice. FV8 (`auth.ts`) is bloat step 2.33. |
 | 3.9 | Stop reading the whole catalogue for one page | FF2, FF5 | S | Done | 3 Dec 2026, incident 9719be26 |
