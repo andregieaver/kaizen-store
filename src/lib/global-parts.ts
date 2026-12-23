@@ -348,6 +348,8 @@ export function editedGlobals(doc: PartsDoc, known: ReadonlyMap<string, GlobalPa
  * the global's texts in other languages.
  */
 export function settleUses<T extends PartsDoc>(prev: PartsDoc, next: T, known: ReadonlyMap<string, GlobalPart>): T {
+  // Most pages use no global: nothing to settle, on every keystroke.
+  if (usesIn(next.rows).length === 0) return next;
   let out = fillNewUses(prev, next, known);
   const before = new Map(usesIn(prev.rows).map((use) => [use.part.id, use]));
   for (const kind of ["block", "column", "row"] as const) {

@@ -8,18 +8,19 @@ import { boxOf, breakpointClassCss, canvasHiddenCss, partCss, rowCarousel, rowCa
 import { boxTabValue, withBoxTab } from "@/lib/site-box-tab";
 import { themeAttributes, themeCss, type StoreTheme, type ThemeSettings, type ThemeTabValue } from "@/lib/theme";
 import { ROW_GAP, meetsAbove } from "@/lib/row-join";
+import { sameKeeper } from "@/lib/keep-same";
 import { themedRows } from "@/lib/theme-elements";
 import { columnSlotAt, slotAnchor, type Box, type ColumnSlot, type SlotLine } from "@/lib/column-slot";
 import { inlineKindOf } from "@/lib/inline-edit";
 import { clearAt, setAt, sizeSource, spacingAt, stackAt, valueAt, viewAt } from "@/lib/responsive";
 import { switcherAt } from "@/lib/language-switch";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useDraggable, useDroppable, useSensor, MeasuringStrategy, useSensors, type Active, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type Over } from "@dnd-kit/core";
-import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy, type SortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { createPortal } from "react-dom";
 import { dragTarget, dropOutcome, movesColumn, type DragData } from "@/lib/builder-drop";
 import { copyAcross, dropProblem, findDualPart, otherSide, type DualPart, type DualSide } from "@/lib/dual-page";
-import { Fragment, createContext, useCallback, useContext, useEffect, useEffectEvent, useId, useMemo, useRef, useState, useTransition, useLayoutEffect, type CSSProperties, type RefObject, type PointerEventHandler, type ReactNode } from "react";
+import { Fragment, createContext, memo, useCallback, useContext, useEffect, useEffectEvent, useId, useMemo, useRef, useState, useTransition, useLayoutEffect, type CSSProperties, type RefObject, type PointerEventHandler, type ReactNode } from "react";
 import { inlinePlain } from "@/lib/inline-text";
 import { FontLinks } from "@/components/font-links";
 import { PageBlockView } from "@/components/page-block";
@@ -81,6 +82,7 @@ import { productLoopConfig, productLoopPatch } from "@/lib/field-loop";
 import { type GridContentType } from "@/lib/content-types";
 import { sourceTraits } from "@/lib/grid-source";
 import { ThemeStoreFields, ThemeStoreStandIn } from "./theme-store-fields";
+import { useSteadyCalls } from "./use-steady-calls";
 import { THEME_STORE_PART_COPY, type ThemeStorePart } from "@/lib/theme-store-parts";
 import {
   canOwnContent,
@@ -420,9 +422,15 @@ export type ThemeTabContext = {
 // Dual page (D412, `docs/dual-page.md`): two builders, one drag and drop
 // ---------------------------------------------------------------------------
 
+/** How a drag starts. Made once: options made anew in a render make every part that can be dragged draw itself again. */
+const BY_POINTER = { activationConstraint: { distance: 5 } };
+const BY_KEYS = { coordinateGetter: sortableKeyboardCoordinates };
+
 /** Two canvases share one drag and drop (D412): each one's ids start with its side; a page alone has none, as before. */
 const DndPrefix = createContext("");
 const SIDE_PREFIX: Record<DualSide, string> = { left: "L|", right: "R|" };
+/** What a component may take its content from (D118), by what is edited; made once, as every part of the canvas reads it. */
+const BINDS = { site: ["store"], product: ["product"], page: ["page", "article"] } as const satisfies Record<string, readonly FieldEntity[]>;
 const DUAL_SIDES: readonly DualSide[] = ["left", "right"];
 /** The side a drag id is on; the sidebar's tiles and saved parts have none (they are the active page's). */
 const sideOfId = (id: string | number): DualSide | null => {
@@ -529,8 +537,8 @@ export function DualFrame({
   const [tab, setTab] = useState<Tab | null>(null);
   const [size, setSize] = useState<Size | null>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(PointerSensor, BY_POINTER),
+    useSensor(KeyboardSensor, BY_KEYS),
   );
   const gridRef = useRef<HTMLDivElement>(null);
   useStandaloneColumns(gridRef);
@@ -827,8 +835,8 @@ export function PageBuilder({
   const switchTo = (id: string, global: GlobalPart) =>
     !partEdit && onSwitchUse ? onSwitchUse(id, global) : onRows((current) => switchUse({ rows: current }, id, global).rows);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(PointerSensor, BY_POINTER),
+    useSensor(KeyboardSensor, BY_KEYS),
   );
   const [ownDragging, setDragging] = useState<DragData | null>(null);
   // In a dual page what is held is the frame's, seen from this page: a part of the other page is one from outside, unless the other
@@ -987,7 +995,10 @@ export function PageBuilder({
   const themeNow = useMemo(() => (themeTab && themeValue ? withBoxTab(themeTab.settings, themeValue) : null), [themeTab, themeValue]);
   // The box the canvas draws the page in (D1051), as the site would: the Theme tab's box as edited, else the site's as saved.
   const canvasBox = box && boxOf(themeNow ? themeNow.layout.box : box.site, box.kind, box.terms, box.own);
-  const shownRows = useMemo(() => themedRows(rows, themeValue?.elements, themeValue?.sections), [rows, themeValue]);
+  // Laying the theme under the rows, or a translation over them, makes every part anew: what reads as before stays the part it was, so
+  // the canvas draws only what changed (code review FB2).
+  const [keepRows] = useState(() => sameKeeper<PageRow[]>());
+  const shownRows = useMemo(() => keepRows(themedRows(rows, themeValue?.elements, themeValue?.sections)), [keepRows, rows, themeValue]);
   const saveTheme = async (): Promise<string[] | null> => {
     if (!themeTab || !themeValue) return null;
     const result = await themeTab.save(JSON.stringify(themeValue));
@@ -1378,31 +1389,52 @@ export function PageBuilder({
     return fw.announcePage;
   };
 
-  const actions: Actions = {
-    translating: translate !== null,
-    fixed: translate !== null || wordsOnly !== null,
-    grid,
+  // The canvas's parts are behind `memo`: what they are handed stays the same from one keystroke to the next (code review FB2).
+  const calls = useSteadyCalls({
     onRows,
-    open: (next) => {
+    open: (next: Dialog) => {
       // Words and pictures only (D986): a component's settings, never a row's or a column's, which are all layout.
       if (wordsOnly && next.kind !== "edit-block") return;
       setInline(null);
       setDialog(next);
     },
-    inline,
-    onInline: (blockId, point) => setInline({ blockId, point }),
-    endInline: () => setInline(null),
-    onAddBlock: (type, columnId) => {
+    onAddBlock: (type: BlockType, columnId: string) => {
       addBlock(type, columnId);
       setLastColumn(columnId);
     },
-    onColumn: setLastColumn,
-    blocksFull,
-    lang,
-    globalName: (id) => parts.find((p) => p.id === id)?.name ?? fw.global,
-    motionPreview: motionOn,
-    onTest: translate === null ? onTestPart : undefined,
-  };
+    onTest: (part: { kind: "row" | "column" | "block"; id: string }) => onTestPart?.(part),
+  });
+  const translating = translate !== null;
+  const fixed = translating || wordsOnly !== null;
+  const testable = !translating && onTestPart !== undefined;
+  const actions = useMemo<Actions>(
+    () => ({
+      translating,
+      fixed,
+      grid,
+      onRows: calls.onRows,
+      open: calls.open,
+      inline,
+      onInline: (blockId, point) => setInline({ blockId, point }),
+      endInline: () => setInline(null),
+      onAddBlock: calls.onAddBlock,
+      onColumn: setLastColumn,
+      blocksFull,
+      lang,
+      globalName: (id) => parts.find((p) => p.id === id)?.name ?? fw.global,
+      motionPreview: motionOn,
+      onTest: testable ? calls.onTest : undefined,
+    }),
+    [translating, fixed, grid, calls, inline, blocksFull, lang, parts, fw, motionOn, testable],
+  );
+  // One document on both canvases (D424): a heading or text is edited where it stands on the canvas it was pressed on only.
+  const sideActions = useMemo(() => {
+    const on = (side: DualSide): Actions =>
+      mirrorOn
+        ? { ...actions, inline: inline && (inline.side ?? "left") === side ? inline : null, onInline: (blockId, point) => setInline({ blockId, point, side }) }
+        : actions;
+    return { left: on("left"), right: on("right") };
+  }, [actions, inline, mirrorOn]);
 
   // In a dual page (D412) the frame asks this builder about drags over its canvas and the parts taken from it, always of the page as it is now.
   const dualMove = useEffectEvent((move: Move, from: DragData) => onDragMove(move, from));
@@ -1439,7 +1471,7 @@ export function PageBuilder({
   // What a block that takes its content from a custom field (D118) can take: the product's in a layout, the page's or article's
   // on a store's page; a header or footer has only the store's own (D120); none on Kaizen's own pages.
   const bindEntities: readonly FieldEntity[] | null =
-    fieldGroups === null || grid.owner === null ? null : siteParts ? ["store"] : productParts ? ["product"] : ["page", "article"];
+    fieldGroups === null || grid.owner === null ? null : siteParts ? BINDS.site : productParts ? BINDS.product : BINDS.page;
 
   // The sidebars' ids: a dual page's frame measures its own (D412).
   const ids = dualOn && hub ? hub.panelId : panelId;
@@ -1546,11 +1578,6 @@ export function PageBuilder({
           )}
         </div>
   );
-  // One document on both canvases (D424): a heading or text is edited where it stands on the canvas it was pressed on only.
-  const canvasActions = (side: DualSide): Actions =>
-    mirrorOn
-      ? { ...actions, inline: inline && (inline.side ?? "left") === side ? inline : null, onInline: (blockId, point) => setInline({ blockId, point, side }) }
-      : actions;
   // In a dual page (D412) a press or focus anywhere on a canvas makes it the page the sidebars and the bar act on; on one document's
   // two canvases (D424), the canvas whose screen size the settings edit.
   const pointAt = (side: DualSide) => () => {
@@ -1681,7 +1708,7 @@ export function PageBuilder({
             responsive.view,
             // Switching the preview on starts every entrance again; off, the canvas is drawn plain.
             motionOn ? `motion-${motionRun}` : "plain",
-            canvasActions("left"),
+            sideActions.left,
             // Where a store can browse templates, an empty page starts from a page layout (D127).
             templates && !translate && !wordsOnly ? () => setBrowsing({ kind: "page" }) : null,
           )}
@@ -1726,7 +1753,7 @@ export function PageBuilder({
               onExit={mirrorResponsive.exit}
             />
           )}
-          {drawCanvas(mirrorRef, mirrorResponsive.view, "plain", canvasActions("right"), null)}
+          {drawCanvas(mirrorRef, mirrorResponsive.view, "plain", sideActions.right, null)}
           </div>
   ) : null;
   const rightPanel = (
@@ -2739,7 +2766,7 @@ function Canvas({
         className={`${PAGE_CONTAINER} relative flex flex-col gap-8`}
         style={{ containerType: "inline-size", containerName: PAGE_CONTAINER, ...(view && { width: view.width, ...screenWidth(view.width) }) }}
       >
-        <SortableContext items={rows.map((r) => p + r.id)} strategy={verticalListSortingStrategy}>
+        <SortableParts ids={rows.map((r) => p + r.id)} strategy={verticalListSortingStrategy}>
           {/* In the site's box (D1051): the rows, full-width ones too, at most its width, in the middle, on the page's colour. */}
           <ol className={`flex flex-col gap-8 ${box ? "mx-auto w-full bg-background" : ""}`} style={box ? { maxWidth: box.width } : undefined}>
             {rows.map((row, index) => (
@@ -2757,7 +2784,7 @@ function Canvas({
               />
             ))}
           </ol>
-        </SortableContext>
+        </SortableParts>
         <CanvasEnd empty={rows.length === 0} active={movesRows(dragging) || movesBlock(dragging)} onStartFromLayout={onStartFromLayout} />
         {blank && rows.length > 0 && onStartFromLayout && <StartFromLayout onStart={onStartFromLayout} />}
       </div>
@@ -3031,7 +3058,18 @@ function withoutRow(name: string, w: BuilderWords): string {
   return rest === name ? name : rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 
-function RowItem({
+/** Parts that are put in order by dragging. The list stays the one it was while its ids do: a new one makes each part draw itself again. */
+function SortableParts({ ids, strategy, children }: { ids: string[]; strategy: SortingStrategy; children: ReactNode }) {
+  const key = JSON.stringify(ids);
+  const items = useMemo(() => JSON.parse(key) as string[], [key]);
+  return (
+    <SortableContext items={items} strategy={strategy}>
+      {children}
+    </SortableContext>
+  );
+}
+
+const RowItem = memo(function RowItem({
   row,
   name,
   locked = false,
@@ -3167,7 +3205,7 @@ function RowItem({
       </div>
     </li>
   );
-}
+});
 
 /**
  * A row's columns on the canvas, line by line (D187), with their dividers and, while a column is dragged, the strips for a new line;
@@ -3217,7 +3255,7 @@ function ColumnLinesView({
       {lines.map((line, l) => {
         const offset = lines.slice(0, l).reduce((n, earlier) => n + earlier.columns.length, 0);
         const content = (
-          <SortableContext items={line.columns.map((c) => `${p}column:${c.id}`)} strategy={horizontalListSortingStrategy}>
+          <SortableParts ids={line.columns.map((c) => `${p}column:${c.id}`)} strategy={horizontalListSortingStrategy}>
             {line.columns.map((column, i) => (
               <ColumnItem
                 key={column.id}
@@ -3246,7 +3284,7 @@ function ColumnLinesView({
             {/* While a column is dragged: where it can go on a line of its own, above the first line, between two, or under the last. */}
             {dragColumn && !onGrid && !rowCarousel(holder) && l === 0 && <NewLineZone rowId={holder.id} at={0} place="before" height={20} />}
             {dragColumn && !onGrid && !rowCarousel(holder) && <NewLineZone rowId={holder.id} at={l + 1} place="after" height={l === lines.length - 1 ? 20 : Math.min(Math.max(gapPx, 16), 48)} />}
-          </SortableContext>
+          </SortableParts>
         );
         return lines.length === 1 ? (
           <Fragment key={l}>{content}</Fragment>
@@ -3327,7 +3365,7 @@ function NewLineZone({ rowId, at, place, height }: { rowId: string; at: number; 
   );
 }
 
-function ColumnItem({
+const ColumnItem = memo(function ColumnItem({
   column,
   row,
   index,
@@ -3445,7 +3483,7 @@ function ColumnItem({
         </span>
       )}
       {nestHere && column.blocks.length > 0 && <NestZone columnId={column.id} at="start" />}
-      <SortableContext items={column.blocks.map((b) => p + b.id)} strategy={verticalListSortingStrategy}>
+      <SortableParts ids={column.blocks.map((b) => p + b.id)} strategy={verticalListSortingStrategy}>
         {column.blocks.map((block, index) => (
           <BlockItem
             key={block.id}
@@ -3461,7 +3499,7 @@ function ColumnItem({
             actions={actions}
           />
         ))}
-      </SortableContext>
+      </SortableParts>
       {column.blocks.length === 0 && !actions.fixed && (
         <div
           className={`flex min-h-24 flex-col items-center justify-center gap-1 rounded-md border border-dashed p-3 text-center text-xs text-muted ${
@@ -3484,7 +3522,7 @@ function ColumnItem({
       </div>
     </div>
   );
-}
+});
 
 /**
  * Where columns dragged onto a column are nested (D294): above its components or below them, a strip shown while columns, a new
@@ -3507,7 +3545,7 @@ function NestZone({ columnId, at }: { columnId: string; at: "start" | "end" }) {
   );
 }
 
-function BlockItem({
+const BlockItem = memo(function BlockItem({
   block,
   columnId,
   index,
@@ -3719,7 +3757,7 @@ function BlockItem({
       </div>
     </div>
   );
-}
+});
 
 /**
  * A panel's components on the canvas (an FAQ's answers', a section's, a tab's, D208): drawn as the site draws them, each opening

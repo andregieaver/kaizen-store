@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useEffect, useEffectEvent, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { applicableGroups } from "@/components/admin/entity-field-groups";
 import { fieldFileUploader } from "@/components/admin/field-file-upload";
@@ -108,6 +108,7 @@ import { defaultTemplateName } from "./template-name";
 import { ScheduleButton } from "./schedule-dialog";
 import { DraftOffer, useLeaveGuard } from "./leave-guard";
 import { useBrowserDraft } from "./use-browser-draft";
+import { useBuilderGrid } from "./use-builder-grid";
 import { ShareButton } from "./share-links";
 import { CommentsButton } from "./page-comments";
 import { TextStylesProvider, useTextStylesState } from "./text-styles";
@@ -118,8 +119,35 @@ const card = "flex flex-col gap-4 rounded-lg border border-line bg-card p-5";
 const small = "min-h-9 rounded-pill border border-edge px-3 text-sm disabled:opacity-40";
 const hint = "text-xs font-normal text-muted";
 
+/** No terms given: one object, so the canvas is not drawn again for a new empty one. */
+const NO_TERMS: Partial<Record<PageType, Term[]>> = {};
+
 /** Whether a change keeps the page's layout (D986); its lock is left out, which who may lock it sets in the page settings. */
 const keepsLayout = (before: PageContent, after: PageContent) => samePageLayout(before, { ...after, layoutLocked: before.layoutLocked });
+
+/**
+ * The page checker (wave 1, 1e): what a reader, a screen reader or the checkout's policy would meet. A checker that throws on odd content
+ * is not allowed to stop the editor: `issues` is then null, the tab says it is not available, and the server asks again on publish. The
+ * tab's findings follow a moment behind the typing (code review FB2); `blockingNow()`, which Publish asks, reads the page exactly as it stands.
+ */
+function usePageChecks({ content, context, savedId, shape, textCss }: { content: PageContent; context: PageOwnerContext; savedId: string | undefined; shape: PageType; textCss: string }) {
+  const checkout = context.check?.checkoutPageId != null && savedId === context.check.checkoutPageId;
+  const check = useCallback(
+    (page: PageContent): PageIssue[] | null => {
+      try {
+        return pageIssues(page, { ...(context.check && { theme: { sets: context.check.theme } }), checkout, siteCss: `${textCss}\n${context.siteCss}`, ...(shape === "footer" && { footer: { storeId: context.owner } }) });
+      } catch {
+        return null;
+      }
+    },
+    [context.check, checkout, shape, context.owner, context.siteCss, textCss],
+  );
+  const settled = useDeferredValue(content);
+  const issues = useMemo(() => check(settled), [check, settled]);
+  /** The problems Publish asks about first; the checkout page's refusals are the server's to say. */
+  const blockingNow = () => blockingIssues((settled === content ? issues : check(content)) ?? []).filter((i) => i.rule !== "pay_page_block");
+  return { issues, blockingNow };
+}
 
 /** A new page starts with one full-width row holding an empty text block. */
 function startingRows(type: PageType, owner: string | null, menus: StandardMenus, id: NewId): PageRow[] {
@@ -192,7 +220,7 @@ export function PageEditor({
   notice = null,
   savedParts,
   terms: initialTerms,
-  gridTerms = {},
+  gridTerms = NO_TERMS,
   fieldData: initialFieldData = EMPTY_DATA,
   fieldRoles = [],
   context,
@@ -512,16 +540,7 @@ export function PageEditor({
   // Leaving with unsaved changes asks first, by a link in the admin and the browser's Back too (`useLeaveGuard`, D787).
   const guard = useLeaveGuard(dirty || themeDirty);
 
-  // The page checker (wave 1, 1e): what a reader, a screen reader or the checkout's policy would meet, as the page stands now. A checker that
-  // throws on odd content is not allowed to stop the editor: the tab then says it is not available, and the server asks again on publish.
-  const checkout = context.check?.checkoutPageId != null && saved?.id === context.check.checkoutPageId;
-  const issues = useMemo<PageIssue[] | null>(() => {
-    try {
-      return pageIssues(content, { ...(context.check && { theme: { sets: context.check.theme } }), checkout, siteCss: `${textStyles.css}\n${context.siteCss}`, ...(shape === "footer" && { footer: { storeId: context.owner } }) });
-    } catch {
-      return null;
-    }
-  }, [content, context.check, checkout, shape, context.owner, context.siteCss, textStyles.css]);
+  const { issues, blockingNow } = usePageChecks({ content, context, savedId: saved?.id, shape, textCss: textStyles.css });
 
   // Saves the page (as a draft, or published); true when it was saved. *Schedule* (D341) saves a changed draft first through it.
   const save = async (publish: boolean, acknowledged?: string[]): Promise<boolean> => (await saveNow(publish, acknowledged)).ok;
@@ -616,7 +635,7 @@ export function PageEditor({
 
   // Publish: a blocking problem (the checkout page's refusals are the server's to say) is asked about first; a draft is never held back.
   const requestPublish = () => {
-    const blocking = issues ? blockingIssues(issues).filter((i) => i.rule !== "pay_page_block") : [];
+    const blocking = blockingNow();
     if (blocking.length > 0) setAsking(blocking);
     else submit(true);
   };
@@ -723,7 +742,7 @@ export function PageEditor({
   const pageName = content.title.trim() || `${dual?.kindName ?? ""} (${dw.untitled.toLowerCase()})`;
   const dualSave = useEffectEvent((publish: boolean, acknowledged?: string[]) => saveNow(publish, acknowledged));
   // A saved template is never published: nothing to ask before Publish both.
-  const dualBlocking = useEffectEvent(() => (issues && !template ? blockingIssues(issues).filter((i) => i.rule !== "pay_page_block") : []));
+  const dualBlocking = useEffectEvent(() => (template ? [] : blockingNow()));
   const dualCss = useEffectEvent((css: string) => changeCss(css));
   // Saved parts changed on the other page reach this one's sidebar and uses (D98).
   const takeParts = useEffectEvent((next: SavedPart[]) => updateParts(next, false));
@@ -785,6 +804,8 @@ export function PageEditor({
         variantOf: context.variantOf ?? null,
       }
     : null;
+
+  const grid = useBuilderGrid({ context, pageId: saved?.id ?? null, terms, gridTerms, shape });
 
   // Leaving for another editor asks first about changes not saved, on either page of a dual page (`guard.leave`): nothing here is kept on the way.
   const leaveFor = (address: string) =>
@@ -908,31 +929,7 @@ export function PageEditor({
         }}
         box={canvasBox(context.type, content, context.theme?.settings?.layout.box)}
         themeTab={context.theme?.settings && context.actions.saveThemeTab ? { settings: context.theme.settings, save: context.actions.saveThemeTab } : null}
-        grid={{
-          pageId: saved?.id ?? null,
-          owner: context.owner,
-          pageTerms: context.type === "page" ? terms : (gridTerms.page ?? []),
-          pageChoices: context.parents ?? [],
-          articleTerms: context.type === "article" ? terms : (gridTerms.article ?? []),
-          stores: context.gridStores,
-          menus: context.menus,
-          menusHref: context.menusHref,
-          plans: context.plans,
-          ownPlans: context.ownPlans,
-          planGroups: context.planGroups ?? [],
-          showroom: context.showroom === true,
-          showroomOffer: context.showroomOffer ?? null,
-          adventLocked: context.adventLocked === true,
-          adventOffer: context.adventOffer ?? null,
-          showroomWords: context.panelWords ?? null,
-          timeZone: context.timeZone,
-          extensionChoices: context.extensionChoices ?? null,
-          themeStore: context.themeStore ?? null,
-          features: context.features ?? null,
-          shape,
-          contentTypes: context.contentTypes ?? [],
-          actions,
-        }}
+        grid={grid}
         aside={
           <>
             {others.length > 0 && (
