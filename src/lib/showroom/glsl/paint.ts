@@ -1,5 +1,6 @@
 // Painted plaster, and the white plastic of what is screwed to it (D1080). Part of `photo-shaders.ts`.
 
+import { RAIL_OFFSET } from "../options";
 import { LEDGE } from "../solid";
 import { BEAM } from "./straight";
 import { f, id } from "./words";
@@ -47,7 +48,7 @@ void lidded(inout Face s, vec3 p, float wide) {
   vec4 w = wallsAt(p);
   vec2 mid = 0.5 * (w.xz + w.yw), half_ = 0.5 * (w.yw - w.xz), at = p.xz - mid;
   // Between the lamp rail and the opening in the roof, where nothing else is.
-  float line = 0.5 * (half_.x - 1.25 + 0.36 * half_.x), blur = max(0.0006, 0.7 * wide);
+  float line = 0.5 * (half_.x - ${f(RAIL_OFFSET)} + 0.36 * half_.x), blur = max(0.0006, 0.7 * wide);
   vec2 lid = vec2(abs(at.x) - line, abs(at.y) - 0.6 * half_.y);
   float round_ = length(lid);
   if (round_ < 0.06) {
@@ -110,7 +111,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     filled = 1.0 - smoothstep(0.6, 1.25, length(off * vec2(1.0, 0.8)) / (0.03 + 0.03 * lot.y) + 0.6 * cloud.x);
   }
   float stipple = roll * (0.9 + 0.4 * laid) * (1.0 - 0.6 * brushed) * (1.0 - 0.7 * filled);
-  vec2 fine = texture(uPlaster, q / 0.61).rg - 0.5;
+  vec2 fine = texture(uPlaster, q / 0.43).rg - 0.5;
   lean += 0.105 * (stipple + 0.12 * hand) * fine;
   // Laid on by hand: the trowel's swells and ridges, lighter where it pressed.
   if (hand > 0.0) {
@@ -125,7 +126,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   s.tone *= 1.0 - 0.006 * brushed * roll + 0.008 * filled;
   s.rough *= 1.0 - 0.06 * filled - 0.05 * brushed * roll + 0.08 * laid * roll;
   // Relief too fine for a dot to show still spreads what the paint mirrors.
-  float lost = 0.019 * stipple * smoothstep(0.0004, 0.004, wide), dull = s.rough * s.rough;
+  float lost = 0.019 * stipple * smoothstep(0.0003, 0.003, wide), dull = s.rough * s.rough;
   s.rough = sqrt(sqrt(dull * dull + 2.0 * lost * lost));
 
   if (over) { s.n = normalize(s.n); lidded(s, p, wide); return; }
@@ -154,7 +155,9 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   }
   s.n = normalize(s.n);
 }
-// White plastic: sockets, a switch, a small box with a window, and the detector on the ceiling. at: from the plate's middle, ten metres off for each kind (fittings in solid.ts).
+// How far a place is from a stroke with round ends.
+float limb(vec2 q, vec2 a, vec2 b, float half_) { vec2 d = b - a; return length(q - a - d * clamp(dot(q - a, d) / dot(d, d), 0.0, 1.0)) - half_; }
+// White plastic: sockets, a switch, a small box with a window, the plate over the way out, and the detector on the ceiling. at: from the plate's middle, ten metres off for each kind (fittings in solid.ts).
 void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   float kind = floor(at.x / 10.0 + 0.5), blur = max(0.0004, 0.7 * wide);
   vec2 q = at - vec2(10.0 * kind, 0.0);
@@ -189,8 +192,28 @@ void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
     float glass = within(q - vec2(0.0, 0.018), vec2(0.022, 0.013));
     s.tone *= mix(1.0, 0.5, edge(glass, blur));
     s.rough = mix(s.rough, 0.08, edge(glass, blur));
-    s.tone *= 1.0 - 0.6 * edge(glass - 0.004, blur) * step(0.5, fract(q.x * 210.0)) * step(abs(q.y - 0.018), 0.005);
+    // Two figures for how warm it is, two for how damp, each of seven bars, some of them lit.
+    vec2 w = (q - vec2(0.0, 0.018)) / 0.0024;
+    w.x = sign(w.x) * max(abs(w.x) - 1.1, 0.0);
+    float k = clamp(floor(w.x / 3.0 + 2.0), 0.0, 3.0);
+    vec2 g = vec2(w.x - 3.0 * (k - 1.5) + 0.12 * w.y, w.y);
+    int bars = k < 0.5 ? 79 : k < 1.5 ? 80 : k < 2.5 ? 114 : 127, lying = int(clamp(floor(g.y / 1.8 + 1.5), 0.0, 2.0)), standing = 3 + (g.x > 0.0 ? 1 : 0) + (g.y > 0.0 ? 2 : 0);
+    float thin = blur / 0.0024, flat_ = max(abs(g.x) - 0.75, abs(g.y - 1.8 * float(lying - 1)) - 0.2), tall = max(abs(abs(g.x) - 1.0) - 0.2, abs(abs(g.y) - 0.9) - 0.65);
+    s.tone *= 1.0 - 0.75 * max((1.0 - edge(flat_, thin)) * float((bars >> lying) & 1), (1.0 - edge(tall, thin)) * float((bars >> standing) & 1));
     for (int i = 0; i < 4; i++) s.tone *= 1.0 - 0.7 * (1.0 - edge(abs(q.y + 0.024 + 0.0045 * float(i)) - 0.0008, blur)) * step(abs(q.x), 0.018) * min(1.0, 0.0016 / max(wide, 0.0016));
+  } else if (kind == 4.0) {
+    // The way out, drawn by us: someone running through a door, and an arrow down to it. White on green, and green where they are in the door.
+    vec2 m = 100.0 * q + vec2(6.8, 0.0), a = 100.0 * q - vec2(7.2, 0.0);
+    float soft = 100.0 * blur, one = length(m - vec2(1.5, 3.9)) - 1.0;
+    one = min(one, limb(m, vec2(0.9, 2.0), vec2(-0.3, -0.7), 0.95));
+    one = min(one, min(limb(m, vec2(1.0, 2.2), vec2(3.0, 0.8), 0.42), limb(m, vec2(3.0, 0.8), vec2(4.1, 1.9), 0.4)));
+    one = min(one, min(limb(m, vec2(0.7, 2.4), vec2(-2.0, 2.1), 0.42), limb(m, vec2(-2.0, 2.1), vec2(-2.9, 0.3), 0.4)));
+    one = min(one, min(limb(m, vec2(-0.1, -1.0), vec2(2.3, -1.9), 0.58), limb(m, vec2(2.3, -1.9), vec2(1.7, -5.0), 0.5)));
+    one = min(one, min(limb(m, vec2(-0.4, -1.0), vec2(-1.6, -3.4), 0.58), limb(m, vec2(-1.6, -3.4), vec2(-4.5, -3.8), 0.5)));
+    float man = 1.0 - edge(one, soft), door = edge(within(m - vec2(1.7, 0.1), vec2(3.0, 5.7)), soft);
+    float arrow = min(max(abs(a.x) - 1.0, max(a.y - 4.4, -0.4 - a.y)), max(0.72 * (abs(a.x) - 0.95 * (a.y + 4.6)), a.y + 0.4));
+    float white = max(man + door - 2.0 * man * door, 1.0 - edge(arrow, soft));
+    s.tone = mix(s.tone, vec3(0.012, 0.19, 0.075), (1.0 - 0.94 * white) * edge(within(q, vec2(0.147, 0.072)), blur));
   } else if (p.y > uHigh.y - 0.05 && abs(n.y) < 0.5) {
     // Round a detector runs the grating the air goes in by.
     float down = uHigh.y - p.y;
@@ -222,4 +245,4 @@ vec3 veil(vec3 p, vec3 v, vec3 n, vec4 near, float rough, float f0) {
 }
 `;
 /** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or part of a bench has any to speak of. */
-export const RELIEF_STUFFS = ["wall", "ceiling", "plate", "seat", "steel"].map((stuff) => `vStuff == ${id(stuff as "wall")}`).join(" || ");
+export const RELIEF_STUFFS = (["wall", "ceiling", "plate", "seat", "steel"] as const).map((stuff) => `vStuff == ${id(stuff)}`).join(" || ");
