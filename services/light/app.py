@@ -1,0 +1,160 @@
+"""The light tracer on Modal (D1080). The store posts a room; a graphics card in the EU works out its light in a few minutes and puts the files
+in the store's own file store, `done.json` last. Nothing runs, and nothing is paid, between two rooms.
+
+Nobody can have a room traced but the store: a job names where its files go by addresses the store signed (`showroom-light` in its own file
+store, each good for one file and for two hours), and the first of them is written to before a graphics card is asked for. So the service holds
+no key of the store's, and the store none of the service's. Installed by `.github/workflows/light.yml`."""
+import json
+import os
+import time
+
+import modal
+
+app = modal.App("kaizen-light")
+
+# The only place files are put: the store's own file store.
+STORAGE = "https://ybsozesfuxuitoacntfo.supabase.co/storage/v1/object/upload/sign/showroom-light/"
+FILES = ("started.json", "room.json", *(f"{group}{part}.webp" for group in ("sky", "sun", "spots", "strips", "halo") for part in ("", "-low")), "done.json", "failed.json")
+SAMPLES = 256
+MOST_BYTES = 3_000_000
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+tracer = (
+    modal.Image.debian_slim(python_version="3.13")
+    # What Blender asks of the system, though it draws nothing on a screen.
+    .apt_install("libx11-6", "libxrender1", "libxfixes3", "libxi6", "libxkbcommon0", "libsm6", "libice6", "libgl1", "libxext6")
+    .pip_install("bpy==5.3.1", "numpy==2.5.5", "pillow==13.0.0")
+    .add_local_file(os.path.join(HERE, "trace.py"), "/light/trace.py")
+    .add_local_file(os.path.join(HERE, "pack.py"), "/light/pack.py")
+    .add_local_file(os.path.join(HERE, "sky.hdr"), "/light/sky.hdr")
+)
+front = modal.Image.debian_slim(python_version="3.13").pip_install("fastapi[standard]==0.168.4")
+
+
+def put(address, body, kind):
+    """One file to an address the store signed. True when it was taken."""
+    import urllib.error
+    import urllib.request
+
+    ask = urllib.request.Request(address, data=body, method="PUT", headers={"content-type": kind, "cache-control": "max-age=31536000", "x-upsert": "false"})
+    try:
+        with urllib.request.urlopen(ask, timeout=60) as answer:
+            return answer.status == 200
+    except urllib.error.HTTPError as error:
+        print(f"A file was refused: {error.code}")
+        return False
+
+
+def lit(job, samples):
+    """The room's files, by name, and what it took."""
+    import sys
+
+    sys.path.insert(0, "/light")
+    import numpy as np
+    from pack import packed
+    from trace import trace
+
+    light, ids, took, where = trace(job, "GPU", samples)
+    started = time.time()
+    files, off = {"room.json": json.dumps(job["room"], separators=(",", ":")).encode()}, {}
+    for group, a in light.items():
+        small, full, middle, most = packed(a.astype(np.float32), ids)
+        files[f"{group}-low.webp"], files[f"{group}.webp"] = small, full
+        off[group] = [round(middle, 4), round(most, 4)]
+    took["packing"] = time.time() - started
+    return files, {"where": where, "samples": samples, "seconds": {k: round(v, 1) for k, v in took.items()}, "off": off, "bytes": sum(len(f) for f in files.values())}
+
+
+@app.function(image=tracer, gpu=["L4", "A10"], region="eu", timeout=900, max_containers=2, scaledown_window=20, cpu=4, memory=16384)
+def light(job, to=None, samples=SAMPLES):
+    try:
+        files, told = lit(job, samples)
+    except Exception as error:
+        if to:
+            put(to["failed.json"], json.dumps({"problem": type(error).__name__}).encode(), "application/json")
+        raise
+    print(told)
+    if not to:
+        return files, told
+    for name, body in files.items():
+        if not put(to[name], body, "application/json" if name.endswith(".json") else "image/webp"):
+            raise RuntimeError(f"{name} was not taken")
+    put(to["done.json"], json.dumps(told).encode(), "application/json")
+
+
+def problem_of(job):
+    """What is wrong with a job, or None. Numbers and the names of materials are all there is in one."""
+    import math
+
+    def numbers(row, least, most):
+        return isinstance(row, list) and least <= len(row) <= most and all(isinstance(v, (int, float)) and math.isfinite(v) and abs(v) < 1e5 for v in row)
+
+    room, to = job.get("room"), job.get("to")
+    if not isinstance(room, dict) or not isinstance(to, dict):
+        return "no room"
+    if set(to) != set(FILES) or not all(isinstance(a, str) and a.startswith(STORAGE) and ".." not in a for a in to.values()):
+        return "not the store's own addresses"
+    if room.get("size") not in (512, 1024, 2048) or not isinstance(room.get("stuffs"), list) or not all(isinstance(s, str) and len(s) < 20 for s in room["stuffs"]):
+        return "not a room"
+    for name, least, most, count in (("pieces", 16, 20, 12000), ("shut", 9, 9, 400), ("touches", 9, 9, 800), ("spots", 9, 9, 60), ("strips", 11, 11, 400)):
+        rows = room.get(name)
+        if not isinstance(rows, list) or len(rows) > count or not all(numbers(row, least, most) for row in rows):
+            return f"{name} are not as they should be"
+    if not all(isinstance(r[0], int) and 0 <= r[0] < len(room["stuffs"]) for r in room["pieces"]):
+        return "a piece of nothing"
+    colours = job.get("colours")
+    if not isinstance(colours, dict) or not all(c in room["stuffs"] and numbers(v, 3, 3) and all(0 <= p <= 1 for p in v) for c, v in colours.items()):
+        return "colours are not as they should be"
+    return None
+
+
+@app.function(image=front, region="eu", timeout=90, max_containers=3)
+@modal.asgi_app(label="kaizen-light")
+def web():
+    from fastapi import FastAPI, Request
+    from fastapi.responses import JSONResponse
+
+    api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    @api.post("/")
+    async def ask(request: Request):
+        body = b""
+        async for part in request.stream():
+            body += part
+            if len(body) > MOST_BYTES:
+                return JSONResponse({"problem": "too large"}, 413)
+        try:
+            job = json.loads(body)
+        except ValueError:
+            return JSONResponse({"problem": "not a job"}, 400)
+        wrong = problem_of(job) if isinstance(job, dict) else "not a job"
+        if wrong:
+            return JSONResponse({"problem": wrong}, 400)
+        # Only the store can have signed an address this file is taken at, and each is good for one file.
+        import asyncio
+
+        if not await asyncio.to_thread(put, job["to"]["started.json"], b"{}", "application/json"):
+            return JSONResponse({"problem": "the addresses are not good"}, 403)
+        await light.spawn.aio({"room": job["room"], "colours": job["colours"]}, job["to"])
+        return JSONResponse({"ok": True}, 202)
+
+    return api
+
+
+@app.local_entrypoint()
+def sample(out: str = "light-sample", samples: int = SAMPLES):
+    """Traces the sample room and writes its files here: run after an install, to see that a card is found and how long a room takes."""
+    import gzip
+
+    with gzip.open(os.path.join(HERE, "sample.json.gz")) as f:
+        job = json.load(f)
+    began = time.time()
+    files, told = light.remote(job, None, samples)
+    told["whole"] = round(time.time() - began, 1)
+    os.makedirs(out, exist_ok=True)
+    for name, body in files.items():
+        with open(os.path.join(out, name), "wb") as f:
+            f.write(body)
+    with open(os.path.join(out, "done.json"), "w") as f:
+        json.dump(told, f)
+    print(json.dumps(told, indent=1))

@@ -1,0 +1,49 @@
+# Installs the showroom's light tracer on Modal (D1080, docs/showroom.md) when it changes, and traces a sample room with it. The store's own
+# deploy (ci.yml) does not wait for it: a room asks for its light after it is saved, and is shown in the ordinary look until that is there.
+# MODAL_TOKEN_ID and MODAL_TOKEN_SECRET are the owner's, in this repository's Actions secrets.
+name: Showroom light
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/light/**"
+      - ".github/workflows/light.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: showroom-light
+  cancel-in-progress: false
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+      MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: The keys are there
+        run: |
+          for name in MODAL_TOKEN_ID MODAL_TOKEN_SECRET; do
+            if [ -z "${!name}" ]; then echo "::error::The secret $name is missing or empty"; missing=1; fi
+          done
+          case "$MODAL_TOKEN_ID" in ak-*) ;; *) echo "::error::MODAL_TOKEN_ID does not begin with ak-"; missing=1 ;; esac
+          case "$MODAL_TOKEN_SECRET" in as-*) ;; *) echo "::error::MODAL_TOKEN_SECRET does not begin with as-"; missing=1 ;; esac
+          exit "${missing:-0}"
+      - run: pip install modal==1.7.1
+      - run: modal deploy services/light/app.py
+      - name: Trace the sample room
+        run: modal run services/light/app.py::sample --out light-sample
+      - uses: actions/upload-artifact@v7
+        with:
+          name: light-sample
+          path: light-sample
+          retention-days: 7
