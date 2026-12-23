@@ -18,8 +18,8 @@ const STORE = `/admin/${E2E_STORE}`;
 
 /**
  * The eight screens: their address (`{product}` and `{page}` are one of the store's own), who opens it, `prefetches` (the most router prefetch
- * requests allowed in the 3 s after load; each ceiling was written at the count measured then and may only fall) and `fetches` (the exact
- * paths, without query, of every other fetch or XHR request made in those 3 s, as the first run showed them). Guide's one read
+ * requests allowed until 3 s after the screen's own calls; each ceiling was written at the count measured then and may only fall) and
+ * `fetches` (the exact paths, without query, of every other fetch or XHR request made by then, as the first run showed them). Guide's one read
  * (`/api/guide`, D909) joined them on 26 November 2026: its record, places and words, instead of in every screen's document. The builder's
  * comments (`/api/page-comments`, D975) joined the builder's on 14 December 2026: one read of the page's comments, for the open count.
  * Held at the count of 14 November 2026, then at 0 on every screen by bloat review step 2.6 (19 November 2026: the orders list's new-draft link, the products
@@ -98,6 +98,11 @@ for (const screen of SCREENS) {
       const seen = watch(page);
       await page.goto(address);
       await page.waitForLoadState("load");
+      const id = address.split("/").pop() as string;
+      const named = screen.fetches.map((path) => path.replace("{page}", id)).sort();
+      // A screen makes its own calls once the browser is idle, which a busy machine reaches later than three seconds after load: the calls it
+      // is held to are waited for, and the three seconds after them show what else it asks for.
+      if (!MEASURE) for (const path of named) await expect.poll(async () => (await seen.all()).some((one) => one.path === path), { message: `${path} after load`, timeout: 20_000 }).toBe(true);
       await page.waitForTimeout(3000);
       const all = await seen.all();
       const prefetches = all.filter((one) => one.prefetch).map((one) => one.path);
@@ -105,8 +110,7 @@ for (const screen of SCREENS) {
       if (MEASURE) console.log(`[prefetch] ${screen.name}: ${prefetches.length} prefetches ${JSON.stringify(prefetches)}; fetches ${JSON.stringify(others)}`);
       else {
         expect(prefetches.length, `router prefetches after load:\n${prefetches.join("\n")}`).toBeLessThanOrEqual(screen.prefetches);
-        const id = address.split("/").pop() as string;
-        expect(others, "other fetches after load").toEqual(screen.fetches.map((path) => path.replace("{page}", id)).sort());
+        expect(others, "other fetches after load").toEqual(named);
         if (screen.name === "products") {
           const editors = prefetches.filter((path) => new RegExp(`^${STORE}/products/${UUID}`).test(path));
           expect(editors, "the list prefetches a product's editor").toEqual([]);

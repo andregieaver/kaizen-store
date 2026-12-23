@@ -139,6 +139,7 @@ Steps of the bloat review write their sentence under a heading of their own belo
   (ProseMirror) in no route's first load, and /pages/{page} in e2e/signed-in/admin-scripts.spec.ts at 2,010,000 (1,986,176 on 14 December
   2026). The CSS panel is fetched when first opened (`lazy/builder-panels.tsx`) and the two-page editor only where it is drawn
   (`lazy/dual-editor.tsx`): the editor's routes import it on the server, which put it in every page's first scripts, two pages or one.
+  A table's settings (`table-fields.tsx`, 23 December 2026) are fetched when they open, as every new part's are (`lazy/block-editors.tsx`).
 
 ### Migrations in tests (step 0.39)
 

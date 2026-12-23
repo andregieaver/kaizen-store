@@ -28,3 +28,6 @@ export const AdventStandIn = lazyView(dynamic(() => import("../advent-stand-in")
 export const ShowroomStandIn = lazyView(dynamic(() => import("../showroom-stand-in").then((m) => m.ShowroomStandIn)));
 /** A lock's email box's settings (D974): `block-fields.tsx` names them for the unlock component. */
 export const UnlockFields = lazyView(dynamic(() => import("../unlock-fields").then((m) => m.UnlockFields)));
+/** A table's settings (D194), its cells as a grid of fields among them: loaded with the settings of the one part that has them (D1080). */
+export const TableFields = lazyView(dynamic(() => import("../table-fields").then((m) => m.TableFields)));
+export const TableStyleFields = lazyView(dynamic(() => import("../table-fields").then((m) => m.TableStyleFields)));
