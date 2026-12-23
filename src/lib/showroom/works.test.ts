@@ -53,37 +53,40 @@ describe("the words on a plaque (D1080)", () => {
   const size = (font: string) => Number(/([\d.]+)px/.exec(font)![1]);
   const set = (title: string, lines: string[]) => plaqueWords(pen(), { title, lines }, printed(12), "sans-serif");
 
-  it("stand as they are where they fit", () => {
+  it("stand as they are where they fit, and the year by itself", () => {
     const words = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895"]);
-    expect(words.map(({ text }) => text)).toEqual(["Boats at Rest", "Arthur Wesley Dow", "Oil on canvas, 1895"]);
-    expect(words.map(({ font }) => size(font))).toEqual([25, 20, 18]);
-    expect(words.map(({ font }) => font.split(" ")[0])).toEqual(["600", "400", "400"]);
+    expect(words.map(({ text }) => text)).toEqual(["Boats at Rest", "Arthur Wesley Dow", "Oil on canvas", "1895"]);
+    expect(words.map(({ font }) => size(font))).toEqual([22, 19, 19, 19]);
+    expect(words.map(({ font }) => font.split(" ")[0])).toEqual(["600", "400", "400", "400"]);
   });
 
-  it("are set a little smaller rather than broken, so that the year stays with what the work is made of", () => {
-    const words = set("The Coiffure", ["Mary Cassatt", "Color aquatint and drypoint, 1890\u201391"]);
-    expect(words.map(({ text }) => text)).toEqual(["The Coiffure", "Mary Cassatt", "Color aquatint and drypoint, 1890\u201391"]);
-    expect(size(words[2].font)).toBeLessThan(18);
-    expect(size(words[2].font)).toBeGreaterThan(15.1);
+  it("part only a year from what stands before it, never a price or a size", () => {
+    const lines = (...given: string[]) => set("Boats", given).slice(1).map(({ text }) => text);
+    expect(lines("Color aquatint, 1890\u201391")).toEqual(["Color aquatint", "1890\u201391"]);
+    expect(lines("Ink, colour, about 1831")).toEqual(["Ink, colour", "about 1831"]);
+    expect(lines("42 \u00d7 59,4 cm", "Fra 12\u00a0490,00\u00a0kr")).toEqual(["42 \u00d7 59,4 cm", "Fra 12 490,00 kr"]);
+    expect(lines("Ink, wash and chalk")).toEqual(["Ink, wash and chalk"]);
   });
 
-  it("need no third line where a type a little smaller saves it", () => {
+  it("are set a little smaller rather than broken", () => {
+    const words = set("The Coiffure", ["Mary Cassatt", "Soft-ground etching on wove paper, 1890"]);
+    expect(words.map(({ text }) => text)).toEqual(["The Coiffure", "Mary Cassatt", "Soft-ground etching on wove paper", "1890"]);
+    expect(size(words[2].font)).toBeLessThan(19);
+    expect(size(words[2].font)).toBeGreaterThan(16.1);
+    expect(size(words[3].font)).toBe(19);
+  });
+
+  it("are broken as a typesetter does: after a comma, into even lines, and with no small word left hanging", () => {
+    const title = (text: string) => set(text, []).map((row) => row.text);
+    expect(title("The Bay of Marseille, Seen from L\u2019Estaque")).toEqual(["The Bay of Marseille,", "Seen from L\u2019Estaque"]);
+    expect(title("Under the Great Wave off Kanagawa")).toEqual(["Under the Great Wave", "off Kanagawa"]);
     const words = set("Skyline", ["Piet Mondrian", "Watercolor, ink and pencil on laid paper mounted on board, 1899"]);
-    expect(words.map(({ text }) => text)).toHaveLength(4);
+    expect(words.map(({ text }) => text).slice(2)).toEqual(["Watercolor, ink and pencil", "on laid paper mounted on board", "1899"]);
     expect(size(words[2].font)).toBeCloseTo(size(words[3].font), 6);
-    expect(size(words[2].font)).toBeLessThan(18);
-  });
-
-  it("are broken into even lines, and never leave a year alone", () => {
-    const words = set("The Bay of Marseille, Seen from L\u2019Estaque", ["Paul Cezanne", "Oil on canvas mounted on a composition board, 1885"]).map(({ text }) => text);
-    expect(words[0].length).toBeGreaterThan(15);
-    expect(words[1].length).toBeGreaterThan(15);
-    expect(words.at(-1)).toMatch(/^\S.*board, 1885$/);
-    expect(Math.abs(words.at(-1)!.length - words.at(-2)!.length)).toBeLessThan(12);
   });
 
   it("take a good grotesque where the store has no typeface of its own", () => {
-    expect(labelType("sans-serif")).toBe('"Helvetica Neue", Inter, Roboto, "Segoe UI", sans-serif');
+    expect(labelType("sans-serif")).toBe('"Helvetica Neue", Roboto, "Segoe UI", Helvetica, sans-serif');
     expect(labelType("Arial, sans-serif")).toContain("Helvetica Neue");
     expect(labelType('"Fraunces", serif')).toBe('"Fraunces", serif');
   });
@@ -92,13 +95,13 @@ describe("the words on a plaque (D1080)", () => {
     const long = "Colour aquatint and drypoint on laid paper, 1890 to 1891";
     const words = set("Woman Bathing", ["Mary Cassatt", long]);
     expect(words.length).toBeGreaterThan(3);
-    expect(words.slice(2).map(({ text }) => text).join(" ")).toBe(long);
+    expect(words.slice(2).map(({ text }) => text).join(" ")).toBe(long.replace(", 1890", " 1890"));
     for (const { text, font } of words) expect(text.length * 0.5 * size(font)).toBeLessThanOrEqual(276);
   });
 
   it("are set smaller where a card would be too full, and stay on it", () => {
     const words = set("The Wave off the Coast of Kanagawa, seen from the sea", ["Katsushika Hokusai, also known as Iitsu", "Woodblock print, ink and colour on paper, about 1831", "Demo store 2", "\u20ac 240"]);
-    expect(size(words[0].font)).toBeLessThan(25);
+    expect(size(words[0].font)).toBeLessThan(22);
     expect(size(words.at(-1)!.font)).toBeGreaterThan(11);
     for (const { at } of words) expect(at).toBeLessThanOrEqual(186);
   });
