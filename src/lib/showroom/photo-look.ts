@@ -2,7 +2,7 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS, TINTS } from "./options";
 import type { FloorKey, LampKey, MoodKey, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
@@ -14,8 +14,6 @@ export type LightName = (typeof LIGHTS)[number];
 /** Whether a room has glass on the garden: then the look has the garden's part of its shader, and draws the garden (`photo-garden.ts`). */
 export const glazed = ({ garden, cornerWest, cornerEast, garden2, corner2West, corner2East, passage }: RoomOptions): boolean =>
   garden || cornerWest || cornerEast || (PASSAGES[passage].rooms > 1 && (garden2 || corner2West || corner2East));
-/** Whether the photoreal look can draw a room with these choices: all but a mirror underfoot or overhead, which come with a step of their own. One it cannot keeps the ordinary look, and its settings say so (`photoWaits()`). */
-export const photoDraws = ({ floor, ceiling }: RoomOptions): boolean => floor !== "mirror" && ceiling !== "mirror";
 
 /** A colour as amounts of light, from the six digits it is written with. */
 export function amounts(hex: string): Triple {
@@ -128,6 +126,20 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
     usual: light,
   };
 }
+
+/** What silver behind glass gives back of the light, before the owner's own tint: glass is a little green. */
+const SILVER: Triple = [0.9, 0.925, 0.905];
+/** The mirrors a room has, each with what it leaves of the light it mirrors. */
+export interface Mirrors { floor?: Triple; ceiling?: Triple }
+export function mirrorsOf(options: Pick<RoomOptions, "floor" | "floorTint" | "ceiling" | "ceilingTint">): Mirrors {
+  const leaves = (hex: string) => by(amounts(hex), SILVER).map((v) => Math.round(v * 1e4) / 1e4) as Triple;
+  return {
+    ...(FLOORS[options.floor].mirror ? { floor: leaves(TINTS[options.floorTint].colour) } : {}),
+    ...(options.ceiling === "mirror" ? { ceiling: leaves(TINTS[options.ceilingTint].colour) } : {}),
+  };
+}
+
+export const hasMirror = (options: Pick<RoomOptions, "floor" | "ceiling">): boolean => FLOORS[options.floor].mirror || options.ceiling === "mirror";
 
 /** What a stuff is: its colour, how rough it is, how much light it mirrors seen straight on, and its grain. */
 export interface Made { tone: Triple; rough: number; mirrors: number; grain: number }
