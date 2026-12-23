@@ -286,12 +286,12 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       float vein = clamp(1.0 - a.g, 0.0, 1.0);
       tone = mix(vec3(1.0), a, a_.y < 0.22 ? 0.35 : 0.65 + 0.65 * a_.z) * (1.0 + (TILED ? 0.24 : 0.17) * shade) * (1.0 - (TILED ? 0.10 : 0.05) * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / (TILED ? 0.992 : 0.995);
       s.rough *= (1.0 + 0.8 * vein) * exp2((TILED ? 1.3 : 0.7) * shine);
-      // Black marble, an owner's or that of the black tiles, has white veins, as in the ordinary look (floors.ts): thin in one piece, thick in the next. Nothing seeps out of those, so
-      // they are only what stands out from the few centimetres round it.
+      // Black marble, an owner's or that of the black tiles, has white veins, as in the ordinary look (floors.ts): thin in one piece, thick in the next, and paler where they lie deeper in the
+      // stone. Nothing seeps out of those, so they are only what stands out from the few centimetres round it.
       float black = TILED ? dark : 1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)));
       if (black > 0.0) {
-        vein = slabAt(which, place, gx * k + vec2(0.025, 0.0), gy * k + vec2(0.0, 0.05)).g - a.g;
-        pale = black * (0.3 + 0.7 * a_.z) * smoothstep(0.05 + 0.08 * a_.y, 0.24, vein * min(grain, 1.0));
+        vein = slabAt(which, place, gx * k + vec2(0.05, 0.0), gy * k + vec2(0.0, 0.10)).g - a.g;
+        pale = black * (0.12 + 0.76 * a_.z) * smoothstep(0.02 + 0.09 * a_.y, 0.33, vein * min(grain, 1.0));
         if (TILED) tone = vec3(exp2(2.2 * shade) / 1.1) * (1.0 + 0.2 * (some.x - 0.5) * vec3(1.0, 0.0, -1.0));
       }
     } else {

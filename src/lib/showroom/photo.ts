@@ -413,7 +413,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
     [boxes, door] = [room.boxes, doorNumbers(room.plan.passage)];
     uniforms.uDoor.value.set(...door);
-    standNumbers(benchesOf(room.plan)).forEach((one, i) => uniforms.uStands.value[i].set(...one));
+    // The way people take round a bench is worn into the floor; where there is none, they walk straight through.
+    standNumbers(traced.pieces.some(({ stuff }) => stuff === "seat") ? benchesOf(room.plan) : []).forEach((one, i) => uniforms.uStands.value[i].set(...one));
     // The light may have been made before a room had a service door: there is none without its lever.
     const lever = traced.pieces.some(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
     uniforms.uLeaf.value.set(...leafNumbers(lever ? leafOf(room.plan, options.plaques) : null));
