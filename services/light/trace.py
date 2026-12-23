@@ -454,8 +454,9 @@ class Cleaner:
             self.sheets.append((*sheet, x, y))
             x, high = x + w, max(high, h)
         self.shape = (y + high, wide, 3)
-        # Each sheet is told as a colour of its own, so light is never smeared from one into the next.
-        shades = np.random.default_rng(3).random((len(self.sheets), 3)).astype(np.float32)
+        # Each sheet is told as a grey of its own, so light is never smeared from one into the next. As a colour it tinted what came out by up to
+        # two hundredths: two white walls met in a corner as pink and green.
+        shades = np.random.default_rng(3).random(len(self.sheets)).astype(np.float32)
         self.guide = np.zeros(self.shape, np.float32)
         for (_, _, w, h, x, y), shade in zip(self.sheets, shades):
             self.guide[y : y + h + 2 * m, x : x + w + 2 * m] = shade
@@ -467,7 +468,10 @@ class Cleaner:
             given[to_y : to_y + h + 2 * m, to_x : to_x + w + 2 * m] = beyond(part, known)
         cleaned, out = self.clean(given), np.zeros_like(a, np.float32)
         for x, y, w, h, to_x, to_y in self.sheets:
-            out[y : y + h, x : x + w] = cleaned[to_y + m : to_y + m + h, to_x + m : to_x + m + w]
+            part, known = cleaned[to_y + m : to_y + m + h, to_x + m : to_x + m + w], self.known[y : y + h, x : x + w]
+            # Taken as a whole a sheet keeps the light, and the colour, it was traced with.
+            was, now = (one[known].mean(0) for one in (a[y : y + h, x : x + w], part))
+            out[y : y + h, x : x + w] = part * np.clip(was / np.maximum(now, 1e-6), 0.95, 1.05)
         return np.where(self.known[..., None], out, 0)
 
     def clean(self, a):

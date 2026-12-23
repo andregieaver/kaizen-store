@@ -111,6 +111,11 @@ const FINE = { wall: 52, near: 210, ceiling: 52, well: 46, floor: 84, ledge: 40,
 const NEAR = 0.15;
 /** Where the pattern of wood cut across starts: the shader draws its rings rather than its grain there. */
 export const ENDS = 100;
+/** And of the lamps' parts, beside plain metal: the underside of the track (across it, then along it), and each lamp's head, so many numbers for every lamp. */
+export const TRACK = 10;
+export const HEADS = { from: 20, each: 20 };
+/** From the middle of a lamp's head to its open front, its back and its lens; and from there to where its light is reckoned to start. */
+export const HEAD = { front: 0.066, back: -HEAD_BACK, lens: 0.036, bore: 0.0295, light: 0.07 };
 /** Half the breadth of the smallest pool of light a spot is set to make at its work, where it has fallen to a half, in metres. */
 const POOL = 0.56;
 /** How fast a spot's beam falls off, and what it spills all round, as a share of what it sends where it points. */
@@ -273,7 +278,11 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     box(p, "ceiling", [first ? 0 : LEDGE.deep, last ? span : span - LEDGE.deep], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, ["z+"]);
     box(p, "ceiling", [first ? 0 : end, last ? span : span - end], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, ["y-", "y+"]);
     if (first || last) box(p, "ceiling", [0, span], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, [...(first ? (["x-"] as const) : []), ...(last ? (["x+"] as const) : [])]);
-    strips.push({ at: placeIn(p, span / 2, LEDGE.thick + 0.009, 0.04), half: times(p.x, span / 2 - 0.06), wide: 0.012, way: unit(add(times(p.z, 0.8), [0, 0.6, 0])), spread: 2, power: 1, group: "strips" });
+    // It comes in lengths, each a little weaker than the one before it: it is fed from one end.
+    const [lengths, run] = [3, span - 0.12];
+    for (let k = 0; k < lengths; k += 1) {
+      strips.push({ at: placeIn(p, 0.06 + (run * (k + 0.5)) / lengths, LEDGE.thick + 0.009, 0.04), half: times(p.x, run / lengths / 2 - 0.004), wide: 0.012, way: unit(add(times(p.z, 0.8), [0, 0.6, 0])), spread: 2, power: 1.05 - 0.05 * k, group: "strips" });
+    }
   }
 
   function buildCeiling(room: PlanRoom) {
@@ -332,11 +341,19 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const rz = room.z / 2 - RAIL_OFFSET;
     const y: Pair = [room.h - RAIL_HIGH, room.h];
     const w = RAIL_WIDE / 2;
+    // Its underside is open: the shader draws the slot the lamps hang in by how far across it a place is, told from TRACK on. The rails to the
+    // left and right of the room have that first in their pattern, the other two second.
+    const [deep, wide] = [2 * (rz + w), 2 * (rx - w)];
     for (const s of [-1, 1]) {
-      box(p, "metal", [s * rx - w, s * rx + w], y, [-rz - w, rz + w], FINE.small, ["x-", "x+", "y-", "z-", "z+"]);
+      box(p, "metal", [s * rx - w, s * rx + w], y, [-rz - w, rz + w], FINE.small, ["x-", "x+"]);
+      sheet("metal", placeIn(p, s * rx - w, y[0], -rz - w), [RAIL_WIDE, 0, 0], [0, 0, deep], FINE.small, { at: [TRACK, 0, RAIL_WIDE, deep] });
+      box(p, "metal", [s * rx - w, s * rx + w], y, [-rz - w, rz + w], FINE.small, ["z-", "z+"]);
       touches.push({ o: placeIn(p, s * rx - w, room.h, -rz - w), u: [RAIL_WIDE, 0, 0], v: [0, 0, 2 * (rz + w)] }, { o: placeIn(p, -rx, room.h, s * rz - w), u: [2 * rx, 0, 0], v: [0, 0, RAIL_WIDE] });
-      box(p, "metal", [-rx + w, rx - w], y, [s * rz - w, s * rz + w], FINE.small, ["z-", "z+", "y-"]);
+      box(p, "metal", [-rx + w, rx - w], y, [s * rz - w, s * rz + w], FINE.small, ["z-", "z+"]);
+      sheet("metal", placeIn(p, -rx + w, y[0], s * rz - w), [wide, 0, 0], [0, 0, RAIL_WIDE], FINE.small, { at: [-wide, TRACK, wide, RAIL_WIDE] });
     }
+    // In one corner the track is fed: a block a little larger than itself.
+    box(p, "metal", [-rx - w - 0.0015, -rx + w + 0.0015], [y[0] - 0.0015, y[1]], [rz - 0.14, rz + w + 0.0015], 0, ["x-", "x+", "y-", "z-", "z+"]);
   }
 
   function buildPassage() {
@@ -546,26 +563,27 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     box(q, "metal", [-0.02, 0.02], [joint - 0.009, joint + 0.009], [-0.01, 0.01], 0);
     // The head, a cylinder of sixteen sides, open in front down to its lens.
     const a = unit(cross(aim, [0, 1, 0]));
-    const head: Place = { o: at, x: a, y: cross(a, aim), z: aim };
-    const [front, back, lens] = [0.066, -0.064, 0.036];
+    const head: Place = { o: at, x: a, y: cross(aim, a), z: aim };
+    const { front, back, lens, bore } = HEAD;
+    // Every part of it says which lamp it is of: the shader makes it round, and draws what is turned into it, by where that lamp hangs and points.
+    const mine = HEADS.from + HEADS.each * i;
     const disc = (z: number, r: number, stuff: Stuff, hole: number, faces: 1 | -1, more: Partial<Sheet> = {}) =>
-      sheet(stuff, placeIn(head, -faces * r, -r, z), times(head.x, faces * 2 * r), times(head.y, 2 * r), stuff === "metal" ? FINE.small : 0, { cut: { kind: "disc", hole }, ...more });
+      sheet(stuff, placeIn(head, -faces * r, -r, z), times(head.x, faces * 2 * r), times(head.y, 2 * r), stuff === "metal" ? FINE.small : 0, { cut: { kind: "disc", hole }, at: [mine + 17, 0, 0, 0], ...more });
     const tube = (r: number, z: Pair, inwards: boolean) => {
       const sides = 16;
       for (let k = 0; k < sides; k += 1) {
         const [f, g] = [(k / sides) * 2 * Math.PI, ((k + 1) / sides) * 2 * Math.PI];
         const [from, to] = [placeIn(head, r * Math.cos(f), r * Math.sin(f), z[0]), placeIn(head, r * Math.cos(g), r * Math.sin(g), z[0])];
         const edge = add(to, times(from, -1));
-        // How far round the head the side stands is its pattern's first number: the shader rounds the head's sheen by it.
-        sheet("metal", inwards ? to : from, inwards ? times(edge, -1) : edge, times(aim, z[1] - z[0]), FINE.small);
+        sheet("metal", inwards ? to : from, inwards ? times(edge, -1) : edge, times(aim, z[1] - z[0]), FINE.small, { at: [mine + k, z[0], 1, z[1] - z[0]] });
       }
     };
     tube(HEAD_RADIUS, [back, front], false);
-    tube(0.0295, [lens, front], true);
-    disc(front, HEAD_RADIUS, "metal", 0.0295 / HEAD_RADIUS, 1);
+    tube(bore, [lens, front], true);
+    disc(front, HEAD_RADIUS, "metal", bore / HEAD_RADIUS, 1);
     disc(back, HEAD_RADIUS, "metal", 0, -1);
-    disc(lens, 0.0295, "lens", 0, 1, { seenOnly: true, work: i });
-    const from = add(at, times(aim, front + 0.004));
+    disc(lens, bore, "lens", 0, 1, { seenOnly: true, work: i });
+    const from = add(at, times(aim, HEAD.light));
     const to = add([placement.x, placement.y, placement.z], times(from, -1));
     const far = long(to);
     // A lens is chosen by how large a pool it is to make, at least somewhat over a metre across: a narrower one where the lamp hangs higher.

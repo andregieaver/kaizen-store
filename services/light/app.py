@@ -70,7 +70,7 @@ def lit(job, samples):
 EU = {"region": "eu", "routing_region": "eu-west"}
 
 
-@app.function(image=tracer, gpu=["L4", "A10"], timeout=900, max_containers=4, scaledown_window=20, cpu=4, memory=16384, **EU)
+@app.function(image=tracer, gpu=["L4", "A10"], timeout=900, max_containers=8, scaledown_window=20, cpu=4, memory=16384, **EU)
 def trace_room(job, to=None, samples=SAMPLES):
     try:
         files, told = lit(job, samples)
@@ -154,7 +154,7 @@ def door():
 
 @app.local_entrypoint()
 def sample(rooms: str, out: str = "light-sample", samples: int = SAMPLES):
-    """Traces some rooms ({name: job}, made by `jobs.ts`) and writes their files here, a folder for each: run after an install, to see that a
+    """Traces some rooms ({name: job}, made by `jobs.ts` from a list like `looks.json`) and writes their files here, a folder for each: run after an install, to see that a
     card is found, how long a room takes and what comes out."""
     with open(rooms) as f:
         jobs = json.load(f)

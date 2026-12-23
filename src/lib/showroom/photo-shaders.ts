@@ -8,7 +8,7 @@
 import { FLOOR } from "./glsl/floor";
 import { CURVE, PRESSED } from "./glsl/film";
 import { LAMPS } from "./glsl/lamps";
-import { PAINT } from "./glsl/paint";
+import { PAINT, RELIEF_STUFFS } from "./glsl/paint";
 import { RAYS } from "./glsl/rays";
 import { SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
@@ -17,7 +17,8 @@ import { WOOD } from "./glsl/wood";
 import { id } from "./glsl/words";
 import { SLAT, STUFFS } from "./solid";
 
-export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, PLASTER_FRAGMENT } from "./glsl/film";
+export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT } from "./glsl/film";
+export { PLASTER_FRAGMENT } from "./glsl/plaster";
 export { PANE_FRAGMENT, PANE_VERTEX } from "./glsl/sky";
 
 export const PHOTO_COMMON = /* glsl */ `
@@ -62,10 +63,12 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   if (stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
   else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n, wide, near);
   else if (stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
-  else if (stuff == ${id("plate")}) plateFace(s, n, at, wide);
-  else if (stuff == ${id("slat")}) slatFace(s, at, wide, near);
+  else if (stuff == ${id("plate")}) plateFace(s, p, n, at, wide, near);
+  else if (stuff == ${id("slat")}) slatFace(s, p, at, wide, near);
   else if (stuff == ${id("seat")}) seatFace(s, at, wide, near);
-  else if (stuff == ${id("lacquer")}) lacquerFace(s, p, n, near);
+  else if (stuff == ${id("lacquer")}) lacquerFace(s, p, n, at, wide, near);
+  else if (stuff == ${id("steel")}) steelFace(s, p, n, wide, near);
+  else if (stuff == ${id("gap")}) gapFace(s, p);
   else if (stuff == ${id("blind")}) clothFace(s, p, n, at, wide, near);
   return s;
 }
@@ -215,10 +218,10 @@ void main() {
     s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
   }
 #else
-  if (vStuff == ${id("seat")} || vStuff == ${id("steel")} || vStuff == ${id("plate")} && vHole < 0.0) {
-    // So are those of a bench and of what is screwed to a wall.
+  if (vStuff == ${id("seat")} || vStuff == ${id("steel")} || vStuff == ${id("plate")} && vHole < 0.0 || vStuff == ${id("ceiling")} && min(vSize.x, vSize.y) < 0.15 || vStuff == ${id("slat")} && wide < 0.006) {
+    // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
-    float round_ = vStuff == ${id("seat")} ? 0.0028 : 0.0014, reach = max(round_, wide);
+    float round_ = vStuff == ${id("seat")} || vStuff == ${id("ceiling")} ? 0.0028 : 0.0014, reach = max(round_, wide);
     vec3 U = normalize(cross(abs(N.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), N)), W = cross(N, U);
     // Which of the two the piece's first edge runs along is told by how its place changes over the screen.
     vec3 along = normalize(dFdx(vPlace) * dFdx(vDisc.x) + dFdy(vPlace) * dFdy(vDisc.x) + 1e-9 * U);
@@ -230,6 +233,11 @@ void main() {
   }
 #endif
   float sunny = 0.0;
+  if (vStuff == ${id("gap")}) L = vec3(0.35 * uUsual);
+  vec3 around_ = L;
+#ifndef WORK
+  if (${RELIEF_STUFFS}) L *= max(dot(s.n, N + comes(vPlace, N, L)), 0.15);
+#endif
   if (!pane) {
     sunny = sunAt(vPlace, s.n, wide, turn);
     // What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
@@ -280,11 +288,14 @@ void main() {
   }
 #endif
   bool plaster = vStuff == ${id("wall")} || vStuff == ${id("ceiling")};
-  // Matt paint mirrors so little, and so blurred, that it waits until the visitor stands still.
+  // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then the light on it stands for what they find.
+  if (plaster && uRest < 0.5 && s.rough >= 0.35) sum += 0.8 * around_ * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
   bool shiny = afar || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && vStuff != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && uRest > 0.5 || uSkyLit.g < 0.2 * uUsual);
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = vPlace, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
+    // Fine scratches and dust in the lacquer light up round a lamp mirrored in it.
+    if (vStuff == ${id("lacquer")} && wide < 0.02) sum += (0.03 + 0.5 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.004, 0.0012, wide)) * gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41));
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
     for (int k = 0; k < 3; k++) {
