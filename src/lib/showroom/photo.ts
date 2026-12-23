@@ -27,7 +27,7 @@ import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { kindsOf } from "./photo-kinds";
-import { amounts, cameraFor, FLOOR_SCANS, glowOf, LAID, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY } from "./photo-look";
+import { amounts, cameraFor, FLOOR_SCANS, glowOf, LAID, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -36,7 +36,7 @@ import { kitsOf, programsOf } from "./programs";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { benchesOf, cross, LEDGE, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers, standNumbers } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers, standNumbers, widensFor } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -242,6 +242,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let keepSheets = false; // the owner is at the dimmers: every kind of light stays on the graphics card
   let look: PhotoLook | null = null;
   let opened = 0; // how far the camera is open for the light the works hang in, in stops
+  let [deepened, dimmed] = [1, 0]; // how deep it shows the shadows, and whether it is dark away from the works
+  let [boxes, door]: [readonly HungBox[], ReturnType<typeof doorNumbers>] = [[], [0, 0, 0, 0]]; // the works, and the opening between the two rooms
   let roof: RoofNumbers | null = null;
   let glasses: Glass[] = [];
   const mix = adding(pass(S.MIX_FRAGMENT, { uLow: { value: null }, uFull: { value: null }, uWeight: { value: new THREE.Vector3() } }));
@@ -379,7 +381,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
     if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
-    uniforms.uDoor.value.set(...doorNumbers(room.plan.passage));
+    [boxes, door] = [room.boxes, doorNumbers(room.plan.passage)];
+    uniforms.uDoor.value.set(...door);
     standNumbers(benchesOf(room.plan)).forEach((one, i) => uniforms.uStands.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
@@ -563,9 +566,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood, options.season);
-    const { open, white, usual, deep, works, cast } = cameraFor(options, look, setup.felt);
+    const { open, white, usual, deep, dim, works, cast } = cameraFor(options, look, setup.felt);
     opened = open;
-    uniforms.uDeep.value = deep;
+    deepened = deep;
+    dimmed = dim;
     uniforms.uHeld.value = works;
     // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
     if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
@@ -574,8 +578,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uBalance.value.copy(whiteBalance(white));
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
     film.uniforms.uGlow.value = look.glow;
-    film.uniforms.uLines.value.set(...look.lines);
-    half.uniforms.uSpill.value = look.spill;
     film.uniforms.uCorners.value = look.corners;
     return Promise.all([mixLights(), look.sun[1] > 0 ? clouds() : null]).then(() => undefined);
   }
@@ -626,15 +628,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const adds = fine && renderer.extensions.has("EXT_float_blend");
   if (adds) Object.assign(average, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor });
   const summed = () => sums[count % sums.length].texture;
-  const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uSpill: { value: 0 }, uUsual: uniforms.uUsual, uPressed: { value: true } });
+  const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
   const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
   const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
   const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
   const halves = [0, 1, 2, 3, 4, 5, 6].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
   film.uniforms.uAround.value = halves[0].texture;
-  const { uEye, uHung, uLensLit, uOpen } = uniforms;
-  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
+  const { uEye, uHung, uLensLit } = uniforms;
+  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen: { value: 0 }, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
   const glares = new THREE.Mesh(plane.geometry as THREE.BufferGeometry, glare);
   glares.frustumCulled = false;
   const dazzle = new THREE.Scene();
@@ -777,7 +779,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       glare.uniforms.uFrom.value = picture;
       glare.uniforms.uSeen.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
       glare.uniforms.uTall.value.set(1 / p[0], 1 / p[5]);
-      glare.uniforms.uShare.value = 1 / look!.glow;
       renderer.render(dazzle, flatCamera);
     }
     renderer.autoClear = clears;
@@ -805,33 +806,40 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     return 1 - t * t * (3 - 2 * t);
   };
 
-  /** How much further the camera closes for what is in the picture: by day, where that is mostly sky or sunlit floor. */
-  function closes(camera: THREE.PerspectiveCamera): number {
-    if (!roof || !look || look.sun[1] <= 0) return 0;
+  /** What the camera does for what is in the picture. By day it closes, by so many stops, where that is mostly sky or sunlit floor. In a dark room it opens, from 0 to 1, where no lit work is in it. */
+  function asks(camera: THREE.PerspectiveCamera): [number, number] {
+    if (!roof || !look || (look.sun[1] <= 0 && dimmed <= 0)) return [0, 0];
     camera.updateMatrixWorld();
     const m = camera.matrixWorld.elements;
     const high = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom;
     const view: View = { eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] };
     const mirrors: [boolean, boolean] = [uniforms.uMirror.value[0].w > 0, uniforms.uMirror.value[1].w > 0];
+    if (dimmed > 0) return [0, dimmed * widensFor(view, boxes, door, roof.high[1], mirrors)];
     // No further than a sunlit cloud asks for: under tinted glass it is not so bright.
     const most = Math.log2(0.62 * look.seenSky[1] * look.bare) + opened;
-    return Math.min(Math.max(0, most), closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY, roof.walls), mirrors));
+    return [Math.min(Math.max(0, most), closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY, roof.walls), mirrors)), 0];
   }
 
-  let shut = 0; // how far it has closed for that by now
+  let [shut, wide] = [0, 0]; // how far it has closed for that by now, and opened
   let shutAt = 0;
   let before: number[] = new THREE.Matrix4().elements.slice(); // where the camera was then
   /** It takes a moment over it, as an eye does, so nobody sees it happen. A view that is not the last one's next step starts with it done. */
-  function shuts(camera: THREE.PerspectiveCamera): number {
-    const wanted = closes(camera);
+  function adapts(camera: THREE.PerspectiveCamera, open: number) {
+    const wanted = asks(camera);
     const now = performance.now();
     const step = now - shutAt;
     const m = camera.matrixWorld.elements;
     const steps = step < 400 && m[8] * before[8] + m[9] * before[9] + m[10] * before[10] > 0.85 && Math.hypot(m[12] - before[12], m[14] - before[14]) < 0.8 && !setup.calm();
-    shut = steps ? shut + (wanted - shut) * (1 - Math.exp(-step * 0.0035)) : wanted;
+    [shut, wide] = [shut, wide].map((is, i) => (steps ? is + (wanted[i] - is) * (1 - Math.exp(-step * 0.0035)) : wanted[i]));
     shutAt = now;
     before = m.slice();
-    return shut;
+    const more = WIDE.stops * wide;
+    uniforms.uOpen.value = opened + Math.log2(open) - shut + more;
+    uniforms.uDeep.value = deepened * WIDE.deep ** wide;
+    // What burns out glares no wider for it: the lamps and the strips are as bright as they were.
+    glare.uniforms.uOpen.value = uniforms.uOpen.value - more;
+    glare.uniforms.uShare.value = 2 ** -more / look!.glow;
+    film.uniforms.uLines.value.set(...look!.lines).multiplyScalar(2 ** -more);
   }
 
   /** One picture while the visitor moves. `open`: how far their eye has opened up in the dark. `share`: how many of the page's dots each way it is drawn with; `thrift`: and that is not few enough. */
@@ -845,7 +853,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       moving = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
     }
     openNow = open;
-    uniforms.uOpen.value = opened + Math.log2(open) - shuts(camera);
+    adapts(camera, open);
     uniforms.uThrift.value = thrift;
     uniforms.uFrame.value = 0;
     if (dullLies()) takeDull(camera, w, h);
@@ -858,10 +866,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     show(camera, 1);
   }
 
+  const settled = (camera: THREE.PerspectiveCamera) => {
+    const [closed, opens] = asks(camera);
+    return Math.abs(shut - closed) < 0.08 && Math.abs(wide - opens) < 0.06;
+  };
   /** Whether the picture on show is still what the visitor sees from here. */
   function still(camera: THREE.PerspectiveCamera, open: number): boolean {
     camera.updateMatrixWorld();
-    return !stale && moving !== null && open === openNow && Math.abs(shut - closes(camera)) < 0.08 && nowFrom.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).equals(seenFrom);
+    return !stale && moving !== null && open === openNow && settled(camera) && nowFrom.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse).equals(seenFrom);
   }
 
   let restful: Kind | null = null; // the kind of room whose pictures at rest have their programs

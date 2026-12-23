@@ -26,6 +26,7 @@ import {
   type Rect,
   type StandView,
   type Standpoint,
+  type Work,
 } from "./hanging";
 
 /**
@@ -111,7 +112,7 @@ function faults(rooms: 1 | 2, count: number, style: FrameKey): string[] {
 
   const start = arrival(first);
   const down = floorAt(plan, start, { x: 0, y: -0.5, z: -1 });
-  if (!down || Math.abs(down.z - (start.z - 3)) > 1e-6) out.push("the floor is not where a downward look lands");
+  if (!down || Math.abs(down.z - (start.z - 2 * HANGING.eyeHeight)) > 1e-6) out.push("the floor is not where a downward look lands");
   if (regionOf(plan, start.x, start.z) !== 0) out.push("the visitor does not arrive in the first room");
 
   // Every walk a visitor is taken on: from the door to each work, from each work to the next, and back.
@@ -328,6 +329,24 @@ describe("works hung by hand", () => {
       const aim = { x: p.x - stand.x, y: p.y - stand.y, z: p.z - stand.z };
       expect(workAt(hung, stand, aim)?.index).toBe(p.index);
     }
+  });
+
+  it("is seen from a person's own height, a little from above, and one hung high or low nearly from its own", () => {
+    const view: StandView = { focal: 900, safeWidth: 900, safeHeight: 700 };
+    const seen = (item: Work, y?: number) => {
+      const plan = planHanging([y === undefined ? item : { ...item, pin: { room: 0, wall: "north", s: 0, y } }]);
+      const [p] = plan.placements;
+      const stand = standpoint(p, plan.rooms[0], view);
+      return { ...stand, hung: p.y, rise: (p.y - stand.y) / stand.distance };
+    };
+    expect(HANGING.eyeHeight).toBeGreaterThan(HANGING.centre);
+    expect(seen(outerSize(2.4, 2, FRAMES.black))).toMatchObject({ hung: HANGING.centre, y: HANGING.eyeHeight });
+    for (const item of [six[0], outerSize(0.3, 0.2, FRAMES.black)]) {
+      expect(seen(item).y).toBeGreaterThan(HANGING.centre + 0.04);
+      expect(seen(item).y).toBeLessThanOrEqual(HANGING.eyeHeight);
+    }
+    for (const [y, rise] of [[2.4, HANGING.tilt], [0.7, -HANGING.tilt]]) expect(seen(outerSize(0.6, 0.4, FRAMES.black), y).rise).toBeCloseTo(rise, 9);
+    expect(arrival(planHanging(six).rooms[0]).y).toBe(HANGING.eyeHeight);
   });
 });
 
