@@ -16,9 +16,9 @@ import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
-import { id } from "./glsl/words";
+import { f, id } from "./glsl/words";
 import { GLAZED, WORKS } from "./glsl/works";
-import { PLAQUE } from "./options";
+import { PLAQUE, STICKER } from "./options";
 import { SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT } from "./glsl/dull";
@@ -46,7 +46,7 @@ uniform vec4 uRim;                   // how much of each side of an opening the 
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
-uniform float uFrame, uRest, uDot, uHaze, uUsual;  // uUsual: the light the works hang in
+uniform float uFrame, uRest, uDot, uHaze, uUsual, uHeld;  // uUsual: the light the works hang in; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
 uniform vec3 uEye;
@@ -170,6 +170,7 @@ uniform vec2 uHalf;                  // half the work's size on the wall, its fr
 uniform vec3 uFacing;                // the way it faces
 uniform float uBar, uGlassy, uWood;
 uniform vec4 uSides;                 // a canvas's sides: their colour, and whether they have one
+uniform float uPainted;              // how far its picture is a painting (pictures.ts)
 ${WORKS}
 #else
 uniform sampler2D uSlats;            // where the light of the passage's slats lies (rays.ts, farSlats)
@@ -279,7 +280,9 @@ void main() {
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
     L += inTube(vStuff, vPlace, N, vAt);
   }
+  if (vStuff == ${id("plate")}) L *= uHeld;
 #ifdef WORK
+  L *= uHeld;
   if (vStuff == ${id("card")}) s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
   sum = picture ? ownColour(mine, L) : s.tone * L;
   if (glass) {
@@ -316,7 +319,9 @@ void main() {
   bool plaster = vStuff == ${id("wall")} || vStuff == ${id("ceiling")};
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then the light on it stands for what they find.
   if (plaster && uRest < 0.5 && s.rough >= 0.35) sum += 0.8 * around_ * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
-  if (vStuff == ${id("wall")} && s.rough > 0.36 && s.tone.g < 0.3) sum += smoothstep(0.36, 0.46, s.rough) * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
+  // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
+  float dim = vStuff == ${id("wall")} ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : 0.0;
+  if (dim > 0.0) sum += dim * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
   bool shiny = afar || glass || silver >= 0 || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && vStuff != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && uRest > 0.5 || uSunLit.g <= 0.0);
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
@@ -379,7 +384,8 @@ void main() {
       reach += met.far;
       vec3 rad;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
-      float most = uUsual * mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft));
+      // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch.
+      float most = uUsual * (glass ? 9.0 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
       vec3 fn = normalize(met.n);
@@ -422,6 +428,7 @@ void main() {
         o.tone = 0.9 * textureLod(uCard, cell + on * uCardWide, max(log2(max(cone / ${PLAQUE.wide.toFixed(3)} * uCardWide.x * float(textureSize(uCard, 0).x), 1e-4)) - 0.5, 0.0)).rgb;
       }
       if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
+      if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
       rad = painted ? ownColour(o.tone, light) : o.tone * light;  // a work has its own colours in a mirror, too
       bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
       // Matt paint has its faint bloom in a mirror as it has beside it.
@@ -513,7 +520,7 @@ uniform int uIn;
 #ifdef MANY
 flat in vec2 vSize;
 // How far outside a sticker a place is: a pill with round ends (textures.ts, sticker).
-float outside(vec2 q) { float r = 0.469 * vSize.y; return length(vec2(max(abs(q.x) - 0.5 * vSize.x + 0.5 * vSize.y, 0.0), q.y)) - r; }
+float outside(vec2 q) { return length(vec2(max(abs(q.x) - 0.5 * vSize.x + 0.5 * vSize.y, 0.0), q.y)) - ${f(0.5 - STICKER.clear)} * vSize.y; }
 #endif
 void main() {
 #ifdef MANY
@@ -553,5 +560,5 @@ void main() {
   }
   float straight;
   L += uSunLit * sunHere(vPlace, vWay, wide, vec2(0.0), straight);
-  outColor = vec4(pressed(own.rgb * uTint * L * leaves), own.a);
+  outColor = vec4(pressed(own.rgb * uTint * L * leaves * uHeld), own.a);
 }`;

@@ -19,6 +19,7 @@ import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, PROUD } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
+import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, mirrorsOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
@@ -167,6 +168,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uUnbalance: { value: new THREE.Matrix3() },
     uOpen: { value: 0 },
     uDeep: { value: 1 },
+    uHeld: { value: 1 },
   };
   // A room with a mirror or with windows has longer programs, and only such a room has.
   let silvered = setup.mirrors;
@@ -404,6 +406,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         uGlassy: { value: 0 },
         uWood: { value: 0 },
         uSides: { value: new THREE.Vector4() },
+        uPainted: { value: 0 },
       };
       add(seen.filter((piece) => piece.work === index), once(surface(own, "WORK")));
       return { work, index, own, shown: null };
@@ -516,9 +519,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood);
-    const { open, white, usual } = cameraFor(options, look, setup.felt);
+    const { open, white, usual, deep, works } = cameraFor(options, look, setup.felt);
     opened = open;
-    uniforms.uDeep.value = look.deep;
+    uniforms.uDeep.value = deep;
+    uniforms.uHeld.value = works;
     uniforms.uUsual.value = usual;
     uniforms.uBalance.value.copy(whiteBalance(white));
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
@@ -538,7 +542,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       const { pen, side, map: layers } = small;
       pen.setTransform(1, 0, 0, -1, 0, side);
       pen.drawImage(map.image as CanvasImageSource, 0, 0, side, side);
-      (layers.image.data as Uint8Array).set(pen.getImageData(0, 0, side, side).data, index * side * side * 4);
+      const dots = pen.getImageData(0, 0, side, side).data;
+      (layers.image.data as Uint8Array).set(dots, index * side * side * 4);
+      one.own.uPainted.value = painted(dots);
       layers.needsUpdate = true;
     }
     stale = true;
@@ -576,8 +582,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
   const halves = [0, 1, 2, 3, 4, 5, 6].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
   film.uniforms.uAround.value = halves[0].texture;
-  const { uEye, uHung, uLensLit, uUsual } = uniforms;
-  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uUsual, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
+  const { uEye, uHung, uLensLit, uOpen } = uniforms;
+  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
   const glares = new THREE.Mesh(plane.geometry as THREE.BufferGeometry, glare);
   glares.frustumCulled = false;
   const dazzle = new THREE.Scene();
