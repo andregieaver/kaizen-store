@@ -193,6 +193,9 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
       // An owner's black marble has white veins, as in the ordinary look (floors.ts).
       if (white) pale = (1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)))) * smoothstep(0.06, 0.42, vein * grain);
     }
+    // Close by the scan runs out of dots: the crystals of the marble and the grain of the limestone go on.
+    float fine = near ? 1.0 - smoothstep(0.0006, 0.0017, max(w.x, w.y)) : 0.0;
+    if (fine > 0.0) tone *= 1.0 + fine * mix(0.07, 0.20, dark) * (0.6 * field(l.at * 820.0, 51.0) + 0.4 * field(l.at * 310.0, 52.0) - 0.5);
     s.rough *= 1.0 + 0.25 * shine;
     gap = tiled ? 0.0012 : 0.0008; bevel = 0.0012; dirt *= 0.44;
     if (tiled) {
