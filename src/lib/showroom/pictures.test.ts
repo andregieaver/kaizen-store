@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { painted, sharpest } from "./pictures";
+import { painted, saysFlat, sharpest } from "./pictures";
 
 const work = (key: string, sizes = [480, 800, 1600]) => ({ key, sizes });
 
@@ -36,6 +36,11 @@ describe("which works get the strokes of a brush (D1080)", () => {
   it("are no photographs: from black to white in one hue, toned or not", () => {
     expect(painted(dots(2100, (s) => [255 * s, 255 * s, 255 * s]))).toBe(0);
     expect(painted(dots(2100, (s) => [250 * s, 232 * s, 200 * s]))).toBe(0);
+  });
+
+  it("are not those whose own words say that no brush made them so, in any store's language", () => {
+    for (const words of ["Kyoto, poster", "Print on canvas", "Kunstdruck auf Leinwand", "Lerretstrykk 50 × 70", "Giclée", "Fotokunst", "Color woodblock print, 1834", "Watercolor, 1899", "Akvarell på papir", "Umělecký tisk"]) expect(saysFlat(["Uten tittel", words]), words).toBe(true);
+    for (const words of ["Oil on jute canvas, 1888", "Impression, soleil levant", "Fjellheimen en vintermorgen", "Olje på lerret", "Printemps", "50 × 70 cm", "Acryl auf Leinwand"]) expect(saysFlat([words]), words).toBe(false);
   });
 
   it("go by what has a hue: a picture all but black gets none", () => {

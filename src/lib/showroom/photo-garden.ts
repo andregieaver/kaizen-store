@@ -4,9 +4,10 @@
 
 import * as THREE from "three";
 
-import type { Piece } from "./light-map";
-import type { MoodKey, SeasonKey } from "./options";
 import { OUTDOORS } from "./glsl/windows";
+import type { Piece } from "./light-map";
+import { before, behindMirror, horizonOf, rangeOf } from "./mirrored-eye";
+import type { MoodKey, SeasonKey } from "./options";
 import type { GardenSeen, Outside } from "./photo";
 import { SUN_WAY } from "./photo-look";
 
@@ -31,14 +32,26 @@ export const gardenLit = (mood: MoodKey, season: SeasonKey = "summer") => LIT[mo
 const LENS = { soft: 0.0023, focus: 4, late: 0.0014, air: 0.0005, leaf: 0.13, stray: 0.005, tell: 0.5 };
 /** How large leaves are, in metres: which of these is seen goes by how far off they stand. */
 const GRAINS = [0.12, 0.06, 0.03];
+/** How far aside, as an angle, a mirror's plates show the garden at most: they lean, wave and fall away at their edges (`glsl/mirror.ts`). */
+const ASIDE = 0.006;
 
 const VERTEX = /* glsl */ `
 in vec3 position;
 out vec3 vPlace;
 out float vFar;
-uniform mat4 projectionMatrix, viewMatrix;
-void main() { vPlace = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); vFar = gl_Position.w; }`;
-/** What a pane shows: the garden as it was drawn, as bright as this look has it. What the glass mirrors away the garden has taken off itself. */
+uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
+void main() {
+  vec4 place = modelMatrix * vec4(position, 1.0);
+  vPlace = place.xyz;
+  gl_Position = projectionMatrix * viewMatrix * place;
+  vFar = gl_Position.w;
+  // Nobody asks how deep a pane lies, and one that is nearer than a mirror must not be cut off by it.
+  gl_Position.z = 0.0;
+}`;
+/**
+ * What a pane shows: the garden as it was drawn, as bright as this look has it. What the glass mirrors away the garden has taken off itself. For
+ * a mirror (`uRaw`) the garden's light is left as it is: the room's own shader sees to that (`gardenSeen` in `glsl/mirror.ts`).
+ */
 const FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
@@ -47,8 +60,10 @@ in float vFar;
 out vec4 outColor;
 uniform sampler2D uFrom, uDepth;
 uniform vec4 uLit;
-uniform vec2 uStep, uSees, uRange;   // a dot of the picture; how much of it something takes that is as large as it is far off; and from where to where the eye sees
+uniform vec4 uRange;                 // how far off a place is, by where in the picture it is and how deep (mirrored-eye.ts)
+uniform vec2 uStep, uSees, uPart;    // a dot of the picture; how much of it something takes that is as large as it is far off; and how much of uFrom it is
 uniform vec3 uFromEye;
+uniform bool uRaw;
 ${OUTDOORS}
 vec3 three(vec3 p) {
   vec3 q = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -63,14 +78,15 @@ vec3 grains(vec3 p) {
   return mix(mix(mix(three(i), three(i + e.yxx), v.x), mix(three(i + e.xyx), three(i + e.yyx), v.x), v.y),
     mix(mix(three(i + e.xxy), three(i + e.yxy), v.x), mix(three(i + e.xyy), three(i + 1.0), v.x), v.y), v.z) - 0.5;
 }
+vec2 part(vec2 at) { return min(at, 1.0 - 0.5 * uStep) * uPart; }
 // Leaves are what is green, or as yellow and red as an autumn's; not stone, water, sky, bark or snow.
 float leafy(vec2 at) {
-  vec3 c = texture(uFrom, at).rgb;
+  vec3 c = texture(uFrom, part(at)).rgb;
   float most = max(max(c.r, c.g), 1e-4);
   return smoothstep(0.2, 0.4, 1.0 - c.b / most - 0.3 * smoothstep(0.0, 0.1, (c.r - c.g) / most));
 }
-// How far off that is which is seen there, in metres.
-float farAt(vec2 at) { return uRange.x * uRange.y / (uRange.y - texture(uDepth, at).r * (uRange.y - uRange.x)); }
+// How far off that is which is seen there, in metres; the sky is nowhere, and as good as this far.
+float farAt(vec2 at) { return uRange.w / min(dot(uRange.xyz, vec3(at, 1.0)) + texture(uDepth, part(at)).r, uRange.w / 480.0); }
 void main() {
   vec2 at = gl_FragCoord.xy * uStep;
   float lit = 1.0, soft = ${LENS.late.toFixed(4)};
@@ -101,17 +117,19 @@ void main() {
   }
   vec2 off = max(0.8, soft / uStep.x) * uStep;
   vec3 c = vec3(0.0);
-  for (int i = 0; i < 13; i++) { float turn = 0.3 + float(i) * 2.399963; c += texture(uFrom, at + off * sqrt((float(i) + 0.5) / 13.0) * vec2(cos(turn), sin(turn))).rgb; }
-  outColor = vec4(outdoors(c / 13.0 * lit, uLit), 1.0);
+  for (int i = 0; i < 13; i++) { float turn = 0.3 + float(i) * 2.399963; c += texture(uFrom, part(at + off * sqrt((float(i) + 0.5) / 13.0) * vec2(cos(turn), sin(turn)))).rgb; }
+  c *= lit / 13.0;
+  outColor = vec4(uRaw ? c : outdoors(c, uLit), 1.0);
 }`;
 
 interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3 }
+interface Dots { width: number; height: number }
 
-/** `edges`: with how many looks at each dot the garden is drawn, for a picture of so many dots (`photo-plan.ts`). */
-export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, edges }: Pick<GardenSeen, "made" | "lively"> & { edges: (dots: number) => number }) {
+/** `edges`: with how many looks at each dot the garden is drawn, for a picture of so many dots; `fine`: how its picture for a mirror is kept (`photo-plan.ts`). */
+export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, edges, fine }: Pick<GardenSeen, "made" | "lively"> & { edges: (dots: number) => number; fine: boolean }) {
   const lit = { value: new THREE.Vector4() };
   const nothing = { value: null as THREE.Texture | null };
-  const uniforms = { uLit: lit, uFrom: { ...nothing }, uDepth: { ...nothing }, uStep: { value: new THREE.Vector2() }, uSees: { value: new THREE.Vector2() }, uRange: { value: new THREE.Vector2() }, uFromEye: { value: new THREE.Vector3() } };
+  const uniforms = { uLit: lit, uFrom: { ...nothing }, uDepth: { ...nothing }, uStep: { value: new THREE.Vector2() }, uSees: { value: new THREE.Vector2() }, uPart: { value: new THREE.Vector2(1, 1) }, uRange: { value: new THREE.Vector4() }, uFromEye: { value: new THREE.Vector3() }, uRaw: { value: false } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   let own: THREE.WebGLRenderTarget | null = null;
   function drop() {
@@ -119,15 +137,30 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     own?.dispose();
   }
   /** The garden's picture of its own, as large as the one its panes are drawn into. It is all edges, which are smoothed here. */
-  function ownFor({ width, height }: THREE.WebGLRenderTarget): THREE.WebGLRenderTarget {
+  function ownFor({ width, height }: Dots): THREE.WebGLRenderTarget {
     const samples = edges(width * height);
     if (own && own.width === width && own.height === height && own.samples === samples) return own;
     drop();
     own = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples, depthTexture: new THREE.DepthTexture(width, height) });
     uniforms.uFrom.value = own.texture;
     uniforms.uDepth.value = own.depthTexture;
-    uniforms.uStep.value.set(1 / width, 1 / height);
     return own;
+  }
+  /** Draws the garden into that picture as an eye sees it, so much of it as `x`, `y`, `wide` and `high` say, in the first `dots` of it; and sets out what is drawn from it next. */
+  function drawInto(mine: THREE.WebGLRenderTarget, eye: THREE.PerspectiveCamera, { width, height }: Dots, x: number, y: number, wide: number, high: number) {
+    // There is one sun: the roof's patches of it and the garden's shadows go the same way.
+    garden()!.sun(SUN_WAY);
+    mine.viewport.set(0, 0, width, height);
+    mine.scissor.set(x, y, wide, high);
+    mine.scissorTest = true;
+    renderer.setRenderTarget(mine);
+    renderer.clear();
+    garden()!.drawn(eye, lit.value.w > 0 ? LENS.air : 0);
+    uniforms.uStep.value.set(1 / width, 1 / height);
+    uniforms.uPart.value.set(width / mine.width, height / mine.height);
+    uniforms.uSees.value.set(eye.projectionMatrix.elements[0] / 2, eye.projectionMatrix.elements[5] / 2);
+    uniforms.uFromEye.value.setFromMatrixPosition(eye.matrixWorld);
+    uniforms.uRange.value.set(...rangeOf(eye.projectionMatrix.elements));
   }
   const scene = new THREE.Scene();
   const panes: Pane[] = [];
@@ -140,8 +173,8 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     scene.clear();
   };
 
-  /** The stretch of the picture the panes in view take, in dots: the garden need not be drawn outside it. */
-  function stretch(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget): THREE.Vector4 {
+  /** The stretch of the picture the panes in view take, in dots: the garden need not be drawn outside it. `aside`: how far beside them, as an angle, it is looked up too. */
+  function stretch(camera: THREE.PerspectiveCamera, target: Dots, aside = 0): THREE.Vector4 {
     let [x0, y0, x1, y1] = [1, 1, -1, -1];
     seenFrom.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     for (const { mesh } of panes) {
@@ -156,38 +189,39 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
       }
     }
     // Some dots more on every side: a pane's picture is taken from beside it too, as far as the lens spreads and leaves stray.
-    const more = Math.ceil(LENS.soft * target.width + (LENS.stray / 2) * camera.projectionMatrix.elements[5] * target.height) + 1;
+    const more = Math.ceil(LENS.soft * target.width + ((LENS.stray + aside) / 2) * camera.projectionMatrix.elements[5] * target.height) + 1;
     const dot = (v: number, whole: number, by: number) => Math.min(whole, Math.max(0, Math.round((v * 0.5 + 0.5) * whole) + by));
     const [a, b] = [dot(x0, target.width, -more), dot(y0, target.height, -more)];
     return size.set(a, b, dot(x1, target.width, more) - a, dot(y1, target.height, more) - b);
   }
+  /** Which panes this eye sees, and whether it sees any. */
+  function looksOut(camera: THREE.PerspectiveCamera): boolean {
+    const at = camera.matrixWorld.elements;
+    inView.setFromProjectionMatrix(seenFrom.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const { mesh, box, n, at: o } of panes) mesh.visible = inView.intersectsBox(box) && n.x * (at[12] - o.x) + n.z * (at[14] - o.z) > 0;
+    return panes.some(({ mesh }) => mesh.visible);
+  }
+
+  // The garden as the mirror floor shows it, and in the other part of the same picture as the mirror ceiling does: what the floor shows lies over
+  // the horizon for the eye behind it, and what the ceiling shows under it. Upside down, as those eyes see it.
+  const mirrored = { uGardenIn: { value: null as THREE.Texture | null }, uGardenSees: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uGardenEnd: { value: new THREE.Vector2() } };
+  const behind = new THREE.PerspectiveCamera();
+  const placed = new THREE.Matrix4();
+  let held: THREE.WebGLRenderTarget | null = null;
+  // What a mirror shows goes through the same glass: a pane set right before that eye, as large as all it sees.
+  const whole = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+  whole.matrixAutoUpdate = false;
+  whole.frustumCulled = false;
 
   const outside: Outside = {
     fine: true,
-    seen(camera) {
-      if (!garden()) return false;
-      const at = camera.matrixWorld.elements;
-      inView.setFromProjectionMatrix(seenFrom.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      for (const { mesh, box, n, at: o } of panes) mesh.visible = inView.intersectsBox(box) && n.x * (at[12] - o.x) + n.z * (at[14] - o.z) > 0;
-      return panes.some(({ mesh }) => mesh.visible);
-    },
+    seen: (camera) => garden() !== null && looksOut(camera),
     moves: () => lively() || garden()?.fading() === true,
     draw(camera, target) {
-      const made = garden();
-      if (!made) return;
+      if (!garden()) return;
       const { x, y, z: w, w: h } = stretch(camera, target);
       if (w < 1 || h < 1) return;
-      // There is one sun: the roof's patches of it and the garden's shadows go the same way.
-      made.sun(SUN_WAY);
-      const mine = ownFor(target);
-      mine.scissor.set(x, y, w, h);
-      mine.scissorTest = true;
-      renderer.setRenderTarget(mine);
-      renderer.clear();
-      made.drawn(camera, lit.value.w > 0 ? LENS.air : 0);
-      uniforms.uSees.value.set(camera.projectionMatrix.elements[0] / 2, camera.projectionMatrix.elements[5] / 2);
-      uniforms.uFromEye.value.setFromMatrixPosition(camera.matrixWorld);
-      uniforms.uRange.value.set(camera.near, camera.far);
+      drawInto(ownFor(target), camera, target, x, y, w, h);
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
     },
@@ -195,6 +229,49 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
 
   return {
     outside,
+    /** The garden by way of the room's flat mirrors, for the room's shader (`gardenSeen` in `glsl/mirror.ts`). */
+    mirrored,
+    /**
+     * Draws the garden for the mirrors a picture of the room is about to show. `high`: how high the mirror floor and the mirror ceiling lie, null for
+     * one that is none. `page`: the dots of the finest such picture, `now`: those the window's garden has this time, `share`: how many of those each
+     * way this one has; 0: none, and the mirrors show the garden's picture of itself, which is coarser and taken from one place.
+     */
+    mirror(camera: THREE.PerspectiveCamera, high: readonly [number | null, number | null], page: Dots, now: Dots, share: number) {
+      mirrored.uGardenEnd.value.set(0, 0);
+      if (!garden() || share <= 0) return;
+      const dots = { width: Math.ceil(now.width * share), height: Math.ceil(now.height * share) };
+      const clears = renderer.autoClear;
+      renderer.autoClear = false;
+      high.forEach((at, i) => {
+        if (at === null) return;
+        behindMirror(camera, at, i === 0 ? 1 : -1, behind, placed);
+        if (!looksOut(behind)) return;
+        const line = Math.round((Math.min(Math.max(horizonOf(behind), -1), 1) * 0.5 + 0.5) * dots.height);
+        const { x, y, z: w, w: h } = stretch(behind, dots, ASIDE);
+        const [foot, top] = i === 0 ? [Math.max(y, line), y + h] : [y, Math.min(y + h, line)];
+        if (w < 1 || top - foot < 1) return;
+        if (!held || held.width !== page.width || held.height !== page.height) {
+          held?.dispose();
+          held = new THREE.WebGLRenderTarget(page.width, page.height, { ...(fine ? { type: THREE.HalfFloatType } : { colorSpace: THREE.SRGBColorSpace }), depthBuffer: false });
+          held.scissorTest = true;
+          mirrored.uGardenIn.value = held.texture;
+        }
+        // The window's own picture is lent for it, and is drawn anew after this one: the edges are smoothed there.
+        drawInto(ownFor(now), behind, dots, x, foot, w, top - foot);
+        before(behind, whole.matrix);
+        whole.updateMatrixWorld(true);
+        held.viewport.set(0, 0, dots.width, dots.height);
+        held.scissor.set(x, foot, w, top - foot);
+        renderer.setRenderTarget(held);
+        uniforms.uRaw.value = true;
+        renderer.render(whole, behind);
+        uniforms.uRaw.value = false;
+        const [a, b] = [dots.width / held.width, dots.height / held.height];
+        mirrored.uGardenSees.value[i].set(0.5 * a, 0, 0, 0.5 * a, 0, 0.5 * b, 0, 0.5 * b, 0, 0, 1, 0, 0, 0, 0, 1).multiply(placed);
+        mirrored.uGardenEnd.value.set(a - 0.5 / held.width, b - 0.5 / held.height);
+      });
+      renderer.autoClear = clears;
+    },
     /** The garden's light in this look, as the glass lets it through. */
     lit,
     light(mood: MoodKey, season: SeasonKey) {
@@ -221,6 +298,8 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
       clear();
       material.dispose();
       drop();
+      held?.dispose();
+      whole.geometry.dispose();
     },
   };
 }

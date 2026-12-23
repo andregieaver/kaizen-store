@@ -321,10 +321,11 @@ void main() {
   if (OF == ${id("gap")}) L = vec3(0.0);
   if (OF == ${id("gap")} && N.y > -0.5 && !ends || before) {
     // The joint at the foot of a wall has no light of its own on the sheet: it gets what lies on the floor before it. And the floor asks whether there is one: a door has none, nor has glass.
+    // A mirror floor throws nothing into it, and is wiped to its edge: dust would lie on the line there as a row of pale dashes, which a black wall shows.
     Met met;
     bool found = meets(before ? vec3(vPlace.x, 0.5 * JOINT_HIGH, vPlace.z) : vPlace + N * 0.0006, before ? -to : normalize(0.05 * N - vec3(0.0, vPlace.y, 0.0)), 1.0, false, met);
     if (before) joint *= found && int(mod(met.info, 64.0) + 0.5) == ${id("gap")} ? 1.0 : 0.0;
-    else if (found) { vec4 lit = pieceDot(met.piece, 4); L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb; }
+    else if (found && mirrorOf(${id("floor")}, vPlace, vec3(0.0, 1.0, 0.0)) < 0) { vec4 lit = pieceDot(met.piece, 4); L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb; }
   }
 #endif
   vec3 around_ = L;
@@ -434,6 +435,7 @@ void main() {
     float beside;
     bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
     int passed = 0;     // how many of them
+    int shown = 2;      // which of the two shows it: the floor (0), the ceiling (1), or neither by itself (2)
     bool by = false;    // this ray goes by the edge of what the last one met (mirror.ts, insideOf)
     vec3 d = -v, from = p, past, nearer, got;
     float takes = 1.0;
@@ -448,6 +450,7 @@ void main() {
         if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
         through *= plate.leaves;
         passed++;
+        shown = k == 0 ? silver : 2;
       } else {
         clear = clear && k == passed;
         vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
@@ -512,7 +515,7 @@ void main() {
         vec3 beyond = vec3(0.0);
         if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
 #ifdef GARDEN
-        else beyond = gardenAt(q, d, mirrored ? uDot : max(rough * rough, wide));  // a mirror spreads nothing: as fine as a dot sees it
+        else beyond = mirrored ? gardenSeen(q, d, shown) : gardenAt(q, d, max(rough * rough, uDot));
 #endif
         got = mix(min(beyond, vec3(most)), around, lost);
         sum += through * takes * got;
