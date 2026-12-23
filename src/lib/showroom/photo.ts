@@ -399,6 +399,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     });
     const frame = FRAMES[options.frames];
     const edge = CANVAS_EDGES[options.canvasEdge].colour;
+    // The sides of a canvas as a mirror shows them: in their own colour, or the picture carried round.
+    const side = STUFFS.indexOf("side");
+    if (edge) uniforms.uTone.value[side].set(...amounts(edge), stuffs.side.rough);
+    uniforms.uFine.value[side].y = edge ? 0 : 1;
     for (const { work, own } of hung) {
       const canvas = work.bare || !frame.bar;
       own.uBar.value = canvas ? 0 : frame.bar;

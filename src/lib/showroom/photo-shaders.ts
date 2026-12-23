@@ -14,6 +14,7 @@ import { SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { WOOD } from "./glsl/wood";
 import { id } from "./glsl/words";
+import { GLAZED, WORKS } from "./glsl/works";
 import { SLAT, STUFFS } from "./solid";
 
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT } from "./glsl/film";
@@ -158,6 +159,7 @@ uniform vec2 uHalf;                  // half the work's size on the wall, its fr
 uniform vec3 uFacing;                // the way it faces
 uniform float uBar, uGlassy, uWood;
 uniform vec4 uSides;                 // a canvas's sides: their colour, and whether they have one
+${WORKS}
 #else
 uniform sampler2D uSlats;            // where the light of the passage's slats lies (rays.ts, farSlats)
 uniform vec4 uLining;                // the first slat's middle, half the passage's width, its height, and how many slats there are
@@ -194,28 +196,32 @@ void main() {
   float gloss = 1.0;  // how much of what it mirrors is seen
   bool afar = false;
   int own = -1;
+  bool glass = false;  // it lies behind a pane of its own
+  float outward = 0.0;  // and that so far before it
 #ifdef WORK
-  bool picture = vStuff == ${id("work")} || vStuff == ${id("side")};
-  if (picture || vStuff == ${id("frame")} || vStuff == ${id("mount")}) own = uWork;
-  if (vStuff == ${id("frame")}) {
-    // The edges of a bar are taken off a little: there it turns from the way its face looks to the way its side does.
-    vec2 in_ = uHalf - abs(vAt);
-    float out_ = min(in_.x, in_.y), edge_ = min(out_, uBar - out_), reach = max(0.0009, wide);
-    if (dot(N, uFacing) > 0.9 && out_ < uBar) {
-      vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), aside = in_.x < in_.y ? X * sign(vAt.x) : vec3(0.0, sign(vAt.y), 0.0);
-      if (out_ > 0.5 * uBar) aside = -aside;
-      s.n = normalize(s.n + aside * 1.1 * (1.0 - smoothstep(0.0, reach, edge_)) * min(1.0, 0.0011 / reach));
-    }
+  bool picture = vStuff == ${id("work")} || vStuff == ${id("side")}, framed = vStuff == ${id("frame")}, mount = vStuff == ${id("mount")};
+  glass = uGlassy > 0.5 && ${GLAZED};
+  if (picture || framed || mount) own = uWork;
+  vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), mine = vec3(0.0);
+  if (framed) barSeen(s, N, X, uHalf - abs(vAt), wide);
+  else if (vStuff == ${id("side")}) {
+    vec2 in_ = (1.0 - abs(2.0 * vAt - 1.0)) * uHalf;
+    bool over = abs(N.y) > 0.5;
+    mine = clothSeen(s, vAt, 2.0 * uHalf, over ? in_.y : in_.x, over ? in_.x : in_.y, wide);
+    s.n = normalize(N + uFacing * turnsAt(over ? in_.y : in_.x, ROUND_CLOTH, wide));
+  } else if (picture) {
+    vec2 q = (vAt - 0.5) * vSize, in_ = 0.5 * vSize - abs(q);
+    mine = glass ? paperSeen(s, X, vAt, vSize, wide) : paintSeen(s, X, vAt, vSize, wide);
+    // Cloth goes on round its stretcher, and bends there.
+    if (uBar <= 0.0) s.n = normalize(s.n + X * sign(q.x) * turnsAt(in_.x, ROUND_CLOTH, wide) + vec3(0.0, sign(q.y) * turnsAt(in_.y, ROUND_CLOTH, wide), 0.0));
+    else L *= shadeInside(uHalf - uBar - abs(q), in_);
+  } else if (mount) {
+    // The card is white through and through, and whitest where its window is cut.
+    if (dot(N, uFacing) < 0.9) s.tone *= 1.07;
+    else L *= shadeInside(uHalf - uBar - abs(vAt), vec2(1.0));
   }
-  if (vStuff == ${id("work")} && uGlassy < 0.5) {
-    // A canvas: cloth on a stretcher is never quite flat, and seen close by it shows its threads, over one and under the next.
-    vec3 X = vec3(uFacing.z, 0.0, -uFacing.x);
-    vec2 q = (vAt - 0.5) * 2.0 * uHalf, lean = 0.05 * (texture(uPlaster, q / 2.3 + 0.17 * float(uWork)).rg - 0.5);
-    vec2 thread = q / 0.00085, over = fract(thread) - 0.5;
-    float near = 1.0 - smoothstep(0.00028, 0.0006, wide);
-    if (near > 0.0) lean += near * (mod(floor(thread.x) + floor(thread.y), 2.0) < 0.5 ? vec2(0.55, 0.2) : vec2(0.2, 0.55)) * over;
-    s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
-  }
+  // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
+  L *= 1.0 + 0.45 * (s.n.y - N.y);
 #else
   if (vStuff == ${id("seat")} || vStuff == ${id("steel")} || vStuff == ${id("plate")} && vHole < 0.0 || vStuff == ${id("ceiling")} && min(vSize.x, vSize.y) < 0.15 || vStuff == ${id("slat")} && wide < 0.006) {
     // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
@@ -248,24 +254,14 @@ void main() {
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
   }
 #ifdef WORK
-  if (picture) {
-    vec3 mine = vStuff == ${id("side")} && uSides.a > 0.5 ? uSides.rgb : texture(uPicture, clamp(vAt, 0.0, 1.0)).rgb;
-    sum = ownColour(mine, L);
-    s.rough = uGlassy > 0.5 ? 0.0 : 0.55;
-    s.f0 = uGlassy > 0.5 ? 0.011 : 0.03;
-  } else {
-    if (vStuff == ${id("card")}) s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw).rgb;
-    if (vStuff == ${id("frame")}) {
-      // The grain runs along each bar, and where two bars meet on the mitre there is a hairline.
-      vec2 in_ = uHalf - abs(vAt);
-      bool lying = in_.y < in_.x;
-      if (uWood > 0.5) {
-        s.tone *= texture(uOak, (lying ? vAt.yx : vAt.xy) / 1.1 + vec2(uCell.x + (lying ? 0.37 : 0.0), 0.0)).rgb;
-      }
-      float mitre = abs(in_.x - in_.y) * 0.7071;
-      if (dot(N, uFacing) > 0.9 && max(in_.x, in_.y) < uBar) s.tone *= 1.0 - 0.6 * (1.0 - smoothstep(0.0, max(0.0005, wide), mitre)) * min(1.0, 0.0006 / max(wide, 0.0006));
-    }
-    sum = s.tone * L;
+  if (vStuff == ${id("card")}) s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, uRest > 0.5 ? -1.0 : -0.4).rgb;
+  sum = picture ? ownColour(mine, L) : s.tone * L;
+  if (glass) {
+    // The pane, a finger's breadth of air before print and card alike. No frame hangs quite straight: its top stands a little further out than its foot, each its own way.
+    outward = 0.0022;
+    s.n = normalize(uFacing + X * 0.012 * (speck(vec3(float(uWork), 1.0, 6.0)) - 0.5) - vec3(0.0, 0.003 + 0.009 * speck(vec3(float(uWork), 2.0, 6.0)), 0.0));
+    s.rough = 0.0;
+    s.f0 = 0.013;
   }
 #else
   // What is behind a pane is drawn by itself and laid under this picture (film.ts): here it has only what it mirrors.
@@ -293,9 +289,9 @@ void main() {
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then the light on it stands for what they find.
   if (plaster && uRest < 0.5 && s.rough >= 0.35) sum += 0.8 * around_ * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
   if (vStuff == ${id("wall")} && s.rough > 0.36 && s.tone.g < 0.3) sum += smoothstep(0.36, 0.46, s.rough) * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
-  bool shiny = afar || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || uSkyLit.g < 0.2 * uUsual);
+  bool shiny = afar || glass || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || uSkyLit.g < 0.2 * uUsual);
   if (shiny && dot(V, s.n) > 0.0) {
-    vec3 p = vPlace, v = V, n = s.n, through = vec3(gloss);
+    vec3 p = vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
     // Fine scratches and dust in the lacquer light up round a lamp mirrored in it.
     if (vStuff == ${id("lacquer")} && wide < 0.02) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41));
@@ -329,12 +325,11 @@ void main() {
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       float cone = wide + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       Face o = surface(stuff, q, fn, at.xy + at.zw * met.st, cone, false);
-      if (stuff == ${id("work")}) {
-        o.tone = textureLod(uSmall, vec3(at.xy + at.zw * met.st, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)), 0.0)).rgb;
-      }
+      bool painted = stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5;  // the picture itself, or carried round a canvas's sides
+      if (painted) o.tone = textureLod(uSmall, vec3(at.xy + at.zw * met.st, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)), 0.0)).rgb;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunAt(q, fn, cone, fract(turn + 0.37));
       if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
-      rad = o.tone * light;
+      rad = painted ? ownColour(o.tone, light) : o.tone * light;  // a work has its own colours in a mirror, too
       sum += through * mix(min(rad, vec3(most)), around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
       if (o.f0 < 0.001 || stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")}) break;
@@ -345,12 +340,15 @@ void main() {
   outColor = vec4(pressed(min(sum, vec3(200.0))), pane ? 1.0 : 0.0);
 }`;
 
-/** Stickers and lettering: flat on a wall, in the light that wall has behind them. */
+/** How much wall round a sticker is drawn with it, in metres: its shadow falls there. */
+const ROUND_STICKER = "0.008";
+/** Stickers (MANY) and lettering: flat on a wall, in the light that wall has behind them. */
 export const LETTERS_VERTEX = /* glsl */ `
 in vec3 position;
 in vec2 uv;
 #ifdef MANY
 in mat4 instanceMatrix;
+flat out vec2 vSize;
 #endif
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
 centroid out vec3 vPlace;
@@ -358,12 +356,17 @@ out vec2 vUv;
 flat out vec3 vWay;
 void main() {
   mat4 m = modelMatrix;
+  vec3 at = position;
+  vUv = uv;
 #ifdef MANY
   m = m * instanceMatrix;
+  vSize = vec2(length(m[0].xyz), length(m[1].xyz));
+  vec2 more = 1.0 + 2.0 * ${ROUND_STICKER} / vSize;
+  at.xy *= more;
+  vUv = (uv - 0.5) * more + 0.5;
 #endif
-  vec4 p = m * vec4(position, 1.0);
+  vec4 p = m * vec4(at, 1.0);
   vPlace = p.xyz;
-  vUv = uv;
   vWay = normalize(mat3(m) * vec3(0.0, 0.0, 1.0));
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
@@ -375,8 +378,28 @@ flat in vec3 vWay;
 out vec4 outColor;
 uniform sampler2D uMap;
 uniform vec3 uTint;
+#ifdef MANY
+flat in vec2 vSize;
+// How far outside a sticker a place is: a pill with round ends (textures.ts, sticker).
+float outside(vec2 q) { float r = 0.469 * vSize.y; return length(vec2(max(abs(q.x) - 0.5 * vSize.x + 0.5 * vSize.y, 0.0), q.y)) - r; }
+#endif
 void main() {
+#ifdef MANY
+  // Its picture is clear, and black, round the pill: what is read of it stays a little inside.
+  vec4 own = texture(uMap, clamp(0.5 + (vUv - 0.5) * (1.0 - 0.06 * vSize.y / vSize), 0.0, 1.0));
+  vec2 q = (vUv - 0.5) * vSize;
+  float dot_ = distance(uEye, vPlace) * uDot, off = outside(q);
+  // Paper stuck on by hand: it lies close along its middle and stands off by a hair at its edge, where it has a thin shadow, most under it.
+  own.a = 1.0 - smoothstep(-0.5 * dot_, 0.5 * dot_, off);
+  float under = 0.42 * (1.0 - smoothstep(-0.0012, 0.0010 + dot_, outside(q + vec2(0.0, 0.0011)))) + 0.22 * exp(-max(off, 0.0) / 0.0016);
+  float shade = (1.0 - own.a) * under, all = own.a + shade;
+  // Its rim is as thick as paper: lit from over it, dark beneath.
+  float rim = (1.0 - smoothstep(0.0, max(0.0006, 1.2 * dot_), -off)) * min(1.0, 0.0006 / max(dot_, 0.0006));
+  own.rgb *= (0.985 + 0.03 * noise(vec3(q * 2600.0, 1.0))) * (1.0 + 0.28 * rim * clamp(q.y / (0.35 * vSize.y), -1.0, 1.0));
+  own = vec4(own.rgb * own.a / max(all, 1e-4), all);
+#else
   vec4 own = texture(uMap, vUv);
+#endif
   if (own.a < 0.004) discard;
   Met met;
   vec3 L = vec3(0.6 * uUsual);
