@@ -4,11 +4,14 @@ import { planFor } from "./photo-plan";
 import { drawnBytes, megabytes, readBytes } from "./photo-plan-test-support";
 
 describe("what the photoreal room takes of a device's memory", () => {
-  const taken = (phone: boolean, page: number, share: number, works: number, garden = false) => {
+  const taken = (phone: boolean, page: number, share: number, works: number, garden = false, mirror?: "floor" | "ceiling") => {
     const plan = planFor(phone);
     const walk = page * share * share;
     const dots = page * plan.garden ** 2;
-    return megabytes({ ...drawnBytes({ page, walk, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots) } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works), clouds: plan.clouds }) });
+    // Over a mirror floor nothing of a dull one is held; under a mirror ceiling there may be one.
+    const dull = mirror !== "floor";
+    const mirrors = mirror && plan.mirrored.rest(page, dull) ? (plan.mirrored.fine ? 8 : 4) : 0;
+    return megabytes({ ...drawnBytes({ page, walk, dull, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots), mirrors } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works, mirror !== undefined), clouds: plan.clouds }) });
   };
 
   it("stays under two hundred megabytes on a phone, whatever the pace of its walk", () => {
@@ -16,12 +19,28 @@ describe("what the photoreal room takes of a device's memory", () => {
     for (const [w, h] of [[393, 852], [412, 915], [448, 998]]) for (const share of [1, 0.89, 0.7, 0.45]) {
       expect(taken(true, w * h * 4, share, 12), `${w} x ${h} at ${share}`).toBeLessThan(200);
       expect(taken(true, w * h * 4, share, 12, true), `${w} x ${h} at ${share}, with a garden`).toBeLessThan(232); // the clouds' picture is counted in it
+      for (const mirror of ["floor", "ceiling"] as const) expect(taken(true, w * h * 4, share, 12, true, mirror), `${w} x ${h} at ${share}, with a garden and a mirror ${mirror}`).toBeLessThan(232);
     }
   });
 
   it("stays under seven hundred on the largest picture a computer draws", () => {
     expect(taken(false, 3840 * 2160, 1, 24)).toBeLessThan(700);
     expect(taken(false, 1536 * 864 * 1.5625, 1, 12)).toBeLessThan(330);
+  });
+
+  it("takes little more for the garden in a mirror: four megabytes on a phone, a fifteenth on a computer", () => {
+    const more = (phone: boolean, page: number) => taken(phone, page, 1, 12, true, "ceiling") - taken(phone, page, 1, 12, true);
+    expect(more(true, 412 * 915 * 4)).toBeGreaterThan(2);
+    expect(more(true, 412 * 915 * 4)).toBeLessThan(4);
+    // The largest phones have no room for it beside a dull floor's pictures; every phone has it in a mirror floor.
+    expect(more(true, 448 * 998 * 4)).toBe(0);
+    expect(planFor(true).mirrored.rest(448 * 998 * 4, false)).toBe(1);
+    for (const page of [1200 * 800, 1920 * 1080, 3840 * 2160]) {
+      expect(more(false, page)).toBeGreaterThan(5);
+      expect(more(false, page) / taken(false, page, 1, 12, true)).toBeLessThan(1 / 15);
+    }
+    // A phone draws it only once the visitor stands still.
+    expect(planFor(true).mirrored.move).toBe(0);
   });
 
   it("draws the sky dot for dot only where the dots are large", () => {

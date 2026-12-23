@@ -48,6 +48,22 @@ vec3 skySeen(vec3 d) {
   return daySky(d) * uBare * past + 0.7 * (1.0 - past) * uUsual;
 }
 
+#ifdef GARDEN
+#if defined(WORK) || defined(DULL)
+vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenAt(p, d, uDot); }
+#else
+uniform sampler2D uGardenIn;         // the garden as an eye behind the mirror sees it, for the floor and for the ceiling (photo-garden.ts)
+uniform mat4 uGardenSees[2];         // where in it a place is
+uniform vec2 uGardenEnd;             // and how much of it is drawn: nothing on a phone, on the move
+// The garden along a ray that a mirror sent out of the room at p. by: the mirror, if it was one alone.
+vec3 gardenSeen(vec3 p, vec3 d, int by) {
+  if (by > 1 || uGardenEnd.x <= 0.0) return gardenAt(p, d, uDot);
+  // What stands far off is seen where its direction is: so the plates' lean and waves show in it.
+  vec4 at = uGardenSees[by] * vec4(p + 40.0 * d, 1.0);
+  return outdoors(textureLod(uGardenIn, clamp(at.xy / at.w, vec2(0.0), uGardenEnd), 0.0).rgb, uGardenLit);
+}
+#endif
+#endif
 // Which mirror a piece is: 0 the floor, 1 the ceiling itself (not the wells in it, nor the ledge under it), or -1.
 int mirrorOf(int stuff, vec3 p, vec3 n) {
   if (stuff == ${id("floor")}) return uMirror[0].a > 0.5 ? 0 : -1;
@@ -152,6 +168,9 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) {
 const int GOES = ${BOUNCES.plain};
 int mirrorOf(int stuff, vec3 p, vec3 n) { return -1; }
 vec3 skySeen(vec3 d) { return skyAt(d); }
+#ifdef GARDEN
+vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenAt(p, d, uDot); }
+#endif
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot, bool near) { return Plate(n, vec3(0.0), 0.0); }
 vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) { straight = sunAt(p, n, wide, r); return vec3(straight); }
 #endif
