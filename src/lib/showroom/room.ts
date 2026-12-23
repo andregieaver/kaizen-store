@@ -26,7 +26,7 @@ import { buildHanging, buildShell } from "./room-build";
 import { gardenSite } from "./garden-site";
 import { roomFinish } from "./room-finish";
 import { roomGlass } from "./room-glass";
-import { cardName, timedParts } from "./room-timed";
+import { cardName, quickestOf, timedParts } from "./room-timed";
 import type { BlindRow, Building, RoofBuilt } from "./room-build";
 
 const { clamp, lerp, degToRad, smoothstep } = THREE.MathUtils;
@@ -503,6 +503,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       sizeMirror();
     },
     settled: () => readyIf(),
+    walks: (picture) => {
+      if (options.quality !== "auto" || !drawable()) return true;
+      // With the fewest dots a walk has, which are a share of those at rest.
+      const rest = ratioAt(LEVELS[photoRest()]) / renderer.getPixelRatio();
+      const share = Math.min(1, paceFrom(0).share * rest);
+      placeCamera();
+      const took = quickestOf(renderer, () => picture(camera, eyeOpen, { share, thrift: true }));
+      draw(); // what the visitor sees goes on as it was
+      return !tooWeak(took, share / rest);
+    },
     told: setup.onLight,
   });
 
@@ -1948,8 +1958,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     count: () => (plan ? plan.placements.length : 0),
     rooms: () => (plan ? plan.rooms.length : 0),
     workAtIndex: (index) => shown[index],
-    setLight: (url) => {
-      photo.light(url);
+    setLight: (url, anyDevice) => {
+      photo.light(url, anyDevice);
       // The garden is drawn another way for it, once it comes.
       if (garden && glassy() && photo.due()) begun(renderer, camera, drawings());
     },
