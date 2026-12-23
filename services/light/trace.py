@@ -191,9 +191,11 @@ class Mirrored:
     a lens in it is a point, and all the light such a floor sends up would be missing, or come as sparkle. So each lamp stands there a second
     time as its own mirror image, as far beyond the mirror as it is before it and weaker by what the mirror keeps, and shines through the
     mirror into the room. What stands in its light stands there twice, too: the room as it is, and beyond the mirror the room's own image,
-    which nothing but such a lamp's light can see. An image seen in the other mirror again is left out: two mirrors dim it, and it is far off.
+    which nothing but such a lamp's light can see. Between two mirrors the images have images: room upon room, up and down, `FAR` of them.
 
     What the light does on its way from one wall over the mirror to the next is followed as any other."""
+
+    FAR = 4
 
     def __init__(self, pieces, colours, through, mirrors):
         room = pieces.room
@@ -216,7 +218,7 @@ class Mirrored:
             "live": mesh_of(pieces, colours, True, through),
             **{name: mesh_of(pieces, colours, False, {}, name, nothing, rows) for name, rows in plates.items()},
         }
-        self.dust, self.ghosts, self.lets = [], [], {}
+        self.dust, self.ghosts, self.lets, self.ways = [], [], {}, {}
         for k, leaves in mirrors.items():
             # The light that falls on the mirror itself is asked for by a thin sheet on it that nothing else meets: the dust on it is seen by that.
             dust = mesh_of(pieces, {}, False, {}, f"dust {k}", lambda p, k=k: glass(p) == k, [])
@@ -231,11 +233,16 @@ class Mirrored:
             self.parts[k] = face
         self.real = self.held("the room", self.parts.values())
         beyond = {"floor": ("under",), "ceiling": ("over", "beyond")}
+        panes = [r for r in pieces.rows if r["stuff"] == "pane"]
         for k in mirrors:
+            # From the room out through this mirror, on through the image of the other one, and so on: which are passed, and where each image of the room lies.
+            self.ways[k] = passed = [k] if len(mirrors) == 1 else [k if i % 2 == 0 else other for i in range(self.FAR) for other in mirrors if other != k]
             before = [ob for name, ob in self.parts.items() if name != k and name not in beyond[k]]
-            images = [self.image(ob, k) for ob in before]
-            if k == "ceiling":
-                images += [self.lid(r) for r in pieces.rows if r["stuff"] == "pane"]
+            images = []
+            for i, mirror in enumerate(passed):
+                if mirror == "ceiling":
+                    images += [self.lid(r, self.turned(passed[:i])) for r in panes]
+                images += [self.image(self.parts[name], self.turned(passed[: i + 1])) for name in ("room", "live", "round")]
             self.ghosts += images
             self.lets[k] = self.held(f"before the {k}", [*before, *images])
 
@@ -245,19 +252,26 @@ class Mirrored:
             made.objects.link(ob)
         return made
 
-    def image(self, ob, k):
-        """The same part of the room, seen in the mirror."""
+    def turned(self, passed):
+        """Where a height in the room lies in its image behind these mirrors: (which way up, how far up)."""
+        way, off = 1, 0.0
+        for k in reversed(passed):
+            way, off = -way, 2 * self.high[k] - off
+        return way, off
+
+    def image(self, ob, turned):
+        """The same part of the room, as it is seen behind some mirrors."""
         made = ob.copy()
-        made.name = f"{ob.name} in the {k}"
-        made.matrix_world = Matrix.Translation((0, 0, 2 * self.high[k])) @ Matrix.Scale(-1, 4, (0, 0, 1)) @ ob.matrix_world
+        made.name = f"{ob.name} in a mirror"
+        made.matrix_world = Matrix.Translation((0, 0, turned[1])) @ Matrix.Scale(turned[0], 4, (0, 0, 1)) @ ob.matrix_world
         bpy.context.scene.collection.objects.link(made)
         unseen(made, True)
         return made
 
-    def lid(self, pane):
+    def lid(self, pane, turned):
         """The opening in a mirror ceiling sends nothing back."""
         o, u, v = ((p[0], 0, p[2]) for p in (pane["o"], pane["u"], pane["v"]))
-        o = (o[0], self.high["ceiling"] + 0.0004, o[2])
+        o = (o[0], turned[1] + turned[0] * (self.high["ceiling"] + 0.0004), o[2])
         me = bpy.data.meshes.new("lid")
         me.from_pydata([to_blender(c) for c in (o, add(o, u), add(add(o, u), v), add(o, v))], [], [(0, 1, 2, 3)])
         made = bpy.data.objects.new("lid", me)
@@ -272,17 +286,19 @@ class Mirrored:
             for ob in obs:
                 ob.visible_glossy = False
                 ob.light_linking.blocker_collection = self.real
-        for k, leaves in self.leaves.items():
-            over = lambda p: [p[0], 2 * self.high[k] - p[1], p[2]]
-            turn = lambda w: [w[0], -w[1], w[2]]
+        for k, i in ((k, i) for k, passed in self.ways.items() for i in range(1, len(passed) + 1)):
+            way, off = self.turned(self.ways[k][:i])
+            leaves = np.prod([self.leaves[mirror] for mirror in self.ways[k][:i]], 0)
+            over = lambda p: [p[0], off + way * p[1], p[2]]
+            turn = lambda w: [w[0], way * w[1], w[2]]
             twin = {
                 "spots": [[*over(r[0:3]), *turn(r[3:6]), *turn(r[6:9]), *r[9:]] for r in room["spots"]],
                 "strips": [[*over(r[0:3]), *turn(r[3:6]), r[6], *turn(r[7:10]), *r[10:]] for r in room["strips"]],
             }
             for group, obs in lamps_of(twin, (sun[0], -sun[1])).items():
                 for ob in obs:
-                    if group == "sun" and k == "ceiling":
-                        # The sun shines down past a ceiling, not up at it.
+                    if group == "sun" and (k, i) != ("floor", 1):
+                        # The sun comes up from a mirror floor. It shines down past a ceiling, not up at it.
                         bpy.data.objects.remove(ob)
                         continue
                     ob.data.color = leaves

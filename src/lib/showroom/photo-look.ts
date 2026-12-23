@@ -129,6 +129,8 @@ export function mirrorsOf(options: Pick<RoomOptions, "floor" | "floorTint" | "ce
   };
 }
 
+export const hasMirror = (options: Pick<RoomOptions, "floor" | "ceiling">): boolean => FLOORS[options.floor].mirror || options.ceiling === "mirror";
+
 /** What a stuff is: its colour, how rough it is, how much light it mirrors seen straight on, and its grain. */
 export interface Made { tone: Triple; rough: number; mirrors: number; grain: number }
 const plain = (tone: Triple, rough: number, mirrors = 0.04, grain = 0): Made => ({ tone, rough, mirrors, grain });

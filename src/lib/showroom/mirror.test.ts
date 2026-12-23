@@ -59,7 +59,7 @@ describe("the job of a room", () => {
     expect(floor).toEqual(plain);
     const strip = STUFFS.indexOf("strip");
     const more = ceiling.pieces.filter((row) => row[0] === strip && row[4] > 3);
-    expect(more).toHaveLength(4);
+    expect(more).toHaveLength(12);
     // Nothing else is another, down to its place on the sheet of light.
     expect(ceiling.pieces.filter((row) => !more.includes(row))).toEqual(plain.pieces);
   });
@@ -70,7 +70,7 @@ describe("a mirror ceiling", () => {
     const { plan, solid, lit, rays } = room({ frames: "black", passage: "none", ceiling: "mirror" });
     const [one] = plan.rooms;
     const strips = lit.pieces.filter((p) => p.stuff === "strip" && p.o[1] > one.h - LEDGE.under - LEDGE.thick);
-    expect(strips).toHaveLength(4);
+    expect(strips).toHaveLength(12);
     for (const strip of strips) {
       const middle = [0, 1, 2].map((k) => strip.o[k] + (strip.u[k] + strip.v[k]) / 2) as Triple;
       const lamp = solid.strips.find((s) => Math.hypot(...s.at.map((v, k) => v - middle[k])) < 1e-6)!;
@@ -96,7 +96,9 @@ describe("a ray between a mirror floor and a mirror ceiling", () => {
           let [p, d]: [Triple, Triple] = [[one.cx + x, 1.6, one.cz + z], [Math.sin(turn) * Math.cos(pitch), Math.sin(pitch), -Math.cos(turn) * Math.cos(pitch)]];
           let mirrors = 0;
           for (; mirrors <= 20; mirrors += 1) {
-            const met = firstMet(rays, p, d)!;
+            const met = firstMet(rays, p, d);
+            // A hair between two pieces: a look that goes out there is left alone, as the shader leaves it.
+            if (!met) break;
             const [stuff, y] = [STUFFS[met.info % 64], p[1] + d[1] * met.far];
             if (stuff !== "floor" && !(stuff === "ceiling" && d[1] > 0 && Math.abs(y - one.h) < 1e-4)) break;
             p = [p[0] + d[0] * met.far, y - Math.sign(d[1]) * 1e-3, p[2] + d[2] * met.far];

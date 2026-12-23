@@ -8,7 +8,7 @@
 import { FLOOR } from "./glsl/floor";
 import { CURVE, PRESSED } from "./glsl/film";
 import { LAMPS } from "./glsl/lamps";
-import { BOUNCES, MIRROR } from "./glsl/mirror";
+import { MIRROR } from "./glsl/mirror";
 import { PAINT, RELIEF_STUFFS, VEIL } from "./glsl/paint";
 import { RAYS } from "./glsl/rays";
 import { SKY } from "./glsl/sky";
@@ -262,8 +262,7 @@ void main() {
   if (silver < 0 && (${RELIEF_STUFFS})) L *= max(dot(s.n, N + comes(vPlace, N, L)), 0.15);
 #endif
   if (!pane) {
-    sunny = sunAt(vPlace, s.n, wide, turn);
-    L += uSunLit * (sunny + uMirror[0].rgb * sunBack(vPlace, s.n, wide, turn));
+    L += uSunLit * sunHere(vPlace, s.n, wide, turn, sunny);
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
   }
 #ifdef WORK
@@ -310,15 +309,11 @@ void main() {
     if (vStuff == ${id("lacquer")} && wide < 0.02) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41));
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
+    float beside;
     bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
     int passed = 0;     // how many of them
     vec3 around = 0.62 * min(L, vec3(uUsual));
-    for (int k = 0; k < ${BOUNCES.mirror}; k++) {
-      if (k >= uBounces) {
-        // Two mirrors that face each other: what the last of them would show is much as all the room is.
-        if (silver >= 0) sum += through * around;
-        break;
-      }
+    for (int k = 0; k < GOES; k++) {
       vec3 h = n, d;
       if (silver >= 0) {
         d = reflect(-v, n);
@@ -362,7 +357,7 @@ void main() {
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       float cone = wide + (mirrored ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       vec2 on = at.xy + at.zw * met.st;
-      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * (sunAt(q, fn, cone, fract(turn + 0.37)) + uMirror[0].rgb * sunBack(q, fn, cone, fract(turn + 0.37)));
+      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside);
       int next = mirrorOf(stuff, q, fn);
       if (next >= 0) {
         // Another mirror, or this one again by way of something else.
@@ -370,6 +365,8 @@ void main() {
         plate = plateOf(silver, q, fn, -dot(fn, d), vec2(cone / max(-dot(fn, d), 0.05)), false);
         sum += through * mix(min(plate.dust * light, vec3(most)), around, lost);
         through *= 1.0 - lost;
+        // Two mirrors that face each other: what the last of them would show is much as all the room is.
+        if (k == GOES - 1) sum += through * plate.leaves * around;
         p = q; v = -d; n = plate.n;
         continue;
       }
@@ -412,9 +409,11 @@ in mat4 instanceMatrix;
 flat out vec2 vSize;
 #endif
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
+#ifdef MIRRORS
 uniform int uIn;                     // the mirror they are seen in: 0 the floor, 1 the ceiling; -1 for the letters themselves
 uniform vec2 uHigh;
 uniform vec3 uEye;
+#endif
 centroid out vec3 vPlace;
 out vec2 vUv;
 flat out vec3 vWay;
@@ -432,14 +431,18 @@ void main() {
   vec4 p = m * vec4(at, 1.0);
   vPlace = p.xyz;
   vWay = normalize(mat3(m) * vec3(0.0, 0.0, 1.0));
+#ifdef MIRRORS
   float high = uIn == 0 ? 0.0 : uHigh.y;
   if (uIn >= 0) p.y = 2.0 * high - p.y;
+#endif
   gl_Position = projectionMatrix * viewMatrix * p;
+#ifdef MIRRORS
   if (uIn >= 0) {
     // Seen as far beyond the mirror as they hang before it, but drawn as near as the mirror itself lies there, or it would hide them.
     vec4 on = projectionMatrix * viewMatrix * vec4(mix(uEye, p.xyz, (high - uEye.y) / (p.y - uEye.y)), 1.0);
     gl_Position.z = (on.z / on.w - 4e-5) * gl_Position.w;
   }
+#endif
 }`;
 export const LETTERS_FRAGMENT = /* glsl */ `
 ${PHOTO_COMMON}
@@ -449,7 +452,9 @@ flat in vec3 vWay;
 out vec4 outColor;
 uniform sampler2D uMap;
 uniform vec3 uTint;
+#ifdef MIRRORS
 uniform int uIn;
+#endif
 #ifdef MANY
 flat in vec2 vSize;
 // How far outside a sticker a place is: a pill with round ends (textures.ts, sticker).
@@ -476,6 +481,7 @@ void main() {
   Met met;
   vec3 L = vec3(0.6 * uUsual), leaves = vec3(1.0);
   float wide = distance(uEye, vPlace) * uDot;
+#ifdef MIRRORS
   if (uIn >= 0) {
     // In a mirror: from where it is met, the way on to the wall has to be free.
     float high = uIn == 0 ? 0.0 : uHigh.y, down = abs(uEye.y - high) + abs(vPlace.y - high);
@@ -485,10 +491,12 @@ void main() {
     wide = (distance(uEye, on) + far) * uDot;
     leaves = plateOf(uIn, on, n, c, max(fwidth(on.xz), vec2(wide)), true).leaves;
   }
+#endif
   if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {
     vec4 lit = pieceDot(met.piece, 4);
     L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + spotsAt(vPlace, vWay, pieceDot(met.piece, 5), -1, wide);
   }
-  L += uSunLit * sunAt(vPlace, vWay, wide, vec2(0.0));
-  outColor = vec4(pressed(own.rgb * uTint * L), own.a);
+  float straight;
+  L += uSunLit * sunHere(vPlace, vWay, wide, vec2(0.0), straight);
+  outColor = vec4(pressed(own.rgb * uTint * L * leaves), own.a);
 }`;

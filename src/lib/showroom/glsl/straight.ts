@@ -8,7 +8,7 @@ import { f } from "./words";
 
 /** How large a spot's lens is, and the sun as it is seen: a half of each (`SPOT_SIZE` and the sun's angle in `trace.py`). */
 export const LENS = 0.028;
-const SUN_DISC = 0.004625;
+export const SUN_DISC = 0.004625;
 /** What a spot sends some way (solid.ts, beam): q is how far beside its middle, in widths of its beam, and z the cosine of the whole angle. */
 export const BEAM = `(1.0 / (1.0 + pow(dot(q, q), ${FALLS})) + ${f(SPILL)} * z * z * z * z)`;
 

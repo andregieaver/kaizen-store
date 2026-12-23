@@ -2,6 +2,7 @@
 // on from there, a little weaker, and what is told here is all that sets a real one apart from none at all: no plate lies quite true or is quite
 // flat, there is a hairline between two of them, and some dust on every one.
 
+import { SUN_DISC } from "./straight";
 import { f, id } from "./words";
 
 /** How large the plates are, in metres: on the floor as they are sold, and smaller ones overhead, where somebody has to hold them up. */
@@ -14,16 +15,18 @@ const JOINT = 0.0011;
 /** How often a ray goes on in a room without a mirror, and in one with a mirror: between two of them it would never end. */
 export const BOUNCES = { plain: 3, mirror: 7 };
 
+/** What a room without a mirror has of this is told at its end: nothing, so its programs are no longer than they were. */
 export const MIRROR = /* glsl */ `
+struct Plate { vec3 n; vec3 leaves; float dust; };
+#ifdef MIRRORS
 uniform vec4 uMirror[2];             // the mirror floor and the mirror ceiling: what each leaves of the light, and whether it is there
-uniform int uBounces;                // how often a ray may go on
+const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
 
 // Which mirror a piece is: 0 the floor, 1 the ceiling itself (not the wells in it, nor the ledge under it), or -1.
 int mirrorOf(int stuff, vec3 p, vec3 n) {
   if (stuff == ${id("floor")}) return uMirror[0].a > 0.5 ? 0 : -1;
   return stuff == ${id("ceiling")} && uMirror[1].a > 0.5 && n.y < -0.5 && p.y > uHigh.y - 0.002 ? 1 : -1;
 }
-struct Plate { vec3 n; vec3 leaves; float dust; };
 // How much of a dot that covers so much of a line's surroundings the line itself takes: to is how far off it is.
 vec2 onLine(vec2 to, float half_, vec2 foot) { return clamp((min(to + 0.5 * foot, vec2(half_)) - max(to - 0.5 * foot, vec2(-half_))) / foot, 0.0, 1.0); }
 // What lies on a mirror, as a share of the light that falls on it: dust that is a little thicker here than there, and the arcs left by the
@@ -61,22 +64,59 @@ Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot, bool near) {
   float dust = near ? dustOn(p.xz, max(foot.x, foot.y)) : 0.002;
   return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), leaves * (1.0 - dust), dust + 0.02 * joint);
 }
-// The sun by way of a mirror floor: it comes up from there as from a sun as far under the floor as the real one is over it. What is asked is
-// whether the place on the floor it comes from has the sun, and whether anything stands between. Where the plates wave the light gathers and
-// thins, and their joints throw lines of shadow.
-float sunBack(vec3 p, vec3 n, float wide, vec2 r) {
-  vec3 d = vec3(uSunWay.x, -uSunWay.y, uSunWay.z);
-  float facing = dot(n, d);
-  if (uMirror[0].a < 0.5 || uSunLit.g <= 0.0 || facing <= 0.0 || p.y < 0.002) return 0.0;
-  float far = p.y / uSunWay.y;
-  vec3 q = vec3(p.x + d.x * far, 0.0, p.z + d.z * far);
-  float blur = wide + ${f(2 * 0.004625)} * far, seen = sunAt(q, vec3(0.0, 1.0, 0.0), blur, r) / uSunWay.y;
-  if (seen < 0.002) return 0.0;
-  Met met;
-  if (meets(p + n * 0.0008, d, far - 0.004, true, met)) return 0.0;
-  vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), on = mod(q.xz + vec2(0.0, 0.55), plate);
-  vec2 line = onLine(min(on, plate - on), ${f(1.6 * JOINT)}, vec2(1.4 * blur));
-  float waves = noise(vec3(q.xz * 3.1, 8.0)) + 0.6 * noise(vec3(q.xz * 7.7, 9.0)) - 0.8;
-  return facing * seen * (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * waves);
+// How much of the sun the roof lets in to a place, whatever else stands in the room (as sunAt has it), and how far up a ray has to be clear.
+float roofLets(vec3 p, float wide, out float up) {
+  bool high = p.y > uHigh.y - 0.0005;
+  float far = (uHigh.x - p.y) / uSunWay.y;
+  up = high ? far - 0.008 : (uHigh.y - p.y) / uSunWay.y - 0.02;
+  vec2 q = p.xz + uSunWay.xz * far, slant = sqrt(1.0 + uSunWay.xz * uSunWay.xz / (uSunWay.y * uSunWay.y)), soft = (${f(SUN_DISC)} * far + 0.5 * wide) * slant;
+  for (int i = 0; i < 2; i++) {
+    vec4 roof = uRoof[i];
+    vec2 at = q - roof.xy;
+    if (abs(at.x) > roof.z + 0.1 || abs(at.y) > roof.w + 0.1) continue;
+    if (high) return 1.0;
+    float seen = between(at.x, vec2(uRim.x - roof.z, roof.z - uRim.y), soft.x) * between(at.y, vec2(uRim.z - roof.w, roof.w - uRim.w), soft.y) * (1.0 - between(at.x, uBars.xy, soft.x));
+    float bar = floor((at.y + roof.w - 0.5 * (uBars.z + uBars.w)) / uPanes[i] + 0.5);
+    if (bar > 0.5 && bar < 2.0 * roof.w / uPanes[i] - 0.5) seen *= 1.0 - between(at.y + roof.w - bar * uPanes[i], uBars.zw, soft.y);
+    return seen;
+  }
+  return 0.0;
 }
+// The sun where a room has a mirror: what comes straight, and what comes up from a mirror floor, as from a sun as far under the floor as the
+// real one is over it. For that a place on the floor has to have the sun, and nothing may stand between. Where the plates wave the light
+// gathers and thins, and their joints throw lines of shadow.
+vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) {
+  straight = 0.0;
+  if (uSunLit.g <= 0.0) return vec3(0.0);
+  vec3 s = uSunWay;
+  if (uRest > 0.5) {
+    vec3 a = normalize(cross(s, vec3(0.0, 1.0, 0.0))), b = cross(a, s);
+    float round_ = 6.2831853 * r.y;
+    s = normalize(s + ${f(SUN_DISC)} * sqrt(r.x) * (cos(round_) * a + sin(round_) * b));
+  }
+  vec3 down = vec3(s.x, -s.y, s.z);
+  float up = 0.0, on = 0.0, back = 0.0, facing = dot(n, uSunWay), under = dot(n, down), far = p.y / s.y;
+  vec3 q = vec3(p.x + down.x * far, 0.0, p.z + down.z * far);
+  if (facing > 0.0) straight = facing * roofLets(p, wide, up);
+  if (under > 0.0 && uMirror[0].a > 0.5 && p.y > 0.002) {
+    float blur = wide + ${f(2 * SUN_DISC)} * far;
+    back = under * roofLets(q, blur, on);
+    vec2 plate = vec2(${PLATES.floor.map(f).join(", ")}), at = mod(q.xz + vec2(0.0, 0.55), plate), line = onLine(min(at, plate - at), ${f(1.6 * JOINT)}, vec2(1.4 * blur));
+    back *= (1.0 - 0.9 * max(line.x, line.y)) * (1.0 + 0.32 * min(far / 3.0, 1.0) * (noise(vec3(q.xz * 3.1, 8.0)) + 0.6 * noise(vec3(q.xz * 7.7, 9.0)) - 0.8));
+  }
+  // Up to the roof from here; down to the floor; and from there up to the roof.
+  for (int i = 0; i < 3; i++) {
+    if ((i == 0 ? straight : back) < 0.002) continue;
+    float most = i == 0 ? up : i == 1 ? far - 0.004 : on;
+    Met met;
+    if (most > 0.002 && meets(i == 2 ? q + vec3(0.0, 0.0008, 0.0) : p + n * 0.0008, i == 1 ? down : s, most, true, met)) { if (i == 0) straight = 0.0; else back = 0.0; }
+  }
+  return vec3(straight) + uMirror[0].rgb * back;
+}
+#else
+const int GOES = ${BOUNCES.plain};
+int mirrorOf(int stuff, vec3 p, vec3 n) { return -1; }
+Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot, bool near) { return Plate(n, vec3(0.0), 0.0); }
+vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, out float straight) { straight = sunAt(p, n, wide, r); return vec3(straight); }
+#endif
 `;

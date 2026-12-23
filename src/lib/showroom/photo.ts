@@ -14,7 +14,6 @@ import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, PROUD } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
-import { BOUNCES } from "./glsl/mirror";
 import { amounts, cameraFor, FLOOR_SCANS, LAID, LIGHTS, madeOf, mirrorsOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, Made, PhotoLook } from "./photo-look";
 import * as S from "./photo-shaders";
@@ -92,7 +91,7 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; floor: FloorKey; sharp: number; calm: () => boolean; changed: () => void }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; floor: FloorKey; mirrors: boolean; sharp: number; calm: () => boolean; changed: () => void }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
@@ -118,7 +117,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uCard: { value: nothing as THREE.Texture },
     uCardWide: { value: new THREE.Vector2() },
     uMirror: { value: [new THREE.Vector4(), new THREE.Vector4()] },
-    uBounces: { value: BOUNCES.plain },
     uTone: { value: STUFFS.map(() => new THREE.Vector4()) },
     uFine: { value: STUFFS.map(() => new THREE.Vector2()) },
     uStripLit: { value: new THREE.Vector3() },
@@ -144,8 +142,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uUnbalance: { value: new THREE.Matrix3() },
     uOpen: { value: 0 },
   };
+  let glazed = setup.mirrors; // the room has a mirror: its programs are longer, and only its own are
+  const kindOf = (more: Record<string, number>) => ({ ...more, ...(glazed ? { MIRRORS: 1 } : {}) });
   const surface = (own: Record<string, THREE.IUniform> = {}, work = false) =>
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: work ? { WORK: 1 } : {}, depthWrite: false });
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: kindOf(work ? { WORK: 1 } : {}), depthWrite: false });
   const { uEye, uSkyLow, uSkyLit, uHaze } = uniforms;
   const above = { uEye, uSkyLow, uSkyLit, uHaze, uSky: { value: null as THREE.Texture | null } };
   const sky = keep(roofSky(renderer, above));
@@ -156,7 +156,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** What lies flat on a wall: the stickers (`many`: one drawing of all of them) and the lettering, in the light the wall behind them has. */
   const letter = (map: THREE.Texture, tint: Triple, many: boolean, seenIn = -1) =>
     // In a mirror they are turned round, and so is the side they are seen from.
-    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint), uIn: { value: seenIn } }, defines: many ? { MANY: 1 } : {}, side: seenIn < 0 ? THREE.FrontSide : THREE.DoubleSide, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint), uIn: { value: seenIn } }, defines: kindOf(many ? { MANY: 1 } : {}), side: seenIn < 0 ? THREE.FrontSide : THREE.DoubleSide, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   // Drawn first, and only how near everything is: then each dot's rays are followed once, for what is seen there.
   const nearMaterial = keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.NEAR_FRAGMENT, colorWrite: false }));
 
@@ -402,6 +402,21 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     }, () => console.error("The floor's picture did not come"));
   }
 
+  /** A room gets its first mirror, or loses its last. */
+  function glaze(on: boolean) {
+    if (on === glazed) return;
+    glazed = on;
+    for (const place of [scene, letters, ...twins]) {
+      place.traverse((thing) => {
+        if (!(thing instanceof THREE.Mesh)) return;
+        const material = thing.material as THREE.RawShaderMaterial;
+        if (on) material.defines.MIRRORS = 1;
+        else delete material.defines.MIRRORS;
+        material.needsUpdate = true;
+      });
+    }
+  }
+
   /** The paints, the woods and the works' surface: numbers only. */
   function paint(options: RoomOptions) {
     const stuffs = madeOf(options);
@@ -414,7 +429,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     });
     const mirrors = mirrorsOf(options);
     [mirrors.floor, mirrors.ceiling].forEach((leaves, i) => uniforms.uMirror.value[i].set(...(leaves ?? [0, 0, 0]), leaves ? 1 : 0));
-    uniforms.uBounces.value = mirrors.floor || mirrors.ceiling ? BOUNCES.mirror : BOUNCES.plain;
+    glaze(Boolean(mirrors.floor || mirrors.ceiling));
     const frame = FRAMES[options.frames];
     const edge = CANVAS_EDGES[options.canvasEdge].colour;
     // The sides of a canvas as a mirror shows them: in their own colour, or the picture carried round.
