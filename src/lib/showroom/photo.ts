@@ -17,7 +17,7 @@ import { FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
-import { CANVAS_EDGES, PROUD } from "./options";
+import { CANVAS_EDGES } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
@@ -29,7 +29,7 @@ import { roofSky } from "./photo-sky";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cross, LEDGE, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, roofNumbers } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -345,11 +345,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uRim.value.set(...roof.rim);
     uniforms.uBars.value.set(...roof.bars);
     uniforms.uHigh.value.set(...roof.high);
-    // Where the walls end and the opening in them is: paint is filled into its corners and worn on its edges.
+    // Where the walls stand and the opening in them is: paint is filled into their corners and worn on its edges.
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
-    const { passage } = room.plan;
-    if (passage) uniforms.uDoor.value.set(passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north);
-    else uniforms.uDoor.value.set(0, 0, 0, 0);
+    uniforms.uDoor.value.set(...doorNumbers(room.plan.passage));
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));

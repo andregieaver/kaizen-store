@@ -34,6 +34,11 @@ vec3 comes(vec3 p, vec3 n, vec3 L) {
   vec3 aside = vec3(0.5 * (w.x + w.y) - p.x, 0.0, 0.5 * (w.z + w.w) - p.z);
   return vec3(0.0, 0.95, 0.0) + 0.12 * (aside - n * dot(aside, n));
 }
+// How much more or less of the stored light something gets that is turned from the way its piece faces (n) to another (to). What lies flat gets its light from all over, and loses little of it.
+float turnedTo(vec3 p, vec3 n, vec3 to, vec3 L) {
+  float much = dot(to, n + comes(p, n, L));
+  return n.y > 0.5 ? 0.65 + 0.35 * much : max(much, 0.15);
+}
 // What a matt surface mirrors of the light around it, all blurred into one: a wall's faint bloom, stronger along it than straight on.
 float bloom(float f0, float rough, float c) {
   vec4 r = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04);
@@ -84,7 +89,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
 
   // Beside a corner, under the ledge and over the floor the paint was cut in with a brush: smoother there, in a band as wide as the brush.
   vec3 to;
-  float corner = cornerAt(p, n, to), crease = corner, rim = corner;
+  float corner = cornerAt(p, n, to), crease = 9.0, rim = corner;
   bool jamb = false;
   float door = 9.0;
   vec3 out_ = vec3(0.0);
@@ -102,8 +107,8 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
       }
     }
     if (jamb) corner = 9.0;
-    crease = min(corner, abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick)} - p.y));
-    rim = min(crease, p.y);
+    crease = abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick)} - p.y);
+    rim = min(min(corner, crease), p.y);
   }
   float brushed = 1.0 - smoothstep(0.04, 0.075, rim + 0.05 * cloud.y);
   // Here and there a hole was filled, rubbed down and painted over: a spot the size of a palm, smoother than what is round it.
@@ -133,9 +138,14 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   s.rough = sqrt(sqrt(dull * dull + 2.0 * lost * lost));
 
   if (over) { s.n = normalize(s.n); lidded(s, p, wide); return; }
-  // The corner itself is filled, and round by a few millimetres; so is the edge of an opening, which hands and frames have worn besides.
-  float reach = max(0.0035, 1.2 * wide), turned = (1.0 - smoothstep(0.0, reach, corner)) * min(1.0, 0.0035 / reach);
-  s.n += turned * to;
+  // The corner itself is filled, and round by some millimetres: smoothed with a finger it shines a little, which a dark wall shows most. So is the edge of an opening, which hands and frames have worn besides.
+  if (corner < 0.01 + 1.2 * wide) {
+    float line = 0.0035 + 0.004 * noise(vec3(p.y * 6.0, side, 3.0)), reach = max(line, 1.2 * wide), turned = (1.0 - smoothstep(0.35 * reach, reach, corner)) * min(1.0, line / reach);
+    s.n += 0.8 * turned * to;
+    s.tone *= 1.0 + turned * mix(0.16, 0.02, smoothstep(0.05, 0.5, uTone[stuff].g));
+    s.rough *= 1.0 - 0.15 * turned;
+  }
+  // Under the ledge no light comes into the joint.
   s.tone *= 1.0 - 0.05 * (1.0 - smoothstep(0.0, max(0.006, wide), crease)) * min(1.0, 0.006 / max(wide, 0.006));
   if (door < 0.1) {
     float chip = noise(vec3(p.xz * 60.0, p.y * 45.0)), edge_ = max(0.0028, 1.2 * wide);
