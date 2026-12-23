@@ -170,6 +170,6 @@ void main() {
   vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);
   float in_ = min(there.x, there.y) - ${f(GLAZING.gasket / 2 + 0.004)}, wide = max(0.7 * fwidth(vAside.x) + 0.7 * fwidth(vAside.y), 0.0004);
   c *= mix(vec3(0.80, 0.95, 0.90), vec3(1.0), smoothstep(0.0, 0.010, in_));
-  c = mix(vec3(0.10, 0.10, 0.105) * uUsual, c, smoothstep(-wide, wide, in_));
+  c = mix(vec3(0.05, 0.05, 0.052) * uUsual, c, smoothstep(-wide, wide, in_));
   outColor = vec4(c, 1.0);
 }`;
