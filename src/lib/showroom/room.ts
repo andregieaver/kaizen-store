@@ -10,7 +10,7 @@ import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
-import { hangingOf, hungWorks } from "./opening";
+import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { photoRoom } from "./photo-room";
 import { pictureLoader } from "./pictures";
 import { cloudPass } from "./sky";
@@ -20,7 +20,8 @@ import { shapeTools } from "./shapes";
 import * as paint from "./textures";
 import { roomBase } from "./room-base";
 import { buildHanging, buildShell } from "./room-build";
-import { gardenSite, roomGlass } from "./room-glass";
+import { gardenSite } from "./garden-site";
+import { roomGlass } from "./room-glass";
 import type { BlindRow, Building, RoofBuilt } from "./room-build";
 
 const { clamp, lerp, degToRad, smoothstep } = THREE.MathUtils;
@@ -63,10 +64,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // room's glass is asked for by itself, and counts only while there is a second room.
   const twoRooms = () => PASSAGES[options.passage].rooms > 1;
   const glassAsked = () => options.garden || options.cornerWest || options.cornerEast || (twoRooms() && (options.garden2 || options.corner2West || options.corner2East));
-  const glazing = (): Glazing =>
-    garden === null
-      ? {}
-      : { garden: options.garden, corners: { west: options.cornerWest, east: options.cornerEast }, second: { garden: options.garden2, corners: { west: options.corner2West, east: options.corner2East } } };
+  const glazing = (): Glazing => (garden === null ? {} : glazingOf(options));
   // Whether this build of the room has any glass on the garden: a window wall or a corner window.
   const glassy = () => Boolean(plan && (plan.windows.length > 0 || plan.corners.length > 0));
 

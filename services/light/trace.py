@@ -31,8 +31,8 @@ SPILL = 0.006
 LIVE = ("wall", "frame", "mount", "work", "side", "card", "plate")
 # The roof's glass keeps a little of the daylight out.
 GLASS = (0.90, 0.92, 0.91)
-# Not lit by anything outside themselves, or not there for the light: the lamps' own faces and the roof's glass.
-UNLIT = ("strip", "lens", "pane")
+# Not lit by anything outside themselves, or not there for the light: the lamps' own faces and all glass.
+UNLIT = ("strip", "lens", "pane", "window", "joint")
 
 
 def to_blender(p):
@@ -55,17 +55,24 @@ class Pieces:
         ]
 
 
-def matte(name, colour):
+def matte(name, colour, through=None):
+    """What throws light back every way alike. Cloth also lets some `through`, as evenly."""
     m = bpy.data.materials.new(name)
     t = m.node_tree
     t.nodes.clear()
     out, face = t.nodes.new("ShaderNodeOutputMaterial"), t.nodes.new("ShaderNodeBsdfDiffuse")
     face.inputs["Color"].default_value = (*colour, 1)
+    if through:
+        both, cloth = t.nodes.new("ShaderNodeAddShader"), t.nodes.new("ShaderNodeBsdfTranslucent")
+        cloth.inputs["Color"].default_value = (*through, 1)
+        t.links.new(face.outputs[0], both.inputs[0])
+        t.links.new(cloth.outputs[0], both.inputs[1])
+        face = both
     t.links.new(face.outputs[0], out.inputs["Surface"])
     return m
 
 
-def mesh_of(pieces, colours, live):
+def mesh_of(pieces, colours, live, through):
     """Every solid piece in one mesh, or in two: what the browser lights by itself, and all else. An outer edge's sample stands for the half
     of its square that is on the piece; a seam's is shared, so nothing is cut there."""
     size = pieces.size
@@ -129,13 +136,32 @@ def mesh_of(pieces, colours, live):
     layer = me.uv_layers.new(name="light")
     layer.data.foreach_set("uv", np.array(uvs, np.float32).ravel())
     for name in names:
-        me.materials.append(matte(name, colours.get(name, (0.5, 0.5, 0.5))))
+        me.materials.append(matte(name, colours.get(name, (0.5, 0.5, 0.5)), through.get(name)))
     me.materials.append(matte("shut", (0, 0, 0)))
     me.polygons.foreach_set("material_index", np.array(mats, np.int32))
     me.update()
     room = bpy.data.objects.new(me.name, me)
     bpy.context.scene.collection.objects.link(room)
     return room
+
+
+def garden_of(rows):
+    """What lies outside a room's glass (`src/lib/showroom/outside-pieces.ts`): plain sheets of a colour each. They hide a part of the sky and
+    throw light back into the room; no light is worked out for themselves."""
+    verts, faces, mats, names = [], [], [], {}
+    for r in rows:
+        o, u, v = r[3:6], r[6:9], r[9:12]
+        base = len(verts)
+        verts.extend(to_blender(c) for c in (o, add(o, u), add(add(o, u), v), add(o, v)))
+        faces.append(tuple(range(base, base + 4)))
+        mats.append(names.setdefault(tuple(r[0:3]), len(names)))
+    me = bpy.data.meshes.new("garden")
+    me.from_pydata(verts, [], faces)
+    for i, colour in enumerate(names):
+        me.materials.append(matte(f"outside {i}", colour))
+    me.polygons.foreach_set("material_index", np.array(mats, np.int32))
+    me.update()
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new("garden", me))
 
 
 def lamp(name, kind, at, way, **more):
@@ -208,7 +234,7 @@ def lamps_of(room, sun):
 
 
 def sky_over(room, sun):
-    """A photographed sky (Poly Haven, CC0) with its sun taken out, turned so the bright of it stands where the room's sun does; let in by the roof's glass alone."""
+    """A photographed sky (Poly Haven, CC0) with its sun taken out, turned so the bright of it stands where the room's sun does; let in by the glass alone."""
     world = bpy.data.worlds.new("sky")
     bpy.context.scene.world = world
     t = world.node_tree
@@ -221,14 +247,16 @@ def sky_over(room, sun):
     t.links.new(picture.outputs["Color"], back.inputs["Color"])
     back.inputs["Strength"].default_value = 0.0
     # Where the sky can be seen from: it is looked for there and nowhere else.
-    pane = room["stuffs"].index("pane")
     for r in room["pieces"]:
-        if r[0] == pane:
-            o, u, v = r[3:6], r[6:9], r[9:12]
-            middle = add(add(add(o, u, 0.5), v, 0.5), (0, 1, 0), 0.02)
-            half = tuple(c / 2 for c in u)
-            door = strip("door for the sky", middle, half, math.sqrt(sum(c * c for c in v)), (0, -1, 0), 1.0)
-            door.data.cycles.is_portal = True
+        name = room["stuffs"][r[0]]
+        if name not in ("pane", "window"):
+            continue
+        o, u, v = r[3:6], r[6:9], r[9:12]
+        inwards = (0, -1, 0) if name == "pane" else tuple(Vector(u).cross(Vector(v)).normalized())
+        middle = add(add(add(o, u, 0.5), v, 0.5), inwards, -0.02)
+        half = tuple(c / 2 for c in u)
+        door = strip("door for the sky", middle, half, math.sqrt(sum(c * c for c in v)), inwards, 1.0)
+        door.data.cycles.is_portal = True
     return back
 
 
@@ -513,7 +541,9 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
     pieces = Pieces(room)
     size = pieces.size
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    rest, live = (mesh_of(pieces, job["colours"], part) for part in (False, True))
+    rest, live = (mesh_of(pieces, job["colours"], part, job.get("through", {})) for part in (False, True))
+    if job.get("outside"):
+        garden_of(job["outside"])
     lamps, back = lamps_of(room, sun), sky_over(room, sun)
     where = cycles(device, samples, bounces)
     picture = bpy.data.images.new("light", size, size, alpha=False, float_buffer=True)

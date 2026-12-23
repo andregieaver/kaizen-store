@@ -107,9 +107,13 @@ def problem_of(job):
             return f"{name} are not as they should be"
     if not all(isinstance(r[0], int) and 0 <= r[0] < len(room["stuffs"]) for r in room["pieces"]):
         return "a piece of nothing"
-    colours = job.get("colours")
-    if not isinstance(colours, dict) or not all(c in room["stuffs"] and numbers(v, 3, 3) and all(0 <= p <= 1 for p in v) for c, v in colours.items()):
-        return "colours are not as they should be"
+    # What each stuff throws back and, of a cloth, what it lets through.
+    for colours in (job.get("colours"), job.get("through", {})):
+        if not isinstance(colours, dict) or not all(c in room["stuffs"] and numbers(v, 3, 3) and all(0 <= p <= 1 for p in v) for c, v in colours.items()):
+            return "colours are not as they should be"
+    outside = job.get("outside", [])
+    if not isinstance(outside, list) or len(outside) > 400 or not all(numbers(row, 12, 12) and all(0 <= p <= 1 for p in row[:3]) for row in outside):
+        return "what lies outside is not as it should be"
     return None
 
 
@@ -143,7 +147,7 @@ def door():
 
         if not await asyncio.to_thread(put, job["to"]["started.json"], b"{}", "application/json"):
             return JSONResponse({"problem": "the addresses are not good"}, 403)
-        return JSONResponse({"ok": True}, 202, background=BackgroundTask(trace_room.remote.aio, {"room": job["room"], "colours": job["colours"]}, job["to"]))
+        return JSONResponse({"ok": True}, 202, background=BackgroundTask(trace_room.remote.aio, {part: job[part] for part in ("room", "colours", "outside", "through") if part in job}, job["to"]))
 
     return api
 
