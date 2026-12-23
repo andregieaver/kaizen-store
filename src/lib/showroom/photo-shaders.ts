@@ -21,7 +21,6 @@ import { WOOD } from "./glsl/wood";
 import { f, id } from "./glsl/words";
 import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
-import { SCANNED } from "./photo-look";
 import { BACKING, LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
@@ -559,14 +558,6 @@ void main() {
       }
       if (first) {
         sunny = back * straight;
-        // The camera holds a patch of sun by how bright it is as a whole, as whoever develops a photograph does. A white wall is all but burnt out there, oak and concrete are not: what the sun falls on can still be told.
-        vec3 self = OF == ${id("floor")} ? uTone[OF].rgb : OF == ${id("seat")} ? uTone[OF].rgb * vec3(${SCANNED.map(f)}) : s.tone;
-        if (OF == ${id("floor")} && TILED) self = tileOf(self, uFine[OF].y, s.tone.g > self.g);
-        float pale = dot(self, vec3(0.3333)), high = pale * dot(L + uSunLit * bright, vec3(0.3333)) / uUsual;
-        pale = 0.05 + 0.6 * pale;
-        if (silver < 0 && high > 0.7) { high = mix(1.0, (0.7 + pale * (1.0 - exp((0.7 - high) / pale))) / high, min(8.0 * sunny, 1.0)); L *= high; bright *= high; }
-        // And it falls aslant and brings out all grain and wear in a floor and a seat: without that, its patch would be one blank sheet of light.
-        if ((OF == ${id("floor")} || OF == ${id("seat")}) && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / max(dot(self, vec3(1.0)), 1e-4), 0.4, 1.8);
         if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
         L += uSunLit * bright + reached * spots + others;
       } else {
