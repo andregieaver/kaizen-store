@@ -388,6 +388,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let plan: HangingPlan | null = null;
   let shown: RoomWork[] = [];
   let benches: RoomBench[] = [];
+  let benched = !setup.light; // the photoreal look has none, nor has the room it takes over from (`Building`)
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
@@ -453,6 +454,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
         roofBuilt = roofNow;
         skyOverhead();
       },
+      benched,
     };
     ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
     outStale = true;
@@ -1710,6 +1712,18 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     invalidate();
   }
 
+  /** Builds the room again round a visitor who stays where they stand. */
+  function buildAround() {
+    stopGlide();
+    build();
+    // The rooms may have grown or shrunk under them.
+    Object.assign(eye, onFloor(eye.x, eye.z, plan!));
+    placeCamera();
+    applyLook(lookNow);
+    paintSurroundings(lookNow);
+    settle();
+  }
+
   function set(asked: RoomChoices) {
     // A lamp's dimmer or colour that is not one is left out, so the lamp stays as it was.
     const patch = { ...asked };
@@ -1757,16 +1771,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (reseason) garden?.setSeason(options.season, setup.reducedMotion === true);
     if (remood) garden?.setMood(options.mood, setup.reducedMotion === true);
     if (rebuild) rebuilt();
-    if (rehang) {
-      stopGlide();
-      build();
-      // The rooms may have grown or shrunk under them.
-      Object.assign(eye, onFloor(eye.x, eye.z, plan!));
-      placeCamera();
-      applyLook(lookNow);
-      paintSurroundings(lookNow);
-      settle();
-    }
+    if (rehang) buildAround();
     if (refloor || relight) unmade = true; // a first mirror is drawn into pictures of its own
     if (refloor) {
       applyFloor();
@@ -1959,6 +1964,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     rooms: () => (plan ? plan.rooms.length : 0),
     workAtIndex: (index) => shown[index],
     setLight: (url, anyDevice) => {
+      if (benched !== !url) {
+        benched = !url;
+        buildAround();
+        invalidate();
+      }
       photo.light(url, anyDevice);
       // The garden is drawn another way for it, once it comes.
       if (garden && glassy() && photo.due()) begun(renderer, camera, drawings());

@@ -6,6 +6,7 @@
 // The parts lie in `glsl/`: the rays, the straight light, what each surface is made of, the sky, the lamps, and the camera.
 
 import { DICE } from "./glsl/dice";
+import { DOOR } from "./glsl/door";
 import { DULL } from "./glsl/dull";
 import { FLOOR } from "./glsl/floor";
 import { FOOT } from "./glsl/foot";
@@ -92,7 +93,7 @@ uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >>
 // Two numbers from 0 to 1 for the rays: each dot its own.
 vec2 chance(uvec2 p) { uint a = pcg(p.x + pcg(p.y)); uint b = pcg(a); return vec2(a, b) / 4294967296.0; }
 ${DICE}float remap(float v, float a, float b, float c, float d) { return mix(c, d, clamp((v - a) / (b - a), 0.0, 1.0)); }
-${RAYS}${WINDOWS}${STRAIGHT}
+${RAYS}${WINDOWS}${DOOR}${STRAIGHT}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
 // How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
 vec3 bleach(vec3 tone) { return 0.4 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
@@ -112,7 +113,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) paintFace(s, stuff, p, n, wide);
   else if (MET && stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
   else if ((THING || MET) && stuff == ${id("plate")}) plateFace(s, at, wide);
-  else if ((HOLLOW || MET) && stuff == ${id("gap")}) gapFace(s, p, wide);
+  else if ((HOLLOW || MET) && stuff == ${id("gap")}) gapFace(s, p);
   else if ((THING || MET) && stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
 #ifdef BENCHES
   else if ((THING || MET) && stuff == ${id("seat")}) seatFace(s, p, n, wide, near);
@@ -291,6 +292,7 @@ void main() {
     s = surface(OF, vPlace, N, vAt, wide, true);
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
+    else if (${is("gap")}) gapNear(s, vPlace, wide);
 #ifdef BENCHES
     else if (${is("seat")}) seatNear(s, vPlace, N, wide);
     else if (${is("steel")}) steelNear(s, vPlace, N, wide);
@@ -372,7 +374,9 @@ void main() {
   vec3 around_ = L;
 #ifndef WORK
 #ifndef DULL
+#ifdef BENCHES
   if (${is("floor")} && silver < 0) L *= standing(vPlace, wide);
+#endif
 #endif
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
   if (${is("wall")} && silver < 0) L *= besideWorks(vPlace, int(vNear.w + 0.5));
@@ -541,6 +545,11 @@ void main() {
         if (under) fills *= one && what == ${id("gap")} ? 1.0 : 0.0;
         else if (one) { met = over; q = o - fn * over.far; stuff = what; }
       }
+      if (!in_) fills *= 1.0 - rises(q.x + q.z) / JOINT_HIGH;
+      // The service door's frame stands on the floor.
+      vec2 on_;
+      float deep_ = atDoor(q, on_);
+      if (!under && besideDoor(on_, deep_) < 0.0005) fills = 0.0;
       if (k < 2 && !APART && joint <= 0.0) { joint = fills; behind = !first; shade = sum; } else through *= 1.0 - fills;
       if (in_ || fills > 0.0) { by = false; takes = 1.0; }
     }
@@ -599,7 +608,7 @@ void main() {
 #endif
       // The light that comes to it straight: from the sun, and from the spots. What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
       float straight, back = stuff == ${id("blind")} ? uFine[stuff].y : 1.0;
-      vec3 bright = back * sunHere(q, fn, cone, first ? turn : fract(turn + 0.37), !counted, straight), spots = vec3(0.0);
+      vec3 bright = back * pastDoor(q, fn, uSunWay, cone) * sunHere(q, fn, cone, first ? turn : fract(turn + 0.37), !counted, straight), spots = vec3(0.0);
       if ((PAINTED || THING || HUNG || SENDS) && live(stuff) && next < 0) {
         vec3 mirrored_;
         spots = spotsAt(q, fn, near_, !first && (stuff == ${id("card")} || stuff == ${id("plate")}) ? -1 : work, cone, V, broad, first && film > 0.0 ? s.f0 : 0.0, mirrored_);
@@ -820,8 +829,8 @@ void main() {
   }
   vec3 all = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
   // Pressed first, then mixed, as the pictures at rest add up: or in the sun, where all is burnt out, no more than single dots would be left of the line.
-  // On the move no light is looked for in there: what stands for it is what a still picture finds on the whole (gapFace).
-  if (joint > 0.0) all = mix(all, pressed(shade + (behind ? 0.0 : 0.058 * uTone[${id("wall")}].g + 0.02) * around_), joint);
+  // What only touches the joint on the move finds in it what a still picture finds there on the whole (gapNear).
+  if (joint > 0.0) all = mix(all, pressed(shade + (behind ? 0.0 : 0.080 * uTone[${id("wall")}].g + 0.02) * around_), joint);
   // The fourth number: how much of the dot looks out through glass.
   outColor = vec4(all, pane ? 1.0 : 0.0);
 #endif
@@ -884,6 +893,7 @@ void main() {
 #endif
 }`;
 export const LETTERS_FRAGMENT = /* glsl */ `
+#define LETTERS 1
 ${PHOTO_COMMON}
 centroid in vec3 vPlace;
 in vec2 vUv;

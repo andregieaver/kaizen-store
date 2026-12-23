@@ -112,6 +112,7 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
     float ring = dot(q, q), odd = float(i), beam = ${BEAM}, much = at.w * beam * facing / (far * far2) - ${f(LEAST)};
     if (much <= 0.0) continue;
+    much *= pastDoor(p, n, d, wide);
     // Hardly ever does one lamp alone light a work: a fifth comes from the next one on the rail, whose shadow lies over the first, fainter and further to one side.
     // And no shadow is black: a little light comes from the glass's own dust and the lit inside of the tube.
     vec3 apart = texelFetch(uHung, ivec2(${7 + RINGS.all}, i), 0).xyz;

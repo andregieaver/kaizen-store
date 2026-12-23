@@ -32,32 +32,32 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     const longest = (rooms: Record<string, number>[], more: Record<string, number> = {}, text = PHOTO_FRAGMENT) => Math.max(...rooms.map((room) => wordsInPlace(text, { ...room, ...more })));
     const [walls, ground, things, hung] = ["WALLS", "GROUND", "THINGS", "WORK"].map((word) => ({ [word]: 1, MATT: 1 }));
     // What the look comes on with: none of these follows a ray, and Direct3D's compiler is done with each in one to four seconds.
-    expect(longest(plain, walls)).toBeLessThan(16_000);
+    expect(longest(plain, walls)).toBeLessThan(17_400);
     expect(longest(plain, ground)).toBeLessThan(11_700);
-    expect(longest(plain, things)).toBeLessThan(20_700);
-    expect(longest(plain, hung)).toBeLessThan(17_400);
-    expect(longest(all, walls)).toBeLessThan(18_900);
-    expect(longest(all, things)).toBeLessThan(25_100);
-    expect(longest(all, hung)).toBeLessThan(20_300);
+    expect(longest(plain, things)).toBeLessThan(21_300);
+    expect(longest(plain, hung)).toBeLessThan(17_900);
+    expect(longest(all, walls)).toBeLessThan(20_200);
+    expect(longest(all, things)).toBeLessThan(25_600);
+    expect(longest(all, hung)).toBeLessThan(20_700);
     expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(11_100);
     // What a visitor sees the room in: it takes fifteen to twenty seconds, and comes in softly.
     expect(longest(plain, { GLOSS: 1 })).toBeLessThan(31_600);
-    expect(longest(plain, { WORK: 1 })).toBeLessThan(30_700);
-    expect(longest(plain, { DULL: 1 })).toBeLessThan(25_300);
+    expect(longest(plain, { WORK: 1 })).toBeLessThan(31_000);
+    expect(longest(plain, { DULL: 1 })).toBeLessThan(25_600);
     expect(longest(all, { GLOSS: 1 })).toBeLessThan(35_300);
-    expect(longest(all, { WORK: 1 })).toBeLessThan(35_300);
+    expect(longest(all, { WORK: 1 })).toBeLessThan(35_600);
     // The pictures at rest: made after all of the walk's, while the visitor looks round.
-    expect(longest(plain, { STILL: 1 })).toBeLessThan(44_700);
-    expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(29_800);
-    expect(longest(all, { STILL: 1 })).toBeLessThan(49_000);
-    expect(longest(all, { WORK: 1, STILL: 1 })).toBeLessThan(34_400);
+    expect(longest(plain, { STILL: 1 })).toBeLessThan(45_800);
+    expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(30_000);
+    expect(longest(all, { STILL: 1 })).toBeLessThan(50_000);
+    expect(longest(all, { WORK: 1, STILL: 1 })).toBeLessThan(34_600);
   });
 });
 
 describe("what of a room is drawn by itself", () => {
   const works = Array.from({ length: 14 }, () => ({ width: 0.5, height: 0.7, bare: false }));
   const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 2 });
-  const room = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside" });
+  const room = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside", benches: true });
   const lit = litRoom(room);
   const { pieces } = lit;
   const high = ceilingOf(pieces);

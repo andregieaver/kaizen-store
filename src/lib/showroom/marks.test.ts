@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { FRAMES, outerSize, planHanging } from "./hanging";
-import { MARK_KINDS, MARKS, markNumbers, marksOf } from "./marks";
+import { MARK_KINDS, MARKS, markNumbers, marksOf, switchesAmong } from "./marks";
 import { PLAQUE, plaquePlace } from "./options";
-import { CARD, LEAF, leafOf } from "./solid";
+import { CARD, LEAF, leafOf, solidRoom } from "./solid";
 
 /** What was mended on a gallery's walls (D1080): a place gone over again beside a work is a sign of life, one behind its plaque a fault. */
 
@@ -31,7 +31,7 @@ describe("what was mended on the walls", () => {
           expect(clear(along, p.y, p.w, p.h)).toBe(true);
           expect(clear(along + label.x, p.y + label.y, PLAQUE.wide, CARD.high)).toBe(true);
         }
-        if (leaf?.wall.ox === wall.ox && leaf.wall.oz === wall.oz && leaf.wall.name === wall.name) expect(clear(leaf.at, LEAF.high / 2, LEAF.wide, LEAF.high)).toBe(true);
+        if (leaf?.wall.ox === wall.ox && leaf.wall.oz === wall.oz && leaf.wall.name === wall.name) expect(clear(leaf.at, LEAF.high / 2, LEAF.wide + 2 * LEAF.frame, LEAF.high)).toBe(true);
         const { passage } = plan;
         if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(z - wall.oz) < 1e-6)) expect(clear(wall.length / 2, passage.h / 2, passage.x, passage.h)).toBe(true);
       }
@@ -46,6 +46,21 @@ describe("what was mended on the walls", () => {
     expect(marksOf(plan, "beside", [17, 91])).toEqual(marks);
     expect(marksOf(plan, "beside", [18, 91])).not.toEqual(marks);
     expect(new Set(marks.map(({ kind }) => kind)).size).toBeGreaterThan(1);
+  });
+
+  it("leaves grey round every switch, right behind its plate, and mends nothing close by", () => {
+    const plan = planOf(14, 2);
+    const switches = switchesAmong(solidRoom(plan, plan.placements.map(() => ({ width: 0.5, height: 0.75, bare: false })), { frames: "black", passage: "black", plaques: "beside" }).sheets);
+    expect(switches.length).toBeGreaterThan(0);
+    const marks = marksOf(plan, "beside", [17, 91], switches);
+    const touched = marks.filter(({ kind }) => MARK_KINDS[kind].name === "touched");
+    expect(touched).toHaveLength(switches.length);
+    touched.forEach((one) => {
+      const place = [one.wall.ox + one.s * one.wall.dx, one.y, one.wall.oz + one.s * one.wall.dz];
+      expect(Math.min(...switches.map((at) => Math.hypot(...at.map((x, i) => x - place[i]))))).toBeLessThan(0.02);
+      for (const other of marks) if (other !== one && other.wall === one.wall) expect(Math.hypot(other.s - one.s, other.y - one.y)).toBeGreaterThan(0.5);
+    });
+    expect(marksOf(plan, "beside", [17, 91]).some(({ kind }) => MARK_KINDS[kind].name === "touched")).toBe(false);
   });
 
   it("is told the shader as places on the walls, and what is not there far off", () => {

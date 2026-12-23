@@ -75,10 +75,10 @@ designs come later.
   the visitor stands in a dark room with nothing lit before them (`widensFor()`). Over it all lies a camera's noise, still and under one of a
   screen's 255 steps (`film.ts`). A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
-- **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. Benches of three oak planks on
-  two loops of flat steel, a degree or so askew (`benchPlace()`); a service door flush in the first room's wall where no work, plaque or glass
-  is in its way, of which one sees the joint and the lever (`leafOf()`); a joint under the walls; sockets, a thermostat, a detector, a slot for the
-  air. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
+- **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
+  painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`); a joint under the walls; sockets, a
+  thermostat, a detector, a slot for the air. No benches yet: people who looked but once took ours for a model in a room they otherwise believed, so neither
+  this look nor the room it takes over from has any (`SolidChoices.benches`, `benched` in `room.ts`), while the ordinary look keeps its own. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone, marble, dark limestone and chequered tiles

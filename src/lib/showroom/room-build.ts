@@ -34,6 +34,8 @@ export type Building = RoomBase & ReturnType<typeof shapeTools> & {
   pictureOf: (work: RoomWork) => Picture;
   roofIs: (built: RoofBuilt) => void;
   retakePassage: () => void;
+  /** Whether benches stand in it: not where the photoreal look is to take over, which has none (`SolidChoices` in `solid.ts`). */
+  benched: boolean;
 };
 /** What is made once and kept from one build to the next: the passage's slats, and the picture its lacquer mirrors with the eye that takes it. */
 export interface ShellKept { slatMap: THREE.CanvasTexture | null; passagePicture: THREE.WebGLCubeRenderTarget | null; pictureCamera: THREE.CubeCamera | null }
@@ -68,7 +70,9 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   // under the seat. A single room has them down its middle. With a passage they stand against the wall on
   // either side of it, clear of the walk from room to room.
   const benches: RoomBench[] = [];
-  if (passage) {
+  if (!kit.benched) {
+    // None: nothing stands in the way, and no shade lies under it.
+  } else if (passage) {
     const aside = (first.x + passage.x) / 4;
     for (const [z, out] of [[passage.south, 1], [passage.north, -1]]) {
       for (const x of [-aside, aside]) benches.push({ x, z: z + out * 0.36, turned: true, inTheWay: false });
@@ -425,7 +429,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
 
   // The benches themselves. The strip under each seat is hidden from above; the polished floor shows it.
   const seat = seatShape(0.42, 0.05, 1.6, 0.006);
-  for (const group of [shell, below]) {
+  for (const group of benches.length > 0 ? [shell, below] : []) {
     const seats = instanced(seat, benchTopMat, benches.length);
     const legs = instanced(unitBox, benchLegMat, benches.length * 6);
     const strips = instanced(unitBox, stripMat, benches.length);
