@@ -4,7 +4,6 @@ import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
 import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
-import { UNDER_BENCH } from "./glsl/lamps";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { benchesOf, long, solidRoom, STUFFS, type SolidWork } from "./solid";
@@ -96,10 +95,10 @@ describe("the spots", () => {
   it("are followed by a row for each lit strip, with the way it runs and the way it faces", () => {
     const { solid, lit } = room(20, "black", "black");
     const strips = lit.pieces.filter((piece) => piece.stuff === "strip");
-    // Four along the passage's edges, and one under each of its four benches.
-    expect(strips).toHaveLength(8);
+    // One along each edge of the passage's lining.
+    expect(strips).toHaveLength(4);
     const numbers = hungNumbers(solid.spots, solid.works, strips);
-    expect(numbers).toHaveLength((20 + 8) * HUNG_DOTS * 4);
+    expect(numbers).toHaveLength((20 + 4) * HUNG_DOTS * 4);
     strips.forEach((strip, i) => {
       const dot = (k: number) => Array.from(numbers.slice(((20 + i) * HUNG_DOTS + k) * 4, ((20 + i) * HUNG_DOTS + k) * 4 + 4));
       const [middle, run, n] = [dot(0), dot(1).slice(0, 3) as Triple, dot(2).slice(0, 3) as Triple];
@@ -111,13 +110,10 @@ describe("the spots", () => {
     });
   });
 
-  it("lie among strips that are mirrored as bright as they are traced: one under a bench faces straight down, and is a third as bright as the picture holds", () => {
+  it("lie among strips that are as bright as the picture holds, every one of them", () => {
     const { solid } = room(20, "black", "slats");
-    const bright = (strip: (typeof solid.strips)[number]) => (5 * strip.power) / (Math.PI * strip.wide);  // five watts a metre (STRIP_WATTS in trace.py)
-    const [under, others] = [true, false].map((down) => solid.strips.filter((strip) => Math.abs(strip.way[1]) > 0.9 === down));
-    expect(under).toHaveLength(4);
-    for (const strip of under) expect(bright(strip) / 60).toBeCloseTo(UNDER_BENCH, 2);
-    for (const strip of others) expect(bright(strip)).toBeGreaterThan(60);
+    // Five watts a metre (STRIP_WATTS in trace.py).
+    for (const strip of solid.strips) expect((5 * strip.power) / (Math.PI * strip.wide)).toBeGreaterThan(60);
   });
 });
 

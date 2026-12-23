@@ -98,7 +98,9 @@ export const STAND_OFF = 0.02;
 /** The ledge under the ceiling the LED strips lie on: its upper side this far under the ceiling, so thick and so deep. */
 export const LEDGE = { under: 0.2, thick: 0.03, deep: 0.11 };
 /** The joint where a wall ends over the floor: so high, and so deep into the wall. */
-export const JOINT = { high: 0.014, deep: 0.008 };
+export const JOINT = { high: 0.009, deep: 0.008 };
+/** The passage's lining ends so high over the floor and so far under the ceiling, before a dark recess so deep. Along its edge there lies a lit strip so wide. */
+export const LIT = { high: 0.045, deep: 0.04, wide: 0.012 };
 /** A work's plaque is a card this thick, and this high for its width (`paint.plaques`). */
 export const CARD = { thick: 0.003, high: PLAQUE.wide / 1.6 };
 /** The passage's oak slats: so wide, so far apart and standing so far off the cloth behind them. */
@@ -368,7 +370,10 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   function buildPassage() {
     const { x, h, south, north, length } = passage!;
     const half = x / 2;
-    sheet("floor", [-half, 0, south], [x, 0, 0], [0, 0, -length], FINE.floor, { at: [-half, south, x, -length] });
+    // Floor and ceiling reach into the recesses behind the lining's edges.
+    const [far, wide] = [half + LIT.deep, x + 2 * LIT.deep];
+    const [low, top] = [LIT.high, h - LIT.high];
+    sheet("floor", [-far, 0, south], [wide, 0, 0], [0, 0, -length], FINE.floor, { at: [-far, south, wide, -length] });
     // The plaster seen in each doorway before the lining starts: the two sides and the lintel's underside.
     for (const [z, way] of [[south, -1], [north, 1]] as Pair[]) {
       const inner = half - PROUD;
@@ -379,6 +384,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         // The joint over the floor goes on round the corner.
         sheet("gap", [s * half, 0, o], [0, 0, run], [0, foot, 0], 0);
         sheet("gap", [s * half, foot, o], [0, 0, run], [-s * PROUD, 0, 0], 0);
+        // There the floor lies under the plaster.
+        touches.push({ o: [s < 0 ? -far : half, 0, z0], u: [LIT.deep, 0, 0], v: [0, 0, z1 - z0] });
       }
       sheet("wall", [-inner, h - PROUD, z1], [2 * inner, 0, 0], [0, 0, z0 - z1], FINE.lining);
     }
@@ -387,9 +394,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     if (lining === "slats") {
       // The cloth behind them ends inside the walls: one that reached their faces would show through the plaster as a dark thread.
       const [cloth, short] = [length - 2 * INSIDE, INSIDE];
-      sheet("felt", [-half - SLAT.deep, 0, south - short], [0, 0, -cloth], [0, h + SLAT.deep, 0], 20);
-      sheet("felt", [half + SLAT.deep, 0, north + short], [0, 0, cloth], [0, h + SLAT.deep, 0], 20);
-      sheet("felt", [-half - SLAT.deep, h + SLAT.deep, north + short], [x + 2 * SLAT.deep, 0, 0], [0, 0, cloth], 20);
+      sheet("felt", [-half - SLAT.deep, low, south - short], [0, 0, -cloth], [0, top - low, 0], 20);
+      sheet("felt", [half + SLAT.deep, low, north + short], [0, 0, cloth], [0, top - low, 0], 20);
+      sheet("felt", [-far, h + SLAT.deep, north + short], [wide, 0, 0], [0, 0, cloth], 20);
       const count = Math.floor((run + SLAT.gap) / (SLAT.wide + SLAT.gap));
       const spare = (run + SLAT.gap - count * (SLAT.wide + SLAT.gap)) / 2;
       for (let k = 0; k < count; k += 1) {
@@ -399,27 +406,44 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         for (const s of [-1, 1]) {
           const inner: Side = s < 0 ? "x+" : "x-";
           const x01: Pair = s < 0 ? [-half - SLAT.deep, -half] : [half, half + SLAT.deep];
-          slat(ROOM, x01, [0, h], z, [inner, "z-", "z+"], place + (s > 0 ? SAWN.right : 0));
+          slat(ROOM, x01, [low, top], z, [inner, "z-", "z+"], place + (s > 0 ? SAWN.right : 0), low);
         }
-        slat(ROOM, [-half, half], [h, h + SLAT.deep], z, ["y-", "z-", "z+"], place + SAWN.over);
+        slat(ROOM, [-far, far], [h, h + SLAT.deep], z, ["y-", "z-", "z+"], place + SAWN.over, -LIT.deep);
       }
     } else {
-      sheet("lacquer", [-half, 0, south], [0, 0, -length], [0, h, 0], FINE.lining, { at: [0, 0, length, h] });
-      sheet("lacquer", [half, 0, north], [0, 0, length], [0, h, 0], FINE.lining, { at: [0, 0, length, h] });
-      sheet("lacquer", [-half, h, north], [x, 0, 0], [0, 0, length], FINE.lining, { at: [0, 0, x, length] });
+      sheet("lacquer", [-half, low, south], [0, 0, -length], [0, top - low, 0], FINE.lining, { at: [0, low, length, top - low] });
+      sheet("lacquer", [half, low, north], [0, 0, length], [0, top - low, 0], FINE.lining, { at: [0, low, length, top - low] });
+      sheet("lacquer", [-far, h, north], [wide, 0, 0], [0, 0, length], FINE.lining, { at: [-LIT.deep, 0, wide, length] });
     }
-    // An LED strip in an edge profile along each of the four long edges, turned in at half a right angle.
-    const wide = 0.012;
+    // At its foot and at its head the lining hangs before a black profile. An LED strip in that, just behind the lining's edge, looks away from it at half a
+    // right angle: onto the floor, and up to the ceiling. Standing there one sees what it lights, and of the strip itself no more than a thin line.
     for (const s of [-1, 1]) {
+      const [from, along]: [number, Triple] = [s < 0 ? z0 : z1, [0, 0, s * run]];
+      const over = lining === "slats" ? SLAT.deep : 0;
+      sheet("metal", [s * far, 0, from], along, [0, low, 0], FINE.small);
+      sheet("metal", [s * far, top, from], along, [0, h + over - top, 0], FINE.small);
+      sheet("metal", [s * half, low, from], [s * LIT.deep, 0, 0], along, FINE.small);
+      sheet("metal", [s * half, top, from + s * run], [s * LIT.deep, 0, 0], times(along, -1), FINE.small);
+      if (lining === "slats") {
+        // Between two slats one looks onto it.
+        sheet("metal", [s * half, low + 0.002, from + s * run], [s * SLAT.deep, 0, 0], times(along, -1), FINE.small);
+        sheet("metal", [s * half, top - 0.002, from], [s * SLAT.deep, 0, 0], along, FINE.small);
+      }
+      // Its two ends, behind the plaster of the doorways.
+      const [a, b] = s < 0 ? [-far, PROUD - half] : [half - PROUD, far];
+      for (const [y0, y1] of [[0, low], [top, h]]) {
+        sheet("metal", [a, y0, z1], [b - a, 0, 0], [0, y1 - y0, 0], FINE.small);
+        sheet("metal", [b, y0, z0], [a - b, 0, 0], [0, y1 - y0, 0], FINE.small);
+      }
       for (const up of [false, true]) {
-        const y = up ? h : 0;
-        const o: Triple = [s * half, up ? y - wide : wide, z0];
-        const inwards: Triple = [-s * wide, up ? wide : -wide, 0];
-        const back: Triple = [0, 0, -run];
-        const flip = s > 0 === up;
-        // Turned so that it looks into the passage.
-        sheet("strip", flip ? add(o, back) : o, flip ? times(back, -1) : back, inwards, 0, { seenOnly: true });
-        strips.push({ at: add(add(o, times(back, 0.5)), add(times(inwards, 0.5), [-s * 0.002, up ? -0.002 : 0.002, 0])), half: times(back, 0.5), wide: wide * Math.SQRT2, way: unit([-s, up ? -1 : 1, 0]), spread: Math.PI, power: 0.7, group: "strips" });
+        const [way, short] = [up ? 1 : -1, 0.004];
+        const o: Triple = [s * (half + 0.002), (up ? top : low) + way * 0.002, z0 - short];
+        const away: Triple = [s * LIT.wide, way * LIT.wide, 0];
+        const back: Triple = [0, 0, 2 * short - run];
+        // Turned so that it looks the way its light goes.
+        const flip = s === way;
+        sheet("strip", flip ? add(o, back) : o, flip ? times(back, -1) : back, away, 0, { seenOnly: true });
+        strips.push({ at: add(add(o, times(back, 0.5)), add(times(away, 0.5), [-s * 0.002, way * 0.002, 0])), half: times(back, 0.5), wide: LIT.wide * Math.SQRT2, way: unit([-s, way, 0]), spread: Math.PI, power: 0.7, group: "strips" });
       }
     }
     // Round the passage, for the tracer alone.
@@ -429,17 +453,18 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     shut.push(plain("back", [-half - out - 0.02, -0.04, south + 0.1], [x + 2 * out + 0.04, 0, 0], [0, 0, -length - 0.2]));
   }
 
-  // One slat of the passage, cut from a place of its own in the veneer. Its grain runs its length: the pattern's first way is along it.
-  function slat(p: Place, x: Pair, y: Pair, z: Pair, sides: readonly Side[], place: number) {
+  // One slat of the passage, cut from a place of its own in the veneer. Its grain runs its length: the pattern's first way is along it, told from the floor or from the
+  // passage's left side. starts: how far from there it starts.
+  function slat(p: Place, x: Pair, y: Pair, z: Pair, sides: readonly Side[], place: number, starts: number) {
     const before = sheets.length;
     box(p, "slat", x, y, z, FINE.slat, sides);
     for (const made of sheets.slice(before)) {
-      made.at = [place, SAWN.across * place, long(made.u), long(made.v)];
+      made.at = [place + starts, SAWN.across * place, long(made.u), long(made.v)];
       if (long(made.u) < long(made.v)) turnSheet(made);
     }
   }
 
-  // A bench: an oak seat on two thin steel frames, with a strip of light under it.
+  // A bench: an oak seat on two thin steel frames. The strip of light the ordinary look has under it is left out: it filled the bench's own shadow.
   function buildBench(bench: RoomBench) {
     const p: Place = bench.turned ? { o: [bench.x, 0, bench.z], x: [0, 0, 1], y: [0, 1, 0], z: [-1, 0, 0] } : { ...ROOM, o: [bench.x, 0, bench.z] };
     const [a, b] = [0.21, 0.8];
@@ -457,9 +482,6 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       for (const s of [-0.175, 0.175]) steel([s - 0.013, s + 0.013], [0, y[0]], ["x-", "x+", "z-", "z+"]);
       steel([-0.162, 0.162], [0, 0.026], ["y+", "z-", "z+"]);
     }
-    const under = y[0] - 0.004;
-    sheet("strip", placeIn(p, -0.012, under, 0.74), times(p.z, -1.48), times(p.x, 0.024), 0, { seenOnly: true });
-    strips.push({ at: placeIn(p, 0, under - 0.002, 0), half: times(p.z, 0.74), wide: 0.024, way: [0, -1, 0], spread: Math.PI, power: 0.3, group: "strips" });
   }
 
   // A work on its wall: the frame, the card round it, the picture, the strip behind it and the spot over it.

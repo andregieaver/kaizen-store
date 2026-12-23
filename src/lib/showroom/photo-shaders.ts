@@ -21,7 +21,7 @@ import { WOOD } from "./glsl/wood";
 import { f, id } from "./glsl/words";
 import { GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
-import { SLAT, STUFFS } from "./solid";
+import { LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
@@ -200,7 +200,7 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
   float much = uRest > 0.5 ? smoothstep(0.42, 0.8, slats) : smoothstep(0.34, 0.52, slats);
   if (much <= 0.0) return 0.0;
   int k = clamp(int(floor((p.z - uLining.x) / SLAT_NEXT + 0.5)), 0, int(uLining.w) - 1), side = over ? 6 : p.x > 0.0 ? 3 : 0;
-  float along = over ? 0.5 + 0.5 * p.x / uLining.y : p.y / uLining.z;
+  float along = over ? 0.5 + 0.5 * p.x / (uLining.y + ${f(LIT.deep)}) : (p.y - ${f(LIT.high)}) / (uLining.z - ${f(2 * LIT.high)});
   vec4 front = texelFetch(uSlats, ivec2(k, side), 0), flank = texelFetch(uSlats, ivec2(k, side + (V.z > 0.0 ? 2 : 1)), 0);
   L = textureLod(uLight, front.xy + front.zw * along, 0.0).rgb;
   // The further round it is seen, the more of the slats' flanks and the less of the cloth between them.

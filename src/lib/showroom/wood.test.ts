@@ -42,7 +42,7 @@ describe("the oak", () => {
 });
 
 describe("the passage's black lacquer", () => {
-  const face = /void lacquerFace\(.+?\n\}/s.exec(PHOTO_FRAGMENT)![0];
+  const face = /void lacquerFace\([\s\S]+?\n\}/.exec(PHOTO_FRAGMENT)![0];
 
   it("has joints that take as much of its picture from afar as from near", () => {
     const smoothstep = (a: number, b: number, x: number) => {

@@ -2,7 +2,7 @@
 
 import { PANEL_WIDTH } from "../options";
 import { ENDS, SAWN, SLAT } from "../solid";
-import { f } from "./words";
+import { f, id } from "./words";
 
 export const WOOD = /* glsl */ `
 // Oak's pores: short dark strokes along the grain, in bands, finer than the scan holds them. at: along the grain and across it. Seen from further off they are gone, and the wood is as light as it was.
@@ -99,8 +99,8 @@ float standing(vec3 p, float wide) {
 }
 // The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
 void gapFace(inout Face s, vec3 p, float wide) {
-  // From afar it is of one tone: dot by dot it would fray the edge of a dark floor, which is darker than dust.
+  // From afar it is of one tone, and dust is never paler than the floor it lies on: a dark one's edge would fray.
   float dust = mix(noise(p * vec3(37.0, 0.0, 37.0)) * noise(p * vec3(210.0, 90.0, 210.0)), 0.25, smoothstep(0.002, 0.006, wide));
-  s.tone = vec3(0.10, 0.095, 0.088) * (0.2 + 1.6 * dust) * exp(-p.y / 0.003) + 0.003;
+  s.tone = vec3(0.10, 0.095, 0.088) * min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4))) * (0.2 + 1.6 * dust) * exp(-p.y / 0.003) + 0.012;
 }
 `;
