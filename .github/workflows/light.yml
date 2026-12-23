@@ -41,6 +41,9 @@ on:
       patch:
         description: "A change to the branch's code to draw with, not to trace with: git diff | gzip | base64"
         default: ""
+      system:
+        description: "What draws: ubuntu-latest, windows-latest, where the shaders go to Direct3D, or macos-latest, where they go to Metal"
+        default: ubuntu-latest
       mark:
         description: A word to know the run by
         default: ""
@@ -151,8 +154,11 @@ jobs:
   draw:
     needs: page
     if: ${{ !cancelled() && needs.page.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.system }}
     timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(inputs.machines) }}
@@ -168,9 +174,12 @@ jobs:
         run: |
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=page" --jq '.artifacts[0].id')
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > page.zip
-          mkdir page && unzip -qo page.zip -d page
+          mkdir page
+          # Windows has no unzip, and 7-Zip in its place.
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y -opage page.zip > /dev/null; else unzip -qo page.zip -d page; fi
       # The labels are set in what a phone or a computer has. This machine's own typeface is made after Arial, which neither would take.
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-roboto-unhinted > /dev/null
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-roboto-unhinted > /dev/null
       - env:
           VIEWS: ${{ matrix.view }}
         run: |
