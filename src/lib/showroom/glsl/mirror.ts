@@ -89,6 +89,8 @@ float takenBy(Met met, vec3 q, vec3 d, float one, out vec3 past) {
   vec2 in_ = min(met.st, 1.0 - met.st) / vec2(a, b), slant = max(abs(vec2(dot(U, x), dot(W, y))) / max(vec2(length(x), length(y)), vec2(1e-4)), vec2(0.1)), off = in_ * slant / one;
   if (off.x < off.y) past += U * (met.st.x < 0.5 ? -1.0 : 1.0) * (in_.x + 0.5 * one / slant.x);
   else past += W * (met.st.y < 0.5 ? -1.0 : 1.0) * (in_.y + 0.5 * one / slant.y);
+  // What is hardly wider than a dot would all but vanish: it gives away less.
+  off /= min(0.35 * slant / (vec2(a, b) * one), vec2(1.0));
   return min(min(off.x, off.y), 1.0);
 }
 // How much of the sun the roof lets in to a place, whatever else stands in the room (as sunAt has it), and how far up a ray has to be clear.

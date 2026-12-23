@@ -80,6 +80,9 @@ describe("the light of a room", () => {
       key({ floorColour: "#665544" }),
       key({ floor: "oak" }),
       key({ floor: "marble" }),
+      key({ floor: "mirror" }),
+      key({ ceiling: "mirror" }),
+      key({ floor: "mirror", ceiling: "mirror" }),
       key({ frames: "oak" }),
       key({ frames: "white" }),
       key({ frames: "canvas" }),
@@ -107,7 +110,7 @@ describe("the light of a room", () => {
     expect(roomLight({ look: {}, hang: undefined, sideCm: undefined }, works)).toBeNull();
     expect(roomLight({ look: undefined, hang: undefined, sideCm: undefined }, works)).toBeNull();
     expect(key({}, [])).toBeNull();
-    for (const look of [{ floor: "mirror" }, { ceiling: "mirror" }, { garden: true }, { cornerWest: true }] satisfies ShowroomLook[]) expect(key(look)).toBeNull();
+    for (const look of [{ garden: true }, { cornerWest: true }] satisfies ShowroomLook[]) expect(key(look)).toBeNull();
     expect(key({}, [...works, work(5, { aspect: null })])).toBeNull();
   });
 

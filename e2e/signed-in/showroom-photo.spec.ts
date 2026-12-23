@@ -70,13 +70,13 @@ test.describe("the store's owner", () => {
     expect(await room.getAttribute("data-light")).toBeNull();
     expect(asked).toEqual([]);
 
-    // On: what Save will do is said, and the room keeps the look it has. A floor this look cannot draw yet says so instead, and any other does not.
+    // On: what Save will do is said, and the room keeps the look it has. So with every floor, a mirror too.
     await photo.check();
     await expect(says).toHaveAttribute("data-photo", "save");
     const floor = panel.locator('details[data-part="floor"]');
     await floor.locator("summary").click();
     await floor.getByRole("radio", { name: "Mirror" }).check();
-    await expect(says).toHaveAttribute("data-photo", "floor");
+    await expect(says).toHaveAttribute("data-photo", "save");
     await floor.getByRole("radio", { name: "Oak boards" }).check();
     await expect(says).toHaveAttribute("data-photo", "save");
     await floor.getByRole("radio", { name: "Polished concrete" }).check();
