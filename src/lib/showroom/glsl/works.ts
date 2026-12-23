@@ -143,7 +143,12 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
   if (front) {
     // The mitre: a hairline, and a little of its shade on either side where the two bars were filled and sanded.
     float mitre = abs(in_.x - in_.y) * 0.7071, thin = max(0.00035, 0.8 * wide);
-    if (max(in_.x, in_.y) < uBar) s.tone *= 1.0 - (uWood > 0.5 ? 0.75 : 0.5) * (1.0 - smoothstep(0.0, thin, mitre)) * min(1.0, 0.0005 / thin);
+    if (max(in_.x, in_.y) < uBar) {
+      float joint = (1.0 - smoothstep(0.0, thin, mitre)) * min(1.0, 0.0005 / thin);
+      s.tone *= 1.0 - (uWood > 0.5 ? 0.75 : 0.5) * joint;
+      // On black lacquer no darker line is seen, but the lacquer sinks a little into the joint, and its sheen breaks there.
+      if (uWood < 0.5) s.n = normalize(s.n + 0.2 * joint * sign(in_.x - in_.y) * (X * sign(vAt.x) - vec3(0.0, sign(vAt.y), 0.0)));
+    }
   }
 }
 `;

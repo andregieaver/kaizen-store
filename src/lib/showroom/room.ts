@@ -11,7 +11,7 @@ import { lookOf, mixLooks } from "./look";
 import { BOUNCE, CANVAS_EDGES, CLOUD_SIZE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_GRAIN, FLOOR_REFERENCE, floorPolish, hangChoices, FLOORS, FRAME_LOOKS, GLASS_SHARE, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, TINTS, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
-import { paced, paceFrom } from "./pace";
+import { paced, paceFrom, tooWeak } from "./pace";
 import { photoRoom } from "./photo-room";
 import { pictureLoader, sharpest } from "./pictures";
 import { cloudPass } from "./sky";
@@ -732,7 +732,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       if (glide) glide.resolve();
       const from = { ...eye };
       const to = { ...target };
-      if (instant || setup.reducedMotion) {
+      if (instant || setup.reducedMotion || (leaps && photo.on())) {
         to.yaw = from.yaw + shortTurn(to.yaw - from.yaw);
         Object.assign(eye, to);
         glide = null;
@@ -897,6 +897,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let atRest = false; // the picture on show is the one drawn at rest, as sharp as this device draws one in good time
   let restLevel = 0; // the step that picture was drawn at
   let strode = false; // the last picture was one of a walk through the photoreal room
+  let leaps = false; // this device is too weak to walk through the photoreal room: whoever goes somewhere is there at once
   let pace = paceFrom(1); // how sharp the photoreal room's next picture of a walk is, beside the one at rest (`pace.ts`)
   let costs = { whole: 0, alone: 0 }; // milliseconds a picture takes at the step "Auto" settled on: of the heaviest thing on show, and of the room alone
   let restTimer = 0;
@@ -1066,7 +1067,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       restLevel = photoRest();
       sizeDrawing();
       // Where even the lowest step takes too long, the walk goes below it.
-      pace = paceFrom((ratioAt(LEVELS[level]) / ratioAt(LEVELS[restLevel])) * Math.min(1, Math.sqrt(SMOOTH_DRAW / Math.max(1, took))));
+      const share = ratioAt(LEVELS[level]) / ratioAt(LEVELS[restLevel]);
+      pace = paceFrom(share * Math.min(1, Math.sqrt(SMOOTH_DRAW / Math.max(1, took))));
+      leaps = tooWeak(took, share);
     }
     if (garden) garden.group.visible = shown;
     recent = [];

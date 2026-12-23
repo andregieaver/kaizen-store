@@ -523,6 +523,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     opened = open;
     uniforms.uDeep.value = deep;
     uniforms.uHeld.value = works;
+    // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
+    if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
     uniforms.uCast.value.set(...cast);
     uniforms.uUsual.value = usual;
     uniforms.uBalance.value.copy(whiteBalance(white));
@@ -750,7 +752,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const view: View = { eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] };
     const mirrors: [boolean, boolean] = [uniforms.uMirror.value[0].w > 0, uniforms.uMirror.value[1].w > 0];
     // No further than a sunlit cloud asks for: under tinted glass it is not so bright.
-    const most = Math.log2(0.85 * look.seenSky[1] * look.bare) + opened;
+    const most = Math.log2(0.62 * look.seenSky[1] * look.bare) + opened;
     return Math.min(Math.max(0, most), closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY, roof.walls), mirrors));
   }
 
