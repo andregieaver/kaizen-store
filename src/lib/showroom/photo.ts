@@ -11,7 +11,7 @@ import { FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
-import { CANVAS_EDGES } from "./options";
+import { CANVAS_EDGES, PROUD } from "./options";
 import type { RoomOptions, Triple } from "./options";
 import { amounts, cameraFor, LIGHTS, madeOf, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt, LightName, PhotoLook } from "./photo-look";
@@ -106,6 +106,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uRim: { value: new THREE.Vector4() },
     uBars: { value: new THREE.Vector4() },
     uHigh: { value: new THREE.Vector2() },
+    uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+    uDoor: { value: new THREE.Vector4() },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
     uMany: { value: [0, 0] },
@@ -268,6 +270,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uRim.value.set(...roof.rim);
     uniforms.uBars.value.set(...roof.bars);
     uniforms.uHigh.value.set(...roof.high);
+    // Where the walls end and the opening in them is: paint is filled into its corners and worn on its edges.
+    roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
+    const { passage } = room.plan;
+    if (passage) uniforms.uDoor.value.set(passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north);
+    else uniforms.uDoor.value.set(0, 0, 0, 0);
     const slats = farSlats(traced);
     lining.uSlats.value = slats ? numbers(slats.values, 9, slats.count) : nothing;
     if (slats) lining.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
