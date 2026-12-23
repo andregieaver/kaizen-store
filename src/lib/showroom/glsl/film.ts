@@ -76,28 +76,18 @@ uniform vec3 uWeight;
 ${LIGHT_OF}
 void main() { outColor = vec4(lightOf(uLow, uFull, vUv) * uWeight, 1.0); }`;
 
-/** Which way a painted wall leans, dot for dot: bumps a few millimetres wide, as a roller leaves them, over broader ones. It goes on where it ends. */
-export const PLASTER_FRAGMENT = /* glsl */ `
-precision highp float;
-precision highp int;
-in vec2 vUv;
-out vec4 outColor;
-uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float speck(ivec2 p, int every, uint seed) { p = ((p % every) + every) % every; return float(pcg(uint(p.x) + pcg(uint(p.y) + pcg(seed)))) / 4294967296.0; }
-float hill(vec2 at, int every, uint seed) {
-  vec2 p = at * float(every), i = floor(p), f = p - i;
-  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  ivec2 c = ivec2(i);
-  return mix(mix(speck(c, every, seed), speck(c + ivec2(1, 0), every, seed), f.x), mix(speck(c + ivec2(0, 1), every, seed), speck(c + ivec2(1, 1), every, seed), f.x), f.y);
-}
-// Each layer is turned its own way, by whole steps so that it still goes on where it ends: none of them shows its rows and columns.
-float height(vec2 at) {
-  float bumps = 0.6 * hill(mat2(2, 1, -1, 2) * at, 85, 1u) + 0.4 * hill(mat2(1, 3, -3, 1) * at + 0.37, 104, 2u);
-  return 1.15 * smoothstep(0.25, 0.85, bumps) + 1.1 * hill(mat2(1, 1, -1, 1) * at, 43, 3u) + 2.2 * hill(mat2(1, 2, -2, 1) * at, 8, 4u) + 3.0 * hill(mat2(1, 1, -1, 1) * at + 0.21, 5, 5u);
-}
-void main() {
-  float e = 1.0 / 1024.0, h = height(vUv);
-  outColor = vec4(0.5 + 1.1 * vec2(height(vUv + vec2(e, 0.0)) - h, height(vUv + vec2(0.0, e)) - h), 0.5, 1.0);
+/**
+ * What is seen through the glass of the roof and the windows moves while the room stands still, so it is drawn by itself (`Outside` in
+ * `photo.ts`) and laid under the room's picture only here. That picture's fourth number says how much of a dot looks out: all of it in a pane,
+ * and as much as there is beside a bar. In a pane its colour is what the glass mirrors, and that is added in light, not in pressed light.
+ */
+export const OUTSIDE = /* glsl */ `
+uniform sampler2D uOuter;
+uniform bool uOuts;
+vec3 whole(vec4 x, vec2 at) {
+  if (!uOuts || x.a < 0.002) return released(x.rgb);
+  vec3 mirrored = released(x.rgb) * pow(min(x.a, 1.0), 8.0);
+  return released(x.rgb + x.a * (pressed(texture(uOuter, at).rgb + mirrored) - pressed(mirrored)));
 }`;
 
 /** One more picture into the one at rest. */
@@ -108,7 +98,7 @@ in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uNow, uBefore;
 uniform float uShare;
-void main() { outColor = vec4(mix(texture(uBefore, vUv).rgb, clamp(texture(uNow, vUv).rgb, -1.0, 1.0), uShare), 1.0); }`;
+void main() { outColor = mix(texture(uBefore, vUv), clamp(texture(uNow, vUv), -1.0, 1.0), uShare); }`;
 
 /** A picture half as large, for the glow round what is very bright. */
 export const HALF_FRAGMENT = /* glsl */ `
@@ -120,10 +110,10 @@ uniform sampler2D uFrom;
 uniform vec2 uStep;
 uniform float uShare;
 uniform bool uPressed;
-${PRESSED}
+${PRESSED}${OUTSIDE}
 void main() {
   vec3 s = vec3(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 c = texture(uFrom, vUv + vec2(x, y) * uStep).rgb; s += (uPressed ? released(c) : c) * float((2 - abs(x)) * (2 - abs(y))); }
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? whole(c, at) : c.rgb) * float((2 - abs(x)) * (2 - abs(y))); }
   outColor = vec4(s / 16.0 * uShare, 1.0);
 }`;
 
@@ -137,22 +127,22 @@ out vec4 outColor;
 uniform sampler2D uStill, uMoving, uGlowA, uGlowB, uGlowC;
 uniform float uMoves, uGlow, uCorners, uAspect;
 uniform vec2 uWalked;                // the dots the moving picture has: fewer than the page's own where a walk would be slow with those
-${PRESSED}
+${PRESSED}${OUTSIDE}
 // The moving picture made as large as the page's, its edges kept (Catmull-Rom, sixteen dots in five reads).
-vec3 moving() {
+vec4 moving() {
   vec2 at = vUv * uWalked;
-  if (abs(uWalked.x * dFdx(vUv.x)) > 0.99) return texture(uMoving, vUv).rgb;
+  if (abs(uWalked.x * dFdx(vUv.x)) > 0.99) return texture(uMoving, vUv);
   vec2 q = floor(at - 0.5) + 0.5, f = at - q;
   vec2 a = f * (-0.5 + f * (1.0 - 0.5 * f)), b = 1.0 + f * f * (-2.5 + 1.5 * f), c = f * (0.5 + f * (2.0 - 1.5 * f)), d = f * f * (-0.5 + 0.5 * f), bc = b + c;
   vec2 low = (q - 1.0) / uWalked, mid = (q + c / bc) / uWalked, high = (q + 2.0) / uWalked;
-  vec4 sum = vec4(texture(uMoving, mid).rgb, 1.0) * bc.x * bc.y + vec4(texture(uMoving, vec2(low.x, mid.y)).rgb, 1.0) * a.x * bc.y + vec4(texture(uMoving, vec2(high.x, mid.y)).rgb, 1.0) * d.x * bc.y
-    + vec4(texture(uMoving, vec2(mid.x, low.y)).rgb, 1.0) * bc.x * a.y + vec4(texture(uMoving, vec2(mid.x, high.y)).rgb, 1.0) * bc.x * d.y;
-  return clamp(sum.rgb / sum.a, 0.0, 1.0);
+  vec4 sum = texture(uMoving, mid) * bc.x * bc.y + texture(uMoving, vec2(low.x, mid.y)) * a.x * bc.y + texture(uMoving, vec2(high.x, mid.y)) * d.x * bc.y
+    + texture(uMoving, vec2(mid.x, low.y)) * bc.x * a.y + texture(uMoving, vec2(mid.x, high.y)) * bc.x * d.y;
+  return clamp(sum / (bc.x * bc.y + (a.x + d.x) * bc.y + bc.x * (a.y + d.y)), 0.0, 1.0);
 }
 void main() {
-  vec3 x = uMoves >= 1.0 ? moving() : texture(uStill, vUv).rgb;
-  if (uMoves > 0.0 && uMoves < 1.0) x = mix(x, moving(), uMoves);
-  x = released(x);
+  vec4 now = uMoves >= 1.0 ? moving() : texture(uStill, vUv);
+  if (uMoves > 0.0 && uMoves < 1.0) now = mix(now, moving(), uMoves);
+  vec3 x = whole(now, vUv);
   x = mix(x, texture(uGlowA, vUv).rgb * 0.45 + texture(uGlowB, vUv).rgb * 0.33 + texture(uGlowC, vUv).rgb * 0.22, uGlow);
   vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0);
   x *= 1.0 - uCorners * dot(q, q);
