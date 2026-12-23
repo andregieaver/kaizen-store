@@ -197,8 +197,6 @@ export interface Garden {
    * look adds that itself. `air`: how much more the air between takes for each metre than it does in the garden's own look.
    */
   drawn(camera: THREE.Camera, air?: number): void;
-  /** Where the pool lies: its middle along and across the garden, and half of how long and how wide it is. */
-  pool(): [number, number, number, number];
   setSeason(name: GardenSeason, instant?: boolean): void;
   setMood(name: GardenMood, instant?: boolean): void;
   /** How much the garden may cost: the room's sharpness step, and how many dots the room is drawn with. */
@@ -1384,10 +1382,6 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
       group.visible = shown;
       setup.inside.veil.value = veil;
       U.uHaze.value.w = haze;
-    },
-    pool() {
-      const [from, to, half] = laidLamps.pool;
-      return [U.uOrigin.value.x + (from + to) / 2, U.uOrigin.value.z, (to - from) / 2, half];
     },
     setSeason(name, instant = false) {
       if (!YEAR[name] || name === season) return;
