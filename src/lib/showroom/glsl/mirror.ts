@@ -92,9 +92,10 @@ const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
 ${PLATES_LIE}${SKY_IN_MIRROR}
 // The sky by way of a mirror: with its clouds, and past the two panes of the roof (sky.ts, PANE_FRAGMENT).
 vec3 skySeen(vec3 d) {
-  if (uSunLit.g <= 0.0) return eveSky(d);
+  vec3 c = cloudySky(d);
+  if (uSunLit.g <= 0.0) return c;
   float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
-  return daySky(d) * uBare * past + 0.7 * (1.0 - past) * uUsual;
+  return c * uBare * past + 0.7 * (1.0 - past) * uUsual;
 }
 
 #ifdef GARDEN
@@ -138,7 +139,7 @@ Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
 // What visitors leave on a mirror floor in a week, from 0 to 1: the mop's strokes, dust, and the marks of shoes, most where they walk along the works and stand about a bench. off: how far off the wall is.
 float wornAt(vec2 p, float off) {
   float trod = smoothstep(0.1, 0.8, off) * (1.0 - 0.4 * smoothstep(1.7, 3.0, off));
-  for (int i = 0; i < 2; i++) { float by = length(max(abs(p - uStands[i].xy) - abs(uStands[i].zw), 0.0)) - 0.55; trod = max(trod, 1.3 * exp(-9.0 * by * by)); }
+  for (int i = 0; i < 4; i++) { float by = length(max(abs(p - uStands[i].xy) - abs(uStands[i].zw), 0.0)) - 0.55; trod = max(trod, 1.3 * exp(-9.0 * by * by)); }
   // Read twice, turned and at two sizes that never line up: here the one is seen and there the other, so no shoe is met again.
   vec2 a = (p + uOwn) / ${f(WORN)}, x = dFdx(p) / ${f(WORN)}, y = dFdy(p) / ${f(WORN)};
   mat2 other = mat2(0.654, 0.511, -0.511, 0.654);
@@ -238,10 +239,6 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
 #else
 const int GOES = ${BOUNCES.plain};
 int mirrorOf(int stuff, vec3 p, vec3 n) { return -1; }
-vec3 skySeen(vec3 d) { return skyAt(d); }
-#ifdef GARDEN
-vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenAt(p, d, uDot); }
-#endif
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) { return Plate(n, vec3(0.0), vec3(0.0), vec3(0.0), 0.0); }
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) { return plateOf(mirror, p, n, 1.0, foot); }
 vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) { straight = sunAt(p, n, wide, r, roof); return vec3(straight); }

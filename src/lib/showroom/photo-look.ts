@@ -51,8 +51,8 @@ interface Mood {
  */
 const MOODS: Record<MoodKey, Mood> = {
   daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.01, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.019, 0.029, 0.045], low: [0.11, 0.08, 0.068] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0019, 0.0032, 0.0054], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
 
 /** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
@@ -168,6 +168,7 @@ function gives(options: RoomOptions): number {
  */
 const PALE = 0.5;
 function paleOf(paint: Triple): Triple {
+  if (Math.max(...paint) <= 0) return [1, 1, 1]; // pitch black has no colour to be taken for white
   const own = by(paint, 1 / brightness(paint));
   const colour = Math.max(...own) - Math.min(...own);
   return own.map((c) => c ** (PALE * Math.min(1, Math.max(0, 2 - 5 * colour)))) as Triple;
@@ -280,7 +281,8 @@ export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
 /** The oak's own colour taken as a whole, for the light it throws back: natural oak, as the ordinary look has it. */
 const OAK: Triple = [0.42, 0.29, 0.17];
 /** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
-const OAKEN = OAK.map((v, i) => v / [0.2798, 0.1929, 0.1241][i]) as Triple;
+const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
+const OAKEN = OAK.map((v, i) => v / SCANNED[i]) as Triple;
 
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   const cloth = clothOf(options);
