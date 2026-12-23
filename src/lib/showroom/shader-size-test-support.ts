@@ -105,9 +105,9 @@ function pruned(text: string, known: Known): string {
 export function wordsInPlace(text: string, defines: Record<string, number>): number {
   let left = told(text, defines);
   const known: Known = new Map();
-  for (const [, , list] of left.matchAll(/const (bool|int) ([^;]*);/g)) {
+  for (const [, , list] of left.matchAll(/const (bool|int|float) ([^;]*);/g)) {
     for (const [name, value] of parts(list, ",").map((one) => one.split(/=(.*)/).map((side) => side.trim()))) {
-      const held = /^\d+$/.test(value) ? value : truth(value, known);
+      const held = /^\d+(\.\d+)?$/.test(value) ? value : truth(value, known);
       if (held !== null) known.set(name, `${held}`);
     }
   }
