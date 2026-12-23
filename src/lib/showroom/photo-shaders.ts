@@ -407,8 +407,9 @@ void main() {
   // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
 #ifdef WORK
-  // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on.
-  float film = picture && !glass ? 1.3 * smoothstep(0.62, 0.3, s.rough) : 0.0, broad = 0.5;
+  // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on. At rest, when many pictures
+  // add up, every other one has it narrow and bright instead: so the crests of the paint that face lamp and eye glint out of the sheen.
+  float film = picture && !glass ? 1.5 * smoothstep(0.62, 0.3, s.rough) : 0.0, broad = uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5 ? 0.3 : 0.5;
 #else
   float film = dark, broad = s.rough;
 #endif
@@ -709,7 +710,14 @@ void main() {
       s.tone *= 1.0 + 0.08 * back.y - 0.2 * to.y - 0.1 * (to.x + back.x);
     }
   }
-  vec3 itself = picture ? ownColour(mine, L) : s.tone * L;
+  vec3 itself = s.tone * L;
+  if (picture) {
+    // Its own colours are made to be seen whole. In a dot that it shares with a frame's lip, half of them would be yellow where its paper is cream: there it stands as any other thing does.
+    vec2 q = (vAt - 0.5) * vSize, lip = uHalf - uBar - abs(q);
+    float shared = OF == ${id("work")} ? 1.0 - smoothstep(0.4, 1.3, min(lip.x, lip.y) * max(dot(V, N), 0.2) / wide) : 0.0;
+    itself = mix(ownColour(mine, L), mine * L, shared);
+    if (glass && uRest > 0.5 && uHalf.x - uBar - 0.5 * vSize.x < 0.003) itself += onPane(q, lip) * L;
+  }
 #else
   // What is behind a pane is drawn by itself and laid under this picture (film.ts): here it has only what it mirrors.
   vec3 itself = s.tone * L + bleached;
