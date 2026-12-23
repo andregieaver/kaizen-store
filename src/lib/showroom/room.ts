@@ -1028,13 +1028,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // the picture on show stays, and the page never stands still for them.
   let unmade = true; // something stands in the room that may have none yet
   let made: (() => boolean) | null = null; // whether those begun last are there
-  let madeFrom = 0; // when they were begun
+  let madeFrom = 0; // when the first were begun: a garden that comes later must not put the first picture off again
   function drawable(): boolean {
     if (photo.on()) return true;
     if (unmade) {
       unmade = false;
       made = begun(renderer, camera, drawings());
-      madeFrom = performance.now();
+      madeFrom ||= performance.now();
     }
     if (made && !made() && (drawn || performance.now() - madeFrom < MADE_WAIT)) return false;
     made = null;
