@@ -140,6 +140,26 @@ describe("the spots", () => {
     expect(flaps).toBeGreaterThan(3);
   });
 
+  it("have their hottest place a little beside the middle, facets on two of any five and a rim of another white, and still light their works as before", () => {
+    const { solid } = room(20);
+    const numbers = hungNumbers(solid.spots, solid.works);
+    const own = solid.spots.map((spot, i) => {
+      const [x, y, facets, rim] = numbers.slice((i * HUNG_DOTS + 8 + RINGS.all) * 4);
+      return { off: Math.hypot(x, y), facets, rim, lens: lensOf(spot, i) };
+    });
+    for (const { off, lens } of own) {
+      expect(off).toBeGreaterThan(0.09);
+      expect(off).toBeLessThan(0.23);
+      // What a work's middle gets, whose lamp points at it.
+      expect(lens(off)).toBeGreaterThan(0.95);
+      expect(lens(off)).toBeLessThan(1.3);
+    }
+    for (let k = 0; k + 5 <= own.length; k += 1) expect(own.slice(k, k + 5).filter(({ facets }) => facets > 0.05)).toHaveLength(2);
+    const rims = own.map(({ rim }) => rim);
+    expect(Math.min(...rims)).toBeLessThan(-0.05);
+    expect(Math.max(...rims)).toBeGreaterThan(0.07);
+  });
+
   it("are written down seven dots a work, and then their rings", () => {
     const { solid } = room(6);
     const numbers = hungNumbers(solid.spots, solid.works);
@@ -396,6 +416,34 @@ describe("the camera", () => {
     };
     expect(closesFor(into(-1, -1), roof, SUN_WAY)).toBeGreaterThan(0.3);
     expect(closesFor(into(1, 1), roof, SUN_WAY)).toBe(0);
+  });
+
+  it("closes by about a stop for whoever looks into the sun's patch from near by, step by step, and hardly for a view of the whole room", () => {
+    const { plan } = room(20);
+    const [first] = plan.rooms;
+    const roof = roofNumbers(plan.rooms, SUN_WAY);
+    // Where the light through the middle of the roof falls: on the wall to the left, or on the floor before it.
+    const down = Math.min(roof.high[0] / SUN_WAY[1], (first.x / 2 - 0.4) / SUN_WAY[0], (first.z / 2 - 0.4) / Math.max(SUN_WAY[2], 1e-3));
+    const patch: Triple = [first.cx - SUN_WAY[0] * down, Math.max(0, roof.high[0] - SUN_WAY[1] * down), first.cz - SUN_WAY[2] * down];
+    /** Someone who stands so far off, towards the room's middle and beyond, and looks at it. */
+    const looks = (off: number): View => {
+      const eye: Triple = [patch[0] + 0.7 * off, 1.6, patch[2] + 0.7 * off];
+      const way = [0, 1, 2].map((k) => patch[k] - eye[k]);
+      const ahead = way.map((v) => v / Math.hypot(...way)) as Triple;
+      const flat = Math.hypot(ahead[0], ahead[2]);
+      const right: Triple = [-ahead[2] / flat, 0, ahead[0] / flat];
+      const up: Triple = [right[1] * ahead[2] - right[2] * ahead[1], right[2] * ahead[0] - right[0] * ahead[2], right[0] * ahead[1] - right[1] * ahead[0]];
+      return { eye, ahead, right, up, half: [0.73, 0.49] };
+    };
+    const closes = (off: number) => closesFor(looks(off), roof, SUN_WAY);
+    expect(closes(1.6)).toBeGreaterThan(0.8);
+    expect(closes(1.6)).toBeLessThan(1.4);
+    // Nobody sees it happen: no step of a hand's breadth changes much.
+    const steps = Array.from({ length: 40 }, (_, i) => closes(1.5 + 0.1 * i));
+    steps.slice(1).forEach((v, i) => expect(Math.abs(v - steps[i])).toBeLessThan(0.13));
+    // From the far end of the room it is one bright patch among all else.
+    const wide: View = { eye: [first.cx + 0.4 * first.x, 1.6, first.cz + 0.42 * first.z], ahead: [-0.42, 0, -0.9075], right: [0.9075, 0, -0.42], up: [0, 1, 0], half: [0.73, 0.49] };
+    expect(closesFor(wide, roof, SUN_WAY)).toBeLessThan(0.15);
   });
 
   it("opens in the dark where no lit work is before the visitor, and not for one that hangs behind a wall", () => {
