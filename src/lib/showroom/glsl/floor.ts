@@ -96,19 +96,12 @@ vec3 tileOf(vec3 whole, float grain, bool pale) {
   return pale ? light : max(2.0 * whole - light, 0.03 * whole);
 }
 
-// How far off the nearest wall of its room is. Where the passage opens there is none, and a second room that is not there has none either.
+// How far off the nearest wall of its room is. Where the passage opens there is none.
 float toWall(vec2 q) {
-  float far = 9.0;
-  bool open = uWalls[1].y > uWalls[1].x && abs(q.x) < 1.1;
-  for (int i = 0; i < 2; i++) {
-    vec4 room = uWalls[i];
-    vec4 off = vec4(q.x - room.x, room.y - q.x, q.y - room.z, room.w - q.y);
-    if (room.y <= room.x || min(min(off.x, off.y), min(off.z, off.w)) < -0.02) continue;
-    if (open && i == 0) off.z = 9.0;
-    if (open && i == 1) off.w = 9.0;
-    far = min(min(off.x, off.y), min(off.z, off.w));
-  }
-  return far;
+  bool pair = uWalls[1].y > uWalls[1].x, further = pair && q.y < uWalls[1].w, open = pair && abs(q.x) < 1.1;
+  vec4 room = uWalls[further ? 1 : 0];
+  float far = min(min(q.x - room.x, room.y - q.x), min(open && !further ? 9.0 : q.y - room.z, open && further ? 9.0 : room.w - q.y));
+  return far < -0.02 ? 9.0 : far;
 }
 
 // Where people walk: before the works, a good step off the walls, and straight on through the opening. There the polish goes first.
@@ -149,8 +142,9 @@ float crackAt(vec2 at, vec2 panel, vec2 mine, float wide) {
   t += 0.30 * (wave(s * 1.1, other) - 0.5) + 0.07 * (wave(s * 5.3, other + 1.0) - 0.5);
   if (abs(t) > 0.03 + wide) return 0.0;
   t += 0.018 * (wave(s * 24.0, other + 2.0) - 0.5) + 0.004 * (wave(s * 130.0, other + 3.0) - 0.5);
-  float open = 0.0002 + 0.0005 * wave(s * 3.1, other + 4.0);
-  return strip(vec2(abs(t)), vec2(-open), vec2(open), vec2(wide)).x * smoothstep(0.22, 0.5, wave(s * 1.3, other + 5.0));
+  // Where it is thin it closes.
+  float here = wave(s * 2.1, other + 4.0), open = 0.0002 + 0.0005 * here;
+  return strip(vec2(abs(t)), vec2(-open), vec2(open), vec2(wide)).x * smoothstep(0.18, 0.42, here);
 }
 
 void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool near) {
@@ -259,7 +253,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       float lean = ${f(2 * SLAB.lean)} * (a.x - 0.5), few = a.y, size_ = 0.78 + 0.5 * a.z, much = few < 0.3 ? 0.4 * few : 0.3 + 1.1 * a.w * c.x;
       vec2 bold = sawn(at, l.size, some, lean, size_, gx, gy);
       vec2 thin = sawn(at, l.size, b.xy, lean + ${f(2 * SLAB.more)} * (c.y - 0.5), ${f(SLAB.finest)}, gx, gy);
-      vec2 soft = sawn(at, l.size, b.zw, lean, 0.62, gx, gy);
+      vec2 soft = stoneAt(0.03 + (${f(SLAB.scan)} - 0.62 * l.size) * b.zw + 0.62 * at, 0.0, 0.62 * gx, 0.62 * gy);
       float veins = much * bold.x + (0.1 + 0.6 * c.z) * thin.x;
       float vein = 1.0 - exp2(min(veins, 0.0)), rust = step(0.86, lot2.w);
       tone = exp2(veins + soft.y * (0.3 + 0.9 * c.w)) * (1.0 + 0.3 * shade) * (1.0 - vein * mix(vec3(0.07, 0.03, -0.02), vec3(-0.10, 0.02, 0.20), rust))
