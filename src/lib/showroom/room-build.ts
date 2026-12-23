@@ -4,7 +4,7 @@
 // `shapes.ts` cuts; `room.ts` calls these two each time the room is built again and keeps what they give back.
 
 import * as THREE from "three";
-import { BARE, builtStretch, matWidth, wallSegments, wallsOf } from "./hanging";
+import { BARE, builtStretch, freeOnRail, matWidth, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
 import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, BLIND, CORNER_BLIND, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
@@ -499,6 +499,7 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
   const aim = new THREE.Vector3();
   const down = new THREE.Vector3(0, -1, 0);
 
+  const onRails: Record<string, number[]> = {};
   placements.forEach((p, i) => {
     const work = shown[i];
     const item = items[i];
@@ -549,8 +550,12 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
 
     // The lamp: an adapter in the rail, a stem down from it and a head turned to the work. (Its pool of
     // light is the wall's own.)
-    const hx = p.x + p.nx * RAIL_OFFSET;
-    const hz = p.z + p.nz * RAIL_OFFSET;
+    // Over works that hang above one another the rail has one place: each lamp takes the nearest to it that is free.
+    const railed = (onRails[`${p.room} ${p.run}`] ??= []);
+    const aside = p.rows ? freeOnRail(p.s, railed) - p.s : 0;
+    railed.push(p.s + aside);
+    const hx = p.x + p.nx * RAIL_OFFSET + p.nz * aside;
+    const hz = p.z + p.nz * RAIL_OFFSET - p.nx * aside;
     aim.set(p.x - hx, p.y - hy, p.z - hz).normalize();
     glareAt.set([hx + aim.x * 0.05, hy + aim.y * 0.05, hz + aim.z * 0.05], i * 3);
     glareAim.set([aim.x, aim.y, aim.z], i * 3);
@@ -561,15 +566,15 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     const steep = -aim.y;
     const joint = hy + Math.min(HEAD_RADIUS / Math.max(Math.sqrt(1 - steep * steep), 1e-3), HEAD_BACK / Math.max(steep, 1e-3));
     const under = room.h - RAIL_HIGH - 0.026; // the underside of the adapter
-    fixture(lampsFirst + i * 3, at(0, under + 0.013 - p.y, RAIL_OFFSET, 0.11, 0.026, RAIL_WIDE - 0.004), 0.9);
-    fixture(lampsFirst + i * 3 + 1, at(0, (under + joint) / 2 - p.y, RAIL_OFFSET, 0.012, under - joint + 0.006, 0.012), 1);
-    fixture(lampsFirst + i * 3 + 2, at(0, joint - p.y, RAIL_OFFSET, 0.04, 0.018, 0.02), 1.15);
+    fixture(lampsFirst + i * 3, at(aside, under + 0.013 - p.y, RAIL_OFFSET, 0.11, 0.026, RAIL_WIDE - 0.004), 0.9);
+    fixture(lampsFirst + i * 3 + 1, at(aside, (under + joint) / 2 - p.y, RAIL_OFFSET, 0.012, under - joint + 0.006, 0.012), 1);
+    fixture(lampsFirst + i * 3 + 2, at(aside, joint - p.y, RAIL_OFFSET, 0.04, 0.018, 0.02), 1.15);
 
     // The plaque beside the work or under it (D1077), all plaques in one shape.
     const cell = plaqueSheet.cells[i];
     const pw = PLAQUE.wide;
     const ph = pw / plaqueSheet.aspect;
-    const { x: px, y: py } = plaquePlace(options.plaques, item.w, item.h, p.y, ph);
+    const { x: px, y: py } = plaquePlace(options.plaques, item.w, item.h, p.y, ph, p.rows);
     [
       [px - pw / 2, py - ph / 2, cell.u0, cell.v0],
       [px + pw / 2, py - ph / 2, cell.u1, cell.v0],
