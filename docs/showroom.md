@@ -87,12 +87,22 @@ designs come later.
   its veins in red and green and its clouds in blue, limestone in its right, both for the tiles) is our own, made by a script from noise. The marble's
   slabs come of one block: the veins run one way through them all, and bold veins, fine ones and clouds are each read from another place and at another
   size, so that some slabs are nearly empty and none is the twin of another. A visitor fetches only the one of the floor that lies there, 285 to 385 kB.
-- **The photoreal look's sky and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
+- **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
   view and something moves. By day two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away and form
   again; after sunset the sky is still, and the glass mirrors the room twice, as two panes do. Reflections show a smooth average sky, and
-  clouds never dim the sun, whose light is part of the picture at rest. The garden is the ordinary look's own, by day as bright and pale as a
-  camera set for the room has it.
+  clouds never dim the sun, whose light is part of the picture at rest. Windows on the garden are traced like the rest of the room: panes, frames
+  and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
+  plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
+  panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
+  look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
+- **On a walk** the photoreal room is drawn with one straight ray a dot and nothing left to chance: what a dull floor mirrors is drawn first at half
+  the size, blurred as the floor is rough, so that stopping changes little but the fineness. A walk's sharpness follows the clock (`pace.ts`), down to
+  0.42 of the dots each way; where even that takes a tenth of a second a picture, whoever goes somewhere is there at once. A finished room draws nothing
+  more; with clouds or a garden in view only what is behind the glass is drawn anew.
+- **How soon the look is there** goes by its graphics programs, above all on Windows, where every function is written out in each place it is called
+  from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
+  chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. Until they are made the room has its ordinary look.
 - **How the look is held against photographs.** The workflow `light.yml`, run by hand on a branch, traces and draws rooms of `looks.json` with
   that branch's code. The works it hangs are small copies of our own (`services/light/page/pictures/`, 31 paintings in the public domain from
   the Art Institute of Chicago's open collection, CC0); no store's page uses them.
@@ -176,7 +186,7 @@ designs come later.
 | `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
 | `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
 | `src/lib/showroom/solid.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
-| `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
+| `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `photo-kinds.ts`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
 | `src/lib/showroom/photo-plan.ts`, `pace.ts` | How many dots, looks and pictures the look draws on a phone and a computer, what that takes of the graphics card's memory (`photo-plan.test.ts` holds it), and the pace of a walk |
 | `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`, `glass-light.ts` | What is seen through the room's glass, live under the picture at rest: the clouds over the roof, the living garden behind the windows as a lens has it, and the sun the windows let in |
 | `src/lib/showroom/glass-pieces.ts`, `garden-site.ts`, `outside-pieces.ts` | The same room's glass on the garden as solid pieces: its panes, joints and blinds, where the garden lies, and what stands outside for the tracer |
