@@ -4,6 +4,7 @@ import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
 import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
+import { UNDER_BENCH } from "./glsl/lamps";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { long, solidRoom, STUFFS, type SolidWork } from "./solid";
@@ -108,6 +109,15 @@ describe("the spots", () => {
       expect(long(n)).toBeCloseTo(1, 4);
       expect(run[0] * n[0] + run[1] * n[1] + run[2] * n[2]).toBeCloseTo(0, 4);
     });
+  });
+
+  it("lie among strips that are mirrored as bright as they are traced: one under a bench faces straight down, and is a third as bright as the picture holds", () => {
+    const { solid } = room(20, "black", "slats");
+    const bright = (strip: (typeof solid.strips)[number]) => (5 * strip.power) / (Math.PI * strip.wide);  // five watts a metre (STRIP_WATTS in trace.py)
+    const [under, others] = [true, false].map((down) => solid.strips.filter((strip) => Math.abs(strip.way[1]) > 0.9 === down));
+    expect(under).toHaveLength(4);
+    for (const strip of under) expect(bright(strip) / 60).toBeCloseTo(UNDER_BENCH, 2);
+    for (const strip of others) expect(bright(strip)).toBeGreaterThan(60);
   });
 });
 

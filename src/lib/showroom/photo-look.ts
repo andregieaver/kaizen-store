@@ -199,6 +199,12 @@ export function clothOf(options: Pick<RoomOptions, "blindColour" | "blindSheer">
   return { back: made.map(([r]) => r) as Triple, through: made.map(([, t]) => t) as Triple };
 }
 
+/**
+ * A number of a showroom's own, from its measures and those of what hangs in it: its floor's boards, veins and stains go by it, so no two
+ * showrooms have the same. In steps of 64, for the shader counts on from it.
+ */
+export const ownNumber = (measures: readonly number[]): number => 64 * (measures.reduce((sum, v) => Math.imul(sum ^ Math.round(v * 1000), 16777619) >>> 0, 2166136261) % 4093);
+
 /** The floors by the number the shader knows each by. */
 export const LAID = Object.keys(FLOORS) as FloorKey[];
 /** The picture each floor is drawn from, fetched only where that floor lies. `colour`: it holds the material's own colours, as a screen counts them. */
