@@ -31,7 +31,7 @@ import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { markNumbers, marksOf, switchesAmong } from "./marks";
-import { ceilingOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
+import { ceilingOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, solesOf, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
 import { amounts, cameraFor, FLOOR_SCANS, glowOf, hasMirror, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
@@ -454,7 +454,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     /** Hangs one work, or with -1 the room itself. */
     const hang = (work: number, its?: Record<string, THREE.IUniform>) => {
       const some = pieces.filter((p) => p.work === work && p.stuff !== "back").map((piece) => ({ piece, group: groupOf(piece, room.plan.rooms[0].h) }));
-      if (work < 0) some.push(...feetOf(pieces).map((piece) => ({ piece, group: "feet" as const })));
+      if (work < 0) some.push(...feetOf(pieces).map((piece) => ({ piece, group: "feet" as const })), ...solesOf(pieces).map((piece) => ({ piece, group: "gap" as const })));
       for (const group of groups) add(group, some.filter((one) => one.group === group).map(({ piece }) => piece), its);
     };
     hang(-1);
