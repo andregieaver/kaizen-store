@@ -27,8 +27,8 @@ const LATE = /* glsl */ `
 // went on to the left since the day's pictures, so a room seen from its near end has the roof's one side darker than the other.
 float toGlow(vec3 d) { float to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), vec2(-0.94, -0.34)); return to * to; }
 vec3 lateSky(vec3 d) {
-  float low = 1.0 - d.y;
-  return uSkyLit * (0.55 + 2.0 * low * low + 0.6 * low) + uAfter * (0.02 + 1.7 * low * low) * (0.25 + 0.75 * toGlow(d));
+  float low = 1.0 - d.y, to = toGlow(d);
+  return uSkyLit * (0.55 + 2.0 * low * low + 0.6 * low) * (0.5 + 0.5 * to) + uAfter * (0.02 + 1.7 * low * low) * (0.15 + 0.85 * to);
 }
 `;
 
@@ -113,7 +113,7 @@ vec3 cloudySky(vec3 d) {
     float a = k == 0 ? much.x : much.y, l = k == 0 ? light.x : light.y, h = k == 0 ? deep.x : deep.y;
     if (a < 0.003) continue;
     if (late) {
-      vec3 cloud = dot(uSkyLit, vec3(0.3333)) * vec3(0.86, 0.96, 1.18) * (0.55 + 0.45 * exp2(1.4 * l)) + uAfter * to * (0.05 + 0.22 * exp2(2.0 * l) * (1.0 - 0.8 * smoothstep(0.35, 0.95, h)));
+      vec3 cloud = to * (dot(uSkyLit, vec3(0.3333)) * vec3(0.86, 0.96, 1.18) * (0.7 + 0.55 * exp2(1.4 * l)) + uAfter * (0.05 + 0.22 * exp2(2.0 * l) * (1.0 - 0.8 * smoothstep(0.35, 0.95, h))));
       c = mix(c, cloud, 0.6 * a);
       continue;
     }
