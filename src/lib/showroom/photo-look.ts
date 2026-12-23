@@ -58,6 +58,8 @@ const MOODS: Record<MoodKey, Mood> = {
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
 const SUN: Triple = [3.008, 3.075, 3.041];
 export const SUN_WAY: Triple = [Math.sin(2.35) * Math.cos(0.8345), Math.sin(0.8345), -Math.cos(2.35) * Math.cos(0.8345)];
+/** Of what floor and walls throw about of the sun so much is always there: more than a veiled sun would give, and less than a bare one. It is on the sheets, which are not mixed anew as clouds go by. */
+const THROWN = 0.2;
 /** And what of the sky's own light it lets in: `SKY` times the same glass. */
 const SKY: Triple = [1.35, 1.38, 1.365];
 
@@ -101,7 +103,7 @@ export function photoLook(options: RoomOptions): PhotoLook {
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
   return {
-    lights: { sky, sun, spots, strips, halo },
+    lights: { sky, sun: by(sun, THROWN), spots, strips, halo },
     sun: by(sun, SUN),
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
     haze: mood.haze,
@@ -189,9 +191,6 @@ const GUESSED = { day: 0.015, lamps: 0.07 };
  * Among dark walls it opens further, as an eye does that has got used to them: they stay dark, but there is a room to be seen. What hangs
  * there would then be too bright: `works` is how much of the light on it counts, as who hangs a dark room turns its spots down. And `usual`,
  * the light that comes out as a well lit white wall, is then so much less.
- *
- * Where the sun comes in by whole windows, most of the light is what floor and walls throw about of it, and the walls beside them get far more
- * of that than the works do: it closes a little for those, or they would be as white as the sun's own patch.
  */
 export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt, own = 0): { open: number; white: Triple; usual: number; deep: number; dim: number; works: number; cast: Triple } {
   const colours = Object.fromEntries(LAMP_NAMES.map((key) => [`${key}Colour`, LAMPS[key].colour])) as Partial<RoomOptions>;
@@ -203,7 +202,6 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt, ow
   const pale = gives(options);
   // By day the sky in the roof and the sun on the floor keep it from opening as far.
   const further = Math.min(2.3, -0.5 * Math.log2(pale)) * (look.sun[1] > 0 ? 0.5 : 1);
-  const sunny = brightness(by(look.lights.sun, felt.sun ?? FELT.sun)) / light;
   const usual = light / 2 ** further;
   const day = look.sun[1] > 0;
   const paint = day ? paleOf(madeOf(options).wall.tone) : [1, 1, 1];
@@ -212,7 +210,7 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt, ow
   const taken = plain.map((c, i) => ((1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) * paint[i]) / warmer[i]) as Triple;
   const left = plain.map((c, i) => ((c / white / (1 + (c / white - 1) * look.white)) * warmer[i]) ** SHARED) as Triple;
   return {
-    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.08),
+    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further,
     white: taken,
     usual,
     // Shadows are deepened only where there are pale walls for them to lie on; a dark room is all shadow, and there they are opened.

@@ -1,7 +1,7 @@
 // Oak and lacquer: frames, the passage's slats and panels, the benches (D1080). Part of `photo-shaders.ts`.
 
 import { PANEL_WIDTH, SEAT_HIGH } from "../options";
-import { BENCH, LEAF, SAWN, SLAT } from "../solid";
+import { BENCH, JOINT, LEAF, SAWN, SLAT } from "../solid";
 import { f, id } from "./words";
 
 /** Half of what one plank of a bench measures, across it, through it and along it; how far it is from one plank's middle to the next, and how high the middle of all of them lies. */
@@ -191,10 +191,17 @@ float standing(vec3 p, float wide) {
 // The joint at the foot of a wall. At its back is a strip of metal, grey, which has some light from the room before it, the less the higher up. On its floor lies dust, here a finger's
 // breadth high and there none, and the floor itself rises and falls: so the line is nowhere quite like it is a step further on. A ray finds no more than what all that is on the whole.
 void gapFace(inout Face s, vec3 p) { s.tone = vec3(0.112, 0.108, 0.101) * uTone[${id("wall")}].g * exp(-p.y / 0.009) + 0.016; }
-void gapNear(inout Face s, vec3 p, float wide) {
+// deep: how far in on the floor of the joint a place lies; less than nothing at its back.
+void gapNear(inout Face s, vec3 p, float deep, float wide) {
   // Under the service door it is the dark of a store room.
   vec2 on;
   if (atDoor(p, on) < 0.03 && abs(on.x) < ${f(LEAF.wide / 2 + 0.01)}) { s.tone = vec3(0.004); return; }
+  // The floor goes on into it and loses its light on the way. What no broom reaches lies at its back.
+  if (deep > -0.5) {
+    float lies = smoothstep(0.35, 0.9, deep / ${f(JOINT.deep)} + 0.9 * (texture(uPlaster, vec2(p.x + p.z, deep) / 0.7).r - 0.5) + 0.8 * (textureLod(uPlaster, vec2((p.x + p.z) / 5.0, 0.3), 1.0).b - 0.5));
+    s.tone = mix(uTone[${id("floor")}].rgb, vec3(0.20, 0.192, 0.178) * min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4))), 0.75 * lies) * (1.0 - 0.7 * deep / length(vec2(deep, ${f(JOINT.high)})));
+    return;
+  }
   // From afar it is of one tone, and dust is never paler than the floor it lies on: a dark one's edge would fray.
   float along = p.x + p.z, high = p.y - rises(along), soft = 0.0006 + 0.5 * wide, pale = min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4)));
   float dust = 0.25 + 1.2 * (textureLod(uPlaster, vec2(along, p.y) / 0.9, max(log2(max(wide, 1e-5) * 1140.0), 0.0)).r - 0.5), drift = textureLod(uPlaster, vec2(along / 5.0, 0.3), 1.0).b;
