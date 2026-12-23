@@ -513,8 +513,8 @@ export type PlaqueKey = keyof typeof PLAQUES;
  */
 export const plaquePlace = (where: PlaqueKey, w: number, h: number, y: number, high: number): { x: number; y: number } =>
   where === "below" ? { x: (PLAQUE.wide - w) / 2, y: -h / 2 - PLAQUE.under - high / 2 } : { x: w / 2 + PLAQUE.off, y: PLAQUE.y - y };
-/** A sold work's sticker (D1052), over the plaque from its left edge: how high, at most how wide (longer words make it lower), and the wall between the two. */
-export const STICKER = { high: 0.042, wide: 0.26, gap: 0.02 };
+/** A sold work's sticker (D1052), over the plaque from its left edge: how high, at most how wide (longer words make it lower), the wall between the two, and how much of its height its picture leaves clear at each edge. */
+export const STICKER = { high: 0.042, wide: 0.26, gap: 0.02, clear: 1 / 32 };
 export const PANEL_WIDTH = 0.6; // one lacquer panel of the passage
 export const LOOK_AHEAD = 2.2; // metres along a walk: how far in front of their feet the visitor looks
 export const LACQUER_COLOUR = "#0b0b0d";
