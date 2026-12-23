@@ -95,10 +95,11 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   }
   // Where the paint is thin the cloth shows through it: threads over and under, softened by size and ground. Where it is thick the brush's hairs have left their tracks, along the stroke.
   // Each stroke runs one of eight ways and ends where the next begins: turned by every small change in the picture its tracks would swirl. In an even ground they run as the painter's arm went.
+  // Black paint has no colour for a relief to shade, only the lamp's gleam, and that would make an engraving of it: so it gets less.
   float close = 1.0 - smoothstep(0.0003, 0.00062, uRest > 0.5 ? wide : 1.8 * wide);
   if (close > 0.0) {
-    float thin = uPainted > 0.0 ? noise(vec3(q * 21.0, float(uWork))) - 0.55 : 0.2, much = close * (1.0 - rim) * smoothstep(0.0, 0.14, abs(thin));
-    if (thin > 0.0) lean += 0.26 * much * (ridges(q, vec2(1.0, 0.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 31.0) + ridges(q, vec2(0.0, 1.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 32.0));
+    float thin = uPainted > 0.0 ? noise(vec3(q * 21.0, float(uWork))) - 0.55 : 0.2, much = close * (1.0 - rim) * (1.0 - 0.6 * dark) * smoothstep(0.0, 0.3, abs(thin));
+    if (thin > 0.0) lean += 0.19 * much * (ridges(q, vec2(1.0, 0.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 31.0) + ridges(q, vec2(0.0, 1.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 32.0));
     else {
       vec2 run = strokesAt(at, size, 0.007, log2(0.006 * float(textureSize(uPicture, 0).x) / size.x)) + 0.1 * vec2(cos(9.0 * swell.x), sin(9.0 * swell.x));
       float turned = atan(run.y, run.x) * 2.5464791 + 0.8 * noise(vec3(q * 90.0, 3.0)), way = floor(turned), turn = way * 0.3926991;
@@ -131,8 +132,8 @@ vec3 clothSeen(inout Face s, vec2 at, vec2 size, float deep, float over, float w
     float in_ = (0.2 * deep + 0.003 * gone * noise(vec3(run * 60.0, 1.0, w))) / high, along = (run + 0.18 * deep * (noise(vec3(run * 30.0, deep * 25.0, 5.0 + w)) - 0.5)) / (lying ? size.x : size.y);
     in_ = (lying ? at.y : at.x) > 0.5 ? 1.0 - in_ : in_;
     own = textureLod(uPicture, clamp(lying ? vec2(along, in_) : vec2(in_, along), 0.0, 1.0), max(log2(max(wide, 0.0036 * gone) * float(textureSize(uPicture, 0).x) / size.x), 0.0)).rgb;
-    // The brush was drawn over the edge, and its hairs left their tracks.
-    own *= 1.0 - gone * (0.12 + 0.34 * (1.0 - smoothstep(0.0006, 0.0022, wide)) * (noise(vec3(run * 640.0, deep * 38.0, w)) * 0.6 + 0.4 * noise(vec3(run * 210.0, deep * 60.0, w)) - 0.5));
+    // The brush was drawn over the edge, and its hairs left their tracks; a print has none there either.
+    own *= 1.0 - gone * (0.12 + 0.34 * uPainted * (1.0 - smoothstep(0.0006, 0.0022, wide)) * (noise(vec3(run * 640.0, deep * 38.0, w)) * 0.6 + 0.4 * noise(vec3(run * 210.0, deep * 60.0, w)) - 0.5));
     s.rough = 0.66;
   } else if (dot(uSides.rgb, vec3(1.0)) > 1.0) {
     // Primed white, and here and there a stroke that went on past the edge.
