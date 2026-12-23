@@ -66,7 +66,10 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   // No two walls took the paint alike, and none is one tone all over: broad clouds of a hundredth or so.
   vec2 cloud = (near ? texture(uPlaster, q / 4.3 + 0.31 * side, 4.0) : textureLod(uPlaster, q / 4.3 + 0.31 * side, 5.0)).ba - 0.5;
   // What the surface itself mirrors is part of the colour a paint is known by: what lies under it gives that much less, or dark paint would look dusty.
-  s.tone = max(s.tone - smoothstep(0.3, 0.6, s.rough) * bloom(s.f0, s.rough, 1.0), 0.4 * s.tone);
+  // Dark and matt it mirrors less too, straight on: no more than two thirds of the weakest of its colours, or ink would turn grey and bottle green pale.
+  float matt = smoothstep(0.3, 0.6, s.rough), mirrored = bloom(s.f0, s.rough, 1.0), held = mix(1.0, min(1.0, 0.65 * min(s.tone.r, min(s.tone.g, s.tone.b)) / mirrored), matt);
+  s.f0 *= held;
+  s.tone -= matt * held * mirrored;
   s.tone *= 1.0 + 0.012 * (speck(vec3(side, 4.0, 2.0)) - 0.5) + (0.035 + 0.05 * smoothstep(1.0, 2.0, grain)) * cloud.x;
   if (!near) return;
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
@@ -123,7 +126,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   lean += 0.016 * (texture(uPlaster, q.yx / 7.3 + 0.23 * side, 3.5).ba - 0.5);
   s.n = n - lean.x * a - lean.y * b;
   s.tone *= 1.0 - 0.006 * brushed * roll + 0.008 * filled;
-  s.rough *= 1.0 - 0.06 * filled - 0.05 * brushed * roll + 0.08 * laid * roll;
+  s.rough *= 1.0 - 0.06 * filled - 0.04 * brushed * roll + 0.045 * laid * roll;
   // Relief too fine for a dot to show still spreads what the paint mirrors.
   float lost = 0.019 * stipple * smoothstep(0.0003, 0.003, wide), dull = s.rough * s.rough;
   s.rough = sqrt(sqrt(dull * dull + 2.0 * lost * lost));
