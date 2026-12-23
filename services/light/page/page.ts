@@ -11,6 +11,7 @@ const { show, choices } = rooms[name];
 const hung = shows[show];
 const canvas = document.querySelector("canvas")!;
 const heard: string[] = [];
+const when: [string, number][] = [];
 const room = createRoom(canvas, {
   works: hung.works.map((work, i) => ({ ...work, key: `w${i}`, sizes: [1000], src: () => `pictures/${work.image}.webp` })),
   name: hung.name,
@@ -18,9 +19,14 @@ const room = createRoom(canvas, {
   fonts: { display: "serif", body: "sans-serif" },
   options: { count: hung.works.length, quality: "high", ...choices, ...JSON.parse(asked.get("more") ?? "{}") },
   light: new URL(`lights/${asked.get("light") ?? name}`, location.href).href,
-  onLight: (state: string) => heard.push(state),
+  onLight: (state: string) => {
+    heard.push(state);
+    when.push([state, Math.round(performance.now())]);
+  },
   sticker: { text: "Sold", colour: "#b3382c" },
 } as never);
+when.push(["made", Math.round(performance.now())]);
+void room.ready.then(() => when.push(["ready", Math.round(performance.now())]));
 
 /** One picture of a walk: what is on the canvas in the moment the visitor comes to a place. */
 const passing = (pose: object) =>
@@ -40,4 +46,4 @@ const take = (pose: object | null, samples: number) =>
     };
     requestAnimationFrame(look);
   });
-Object.assign(window, { room, heard, passing, take });
+Object.assign(window, { room, heard, when, passing, take });
