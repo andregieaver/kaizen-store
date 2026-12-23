@@ -236,7 +236,9 @@ export interface Picture { work: RoomWork; material: THREE.MeshBasicMaterial; te
 export interface FetchJob { url: string; done: (image: HTMLImageElement | null) => void }
 export interface RoomBench extends Bench { inTheWay: boolean }
 export interface Disposable { dispose(): void }
-export interface Glide { from: Eye; to: Eye; path: RoundedPath | null; heading: number; walk: boolean; start: number; length: number; resolve: () => void }
+export type Motion = Record<"x" | "y" | "z" | "yaw" | "pitch", number>;
+/** `pace`: the share of the way that is done after a share of the time. `kept`: the speed the visitor had as it began, a millisecond. */
+export interface Glide { from: Eye; to: Eye; path: RoundedPath | null; heading: number; pace: (t: number) => number; kept: Motion | null; start: number; length: number; resolve: () => void }
 export interface Drag { x: number; y: number; startX: number; startY: number; moved: boolean; time: number }
 export interface AimHit { work?: number; floor?: FloorHit }
 export type OpeningKey = "mood" | "frames" | "passage";
