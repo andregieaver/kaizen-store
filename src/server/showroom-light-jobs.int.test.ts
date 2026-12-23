@@ -163,8 +163,12 @@ describe("asking for a room's light", () => {
     expect(await lightPage(randomUUID())).toEqual([]);
   });
 
-  it("asks for none where the photoreal look cannot draw the room, or the store's room does not open", async () => {
-    expect(await lightPage(await page(shop, { photo: true, floor: "oak" }))).toEqual([]);
+  it("asks for a room whatever its owner chose for it", async () => {
+    const every: ShowroomLook[] = [{ floor: "oak" }, { floor: "mirror", ceiling: "mirror" }, { garden: true, cornerWest: true, blinds: "vertical" }];
+    for (const look of every) expect(await lightPage(await page(shop, { photo: true, ...look })), JSON.stringify(look)).toHaveLength(1);
+  });
+
+  it("asks for none where the store's room does not open", async () => {
     const id = await page(other, { photo: true });
     expect(await lightPage(id)).toHaveLength(1);
     // Extensions are sold, and this account has let its showroom go.
