@@ -5,7 +5,7 @@ import type { Glass } from "./glass-pieces";
 import { SILL_DEEP } from "./glass-pieces";
 import { BLIND } from "./options";
 import type { Triple } from "./options";
-import { shareOf } from "./straight";
+import { cut, shareOf } from "./straight";
 import type { View } from "./straight";
 
 type Four = [number, number, number, number];
@@ -47,30 +47,38 @@ export function sunShare(glass: Glass, sun: Triple): number {
   const cloth = glass.row ? Math.min(1, (2 * slatHides(glass.row.turn, lean)) / glass.row.pitch) : 0;
   return Math.max(0, 1 - bars) * (1 - cloth);
 }
-/** How much a stretch of garden counts beside one of sunlit floor, when the camera closes for what is bright. */
-const GARDEN_COUNTS = 0.35;
+/** How much the camera closes for each of these, taken as so much of the picture's most: sunlit floor, a sunlit wall, and garden. */
+const COUNTS = { floor: 0.65, wall: 0.95, garden: 0.35 };
 
 /** How much of the garden is seen past a stretch's blinds, looking `lean` metres along it for each metre out. */
 export const seenPast = (glass: Glass, lean: number): number => (glass.row ? Math.max(0, 1 - (2 * slatHides(glass.row.turn, lean)) / glass.row.pitch) : 1);
 
 /**
- * How much of the picture is garden, or floor the sun falls on through the glass, as far as the camera closes for them (`closesFor` in
- * `straight.ts`). A room is photographed for the room: for the garden it closes little, and what is outside comes out pale, and its sky all but white.
+ * How much of the picture is garden, or floor and walls the sun falls on through the glass, as far as the camera closes for them (`closesFor`
+ * in `straight.ts`). A room is photographed for the room: for the garden it closes little, so what is outside comes out pale, and its sky all
+ * but white. `walls`: each room's left, right, far and near.
  */
-export function glassBright(view: View, glasses: readonly Glass[], sun: Triple): number {
+export function glassBright(view: View, glasses: readonly Glass[], sun: Triple, walls: readonly Four[]): number {
   return glasses.reduce((sum, glass) => {
     const { o, along, out, long, high } = glass;
-    const at = (s: number, y: number, off = 0): Triple => [0, 1, 2].map((k) => o[k] + along[k] * s + (k === 1 ? y : 0) + out[k] * off) as Triple;
+    const at = (s: number, y: number): Triple => [o[0] + along[0] * s, y, o[2] + along[2] * s];
+    const opening = [at(0, 0), at(long, 0), at(long, high), at(0, high)];
     // Looked at aslant, slats hide more.
     const from = [0, 1, 2].map((k) => view.eye[k] - o[k]);
     const off = Math.max(0.3, -(from[0] * out[0] + from[2] * out[2]));
     const lean = (long / 2 - (from[0] * along[0] + from[2] * along[2])) / off;
-    const garden = shareOf([at(0, 0), at(long, 0), at(long, high), at(0, high)], view) * seenPast(glass, lean);
+    const garden = COUNTS.garden * shareOf(opening, view) * seenPast(glass, lean);
     const lit = sunShare(glass, sun);
-    if (lit <= 0) return sum + GARDEN_COUNTS * garden;
-    // The patch on the floor reaches so far in, and aside, as the sun is low and slanting.
-    const straight = out[0] * sun[0] + out[2] * sun[2];
-    const [aside, reach] = [((along[0] * sun[0] + along[2] * sun[2]) / sun[1]) * high, (straight / sun[1]) * high];
-    return sum + GARDEN_COUNTS * garden + 0.6 * lit * shareOf([at(0, 0), at(long, 0), at(long - aside, 0, -reach), at(-aside, 0, -reach)], view);
+    if (lit <= 0) return sum + garden;
+    /** Where the sun lands on a surface that far off from each corner of the glass, as far as that surface goes. */
+    const lands = (far_: (p: Triple) => number, ...ends: [number, number, number][]): number => {
+      const shape = opening.map((p) => [0, 1, 2].map((k) => p[k] - sun[k] * far_(p)) as Triple);
+      return shareOf(ends.reduce((rest, [k, least, most]) => cut(cut(rest, (p) => p[k] - least), (p) => most - p[k]), shape), view);
+    };
+    // It stands to the right and in front, as for the roof: its light goes to the floor, the wall on the left and the one ahead.
+    const [left, right, far, near] = walls[glass.room];
+    const floor = lands((p) => p[1] / sun[1], [0, left, right], [2, far, near]);
+    const wall = lands((p) => (p[0] - left) / sun[0], [1, 0, high], [2, far, near]) + lands((p) => (p[2] - far) / sun[2], [1, 0, high], [0, left, right]);
+    return sum + garden + lit * (COUNTS.floor * floor + COUNTS.wall * wall);
   }, 0);
 }

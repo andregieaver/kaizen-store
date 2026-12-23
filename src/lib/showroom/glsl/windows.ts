@@ -29,7 +29,8 @@ float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) {
     vec2 lean = vec2(dot(uSunWay.xz, w.xy), uSunWay.y) / straight, q = vec2(dot(from, w.xy), p.y) + lean * inside;
     if (q.x < -0.02 || q.x > g.z + 0.02 || q.y < 0.0 || q.y > g.w) continue;
     float reach = row.z > 0.5 ? ${f(NEAR_GLASS.hung)} : ${f(NEAR_GLASS.bare)};
-    bool near = inside < reach;
+    // On the move one ray a dot would only now and then meet a slat it sees from the edge, and leave specks at their feet: there the sum serves from the blinds on.
+    bool near = inside < (row.z > 0.5 && uRest < 0.5 ? ${f(BLIND.inside)} : reach);
     vec2 slant = sqrt(1.0 + lean * lean), soft = (disc * far + 0.5 * wide) * slant;
     // A bar is deep and the sun comes aslant: it hides more than its width.
     vec2 deep = ${f(WINDOW.deep / 2)} * lean.x * vec2(near ? 0.0 : -1.0, 1.0);
@@ -51,7 +52,7 @@ float windowSun(vec3 p, vec3 n, float disc, float wide, vec2 r) {
     }
     if (seen < 0.002) return 0.0;
     // To just short of the frame and the blinds, whose shadow is reckoned above; from close by, to the pane.
-    float up = near ? far - 0.004 : (inside - reach) / straight;
+    float up = near ? far - 0.004 : max(0.0, inside - reach) / straight;
     vec3 d = uSunWay;
     if (uRest > 0.5) {
       vec3 a = normalize(cross(d, vec3(0.0, 1.0, 0.0)));

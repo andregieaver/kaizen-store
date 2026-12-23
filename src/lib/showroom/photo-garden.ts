@@ -10,11 +10,14 @@ import { PALER } from "./glsl/windows";
 import type { GardenSeen, Outside } from "./photo";
 import { SUN_WAY } from "./photo-look";
 
-/** What the garden's own measure of light, in which white stone in the sun is just short of 1, comes to in this look's: by day it is the tracer's sun on white, in the evening by eye. */
-const LIT: Record<MoodKey, number> = { daylight: 6.2, evening: 0.4, spotlight: 0.3 };
+/**
+ * What the garden's own measure of light, in which white stone in the sun is just short of 1, comes to in this look's: by day it is the
+ * tracer's sun on white, warm beside the room, whose white is taken from the sky's light too; in the evening by eye.
+ */
+const LIT: Record<MoodKey, Triple> = { daylight: [6.6, 6.2, 5.6], evening: [0.4, 0.4, 0.4], spotlight: [0.3, 0.3, 0.3] };
 /** Two sheets of glass keep a little of what passes, red most: seen through them everything is a touch greener. A tenth is off already (`GARDEN_GLASS`). */
 const THROUGH: Triple = [0.88, 0.93, 0.9];
-export const gardenLit = (mood: MoodKey): Triple => THROUGH.map((v) => v * LIT[mood]) as Triple;
+export const gardenLit = (mood: MoodKey): Triple => THROUGH.map((v, i) => v * LIT[mood][i]) as Triple;
 
 const VERTEX = /* glsl */ `
 in vec3 position;
@@ -33,9 +36,11 @@ uniform vec3 uLit;
 uniform vec2 uStep;
 ${PALER}
 void main() {
-  vec2 at = gl_FragCoord.xy * uStep, off = max(vec2(0.55), 0.00055 / uStep) * uStep;
-  vec3 c = texture(uFrom, at + off * vec2(0.35, 1.0)).rgb + texture(uFrom, at + off * vec2(-1.0, 0.35)).rgb + texture(uFrom, at + off * vec2(-0.35, -1.0)).rgb + texture(uFrom, at + off * vec2(1.0, -0.35)).rgb;
-  outColor = vec4(paler(0.25 * c) * uLit, 1.0);
+  // Half as wide as a lens of 24 mm at f/4.5 spreads a dot of it, that sees the works sharp, on a picture 36 mm wide.
+  vec2 at = gl_FragCoord.xy * uStep, off = max(0.6, 0.0009 / uStep.x) * uStep;
+  vec3 c = texture(uFrom, at).rgb;
+  for (int i = 0; i < 8; i++) { float turn = 0.3 + float(i) * 0.7853982; c += texture(uFrom, at + off * (i % 2 == 0 ? 1.0 : 0.55) * vec2(cos(turn), sin(turn))).rgb; }
+  outColor = vec4(paler(c / 9.0) * uLit, 1.0);
 }`;
 
 interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3 }
