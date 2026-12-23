@@ -72,9 +72,13 @@ float sheen(vec3 v, vec3 l, vec3 n, float a, float f0) {
   float c = dot(n, l), cv = max(dot(n, v), 1e-3);
   if (c <= 0.0) return 0.0;
   vec3 h = normalize(v + l);
-  // Along the look a floor strays further than across it (upright): by so much less a lean that way counts.
-  float a2 = a * a, tall2 = upright * upright, b2 = a2 * tall2, ch = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0), lean = vh - cv * ch;
-  float d = ch * ch * (a2 - 1.0) + 1.0 - (1.0 - 1.0 / tall2) * lean * lean / max(1.0 - cv * cv, 1e-3);
+  float a2 = a * a, b2 = a2, ch = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0), d = ch * ch * (a2 - 1.0) + 1.0;
+  if (WAVY && !HUNG) {
+    // Along the look a floor strays further than across it (upright): by so much less a lean that way counts.
+    float tall2 = upright * upright, lean = vh - cv * ch;
+    b2 *= tall2;
+    d -= (1.0 - 1.0 / tall2) * lean * lean / max(1.0 - cv * cv, 1e-3);
+  }
   float seen = (cv + sqrt(b2 + (1.0 - b2) * cv * cv)) * (c + sqrt(b2 + (1.0 - b2) * c * c));
   return fresnel(f0, vh).x * a2 * c / (PI * d * d * seen * upright);
 }

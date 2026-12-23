@@ -59,7 +59,8 @@ const bool SMALL = false;
 #else
 const bool SMALL = true;
 #endif
-const float TALL = ${(Object.keys(TALL) as FloorKey[]).map((floor) => `${laid(floor)} ? ${f(TALL[floor])} : `).join("")}1.0;
+const float TALL = ${(Object.keys(TALL) as FloorKey[]).filter((floor) => TALL[floor] > 1).map((floor) => `${laid(floor)} ? ${f(TALL[floor])} : `).join("")}1.0;
+const bool WAVY = CONCRETE || WOOD;   // those of which TALL is more than 1
 const bool SOILED = MARBLE || TILED;  // polished so clear that it shows, in what it mirrors, all that lies on it
 uniform vec4 uStands[4]; // the benches: each one's middle, and the way from there to one of its two loops (standNumbers)
 uniform vec2 uOwn;       // two whole numbers of this showroom's own (photo-look.ts, ownNumber): no other has the same boards, or the same stains. Added to a place, never to what tells one use of chance from another
@@ -297,7 +298,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       // Black marble, an owner's or that of the black tiles, has white veins, as in the ordinary look (floors.ts): thin in one piece, thick in the next, and paler where they lie deeper in the
       // stone. Nothing seeps out of those, so they are only what stands out from the few centimetres round it.
       float black = TILED ? dark * min(grain * grain, 1.0) : 1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)));
-      if (black > 0.0) {
+      if (SMALL && black > 0.0) {
         vein = slabAt(which, place, gx * k + vec2(0.05, 0.0), gy * k + vec2(0.0, 0.10)).g - a.g;
         pale = black * (0.12 + 0.76 * a_.z) * smoothstep(0.02 + 0.09 * a_.y, 0.33, vein * min(grain, 1.0));
         if (TILED) tone = mix(tone, vec3(exp2(0.9 * shade) / 1.016) * (1.0 + 0.12 * (some.x - 0.5) * vec3(1.0, 0.0, -1.0)), black);

@@ -134,7 +134,6 @@ ${SKY}${ASKEW}
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
 ${PASSAGE}// How many times further than aside the surface a look is on just now strays it up and down.
 float upright = 1.0;
-float uprightOf(int stuff) { return stuff == ${id("floor")} ? TALL : 1.0; }
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = 1.0;
@@ -536,7 +535,7 @@ void main() {
       there = stuff != ${id("pane")} && stuff != ${id("window")};
     }
 #endif
-    upright = uprightOf(stuff);
+    if (WAVY && !HUNG) upright = stuff == ${id("floor")} ? TALL : 1.0;
     // The joint at the foot of a wall. A mirror floor or ceiling has its own way with edges (insideOf).
     if ((PAINTED || UNDER || SENDS) && uRest < 0.5 && there && (first || !mirrored || uThrift) && q.y < 0.05 + 2.0 * cone && (stuff == ${id("wall")} || stuff == ${id("floor")} || stuff == ${id("gap")}) && flat_.y > -0.5) {
       bool in_ = SENDS && stuff == ${id("gap")}, under = (UNDER || SENDS) && stuff == ${id("floor")};
@@ -799,7 +798,7 @@ void main() {
   handOver();
 #else
   // What is looked at itself, in the light that was found for it.
-  upright = uprightOf(OF);
+  if (WAVY && !HUNG) upright = OF == ${id("floor")} ? TALL : 1.0;
 #ifdef WORK
   if (OF == ${id("card")}) {
     // Print is never sharper than the eye that looks at it.
