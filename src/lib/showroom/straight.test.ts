@@ -156,33 +156,30 @@ describe("the sun", () => {
     expect(off / tried).toBeLessThan(0.012);
   });
 
-  /** How much of it lies about a place, as a surface sees it that blurs so much (`sunAbout` in `glsl/straight.ts`), of all that `past` lets through. */
-  const about = ({ roof, panes, rim, bars, high }: ReturnType<typeof roofNumbers>, i: number, p: Triple, spread: number) => {
+  /** What a dull surface's look for the sun finds of it at a place: the bars are left out there, and only take their share (`sunAlong` in `glsl/paint.ts`). */
+  const looked = ({ roof, panes, rim, bars, high }: ReturnType<typeof roofNumbers>, i: number, p: Triple) => {
     const far = (high[0] - p[1]) / SUN_WAY[1];
-    const covered = (v: number, from: number, to: number, soft: number) => Math.min(1, Math.max(0, (Math.min(v + soft, to) - Math.max(v - soft, from)) / (2 * soft)));
     const [cx, cz, a, b] = roof[i];
-    const [sx, sz] = [0, 2].map((k) => spread * Math.hypot(1, SUN_WAY[k] / SUN_WAY[1]));
-    const open = (1 - (bars[1] - bars[0]) / (2 * a)) * (1 - (bars[3] - bars[2]) / panes[i]);
-    return open * covered(p[0] + SUN_WAY[0] * far - cx, rim[0] - a, a - rim[1], sx) * covered(p[2] + SUN_WAY[2] * far - cz, rim[2] - b, b - rim[3], sz);
+    const [x, z] = [p[0] + SUN_WAY[0] * far - cx, p[2] + SUN_WAY[2] * far - cz];
+    const inside = x >= rim[0] - a && x <= a - rim[1] && z >= rim[2] - b && z <= b - rim[3];
+    return inside ? (1 - (bars[1] - bars[0]) / (2 * a)) * (1 - (bars[3] - bars[2]) / panes[i]) : 0;
   };
 
-  it("loses nothing where a dull surface blurs its patches: a ray that tells of the sun about a place brings as much as many that find it or miss it", () => {
+  it("loses nothing where a dull surface blurs its patches: a look that leaves the bars out brings as much as all that comes past them", () => {
     const { plan } = room(20);
     const numbers = roofNumbers(plan.rooms, SUN_WAY);
     plan.rooms.forEach((_, i) => {
       // Its own opening alone: the other room's lies where nothing falls through it.
       const alone: typeof numbers = { ...numbers, roof: [numbers.roof[i], [1000, 1000, 0, 0]] };
-      for (const spread of [0.05, 0.4, 1.5]) {
-        let [sharp, soft] = [0, 0];
-        // Over a stretch of floor so wide that all of the blurred patch lies on it, walls or not.
-        for (let k = 0; k < 60000; k += 1) {
-          const p: Triple = [plan.rooms[i].cx + (((k * 0.754877) % 1) - 0.5) * 16, 0, plan.rooms[i].cz + (((k * 0.56984) % 1) - 0.5) * 16];
-          sharp += past(alone, p) ? 1 : 0;
-          soft += about(numbers, i, p, spread);
-        }
-        expect(sharp).toBeGreaterThan(500);
-        expect(Math.abs(soft / sharp - 1), `blurred by ${spread} m in room ${i}`).toBeLessThan(0.02);
+      let [sharp, soft] = [0, 0];
+      // Over a stretch of floor so wide that all of the patch lies on it, walls or not.
+      for (let k = 0; k < 60000; k += 1) {
+        const p: Triple = [plan.rooms[i].cx + (((k * 0.754877) % 1) - 0.5) * 16, 0, plan.rooms[i].cz + (((k * 0.56984) % 1) - 0.5) * 16];
+        sharp += past(alone, p) ? 1 : 0;
+        soft += looked(numbers, i, p);
       }
+      expect(sharp).toBeGreaterThan(500);
+      expect(Math.abs(soft / sharp - 1), `in room ${i}`).toBeLessThan(0.02);
     });
   });
 

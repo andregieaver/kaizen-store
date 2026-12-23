@@ -66,6 +66,8 @@ float noise(vec3 p) {
 float remap(float v, float a, float b, float c, float d) { return mix(c, d, clamp((v - a) / (b - a), 0.0, 1.0)); }
 ${RAYS}${WINDOWS}${STRAIGHT}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
+// How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
+vec3 bleach(vec3 tone) { return 0.3 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
 ${FLOOR}${PAINT}${FOOT}${WOOD}${HEADS_FACE}${CLOTH}
 // What a surface is made of, at a place on it. at: the place in its own pattern. wide: how much of it one look covers, in metres. near: it is
 // looked at, not met by a ray, so its pictures are read by how they lie on the screen.
@@ -86,8 +88,6 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
 }
 ${SKY}${ASKEW}
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
-// How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
-vec3 bleach(vec3 tone) { return 0.3 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = 1.0;
@@ -386,14 +386,17 @@ void main() {
     vec3 around = 0.62 * min(L, vec3(uUsual));
     if (uRest > 0.5) calm = sum;
     // Oak and dark matt paint mirror the sun's patches all blurred, and too few of some dozen rays find one: the oak would look like sandpaper by day. So for the sun alone each
-    // ray has eight looks, along ways reckoned through the bare rooms.
-    bool looked = uRest > 0.5 && uSunLit.g > 0.0 && rough > 0.3 && (plaster ? dark > 0.0 : matt && (vStuff == ${id("seat")} || abs(n.z) < 0.5))
+    // ray has eight looks, along ways reckoned through the bare rooms. A dull floor has them too. But things stand between it and the walls, so there they only count when the ray itself finds the bare room.
+    bool lies = vStuff == ${id("floor")} && rough > 0.17;
+    bool looked = uRest > 0.5 && uSunLit.g > 0.0 && (lies || rough > 0.3 && (plaster ? dark > 0.0 : matt && (vStuff == ${id("seat")} || abs(n.z) < 0.5)))
       && mirrorOf(${id("floor")}, vec3(0.0), vec3(0.0, 1.0, 0.0)) < 0 && mirrorOf(${id("ceiling")}, vec3(0.0, uHigh.y, 0.0), vec3(0.0, -1.0, 0.0)) < 0;
+    vec3 looks = vec3(0.0);
     if (looked) for (int j = 0; j < 8; j++) {
       float w;
       vec3 h = facet(v, n, rough, fract(shift.yx + mod(uFrame * 8.0 + float(j) + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910)), w), d = reflect(-v, h);
-      if (dot(d, n) > 0.0) sum += 0.125 * w * through * fresnel(f0, max(dot(v, h), 0.0)) * sunAlong(p, d);
+      if (dot(d, n) > 0.0) looks += 0.125 * w * through * fresnel(f0, max(dot(v, h), 0.0)) * sunAlong(p, d);
     }
+    if (!lies) sum += looks;
 #ifdef DULL
     outGleam = vec4(0.0, 0.0, 0.0, 1.0);
 #endif
@@ -429,6 +432,8 @@ void main() {
         // Of the lamps' gleam on a floor a matt wall has no picture, nor has oak: one ray in hundreds would find it, and leave a white dot on a dark wall.
         if (k < passed + 2 && k < 4 && rough > 0.06 && rough < 0.46 && !(matt && k > 0 && soft > 0.3)) {
           vec3 lamps = uRest > 0.5 ? gleam(p, v, n, rough, f0, fract(r.yx + 0.29)) : gleams(p, v, n, rough, f0);
+          // A frame shines under its lamp, but its bars are narrow: few rays from a dull floor find them, and each would stay as a speck.
+          if (k > passed) lamps = held(lamps, uUsual * mix(60.0, 0.35, smoothstep(0.03, 0.08, s.rough)));
 #ifdef DULL
           if (first) outGleam = vec4(min(lamps / max(sent, 0.01), vec3(400.0)), 1.0); else
 #endif
@@ -515,12 +520,12 @@ void main() {
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       vec2 on = at.xy + at.zw * met.st;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb, falls = vec3(0.0);
-      // Dull floors blur the sun's patches: each of their rays tells how much sun lies about the place it finds, or the patches would come out as grains. What was looked for already is not counted again.
-      bool counted = looked && k == 0 && (stuff == ${id("floor")} || stuff == ${id("wall")} || stuff == ${id("ceiling")}) && q.y < uHigh.y + 0.001 && (uDoor.x <= 0.0 || q.z > uDoor.z - 0.002 || q.z < uDoor.w + 0.002);
-      float about = counted ? 0.0 : uRest > 0.5 && !mirrored && rough > 0.17 && vStuff == ${id("floor")} && stuff != ${id("blind")} ? sunAbout(q, met.far * rough * rough) : -1.0;
-      vec3 sunlit = uSunLit * max(dot(fn, uSunWay), 0.0);
-      if (about < 0.0) falls = uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
+      // The sun that was looked for already is not counted again: it is what lies in the room this place is in, or in either of them for a place in the passage.
+      bool counted = looked && k == 0 && (stuff == ${id("floor")} || stuff == ${id("wall")} || stuff == ${id("ceiling")}) && q.y < uHigh.y + 0.001
+        && (uDoor.x <= 0.0 || q.z > uDoor.z - 0.002 && p.z > uDoor.w || q.z < uDoor.w + 0.002 && p.z < uDoor.z);
+      if (!counted) falls = uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
       else light += uSunLit * windowsOnly(q, fn, cone, fract(turn + 0.37));
+      if (counted && lies) sum += looks;
       light += falls;
       if (next >= 0) {
         // Another mirror, or this one again by way of something else.
@@ -560,7 +565,6 @@ void main() {
       }
 #endif
       rad = min(rad, vec3(most));
-      if (about > 0.0) rad = mix(rad, min(rad + o.tone * sunlit, vec3(most)), about);
       got = mix(rad, around, lost);
       sum += through * takes * got;
       if (by) { THE_REST }
