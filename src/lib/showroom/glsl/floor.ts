@@ -200,7 +200,8 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
     float way = walked(p.xz, foot) * (0.8 + 0.5 * patch_);
     vec2 left = marks(p.xz, 0.5 + 0.5 * patch_);
     s.tone = mix(s.tone * (1.0 - 0.06 * way), vec3(0.17, 0.165, 0.16), 0.8 * left.x) * (1.0 - 0.05 * left.y);
-    s.rough = min(s.rough * (1.0 + 0.4 * way + 0.7 * left.y), 1.0);
+    // Its seal is whole in one place and worn in the next. And seen flat it shines, as every sealed floor does: a lit wall lies on it as a long soft glow.
+    s.rough = min(s.rough * (1.0 + 0.5 * way + 0.7 * left.y) * mix(0.62, 1.24, smoothstep(0.35, 0.65, field(r * 0.8, 24.0))) * (1.0 - 0.55 * smoothstep(0.62, 0.16, normalize(uEye - p).y)), 1.0);
   }
   if (foot < 0.3) {
     float dull = 1.0 - smoothstep(0.0, 0.10 + 0.12 * field(q * 6.0, 7.0), foot);
