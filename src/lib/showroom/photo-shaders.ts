@@ -331,8 +331,8 @@ void main() {
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
-    // Fine scratches and dust in the lacquer light up round a lamp mirrored in it.
-    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0));
+    // Fine scratches and dust in the lacquer light up round a lamp mirrored in it. No ray may add much of that light by itself, or it would stay as a white dot.
+    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += held((0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0)), 0.25 * uUsual);
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
     // What it comes to by reckoning alone: at rest the rays only add how far they are from that.
