@@ -36,7 +36,10 @@ export interface Pace {
 
 /** Where a picture takes this many milliseconds even with the fewest dots, no walk is one: a browser that draws without a graphics card takes a second. */
 const NO_WALK = 100;
-/** Whether a device that takes `took` milliseconds over a picture with this share of the dots each way is too weak to walk at all: its visitor is put where they go at once. */
+/**
+ * Whether a device that takes `took` milliseconds over a picture with this share of the dots each way is too weak to walk at all. It keeps the
+ * ordinary look; for whoever is shown the other nevertheless, or where a device gets slower later, whoever goes somewhere is there at once.
+ */
 export const tooWeak = (took: number, share: number): boolean => took * (LEAST / share) ** 2 > NO_WALK;
 
 /**

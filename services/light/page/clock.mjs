@@ -66,14 +66,16 @@ export async function said(page, session) {
 
 /**
  * How long each program of the page takes to be made by itself: one at a time on a page with nothing else, in a browser that keeps none of them
- * (`FRESH`), so what is slow is known by its name. `only`: a word that has to be in the program's text.
+ * (`FRESH`), so what is slow is known by its name. The page itself is closed for that: its drawing would have a share in it. `only`: a word that has to
+ * be in the program's text.
  */
 export async function alone(browser, page, only) {
-  const programs = await page.evaluate(() => window.clock.programs.map(({ texts, name, length }) => ({ texts, name, length })));
+  const programs = await page.evaluate(() => window.clock.programs.map(({ texts, name, length, began, done }) => ({ texts, name, length, began, done })));
+  await page.close();
   const empty = await browser.newPage();
-  const lines = ["  each program by itself, ms:"];
+  const lines = ["  each program by itself, ms (begun in the page, and ready there after):"];
   const told = new Set();
-  for (const { texts, name, length } of programs.sort((a, b) => b.length - a.length)) {
+  for (const { texts, name, length, began: from, done } of programs.sort((a, b) => b.length - a.length)) {
     const key = JSON.stringify(texts);
     if (told.has(key) || (only && !key.includes(only))) continue;
     told.add(key);
@@ -97,7 +99,7 @@ export async function alone(browser, page, only) {
     }, texts);
     const heart = texts.map(([, text]) => text).sort((a, b) => b.length - a.length)[0];
     const says = name || [...heart.matchAll(/^#define (\w+)/gm)].map((found) => found[1]).slice(0, 6).join(" ") || /uniform \w+ (\w+)/.exec(heart)?.[1] || "";
-    lines.push(`    ${ms}  (${length} letters) ${says}`);
+    lines.push(`    ${ms}  (${from} +${done - from}, ${length} letters) ${says}`);
     if (length > 60_000) {
       const file = `${told.size}-${says.replaceAll(/\W+/g, "-").slice(0, 90)}`;
       mkdirSync("drawn/programs", { recursive: true });

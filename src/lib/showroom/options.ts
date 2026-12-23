@@ -147,9 +147,10 @@ export interface RoomSetup {
 }
 /**
  * How the light a room was given last stands (D1080): `waiting`, it is not there yet (it is still being worked out); `coming`, it is being
- * fetched; `on`, the room is drawn in it; `other`, it was traced for a room that hangs otherwise, or that the look does not draw.
+ * fetched; `on`, the room is drawn in it; `other`, it was traced for a room that hangs otherwise, or that the look does not draw; `weak`, this
+ * device is too weak to walk through a room drawn in it, and keeps the ordinary look for as long as the page is open.
  */
-export type LightState = "off" | "waiting" | "coming" | "on" | "other" | "failed";
+export type LightState = "off" | "waiting" | "coming" | "on" | "other" | "failed" | "weak";
 export interface Eye { x: number; y: number; z: number; yaw: number; pitch: number; zoom: number; ox: number; oy: number }
 export type StandPose = Partial<Eye>;
 export interface MoveOptions { instant?: boolean; length?: number | null }
@@ -176,8 +177,8 @@ export interface Room {
   count(): number;
   rooms(): number;
   workAtIndex(index: number): RoomWork | undefined;
-  /** Another light for the room, by the address of its files, or none (D1080). */
-  setLight(url: string | null): void;
+  /** Another light for the room, by the address of its files, or none (D1080). `anyDevice`: from now on, the look is shown even if this device is too weak for it. */
+  setLight(url: string | null, anyDevice?: boolean): void;
   /** Which works are sold, by their keys: each gets the sticker over its plaque, and any other loses it. */
   setSold(keys: readonly string[]): void;
   redraw(): void;

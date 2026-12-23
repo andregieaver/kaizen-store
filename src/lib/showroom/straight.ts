@@ -2,6 +2,7 @@
 // reach each piece of the room and which works can stand in their way, so a dot on a wall asks after three lamps and not after thirty, and
 // what the roof's glazing lets past of the sun. Pure arithmetic, no three.js.
 
+import { ROUND } from "./glsl/round";
 import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
@@ -30,7 +31,7 @@ export interface DrawnPiece extends Piece {
 }
 
 /** Where a piece's light lies, as shares of the sheet: its first sample's middle, and how far it is to its last. */
-export const lightPlace = ([x, y, w, h]: readonly number[], size: number): Four => [(x + 0.5) / size, (y + 0.5) / size, (w - 1) / size, (h - 1) / size];
+export const lightPlace = ([x, y, w, h]: readonly number[], size: number): Four => [(x + 0.5) / size, (y + 0.5) / (size + ROUND), (w - 1) / size, (h - 1) / (size + ROUND)];
 
 const minus = (a: Triple, b: Triple): Triple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const on = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [p.o[0] + p.u[0] * s + p.v[0] * t, p.o[1] + p.u[1] * s + p.v[1] * t, p.o[2] + p.u[2] * s + p.v[2] * t];
@@ -112,6 +113,11 @@ function halves(piece: DrawnPiece, lies: boolean): DrawnPiece[] {
   }));
 }
 
+/** What sets one lamp apart from the next, from 0 to 1: always the same for the same lamp in the same place. */
+const lotOf = (spot: Pick<SpotLamp, "at">, i: number) => (k: number) => {
+  const v = Math.sin(spot.at[0] * 91.7 + spot.at[2] * 57.3 + i * 12.9898 + k * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
 /** What a lamp's lens makes of its beam is told in rings: so many to a width of the beam, and so many in all. */
 export const RINGS = { each: 7, all: 28 };
 /**
@@ -119,15 +125,13 @@ export const RINGS = { each: 7, all: 28 };
  * though they come out of one box: each has a middle hotter than all the rest, a rim one can make out, a second, faint ring where the light ends
  * that goes past the reflector, and between them fine rings of a few parts in a hundred. What falls on a work is as much as it was.
  */
-export function lensOf(spot: Pick<SpotLamp, "at">, i: number): (r: number) => number {
-  const lot = (k: number) => {
-    const v = Math.sin(spot.at[0] * 91.7 + spot.at[2] * 57.3 + i * 12.9898 + k * 78.233) * 43758.5453;
-    return v - Math.floor(v);
-  };
+export function lensOf(spot: Pick<SpotLamp, "at" | "warm">, i: number): (r: number) => number {
+  const lot = lotOf(spot, i);
   const past = (r: number, edge: number, soft: number) => 1 / (1 + Math.exp((edge - r) / soft));
   const [core, rim, ring] = [0.35 + 0.3 * lot(0), 1 + 0.5 * lot(1), 1.8 + 0.8 * lot(2)];
-  const [hot, step, faint, fine] = [0.05 + 0.15 * lot(3), 0.06 + 0.14 * lot(4), 0.1 + 0.3 * lot(5), 0.01 + 0.025 * lot(6)];
-  const [soft, often, turn] = [0.03 + 0.06 * lot(7), 1.6 + lot(8), 6.28 * lot(9)];
+  // An old one is all core and ring.
+  const [hot, step, faint, fine] = [0.06 + 0.15 * lot(3) + 1.3 * spot.warm, 0.06 + 0.14 * lot(4), 0.1 + 0.3 * lot(5), 0.02 + 0.03 * lot(6)];
+  const [soft, often, turn] = [0.03 + 0.06 * lot(7), 1.7 + lot(8), 6.28 * lot(9)];
   const made = (r: number) =>
     (1 + hot * Math.exp(-((r / core) ** 2))) *
     (1 - step * past(r, rim, soft)) *
@@ -146,13 +150,15 @@ export function ringsOf(lens: (r: number) => number): Four[] {
   });
 }
 
-/** Dots each work takes in the picture of numbers that says how it hangs and is lit: seven, and then its lamp's rings. */
-export const HUNG_DOTS = 7 + RINGS.all;
+/** Dots each work takes in the picture of numbers that says how it hangs and is lit: seven, then its lamp's rings, and two for what else that lamp has of its own. */
+export const HUNG_DOTS = 7 + RINGS.all + 2;
 /**
  * The seven: where its lamp's light starts and its power; where it points, and its beam's width to the side; the way across it, and its
  * height; the work's middle on its wall, and half its width; its right (x and z) and half its height; where it starts and ends out from the
- * wall, and half its frame's opening (nothing where it has none); its plaque's middle. After the works a row for each lit strip: its middle and how
- * wide it is, half its length along the way it runs, and the way it faces.
+ * wall, and half its frame's opening (nothing where it has none); its plaque's middle. The last two: where a flap ends the lamp's light, how warm it is, and how
+ * far beside it on the rail the lamp is that a fifth of its light comes from; how far beside the middle its hottest place lies, how much the facets of its
+ * reflector show, and how much warmer its light is at the rim. After the works a row for each lit strip: its middle and how wide it is, half its length
+ * along the way it runs, and the way it faces.
  */
 export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = []): Float32Array<ArrayBuffer> {
   const lamps = Math.max(works.length, spots.length);
@@ -160,6 +166,11 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
   spots.forEach((spot, i) => {
     made.set([...spot.at, spot.power, ...spot.aim, spot.wide[0], ...spot.side, spot.wide[1]], i * HUNG_DOTS * 4);
     made.set(ringsOf(lensOf(spot, i)).flat(), (i * HUNG_DOTS + 7) * 4);
+    const lot = lotOf(spot, i);
+    // Two lamps of five have a reflector with facets, and of three neighbours one is warmer at the rim, by some 200 K, and one is colder; an old one is as warm all over.
+    const [round, rim] = [6.28 * lot(13), spot.warm > 0 ? 0.01 : [0.08, 0.02, -0.06][i % 3]];
+    const [far, facets] = [0.1 + 0.12 * lot(14), (i * 2 + 1) % 5 < 2 ? 0.075 : 0.015];
+    made.set([spot.cut, spot.warm + 0.03 * (lot(10) - 0.5), (lot(11) < 0.5 ? -1 : 1) * (0.9 + 0.7 * lot(12)), 0, far * Math.cos(round), far * Math.sin(round), facets, rim], (i * HUNG_DOTS + 7 + RINGS.all) * 4);
   });
   works.forEach(({ at, x, half, deep, open, card }, i) => made.set([...at, half[0], x[0], x[2], half[1], 0, ...deep, ...(open?.half ?? [0, 0]), ...card, 0, 0], (i * HUNG_DOTS + 3) * 4));
   strips.forEach((strip, i) => {
@@ -271,13 +282,9 @@ export function widensFor(view: View, works: readonly Pick<HungBox, "at" | "x" |
   return 1 - soft((lit - 0.004) / 0.056);
 }
 
-/**
- * How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in
- * any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). `mirrors`: whether the floor is
- * one, and the ceiling. A mirror shows all that is bright a second time, and the sun that falls on a mirror floor goes on to the walls.
- */
-export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, besides = 0, mirrors: readonly [boolean, boolean] = [false, false]): number {
-  let [bright, sky] = [besides, 0];
+/** How much of a picture is burnt out: sky in the roof, and sun on the floor and the walls. `mirrors` as in `closesFor`. */
+function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, mirrors: readonly [boolean, boolean]): { sun: number; sky: number } {
+  let [sun, sky] = [0, 0];
   const seen = (shape: readonly Triple[], overhead = false) => shareOf(shape, view) + (mirrors[0] ? 0.8 * shareOf(twin(shape, 0), view) : 0) + (mirrors[1] && !overhead ? 0.8 * shareOf(twin(shape, high[1]), view) : 0);
   roof.forEach(([x, z, a, b], i) => {
     if (a === 0) return;
@@ -286,20 +293,31 @@ export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, w
     const opening = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
     /** Where the sun's light lands on a surface `off` that way from each corner of the opening, as far as that surface goes. */
     const lands = (off: (p: Triple) => number, ...ends: [number, number, number][]): number => {
-      const on = (from: readonly Triple[], sun: Triple) => {
-        const shape = from.map((p): Triple => [0, 1, 2].map((k) => p[k] - sun[k] * off(p)) as Triple);
+      const on = (from: readonly Triple[], to: Triple) => {
+        const shape = from.map((p): Triple => [0, 1, 2].map((k) => p[k] - to[k] * off(p)) as Triple);
         return seen(ends.reduce((rest, [k, least, most]) => cut(cut(rest, (p) => p[k] - least), (p) => most - p[k]), shape));
       };
       return on(opening, way) + (mirrors[0] ? 0.8 * on(twin(opening, 0), [way[0], -way[1], way[2]]) : 0);
     };
     // The sun stands to the right and in front, so its light goes to the floor, the wall on the left and the one ahead.
-    const up = seen(at(high[1], [-a, a, -b, b]), true);
-    sky += up;
-    bright += up
-      + (mirrors[0] ? 0 : 0.7 * lands((p) => p[1] / way[1], [0, left, right], [2, far, near]))
+    sky += seen(at(high[1], [-a, a, -b, b]), true);
+    sun += (mirrors[0] ? 0 : 0.7 * lands((p) => p[1] / way[1], [0, left, right], [2, far, near]))
       + lands((p) => (p[0] - left) / way[0], [1, 0, high[1]], [2, far, near])
       + lands((p) => (p[2] - far) / way[2], [1, 0, high[1]], [0, left, right]);
   });
+  return { sun, sky };
+}
+
+/**
+ * How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in
+ * any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). `mirrors`: whether the floor is
+ * one, and the ceiling. A mirror shows all that is bright a second time, and the sun that falls on a mirror floor goes on to the walls.
+ */
+export function closesFor(view: View, room: RoofNumbers, way: Triple, besides = 0, mirrors: readonly [boolean, boolean] = [false, false]): number {
+  const { sun, sky } = burnt(view, room, way, mirrors);
   // Who looks up at the sky itself sees its blue and its clouds, and the roof round it dark, as in any photograph of one.
-  return 1.3 * soft((bright - 0.1) / 0.5) + 1.2 * soft((sky - 0.15) / 0.35);
+  const all = 1.3 * soft((besides + sun + sky - 0.1) / 0.5) + 1.2 * soft((sky - 0.15) / 0.35);
+  // And who stands before the sun's patch and looks into it sees the boards in it: there the middle of the picture counts most, as in any camera. At the edge of a wide view it stays as it is.
+  const middle = burnt({ ...view, half: [view.half[0] / 2, view.half[1] / 2] }, room, way, [false, false]).sun;
+  return Math.max(all, 1.1 * soft((0.4 * sun + 0.6 * middle - 0.15) / 0.2));
 }

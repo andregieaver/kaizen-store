@@ -603,6 +603,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
           chips={chips}
           onLook={setLook}
           light={lit}
+          onLightAnyway={() => room.current?.setLight(lightAt, true)}
           onPanel={setPanel}
           scene={scene}
           onHang={(next) => {
