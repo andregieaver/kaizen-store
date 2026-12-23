@@ -38,8 +38,6 @@ const stride = (t: number) => {
 const shortTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 /** The photoreal picture at rest (D1080): the milliseconds it may take to finish, and how much longer one of its pictures takes than one on the move. */
 const PHOTO_REST = { time: 6000, dearer: 1.8 };
-/** So many milliseconds after a picture of a photoreal room at rest the next one is asked for, where clouds or a garden are seen in it. */
-const OUTSIDE_GAP = 50;
 type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 
 /**
@@ -1491,7 +1489,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     } else if (photo.on()) {
       lastFrame = 0;
       // The clouds and the garden go on by themselves: the finished picture is shown again with them anew.
-      if (photo.lives(camera)) restTimer = window.setTimeout(invalidate, OUTSIDE_GAP);
+      const wait = photo.lives(camera);
+      if (wait > 0) restTimer = window.setTimeout(invalidate, wait);
     } else {
       lastFrame = 0;
       if (options.quality === "auto" && level > 0) restTimer = window.setTimeout(rest, REST_WAIT);

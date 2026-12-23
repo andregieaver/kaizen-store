@@ -313,7 +313,7 @@ void main() {
       vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
       bool first = APART && k == 0;  // how much of it is seen is the large picture's to say
       float sent = uRest < 0.5 || k == 0 ? sends(f0, rough, clamp(dot(n, v), 0.0, 1.0)) : 0.0;
-      if (!APART && k == 0 && rough > 0.15) {
+      if (!APART && k == 0 && (rough > 0.15 || uRest < 0.5 && dull(vStuff))) {
         vec3 all = through * sent * (dull(vStuff) ? mirrored(around) : around);
         even = uRest > 0.5;
         if (even) calm += all; else if (dull(vStuff)) { sum += all; break; }

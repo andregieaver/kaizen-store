@@ -8,6 +8,8 @@ const EDGES_MOST = { phone: 1.2e6, computer: 2.2e6 } as const;
 const PICTURES = { phone: 110, computer: 200 } as const;
 /** After the first ones, which take the walk's place, a device that runs on its battery draws one so many milliseconds after the last: it stays cool, and a visitor who walks on has spent less of it. */
 const GENTLY = 45;
+/** Once the room is finished only the clouds, and what else is seen through its glass, are drawn anew: so many milliseconds after the last time, on a battery and off one. */
+const OUTSIDE = { battery: 100, mains: 50 } as const;
 
 export interface DevicePlan {
   /** Looks at each dot's edges in a picture on the move with so many dots. */
@@ -17,6 +19,8 @@ export interface DevicePlan {
   pictures: number;
   /** Milliseconds between two pictures at rest on a battery, once the first are there. */
   gently: number;
+  /** And between two of what is outside, in a finished room. */
+  outside: (battery: boolean) => number;
 }
 
 /** `phone`: a phone or a tablet, whatever is held in the hand. */
@@ -27,14 +31,15 @@ export function planFor(phone: boolean): DevicePlan {
     small: (works) => (phone || works > 12 ? 256 : 512),
     pictures: PICTURES[kind],
     gently: GENTLY,
+    outside: (battery) => (phone || battery ? OUTSIDE.battery : OUTSIDE.mains),
   };
 }
 
 /**
  * The bytes on the graphics card of the pictures the room is drawn into: `walk` dots on the move, `page` dots at rest. `adds`: the card adds up
- * into fine numbers by itself (EXT_float_blend), so the sum need not be held twice.
+ * into fine numbers by itself (EXT_float_blend), so the sum need not be held twice. `garden`: what is outside is drawn with every dot, not a quarter.
  */
-export function drawnBytes({ page, walk, edges, adds }: { page: number; walk: number; edges: number; adds: boolean }) {
+export function drawnBytes({ page, walk, edges, adds, garden = false }: { page: number; walk: number; edges: number; adds: boolean; garden?: boolean }) {
   const colour = 8; // four half-precise numbers
   const depth = 4;
   const small = 4 / 3; // with all its smaller copies
@@ -45,6 +50,7 @@ export function drawnBytes({ page, walk, edges, adds }: { page: number; walk: nu
     shot: page * (colour + depth),
     sum: page * 16 * (adds ? 1 : 2),
     glow: page * colour * (1 / 4 + 1 / 16 + 1 / 64 + 1 / 256 + 1 / 1024),
+    outside: (page * (colour + depth)) / (garden ? 1 : 4),
   };
 }
 /** The bytes of what is read: the light, the materials and the works' small pictures. The works' own come on top, as the ordinary look holds them too. */

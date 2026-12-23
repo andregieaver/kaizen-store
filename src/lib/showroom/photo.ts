@@ -56,8 +56,10 @@ export interface Outside {
   /** Draws it into the layer, which is the renderer's target already. `clock`: seconds, which stand still for who asked for stillness. */
   draw(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, clock: number): void;
 }
-/** So many milliseconds at least lie between two pictures of what is outside while the room stands still. */
+/** While the pictures at rest still add up, so many milliseconds at least lie between two of what is outside. */
 const OUTSIDE_GAP = 60;
+/** And in a finished room the glow round what is very bright is taken anew no more often than this: only the clouds have moved. */
+const GLOW_GAP = 800;
 
 const lettersOf = (map: THREE.Texture | null, tint: Triple) => ({ uMap: { value: map }, uTint: { value: new THREE.Vector3(...tint) } });
 
@@ -512,6 +514,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let moving: THREE.WebGLRenderTarget | null = null;
   let layer: THREE.WebGLRenderTarget | null = null; // what is seen through the glass
   let layered = 0; // when that was drawn last
+  let glowed = 0; // when the glow was
   let shot: THREE.WebGLRenderTarget | null = null;
   let sums: THREE.WebGLRenderTarget[] = [];
   let count = 0; // how many pictures the still one is made of
@@ -566,10 +569,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   // The clouds go by the clock on the wall: who comes back a minute later finds them a minute further on.
   const clock = () => (setup.calm() ? 0 : (Date.now() / 1000) % 86400);
-  /** Draws what is seen through the glass, for the picture that is shown next. At rest it need not be new each time. */
-  function lookOut(camera: THREE.PerspectiveCamera, atRest: boolean) {
+  /** Draws what is seen through the glass, for the picture that is shown next. While pictures add up at rest it need not be new each time. */
+  function lookOut(camera: THREE.PerspectiveCamera, adding: boolean) {
     const now = performance.now();
-    if (atRest && now - layered < OUTSIDE_GAP) return;
+    if (adding && now - layered < OUTSIDE_GAP) return;
     layered = now;
     camera.updateMatrixWorld();
     const seen = outside.filter((one) => one.seen(camera));
@@ -595,12 +598,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.autoClear = clears;
   }
 
-  /** Puts the picture on the screen: `moves` is how much of the moving one is still shown over the one at rest. */
-  function show(camera: THREE.PerspectiveCamera, moves: number) {
-    lookOut(camera, count > 0 || moves < 1);
+  /** Puts the picture on the screen: `moves` is how much of the moving one is still shown over the one at rest; `again`: it is the finished one, shown before. */
+  function show(camera: THREE.PerspectiveCamera, moves: number, again = false) {
+    lookOut(camera, !again && count > 0);
     let from: THREE.Texture = moves > 0.5 || count === 0 ? moving!.texture : summed();
     let [w, h] = moves > 0.5 || count === 0 ? [moving!.width, moving!.height] : [shot!.width, shot!.height];
-    for (const target of halves) {
+    const glows = !again || performance.now() - glowed > GLOW_GAP;
+    if (glows) glowed = performance.now();
+    for (const target of glows ? halves : []) {
       const [a, b] = [Math.max(1, w >> 1), Math.max(1, h >> 1)];
       if (!fits(target, a, b)) target.setSize(a, b);
       half.uniforms.uFrom.value = from;
@@ -663,7 +668,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** One more picture for the one at rest, and shows it. False once there are enough: then the finished one is only shown again. */
   function rest(camera: THREE.PerspectiveCamera): boolean {
     if (count >= most) {
-      show(camera, count === 0 ? 1 : movesNow());
+      show(camera, count === 0 ? 1 : movesNow(), true);
       return false;
     }
     renderer.getDrawingBufferSize(size);
@@ -785,8 +790,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     still,
     rest,
     outside,
-    /** Whether something in the picture goes on moving while the visitor stands still. */
-    lives: (camera: THREE.PerspectiveCamera) => !setup.calm() && outside.some((one) => one.moves() && one.seen(camera)),
+    /** In how many milliseconds a finished picture is to be shown again, for what goes on moving in it while the visitor stands still; 0: nothing does. */
+    lives: (camera: THREE.PerspectiveCamera, battery: boolean) => (!setup.calm() && outside.some((one) => one.moves() && one.seen(camera)) ? plan.outside(battery) : 0),
     /** How many pictures the one at rest is made of: fewer where each takes long, and none where a clean one would never come. */
     enough: (pictures: number) => {
       most = pictures < (FIRST + FADE) / 2 ? 0 : Math.max(FIRST + FADE + 1, Math.min(plan.pictures, Math.round(pictures)));

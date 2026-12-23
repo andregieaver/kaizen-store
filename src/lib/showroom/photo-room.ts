@@ -64,6 +64,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   // A browser that says nothing of a battery is taken to be plugged in.
   let battery: { charging: boolean } | null = null;
   void (navigator as { getBattery?: () => Promise<{ charging: boolean }> }).getBattery?.().then((one) => (battery = one), () => undefined);
+  const onBattery = () => battery !== null && !battery.charging;
   const over = new THREE.Scene();
   const ring = new THREE.Mesh(room.ring.geometry, room.ring.material);
   ring.matrixAutoUpdate = false;
@@ -239,9 +240,9 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       return more;
     },
     /** How long the next one may wait, in milliseconds. */
-    wait: () => held!.photo.wait(battery !== null && !battery.charging),
-    /** Whether what is seen through the glass goes on moving while the visitor stands still: the same picture is then to be shown again, with that anew. */
-    lives: (camera: THREE.PerspectiveCamera) => held?.photo.lives(camera) === true,
+    wait: () => held!.photo.wait(onBattery()),
+    /** In how many milliseconds a finished picture is to be shown again, for what goes on moving behind the glass; 0: nothing does, and nothing is drawn any more. */
+    lives: (camera: THREE.PerspectiveCamera) => held?.photo.lives(camera, onBattery()) ?? 0,
     enough: (count: number) => held?.photo.enough(count),
     dirty: () => held?.photo.dirty(),
     state: () => (on && held ? held.photo.state() : null),
