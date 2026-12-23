@@ -31,6 +31,9 @@ on:
       from:
         description: Earlier runs whose light to draw with, by number
         default: ""
+      machines:
+        description: How many machines may draw at once (the repository's own checks need some)
+        default: "12"
 
 permissions:
   contents: read
@@ -61,7 +64,8 @@ jobs:
           case "$MODAL_TOKEN_ID" in ak-*) ;; *) echo "::error::MODAL_TOKEN_ID does not begin with ak-"; missing=1 ;; esac
           case "$MODAL_TOKEN_SECRET" in as-*) ;; *) echo "::error::MODAL_TOKEN_SECRET does not begin with as-"; missing=1 ;; esac
           exit "${missing:-0}"
-      - run: pip install modal==1.7.1
+      - run: pip install modal==1.7.1 numpy==2.5.5 pillow==13.0.0
+      - run: python services/light/pack_test.py
       - if: github.event_name == 'push'
         run: modal deploy services/light/app.py
       - name: Trace the sample rooms, or those asked for
@@ -99,8 +103,8 @@ jobs:
           LOOKS: ${{ inputs.looks }}
           VIEWS: ${{ inputs.views }}
         run: |
-          mkdir -p page/pictures page/lights
-          cp services/light/page/index.html services/light/page/draw.mjs page/
+          mkdir -p page/lights
+          cp -r services/light/page/index.html services/light/page/draw.mjs services/light/page/pictures page/
           cp -r public/showroom page/showroom
           if [ -n "$LOOKS" ]; then printf '%s' "$LOOKS" > page/looks.json; else cp services/light/looks.json page/looks.json; fi
           printf '%s' "$VIEWS" > page/views.json
@@ -111,20 +115,6 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/packages" "three@$(version three)" esbuild@0.28.2
           NODE_PATH="$RUNNER_TEMP/packages/node_modules" "$RUNNER_TEMP/packages/node_modules/.bin/esbuild" services/light/page/page.ts --bundle --format=esm --splitting --outdir=page
           npm install --no-save --prefix page "playwright-core@$(version playwright-core)"
-      - uses: actions/cache@v4
-        with:
-          path: page/pictures
-          key: showroom-pictures-${{ hashFiles('page/looks.json') }}
-          restore-keys: showroom-pictures-
-      - name: The works' pictures
-        run: |
-          jq -r '.shows[].works[].image' page/looks.json | sort -u | while read -r image; do
-            [ -s "page/pictures/$image.jpg" ] && continue
-            for size in 1200 843; do
-              curl -fsS --retry 3 --retry-delay 4 -A "showroom-pictures/1.0" -o "page/pictures/$image.jpg" "https://www.artic.edu/iiif/2/$image/full/$size,/0/default.jpg" && break
-            done
-            sleep 0.3
-          done
       - name: The light
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,7 +140,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 18
+      max-parallel: ${{ fromJSON(inputs.machines) }}
       matrix:
         view: ${{ fromJSON(needs.page.outputs.views) }}
     steps:

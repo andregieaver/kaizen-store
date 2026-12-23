@@ -124,10 +124,17 @@ describe("the sun through the garden's glass", () => {
     expect(sunShare(open, SUN_WAY)).toBeGreaterThan(0.85);
     expect(sunShare(shut, SUN_WAY)).toBeLessThan(0.1);
     expect(seenPast(shut, 0)).toBeLessThan(0.1);
+    const { x, z } = plan.rooms[0];
+    const walls: [number, number, number, number][] = [[-x / 2, x / 2, -z / 2, z / 2]];
     const look = (way: Triple) => ({ eye: [0, 1.5, 0] as Triple, ahead: way, right: cross(way, [0, 1, 0]), up: [0, 1, 0] as Triple, half: [0.75, 0.5] as [number, number] });
-    expect(glassBright(look([1, 0, 0]), [open], SUN_WAY)).toBeGreaterThan(0.3);
-    expect(glassBright(look([1, 0, 0]), [shut], SUN_WAY)).toBeLessThan(0.15);
-    expect(glassBright(look([-1, 0, 0]), [open], SUN_WAY)).toBeLessThan(0.25);
-    expect(glassBright(look([-1, 0, 0]), [], SUN_WAY)).toBe(0);
+    const bright = (way: Triple, glass: typeof glasses) => glassBright(look(way), glass, SUN_WAY, walls);
+    expect(bright([1, 0, 0], [open])).toBeGreaterThan(0.25);
+    expect(bright([1, 0, 0], [shut])).toBeLessThan(0.12);
+    // Looking away from the glass there is the sun on the wall ahead, and that comes past the blinds too, as far as they let it.
+    expect(bright([0, 0, -1], [open])).toBeGreaterThan(0.12);
+    expect(bright([0, 0, -1], [shut])).toBeLessThan(0.05);
+    // Where the sun stands behind the wall, nothing of it is on that wall.
+    expect(bright([0, 0, 1], [open])).toBeLessThan(bright([0, 0, -1], [open]));
+    expect(bright([-1, 0, 0], [])).toBe(0);
   });
 });

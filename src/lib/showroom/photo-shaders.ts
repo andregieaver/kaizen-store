@@ -94,7 +94,8 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   vec3 w = vec3(dot(v, t), dot(v, b), max(dot(v, n), 1e-4)), h = normalize(vec3(a * w.xy, w.z));
   float l2 = dot(h.xy, h.xy);
   vec3 T1 = l2 > 0.0 ? vec3(-h.y, h.x, 0.0) / sqrt(l2) : vec3(1, 0, 0), T2 = cross(h, T1);
-  float q = sqrt(r.x), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
+  // Lacquer and glass throw one ray in a thousand far aside. Where it finds a burnt-out strip it would stay as a white dot, so they throw none.
+  float q = sqrt(r.x * mix(0.93, 1.0, smoothstep(0.05, 0.1, rough))), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
   t2 = (1.0 - s) * sqrt(1.0 - t1 * t1) + s * t2;
   vec3 nh = t1 * T1 + t2 * T2 + sqrt(max(0.0, 1.0 - t1 * t1 - t2 * t2)) * h;
   nh = normalize(vec3(a * nh.xy, max(0.0, nh.z)));
@@ -259,6 +260,10 @@ void main() {
     b *= sign(dot(b, dFdx(vPlace) * dFdx(vDisc.y) + dFdy(vPlace) * dFdy(vDisc.y)) + 1e-12);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
     s.n = normalize(s.n + a * sign(vDisc.x) * off.x + b * sign(vDisc.y) * off.y);
+    // Wood is touched most along its edges: rubbed smooth there, and paler.
+    float rubbed = vStuff == ${id("seat")} || vStuff == ${id("slat")} ? max(off.x, off.y) : 0.0;
+    s.tone *= 1.0 + 0.2 * rubbed;
+    s.rough *= 1.0 - 0.25 * rubbed;
   }
 #endif
   float sunny = 0.0;
@@ -270,7 +275,7 @@ void main() {
   }
   vec3 around_ = L;
 #ifndef WORK
-  if (silver < 0 && (${RELIEF_STUFFS})) L *= max(dot(s.n, N + comes(vPlace, N, L)), 0.15);
+  if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
 #endif
   if (!pane && !APART) {
     vec3 bright = sunHere(vPlace, s.n, wide, turn, sunny);
@@ -326,8 +331,8 @@ void main() {
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
-    // Fine scratches and dust in the lacquer light up round a lamp mirrored in it.
-    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0));
+    // Fine scratches and dust in the lacquer light up round a lamp mirrored in it. No ray may add much of that light by itself, or it would stay as a white dot.
+    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += held((0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0)), 0.25 * uUsual);
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
     // What it comes to by reckoning alone: at rest the rays only add how far they are from that.
@@ -391,7 +396,7 @@ void main() {
       vec3 fn = normalize(met.n);
       if (stuff == ${id("pane")} || stuff == ${id("window")}) {
         vec3 beyond = vec3(0.0);
-        if (stuff == ${id("pane")}) beyond = skyAt(d);
+        if (stuff == ${id("pane")}) beyond = mirrored ? skySeen(d) : skyAt(d);
 #ifdef GARDEN
         else beyond = gardenAt(q, d, max(rough * rough, wide));
 #endif

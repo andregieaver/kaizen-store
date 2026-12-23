@@ -12,13 +12,16 @@ const [folder, list, number, out] = process.argv.slice(2);
 const view = JSON.parse(readFileSync(list, "utf8"))[Number(number)];
 const [width, height] = view.size ?? [1200, 800];
 const KINDS = { ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".webp": "image/webp", ".jpg": "image/jpeg" };
+const missing = [];
 const server = createServer((ask, answer) => {
-  const file = path.join(folder, path.normalize(decodeURIComponent(new URL(ask.url, "http://page").pathname)));
+  const { pathname } = new URL(ask.url, "http://page");
+  const file = path.join(folder, path.normalize(decodeURIComponent(pathname)));
   try {
     if (!statSync(file).isFile()) throw new Error("not a file");
     answer.writeHead(200, { "content-type": KINDS[path.extname(file)] ?? "application/octet-stream" });
     createReadStream(file).pipe(answer);
   } catch {
+    if (pathname !== "/favicon.ico") missing.push(pathname);
     answer.writeHead(404).end();
   }
 }).listen(0);
@@ -48,6 +51,8 @@ if (view.walk) {
   }
 }
 const { picture, samples } = await page.evaluate(([pose, most]) => window.take(pose, most), [view.walk ? null : view.pose, view.samples ?? 200]);
+// A work that did not come hangs there grey, and the picture is worth nothing.
+if (missing.length > 0) throw new Error(`Not there: ${[...new Set(missing)].join(", ")}`);
 written(view.name, picture);
 console.log(`${view.name}: ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
 await browser.close();

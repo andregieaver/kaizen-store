@@ -240,6 +240,21 @@ describe("having it worked out", () => {
     expect(await lightOf(key)).toMatchObject({ status: "failed", problem: "The tracer did not answer in time." });
   });
 
+  it("keeps the tracer's own word for why it gave a room up, and nothing that is not one", async () => {
+    const [key] = await lightPage(await page(shop, { photo: true }));
+    await startLights();
+    for (const [told, problem] of [
+      ['{"problem":"IndexError"}', "The tracer could not work the room out (IndexError)."],
+      ['{"problem":"<b>two words</b>"}', "The tracer could not work the room out."],
+      ["not json", "The tracer could not work the room out."],
+    ]) {
+      await set(key, sql`status = 'tracing', tries = 3`);
+      world.files.set(`${key}/failed.json`, told);
+      await runShowroomLights();
+      expect(await lightOf(key)).toMatchObject({ status: "failed", problem });
+    }
+  });
+
   it("has an end each day, for one store and for all together", async () => {
     await begun(24, 1000, shop.storeId, 3);
     const rooms = (n: number): ShowroomLook[] => Array.from({ length: n }, (_, i) => ({ photo: true, wallColour: `#22446${i}` }));
