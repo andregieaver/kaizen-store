@@ -5,7 +5,7 @@
 import * as THREE from "three";
 
 import type { Piece } from "./light-map";
-import type { MoodKey } from "./options";
+import type { MoodKey, SeasonKey } from "./options";
 import { OUTDOORS } from "./glsl/windows";
 import type { GardenSeen, Outside } from "./photo";
 import { SUN_WAY } from "./photo-look";
@@ -18,7 +18,9 @@ import { SUN_WAY } from "./photo-look";
 const LIT: Record<MoodKey, readonly [number, number, number, number]> = { daylight: [14.6, 14.2, 13.2, 0.18], evening: [0.4, 0.4, 0.4, 0], spotlight: [0.3, 0.3, 0.3, 0] };
 /** Two sheets of glass keep a little of what passes, red most: seen through them everything is a touch greener. A tenth is off already (`GARDEN_GLASS`). */
 const THROUGH = [0.88, 0.93, 0.9, 1] as const;
-export const gardenLit = (mood: MoodKey) => LIT[mood].map((v, i) => v * THROUGH[i]) as [number, number, number, number];
+/** Snow, and leaves that have gone yellow, throw back more light than lawns and hedges do. A camera set for the green garden has them white all over, so by day it is closed for them: snow keeps its shadows, and an autumn its colours. */
+const CLOSED: Partial<Record<SeasonKey, number>> = { autumn: 0.72, winter: 0.55 };
+export const gardenLit = (mood: MoodKey, season: SeasonKey = "summer") => LIT[mood].map((v, i) => v * THROUGH[i] * (i < 3 && mood === "daylight" ? (CLOSED[season] ?? 1) : 1)) as [number, number, number, number];
 /**
  * How the camera has the garden. soft: how far a point of it is spread, as a share of the picture's width, by a lens that is set on the works
  * (`focus` metres off); late: the same in the evening. The rest is for the day. air: what the light in the air lays over it for each metre, on
@@ -194,8 +196,8 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     outside,
     /** The garden's light in this look, as the glass lets it through. */
     lit,
-    light(mood: MoodKey) {
-      lit.value.set(...gardenLit(mood));
+    light(mood: MoodKey, season: SeasonKey) {
+      lit.value.set(...gardenLit(mood, season));
     },
     /** The room's windows have these panes now. */
     glaze(pieces: readonly Piece[]) {
