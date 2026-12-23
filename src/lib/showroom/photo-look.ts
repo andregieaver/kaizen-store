@@ -16,7 +16,7 @@ export type LightName = (typeof LIGHTS)[number];
  * ceiling, and any floor but the concrete. Such a room keeps the ordinary look, and its settings say so (`photoWaits()`).
  */
 export const photoDraws = (options: RoomOptions): boolean =>
-  options.floor !== "mirror" && options.ceiling !== "mirror" && !options.garden && !options.cornerWest && !options.cornerEast && (options.passage === "none" || (!options.garden2 && !options.corner2West && !options.corner2East));
+  options.floor === "concrete" && options.ceiling !== "mirror" && !options.garden && !options.cornerWest && !options.cornerEast && (options.passage === "none" || (!options.garden2 && !options.corner2West && !options.corner2East));
 
 /** A colour as amounts of light, from the six digits it is written with. */
 export function amounts(hex: string): Triple {
