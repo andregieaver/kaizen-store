@@ -137,7 +137,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   }
   float brushed = 1.0 - smoothstep(0.04, 0.075, rim + 0.05 * cloud.y);
   // Here and there a hole was filled, rubbed down and painted over: a spot the size of a palm, smoother than what is round it.
-  vec2 cell = q / vec2(1.45, 1.2) + 0.37 * side, lot = chance(uvec2(ivec2(floor(cell)) + 4000) + uvec2(97u * uint(side), 0u));
+  vec2 cell = q / vec2(1.45, 1.2) + 0.37 * side, lot = specks(cell, 24 + int(side));
   float filled = 0.0;
   if (lot.x < 0.17 && !over) {
     vec2 off = (fract(cell) - 0.2 - 0.6 * fract(lot * 57.0)) * vec2(1.45, 1.2);
@@ -169,7 +169,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   if (over) { s.n = normalize(s.n); lidded(s, p, wide); return; }
   // The corner itself is filled, and round by some millimetres: smoothed with a finger it shines a little, which a dark wall shows most. So is the edge of an opening, which hands and frames have worn besides.
   if (corner < 0.01 + 1.2 * wide) {
-    float line = 0.0035 + 0.004 * noise(vec3(p.y * 6.0, side, 3.0)), reach = max(line, 1.2 * wide), turned = (1.0 - smoothstep(0.35 * reach, reach, corner)) * min(1.0, line / reach);
+    float line = 0.0035 + 0.004 * wave(p.y * 6.0, side), reach = max(line, 1.2 * wide), turned = (1.0 - smoothstep(0.35 * reach, reach, corner)) * min(1.0, line / reach);
     s.n += 0.8 * turned * to;
     s.tone *= 1.0 + turned * mix(0.16, 0.02, smoothstep(0.05, 0.5, uTone[stuff].g));
     s.rough *= 1.0 - 0.15 * turned;
@@ -187,12 +187,12 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   float foot = exp(-p.y / 0.09), busy = door < 9.0 ? exp(-door / 0.8) : 0.0;
   s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * foot - 0.012 * exp(-p.y / 0.5);
   if (p.y < 0.75) {
-    vec2 mark = q / vec2(0.62, 0.25) + 0.71 * side, luck = chance(uvec2(ivec2(floor(mark)) + 4000) + uvec2(31u * uint(side), 7u));
+    vec2 mark = q / vec2(0.62, 0.25) + 0.71 * side, luck = specks(mark, 54 + int(side));
     if (luck.x < 0.10 + 0.3 * busy) {
       vec2 off = (fract(mark) - 0.5) * vec2(0.62, 0.25), way = vec2(cos(1.1 * luck.y - 0.5), sin(1.1 * luck.y - 0.5)), on = vec2(dot(off, way), dot(off, vec2(-way.y, way.x)));
       on.y += 1.4 * (luck.y - 0.5) * on.x * on.x;
       float half_ = 0.02 + 0.07 * fract(luck.y * 17.0), thin = 0.0011 + 0.0012 * fract(luck.y * 5.0);
-      float drawn = (1.0 - smoothstep(0.5 * thin, thin + wide, abs(on.y))) * min(1.0, thin / max(wide, thin)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / half_)) * (0.4 + 0.6 * noise(vec3(on.x * 160.0, luck.y * 9.0, 1.0)));
+      float drawn = (1.0 - smoothstep(0.5 * thin, thin + wide, abs(on.y))) * min(1.0, thin / max(wide, thin)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / half_)) * (0.4 + 0.6 * field(vec2(on.x * 160.0, luck.y * 9.0), 1.0));
       s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.22 * drawn);
     }
   }
@@ -263,7 +263,7 @@ void plateFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
     s.tone *= 1.0 - 0.8 * between(down, vec2(0.0195, 0.0275), blur) * mix(0.75, step(0.28, fract(at.x * 171.0)), smoothstep(0.003, 0.001, wide));
   }
   // Plastic is a little cloudy, and dust lies on what faces up.
-  s.rough *= 0.95 + 0.1 * noise(p * 60.0);
+  s.rough *= 0.95 + 0.1 * field(at * 60.0, 6.0);
 }
 `;
 /** Needs what `lamps.ts` defines. */
