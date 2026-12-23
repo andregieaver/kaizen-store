@@ -4,12 +4,11 @@
 import { PLAQUE } from "../options";
 import { CARD, FALLS, SPILL, STUFFS } from "../solid";
 import { LEAST, LIVE, RINGS } from "../straight";
-import { ROOF_LETS } from "./patch";
+import { ROOF_LETS, SUN_DISC } from "./patch";
 import { f } from "./words";
 
-/** How large a spot's lens is, and the sun as it is seen: a half of each (`SPOT_SIZE` in `trace.py`). The sun is half as large again as it is in a clear sky: some haze is always round it, and softens its shadows. */
+/** How large a spot's lens is: a half of it (`SPOT_SIZE` in `trace.py`). */
 export const LENS = 0.028;
-export const SUN_DISC = 0.007;
 /** What a spot sends some way (solid.ts, beam): q is how far beside its middle, in widths of its beam, and z the cosine of the whole angle. */
 export const BEAM = `(1.0 / (1.0 + pow(dot(q, q), ${FALLS})) + ${f(SPILL)} * z * z * z * z)`;
 

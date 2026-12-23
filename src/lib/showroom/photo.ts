@@ -179,7 +179,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uSkyLit: { value: new THREE.Vector3() },
     uAfter: { value: new THREE.Vector3() },
     uSunLit: { value: new THREE.Vector3() },
-    uHazy: { value: S.hazy(0) },
+    uHazy: { value: 0 },
     uSunWay: { value: new THREE.Vector3(...SUN_WAY) },
     uRoof: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uPanes: { value: new THREE.Vector2(1, 1) },
@@ -917,7 +917,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     through = shone === 0 ? wanted : through + (wanted - through) * (1 - Math.exp(-Math.min(now - shone, 100) / 1500));
     shone = now;
     uniforms.uSunLit.value.set(...look!.sun).multiplyScalar(through);
-    uniforms.uHazy.value = S.hazy(1 - through);
+    uniforms.uHazy.value = 1.5 * (1 - through);
   }
 
   let mirrored: (() => number) | null = null;
@@ -1048,7 +1048,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const now = JSON.stringify(roof);
     if (gone || !roof || !patch.uniforms.uDisc.value || now === casting) return;
     casting = now;
-    cast ??= keep(new THREE.WebGLRenderTarget(S.PATCH.side, S.PATCH.side, { type: THREE.HalfFloatType, depthBuffer: false }));
+    cast ??= keep(new THREE.WebGLRenderTarget(S.PATCH.wide, S.PATCH.high, { type: THREE.HalfFloatType, depthBuffer: false }));
     const sharp = new THREE.WebGLRenderTarget(S.LETS_SIDE, S.LETS_SIDE, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     run(lets, sharp);
     patch.uniforms.uLets.value = sharp.texture;

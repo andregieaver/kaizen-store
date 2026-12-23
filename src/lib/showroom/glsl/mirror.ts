@@ -4,7 +4,7 @@
 // or is quite flat, there is a joint between two of them, and people have walked on the floor since it was last wiped.
 
 import { SKY_IN_MIRROR } from "./sky";
-import { SUN_DISC } from "./straight";
+import { SUN_DISC } from "./patch";
 import { f, id } from "./words";
 
 /** How large the plates are, in metres: on the floor as they are sold, and smaller ones overhead, where somebody has to hold them up. */
