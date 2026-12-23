@@ -277,13 +277,9 @@ export function widensFor(view: View, works: readonly Pick<HungBox, "at" | "x" |
   return 1 - soft((lit - 0.004) / 0.056);
 }
 
-/**
- * How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in
- * any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). `mirrors`: whether the floor is
- * one, and the ceiling. A mirror shows all that is bright a second time, and the sun that falls on a mirror floor goes on to the walls.
- */
-export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, besides = 0, mirrors: readonly [boolean, boolean] = [false, false]): number {
-  let [bright, sky] = [besides, 0];
+/** How much of a picture is burnt out: sky in the roof, and sun on the floor and the walls. `mirrors` as in `closesFor`. */
+function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, mirrors: readonly [boolean, boolean]): { sun: number; sky: number } {
+  let [sun, sky] = [0, 0];
   const seen = (shape: readonly Triple[], overhead = false) => shareOf(shape, view) + (mirrors[0] ? 0.8 * shareOf(twin(shape, 0), view) : 0) + (mirrors[1] && !overhead ? 0.8 * shareOf(twin(shape, high[1]), view) : 0);
   roof.forEach(([x, z, a, b], i) => {
     if (a === 0) return;
@@ -292,20 +288,31 @@ export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, w
     const opening = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
     /** Where the sun's light lands on a surface `off` that way from each corner of the opening, as far as that surface goes. */
     const lands = (off: (p: Triple) => number, ...ends: [number, number, number][]): number => {
-      const on = (from: readonly Triple[], sun: Triple) => {
-        const shape = from.map((p): Triple => [0, 1, 2].map((k) => p[k] - sun[k] * off(p)) as Triple);
+      const on = (from: readonly Triple[], to: Triple) => {
+        const shape = from.map((p): Triple => [0, 1, 2].map((k) => p[k] - to[k] * off(p)) as Triple);
         return seen(ends.reduce((rest, [k, least, most]) => cut(cut(rest, (p) => p[k] - least), (p) => most - p[k]), shape));
       };
       return on(opening, way) + (mirrors[0] ? 0.8 * on(twin(opening, 0), [way[0], -way[1], way[2]]) : 0);
     };
     // The sun stands to the right and in front, so its light goes to the floor, the wall on the left and the one ahead.
-    const up = seen(at(high[1], [-a, a, -b, b]), true);
-    sky += up;
-    bright += up
-      + (mirrors[0] ? 0 : 0.7 * lands((p) => p[1] / way[1], [0, left, right], [2, far, near]))
+    sky += seen(at(high[1], [-a, a, -b, b]), true);
+    sun += (mirrors[0] ? 0 : 0.7 * lands((p) => p[1] / way[1], [0, left, right], [2, far, near]))
       + lands((p) => (p[0] - left) / way[0], [1, 0, high[1]], [2, far, near])
       + lands((p) => (p[2] - far) / way[2], [1, 0, high[1]], [0, left, right]);
   });
+  return { sun, sky };
+}
+
+/**
+ * How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in
+ * any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). `mirrors`: whether the floor is
+ * one, and the ceiling. A mirror shows all that is bright a second time, and the sun that falls on a mirror floor goes on to the walls.
+ */
+export function closesFor(view: View, room: RoofNumbers, way: Triple, besides = 0, mirrors: readonly [boolean, boolean] = [false, false]): number {
+  const { sun, sky } = burnt(view, room, way, mirrors);
   // Who looks up at the sky itself sees its blue and its clouds, and the roof round it dark, as in any photograph of one.
-  return 1.3 * soft((bright - 0.1) / 0.5) + 1.2 * soft((sky - 0.15) / 0.35);
+  const all = 1.3 * soft((besides + sun + sky - 0.1) / 0.5) + 1.2 * soft((sky - 0.15) / 0.35);
+  // And who stands before the sun's patch and looks into it sees the boards in it: there the middle of the picture counts most, as in any camera. At the edge of a wide view it stays as it is.
+  const middle = burnt({ ...view, half: [view.half[0] / 2, view.half[1] / 2] }, room, way, [false, false]).sun;
+  return Math.max(all, 1.1 * soft((0.4 * sun + 0.6 * middle - 0.15) / 0.2));
 }
