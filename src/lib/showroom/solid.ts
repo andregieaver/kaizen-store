@@ -436,15 +436,15 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       sheet("metal", [s * half, top, from + s * run], [s * LIT.deep, 0, 0], times(along, -1), FINE.small);
       if (lining === "slats") {
         // Between two slats one looks onto it.
-        sheet("metal", [s * half, low + 0.002, from + s * run], [s * SLAT.deep, 0, 0], times(along, -1), FINE.small);
-        sheet("metal", [s * half, top - 0.002, from], [s * SLAT.deep, 0, 0], along, FINE.small);
+        sheet("metal", [s * half, low + 0.0002, from + s * run], [s * SLAT.deep, 0, 0], times(along, -1), FINE.small);
+        sheet("metal", [s * half, top - 0.0002, from], [s * SLAT.deep, 0, 0], along, FINE.small);
       }
-      // Its two ends, behind the plaster of the doorways.
-      const [a, b] = s < 0 ? [-far, PROUD - half] : [half - PROUD, far];
-      for (const [y0, y1] of [[0, low], [top, h]]) {
-        sheet("metal", [a, y0, z1], [b - a, 0, 0], [0, y1 - y0, 0], FINE.small);
-        sheet("metal", [b, y0, z0], [a - b, 0, 0], [0, y1 - y0, 0], FINE.small);
-      }
+      // Its two ends are shut behind the plaster of the doorways, and so is the ceiling's at each end.
+      const inner = half - PROUD;
+      const [a, b] = s < 0 ? [-far, -inner] : [inner, far];
+      sheet("metal", [a, 0, z1], [b - a, 0, 0], [0, h + over, 0], FINE.small);
+      sheet("metal", [b, 0, z0], [a - b, 0, 0], [0, h + over, 0], FINE.small);
+      sheet("metal", [s * inner, h - PROUD, s < 0 ? z1 : z0], [-2 * s * inner, 0, 0], [0, PROUD + over, 0], FINE.small);
       for (const up of [false, true]) {
         const [way, short] = [up ? 1 : -1, 0.004];
         const o: Triple = [s * (half + 0.002), (up ? top : low) + way * 0.002, z0 - short];
