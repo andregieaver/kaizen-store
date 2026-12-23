@@ -11,10 +11,12 @@ function card({ tells = true, broken = [] as string[] } = {}) {
   const done = new Set<string>();
   const kept = new Map<THREE.Material, { program: string | undefined }>();
   let into: { name: string } | null = null;
+  let lost = false;
   const gl = {
     LINK_STATUS: 1, SYNC_GPU_COMMANDS_COMPLETE: 2, SYNC_STATUS: 3, SIGNALED: 4,
     fenceSync: () => started.at(-1),
     flush: () => undefined,
+    isContextLost: () => lost,
     deleteSync: () => undefined,
     getSyncParameter: (sync: string) => (done.has(sync) ? 4 : 0),
     getProgramParameter: (name: string) => (asked(name), !broken.includes(name)),
@@ -34,7 +36,7 @@ function card({ tells = true, broken = [] as string[] } = {}) {
       return new Set([material]);
     },
   } as unknown as Maker & Pick<THREE.WebGLRenderer, "getRenderTarget" | "setRenderTarget">;
-  return { renderer, started, waited, kept, /** The browser is done with these. */ finish: async (...names: string[]) => (names.forEach((name) => done.add(name)), vi.advanceTimersByTimeAsync(30)), making: () => started.filter((name) => !done.has(name)) };
+  return { renderer, started, waited, kept, /** The browser is done with these. */ finish: async (...names: string[]) => (names.forEach((name) => done.add(name)), vi.advanceTimersByTimeAsync(30)), making: () => started.filter((name) => !done.has(name)), /** The browser takes the graphics card back: it answers nothing any more. */ lose: () => void (lost = true) };
 }
 const named = (...names: string[]) => names.map((name) => Object.assign(new THREE.Material(), { name }));
 
@@ -128,7 +130,25 @@ describe("the graphics card's programs, made beside the page", () => {
       await finish("wall", "floor in the mirror", ...(tells ? [] : ["lamp"]));
       expect(there()).toBe(true);
       expect(waited).toEqual([]);
+      // What the card has no program for is said once and drawn no more; the rest of the room is.
+      const seen = [wall, floor, lamp].map((thing) => (thing.material as THREE.Material).visible);
+      expect(seen).toEqual([false, true, true]);
+      expect(begun(renderer, new THREE.Camera(), [{ thing: wall, place: wall, into: null }])()).toBe(true);
       expect(said.mock.calls.flat()).toEqual([expect.stringContaining("wall is too long")]);
+      said.mockRestore();
+    }
+  });
+
+  it("are not waited for once the browser has taken the graphics card back", async () => {
+    for (const tells of [true, false]) {
+      const { renderer, lose } = card({ tells, broken: ["wall"] });
+      const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const [wall] = named("wall").map((material) => new THREE.Mesh(undefined, material));
+      const there = begun(renderer, new THREE.Camera(), [{ thing: wall, place: wall, into: null }]);
+      expect(there()).toBe(false);
+      lose();
+      expect(there()).toBe(true);
+      expect(said).not.toHaveBeenCalled();
       said.mockRestore();
     }
   });
