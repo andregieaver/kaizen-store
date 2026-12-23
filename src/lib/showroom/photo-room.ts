@@ -46,8 +46,6 @@ export interface PhotoHost {
 interface Held {
   address: string;
   photo: Photo;
-  /** Whether this look draws a room with these choices at all. */
-  draws: (options: RoomOptions) => boolean;
   /** What hangs in the room as it is now, as solid things; null where the light is another room's. */
   fits: (parts: PhotoParts) => readonly HungBox[] | null;
 }
@@ -62,7 +60,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let turn = 0; // each light asked for makes the one before it late
   let due = false;
   let on = false;
-  let drawn = false; // whether the room's choices were ones this look draws, when it last looked
   let changes = 0;
   let customising = false;
   const phone = window.matchMedia("(pointer: coarse)").matches;
@@ -96,8 +93,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   function hung() {
     const parts = room.parts();
     if (!held || !parts) return;
-    drawn = held.draws(room.options);
-    const boxes = drawn ? held.fits(parts) : null;
+    const boxes = held.fits(parts);
     if (boxes) {
       const { canvas, cells } = plaques(parts.shown.map(({ title, lines }) => ({ title, lines })), room.fonts, printed(parts.shown.length));
       const decals = [];
@@ -125,7 +121,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, sharp: room.sharp, phone, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, mirrors: look.hasMirror(room.options), sharp: room.sharp, phone, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
     try {
       let seen = changes;
       await Promise.all([photo.ready, photo.wear(room.options, customising)]);
@@ -142,7 +138,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     return {
       address: url,
       photo,
-      draws: look.photoDraws,
       fits: ({ plan, shown }) => {
         const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
         const things = solid.solidRoom(plan, works, room.options);
@@ -222,9 +217,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       customising ||= dragged;
       changes += 1;
       if (!held) return;
-      // Another floor or ceiling may be one this look does not draw, or one it does again.
-      if (held.draws(room.options) !== drawn) hung();
-      else if (!lamps) held.photo.paint(room.options);
+      if (!lamps) held.photo.paint(room.options);
       void held.photo.wear(room.options, customising);
     },
     /** One picture on the move, as sharp as the walk's pace has it. */

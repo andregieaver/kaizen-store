@@ -2,7 +2,7 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS, TINTS } from "./options";
 import type { FloorKey, LampKey, MoodKey, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
@@ -14,8 +14,6 @@ export type LightName = (typeof LIGHTS)[number];
 /** Whether a room has glass on the garden: then the look has the garden's part of its shader, and draws the garden (`photo-garden.ts`). */
 export const glazed = ({ garden, cornerWest, cornerEast, garden2, corner2West, corner2East, passage }: RoomOptions): boolean =>
   garden || cornerWest || cornerEast || (PASSAGES[passage].rooms > 1 && (garden2 || corner2West || corner2East));
-/** Whether the photoreal look can draw a room with these choices: all but a mirror underfoot or overhead, which come with a step of their own. One it cannot keeps the ordinary look, and its settings say so (`photoWaits()`). */
-export const photoDraws = ({ floor, ceiling }: RoomOptions): boolean => floor !== "mirror" && ceiling !== "mirror";
 
 /** A colour as amounts of light, from the six digits it is written with. */
 export function amounts(hex: string): Triple {
@@ -32,6 +30,11 @@ interface Mood {
   sky: Triple;
   sun: Triple;
   haze: number;
+  /**
+   * What is seen of the sky itself, which is not the light it gives. By day: so many times brighter than what mirrors it shows, as bright beside
+   * the room as a sky that gives this light is. Later: its own colour straight up, and what is left along the horizon where the sun went down.
+   */
+  seen: number | { up: Triple; low: Triple };
   /** How strong the lamps are beside it: a spot gives the middle of its work 1 where a white wall in the sky's light gets about 0.1. */
   lamps: Record<LampKey, number>;
   /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, and how much darker its corners are. */
@@ -46,9 +49,9 @@ interface Mood {
  * evening it is all theirs.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.9, 1.8, 1.65], haze: 0.35, lamps: { spots: 0.3, strips: 0.12, halo: 0.004 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, lamps: { spots: 1, strips: 0.26, halo: 0.014 }, white: 0.62, bright: 1.42, deep: 1.1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, lamps: { spots: 1.1, strips: 0.012, halo: 0.012 }, white: 0.62, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.9, 1.8, 1.65], haze: 0.35, seen: 2, lamps: { spots: 0.3, strips: 0.12, halo: 0.004 }, white: 0.94, bright: 1.1, deep: 1, glow: 0.04, corners: 0.03 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.045, 0.125], low: [0.11, 0.075, 0.085] }, lamps: { spots: 1, strips: 0.26, halo: 0.014 }, white: 0.62, bright: 1.42, deep: 1.1, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0012, 0.0018, 0.0036], low: [0.011, 0.0075, 0.005] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.012 }, white: 0.62, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
@@ -65,6 +68,9 @@ export interface PhotoLook {
   /** What is seen of the sky through the roof's glass, and its haze. */
   seenSky: Triple;
   haze: number;
+  /** What the day has left along the horizon, and how many times brighter the sky itself is than what mirrors it shows. */
+  afterglow: Triple;
+  bare: number;
   /** Each lamp's own face. */
   strip: Triple;
   lens: Triple;
@@ -87,8 +93,10 @@ export function photoLook(options: RoomOptions): PhotoLook {
   return {
     lights: { sky, sun, spots, strips, halo },
     sun: by(sun, SUN),
-    seenSky: by(sky, SKY),
+    seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
     haze: mood.haze,
+    afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),
+    bare: typeof mood.seen === "number" ? mood.seen : 1,
     strip: by(strips, 60),
     lens: spots,
     white: mood.white,
@@ -128,6 +136,20 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
     usual: light,
   };
 }
+
+/** What silver behind glass gives back of the light, before the owner's own tint: glass is a little green. */
+const SILVER: Triple = [0.9, 0.925, 0.905];
+/** The mirrors a room has, each with what it leaves of the light it mirrors. */
+export interface Mirrors { floor?: Triple; ceiling?: Triple }
+export function mirrorsOf(options: Pick<RoomOptions, "floor" | "floorTint" | "ceiling" | "ceilingTint">): Mirrors {
+  const leaves = (hex: string) => by(amounts(hex), SILVER).map((v) => Math.round(v * 1e4) / 1e4) as Triple;
+  return {
+    ...(FLOORS[options.floor].mirror ? { floor: leaves(TINTS[options.floorTint].colour) } : {}),
+    ...(options.ceiling === "mirror" ? { ceiling: leaves(TINTS[options.ceilingTint].colour) } : {}),
+  };
+}
+
+export const hasMirror = (options: Pick<RoomOptions, "floor" | "ceiling">): boolean => FLOORS[options.floor].mirror || options.ceiling === "mirror";
 
 /** What a stuff is: its colour, how rough it is, how much light it mirrors seen straight on, and its grain. */
 export interface Made { tone: Triple; rough: number; mirrors: number; grain: number }

@@ -9,7 +9,7 @@
 import { BARE, builtStretch, FRAMES, matWidth, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
 import { FRAME_SINK, GLAZING, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, SEAT_HIGH, WELL_DEEP } from "./options";
-import type { Pair, PassageKey, PlaqueKey, RoomBench, Triple } from "./options";
+import type { CeilingKey, Pair, PassageKey, PlaqueKey, RoomBench, Triple } from "./options";
 import { allGlass, glassOf, glassSheets } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
 
@@ -80,7 +80,7 @@ export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple
 export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair }
 /** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
 export interface SolidWork { width: number; height: number; bare: boolean }
-export interface SolidChoices extends BlindsAsked { frames: FrameKey; passage: PassageKey; plaques: PlaqueKey }
+export interface SolidChoices extends BlindsAsked { frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey }
 export interface Solid {
   sheets: Sheet[];
   /** Sheets a little outside the room that only the tracer has: they keep daylight from coming in where two walls meet. */
@@ -282,7 +282,13 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     // ceiling, and the track throws its shadow there. It comes in lengths, each a little weaker than the one before it: it is fed from one end.
     const [lengths, run] = [3, span - 0.12];
     for (let k = 0; k < lengths; k += 1) {
-      strips.push({ at: placeIn(p, 0.06 + (run * (k + 0.5)) / lengths, LEDGE.thick + 0.009, 0.04), half: times(p.x, run / lengths / 2 - 0.004), wide: 0.012, way: unit(add(times(p.z, 0.95), [0, 0.32, 0])), spread: 2, power: 1.05 - 0.05 * k, group: "strips" });
+      const strip: StripLamp = { at: placeIn(p, 0.06 + (run * (k + 0.5)) / lengths, LEDGE.thick + 0.009, 0.04), half: times(p.x, run / lengths / 2 - 0.004), wide: 0.012, way: unit(add(times(p.z, 0.95), [0, 0.32, 0])), spread: 2, power: 1.05 - 0.05 * k, group: "strips" };
+      strips.push(strip);
+      // A mirror overhead shows what lies on the ledge: there the strip itself is seen.
+      if (choices.ceiling === "mirror") {
+        const across = times(cross(strip.way, p.x), strip.wide);
+        sheet("strip", add(strip.at, times(add(strip.half, times(across, 0.5)), -1)), times(strip.half, 2), across, 0, { seenOnly: true });
+      }
     }
   }
 

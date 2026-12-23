@@ -47,10 +47,16 @@ export function sunShare(glass: Glass, sun: Triple): number {
   const cloth = glass.row ? Math.min(1, (2 * slatHides(glass.row.turn, lean)) / glass.row.pitch) : 0;
   return Math.max(0, 1 - bars) * (1 - cloth);
 }
+/** How much a stretch of garden counts beside one of sunlit floor, when the camera closes for what is bright. */
+const GARDEN_COUNTS = 0.35;
+
 /** How much of the garden is seen past a stretch's blinds, looking `lean` metres along it for each metre out. */
 export const seenPast = (glass: Glass, lean: number): number => (glass.row ? Math.max(0, 1 - (2 * slatHides(glass.row.turn, lean)) / glass.row.pitch) : 1);
 
-/** How much of the picture is garden, or floor the sun falls on through the glass: a camera closes for both (`closesFor` in `straight.ts`). */
+/**
+ * How much of the picture is garden, or floor the sun falls on through the glass, as far as the camera closes for them (`closesFor` in
+ * `straight.ts`). A room is photographed for the room: for the garden it closes little, and what is outside comes out pale, and its sky all but white.
+ */
 export function glassBright(view: View, glasses: readonly Glass[], sun: Triple): number {
   return glasses.reduce((sum, glass) => {
     const { o, along, out, long, high } = glass;
@@ -61,10 +67,10 @@ export function glassBright(view: View, glasses: readonly Glass[], sun: Triple):
     const lean = (long / 2 - (from[0] * along[0] + from[2] * along[2])) / off;
     const garden = shareOf([at(0, 0), at(long, 0), at(long, high), at(0, high)], view) * seenPast(glass, lean);
     const lit = sunShare(glass, sun);
-    if (lit <= 0) return sum + 0.8 * garden;
+    if (lit <= 0) return sum + GARDEN_COUNTS * garden;
     // The patch on the floor reaches so far in, and aside, as the sun is low and slanting.
     const straight = out[0] * sun[0] + out[2] * sun[2];
     const [aside, reach] = [((along[0] * sun[0] + along[2] * sun[2]) / sun[1]) * high, (straight / sun[1]) * high];
-    return sum + 0.8 * garden + 0.6 * lit * shareOf([at(0, 0), at(long, 0), at(long - aside, 0, -reach), at(-aside, 0, -reach)], view);
+    return sum + GARDEN_COUNTS * garden + 0.6 * lit * shareOf([at(0, 0), at(long, 0), at(long - aside, 0, -reach), at(-aside, 0, -reach)], view);
   }, 0);
 }

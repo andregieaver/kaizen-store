@@ -9,21 +9,23 @@ import { DULL } from "./glsl/dull";
 import { FLOOR } from "./glsl/floor";
 import { CURVE, PRESSED } from "./glsl/film";
 import { HEADS_FACE, LAMPS } from "./glsl/lamps";
+import { MIRROR } from "./glsl/mirror";
 import { PAINT, RELIEF_STUFFS, VEIL } from "./glsl/paint";
 import { RAYS } from "./glsl/rays";
-import { SKY } from "./glsl/sky";
+import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { id } from "./glsl/words";
 import { GLAZED, WORKS } from "./glsl/works";
+import { PLAQUE } from "./options";
 import { SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
 export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
-export { PANE_FRAGMENT, PANE_VERTEX } from "./glsl/sky";
+export { CLOUDS_FRAGMENT } from "./glsl/sky";
 
 export const PHOTO_COMMON = /* glsl */ `
 precision highp float;
@@ -32,9 +34,11 @@ precision highp sampler2D;
 precision highp sampler2DArray;
 uniform sampler2D uBoxes, uPieces, uHung, uLight, uFloor, uOak, uSkyLow, uPlaster;
 uniform sampler2DArray uSmall;       // the works, small, for what mirrors them
+uniform sampler2D uCard;             // the sheet all the plaques are on
+uniform vec2 uCardWide;              // how much of it one of them takes; where each lies is told with its work (uHung)
 uniform vec4 uTone[${STUFFS.length}];  // each stuff's colour, and how rough it is
 uniform vec2 uFine[${STUFFS.length}];  // how much of light it mirrors seen straight on, and its grain
-uniform vec3 uStripLit, uLensLit, uSkyLit;
+uniform vec3 uStripLit, uLensLit, uSkyLit, uAfter;
 uniform vec3 uSunLit, uSunWay;       // the sun's light on what faces it, and the way to it
 uniform vec4 uRoof[2];               // the opening in each room's ceiling: its middle, and half its size
 uniform vec2 uPanes;                 // how long a pane of each is
@@ -79,7 +83,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if (stuff == ${id("blind")}) clothFace(s, p, n, at, wide, near);
   return s;
 }
-${SKY}
+${SKY}${ASKEW}
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
@@ -99,7 +103,7 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = c <= 0.0 ? 0.0 : 2.0 * c / (c + sqrt(a2 + (1.0 - a2) * c * c));
   return normalize(nh.x * t + nh.y * b + nh.z * n);
 }
-${LAMPS}${VEIL}${PRESSED}`;
+${LAMPS}${MIRROR}${VEIL}${PRESSED}`;
 
 export const PHOTO_VERTEX = /* glsl */ `
 in vec3 position;
@@ -160,7 +164,7 @@ flat in vec2 vSize;
 ${DULL}
 #ifdef WORK
 uniform int uWork;                   // its place in the plan
-uniform sampler2D uPicture, uCard;   // the work, and the sheet all the plaques are on
+uniform sampler2D uPicture;          // the work
 uniform vec4 uCell;                  // where this work's plaque is on it
 uniform vec2 uHalf;                  // half the work's size on the wall, its frame included
 uniform vec3 uFacing;                // the way it faces
@@ -192,12 +196,21 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
 
 void main() {
   if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; }
-  if (APART && !dull(vStuff)) discard;
+  if (APART && !dullFloor(vStuff)) discard;
   vec3 V = normalize(uEye - vPlace), N = normalize(vNormal);
   float far = distance(uEye, vPlace), wide = far * uDot;
   if (shines(vStuff)) { outColor = vec4(pressed(lampSeen(vStuff, -V, N)), 0.0); return; }
   bool window_ = vStuff == ${id("window")}, pane = window_ || vStuff == ${id("pane")};
-  Face s = surface(vStuff, vPlace, N, vAt, wide, true);
+  int silver = mirrorOf(vStuff, vPlace, N);
+  Face s = Face(vec3(0.0), 0.0, 0.0, N);
+  Plate plate = Plate(N, vec3(0.0), 0.0);
+  if (silver < 0) s = surface(vStuff, vPlace, N, vAt, wide, true);
+  else {
+    // A mirror: what is seen of it itself is the dust on it.
+    plate = plateOf(silver, vPlace, N, dot(V, N), max(fwidth(vPlace.xz), vec2(wide)), true);
+    s.n = plate.n;
+    s.tone = vec3(plate.dust);
+  }
   vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
   vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
   vec3 sum;
@@ -256,13 +269,13 @@ void main() {
   }
   vec3 around_ = L;
 #ifndef WORK
-  if (${RELIEF_STUFFS}) L *= max(dot(s.n, N + comes(vPlace, N, L)), 0.15);
+  if (silver < 0 && (${RELIEF_STUFFS})) L *= max(dot(s.n, N + comes(vPlace, N, L)), 0.15);
 #endif
   if (!pane && !APART) {
-    sunny = sunAt(vPlace, s.n, wide, turn);
+    vec3 bright = sunHere(vPlace, s.n, wide, turn, sunny);
     // What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
-    if (vStuff == ${id("blind")}) sunny *= uFine[vStuff].y;
-    L += uSunLit * sunny;
+    if (vStuff == ${id("blind")}) { bright *= uFine[vStuff].y; sunny *= uFine[vStuff].y; }
+    L += uSunLit * bright;
     if (live(vStuff)) L += spotsAt(vPlace, s.n, vNear, own, wide);
     L += inTube(vStuff, vPlace, N, vAt);
   }
@@ -292,19 +305,21 @@ void main() {
     }
   }
   if (pane) {
-    // Seen from a lit room at night glass is a mirror: two panes of it, each with two sides.
-    s.f0 = window_ ? 0.075 : 0.13;
+    // Seen from a lit room at night, the glass in the roof is a mirror, and shows all twice: two panes with air between them, each a little askew.
+    bool outer = !window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
+    if (outer) outward = 0.02;
+    s.f0 = window_ ? 0.075 : 0.15;
     s.rough = 0.0;
-    s.n = N;
+    s.n = window_ ? N : askew(vPlace, N, outer);
   }
 #endif
   bool plaster = vStuff == ${id("wall")} || vStuff == ${id("ceiling")};
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then the light on it stands for what they find.
   if (plaster && uRest < 0.5 && s.rough >= 0.35) sum += 0.8 * around_ * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
   if (vStuff == ${id("wall")} && s.rough > 0.36 && s.tone.g < 0.3) sum += smoothstep(0.36, 0.46, s.rough) * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
-  bool shiny = afar || glass || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && vStuff != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && uRest > 0.5 || uSkyLit.g < 0.2 * uUsual);
+  bool shiny = afar || glass || silver >= 0 || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && vStuff != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && uRest > 0.5 || uSunLit.g <= 0.0);
   if (shiny && dot(V, s.n) > 0.0) {
-    vec3 p = vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
+    vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
     // Fine scratches and dust in the lacquer light up round a lamp mirrored in it.
     if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0));
@@ -316,30 +331,44 @@ void main() {
 #ifdef DULL
     outGleam = vec4(0.0, 0.0, 0.0, 1.0);
 #endif
-    for (int k = 0; k < 3; k++) {
-      vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
-      bool first = APART && k == 0;  // how much of it is seen is the large picture's to say
-      float sent = uRest < 0.5 || k == 0 ? sends(f0, rough, clamp(dot(n, v), 0.0, 1.0)) : 0.0;
-      if (!APART && k == 0 && (rough > 0.15 || uRest < 0.5 && dull(vStuff))) {
-        vec3 all = through * sent * (dull(vStuff) ? mirrored(around) : around);
-        even = uRest > 0.5;
-        if (even) calm += all; else if (dull(vStuff)) { sum += all; break; }
-        // What is duller than a floor shows nothing of the room that a walk would miss: only the light around, and the lamps.
-        else if (rough > 0.3) { sum += all; plain = true; }
-      }
-      if (k < 2 && rough > 0.06 && rough < 0.46) {
-        vec3 lamps = uRest > 0.5 ? gleam(p, v, n, rough, f0, fract(r.yx + 0.29)) : gleams(p, v, n, rough, f0);
+    float beside;
+    bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
+    int passed = 0;     // how many of them
+    for (int k = 0; k < GOES; k++) {
+      vec3 h = n, d;
+      if (silver >= 0) {
+        d = reflect(-v, n);
+        if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
+        through *= plate.leaves;
+        passed++;
+      } else {
+        clear = clear && k == passed;
+        vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
+        bool first = APART && k == 0;  // how much of it is seen is the large picture's to say
+        float sent = uRest < 0.5 || k == 0 ? sends(f0, rough, clamp(dot(n, v), 0.0, 1.0)) : 0.0;
+        if (!APART && k == 0 && (rough > 0.15 || uRest < 0.5 && dullFloor(vStuff))) {
+          vec3 all = through * sent * (dullFloor(vStuff) ? dullSeen(around) : around);
+          even = uRest > 0.5;
+          if (even) calm += all; else if (dullFloor(vStuff)) { sum += all; break; }
+          // What is duller than a floor shows nothing of the room that a walk would miss: only the light around, and the lamps.
+          else if (rough > 0.3) { sum += all; plain = true; }
+        }
+        if (k < passed + 2 && k < 4 && rough > 0.06 && rough < 0.46) {
+          vec3 lamps = uRest > 0.5 ? gleam(p, v, n, rough, f0, fract(r.yx + 0.29)) : gleams(p, v, n, rough, f0);
 #ifdef DULL
-        if (first) outGleam = vec4(min(lamps / max(sent, 0.01), vec3(400.0)), 1.0); else
+          if (first) outGleam = vec4(min(lamps / max(sent, 0.01), vec3(400.0)), 1.0); else
 #endif
-        sum += through * lamps;
+          sum += through * lamps;
+        }
+        if (plain) break;
+        float w = 1.0;
+        if (uRest > 0.5) h = facet(v, n, rough, r, w);
+        d = reflect(-v, h);
+        if (dot(d, n) <= 0.0) break;
+        if (!first) through *= uRest > 0.5 ? fresnel(f0, max(dot(v, h), 0.0)) * w : vec3(sent);
       }
-      if (plain) break;
-      float w = 1.0;
-      vec3 h = uRest > 0.5 ? facet(v, n, rough, r, w) : n, d = reflect(-v, h);
-      if (dot(d, n) <= 0.0) break;
-      if (!first) through *= uRest > 0.5 ? fresnel(f0, max(dot(v, h), 0.0)) * w : vec3(sent);
       if (max(through.x, max(through.y, through.z)) < 0.002) break;
+      bool mirrored = clear && silver >= 0;  // seen in mirrors alone
       Met met;
       vec3 from = p + n * 0.0006;
       // The two panes of a window lie apart: every other ray comes back from the further one, a little aside.
@@ -350,29 +379,65 @@ void main() {
       reach += met.far;
       vec3 rad;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
-      float most = uUsual * mix(k == 0 ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft));
+      float most = uUsual * mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft));
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       float lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
-      if (stuff == ${id("pane")}) { sum += through * mix(min(skyAt(d), vec3(most)), around, lost); break; }
-#ifdef GARDEN
-      if (stuff == ${id("window")}) { sum += through * mix(min(gardenAt(q, d, max(rough * rough, wide)), vec3(most)), around, lost); break; }
-#endif
       vec3 fn = normalize(met.n);
+      if (stuff == ${id("pane")} || stuff == ${id("window")}) {
+        vec3 beyond = vec3(0.0);
+        if (stuff == ${id("pane")}) beyond = skyAt(d);
+#ifdef GARDEN
+        else beyond = gardenAt(q, d, max(rough * rough, wide));
+#endif
+        sum += through * mix(min(beyond, vec3(most)), around, lost);
+        // At night the glass mirrors the room in turn.
+        if (!mirrored || uSunLit.g > 0.0) break;
+        p = q; v = -d; n = dot(fn, d) > 0.0 ? -fn : fn; rough = 0.0; f0 = 0.13; silver = -1;
+        continue;
+      }
       if (dot(fn, d) > 0.0) fn = -fn;
-      if (shines(stuff)) { sum += through * mix(held(lampSeen(stuff, d, fn), most), around, max(lost, reckoned(rough, met.far))); break; }
+      if (shines(stuff)) { sum += through * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far))); break; }
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
-      float cone = wide + (uRest > 0.5 ? 0.0 : met.far * (uDot + rough * rough * 1.6));
-      Face o = surface(stuff, q, fn, at.xy + at.zw * met.st, cone, false);
+      float cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
+      vec2 on = at.xy + at.zw * met.st;
+      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
+      int next = mirrorOf(stuff, q, fn);
+      if (next >= 0) {
+        // Another mirror, or this one again by way of something else.
+        silver = next;
+        plate = plateOf(silver, q, fn, -dot(fn, d), vec2(cone / max(-dot(fn, d), 0.05)), false);
+        sum += through * mix(min(plate.dust * light, vec3(most)), around, lost);
+        through *= 1.0 - lost;
+        // Two mirrors that face each other: what the last of them would show is much as all the room is.
+        if (k == GOES - 1) sum += through * plate.leaves * around;
+        p = q; v = -d; n = plate.n;
+        continue;
+      }
+      Face o = surface(stuff, q, fn, on, cone, false);
       bool painted = stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5;  // the picture itself, or carried round a canvas's sides
-      if (painted) o.tone = textureLod(uSmall, vec3(at.xy + at.zw * met.st, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)), 0.0)).rgb;
-      vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunAt(q, fn, cone, fract(turn + 0.37)) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
+      if (painted) o.tone = textureLod(uSmall, vec3(on, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)) - (mirrored ? 0.5 : 0.0), 0.0)).rgb;
+      if (mirrored && stuff == ${id("card")} && at.z > 0.5) {
+        // Its lettering, the wrong way round as in any mirror.
+        vec2 cell = texelFetch(uHung, ivec2(6, work), 0).zw;
+        o.tone = 0.9 * textureLod(uCard, cell + on * uCardWide, max(log2(max(cone / ${PLAQUE.wide.toFixed(3)} * uCardWide.x * float(textureSize(uCard, 0).x), 1e-4)) - 0.5, 0.0)).rgb;
+      }
       if (live(stuff)) light += spotsAt(q, fn, pieceDot(met.piece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, cone);
       rad = painted ? ownColour(o.tone, light) : o.tone * light;  // a work has its own colours in a mirror, too
+      bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
+      // Matt paint has its faint bloom in a mirror as it has beside it.
+      if (mirrored && dull && o.rough >= 0.35) rad += 0.8 * light * bloom(o.f0, o.rough, max(-dot(o.n, d), 0.0));
+#ifndef WORK
+      if (mirrored && (stuff == ${id("slat")} || stuff == ${id("felt")})) {
+        vec3 whole, theirs, way;
+        float much = together(q, -d, cone, whole, theirs, way);
+        if (much > 0.0) rad = mix(rad, whole, much);
+      }
+#endif
       sum += through * mix(min(rad, vec3(most)), around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
-      if (o.f0 < 0.001 || stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")} || stuff == ${id("blind")}) break;
-      if (uThrift) break;
-      p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0;
+      if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35)) break;
+      if (uThrift && !mirrored) break;
+      p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0; silver = -1;
     }
 #ifdef DULL
     outColor = vec4(min(sum, vec3(200.0)), 1.0);
@@ -399,6 +464,11 @@ in mat4 instanceMatrix;
 flat out vec2 vSize;
 #endif
 uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
+#ifdef MIRRORS
+uniform int uIn;                     // the mirror they are seen in: 0 the floor, 1 the ceiling; -1 for the letters themselves
+uniform vec2 uHigh;
+uniform vec3 uEye;
+#endif
 centroid out vec3 vPlace;
 out vec2 vUv;
 flat out vec3 vWay;
@@ -416,7 +486,18 @@ void main() {
   vec4 p = m * vec4(at, 1.0);
   vPlace = p.xyz;
   vWay = normalize(mat3(m) * vec3(0.0, 0.0, 1.0));
+#ifdef MIRRORS
+  float high = uIn == 0 ? 0.0 : uHigh.y;
+  if (uIn >= 0) p.y = 2.0 * high - p.y;
+#endif
   gl_Position = projectionMatrix * viewMatrix * p;
+#ifdef MIRRORS
+  if (uIn >= 0) {
+    // Seen as far beyond the mirror as they hang before it, but drawn as near as the mirror itself lies there, or it would hide them.
+    vec4 on = projectionMatrix * viewMatrix * vec4(mix(uEye, p.xyz, (high - uEye.y) / (p.y - uEye.y)), 1.0);
+    gl_Position.z = (on.z / on.w - 4e-5) * gl_Position.w;
+  }
+#endif
 }`;
 export const LETTERS_FRAGMENT = /* glsl */ `
 ${PHOTO_COMMON}
@@ -426,6 +507,9 @@ flat in vec3 vWay;
 out vec4 outColor;
 uniform sampler2D uMap;
 uniform vec3 uTint;
+#ifdef MIRRORS
+uniform int uIn;
+#endif
 #ifdef MANY
 flat in vec2 vSize;
 // How far outside a sticker a place is: a pill with round ends (textures.ts, sticker).
@@ -450,12 +534,24 @@ void main() {
 #endif
   if (own.a < 0.004) discard;
   Met met;
-  vec3 L = vec3(0.6 * uUsual);
+  vec3 L = vec3(0.6 * uUsual), leaves = vec3(1.0);
   float wide = distance(uEye, vPlace) * uDot;
+#ifdef MIRRORS
+  if (uIn >= 0) {
+    // In a mirror: from where it is met, the way on to the wall has to be free.
+    float high = uIn == 0 ? 0.0 : uHigh.y, down = abs(uEye.y - high) + abs(vPlace.y - high);
+    vec3 on = mix(uEye, vec3(vPlace.x, 2.0 * high - vPlace.y, vPlace.z), abs(uEye.y - high) / down), n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), d = vPlace - on;
+    float far = length(d), c = dot(d, n) / far;
+    if (meets(on + n * 0.0006, d / far, far - 0.01, true, met)) discard;
+    wide = (distance(uEye, on) + far) * uDot;
+    leaves = plateOf(uIn, on, n, c, max(fwidth(on.xz), vec2(wide)), true).leaves;
+  }
+#endif
   if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {
     vec4 lit = pieceDot(met.piece, 4);
     L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + spotsAt(vPlace, vWay, pieceDot(met.piece, 5), -1, wide);
   }
-  L += uSunLit * sunAt(vPlace, vWay, wide, vec2(0.0));
-  outColor = vec4(pressed(own.rgb * uTint * L), own.a);
+  float straight;
+  L += uSunLit * sunHere(vPlace, vWay, wide, vec2(0.0), straight);
+  outColor = vec4(pressed(own.rgb * uTint * L * leaves), own.a);
 }`;

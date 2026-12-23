@@ -4,7 +4,8 @@
 // found: far things blurred, and drawn out towards the visitor, what stands on the floor sharp where it touches it. Nothing in it is left to
 // chance, so nothing in it boils as the picture moves. Part of `photo-shaders.ts`; `photo.ts` runs it.
 
-import { id } from "./words";
+import { LAID } from "../photo-look";
+import { f, id } from "./words";
 
 /**
  * From a place in the picture (x and y from -1 to 1, and 1) to the way it is looked at in the room, row by row: out of the numbers of a camera's
@@ -15,6 +16,8 @@ export function waysFrom(e: ArrayLike<number>, m: ArrayLike<number>): number[] {
   return [0, 1, 2].flatMap((row) => [m[row] * x, m[4 + row] * y, (m[row] * e[8]) * x + (m[4 + row] * e[9]) * y - m[8 + row]]);
 }
 
+/** A floor as rough as this, or rougher, is a dull mirror; a mirror floor (glsl/mirror.ts) never is. */
+export const DULL_FROM = 0.05;
 /** How many places each dot gathers from. */
 const TAPS = 16;
 /** On the move a strip's mirror picture is asked for at so many places, and so many of the brightest lamps get a ray each: in the small picture, and in the large. */
@@ -32,16 +35,16 @@ layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outFar;
 layout(location = 2) out vec4 outGleam;
 const int LOOKED_FOR = ${LOOKED_FOR[0]};
-vec3 mirrored(vec3 around) { return around; }
+vec3 dullSeen(vec3 around) { return around; }
 #else
 const bool APART = false;
 const int LOOKED_FOR = ${LOOKED_FOR[1]};
 out vec4 outColor;
 uniform sampler2D uDull;             // what the dull mirrors in the picture show, already as blurred as they are, and where there is one
 uniform vec2 uDullDot;               // one dot of this picture, as a share of that one
-vec3 mirrored(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 ? there.rgb / there.a : around; }
+vec3 dullSeen(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 ? there.rgb / there.a : around; }
 #endif
-bool dull(int stuff) { return stuff == ${id("floor")} && uTone[stuff].a >= 0.05; }
+bool dullFloor(int stuff) { return stuff == ${id("floor")} && uLaid != ${LAID.indexOf("mirror")} && uTone[stuff].a >= ${f(DULL_FROM)}; }
 // How much a surface as rough as this sends on of an even light all around it, seen from so far aside: all the rays of a picture at rest
 // together, as facet() deals them out (measured with a hundred thousand of them, and written down as the simplest curve that keeps to it).
 float sends(float f0, float rough, float c) {
