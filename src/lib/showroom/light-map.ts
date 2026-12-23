@@ -4,7 +4,7 @@
 // The outermost samples of a rectangle lie exactly on its edges, and rectangles cut from one wall share those on the edge between them, so no
 // seam shows and nothing is ever read from a neighbour. Round a work the samples stand closer: it is where a visitor stands close.
 
-import { cross, long } from "./solid";
+import { cross, long, times } from "./solid";
 import type { Sheet, Solid, SpotLamp, StripLamp, Stuff } from "./solid";
 import { STUFFS } from "./solid";
 import type { Pair, Triple } from "./options";
@@ -41,7 +41,6 @@ export const LIGHT_SIZE = 2048;
 const GUTTER = 2;
 
 const along = (o: Triple, u: Triple, s: number): Triple => [o[0] + u[0] * s, o[1] + u[1] * s, o[2] + u[2] * s];
-const times = (a: Triple, k: number): Triple => [a[0] * k, a[1] * k, a[2] * k];
 
 /** A stretch of a sheet's edge, and how many samples a metre of it is given. */
 interface Stretch { from: number; to: number; fine: number }
