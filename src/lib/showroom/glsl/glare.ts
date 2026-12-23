@@ -47,10 +47,10 @@ void main() {
   float seen = 0.0;
   for (int k = 0; k < 5; k++) {
     vec3 c = textureLod(uFrom, uv + round_ * (k == 0 ? vec2(0.0) : k == 1 ? vec2(1.0, 0.0) : k == 2 ? vec2(-1.0, 0.0) : k == 3 ? vec2(0.0, 1.0) : vec2(0.0, -1.0)), 0.0).rgb;
-    seen += 0.2 * smoothstep(0.66, 0.8, max(c.r, max(c.g, c.b)));
+    seen += 0.2 * smoothstep(0.62, 0.74, max(c.r, max(c.g, c.b)));
   }
   vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
-  float much = at.w * (${BEAM} * share + 0.04 * z) / (far * far) * seen * smoothstep(0.0, 0.04, min(in_.x, in_.y));
+  float much = at.w * (${BEAM} * share + 0.12 * z) / (far * far) * seen * smoothstep(0.0, 0.04, min(in_.x, in_.y));
   // From where it comes to less than a two-hundredth of the light in the room, nobody sees it.
   float reach = min(sqrt(${f(0.0022)} * much * uLensLit.g / (0.005 * exp2(-uOpen))), 0.3);
   if (reach < 0.002) return;
