@@ -128,6 +128,8 @@ function gives(options: RoomOptions): number {
 
 /** So much of a hue the owner gives the lamps the eye gets used to: the rest of it stays to be seen. */
 const USED = 0.2;
+/** And so much of the warmth the camera leaves in the lamps' own white lies on the works too: with none of it they are blue beside a wall that has it all. */
+const SHARED = 0.5;
 /**
  * How far the camera opens and the light it takes for white, by the light the works hang in: with the lamps as they are now, and as they are
  * at first. An owner who dims them all sees the room get darker, but by less than its light does: any camera, and any eye, opens up. Its white
@@ -135,8 +137,11 @@ const USED = 0.2;
  *
  * Among dark walls it opens further, as an eye does that has got used to them: they stay dark, but there is a room to be seen. What hangs
  * there would then be too bright: `works` is how much of the light on it counts, as who hangs a dark room turns its spots down.
+ *
+ * Where the sun comes in by whole windows, most of the light is what floor and walls throw about of it, and the walls beside them get far more
+ * of that than the works do: it closes a little for those, or they would be as white as the sun's own patch.
  */
-export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { open: number; white: Triple; usual: number; deep: number; works: number } {
+export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { open: number; white: Triple; usual: number; deep: number; works: number; cast: Triple } {
   const colours = Object.fromEntries(LAMP_NAMES.map((key) => [`${key}Colour`, LAMPS[key].colour])) as Partial<RoomOptions>;
   const levels = Object.fromEntries(LAMP_NAMES.map((key) => [key, LAMPS[key].level])) as Partial<RoomOptions>;
   const now = hangsIn(look, felt);
@@ -144,13 +149,17 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, felt: Felt): { 
   const [light, white, start] = [now, plain, hangsIn(photoLook({ ...options, ...colours, ...levels }), felt)].map(brightness);
   const pale = gives(options);
   const further = Math.min(2.3, -0.5 * Math.log2(pale));
+  const sunny = brightness(by(look.lights.sun, felt.sun ?? FELT.sun)) / light;
+  const taken = plain.map((c, i) => 1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) as Triple;
+  const left = plain.map((c) => (c / white / (1 + (c / white - 1) * look.white)) ** SHARED) as Triple;
   return {
-    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further,
-    white: now.map((c, i) => 1 + (USED * (c / light) + (1 - USED) * (plain[i] / white) - 1) * look.white) as Triple,
+    open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further - 2 * Math.max(0, sunny - 0.3),
+    white: taken,
     usual: light,
     // Shadows are deepened only where there are pale walls for them to lie on.
     deep: 1 + (look.deep - 1) * pale,
     works: 2 ** (-0.85 * further),
+    cast: by(left, 1 / brightness(left)),
   };
 }
 
