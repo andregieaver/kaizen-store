@@ -28,7 +28,7 @@ vec3 passageSeen(vec3 p, vec3 way) {
     way = reflect(way, panel);
   }
   vec4 rooms = textureLod(uPassage, p - middle, 0.0);
-  return share * (rooms.rgb + 1.0 - rooms.a);
+  return share * (rooms.rgb + (1.0 - rooms.a) * (uSunLit.g > 0.0 ? vec3(1.0) : uAfter / uUsual));
 }
 #endif
 `;

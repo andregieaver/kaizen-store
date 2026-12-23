@@ -8,7 +8,7 @@ import { facing } from "./light-map";
 import type { Piece } from "./light-map";
 import { LAID, madeOf, photoLook } from "./photo-look";
 import { FLOORS } from "./options";
-import type { FloorKey, RoomOptions } from "./options";
+import type { FloorKey, RoomOptions, Triple } from "./options";
 import { JOINT } from "./solid";
 import type { Stuff } from "./solid";
 import type { DrawnPiece } from "./straight";
@@ -55,6 +55,43 @@ export function feetOf(pieces: readonly DrawnPiece[]): DrawnPiece[] {
 }
 
 /**
+ * The floor goes on into that joint, as far as its back: whoever stands in the room looks down on it there, and without it into nothing. It is a finger's breadth of floor in the light
+ * the floor has at its edge, so the tracer need not know of it. Drawn at rest alone. How deep in a place of it lies is told by `at`, along or across, whichever way the joint runs.
+ */
+export function solesOf(pieces: readonly DrawnPiece[]): DrawnPiece[] {
+  const backs = pieces.filter(({ stuff, work, u, v }) => stuff === "gap" && work < 0 && u[1] === 0 && Math.abs(v[1] - JOINT.high) < 1e-4);
+  return pieces.filter(({ stuff }) => stuff === "floor").flatMap((floor) =>
+    backs.flatMap((back): DrawnPiece[] => {
+      const n = facing(back);
+      // across: the axis one goes in by; along: the one the joint runs by. The floor's own sides lie along x and then along z.
+      const [across, along] = Math.abs(n[0]) > 0.5 ? [0, 2] : [2, 0];
+      const side = (axis: number) => (axis === 0 ? floor.u[0] : floor.v[2]);
+      const share = (axis: number, x: number) => (x - floor.o[axis]) / side(axis);
+      const end = share(across, back.o[across] + n[across] * JOINT.deep);
+      const last = Math.round(end);
+      const [from, to] = [back.o[along], back.o[along] + back.u[along]].map((x) => Math.min(1, Math.max(0, share(along, x)))).sort((a, b) => a - b);
+      if (Math.abs(end - last) > 1e-4 || (last !== 0 && last !== 1) || to - from < 1e-3) return [];
+      const way = Math.sign(side(across)) * JOINT.deep;
+      // A hair lower than the floor: beside a doorway that reaches in under the wall by itself.
+      const o: Triple = [0, -0.0002, 0];
+      const at: DrawnPiece["lit"] = [0, 0, 0, 0];
+      const lit: DrawnPiece["lit"] = [...floor.lit];
+      o[across] = floor.o[across] + side(across) * last - (last ? 0 : way);
+      o[along] = floor.o[along] + side(along) * from;
+      const [i, j] = across === 0 ? [0, 1] : [1, 0];
+      at[i] = last ? 0 : JOINT.deep;
+      at[i + 2] = last ? JOINT.deep : -JOINT.deep;
+      lit[i] += lit[i + 2] * last;
+      lit[i + 2] = 0;
+      lit[j] += lit[j + 2] * from;
+      lit[j + 2] *= to - from;
+      const [u, v]: [Triple, Triple] = across === 0 ? [[way, 0, 0], [0, 0, side(2) * (to - from)]] : [[side(0) * (to - from), 0, 0], [0, 0, way]];
+      return [{ ...floor, stuff: "gap", o, u, v, at, lit }];
+    }),
+  );
+}
+
+/**
  * What a visitor sees the room in while they walk: in a mirror, or in what is only so smooth that it shows more than the light around it. From
  * each dot of it goes a ray, and the programs that follow one take Direct3D's compiler ten times as long as the others.
  */
@@ -64,7 +101,9 @@ const SHINES = 0.47;
 export function raysIn(options: RoomOptions): Rays {
   const { wall, ceiling, floor } = madeOf(options);
   const rays: Rays = { shiny: "mirror" };
-  if (wall.rough < SHINES) rays.walls = rays.feet = "shine";
+  // The ledge under the ceiling and the sides of the roof's wells are drawn with the walls, and painted as the ceiling is.
+  if (Math.min(wall.rough, ceiling.rough) < SHINES) rays.walls = "shine";
+  if (wall.rough < SHINES) rays.feet = "shine";
   if (options.ceiling === "mirror") rays.ceiling = "mirror";
   else if (ceiling.rough < SHINES) rays.ceiling = "shine";
   if (FLOORS[options.floor].mirror) rays.floor = "mirror";
