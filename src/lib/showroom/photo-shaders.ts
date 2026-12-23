@@ -5,6 +5,7 @@
 //
 // The parts lie in `glsl/`: the rays, the straight light, what each surface is made of, the sky, the lamps, and the camera.
 
+import { DULL } from "./glsl/dull";
 import { FLOOR } from "./glsl/floor";
 import { CURVE, PRESSED } from "./glsl/film";
 import { HEADS_FACE, LAMPS } from "./glsl/lamps";
@@ -20,6 +21,7 @@ import { GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
 import { SLAT, STUFFS } from "./solid";
 
+export { GATHER_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
 export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
@@ -45,6 +47,7 @@ uniform vec4 uBars;                  // what the bar down its middle keeps from 
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
 uniform float uFrame, uRest, uDot, uHaze, uUsual, uHeld;  // uUsual: the light the works hang in; uHeld: how much of it counts on them (cameraFor)
+uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
 uniform ivec2 uMany;                 // how many works uHung tells of, and after them how many lit strips
 uniform vec3 uEye;
 const float PI = 3.14159265;
@@ -158,7 +161,7 @@ flat in float vHole;
 flat in int vStuff;
 flat in vec4 vNear;
 flat in vec2 vSize;
-out vec4 outColor;
+${DULL}
 #ifdef WORK
 uniform int uWork;                   // its place in the plan
 uniform sampler2D uPicture;          // the work
@@ -194,6 +197,7 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
 
 void main() {
   if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; }
+  if (APART && !dullFloor(vStuff)) discard;
   vec3 V = normalize(uEye - vPlace), N = normalize(vNormal);
   float far = distance(uEye, vPlace), wide = far * uDot;
   if (shines(vStuff)) { outColor = vec4(pressed(lampSeen(vStuff, -V, N)), 0.0); return; }
@@ -212,6 +216,8 @@ void main() {
   vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
   vec3 sum;
   float gloss = 1.0;  // how much of what it mirrors is seen
+  bool even = false, plain = false;
+  vec3 calm = vec3(0.0);
   bool afar = false;
   int own = -1;
   bool glass = false;  // it lies behind a pane of its own
@@ -266,7 +272,7 @@ void main() {
 #ifndef WORK
   if (silver < 0 && (${RELIEF_STUFFS})) L *= max(dot(s.n, N + comes(vPlace, N, L)), 0.15);
 #endif
-  if (!pane) {
+  if (!pane && !APART) {
     vec3 bright = sunHere(vPlace, s.n, wide, turn, sunny);
     // What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
     if (vStuff == ${id("blind")}) { bright *= uFine[vStuff].y; sunny *= uFine[vStuff].y; }
@@ -321,13 +327,18 @@ void main() {
     vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
     // Fine scratches and dust in the lacquer light up round a lamp mirrored in it.
-    if (vStuff == ${id("lacquer")} && wide < 0.02) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41));
+    if (vStuff == ${id("lacquer")} && wide < (uRest > 0.5 ? 0.02 : 0.005)) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * (uRest > 0.5 ? gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41)) : gleams(p, v, n, 0.26, f0));
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
+    // What it comes to by reckoning alone: at rest the rays only add how far they are from that.
+    vec3 around = 0.62 * min(L, vec3(uUsual));
+    if (uRest > 0.5) calm = sum;
+#ifdef DULL
+    outGleam = vec4(0.0, 0.0, 0.0, 1.0);
+#endif
     float beside;
     bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
     int passed = 0;     // how many of them
-    vec3 around = 0.62 * min(L, vec3(uUsual));
     for (int k = 0; k < GOES; k++) {
       vec3 h = n, d;
       if (silver >= 0) {
@@ -338,13 +349,28 @@ void main() {
       } else {
         clear = clear && k == passed;
         vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
-        if (k < passed + 2 && k < 4 && rough > 0.06 && rough < 0.46) sum += through * gleam(p, v, n, rough, f0, fract(r.yx + 0.29));
+        bool first = APART && k == 0;  // how much of it is seen is the large picture's to say
+        float sent = uRest < 0.5 || k == 0 ? sends(f0, rough, clamp(dot(n, v), 0.0, 1.0)) : 0.0;
+        if (!APART && k == 0 && (rough > 0.15 || uRest < 0.5 && dullFloor(vStuff))) {
+          vec3 all = through * sent * (dullFloor(vStuff) ? dullSeen(around) : around);
+          even = uRest > 0.5;
+          if (even) calm += all; else if (dullFloor(vStuff)) { sum += all; break; }
+          // What is duller than a floor shows nothing of the room that a walk would miss: only the light around, and the lamps.
+          else if (rough > 0.3) { sum += all; plain = true; }
+        }
+        if (k < passed + 2 && k < 4 && rough > 0.06 && rough < 0.46) {
+          vec3 lamps = uRest > 0.5 ? gleam(p, v, n, rough, f0, fract(r.yx + 0.29)) : gleams(p, v, n, rough, f0);
+#ifdef DULL
+          if (first) outGleam = vec4(min(lamps / max(sent, 0.01), vec3(400.0)), 1.0); else
+#endif
+          sum += through * lamps;
+        }
+        if (plain) break;
         float w = 1.0;
         if (uRest > 0.5) h = facet(v, n, rough, r, w);
         d = reflect(-v, h);
         if (dot(d, n) <= 0.0) break;
-        through *= fresnel(f0, max(dot(v, h), 0.0)) * w;
-        if (uRest < 0.5) through *= mix(1.0, 0.75, rough);
+        if (!first) through *= uRest > 0.5 ? fresnel(f0, max(dot(v, h), 0.0)) * w : vec3(sent);
       }
       if (max(through.x, max(through.y, through.z)) < 0.002) break;
       bool mirrored = clear && silver >= 0;  // seen in mirrors alone
@@ -361,7 +387,7 @@ void main() {
       // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch.
       float most = uUsual * (glass ? 9.0 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
-      float lost = uRest < 0.5 && soft > 0.05 ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
+      float lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
       vec3 fn = normalize(met.n);
       if (stuff == ${id("pane")} || stuff == ${id("window")}) {
         vec3 beyond = vec3(0.0);
@@ -378,7 +404,7 @@ void main() {
       if (dot(fn, d) > 0.0) fn = -fn;
       if (shines(stuff)) { sum += through * mix(held(lampSeen(stuff, d, fn), most), around, silver >= 0 ? 0.0 : max(lost, reckoned(rough, met.far))); break; }
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
-      float cone = wide + (mirrored ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
+      float cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       vec2 on = at.xy + at.zw * met.st;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
       int next = mirrorOf(stuff, q, fn);
@@ -417,11 +443,21 @@ void main() {
       sum += through * mix(min(rad, vec3(most)), around, lost);
       through *= 1.0 - lost;  // the light around stands for all that would follow, too
       if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35)) break;
+      if (uThrift && !mirrored) break;
       p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0; silver = -1;
     }
+#ifdef DULL
+    outColor = vec4(min(sum, vec3(200.0)), 1.0);
+    outFar = vec4(min(reach, 60.0), s.rough, far, 1.0);
+    return;
+#endif
   }
+#ifdef DULL
+  outColor = outFar = outGleam = vec4(0.0);
+#else
   // The fourth number: how much of the dot looks out through glass.
-  outColor = vec4(pressed(min(sum, vec3(200.0))), pane ? 1.0 : 0.0);
+  outColor = vec4(even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0))), pane ? 1.0 : 0.0);
+#endif
 }`;
 
 /** How much wall round a sticker is drawn with it, in metres: its shadow falls there. */
