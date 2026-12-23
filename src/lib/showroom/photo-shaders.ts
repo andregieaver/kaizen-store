@@ -516,7 +516,11 @@ void main() {
       }
       Face o = surface(stuff, q, fn, on, cone, false);
       bool painted = stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5;  // the picture itself, or carried round a canvas's sides
-      if (painted) o.tone = textureLod(uSmall, vec3(on, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)) - (mirrored ? 0.5 : 0.0), 0.0)).rgb;
+      if (painted) {
+        // Over a canvas's sides go the colours of its edge, in a mirror as beside it (clothSeen).
+        if (stuff == ${id("side")}) { vec2 rim = min(on, 1.0 - on); on = mix(on, step(0.5, on), 0.8 * vec2(lessThanEqual(rim, rim.yx))); }
+        o.tone = textureLod(uSmall, vec3(on, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)) - (mirrored ? 0.5 : 0.0), 0.0)).rgb;
+      }
       if (mirrored && stuff == ${id("card")} && at.z > 0.5) {
         // Its lettering, the wrong way round as in any mirror.
         vec2 cell = texelFetch(uHung, ivec2(6, work), 0).zw;
