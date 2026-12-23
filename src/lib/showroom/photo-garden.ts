@@ -20,13 +20,13 @@ const LIT: Record<MoodKey, readonly [number, number, number, number]> = { daylig
 const THROUGH = [0.88, 0.93, 0.9, 1] as const;
 export const gardenLit = (mood: MoodKey) => LIT[mood].map((v, i) => v * THROUGH[i]) as [number, number, number, number];
 /**
- * How the camera has the garden by day. soft: how far a point of it is spread, as a share of the picture's width, by a lens that is set on the
- * works. air: what the light in the air lays over it for each metre, on top of the garden's own: beside leaves in the shade even a little is
- * much, and so the trees at the far end are paler than the box by the glass. leaf: the garden's leaves are drawn some thirty centimetres
- * wide; seen so far off they are broken up into leaves of their true size, by so many metres where the trees stand (`trees`), `grain` metres
- * apart, and no two of those are lit alike (`tell`).
+ * How the camera has the garden. soft: how far a point of it is spread, as a share of the picture's width, by a lens that is set on the works;
+ * late: the same in the evening. The rest is for the day. air: what the light in the air lays over it for each metre, on top of the garden's
+ * own: beside leaves in the shade even a little is much, and so the trees at the far end are paler than the box by the glass. leaf: the
+ * garden's leaves are drawn some thirty centimetres wide; seen so far off they are broken up into leaves of their true size, by so many metres
+ * where the trees stand (`trees`), `grain` metres apart, and no two of those are lit alike (`tell`).
  */
-export const LENS = { soft: 0.002, air: 0.0005, leaf: 0.13, grain: 0.1, tell: 0.5, trees: 26 };
+const LENS = { soft: 0.002, late: 0.0014, air: 0.0005, leaf: 0.13, grain: 0.1, tell: 0.5, trees: 26 };
 
 const VERTEX = /* glsl */ `
 in vec3 position;
@@ -43,6 +43,7 @@ uniform sampler2D uFrom;
 uniform vec4 uLit;
 uniform vec2 uStep, uSees;           // a dot of the picture, and how much of it something takes that is as large as it is far off
 uniform vec3 uFromEye;
+uniform vec4 uPool;                  // where the pool lies: it mirrors leaves, and its water and its rim are not broken up with them
 ${OUTDOORS}
 vec3 three(vec2 p) {
   vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
@@ -64,7 +65,7 @@ float leafy(vec2 at) {
   return smoothstep(0.2, 0.4, 1.0 - c.b / most - 0.3 * smoothstep(0.0, 0.1, (c.r - c.g) / most));
 }
 void main() {
-  vec2 at = gl_FragCoord.xy * uStep, off = max(0.8, ${LENS.soft.toFixed(4)} / uStep.x) * uStep;
+  vec2 at = gl_FragCoord.xy * uStep, off = max(0.8, (uLit.w > 0.0 ? ${LENS.soft.toFixed(4)} : ${LENS.late.toFixed(4)}) / uStep.x) * uStep;
   float lit = 1.0;
   if (uLit.w > 0.0) {
     // Where this dot looks among the trees: they stand round the house.
@@ -77,6 +78,8 @@ void main() {
     vec2 by = ${(LENS.leaf / LENS.trees / 2).toFixed(5)} * uSees;
     float leaf = leafy(at);
     for (int i = 0; i < 4; i++) leaf = max(leaf, leafy(at + by * vec2(i < 2 ? 1.0 : -1.0, i % 2 == 0 ? 1.0 : -1.0)));
+    vec2 water = abs(uFromEye.xz + d.xz * uFromEye.y / max(-d.y, 1e-4) - uPool.xy) - uPool.zw;
+    if (d.y < 0.0) leaf *= smoothstep(0.3, 0.6, max(water.x, water.y));
     if (leaf > 0.0) {
       vec3 n = grains(q, dot_) + 0.5 * grains(q * 2.1 + 17.0, dot_ * 2.1);
       at += leaf * n.xy * ${(LENS.leaf / LENS.trees).toFixed(5)} * uSees;
@@ -93,7 +96,7 @@ interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.
 /** `edges`: with how many looks at each dot the garden is drawn, for a picture of so many dots (`photo-plan.ts`). */
 export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, edges }: Pick<GardenSeen, "made" | "lively"> & { edges: (dots: number) => number }) {
   const lit = { value: new THREE.Vector4() };
-  const uniforms = { uLit: lit, uFrom: { value: null as THREE.Texture | null }, uStep: { value: new THREE.Vector2() }, uSees: { value: new THREE.Vector2() }, uFromEye: { value: new THREE.Vector3() } };
+  const uniforms = { uLit: lit, uFrom: { value: null as THREE.Texture | null }, uStep: { value: new THREE.Vector2() }, uSees: { value: new THREE.Vector2() }, uFromEye: { value: new THREE.Vector3() }, uPool: { value: new THREE.Vector4() } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   let own: THREE.WebGLRenderTarget | null = null;
   /** The garden's picture of its own, as large as the one its panes are drawn into. It is all edges, which are smoothed here. */
@@ -163,6 +166,7 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
       made.drawn(camera, lit.value.w > 0 ? LENS.air : 0);
       uniforms.uSees.value.set(camera.projectionMatrix.elements[0] / 2, camera.projectionMatrix.elements[5] / 2);
       uniforms.uFromEye.value.setFromMatrixPosition(camera.matrixWorld);
+      uniforms.uPool.value.set(...made.pool());
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
     },
