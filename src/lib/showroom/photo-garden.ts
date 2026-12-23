@@ -5,19 +5,20 @@
 import * as THREE from "three";
 
 import type { Piece } from "./light-map";
-import type { MoodKey, Triple } from "./options";
-import { PALER } from "./glsl/windows";
+import type { MoodKey } from "./options";
+import { OUTDOORS } from "./glsl/windows";
 import type { GardenSeen, Outside } from "./photo";
 import { SUN_WAY } from "./photo-look";
 
 /**
- * What the garden's own measure of light, in which white stone in the sun is just short of 1, comes to in this look's: by day it is the
- * tracer's sun on white, warm beside the room, whose white is taken from the sky's light too; in the evening by eye.
+ * What the garden's own measure of light, in which white stone in the sun is just short of 1, comes to in this look's, and how much light lies
+ * over all of it. By day a camera set for works on a wall has a sunlit terrace two or three stops too bright: stone and sky burn out, and lawn
+ * and leaves are pale, with little between their lights and their shadows. In the evening it is by eye.
  */
-const LIT: Record<MoodKey, Triple> = { daylight: [6.6, 6.2, 5.6], evening: [0.4, 0.4, 0.4], spotlight: [0.3, 0.3, 0.3] };
+const LIT: Record<MoodKey, readonly [number, number, number, number]> = { daylight: [13.2, 12.4, 11.2, 0.4], evening: [0.4, 0.4, 0.4, 0], spotlight: [0.3, 0.3, 0.3, 0] };
 /** Two sheets of glass keep a little of what passes, red most: seen through them everything is a touch greener. A tenth is off already (`GARDEN_GLASS`). */
-const THROUGH: Triple = [0.88, 0.93, 0.9];
-export const gardenLit = (mood: MoodKey): Triple => THROUGH.map((v, i) => v * LIT[mood][i]) as Triple;
+const THROUGH = [0.88, 0.93, 0.9, 1] as const;
+export const gardenLit = (mood: MoodKey) => LIT[mood].map((v, i) => v * THROUGH[i]) as [number, number, number, number];
 
 const VERTEX = /* glsl */ `
 in vec3 position;
@@ -25,29 +26,29 @@ uniform mat4 projectionMatrix, viewMatrix;
 void main() { gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 /**
  * What a pane shows: the garden as it was drawn, as bright as this look has it. A camera set for a room some metres deep has what lies far
- * outside a hair out of focus, and its greens come out paler the brighter they are. What the glass mirrors away the garden has taken off itself.
+ * outside a hair out of focus. What the glass mirrors away the garden has taken off itself.
  */
 const FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
 out vec4 outColor;
 uniform sampler2D uFrom;
-uniform vec3 uLit;
+uniform vec4 uLit;
 uniform vec2 uStep;
-${PALER}
+${OUTDOORS}
 void main() {
   // As soft as a wide lens with its stop well open has what lies far behind the works it is set on.
-  vec2 at = gl_FragCoord.xy * uStep, off = max(0.6, 0.0009 / uStep.x) * uStep;
+  vec2 at = gl_FragCoord.xy * uStep, off = max(0.8, 0.0014 / uStep.x) * uStep;
   vec3 c = texture(uFrom, at).rgb;
   for (int i = 0; i < 8; i++) { float turn = 0.3 + float(i) * 0.7853982; c += texture(uFrom, at + off * (i % 2 == 0 ? 1.0 : 0.55) * vec2(cos(turn), sin(turn))).rgb; }
-  outColor = vec4(paler(c / 9.0) * uLit, 1.0);
+  outColor = vec4(outdoors(c / 9.0, uLit), 1.0);
 }`;
 
 interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3 }
 
 /** `edges`: with how many looks at each dot the garden is drawn, for a picture of so many dots (`photo-plan.ts`). */
 export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, edges }: Pick<GardenSeen, "made" | "lively"> & { edges: (dots: number) => number }) {
-  const lit = { value: new THREE.Vector3() };
+  const lit = { value: new THREE.Vector4() };
   const uniforms = { uLit: lit, uFrom: { value: null as THREE.Texture | null }, uStep: { value: new THREE.Vector2() } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   let own: THREE.WebGLRenderTarget | null = null;
