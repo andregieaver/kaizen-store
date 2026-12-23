@@ -138,6 +138,7 @@ uniform usampler2D uPacked;
 uniform mat4 uSees;                  // from the room to the picture
 uniform mat3 uWays;                  // from a place in the picture to the way it is looked at
 uniform vec3 uEye;
+uniform float uTall;                 // how many times further this floor strays what it mirrors up and down than aside (floor.ts)
 vec2 placed(vec3 p) { vec4 q = uSees * vec4(p, 1.0); return 0.5 + 0.5 * q.xy / q.w; }
 void main() {
   // Beside a mirror's edge a dot goes by the mirror next to it: the large picture reads between the two.
@@ -155,7 +156,7 @@ void main() {
   vec3 up = normalize(n - d * dot(n, d)), side = normalize(cross(d, n)), at = uEye + d * whole;
   float wide = 2.0 * rough * rough * far / whole, step_ = 0.01 * whole;
   vec2 here = placed(at), size = vec2(textureSize(uSeen, 0));
-  vec2 along = (placed(at + up * step_) - here) / 0.01 * wide, across = (placed(at + side * step_) - here) / 0.01 * wide * c;
+  vec2 along = (placed(at + up * step_) - here) / 0.01 * wide * uTall, across = (placed(at + side * step_) - here) / 0.01 * wide * c;
   float dots = sqrt(length(along * size) * length(across * size) * 0.92 * 3.14159 / ${TAPS}.0);
   vec4 sum = vec4(0.0);
   for (int i = 0; i < ${TAPS}; i++) {

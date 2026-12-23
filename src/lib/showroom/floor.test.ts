@@ -3,7 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { BLOCK, BOARD, CUTS, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
+import { BLOCK, BLOCKS_LONG, BOARD, CUTS, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
 import type { RoomOptions, Triple } from "./options";
@@ -81,7 +81,7 @@ describe("a showroom's own floor", () => {
 });
 
 describe("what is laid", () => {
-  it("is a herringbone without a gap: every square is one block's, and every block has five in a row", () => {
+  it("is a herringbone without a gap: every square is one block's, and every block has its six in a row", () => {
     const square = run(HERRINGBONE, ["i", "j"], "lying, from");
     const blocks = new Map<string, number[]>();
     for (let i = -20; i < 20; i += 1) {
@@ -92,12 +92,12 @@ describe("what is laid", () => {
       }
     }
     // Those the edge of what is looked at does not cut.
-    const whole = [...blocks.entries()].filter(([key]) => key.split(" ").slice(1).every((at) => Number(at) >= -20 && Number(at) <= 15));
+    const whole = [...blocks.entries()].filter(([key]) => key.split(" ").slice(1).every((at) => Number(at) >= -20 && Number(at) <= 20 - BLOCKS_LONG));
     expect(whole.length).toBeGreaterThan(200);
-    for (const [, places] of whole) expect(places.toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
+    for (const [, places] of whole) expect(places.toSorted((a, b) => a - b)).toEqual(Array.from({ length: BLOCKS_LONG }, (_, i) => i));
     // As many lie as stand, so the two ways the grain runs hold each other even.
     expect(whole.filter(([key]) => key.startsWith("lying")).length / whole.length).toBeCloseTo(0.5, 1);
-    expect(5 * BLOCK).toBeCloseTo(0.6, 9);
+    expect(BLOCKS_LONG * BLOCK).toBeCloseTo(0.42, 9);
   });
 
   it("is boards end to end: no gap between two of them, and none longer than the scan they are read from", () => {

@@ -132,23 +132,28 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
 }
 ${SKY}${ASKEW}
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
-${PASSAGE}// The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
+${PASSAGE}// How many times further than aside the surface a look is on just now strays it up and down.
+float upright = 1.0;
+float uprightOf(int stuff) { return stuff == ${id("floor")} ? TALL : 1.0; }
+// The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = 1.0;
   if (rough < 0.002) return n;
-  float a = rough * rough;
-  vec3 t = normalize(abs(n.y) < 0.9 ? cross(vec3(0, 1, 0), n) : cross(vec3(1, 0, 0), n)), b = cross(n, t);
-  vec3 w = vec3(dot(v, t), dot(v, b), max(dot(v, n), 1e-4)), h = normalize(vec3(a * w.xy, w.z));
-  float l2 = dot(h.xy, h.xy);
-  vec3 T1 = l2 > 0.0 ? vec3(-h.y, h.x, 0.0) / sqrt(l2) : vec3(1, 0, 0), T2 = cross(h, T1);
+  vec2 a = rough * rough * vec2(upright, 1.0);
+  // The first of the two ways across the surface is the look's own, so along the second it has no share.
+  vec3 t = v - dot(v, n) * n;
+  float l = length(t);
+  t = l > 1e-3 ? t / l : normalize(cross(abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0), n));
+  vec3 b = cross(n, t), w = vec3(dot(v, t), 0.0, max(dot(v, n), 1e-4)), h = normalize(vec3(a.x * w.x, 0.0, w.z)), T1 = vec3(0, 1, 0), T2 = vec3(-h.z, 0.0, h.x);
   // Lacquer and glass throw one ray in a thousand far aside. Where it finds a burnt-out strip it would stay as a white dot, so they throw none.
   float q = sqrt(r.x * mix(0.93, 1.0, smoothstep(0.05, 0.1, rough))), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
   t2 = (1.0 - s) * sqrt(1.0 - t1 * t1) + s * t2;
   vec3 nh = t1 * T1 + t2 * T2 + sqrt(max(0.0, 1.0 - t1 * t1 - t2 * t2)) * h;
   nh = normalize(vec3(a * nh.xy, max(0.0, nh.z)));
   vec3 L = reflect(-w, nh);
-  float c = max(L.z, 0.0), a2 = a * a;
-  weight = c <= 0.0 ? 0.0 : 2.0 * c / (c + sqrt(a2 + (1.0 - a2) * c * c));
+  float c = max(L.z, 0.0);
+  a *= L.xy;
+  weight = c <= 0.0 ? 0.0 : 2.0 * c / (c + sqrt(c * c + dot(a, a)));
   return normalize(nh.x * t + nh.y * b + nh.z * n);
 }
 ${LAMPS}${MIRROR}${PRESSED}`;
@@ -531,6 +536,7 @@ void main() {
       there = stuff != ${id("pane")} && stuff != ${id("window")};
     }
 #endif
+    upright = uprightOf(stuff);
     // The joint at the foot of a wall. A mirror floor or ceiling has its own way with edges (insideOf).
     if ((PAINTED || UNDER || SENDS) && uRest < 0.5 && there && (first || !mirrored || uThrift) && q.y < 0.05 + 2.0 * cone && (stuff == ${id("wall")} || stuff == ${id("floor")} || stuff == ${id("gap")}) && flat_.y > -0.5) {
       bool in_ = SENDS && stuff == ${id("gap")}, under = (UNDER || SENDS) && stuff == ${id("floor")};
@@ -726,9 +732,11 @@ void main() {
 #endif
     {
       clear = clear && k == passed;
-      vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67));
+      vec2 r = mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67);
+      // Each by its own chance, the dots of a floor would leave the smear of a lit wall like sandpaper. So there all of a picture stray alike, but for a hair: without that hair one saw the wall as many times over as there are pictures.
+      r = first && OF == ${id("floor")} ? clamp(fract(r) + 0.03 * (shift - 0.5), 0.0, 0.999) : fract(shift + r);
       bool handed = APART && first;  // how much of it is seen is the large picture's to say
-      float sent = uRest < 0.5 || first ? sends(f0, rough, clamp(dot(n, v), 0.0, 1.0)) : 0.0, dust = 0.0;
+      float sent = uRest < 0.5 || first ? sends(f0, rough * sqrt(upright), clamp(dot(n, v), 0.0, 1.0)) : 0.0, dust = 0.0;
       // What is duller than a floor shows nothing of the room that a walk would miss: only how light it is there, and the lamps. A dull floor has both in a picture of its own.
       bool below = UNDER && dullFloor(OF);
       vec3 all = vec3(0.0);
@@ -790,6 +798,7 @@ void main() {
   handOver();
 #else
   // What is looked at itself, in the light that was found for it.
+  upright = uprightOf(OF);
 #ifdef WORK
   if (OF == ${id("card")}) {
     // Print is never sharper than the eye that looks at it.
