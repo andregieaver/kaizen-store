@@ -174,7 +174,9 @@ jobs:
         run: |
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=page" --jq '.artifacts[0].id')
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > page.zip
-          mkdir page && unzip -qo page.zip -d page
+          mkdir page
+          # Windows has no unzip, and 7-Zip in its place.
+          if [ "$RUNNER_OS" = Windows ]; then 7z x -y -opage page.zip > /dev/null; else unzip -qo page.zip -d page; fi
       # The labels are set in what a phone or a computer has. This machine's own typeface is made after Arial, which neither would take.
       - if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-roboto-unhinted > /dev/null
