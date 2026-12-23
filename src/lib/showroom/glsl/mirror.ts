@@ -147,8 +147,9 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
     else made.leaves = (made.leaves - face) * both / (both - face);
     // Where a sole left its grease the glass is dull: some of the light goes astray.
     if (r.y < blurred) { float a = 384.0 * r.x, w = r.y / blurred; lean += 0.1 * sqrt(w / (1.08 - w)) * vec2(cos(a), sin(a)); made.soft = 0.3; }
-    // The ground edge faces the joint, and catches the light from there.
+    // The ground edge faces the joint, and catches the light from there, dull as it is.
     lean += 0.9 * sign(on - 0.5 * size) * step(0.5, cut_);
+    made.soft = max(made.soft, 0.3 * ground);
   } else {
     made.leaves *= 1.0 - blurred;
     made.dust += 0.6 * blurred;
