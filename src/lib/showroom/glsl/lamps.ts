@@ -24,7 +24,7 @@ int headAt(vec3 p, vec2 at, out vec3 aim, out vec3 r, out float z, out float far
 // Black metal, told from other metal by its pattern (solid.ts, buildRails and buildSpot). wide: how much of it one look covers.
 void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   // What hangs under the ceiling is lacquered, satin: all that is lit in the room lies along it as a sheen. The bars up in the roof are dull.
-  if (p.y < uHigh.y) { s.tone *= 2.2; s.f0 *= 1.3; s.rough = 0.31; }
+  if (p.y < uHigh.y) { s.tone *= 1.5; s.f0 *= 1.3; s.rough = 0.31; }
   float across = at.x < ${f(TRACK)} || at.x > ${f(TRACK + RAIL_WIDE)} ? at.y - ${f(TRACK)} : at.x - ${f(TRACK)};
   if (n.y < -0.9 && across >= 0.0 && across <= ${f(RAIL_WIDE)}) {
     // The track from below: a lip on either side, and between them the slot the lamps hang in, out of which hardly any light comes back.
@@ -58,7 +58,7 @@ vec3 inTube(int stuff, vec3 p, vec3 n, vec2 at) {
   float z, far;
   if (stuff != ${id("metal")} || headAt(p, at, aim, r, z, far) < 0 || dot(r, n) > -0.7) return vec3(0.0);
   float out_ = max(z - ${f(HEAD.lens)}, 0.0);
-  return held(uLensLit, 1.5) * (400.0 * exp(-out_ / 0.006) + 110.0);
+  return held(uLensLit, 1.5) * (600.0 * exp(-out_ / 0.006) + 240.0);
 }
 `;
 

@@ -83,8 +83,8 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   a -= at.xyz;
   p = vec3(dot(p, X), p.y, dot(p, Z));
   a = vec3(dot(a, X), a.y, dot(a, Z));
-  // For each metre out from the wall the light comes so far aside, and the lamp is so wide.
-  float off = max(a.z - p.z, 0.05), lamp = ${f(LENS)} / off, least = 0.5 * wide + 0.0002;
+  // For each metre out from the wall the light comes so far aside, and the lamp is so wide: what shines round its lens softens the shadow, too.
+  float off = max(a.z - p.z, 0.05), lamp = ${f(1.4 * LENS)} / off, least = 0.5 * wide + 0.0002;
   vec2 way = (a.xy - p.xy) / off;
   if (own) {
     float up = z.y - p.z;

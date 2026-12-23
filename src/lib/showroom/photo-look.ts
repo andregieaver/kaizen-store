@@ -50,13 +50,15 @@ interface Mood {
  * evening it is all theirs.
  */
 const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.44, 1.12], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.15, deep: 1.25, glow: 0.02, spill: 8, corners: 0.03 },
+  daylight: { sky: [2.3, 2.3, 2.3], sun: [1.6, 1.48, 1.28], haze: 0.35, seen: 2.6, lamps: { spots: 0.3, strips: 0.12, halo: 0.0026 }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.02, spill: 8, corners: 0.03 },
   evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.024, 0.039, 0.084], low: [0.12, 0.085, 0.074] }, lamps: { spots: 1, strips: 0.15, halo: 0.0077 }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, spill: 0, corners: 0.05 },
   spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0016, 0.0033, 0.0075], low: [0.011, 0.008, 0.0062] }, lamps: { spots: 1.1, strips: 0.012, halo: 0.0064 }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, spill: 0, corners: 0.08 },
 };
 
 /** Strips are of a colder white than spots, as they are bought: so the wall above the pools is not of the same light as they are. */
 const WHITES: Record<LampKey, Triple> = { spots: [1, 1, 1], strips: [0.9, 1, 1.15], halo: [0.9, 1, 1.15] };
+/** And by day the spots are nearer to the daylight, as in a gallery with a glass roof: a frame's shadow, where only they are missing, would be blue. */
+const BY_DAY: Triple = [0.9, 1, 1.13];
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
 const SUN: Triple = [3.008, 3.075, 3.041];
@@ -96,7 +98,7 @@ export function photoLook(options: RoomOptions): PhotoLook {
   const roof = SKYLIGHTS[options.skylight];
   const tone = amounts(roof.tone);
   const up = (key: LampKey) => options[key] / LAMPS[key].level;
-  const lamp = (key: LampKey) => by(by(amounts(options[`${key}Colour`]), WHITES[key]), mood.lamps[key] * (key === "halo" ? Math.max(0, up(key) ** 3 - 1) : up(key) ** 2));
+  const lamp = (key: LampKey) => by(by(amounts(options[`${key}Colour`]), key === "spots" && mood.sun[1] > 0 ? BY_DAY : WHITES[key]), mood.lamps[key] * (key === "halo" ? Math.max(0, up(key) ** 3 - 1) : up(key) ** 2));
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
@@ -119,6 +121,17 @@ export function photoLook(options: RoomOptions): PhotoLook {
   };
 }
 
+/**
+ * How the light a lens scatters is shared out over glows that are each twice as wide as the one before, the narrowest two dots, in a picture so
+ * many dots high. Most of it lies close round what is bright: spread out evenly, the light of a white room would lie over all that is black in it.
+ */
+export function glowOf(height: number, most: number): number[] {
+  const count = Math.min(most, Math.max(4, Math.round(Math.log2(height / 10))));
+  const shares = Array.from({ length: count }, (_, k) => 1 / (1 + (2 ** (k + 1) * 400) / height));
+  const all = shares.reduce((sum, one) => sum + one, 0);
+  return shares.map((one) => one / all);
+}
+
 /** How much of each kind of light falls on the middle of a work, taken over all of them (`felt` in the tracer's `done.json`); of a spot's, only what comes by way of the room. */
 export type Felt = Partial<Record<LightName, Triple>>;
 /** The same in a room as most are, with chalk walls over concrete: for a light that does not say, and for the daylight's own colour indoors. */
@@ -132,7 +145,7 @@ const hangsIn = (look: PhotoLook, felt: Felt): Triple => LIGHTS.reduce((sum, nam
 /** The daylight where the works hang, as bright as it is there and in its own colour: without what the room's floor and walls make of it. */
 const plainly = (name: "sky" | "sun", felt: Triple = FELT[name]): Triple => by(FELT[name], brightness(felt) / brightness(FELT[name]));
 /** Of the colour an oak floor in the sun throws on the walls, or a green wall on the ceiling, so much is left in the daylight: with all of it chalk is orange. */
-const TINTED = 0.4;
+const TINTED = 0.25;
 /** What the sheet of a light is multiplied by in a room whose works feel `felt` of it: as strong as it is, and the daylight's with the rest of that colour taken back. */
 export function onSheet(name: LightName, light: Triple, felt: Triple | undefined): Triple {
   if (!felt || (name !== "sky" && name !== "sun")) return light;
