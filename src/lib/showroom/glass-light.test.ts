@@ -5,9 +5,12 @@ import type { GlassNumbers } from "./glass-light";
 import { glassOf, glassSheets, SILL_DEEP } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
 import { FRAMES, outerSize, planHanging } from "./hanging";
+import { openingOptions } from "./opening";
 import { BLIND, WINDOW } from "./options";
 import type { Triple } from "./options";
-import { SUN_WAY } from "./photo-look";
+import { gardenLit } from "./photo-garden";
+import { cameraFor, photoLook, SUN_WAY } from "./photo-look";
+import type { Felt } from "./photo-look";
 import { cross, dot } from "./solid";
 
 /** The sun that comes through the photoreal room's windows (D1080): the shader's sum against the glass as it stands there. */
@@ -136,5 +139,26 @@ describe("the sun through the garden's glass", () => {
     // Where the sun stands behind the wall, nothing of it is on that wall.
     expect(bright([0, 0, 1], [open])).toBeLessThan(bright([0, 0, -1], [open]));
     expect(bright([-1, 0, 0], [])).toBe(0);
+  });
+});
+
+describe("the garden behind the glass, in the camera's light", () => {
+  // What the tracer says of the light on the works of a room with a window wall, in its `done.json`.
+  const felt = { sky: [0.1327, 0.1457, 0.164], sun: [0.3367, 0.3176, 0.2628], spots: [0.0676, 0.0616, 0.0526], strips: [0.1952, 0.1779, 0.1512], halo: [0.0627, 0.0563, 0.0473] } as Felt;
+  /** How many times as bright as a well lit wall something outside is that throws back so much green light, white stone in the sun just short of 1. */
+  const beside = (mood: "daylight" | "evening" | "spotlight", of: number) => {
+    const options = { ...openingOptions({ works: [] }), mood, garden: true };
+    const [, green, , over] = gardenLit(mood);
+    return (green * of + over) / cameraFor(options, photoLook(options), felt).usual;
+  };
+
+  it("is far too bright by day: stone burns out, and the lawn is as pale as the walls", () => {
+    expect(Math.log2(beside("daylight", 0.9))).toBeGreaterThan(2.5);
+    expect(beside("daylight", 0.05)).toBeGreaterThan(0.7);
+    expect(beside("daylight", 0.05)).toBeLessThan(2);
+  });
+
+  it("is dark in the evening, when the lamps light the room", () => {
+    for (const mood of ["evening", "spotlight"] as const) expect(beside(mood, 0.9)).toBeLessThan(0.6);
   });
 });
