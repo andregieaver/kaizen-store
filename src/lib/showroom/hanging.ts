@@ -9,7 +9,9 @@
 // to right as a visitor faces it. The two walls the passage goes through are left bare.
 
 export const HANGING = {
-  eyeHeight: 1.5, // the centre line of the works, and the height of the visitor's eyes
+  centre: 1.5, // the centre line of the works
+  eyeHeight: 1.6, // the height of the visitor's eyes: a little over that line, or the horizon would run through the middle of every work
+  tilt: 0.04, // height over distance: no work is looked down or up at more steeply, or its frame would stand askew. The eyes stoop to a small one, as people do, and go along with one hung high or low
   minBottom: 0.45, // a tall work is raised until its lower edge clears this
   gap: 1.1, // the least wall between two works
   gapMax: 2.3, // the most wall between two works; with more to spare the group is centred
@@ -349,7 +351,7 @@ export function planHanging(items: readonly Work[], options: HangingOptions = {}
     group.forEach((i, n) => {
       const item = items[i];
       const s = centres[n];
-      placements[i] = hungAt(i, item, run, s, Math.max(o.eyeHeight, item.h / 2 + o.minBottom));
+      placements[i] = hungAt(i, item, run, s, Math.max(o.centre, item.h / 2 + o.minBottom));
     });
   });
   return { rooms, passage, runs, placements, focal, ...glassOf(rooms, o, h), hand: handOf(o) };
@@ -481,7 +483,7 @@ function planByHand(items: readonly Work[], o: Laid, two: boolean, atLeast: numb
         const at = spread(group, pieces, stretches[q], free);
         group.forEach((n, m) => {
           const [i, item, on] = [loose[n], pieces[n], stretches[q]];
-          placements[i] = hungAt(i, item, runs[on.of], on.from + at[m], Math.max(o.eyeHeight, item.h / 2 + o.minBottom));
+          placements[i] = hungAt(i, item, runs[on.of], on.from + at[m], Math.max(o.centre, item.h / 2 + o.minBottom));
         });
       });
     }
@@ -520,7 +522,8 @@ export function standpoint(p: HungWork, room: RoomBounds, view: StandView, optio
   const across = p.nx !== 0 ? room.x : room.z;
   const distance = clamp(whole, 1.15, across - o.wallClearance);
   const stand = inRoom(p.x + p.nx * distance, p.z + p.nz * distance, room, o);
-  return { x: stand.x, y: p.y, z: stand.z, tx: p.x, ty: p.y, tz: p.z, distance };
+  const y = clamp(o.eyeHeight, p.y - o.tilt * distance, p.y + o.tilt * distance);
+  return { x: stand.x, y, z: stand.z, tx: p.x, ty: p.y, tz: p.z, distance };
 }
 
 /** A piece of glass on the garden, as the room's settings name it: the first room's, and the second room's. */

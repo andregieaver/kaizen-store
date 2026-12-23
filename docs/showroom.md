@@ -115,7 +115,8 @@ designs come later.
 - **Which works.** A product grid's own choice (`showroomList()`: categories, tags, order, number), read where the page is shown in the
   shopper's market, so the works are prerendered with the page. Only products with a picture hang, at most 30. Up to 8 hang in one room;
   more open a second through a passage, unless the owner chose.
-- **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, at least 1.1 m of
+- **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
+  visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
   (`hungSize()`): its longest side is its product's longest side (D1050; on the wall at least 10 cm and at most 3 m,
   `SHOWROOM_HUNG_CM`), or 70 cm for a work without a size (the owner's 20 to 200).
