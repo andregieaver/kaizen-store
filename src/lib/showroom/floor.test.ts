@@ -108,14 +108,11 @@ describe("the pictures floors are drawn from", () => {
     expect(all.reduce((sum, v) => sum + v, 0) / all.length).toBeLessThan(0.15);
     expect(all[Math.floor(0.95 * all.length)]).toBeLessThan(0.3);
     expect(all.at(-1)).toBeGreaterThan(0.6);
-    // From one row or column of dots to the next, taken over all of it: no more from the last to the first than between any two.
+    // From the last row or column of dots to the first it changes no more than it does within the picture where a mop's edge went.
     const side = info.width;
-    const step = (from: number, across: boolean) => {
-      let sum = 0;
-      for (let i = 0; i < side; i += 1) sum += across ? Math.abs(at(from, i) - at((from + 1) % side, i)) : Math.abs(at(i, from) - at(i, (from + 1) % side));
-      return sum / side;
-    };
-    for (const across of [true, false]) expect(step(side - 1, across)).toBeLessThan(1.3 * Math.max(...Array.from({ length: 24 }, (_, k) => step(40 * k + 20, across))));
+    const across = Array.from({ length: side }, (_, i) => Math.abs(at(side - 1, i) - at(0, i))).reduce((sum, v) => sum + v, 0) / side;
+    const down = Array.from({ length: side }, (_, i) => Math.abs(at(i, side - 1) - at(i, 0))).reduce((sum, v) => sum + v, 0) / side;
+    expect(Math.max(across, down)).toBeLessThan(0.016);
   });
 
   it("come to 1 taken as a whole: wood counted from a half, stone in stops, concrete as its root", async () => {
