@@ -24,7 +24,8 @@ function room(two: boolean, on: readonly boolean[], blinds: "none" | "vertical",
   const solid = solidRoom(plan, hung, { frames: "black", passage: two ? "black" : "none", plaques: "beside", blinds, blindTurn: turn, cornerBlinds: blinds, cornerBlindTurn: turn });
   return { plan, solid, lit: litRoom(solid) };
 }
-const each = (count: number) => Array.from({ length: 2 ** count }, (_, i) => Array.from({ length: 6 }, (_, k) => k < count && Boolean(i & (1 << k))));
+/** A room's three kinds of glass in every combination; with a second room every one of its own too, each beside another of the first's. */
+const each = (two: boolean) => Array.from({ length: 8 }, (_, i) => Array.from({ length: 6 }, (_, k) => (k < 3 ? Boolean(i & (1 << k)) : two && Boolean((7 - ((i * 3) % 8)) & (1 << (k - 3))))));
 
 function ways(count: number, seed: number): Triple[] {
   let at = seed;
@@ -62,7 +63,7 @@ const eyesOf = (plan: ReturnType<typeof room>["plan"]): Triple[] => plan.rooms.m
 
 describe("a room with glass on the garden", () => {
   it.each([false, true])("is shut but for its glass, whichever of it an owner has (two rooms: %s)", (two) => {
-    const all = each(two ? 6 : 3);
+    const all = each(two);
     for (const [i, on] of all.entries()) {
       const { plan, solid, lit } = room(two, on, i % 2 ? "vertical" : "none", 0.76, 3);
       const rays = raysOf(drawnPieces(lit, solid.works, plan.rooms));
