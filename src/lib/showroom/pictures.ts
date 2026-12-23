@@ -38,6 +38,16 @@ export function painted(dots: ArrayLike<number>): number {
   return Math.min(1, Math.max(0, (apart - 0.016) / 0.022));
 }
 
+// How such words begin, and how they end, in the languages of most stores here ("Leinwanddruck", "lerretstrykk"). No "impression": painters call their paintings that.
+const BEGINS = "photo|foto|poster|plak[aá]t|affiche|juliste|valokuv|gicl[eé]e|litho|litogra|s[eé]rigra|estampe|stampa|tirage|aquatint|akvatint|etching|radier|etsning|woodcut|woodblock|holzschnitt|tresnitt|träsnitt|watercolo|aquarel|akvarel|akwarel|acquerel|acuarel";
+const ENDS = "prints?|printed|drucke?|trykk|tryk|tryck|druk|tisk";
+const FLAT = new RegExp(`(^|[^\\p{L}])(${BEGINS})|(${ENDS})($|[^\\p{L}])`, "iu");
+/**
+ * Whether a work's title or label says that it was printed, photographed or laid on thinly in water: then it gets no strokes of a brush, however many hues it has. Who
+ * buys a print on canvas is not to be shown paint that lies thick.
+ */
+export const saysFlat = (words: readonly string[]): boolean => words.some((line) => FLAT.test(line));
+
 export function pictureLoader({
   pictures,
   uniforms,

@@ -565,7 +565,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     plan: () => plan,
     rows: () => blindRows,
     garden: () => garden,
-    mirrors: () => mirrorsNow(),
+    // The photoreal look follows its mirrors by itself: what counts there is whether they are any.
+    mirrors: () => (photo.on() ? { floorCopy: false, floorSharp: FLOORS[options.floor].mirror === true, ceiling: options.ceiling === "mirror" } : mirrorsNow()),
   });
 
   // Stands the garden before the glass, or sees no further than the walls where there is none.
