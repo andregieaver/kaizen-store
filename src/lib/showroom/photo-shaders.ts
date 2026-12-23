@@ -759,6 +759,12 @@ void main() {
   // The programs that follow rays come a few seconds after the others: until then a thing that mirrors is drawn by those, and what it mirrors comes in softly.
   if (comes) sum = mix(before, sum, uMirrored);
 
+#ifdef DULL
+  // Only what the floor mirrors: its own light stands in the large picture.
+  outColor = vec4(min(sum, vec3(200.0)), 1.0);
+  outFar = vec2(min(reach, 60.0), s.rough);
+  handOver();
+#else
   // What is looked at itself, in the light that was found for it.
 #ifdef WORK
   if (OF == ${id("card")}) {
@@ -793,11 +799,6 @@ void main() {
     vec3 h = facet(V, s.n, s.rough, fract(shift.yx + mod(uFrame * 8.0 + float(j) + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910)), w), way = reflect(-V, h);
     if (dot(way, s.n) > 0.0) sum += 0.125 * w * gloss * fresnel(s.f0, max(dot(V, h), 0.0)) * sunAlong(start, way);
   }
-#ifdef DULL
-  outColor = vec4(min(sum, vec3(200.0)), 1.0);
-  outFar = vec2(min(reach, 60.0), s.rough);
-  handOver();
-#else
   vec3 all = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
   // Pressed first, then mixed, as the pictures at rest add up: or in the sun, where all is burnt out, no more than single dots would be left of the line.
   if (joint > 0.0) all = mix(all, pressed(shade), joint);
