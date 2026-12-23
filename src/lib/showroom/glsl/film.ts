@@ -68,7 +68,7 @@ vec3 toScreen(vec3 v) { return mix(12.92 * v, 1.055 * pow(max(v, 1e-5), vec3(1.0
 vec3 ownColour(vec3 own, vec3 L) {
   float light = max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.0);
   vec3 y = own * uCast * 0.93 * pow(light, 0.85);
-  y = mix(y, 0.7 + 0.29 * (1.0 - exp(-(y - 0.7) / 0.29)), step(0.7, y));
+  y = mix(y, 0.7 + 0.27 * (1.0 - exp(-(y - 0.7) / 0.27)), step(0.7, y));
   y = mix(y, vec3(dot(y, vec3(1.0 / 3.0))), KEPT);
   vec3 v = deepened(sameHue(y, uncurve(y)), 1.0 / uDeep);
   float much = mixed(v);

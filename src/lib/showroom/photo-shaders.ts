@@ -403,7 +403,7 @@ void main() {
   bool matt = plaster || afar || OF == ${id("slat")} || OF == ${id("seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
   // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
-  // What goes astray on a mirror's grease or its ground edges is held as short as what a dark wall mirrors.
+  // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
 #ifdef WORK
   // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on.
