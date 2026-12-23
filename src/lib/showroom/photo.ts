@@ -575,7 +575,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
     film.uniforms.uGlow.value = look.glow;
     film.uniforms.uLines.value.set(...look.lines);
-    half.uniforms.uSpill.value = look.spill;
     film.uniforms.uCorners.value = look.corners;
     return Promise.all([mixLights(), look.sun[1] > 0 ? clouds() : null]).then(() => undefined);
   }
@@ -626,7 +625,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const adds = fine && renderer.extensions.has("EXT_float_blend");
   if (adds) Object.assign(average, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ConstantAlphaFactor, blendDst: THREE.OneMinusConstantAlphaFactor });
   const summed = () => sums[count % sums.length].texture;
-  const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uSpill: { value: 0 }, uUsual: uniforms.uUsual, uPressed: { value: true } });
+  const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
   const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
   const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.

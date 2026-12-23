@@ -129,8 +129,7 @@ void main() { outColor = mix(texture(uBefore, vUv), clamp(texture(uNow, vUv), -1
 
 /**
  * A picture half as large, for the glow round what is very bright: one after the other, down to a few dots across. The lit strips go along by
- * themselves, as the fourth number: how much of a dot one fills. Its light is far more than a picture that is added up pressed can tell. And a
- * patch of sun counts for as much more as was held back of it (held, in the room's own shader): its light spills over its edge.
+ * themselves, as the fourth number: how much of a dot one fills. Its light is far more than a picture that is added up pressed can tell.
  */
 export const HALF_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -140,22 +139,11 @@ out vec4 outColor;
 uniform sampler2D uFrom;
 uniform vec2 uStep;
 uniform vec4 uShare;
-uniform float uSpill, uUsual;
 uniform bool uPressed;
 ${PRESSED}${OUTSIDE}
 void main() {
   vec4 s = vec4(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
-    vec2 at = vUv + vec2(x, y) * uStep;
-    vec4 c = texture(uFrom, at);
-    if (uPressed) {
-      vec3 v = whole(c, at);
-      float most = max(v.r, max(v.g, max(v.b, 1e-4))) / uUsual;
-      if (c.a < 0.002) v *= 1.0 + uSpill * smoothstep(0.85, 1.0, most) / max(most, 1.0);
-      c = vec4(v, max(-c.a, 0.0));
-    }
-    s += c * float((2 - abs(x)) * (2 - abs(y)));
-  }
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? vec4(whole(c, at), max(-c.a, 0.0)) : c) * float((2 - abs(x)) * (2 - abs(y))); }
   outColor = s / 16.0 * uShare;
 }`;
 /**
@@ -200,7 +188,8 @@ vec4 moving() {
   return clamp(sum / (bc.x * bc.y + (a.x + d.x) * bc.y + bc.x * (a.y + d.y)), 0.0, 1.0);
 }
 // The noise of the camera's sensor, a dot and a half wide: x of its brightness, y and z of its colours. It stands still. It is a third of the
-// least step an eye can tell, and no grain: a wall in a photograph is not of one number from end to end, that is all.
+// least step an eye can tell, and no grain: a wall in a photograph is not of one number from end to end, that is all. It is also what hides the
+// steps between one of the screen's 255 and the next: a pattern laid on for that is a cloth's weave on every wall as soon as a picture is made larger.
 vec3 noise() {
   vec3 sum = vec3(0.0);
   for (int k = 0; k < 4; k++) {
@@ -223,6 +212,5 @@ void main() {
   vec3 o = toScreen(shown(x));
   vec3 stray = noise();
   o += (stray.x + 0.35 * vec3(stray.y, -0.5 * (stray.y + stray.z), stray.z)) * mix(0.9, 0.4, smoothstep(0.1, 0.95, dot(o, vec3(0.2126, 0.7152, 0.0722)))) / 255.0;
-  float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
-  outColor = vec4(o + d / 255.0, 1.0);
+  outColor = vec4(o, 1.0);
 }`;
