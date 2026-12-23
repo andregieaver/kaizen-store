@@ -9,6 +9,11 @@ const THREAD = 0.00074;
 /** The least a work's edges are taken off, in metres: a bar of a frame, and cloth turned round a stretcher. */
 const ROUND = { bar: 0.0009, cloth: 0.0022 };
 
+/** How much of each of four dots in a row there is at t of the way from the second to the third: a curve through all four that is as light and as dark as they are. */
+export const CURVED = "vec2 w0 = t * (-0.5 + t * (1.0 - 0.5 * t)), w1 = 1.0 + t * t * (-2.5 + 1.5 * t), w2 = t * (0.5 + t * (2.0 - 1.5 * t)), w3 = t * t * (-0.5 + 0.5 * t);";
+/** How much paint leans for so great a change c of light and dark: a stroke's small one shows whole, a hard edge between two colours hardly. */
+export const STROKE = "vec2 lean = -c / (1.0 + 7.0 * dot(c, c));";
+
 export const WORKS = /* glsl */ `
 // How much a surface turns away so near its edge, and how much of that a dot as wide as this one still shows.
 float turnsAt(float far, float round_, float wide) {
@@ -31,7 +36,7 @@ vec3 fileAt(vec2 at, vec2 size, float wide) {
   float curved = smoothstep(1.0, 1.5, size.x / (dots.x * wide));
   if (curved <= 0.0) return plain;
   vec2 p = at * dots, c = floor(p - 0.5) + 0.5, t = p - c;
-  vec2 w0 = t * (-0.5 + t * (1.0 - 0.5 * t)), w1 = 1.0 + t * t * (-2.5 + 1.5 * t), w2 = t * (0.5 + t * (2.0 - 1.5 * t)), w3 = t * t * (-0.5 + 0.5 * t);
+  ${CURVED}
   vec2 w = w1 + w2, a = (c - 1.0) / dots, b = (c + w2 / w) / dots, d = (c + 2.0) / dots;
   vec3 sum = textureLod(uPicture, b, 0.0).rgb * w.x * w.y
     + textureLod(uPicture, vec2(a.x, b.y), 0.0).rgb * w0.x * w.y + textureLod(uPicture, vec2(d.x, b.y), 0.0).rgb * w3.x * w.y
@@ -39,13 +44,14 @@ vec3 fileAt(vec2 at, vec2 size, float wide) {
   return mix(plain, max(sum / (w.x * w.y + (w0.x + w3.x) * w.y + w.x * (w0.y + w3.y)), 0.0), curved);
 }
 
-float weight(vec2 at, float level) { return log(dot(textureLod(uPicture, at, level).rgb, vec3(0.3, 0.6, 0.1)) + 0.05); }
+float weight(vec2 at, float level) { return log(dot(textureLod(uPicture, at, level).rgb, vec3(0.3, 0.6, 0.1)) + 0.08); }
 // Which way paint leans that a brush put on, told by the file's own light and dark: light paint lies thicker than dark. A small change from one
 // dot to the next is a stroke; where a colour ends sharply at another it may lie as flat as a print, and nothing is made of it.
 vec2 strokesAt(vec2 at, vec2 size, float reach, float level) {
   vec2 e = reach / size;
   vec2 c = vec2(weight(at + vec2(e.x, 0.0), level) - weight(at - vec2(e.x, 0.0), level), weight(at + vec2(0.0, e.y), level) - weight(at - vec2(0.0, e.y), level));
-  return -c / (1.0 + dot(c, c) * 7.0);
+  ${STROKE}
+  return lean;
 }
 
 // Linen under the paint: one thread over, the next under, none quite as thick as its neighbour nor quite straight.
@@ -58,11 +64,11 @@ vec2 linenAt(vec2 q) {
 // Paint on its cloth. q: metres from its middle. Its own colour is returned.
 vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   vec3 own = fileAt(at, size, wide);
-  vec2 q = (at - 0.5) * size, lean = 0.04 * (texture(uPlaster, q / 2.3 + 0.17 * float(uWork)).rg - 0.5);
+  vec2 q = (at - 0.5) * size, lean = 0.08 * (texture(uPlaster, q / 2.3 + 0.17 * float(uWork)).ba - 0.5);
   float seen = 1.0 - smoothstep(0.0012, 0.0042, wide), dark = 1.0 - smoothstep(0.0, 0.25, dot(own, vec3(0.3, 0.6, 0.1)));
   if (seen > 0.0) {
     float dot_ = size.x / float(textureSize(uPicture, 0).x), fine = max(0.9 * dot_, wide), level = max(log2(fine / dot_), 0.0);
-    lean += seen * (0.62 * strokesAt(at, size, fine, level) + 0.46 * strokesAt(at, size, 3.2 * fine, level + 1.4));
+    if (uPainted > 0.0) lean += seen * uPainted * (0.62 * strokesAt(at, size, fine, level) + 0.46 * strokesAt(at, size, 3.2 * fine, level + 1.4));
     // Where the paint is thin the cloth shows through it; where it is thick, or a stroke lies over it, it does not.
     float close = 1.0 - smoothstep(0.0003, 0.00062, wide);
     if (close > 0.0) {
@@ -72,7 +78,7 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
   }
   s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
   // Varnish: a broad soft sheen, a little sharper on dark paint, and nowhere the same for long.
-  s.rough = mix(0.43, 0.35, dark) + 0.05 * (texture(uPlaster, q / 0.7 + 0.3).g - 0.5);
+  s.rough = mix(0.43, 0.35, dark) + 0.12 * (texture(uPlaster, q / 1.4 + 0.3).b - 0.5);
   // On the move there is one picture a moment: what glints would flicker, so its light is spread instead.
   if (uRest < 0.5) s.rough = min(0.45, s.rough + 0.25 * length(lean));
   s.f0 = 0.03;
@@ -81,7 +87,7 @@ vec3 paintSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
 
 // A print behind its glass: a sheet held at its upper edge is never quite flat.
 vec3 paperSeen(inout Face s, vec3 X, vec2 at, vec2 size, float wide) {
-  vec2 lean = 0.09 * (texture(uPlaster, (at - 0.5) * size / 3.1 + 0.29 * float(uWork)).rg - 0.5);
+  vec2 lean = 0.18 * (texture(uPlaster, (at - 0.5) * size / 3.1 + 0.29 * float(uWork)).ba - 0.5);
   s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
   return fileAt(at, size, wide);
 }
@@ -130,7 +136,8 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, float wide) {
     vec2 wave = texture(uPlaster, vec2(run / 0.05, along / 1.9) + board).rg - 0.5;
     s.n += 0.02 * (aside * wave.x + (lying ? X : vec3(0.0, 1.0, 0.0)) * wave.y);
     s.rough *= 0.92 + 0.2 * wave.x;
-    s.tone *= 0.985 + 0.03 * board;
+    // White lacquer is never as white as the paper within it, nor as the wall behind in the same light.
+    s.tone *= (0.985 + 0.03 * board) * mix(1.0, 0.86, smoothstep(0.2, 0.6, s.tone.g));
   }
   s.n = normalize(s.n);
   if (front) {

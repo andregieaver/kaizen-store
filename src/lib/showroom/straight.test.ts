@@ -7,7 +7,7 @@ import { SUN_WAY } from "./photo-look";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { long, solidRoom, STUFFS, type SolidWork } from "./solid";
-import { closesFor, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, LIVE, roofNumbers, shareOf, spotAt, type View } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, LIVE, roofNumbers, shareOf, spotAt, type View } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -144,6 +144,39 @@ describe("the sun", () => {
     expect(seen).toBeGreaterThan(300);
     // The two may only differ on the very edges, where one counts a millimetre of rubber that the other does not.
     expect(off / tried).toBeLessThan(0.012);
+  });
+});
+
+describe("the paint", () => {
+  it("is told where the walls stand that the light was traced for: it fills the corners where two of them meet", () => {
+    for (const count of [6, 20]) {
+      const { plan, drawn } = room(count);
+      const { walls } = roofNumbers(plan.rooms, SUN_WAY);
+      plan.rooms.forEach((one, i) => {
+        const plaster = drawn.filter((piece) => piece.stuff === "wall" && Math.abs(piece.o[2] - one.cz) < one.z / 2 + 1e-6);
+        const [left, right, far, near] = walls[i];
+        // Each of the four has a wall on it that faces the middle of the room.
+        for (const [axis, at, way] of [[0, left, 1], [0, right, -1], [2, far, 1], [2, near, -1]] as const) {
+          const there = plaster.filter((piece) => Math.abs(facing(piece)[axis] - way) < 1e-6 && Math.abs(piece.o[axis] - at) < 1e-6);
+          expect(there.length, `the wall at ${at} of room ${i} with ${count} works`).toBeGreaterThan(0);
+        }
+      });
+      // A room that is not there has no walls, or its paint would be looked for in the first one.
+      if (plan.rooms.length === 1) expect(walls[1]).toEqual([0, 0, 0, 0]);
+    }
+  });
+
+  it("is told where the plaster ends at the opening between the rooms: its edges are worn there and nowhere else", () => {
+    const { plan, drawn } = room(20);
+    const [half, high, south, north] = doorNumbers(plan.passage);
+    const inside = drawn.filter((piece) => piece.stuff === "wall" && piece.o[2] < south - 0.001 && piece.o[2] > north + 0.001);
+    expect(inside.length).toBeGreaterThan(0);
+    for (const piece of inside) {
+      const n = facing(piece);
+      if (Math.abs(n[0]) > 0.5) expect(Math.abs(piece.o[0])).toBeCloseTo(half, 6);
+      if (n[1] < -0.5) expect(piece.o[1]).toBeCloseTo(high, 6);
+    }
+    expect(doorNumbers(room(6).plan.passage)).toEqual([0, 0, 0, 0]);
   });
 });
 

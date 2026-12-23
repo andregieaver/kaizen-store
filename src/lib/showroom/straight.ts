@@ -2,10 +2,10 @@
 // reach each piece of the room and which works can stand in their way, so a dot on a wall asks after three lamps and not after thirty, and
 // what the roof's glazing lets past of the sun. Pure arithmetic, no three.js.
 
-import type { PlanRoom } from "./hanging";
+import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
-import { GLAZING, REVEAL, WELL_DEEP } from "./options";
+import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
 import type { Pair, Triple } from "./options";
 import { beam, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, SpotLamp, Stuff } from "./solid";
@@ -161,10 +161,13 @@ export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumber
   };
 }
 
+/** The opening between the rooms as the paint knows it: half its width and its height, where the plaster ends, and the two walls it is in; nothing where there is none. */
+export const doorNumbers = (passage: HangingPlan["passage"]): Four => (passage ? [passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north] : [0, 0, 0, 0]);
+
 /** What a camera sees: where it is, its way ahead, to the right and up, and half its picture's width and height a metre off. */
 export interface View { eye: Triple; ahead: Triple; right: Triple; up: Triple; half: Pair }
 /** What is left of a flat shape, its corners in turn, where `inside` is not below nothing. */
-const cut = (shape: readonly Triple[], inside: (p: Triple) => number): Triple[] =>
+export const cut = (shape: readonly Triple[], inside: (p: Triple) => number): Triple[] =>
   shape.flatMap((p, i) => {
     const q = shape[(i + 1) % shape.length];
     const [a, b] = [inside(p), inside(q)];
@@ -185,9 +188,15 @@ export function shareOf(corners: readonly Triple[], { eye, ahead, right, up, hal
   return Math.abs(flat.reduce((sum, [x, y], i) => sum + x * flat[(i + 1) % flat.length][1] - flat[(i + 1) % flat.length][0] * y, 0)) / 8;
 }
 
-/** How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). */
-export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, besides = 0): number {
+/**
+ * How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in
+ * any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). `mirrors`: whether the floor is
+ * one, and the ceiling. A mirror shows all that is bright a second time, and the sun that falls on a mirror floor goes on to the walls.
+ */
+export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, besides = 0, mirrors: readonly [boolean, boolean] = [false, false]): number {
   let [bright, sky] = [besides, 0];
+  const twin = (shape: readonly Triple[], up: number) => shape.map(([x, y, z]): Triple => [x, 2 * up - y, z]);
+  const seen = (shape: readonly Triple[], overhead = false) => shareOf(shape, view) + (mirrors[0] ? 0.8 * shareOf(twin(shape, 0), view) : 0) + (mirrors[1] && !overhead ? 0.8 * shareOf(twin(shape, high[1]), view) : 0);
   roof.forEach(([x, z, a, b], i) => {
     if (a === 0) return;
     const [left, right, far, near] = walls[i];
@@ -195,14 +204,17 @@ export function closesFor(view: View, { roof, rim, high, walls }: RoofNumbers, w
     const opening = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
     /** Where the sun's light lands on a surface `off` that way from each corner of the opening, as far as that surface goes. */
     const lands = (off: (p: Triple) => number, ...ends: [number, number, number][]): number => {
-      const shape = opening.map((p): Triple => [0, 1, 2].map((k) => p[k] - way[k] * off(p)) as Triple);
-      return shareOf(ends.reduce((rest, [k, least, most]) => cut(cut(rest, (p) => p[k] - least), (p) => most - p[k]), shape), view);
+      const on = (from: readonly Triple[], sun: Triple) => {
+        const shape = from.map((p): Triple => [0, 1, 2].map((k) => p[k] - sun[k] * off(p)) as Triple);
+        return seen(ends.reduce((rest, [k, least, most]) => cut(cut(rest, (p) => p[k] - least), (p) => most - p[k]), shape));
+      };
+      return on(opening, way) + (mirrors[0] ? 0.8 * on(twin(opening, 0), [way[0], -way[1], way[2]]) : 0);
     };
     // The sun stands to the right and in front, so its light goes to the floor, the wall on the left and the one ahead.
-    const up = shareOf(at(high[1], [-a, a, -b, b]), view);
+    const up = seen(at(high[1], [-a, a, -b, b]), true);
     sky += up;
     bright += up
-      + 0.7 * lands((p) => p[1] / way[1], [0, left, right], [2, far, near])
+      + (mirrors[0] ? 0 : 0.7 * lands((p) => p[1] / way[1], [0, left, right], [2, far, near]))
       + lands((p) => (p[0] - left) / way[0], [1, 0, high[1]], [2, far, near])
       + lands((p) => (p[2] - far) / way[2], [1, 0, high[1]], [0, left, right]);
   });

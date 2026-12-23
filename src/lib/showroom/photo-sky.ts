@@ -47,8 +47,16 @@ export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: S
     scene.clear();
   };
 
+  /** Where the clouds are by the clock, told to whatever draws them: the panes themselves, and a mirror under them. */
+  function drift(clock: number, to: Record<"uDrift" | "uAge", THREE.IUniform>) {
+    // Counted here, where a day's seconds are still exact, and only as far as the shader needs them.
+    const { drift: gone, age } = cloudsAt(clock);
+    (to.uDrift.value as THREE.Vector4).set(...gone);
+    to.uAge.value = age;
+  }
+
   const outside: Outside = {
-    // Clouds are soft: on a large screen half as many dots each way do.
+    // Clouds are soft: where the dots are small half as many each way do.
     fine: false,
     seen(camera) {
       inView.setFromProjectionMatrix(seenFrom.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
@@ -59,9 +67,7 @@ export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: S
     // After sunset there is nothing up there that moves.
     moves: () => uniforms.uSunLit.value.y > 0 && uniforms.uClouds.value !== null,
     draw(camera, _target, clock) {
-      const { drift, age } = cloudsAt(clock);
-      uniforms.uDrift.value.set(...drift);
-      uniforms.uAge.value = age;
+      drift(clock, uniforms);
       renderer.render(scene, camera);
     },
   };
@@ -70,6 +76,7 @@ export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: S
     material,
     uniforms,
     outside,
+    drift,
     /** The room's roof has these panes now: the flat sheet each opening's glass is. `doors`: how high the passage between the rooms is, or nothing. */
     glaze(pieces: readonly Piece[], roof: Pick<RoofNumbers, "roof" | "panes" | "walls">, doors: number) {
       clear();

@@ -96,6 +96,32 @@ describe("the room as solid things", () => {
     }
   });
 
+  it("shows the way out over the opening of the second room, and a camera that no lamp shines through", () => {
+    const { plan, solid } = room(20);
+    // The shader draws a plate by its kind, told ten metres off for each: the sign is the fourth.
+    const signs = <T extends Pick<Piece, "stuff" | "at">>(sheets: readonly T[]) => sheets.filter((sheet) => sheet.stuff === "plate" && Math.floor(sheet.at[0] / 10 + 0.5) === 4);
+    expect(signs(room(6).solid.sheets)).toHaveLength(0);
+    const [sign, ...more] = signs(solid.sheets);
+    expect(more).toHaveLength(0);
+    const [passage, second] = [plan.passage!, plan.rooms[1]];
+    const lit = litRoom(solid);
+    // Whoever looks up at it from the second room sees it, over the opening and not in it.
+    const eye: Triple = [second.cx + 0.4, 1.6, second.cz];
+    const middle: Triple = [second.cx, passage.h + 0.13, passage.north];
+    const seen = met(lit, eye, [middle[0] - eye[0], middle[1] - eye[1], middle[2] - eye[2]])!;
+    expect(signs([seen.piece])).toHaveLength(1);
+    expect(sign.o[1]).toBeGreaterThan(passage.h);
+
+    for (const one of plan.rooms) {
+      const under: Triple = [one.cx + 0.62 - one.x / 2 + 0.01, 1.5, one.cz + 0.62 - one.z / 2 + 0.01];
+      const over = met(lit, under, [0, 1, 0])!;
+      expect(over.piece.stuff).toBe("metal");
+      expect(1.5 + over.far).toBeCloseTo(one.h - 0.043, 6);
+    }
+    // From every lamp to its work the way is free: the camera hangs closer to the wall than the lamps, and higher than their light goes.
+    for (const spot of solid.spots) expect(["work", "mount"]).toContain(met(lit, spot.at, spot.aim)!.piece.stuff);
+  });
+
   it("turns every lamp's lens to its work, and closes its head behind", () => {
     const { plan, solid } = room(12, "white", "slats");
     const lit = litRoom(solid);

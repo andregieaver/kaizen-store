@@ -58,25 +58,7 @@ uniform sampler2D uFrom;
 float third(int k) { int wide = textureSize(uFrom, 0).x; return texelFetch(uFrom, ivec2(vUv * float(wide - ${2 * CLOUD_RIM})) + ${CLOUD_RIM} + ivec2(0, wide * k), 0).r; }
 void main() { outColor = vec4(third(0), third(1), third(2), 1.0); }`;
 
-/**
- * The live sky. Two layers of photographed cloud drift over one another, each at its own pace: high ice and small flocks, slow, and under them
- * heaped clouds. A heap never just goes by: a slow, broad wave wears it away from its edges here, while another stands up beside it, and its
- * edge is always changing a little.
- */
-export const SKY_LIVE = /* glsl */ `
-uniform sampler2D uClouds;
-uniform vec3 uSkyLit, uAfter, uSunLit, uSunWay;
-uniform float uHaze, uAge;   // uAge: the clouds' clock, in lives of a cloud
-uniform vec4 uDrift;         // how far the low layer has gone, and the high one, in tiles
-uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
-float speck(vec3 p) { uvec3 q = uvec3(ivec3(floor(p)) + 20000); return float(pcg(q.x + pcg(q.y + pcg(q.z)))) / 4294967296.0; }
-float noise(vec3 p) {
-  vec3 i = floor(p), f = p - i;
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(speck(i), speck(i + vec3(1, 0, 0)), f.x), mix(speck(i + vec3(0, 1, 0)), speck(i + vec3(1, 1, 0)), f.x), f.y),
-             mix(mix(speck(i + vec3(0, 0, 1)), speck(i + vec3(1, 0, 1)), f.x), mix(speck(i + vec3(0, 1, 1)), speck(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
-${LATE}
+const DAY = /* glsl */ `
 // The open sky, as the CIE has a clear one: darkest a quarter of a turn from the sun, and paler as it is brighter.
 vec3 openSky(float up, float toSun) {
   float off = acos(clamp(toSun, -1.0, 1.0));
@@ -119,6 +101,37 @@ vec3 daySky(vec3 d) {
   c += vec3(1.0, 0.96, 0.88) * (2.0 * exp(-(1.0 - toSun) * 260.0) + 1500.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);
   return c * uSkyLit;
 }
+`;
+
+/** The live sky's own numbers and clouds, for a shader that has all else of it: a mirror shows the sky as the roof's glass does (`mirror.ts`). */
+export const SKY_IN_MIRROR = /* glsl */ `
+uniform sampler2D uClouds;
+uniform float uAge, uBare;
+uniform vec4 uDrift;
+// How wide a dot is on the clouds is not known in the middle of a ray's way: they are read at one fineness.
+vec4 cloudsAt(vec2 at) { return textureLod(uClouds, at, 0.7); }
+${DAY.replaceAll("texture(uClouds, ", "cloudsAt(")}`;
+
+/**
+ * The live sky. Two layers of photographed cloud drift over one another, each at its own pace: high ice and small flocks, slow, and under them
+ * heaped clouds. A heap never just goes by: a slow, broad wave wears it away from its edges here, while another stands up beside it, and its
+ * edge is always changing a little.
+ */
+export const SKY_LIVE = /* glsl */ `
+uniform sampler2D uClouds;
+uniform vec3 uSkyLit, uAfter, uSunLit, uSunWay;
+uniform float uHaze, uAge;   // uAge: the clouds' clock, in lives of a cloud
+uniform vec4 uDrift;         // how far the low layer has gone, and the high one, in tiles
+uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
+float speck(vec3 p) { uvec3 q = uvec3(ivec3(floor(p)) + 20000); return float(pcg(q.x + pcg(q.y + pcg(q.z)))) / 4294967296.0; }
+float noise(vec3 p) {
+  vec3 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(speck(i), speck(i + vec3(1, 0, 0)), f.x), mix(speck(i + vec3(0, 1, 0)), speck(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(speck(i + vec3(0, 0, 1)), speck(i + vec3(1, 0, 1)), f.x), mix(speck(i + vec3(0, 1, 1)), speck(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+${LATE}
+${DAY}
 vec3 liveSky(vec3 d) { return uSunLit.g > 0.0 ? daySky(d) : lateSky(d); }
 `;
 

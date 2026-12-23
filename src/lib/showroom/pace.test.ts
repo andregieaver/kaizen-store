@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+
+import { paced, paceFrom } from "./pace";
+import type { Pace } from "./pace";
+
+/** A walk on a device that takes `cost(share)` milliseconds over a picture and shows one every sixtieth of a second, or every second one. */
+function walk(pace: Pace, pictures: number, cost: (share: number, i: number) => number): { pace: Pace; shares: number[] } {
+  const shares: number[] = [];
+  let now = pace;
+  for (let i = 0; i < pictures; i += 1) {
+    now = paced(now, Math.max(1, Math.ceil(cost(now.share, i) / 16.67 - 0.02)) * 16.67);
+    shares.push(now.share);
+  }
+  return { pace: now, shares };
+}
+
+describe("how sharp a walk is drawn", () => {
+  it("stays as it is while there is time", () => {
+    expect(walk(paceFrom(1), 600, () => 9).pace.share).toBe(1);
+  });
+
+  it("gives up dots until a picture is done in time, by steps too small to see, and stays there", () => {
+    const { pace, shares } = walk(paceFrom(1), 400, (share) => 30 * share * share);
+    expect(30 * pace.share ** 2).toBeLessThan(17);
+    expect(pace.share).toBeGreaterThan(0.6);
+    shares.reduce((before, share) => {
+      expect(share / before).toBeGreaterThan(0.92);
+      expect(share / before).toBeLessThan(1.04);
+      return share;
+    }, 1);
+    expect(new Set(shares.slice(250)).size).toBeLessThanOrEqual(3);
+  });
+
+  it("gets its sharpness back when what was heavy is out of sight", () => {
+    const { pace, shares } = walk(paceFrom(1), 3000, (share, i) => (i < 200 ? 30 : 8) * share * share);
+    expect(Math.min(...shares)).toBeLessThan(0.8);
+    expect(pace.share).toBeGreaterThan(0.85);
+  });
+
+  it("keeps its sharpness where the clock is held by something else: a phone that saves power shows thirty a second whatever it is given", () => {
+    const { pace, shares } = walk(paceFrom(1), 600, () => 33);
+    expect(Math.min(...shares)).toBeGreaterThan(0.6);
+    expect(new Set(shares.slice(60))).toEqual(new Set([1]));
+    expect(pace.share).toBe(1);
+  });
+
+  it("never goes below what is still a picture, nor by a pause", () => {
+    const { pace } = walk(paceFrom(0.1), 900, (share) => 400 * share);
+    expect([pace.share, pace.thrift, walk(paceFrom(0.1), 900, (share) => 30 * share).pace.thrift]).toEqual([0.42, true, false]);
+    expect(paced(paceFrom(0.9), 5000).share).toBe(0.9);
+    expect(paced(paceFrom(0.9), 0).share).toBe(0.9);
+  });
+});

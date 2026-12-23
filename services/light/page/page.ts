@@ -12,7 +12,7 @@ const hung = shows[show];
 const canvas = document.querySelector("canvas")!;
 const heard: string[] = [];
 const room = createRoom(canvas, {
-  works: hung.works.map((work, i) => ({ ...work, key: `w${i}`, sizes: [1200], src: () => `pictures/${work.image}.jpg` })),
+  works: hung.works.map((work, i) => ({ ...work, key: `w${i}`, sizes: [1000], src: () => `pictures/${work.image}.webp` })),
   name: hung.name,
   line: hung.line,
   fonts: { display: "serif", body: "sans-serif" },

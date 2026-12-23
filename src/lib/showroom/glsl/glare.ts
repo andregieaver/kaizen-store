@@ -18,7 +18,7 @@ uniform sampler2D uHung, uFrom;
 uniform mat4 uSeen;
 uniform vec3 uEye, uLensLit;
 uniform vec2 uTall;                  // half the picture's width and height, a metre off
-uniform float uUsual;
+uniform float uOpen;
 out vec2 vOff;                       // how far from the lens, in lengths a metre off
 flat out vec3 vLit;
 flat out vec2 vSize;                 // the lens's own radius so, and the square's
@@ -51,7 +51,7 @@ void main() {
   vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
   float much = at.w * ${BEAM} * share / (far * far) * seen * smoothstep(0.0, 0.04, min(in_.x, in_.y));
   // From where it comes to less than a two-hundredth of the light in the room, nobody sees it.
-  float reach = min(sqrt(${f(0.0022)} * much * uLensLit.g / (0.004 * uUsual)), 0.3);
+  float reach = min(sqrt(${f(0.0022)} * much * uLensLit.g / (0.005 * exp2(-uOpen))), 0.3);
   if (reach < 0.002) return;
   vLit = much * uLensLit;
   vSize = vec2(${f(HEAD.bore)} / far, reach + ${f(HEAD.bore)} / far);
@@ -71,5 +71,5 @@ void main() {
   if (rest <= 0.0) discard;
   float round_ = atan(vOff.y, vOff.x), ray = pow(abs(cos(4.0 * round_ + 0.35)), 24.0) * (0.6 + 0.4 * cos(3.0 * round_ + 1.0));
   float far = max(r - 0.6 * vSize.x, 0.0) + 0.6 * vSize.x;
-  outColor = vec4(vLit * uShare * ${f(0.00055)} / (far * far) * (1.0 + 1.4 * ray * smoothstep(0.7, 1.6, r / vSize.x)) * rest * rest, 1.0);
+  outColor = vec4(vLit * uShare * ${f(0.00055)} / (far * far) * (1.0 + ray * smoothstep(0.7, 1.6, r / vSize.x)) * rest * rest, 1.0);
 }`;

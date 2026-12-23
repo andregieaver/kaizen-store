@@ -46,8 +46,6 @@ export interface PhotoHost {
 interface Held {
   address: string;
   photo: Photo;
-  /** Whether this look draws a room with these choices at all. */
-  draws: (options: RoomOptions) => boolean;
   /** What hangs in the room as it is now, as solid things; null where the light is another room's. */
   fits: (parts: PhotoParts) => readonly HungBox[] | null;
 }
@@ -62,9 +60,13 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let turn = 0; // each light asked for makes the one before it late
   let due = false;
   let on = false;
-  let drawn = false; // whether the room's choices were ones this look draws, when it last looked
   let changes = 0;
   let customising = false;
+  const phone = window.matchMedia("(pointer: coarse)").matches;
+  // A browser that says nothing of a battery is taken to be plugged in.
+  let battery: { charging: boolean } | null = null;
+  void (navigator as { getBattery?: () => Promise<{ charging: boolean }> }).getBattery?.().then((one) => (battery = one), () => undefined);
+  const onBattery = () => battery !== null && !battery.charging;
   const over = new THREE.Scene();
   const ring = new THREE.Mesh(room.ring.geometry, room.ring.material);
   ring.matrixAutoUpdate = false;
@@ -91,8 +93,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   function hung() {
     const parts = room.parts();
     if (!held || !parts) return;
-    drawn = held.draws(room.options);
-    const boxes = drawn ? held.fits(parts) : null;
+    const boxes = held.fits(parts);
     if (boxes) {
       const { canvas, cells } = plaques(parts.shown.map(({ title, lines }) => ({ title, lines })), room.fonts, printed(parts.shown.length));
       const decals = [];
@@ -120,11 +121,12 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, mood: room.options.mood, sharp: room.sharp, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, floor: room.options.floor, mirrors: look.hasMirror(room.options), sharp: room.sharp, phone, calm: room.calm, changed: room.changed, garden: look.glazed(room.options) ? room.garden : null });
     try {
-      await photo.ready;
+      let seen = changes;
+      await Promise.all([photo.ready, photo.wear(room.options, customising)]);
       // The owner may be at the dimmers while it comes.
-      for (let seen = -1; !late() && seen !== changes; ) {
+      while (!late() && seen !== changes) {
         seen = changes;
         await photo.wear(room.options, customising);
       }
@@ -136,7 +138,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     return {
       address: url,
       photo,
-      draws: look.photoDraws,
       fits: ({ plan, shown }) => {
         const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
         const things = solid.solidRoom(plan, works, room.options);
@@ -216,16 +217,14 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       customising ||= dragged;
       changes += 1;
       if (!held) return;
-      // Another floor or ceiling may be one this look does not draw, or one it does again.
-      if (held.draws(room.options) !== drawn) hung();
-      else if (!lamps) held.photo.paint(room.options);
+      if (!lamps) held.photo.paint(room.options);
       void held.photo.wear(room.options, customising);
     },
-    /** One picture on the move. */
-    move(camera: THREE.PerspectiveCamera, open: number) {
+    /** One picture on the move, as sharp as the walk's pace has it. */
+    move(camera: THREE.PerspectiveCamera, open: number, pace: { share: number; thrift: boolean }) {
       const { photo } = held!;
       pictures(photo);
-      photo.move(camera, open);
+      photo.move(camera, open, pace);
       marked(camera);
     },
     /** Whether the visitor sees just what the last picture shows. */
@@ -240,8 +239,10 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       marked(camera);
       return more;
     },
-    /** Whether what is seen through the glass goes on moving while the visitor stands still: the same picture is then to be shown again, with that anew. */
-    lives: (camera: THREE.PerspectiveCamera) => held?.photo.lives(camera) === true,
+    /** How long the next one may wait, in milliseconds. */
+    wait: () => held!.photo.wait(onBattery()),
+    /** In how many milliseconds a finished picture is to be shown again, for what goes on moving behind the glass; 0: nothing does, and nothing is drawn any more. */
+    lives: (camera: THREE.PerspectiveCamera) => held?.photo.lives(camera, onBattery()) ?? 0,
     enough: (count: number) => held?.photo.enough(count),
     dirty: () => held?.photo.dirty(),
     state: () => (on && held ? held.photo.state() : null),
