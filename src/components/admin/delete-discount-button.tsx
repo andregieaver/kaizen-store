@@ -3,6 +3,7 @@
 import { countWords, fillWords } from "@/lib/admin-fill";
 
 import { useAdminText } from "./admin-text";
+import { useReadyMark } from "./ready-mark";
 import { ConfirmButton } from "./ui/confirm-button";
 
 /** Deletes a code, after asking in the admin's dialog (`ConfirmButton`, code review 1.12); orders that used it keep what they got. */
@@ -27,6 +28,8 @@ export function DeleteDiscountButton({
 }) {
   const w = useAdminText("discounts").remove;
   const form = useAdminText("common").form;
+  // Said once it answers presses: a browser test deletes right after the page is drawn (ci-red #189).
+  useReadyMark("delete");
   const question = asked ?? (used > 0 ? countWords(used, w.questionUsed, { code }) : fillWords(w.question, { code }));
   return (
     <div className={compact ? "inline-flex flex-col items-end" : "flex flex-col gap-1 border-t border-line pt-4"}>

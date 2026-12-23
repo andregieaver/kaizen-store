@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 /** The parts of the admin that say on `<html data-ready>` when they answer presses. */
-export type ReadyPart = "account-menu" | "switcher" | "builder";
+export type ReadyPart = "account-menu" | "switcher" | "builder" | "delete";
 
 /** The parts named on the element now, without empty words. */
 export function readyParts(value: string | undefined): string[] {

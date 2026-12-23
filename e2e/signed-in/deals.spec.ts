@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { awake } from "../awake";
 import { testDb } from "../db";
 
 import { E2E_STORE, OWNER } from "./accounts";
@@ -35,6 +36,8 @@ test.beforeAll(async () => {
     const [store] = await sql`select id, 'sales' = any(features) as sales from commerce.stores where slug = ${E2E_STORE}`;
     salesWasOn = Boolean(store.sales);
     await sql`update commerce.stores set sales_pilot = true where slug = ${E2E_STORE}`;
+    // A try that failed half-way leaves its deal, and the next one starts from a store with none.
+    await sql`delete from commerce.deals where store_id = ${String(store.id)} and title like ${"Tote bags %"}`;
     await sql`insert into commerce.customers (store_id, email, name) values (${String(store.id)}, ${PERSON}, ${NAME})`;
   } finally {
     await sql.end();
@@ -94,6 +97,8 @@ test("an owner switches Deals on, adds a deal for a customer, moves it, wins it 
   await expect(page.getByRole("button", { name: "Open again" })).toBeVisible();
   await expect(page.getByText("Entered Talking")).toBeVisible();
 
+  // The page was just drawn again: a press before React has the button opens nothing (ci-red #189).
+  await awake(page, "delete");
   await page.getByRole("button", { name: "Delete the deal" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete the deal" }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/${E2E_STORE}/deals$`), { timeout: 30_000 });
@@ -129,6 +134,7 @@ test("an owner makes a deal of a lead from the leads inbox, and the deal opens",
     await page.getByRole("button", { name: `Make a deal of ${lead}` }).click();
     await expect(page.getByRole("heading", { level: 1, name: `${lead}: question` })).toBeVisible({ timeout: 30_000 });
 
+    await awake(page, "delete");
     await page.getByRole("button", { name: "Delete the deal" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete the deal" }).click();
     await expect(page).toHaveURL(new RegExp(`/admin/${E2E_STORE}/deals$`), { timeout: 30_000 });
