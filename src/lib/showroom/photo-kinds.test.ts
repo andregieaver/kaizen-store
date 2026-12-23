@@ -6,7 +6,7 @@ import { facing, litRoom } from "./light-map";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
 import type { FloorKey, RoomOptions } from "./options";
-import { ceilingOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, solesOf, wordsOf } from "./photo-kinds";
+import { ceilingOf, covedOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, solesOf, wordsOf } from "./photo-kinds";
 import type { Group, Kind } from "./photo-kinds";
 import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { wordsInPlace } from "./shader-size-test-support";
@@ -127,6 +127,37 @@ describe("what of a room is drawn by itself", () => {
         if (inside && corner > 0.02) expect(under).toBe(true);
       }
     }
+  });
+
+  it("is the ceiling cut before the walls that have a ledge: up to the corner it has the light it has two hands out, and everywhere else its own", () => {
+    const drawn = drawnPieces(lit, room.works, plan.rooms);
+    const parts = covedOf(drawn);
+    const flat = (some: readonly DrawnPiece[]) => some.filter((piece) => groupOf(piece, high) === "ceiling");
+    const place = (piece: DrawnPiece, s: number, t: number) => piece.o.map((x, k) => x + piece.u[k] * s + piece.v[k] * t);
+    const told = (from: DrawnPiece["lit"], s: number, t: number) => [from[0] + from[2] * s, from[1] + from[3] * t];
+    const area = (some: readonly DrawnPiece[]) => some.reduce((sum, { u, v }) => sum + long(u) * long(v), 0);
+    expect(parts.filter((piece) => groupOf(piece, high) !== "ceiling")).toEqual(drawn.filter((piece) => groupOf(piece, high) !== "ceiling"));
+    expect(area(flat(parts))).toBeCloseTo(area(flat(drawn)), 6);
+    let moved = 0;
+    for (const part of flat(parts)) {
+      expect(facing(part)[1]).toBeCloseTo(-1, 9);
+      for (const [s, t] of [[0.1, 0.2], [0.5, 0.5], [0.9, 0.7]]) {
+        const p = place(part, s, t);
+        const home = plan.rooms.find(({ x, z, cx, cz }) => Math.abs(p[0] - cx) < x / 2 && Math.abs(p[2] - cz) < z / 2)!;
+        // The place its light comes from: never nearer to a wall than two hands.
+        const from = [[p[0], home.cx, home.x], [p[2], home.cz, home.z]].map(([x, middle, wide]) => Math.min(middle + wide / 2 - 0.2, Math.max(middle - wide / 2 + 0.2, x)));
+        if (Math.hypot(from[0] - p[0], from[1] - p[2]) > 1e-9) moved += 1;
+        const found = flat(drawn).some((piece) => {
+          const [a, b] = [piece.u, piece.v].map((side) => ((from[0] - piece.o[0]) * side[0] + (from[1] - piece.o[2]) * side[2]) / long(side) ** 2);
+          if (Math.min(a, b) < -1e-9 || Math.max(a, b) > 1 + 1e-9) return false;
+          const [x, y] = told(piece.lit, a, b);
+          const [own, up] = told(part.lit, s, t);
+          return Math.hypot(x - own, y - up) < 1e-9;
+        });
+        expect(found).toBe(true);
+      }
+    }
+    expect(moved).toBeGreaterThan(20);
   });
 
   it("follows rays on a walk only where a visitor sees the room in it", () => {
