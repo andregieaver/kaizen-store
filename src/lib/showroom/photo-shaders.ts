@@ -12,7 +12,7 @@ import { FOOT } from "./glsl/foot";
 import { CURVE, PRESSED } from "./glsl/film";
 import { HEADS_FACE, LAMPS, POLISHED } from "./glsl/lamps";
 import { MIRROR, PLATES_LIE } from "./glsl/mirror";
-import { PAINT, RELIEF_STUFFS, VEIL } from "./glsl/paint";
+import { PAINT, RELIEF_STUFFS } from "./glsl/paint";
 import { RAYS } from "./glsl/rays";
 import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
@@ -118,7 +118,7 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = c <= 0.0 ? 0.0 : 2.0 * c / (c + sqrt(a2 + (1.0 - a2) * c * c));
   return normalize(nh.x * t + nh.y * b + nh.z * n);
 }
-${LAMPS}${MIRROR}${VEIL}${PRESSED}`;
+${LAMPS}${MIRROR}${PRESSED}`;
 
 /** How far a piece reaches over the ones it meets, in dots. */
 export const OVER = 0.15;
@@ -406,7 +406,7 @@ void main() {
   // then what the last ray met. After that stands the ray that goes on from there. So what all of them need is written once: Direct3D's compiler takes long over each part, and longer
   // still over all of them together. What is told of the thing looked at alone stands before the turns, and after them.
   vec3 sum = vec3(0.0), calm = vec3(0.0);  // what all of it comes to; and as much of it as is reckoned: at rest the rays only add how far they are from that
-  vec3 dusted = vec3(0.0), bleached = vec3(0.0), around = vec3(0.0), shade = vec3(0.0);  // shade: what is seen in the joint itself
+  vec3 dusted = vec3(0.0), bleached = vec3(0.0), veil = vec3(0.0), around = vec3(0.0), shade = vec3(0.0);  // shade: what is seen in the joint itself
   float sunny = 0.0, joint = 0.0;  // how much of the dot the joint at the foot of a wall fills
   bool even = false, plain = false, found = false, behind = false;
   bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
@@ -513,7 +513,11 @@ void main() {
       // The light that comes to it straight: from the sun, and from the spots. What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
       float straight, back = stuff == ${id("blind")} ? uFine[stuff].y : 1.0;
       vec3 bright = back * sunHere(q, fn, cone, first ? turn : fract(turn + 0.37), !counted, straight), spots = vec3(0.0);
-      if (live(stuff) && next < 0) spots = spotsAt(q, fn, near_, !first && (stuff == ${id("card")} || stuff == ${id("plate")}) ? -1 : work, cone);
+      if (live(stuff) && next < 0) {
+        vec3 mirrored_;
+        spots = spotsAt(q, fn, near_, !first && (stuff == ${id("card")} || stuff == ${id("plate")}) ? -1 : work, cone, V, s.rough, first && dark > 0.0 ? s.f0 : 0.0, mirrored_);
+        if (first) veil = dark * mirrored_;
+      }
       if (first) {
         sunny = back * straight;
         // The camera holds a patch of sun by how bright it is as a whole, as whoever develops a photograph does. A white wall is all but burnt out there, oak and concrete are not: what the sun falls on can still be told.
@@ -670,7 +674,7 @@ void main() {
 #endif
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then the light on it stands for what they find.
   if (plaster && uRest < 0.5 && s.rough >= 0.35) itself += 0.8 * around_ * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
-  if (OF == ${id("wall")} && dark > 0.0) itself += dark * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
+  itself += veil;
   itself += dusted;
   // The sun itself in a surface it falls on.
   if (rays && !ends && sunny > 0.0 && s.rough > 0.06) itself += gloss * uSunLit * min(PI * sunny / max(dot(s.n, uSunWay), 0.05) * sheen(V, uSunWay, s.n, s.rough * s.rough, s.f0), 20.0);
