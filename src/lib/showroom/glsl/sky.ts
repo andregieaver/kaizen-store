@@ -22,12 +22,10 @@ vec3 askew(vec3 p, vec3 n, bool outer) {
 `;
 
 const LATE = /* glsl */ `
-// How much of the light the roof's two panes give back, by how straight they are looked through: each of their four faces a little, and aslant far more than any one face would.
-float givesBack(float c) { float a = 1.0 - clamp(c, 0.0, 1.0); return 0.15 + 0.85 * a * a * a; }
 // After sunset: deepest straight up, a little lighter lower down all round, and what is left of the day where the sun went. toGlow: how near to that a look goes, from 0 to 1.
 float toGlow(vec3 d) { float to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uSunWay.xz)); return to * to; }
 vec3 lateSky(vec3 d) {
-  float low = 1.0 - clamp(d.y, 0.0, 1.0);
+  float low = 1.0 - d.y;
   return uSkyLit * (1.0 + 1.1 * low) + uAfter * (0.12 + low) * (0.2 + 0.8 * toGlow(d));
 }
 `;
@@ -35,7 +33,7 @@ vec3 lateSky(vec3 d) {
 export const SKY = /* glsl */ `${LATE}
 // The sky's light by the way it comes from, without its clouds' edges: by day a disc round the point straight up, in stops.
 vec3 skyAt(vec3 d) {
-  if (uSunLit.g <= 0.0) return lateSky(d) * (1.0 - givesBack(d.y)) / 0.85;
+  if (uSunLit.g <= 0.0) return lateSky(d);
   vec2 at = 0.5 + 0.5 * d.xz / max(length(d.xz), 1e-5) * min(acos(clamp(d.y, 0.0, 1.0)) / ${f(SKY_WIDE)}, 1.0);
   vec3 t = exp2(textureLod(uSkyLow, at, 0.0).rgb);
   return mix(t, vec3(0.98, 1.0, 1.02) * dot(t, vec3(0.2126, 0.7152, 0.0722)), uHaze) * uSkyLit;
@@ -61,7 +59,7 @@ uniform sampler2D uFrom;
 float third(int k) { vec2 size = vec2(textureSize(uFrom, 0)); return textureLod(uFrom, (vUv * (size.x - ${2 * CLOUD_RIM}.0) + ${CLOUD_RIM}.0 + vec2(0.0, size.x * float(k))) / size, 0.0).r; }
 void main() { outColor = vec4(third(0), third(1), third(2), 1.0); }`;
 
-const DAY = /* glsl */ `
+const CLOUDY = /* glsl */ `
 // The open sky, as the CIE has a clear one: darkest a quarter of a turn from the sun, and paler as it is brighter.
 vec3 openSky(float up, float toSun) {
   float off = acos(clamp(toSun, -1.0, 1.0));
@@ -70,63 +68,61 @@ vec3 openSky(float up, float toSun) {
 }
 // The clouds, wherever the light on them comes from. How much high cloud there is: here in combed ice, there in small flocks, and in places none.
 float highAt(vec2 at) {
-  return texture(uClouds, at / ${f(CLOUD_TILE * HIGH_TILE)} - uDrift.zw).b * smoothstep(0.2, 0.75, noise(vec3((at - uDrift.zw * ${f(CLOUD_TILE * HIGH_TILE)}) * 0.75, uAge * 0.3)));
+  return cloudsAt(at / ${f(CLOUD_TILE * HIGH_TILE)} - uDrift.zw, 0.0).b * smoothstep(0.2, 0.75, noise(vec3((at - uDrift.zw * ${f(CLOUD_TILE * HIGH_TILE)}) * 0.75, uAge * 0.3)));
 }
 // And the heaps: the same tile twice, a third of it apart. Where the wave is high the one stands, where it is low the other. What they lie in turns slowly.
-// Told of both: how much of the look each takes, its own light in stops, and how deep inside it that is. clearing: how far something wears them away here.
-void heapsAt(vec2 at, float clearing, out vec2 much, out vec2 light, out vec2 deep) {
+// Told of both: how much of the look each takes, its own light in stops, and how deep inside it that is. clearing: how far something wears them away here. soft: how blurred they are, in halvings.
+void heapsAt(vec2 at, float clearing, float soft, out vec2 much, out vec2 light, out vec2 deep) {
   vec2 own = at - uDrift.xy * ${f(CLOUD_TILE)};
   own += 0.07 * (vec2(noise(vec3(own * 2.1, uAge * 0.8)), noise(vec3(own * 2.1 + 31.0, uAge * 0.8))) - 0.5);
   vec2 q = own / ${f(CLOUD_TILE)};
   float wave = 0.7 * noise(vec3(own * 1.2, uAge)) + 0.3 * noise(vec3(own * 2.9 + 7.0, uAge * 1.7));
-  float rags = texture(uClouds, q * 2.3 + vec2(0.13, 0.4) * uAge * 0.06).b + 0.6 * texture(uClouds, q.yx * 5.3 - vec2(0.3, 0.1) * uAge * 0.09).b - 0.53;
+  float rags = cloudsAt(q * 2.3 + vec2(0.13, 0.4) * uAge * 0.06, soft).b + 0.6 * cloudsAt(q.yx * 5.3 - vec2(0.3, 0.1) * uAge * 0.09, soft).b - 0.53;
   vec2 wear = vec2(smoothstep(0.54, 0.28, wave), smoothstep(0.46, 0.72, wave)) + clearing;
-  vec2 one = texture(uClouds, q).rg, two = texture(uClouds, q.yx * vec2(-1.0, 1.0) + vec2(0.37, 0.61)).rg;
+  vec2 one = cloudsAt(q, soft).rg, two = cloudsAt(q.yx * vec2(-1.0, 1.0) + vec2(0.37, 0.61), soft).rg;
   deep = vec2(one.r, two.r);
   deep += (0.06 + 0.75 * wear) * rags * smoothstep(0.02, 0.3, deep);
   much = clamp((deep - 0.03 - 1.05 * wear) / (0.70 + 0.3 * wear), 0.0, 1.0);
   much *= 2.0 - much;
   light = (vec2(one.g, two.g) - 0.5) * 3.2;
 }
-vec2 onClouds(vec3 d) { return d.xz * ${f(1 + ROUND)} / (max(d.y, 0.0) + ${f(ROUND)}); }
+// How much of the light the roof's two panes give back, by how straight they are looked through: each of their four faces a little, and aslant far more than any one face would.
+float givesBack(float c) { float a = 1.0 - clamp(c, 0.0, 1.0); return 0.15 + 0.85 * a * a * a; }
 
-vec3 daySky(vec3 d) {
-  float up = max(d.y, 0.0), toSun = dot(d, uSunWay), near = exp(-7.0 * (1.0 - toSun));
-  vec2 at = onClouds(d);
-  vec3 c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * highAt(at));
-  vec2 much, light, deep;
-  heapsAt(at, 0.6 * smoothstep(0.92, 0.995, toSun), much, light, deep);
+// The sky with its clouds. After sunset they are the same ones in another light, and drawn out into soft banks as the air lies still. What is high still has the sun then, from
+// under the horizon: it is paler than the sky, and a little warm. The heaps are below that already, grey against the blue, and paler only where they are thin or turned to where the sun went.
+vec3 cloudySky(vec3 d) {
+  bool late = uSunLit.g <= 0.0;
+  float up = max(d.y, 0.0), toSun = dot(d, uSunWay), near = exp(-7.0 * (1.0 - toSun)), to = 0.35 + 0.65 * toGlow(d);
+  vec2 at = d.xz * ${f(1 + ROUND)} / (up + ${f(ROUND)}), much, light, deep;
+  vec3 c;
+  if (late) {
+    // No dusk is of one blue: broad veils lie over all of it, the high clouds once more, too blurred to be known.
+    vec2 along = mat2(0.60, -1.02, 0.45, 1.36) * at;
+    float veil = 0.6 * textureLod(uClouds, along * 0.17 - 0.5 * uDrift.zw, 4.5).b + 0.4 * textureLod(uClouds, along.yx * 0.41 - 0.7 * uDrift.zw, 3.5).b;
+    c = lateSky(d) * (0.72 + 0.5 * smoothstep(0.12, 0.58, veil)) + uAfter * to * (0.45 * highAt(at) + 0.16 * smoothstep(0.25, 0.65, veil));
+    at = along;
+  } else c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * highAt(at));
+  heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), late ? 1.5 : 0.0, much, light, deep);
   for (int k = 0; k < 2; k++) {
     float a = k == 0 ? much.x : much.y, l = k == 0 ? light.x : light.y, h = k == 0 ? deep.x : deep.y;
     if (a < 0.003) continue;
+    if (late) {
+      vec3 cloud = dot(uSkyLit, vec3(0.3333)) * vec3(0.86, 0.96, 1.18) * (0.55 + 0.45 * exp2(1.4 * l)) + uAfter * to * (0.05 + 0.22 * exp2(2.0 * l) * (1.0 - 0.8 * smoothstep(0.35, 0.95, h)));
+      c = mix(c, cloud, 0.85 * a * a * (3.0 - 2.0 * a));
+      continue;
+    }
     // Its thin edge lets the sun through, most where the sun stands behind it; its heart is grey underneath.
     float stops = 2.1 * l - 0.7 * smoothstep(0.6, 1.0, h) + near * (0.7 + 0.9 * (1.0 - a)) + 0.25 * (1.0 - a);
     vec3 cloud = mix(vec3(0.92, 0.95, 1.07), vec3(1.02, 1.0, 0.97), smoothstep(-0.8, 0.5, stops)) * (0.40 * exp2(stops) + 0.13);
     // Against the light a thin edge is brighter than the sky beside it, never a dark line.
     c = mix(c, max(cloud, c * (0.7 + 0.5 * near) * (1.0 - a * a)), a);
   }
+  if (late) return c * (1.0 - givesBack(d.y)) / 0.85;
   // The sun itself, and the haze it lights.
   float bare = (1.0 - much.x) * (1.0 - much.y);
   c += vec3(1.0, 0.96, 0.88) * (2.0 * exp(-(1.0 - toSun) * 260.0) + 1500.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);
   return c * uSkyLit;
-}
-`;
-
-const EVE = /* glsl */ `
-// After sunset the same clouds, in another light. What is high still has the sun, from under the horizon: it is paler than the sky, and a little warm. The heaps are
-// below that already, grey against the blue, and paler only where they are thin or turned to where the sun went.
-vec3 eveSky(vec3 d) {
-  vec2 at = onClouds(d);
-  float to = 0.35 + 0.65 * toGlow(d);
-  vec3 c = lateSky(d) + uAfter * (0.45 * to * highAt(at));
-  vec2 much, light, deep;
-  heapsAt(at, 0.0, much, light, deep);
-  for (int k = 0; k < 2; k++) {
-    float a = k == 0 ? much.x : much.y, l = k == 0 ? light.x : light.y, h = k == 0 ? deep.x : deep.y;
-    vec3 cloud = dot(uSkyLit, vec3(0.3333)) * vec3(0.86, 0.96, 1.18) * (0.55 + 0.45 * exp2(1.4 * l)) + uAfter * to * (0.05 + 0.22 * exp2(2.0 * l) * (1.0 - 0.8 * smoothstep(0.35, 0.95, h)));
-    c = mix(c, cloud, 0.92 * a);
-  }
-  return c * (1.0 - givesBack(d.y)) / 0.85;
 }
 `;
 
@@ -136,8 +132,8 @@ uniform sampler2D uClouds;
 uniform float uAge, uBare;
 uniform vec4 uDrift;
 // How wide a dot is on the clouds is not known in the middle of a ray's way: they are read at one fineness.
-vec4 cloudsAt(vec2 at) { return textureLod(uClouds, at, 0.7); }
-${(DAY + EVE).replaceAll("texture(uClouds, ", "cloudsAt(")}`;
+vec4 cloudsAt(vec2 at, float soft) { return textureLod(uClouds, at, 0.7 + soft); }
+${CLOUDY}`;
 
 /**
  * The live sky. Two layers of photographed cloud drift over one another, each at its own pace: high ice and small flocks, slow, and under them
@@ -157,8 +153,8 @@ float noise(vec3 p) {
   return mix(mix(mix(speck(i), speck(i + vec3(1, 0, 0)), f.x), mix(speck(i + vec3(0, 1, 0)), speck(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(speck(i + vec3(0, 0, 1)), speck(i + vec3(1, 0, 1)), f.x), mix(speck(i + vec3(0, 1, 1)), speck(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-${LATE}${DAY}${EVE}
-vec3 liveSky(vec3 d) { return uSunLit.g > 0.0 ? daySky(d) : eveSky(d); }
+vec4 cloudsAt(vec2 at, float soft) { return texture(uClouds, at, soft); }
+${LATE}${CLOUDY}
 `;
 
 /** The roof's panes, as far as the sky behind them goes. aside: where on the opening, in metres from its middle. sized: half its size, and how long a pane is. */
@@ -185,16 +181,17 @@ uniform float uBare, uUsual, uHeld;  // uBare: how many times brighter the sky i
 ${SKY_LIVE}
 // How far a place on the opening is from the middle of the bars beside it: along the ridge or the edge, and across.
 vec2 toBars(vec2 at) { return vec2(min(abs(at.x), vHalf.x - abs(at.x)), 0.5 * vHalf.z - abs(mod(at.y + vHalf.y, vHalf.z) - 0.5 * vHalf.z)); }
-// What weather leaves on a roof, as the share of the light it keeps back. Water runs to both sides, from the bar down the middle, stands along each pane's lower edge, and
-// dries there: silt, deepest in the corners, with a darker line where it ended. Over the rest lies a film, on each pane its own, with the tracks and the rings of dried drops.
+// What weather leaves on a roof, as the share of the light it keeps back: x, a film over all of it, on each pane its own, with the tracks and the rings of dried drops, and y,
+// what gathers where water stands. It runs to both sides, from the bar down the middle, and at each pane's lower edge it dries: there lie silt and a little moss, most in the corners.
 // wide: how much of the glass a dot covers. What is finer than that is left out: a dot looks at one place of it, and would tell a drop here and none there.
-float dirtAt(vec2 at, float wide) {
+vec2 dirtAt(vec2 at, float wide) {
   vec2 bars = toBars(at);
   float low = max(vHalf.x - abs(at.x) - ${f(GLAZING.edge + 0.012)}, 0.0), side = max(bars.y - ${f(GLAZING.gasket / 2)}, 0.0), top = max(bars.x - ${f(GLAZING.gasket / 2)}, 0.0);
-  float blot = noise(vec3(at * vec2(9.0, 23.0), 3.0)), fine = mix(0.5, noise(vec3(at * vec2(31.0, 90.0), 5.0)), smoothstep(0.020, 0.006, wide));
-  float ended = (0.010 + 0.06 * noise(vec3(at.y * 5.0, at.x * 2.0, 7.0))) * (1.0 + 1.6 * exp(-side / 0.05)), line = max(0.003, wide);
-  float silt = (0.32 + 0.4 * blot) * (0.7 + 0.3 * fine) * smoothstep(ended + wide, 0.2 * ended, low) + 0.22 * exp(-pow((low - ended) / line, 2.0)) * blot * 0.003 / line;
-  silt += (0.14 + 0.3 * blot * fine) * exp(-min(side, top) / 0.011);
+  float blot = noise(vec3(at * 11.0, 3.0)), fine = mix(0.5, 0.6 * noise(vec3(at * 47.0, 5.0)) + 0.4 * noise(vec3(at * 130.0, 6.0)), smoothstep(0.016, 0.004, wide));
+  // How far up from the edge it stood, and the line it left there; along the other bars there is only a little, that the wind brought.
+  float ended = (0.008 + 0.055 * noise(vec3(at.y * 5.0, at.x * 2.0, 7.0))) * (1.0 + 1.6 * exp(-side / 0.05)), line = max(0.003, wide);
+  float silt = (0.1 + 0.95 * blot) * (0.45 + 1.1 * fine) * smoothstep(ended + wide, 0.0, low + 0.025 * (fine - 0.5)) + 0.22 * exp(-pow((low - ended) / line, 2.0)) * blot * 0.003 / line;
+  silt = max(silt, 0.8 * blot * (0.3 + 1.2 * fine) * exp(-min(side, top) / 0.006));
   vec2 pane = floor((at + vHalf.xy) / vHalf.xz);
   float film = (0.03 + 0.07 * speck(vec3(pane, 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, 8.0)));
   film += 0.16 * smoothstep(0.42, 0.9, noise(vec3(at.y * 14.0, at.x * 1.3, 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
@@ -203,9 +200,9 @@ float dirtAt(vec2 at, float wide) {
     float any = speck(vec3(i, 11.0 + float(k * 10))), round_ = 0.05 + 0.14 * speck(vec3(i, 12.0 + float(k * 10)));
     float r = length(o - (vec2(speck(vec3(i, 13.0)), speck(vec3(i, 14.0))) - 0.5) * 0.6) / round_;
     // More of them here than there, as the last shower left them.
-    film += any > 0.72 + 0.27 * noise(vec3(at * 2.3, 15.0)) ? 0.17 * smoothstep(0.012, 0.004, wide) * smoothstep(1.15, 0.9, r) * (0.3 + 0.7 * smoothstep(0.4, 0.95, r)) : 0.0;
+    film += any > 0.78 + 0.22 * noise(vec3(at * 2.3, 15.0)) ? 0.15 * smoothstep(0.012, 0.004, wide) * smoothstep(1.15, 0.9, r) * (0.3 + 0.7 * smoothstep(0.4, 0.95, r)) : 0.0;
   }
-  return clamp(silt + film, 0.0, 0.85);
+  return clamp(vec2(film, silt), 0.0, 0.92);
 }
 // The few leaves that lie on it, most of them where the water left them. How much of one covers a place, thickest along its rib.
 float leafAt(vec2 at, float wide) {
@@ -216,24 +213,26 @@ float leafAt(vec2 at, float wide) {
     vec2 q = (at - vec2((k % 2 == 0 ? 1.0 : -1.0) * (vHalf.x - 0.09 - 0.6 * vHalf.x * out_ * out_ * out_), (2.0 * along - 1.0) * (vHalf.y - 0.12))) / long_;
     q = vec2(cos(turn) * q.x + sin(turn) * q.y, cos(turn) * q.y - sin(turn) * q.x);
     q.y += 0.16 * q.x * q.x - 0.08;
-    float body = 0.44 * (1.0 - q.x * q.x) * (1.0 - 0.4 * q.x) - abs(q.y) * (1.0 + step(1.0, abs(q.x))), stalk = 0.045 - abs(q.y) - 2.0 * max(abs(q.x + 0.8) - 0.8, 0.0), soft = max(0.7 * wide / long_, 0.05);
+    float body = abs(q.x) > 1.0 ? -1.0 : 0.44 * (1.0 - q.x * q.x) * (1.0 - 0.4 * q.x) - abs(q.y), stalk = 0.045 - abs(q.y) - 2.0 * max(abs(q.x + 0.8) - 0.8, 0.0), soft = max(0.7 * wide / long_, 0.05);
     sum = max(sum, smoothstep(-soft, soft, max(body, stalk)) * (0.78 + 0.22 * smoothstep(0.09, 0.03, abs(q.y))));
   }
   return sum;
 }
 void main() {
   vec3 d = normalize(vPlace - uEye);
-  vec3 c = min(liveSky(d), vec3(200.0));
+  vec3 c = min(cloudySky(d), vec3(200.0));
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
-  float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), dirt = dirtAt(vAside, 0.5 * wide), leaf = leafAt(vAside, 0.5 * wide);
+  float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), leaf = leafAt(vAside, 0.5 * wide);
+  vec2 dirt = dirtAt(vAside, 0.5 * wide);
   if (uSunLit.g > 0.0) {
     // Two panes, four faces: a look that slants meets more of the room in them and less of the sky.
     float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
     c = c * uBare * past + 0.7 * (1.0 - past) * room * vec3(1.0, 0.99, 0.96);
   }
-  // Against the light silt is a brown shade, and a leaf lets a little through. By lamplight both are pale instead: they have the light of the room, and what is behind them has none.
-  c *= 1.0 - dirt * vec3(0.72, 0.78, 0.86);
-  c = mix(c, c * vec3(0.16, 0.10, 0.03), leaf) + room * (0.16 * dirt * vec3(1.0, 0.95, 0.86) + 0.05 * leaf * vec3(1.0, 0.62, 0.3));
+  // Against the light dust is a grey veil, silt brown, and a leaf lets a little through. By lamplight they are paler than what is behind them, for they have the light of the room.
+  c *= (1.0 - 0.8 * dirt.x) * (1.0 - dirt.y * vec3(0.94, 0.97, 1.0));
+  c = mix(c, dot(c, vec3(0.3333)) * vec3(0.17, 0.10, 0.035), leaf);
+  c += room * (0.16 * dirt.x * vec3(1.0, 0.97, 0.92) + 0.07 * dirt.y * vec3(1.0, 0.9, 0.72) + 0.05 * leaf * vec3(1.0, 0.62, 0.3));
   // The two panes are held apart by a strip of dull metal along their edges: a look that slants meets it above the rubber, and just inside it the green of the glass.
   vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);
   float in_ = min(there.x, there.y) - ${f(GLAZING.gasket / 2 + 0.004)};

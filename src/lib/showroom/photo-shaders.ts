@@ -376,9 +376,8 @@ void main() {
     if (outer) outward = 0.02;
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
-    // Two panes give back far more aslant than what is reckoned below for one face (fresnel): so they are told as what comes to the same just there.
-    float aslant = pow(1.0 - max(dot(V, N), 0.0), 5.0);
-    s.f0 = window_ ? 0.075 : (givesBack(dot(V, N)) - aslant) / max(1.0 - aslant, 1e-3);
+    // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts).
+    s.f0 = window_ ? 0.075 : 0.15 + 0.36 * pow(1.0 - dot(V, N), 2.0);
   }
   bool matt = plaster || afar || OF == ${id("slat")} || OF == ${id("seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
