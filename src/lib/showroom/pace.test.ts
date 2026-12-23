@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { paced, paceFrom } from "./pace";
+import { paced, paceFrom, tooWeak } from "./pace";
 import type { Pace } from "./pace";
 
 /** A walk on a device that takes `cost(share)` milliseconds over a picture and shows one every sixtieth of a second, or every second one. */
@@ -49,5 +49,14 @@ describe("how sharp a walk is drawn", () => {
     expect([pace.share, pace.thrift, walk(paceFrom(0.1), 900, (share) => 30 * share).pace.thrift]).toEqual([0.42, true, false]);
     expect(paced(paceFrom(0.9), 5000).share).toBe(0.9);
     expect(paced(paceFrom(0.9), 0).share).toBe(0.9);
+  });
+
+  it("is no walk at all where a picture takes a second, and one wherever the fewest dots are enough for ten a second", () => {
+    // A browser that draws without a graphics card, timed at half the dots each way.
+    expect(tooWeak(1500, 0.5)).toBe(true);
+    // An old phone: thirty milliseconds at half the dots, and one timed with all of them.
+    expect(tooWeak(30, 0.5)).toBe(false);
+    expect(tooWeak(400, 1)).toBe(false);
+    expect(tooWeak(700, 1)).toBe(true);
   });
 });

@@ -16,9 +16,10 @@ vec3 pressedAbout(vec3 about, vec3 c) {
 }`;
 
 /**
- * The camera: its white, how far it is open, and its curve, both ways. Each colour goes along the curve by itself, as in a camera, so what is
- * too bright for it turns to white by way of yellow or pale blue; a little of each is mixed into the others first, or a lamp of one pure
- * colour would never burn out. And a work in its own colours: lighter and darker with the light on it, as all beside it, but never of another hue,
+ * The camera: its white, how far it is open, and its curve, both ways. The strongest and the weakest of a colour's three go along the curve by
+ * themselves and the one between them keeps its place, as whoever develops a photograph has it: dark green in the sun stays green, and does not
+ * turn to turquoise. A little of each is mixed into the others first, and more where it is bright, or a lamp of one pure colour would never burn
+ * out. And a work in its own colours: lighter and darker with the light on it, as all beside it, but never of another hue,
  * whatever colour the owner gives a lamp; only of the lamps' own warmth it has a breath (cameraFor).
  */
 export const CURVE = /* glsl */ `
@@ -30,29 +31,46 @@ const float LIT = 0.9;
 vec3 deepened(vec3 v, float much) { return LIT * pow(max(v, 0.0) / LIT, vec3(much)); }
 // From DARK to FULL it rises evenly, STEEP; under that a little faster, and over it ever more slowly, LONG in letting go: sunlit plaster keeps some of its shape.
 const float DARK = 0.2, STEEP = 1.16, FULL = 0.56, LONG = 1.5, KNEE = DARK + (FULL - DARK) / STEEP;
+// What is brighter than a well lit white wall is taken back first, the more the brighter it is: a floor in the sun is as good as white, but there is still a floor.
+const float SUNNY = 0.8, TAKEN = 0.5;
 vec3 curve(vec3 v) {
   v = deepened(v, uDeep);
+  vec3 over = max(v - SUNNY, 0.0);
+  v += 5.0 * TAKEN * (pow(1.0 + over / TAKEN, vec3(0.2)) - 1.0) - over;
   vec3 low = DARK * pow(max(v, 0.0) / DARK, vec3(STEEP)), middle = DARK + STEEP * (v - DARK), high = 1.0 - (1.0 - FULL) * pow(1.0 + STEEP * max(v - KNEE, 0.0) / (LONG * (1.0 - FULL)), vec3(-LONG));
   return mix(mix(low, middle, step(DARK, v)), high, step(KNEE, v));
 }
 vec3 uncurve(vec3 y) {
   vec3 low = DARK * pow(max(y, 0.0) / DARK, vec3(1.0 / STEEP)), middle = DARK + (y - DARK) / STEEP, high = KNEE + LONG * (1.0 - FULL) / STEEP * (pow(clamp((1.0 - y) / (1.0 - FULL), 0.004, 1.0), vec3(-1.0 / LONG)) - 1.0);
-  return deepened(mix(mix(low, middle, step(DARK, y)), high, step(FULL, y)), 1.0 / uDeep);
+  vec3 v = mix(mix(low, middle, step(DARK, y)), high, step(FULL, y));
+  vec3 over = max(v - SUNNY, 0.0);
+  return deepened(v + TAKEN * (pow(1.0 + over / (5.0 * TAKEN), vec3(5.0)) - 1.0) - over, 1.0 / uDeep);
 }
-const float MIXED = 0.12, KEPT = 0.08;
+// The middle one of a colour's three, put where it was between the other two.
+vec3 sameHue(vec3 was, vec3 now) {
+  float low = min(was.r, min(was.g, was.b)), high = max(was.r, max(was.g, was.b)), least = min(now.r, min(now.g, now.b)), most = max(now.r, max(now.g, now.b));
+  return high - low < 1e-5 ? now : least + (most - least) * (was - low) / (high - low);
+}
+const float KEPT = 0.08;
+// How much of each is mixed into the others. It goes by all three together, which mixing leaves as they are, so that a work's own colours can be reckoned back.
+float mixed(vec3 v) { return 0.12 + 0.3 * smoothstep(0.5, 2.2, dot(v, vec3(1.0 / 3.0))); }
+// Light astray in lens and sensor: no black in a photograph is quite black.
+const float FOOT = 0.0018;
 vec3 shown(vec3 x) {
   vec3 v = uBalance * x * exp2(uOpen);
-  // More of each goes into the others where it is far too bright: a blue strip turns pale as it burns out, not green.
-  vec3 y = curve(mix(v, vec3(dot(v, vec3(1.0 / 3.0))), MIXED + 0.3 * smoothstep(2.0, 6.0, max(v.r, max(v.g, v.b)))));
-  return clamp((y - KEPT * dot(y, vec3(1.0 / 3.0))) / (1.0 - KEPT), 0.0, 1.0);
+  v = mix(v, vec3(dot(v, vec3(1.0 / 3.0))), mixed(v));
+  vec3 y = sameHue(v, curve(v));
+  return FOOT + (1.0 - FOOT) * clamp((y - KEPT * dot(y, vec3(1.0 / 3.0))) / (1.0 - KEPT), 0.0, 1.0);
 }
 vec3 toScreen(vec3 v) { return mix(12.92 * v, 1.055 * pow(max(v, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, v)); }
 vec3 ownColour(vec3 own, vec3 L) {
   float light = max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.0);
   vec3 y = own * uCast * 0.93 * pow(light, 0.85);
   y = mix(y, 0.7 + 0.29 * (1.0 - exp(-(y - 0.7) / 0.29)), step(0.7, y));
-  vec3 v = uncurve(mix(y, vec3(dot(y, vec3(1.0 / 3.0))), KEPT));
-  return uUnbalance * ((v - MIXED * dot(v, vec3(1.0 / 3.0))) / (1.0 - MIXED)) * exp2(-uOpen);
+  y = mix(y, vec3(dot(y, vec3(1.0 / 3.0))), KEPT);
+  vec3 v = sameHue(y, uncurve(y));
+  float much = mixed(v);
+  return uUnbalance * ((v - much * dot(v, vec3(1.0 / 3.0))) / (1.0 - much)) * exp2(-uOpen);
 }`;
 
 /** What two files of light say at a sample, put together (`services/light/pack.py`): the large one holds the brightness, and over it the colour at half the size. */
@@ -162,6 +180,19 @@ vec4 moving() {
     + texture(uMoving, vec2(mid.x, low.y)) * bc.x * a.y + texture(uMoving, vec2(mid.x, high.y)) * bc.x * d.y;
   return clamp(sum / (bc.x * bc.y + (a.x + d.x) * bc.y + bc.x * (a.y + d.y)), 0.0, 1.0);
 }
+// The noise of the camera's sensor, a dot and a half wide: x of its brightness, y and z of its colours. It stands still. It is a third of the
+// least step an eye can tell, and no grain: a wall in a photograph is not of one number from end to end, that is all.
+vec3 noise() {
+  vec3 sum = vec3(0.0);
+  for (int k = 0; k < 4; k++) {
+    uvec3 h = uvec3(ivec3(ivec2(gl_FragCoord.xy) + ivec2(k & 1, k >> 1), 7)) * 1664525u + 1013904223u;
+    h.x += h.y * h.z; h.y += h.z * h.x; h.z += h.x * h.y;
+    h ^= h >> 16u;
+    h.x += h.y * h.z; h.y += h.z * h.x; h.z += h.x * h.y;
+    sum += (k == 0 ? 1.0 : k == 3 ? 0.36 : 0.6) * (vec3(h) / 4294967296.0 - 0.5);
+  }
+  return sum * 2.547;  // so that it strays by 1
+}
 void main() {
   vec4 now = uMoves >= 1.0 ? moving() : texture(uStill, vUv);
   if (uMoves > 0.0 && uMoves < 1.0) now = mix(now, moving(), uMoves);
@@ -170,6 +201,8 @@ void main() {
   vec2 q = (vUv - 0.5) * vec2(uAspect, 1.0);
   x *= 1.0 - uCorners * dot(q, q);
   vec3 o = toScreen(shown(x));
+  vec3 stray = noise();
+  o += (stray.x + 0.35 * vec3(stray.y, -0.5 * (stray.y + stray.z), stray.z)) * mix(0.9, 0.4, smoothstep(0.1, 0.95, dot(o, vec3(0.2126, 0.7152, 0.0722)))) / 255.0;
   float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
   outColor = vec4(o + d / 255.0, 1.0);
 }`;

@@ -523,6 +523,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     opened = open;
     uniforms.uDeep.value = deep;
     uniforms.uHeld.value = works;
+    // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
+    if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
     uniforms.uCast.value.set(...cast);
     uniforms.uUsual.value = usual;
     uniforms.uBalance.value.copy(whiteBalance(white));
@@ -670,7 +672,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const [w, h] = [Math.ceil(size.x * share), Math.ceil(size.y * share)];
     if (!layer || !fits(layer, w, h)) {
       layer?.dispose();
-      layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: !garden });
+      layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
     }
     outer.uOuter.value = layer.texture;
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
@@ -750,7 +752,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const view: View = { eye: [m[12], m[13], m[14]], ahead: [-m[8], -m[9], -m[10]], right: [m[0], m[1], m[2]], up: [m[4], m[5], m[6]], half: [high * camera.aspect, high] };
     const mirrors: [boolean, boolean] = [uniforms.uMirror.value[0].w > 0, uniforms.uMirror.value[1].w > 0];
     // No further than a sunlit cloud asks for: under tinted glass it is not so bright.
-    const most = Math.log2(0.85 * look.seenSky[1] * look.bare) + opened;
+    const most = Math.log2(0.62 * look.seenSky[1] * look.bare) + opened;
     return Math.min(Math.max(0, most), closesFor(view, roof, SUN_WAY, glassBright(view, glasses, SUN_WAY, roof.walls), mirrors));
   }
 
@@ -876,16 +878,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const clouds = () =>
     (coming ??= pictureAt(`${setup.materials}clouds.webp`).then(
       (picture) => {
-        const [wide, tall] = [picture.naturalWidth, picture.naturalHeight];
-        if (gone || tall > renderer.capabilities.maxTextureSize) return;
+        if (gone || picture.naturalHeight > renderer.capabilities.maxTextureSize) return;
         const from = new THREE.Texture(picture);
         from.format = THREE.RedFormat;
         from.flipY = false;
         from.generateMipmaps = false;
-        from.minFilter = from.magFilter = THREE.NearestFilter;
+        // Read between its dots where fewer are asked for than it has.
+        from.minFilter = from.magFilter = THREE.LinearFilter;
         from.needsUpdate = true;
-        const side = wide - 2 * S.CLOUD_RIM;
-        const made = keep(new THREE.WebGLRenderTarget(side, side, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, setup.sharp) }));
+        const made = keep(new THREE.WebGLRenderTarget(plan.clouds, plan.clouds, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, setup.sharp) }));
         cloudy.uniforms.uFrom.value = from;
         run(cloudy, made);
         renderer.setRenderTarget(null);

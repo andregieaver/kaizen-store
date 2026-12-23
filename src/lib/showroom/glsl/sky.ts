@@ -55,7 +55,7 @@ precision highp sampler2D;
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uFrom;
-float third(int k) { int wide = textureSize(uFrom, 0).x; return texelFetch(uFrom, ivec2(vUv * float(wide - ${2 * CLOUD_RIM})) + ${CLOUD_RIM} + ivec2(0, wide * k), 0).r; }
+float third(int k) { vec2 size = vec2(textureSize(uFrom, 0)); return textureLod(uFrom, (vUv * (size.x - ${2 * CLOUD_RIM}.0) + ${CLOUD_RIM}.0 + vec2(0.0, size.x * float(k))) / size, 0.0).r; }
 void main() { outColor = vec4(third(0), third(1), third(2), 1.0); }`;
 
 const DAY = /* glsl */ `
@@ -94,12 +94,24 @@ vec3 daySky(vec3 d) {
     if (a < 0.003) continue;
     // Its thin edge lets the sun through, most where the sun stands behind it; its heart is grey underneath.
     float stops = 2.1 * l - 0.7 * smoothstep(0.6, 1.0, h) + near * (0.7 + 0.9 * (1.0 - a)) + 0.25 * (1.0 - a);
-    c = mix(c, mix(vec3(0.92, 0.95, 1.07), vec3(1.02, 1.0, 0.97), smoothstep(-0.8, 0.5, stops)) * (0.40 * exp2(stops) + 0.13), a);
+    vec3 cloud = mix(vec3(0.92, 0.95, 1.07), vec3(1.02, 1.0, 0.97), smoothstep(-0.8, 0.5, stops)) * (0.40 * exp2(stops) + 0.13);
+    // Against the light a thin edge is brighter than the sky beside it, never a dark line.
+    c = mix(c, max(cloud, c * (0.7 + 0.5 * near) * (1.0 - a * a)), a);
   }
   // The sun itself, and the haze it lights.
   float bare = (1.0 - much.x) * (1.0 - much.y);
   c += vec3(1.0, 0.96, 0.88) * (2.0 * exp(-(1.0 - toSun) * 260.0) + 1500.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);
   return c * uSkyLit;
+}
+`;
+
+const EVE = /* glsl */ `
+// After sunset the clouds lie as broad soft bands: they take from the blue, and give back a little of the glow that lights them from below.
+vec3 eveSky(vec3 d) {
+  vec2 at = d.xz * ${f(1 + ROUND)} / (max(d.y, 0.0) + ${f(ROUND)});
+  at += 0.5 * vec2(noise(vec3(at * 1.7, 21.0)), noise(vec3(at * 1.7, 22.0)));
+  float bands = 0.6 * noise(vec3(at * vec2(1.3, 3.1), 23.0)) + 0.27 * noise(vec3(at * vec2(3.4, 7.3), 24.0)) + 0.13 * noise(vec3(at * vec2(8.0, 15.0), 25.0));
+  return lateSky(d) * (1.0 - 0.45 * smoothstep(0.38, 0.72, bands)) + uAfter * 0.13 * smoothstep(0.42, 0.8, bands);
 }
 `;
 
@@ -110,7 +122,7 @@ uniform float uAge, uBare;
 uniform vec4 uDrift;
 // How wide a dot is on the clouds is not known in the middle of a ray's way: they are read at one fineness.
 vec4 cloudsAt(vec2 at) { return textureLod(uClouds, at, 0.7); }
-${DAY.replaceAll("texture(uClouds, ", "cloudsAt(")}`;
+${DAY.replaceAll("texture(uClouds, ", "cloudsAt(")}${EVE}`;
 
 /**
  * The live sky. Two layers of photographed cloud drift over one another, each at its own pace: high ice and small flocks, slow, and under them
@@ -130,9 +142,8 @@ float noise(vec3 p) {
   return mix(mix(mix(speck(i), speck(i + vec3(1, 0, 0)), f.x), mix(speck(i + vec3(0, 1, 0)), speck(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(speck(i + vec3(0, 0, 1)), speck(i + vec3(1, 0, 1)), f.x), mix(speck(i + vec3(0, 1, 1)), speck(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-${LATE}
-${DAY}
-vec3 liveSky(vec3 d) { return uSunLit.g > 0.0 ? daySky(d) : lateSky(d); }
+${LATE}${DAY}${EVE}
+vec3 liveSky(vec3 d) { return uSunLit.g > 0.0 ? daySky(d) : eveSky(d); }
 `;
 
 /** The roof's panes, as far as the sky behind them goes. aside: where on the opening, in metres from its middle. sized: half its size, and how long a pane is. */
@@ -155,7 +166,7 @@ in vec2 vAside;
 flat in vec3 vHalf;
 out vec4 outColor;
 uniform vec3 uEye;
-uniform float uBare, uUsual;  // uBare: how many times brighter the sky itself is than what mirrors it shows
+uniform float uBare, uUsual, uHeld;  // uBare: how many times brighter the sky itself is than what mirrors it shows; uHeld: less the darker the walls are (cameraFor)
 ${SKY_LIVE}
 // How far a place on the opening is from the middle of the bars beside it: along the ridge or the edge, and across.
 vec2 toBars(vec2 at) { return vec2(min(abs(at.x), vHalf.x - abs(at.x)), 0.5 * vHalf.z - abs(mod(at.y + vHalf.y, vHalf.z) - 0.5 * vHalf.z)); }
@@ -176,16 +187,17 @@ float dirtAt(vec2 at) {
 void main() {
   vec3 d = normalize(vPlace - uEye);
   vec3 c = min(liveSky(d), vec3(200.0));
+  float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   if (uSunLit.g > 0.0) {
     c *= uBare;
     // Two panes, four faces: a look that slants meets more of the room in them and less of the sky.
     float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0), dirt = dirtAt(vAside);
-    c = c * past * (1.0 - 0.6 * dirt) + (0.7 * (1.0 - past) + 0.15 * dirt) * uUsual * vec3(1.0, 0.99, 0.96);
+    c = c * past * (1.0 - 0.6 * dirt) + (0.7 * (1.0 - past) + 0.15 * dirt) * room * vec3(1.0, 0.99, 0.96);
   }
   // The two panes are held apart by a strip of dull metal along their edges: a look that slants meets it above the rubber, and just inside it the green of the glass.
   vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);
   float in_ = min(there.x, there.y) - ${f(GLAZING.gasket / 2 + 0.004)}, wide = max(0.7 * fwidth(vAside.x) + 0.7 * fwidth(vAside.y), 0.0004);
   c *= mix(vec3(0.80, 0.95, 0.90), vec3(1.0), smoothstep(0.0, 0.010, in_));
-  c = mix(vec3(0.05, 0.05, 0.052) * uUsual, c, smoothstep(-wide, wide, in_));
+  c = mix((uSunLit.g > 0.0 ? vec3(0.05, 0.05, 0.052) : vec3(0.020, 0.017, 0.013)) * room, c, smoothstep(-wide, wide, in_));
   outColor = vec4(c, 1.0);
 }`;

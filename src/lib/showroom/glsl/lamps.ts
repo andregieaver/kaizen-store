@@ -1,7 +1,7 @@
 // The lamps as they are seen, and as dull surfaces mirror them (D1080). Part of `photo-shaders.ts`.
 
 import { HEAD_RADIUS, RAIL_WIDE } from "../options";
-import { HEAD, HEADS, TRACK } from "../solid";
+import { HEAD, HEADS, LEDGE, TRACK } from "../solid";
 import { BEAM, LENS } from "./straight";
 import { f, id } from "./words";
 
@@ -23,6 +23,8 @@ int headAt(vec3 p, vec2 at, out vec3 aim, out vec3 r, out float z, out float far
 }
 // Black metal, told from other metal by its pattern (solid.ts, buildRails and buildSpot). wide: how much of it one look covers.
 void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
+  // What hangs under the ceiling is lacquered, satin: all that is lit in the room lies along it as a sheen. The bars up in the roof are dull.
+  if (p.y < uHigh.y) { s.tone *= 2.2; s.f0 *= 1.3; s.rough = 0.31; }
   float across = at.x < ${f(TRACK)} || at.x > ${f(TRACK + RAIL_WIDE)} ? at.y - ${f(TRACK)} : at.x - ${f(TRACK)};
   if (n.y < -0.9 && across >= 0.0 && across <= ${f(RAIL_WIDE)}) {
     // The track from below: a lip on either side, and between them the slot the lamps hang in, out of which hardly any light comes back.
@@ -72,7 +74,13 @@ float sheen(vec3 v, vec3 l, vec3 n, float a, float f0) {
 }
 // How much of a lamp mirrored in a dull surface is reckoned (gleam), so far off; what is left of it the rays have to find.
 float reckoned(float rough, float far) { return smoothstep(0.06, 0.12, rough) * (1.0 - smoothstep(0.36, 0.46, rough)) * smoothstep(0.08, 0.2, far); }
-// How much of lamp or lit strip i a dull surface sends on along v, were nothing in between. It is asked at one place, r: on a lens anywhere
+// Whether the wall between two rooms leaves the way from p along d open: only the opening in it does. The other room's lamps are most of them.
+bool openTo(vec3 p, vec3 d) {
+  if (uDoor.x <= 0.0) return true;
+  vec2 t = (uDoor.zw - p.z) / d.z, off = max(abs(p.x + t * d.x) - uDoor.x, p.y + t * d.y - uDoor.y);
+  return !(t.x > 0.0 && t.x < 1.0 && off.x > 0.03 || t.y > 0.0 && t.y < 1.0 && off.y > 0.03);
+}
+// How much of lamp or lit strip i a dull surface sends on along v, were nothing in between but the wall to the other room. It is asked at one place, r: on a lens anywhere
 // (spread) or its middle, on a strip most often where the surface mirrors it most. d: from p to that place; lit: how bright it is there.
 float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec2 r, bool spread, out vec3 d, out vec3 lit) {
   float a = rough * rough, much;
@@ -89,6 +97,8 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     vec2 q = vec2(dot(w, two.xyz) / one.w, dot(w, up) / two.w) / z;
     much = PI * at.w * ${BEAM} / far2 * reckoned(rough, far);
   } else {
+    // Those on the ledge under the ceiling light that alone: from well below them the ledge is always in the way.
+    if (abs(at.y - uHigh.y + ${f(LEDGE.under)}) < 0.04 && p.y < at.y - 1.0) return 0.0;
     // Where along it: near the place the ray straight back from the surface passes it, and as far about that as the surface spreads its mirror.
     float reach = length(one.xyz);
     vec3 run = one.xyz / reach, w = p - at.xyz;
@@ -103,7 +113,7 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     float far2 = dot(d, d);
     much = at.w * abs(dot(two.xyz, d)) / (far2 * sqrt(far2)) * (to - from) * (wide * wide + x * x) / wide * reckoned(rough, sqrt(far2));
   }
-  return much * sheen(v, normalize(d), n, a, f0) * lit.g;
+  return openTo(p, d) ? much * sheen(v, normalize(d), n, a, f0) * lit.g : 0.0;
 }
 // The lamps and the lit strips as a dull surface mirrors them. A ray would find one of them once in a hundred times, and leave sparkle. So all
 // of them are reckoned together, and let through by one ray to one of them, each as often as it counts.
@@ -127,7 +137,18 @@ vec3 lampSeen(int stuff, vec3 d, vec3 n) {
   if (stuff == ${id("strip")}) return held(uStripLit, 60.0);
   // A spot's lens: as bright from inside its beam as nothing else in the room, and from beside it still far brighter than any wall.
   float straight = clamp(-dot(d, n), 0.0, 1.0);
-  return held(uLensLit * (90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), 120.0);
+  return held(uLensLit * (8.0 * straight + 90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), 120.0);
+}
+// A breath of each lamp's light gets out beside its lens, and lies on the ceiling above it.
+vec3 overLamps(vec3 p) {
+  float sum = 0.0;
+  for (int i = 0; i < uMany.x; i++) {
+    vec4 at = texelFetch(uHung, ivec2(0, i), 0);
+    vec3 d = p - at.xyz;
+    float far2 = dot(d, d) + 0.01;
+    if (at.w > 0.0) sum += max(d.y, 0.0) / (far2 * sqrt(far2));
+  }
+  return 0.0035 * sum * uLensLit;
 }
 bool shines(int stuff) { return stuff == ${id("strip")} || stuff == ${id("lens")}; }
 `;
