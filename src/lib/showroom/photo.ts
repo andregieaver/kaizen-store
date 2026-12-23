@@ -166,6 +166,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uOpen: { value: 0 },
     uDeep: { value: 1 },
     uHeld: { value: 1 },
+    uCast: { value: new THREE.Vector3(1, 1, 1) },
   };
   // A room with a mirror or with windows has longer programs, and only such a room has.
   let silvered = setup.mirrors;
@@ -495,10 +496,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood);
-    const { open, white, usual, deep, works } = cameraFor(options, look, setup.felt);
+    const { open, white, usual, deep, works, cast } = cameraFor(options, look, setup.felt);
     opened = open;
     uniforms.uDeep.value = deep;
     uniforms.uHeld.value = works;
+    uniforms.uCast.value.set(...cast);
     uniforms.uUsual.value = usual;
     uniforms.uBalance.value.copy(whiteBalance(white));
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();

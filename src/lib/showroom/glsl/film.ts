@@ -12,11 +12,13 @@ vec3 released(vec3 c) { return c / max(1.0 - max(c.r, max(c.g, c.b)), 0.01); }`;
 /**
  * The camera: its white, how far it is open, and its curve, both ways. Each colour goes along the curve by itself, as in a camera, so what is
  * too bright for it turns to white by way of yellow or pale blue; a little of each is mixed into the others first, or a lamp of one pure
- * colour would never burn out. And a work in its own colours: lighter and darker with the light on it, as all beside it, but never of another hue.
+ * colour would never burn out. And a work in its own colours: lighter and darker with the light on it, as all beside it, but never of another hue,
+ * whatever colour the owner gives a lamp; only of the lamps' own warmth it has a breath (cameraFor).
  */
 export const CURVE = /* glsl */ `
 uniform mat3 uBalance, uUnbalance;
 uniform float uOpen, uDeep;
+uniform vec3 uCast;
 // How dark a room is felt to be: raised to more than 1 it deepens what lies in the shade, and leaves what is lit as bright as it was.
 const float LIT = 0.9;
 vec3 deepened(vec3 v, float much) { return LIT * pow(max(v, 0.0) / LIT, vec3(much)); }
@@ -41,7 +43,7 @@ vec3 shown(vec3 x) {
 vec3 toScreen(vec3 v) { return mix(12.92 * v, 1.055 * pow(max(v, 1e-5), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, v)); }
 vec3 ownColour(vec3 own, vec3 L) {
   float light = max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.0);
-  vec3 y = own * 0.93 * pow(light, 0.85);
+  vec3 y = own * uCast * 0.93 * pow(light, 0.85);
   y = mix(y, 0.7 + 0.29 * (1.0 - exp(-(y - 0.7) / 0.29)), step(0.7, y));
   vec3 v = uncurve(mix(y, vec3(dot(y, vec3(1.0 / 3.0))), KEPT));
   return uUnbalance * ((v - MIXED * dot(v, vec3(1.0 / 3.0))) / (1.0 - MIXED)) * exp2(-uOpen);
