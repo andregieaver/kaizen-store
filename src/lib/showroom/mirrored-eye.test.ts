@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
-import { behindMirror, horizonOf } from "./mirrored-eye";
+import { before, behindMirror, horizonOf, rangeOf } from "./mirrored-eye";
 
 /**
  * The garden in a mirror floor or ceiling is drawn from an eye behind the mirror (D1080). What that eye sees has to lie just where the visitor sees
@@ -69,6 +69,43 @@ describe("the eye behind a mirror", () => {
         const along = (by: number) => way.clone().multiplyScalar(by).add(to.position);
         expect(inside(along(glass * 0.98))).toBe(false);
         for (const by of [glass * 1.02, glass + 30, 440]) expect(inside(along(by))).toBe(true);
+      }
+    }
+  });
+
+  it("tells by the depth of a place how far off it is, though the mirror lies aslant before it, and the sky from all else", () => {
+    const behind = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera()];
+    let [seen, skies] = [0, 0];
+    for (const eye of EYES) {
+      [0, 3.4].forEach((high, i) => behindMirror(eye, high, i === 0 ? 1 : -1, behind[i], new THREE.Matrix4()));
+      for (const one of [eye, ...behind]) {
+        const [x, y, z, w] = rangeOf(one.projectionMatrix.elements);
+        for (const place of PLACES) {
+          const there = at(new THREE.Matrix4().multiplyMatrices(one.projectionMatrix, one.matrixWorldInverse), place);
+          if (there.w < 0.1 || Math.abs(there.z) > there.w) continue;
+          const [a, b, deep] = [there.x, there.y, there.z].map((v) => (v / there.w) * 0.5 + 0.5);
+          expect(w / (x * a + y * b + z + deep) / there.w).toBeCloseTo(1, 6);
+          seen += 1;
+        }
+        // An eye that looks away from its mirror sees nothing by way of it, and nothing is drawn from there.
+        if (w > 0) continue;
+        skies += 1;
+        // Where nothing was drawn the picture is as deep as can be: no nearer than the garden's sky, whichever way that is.
+        for (const [a, b] of [[0, 0], [1, 0], [0.5, 0.5], [0, 1], [1, 1]]) expect(x * a + y * b + z + 1).toBeGreaterThan(w / 440);
+      }
+    }
+    expect(seen).toBeGreaterThan(8);
+    expect(skies).toBeGreaterThan(5);
+  });
+
+  it("has a piece right before it that fills all it sees", () => {
+    const [to, matrix] = [new THREE.PerspectiveCamera(), new THREE.Matrix4()];
+    for (const eye of EYES) {
+      behindMirror(eye, 0, 1, to, new THREE.Matrix4());
+      before(to, matrix);
+      for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [0.3, -0.6]]) {
+        const { x: a, y: b, w } = at(new THREE.Matrix4().multiplyMatrices(to.projectionMatrix, to.matrixWorldInverse), new THREE.Vector3(x, y, 0).applyMatrix4(matrix));
+        expect([a, b, w].map((v, i) => Math.abs(v - [x, y, 1][i]) < 1e-6)).toEqual([true, true, true]);
       }
     }
   });

@@ -158,6 +158,15 @@ describe("the garden behind the glass, in the camera's light", () => {
     expect(beside("daylight", 0.05)).toBeLessThan(2);
   });
 
+  it("keeps the shadows in snow and the colours of an autumn", () => {
+    const [summer, autumn, winter] = (["summer", "autumn", "winter"] as const).map((season) => gardenLit("daylight", season)[1]);
+    expect(winter).toBeLessThan(autumn);
+    expect(autumn).toBeLessThan(summer);
+    // By no more than a stop: a garden in the sun stays far brighter than the room.
+    expect(winter).toBeGreaterThan(summer / 2);
+    expect(gardenLit("evening", "winter")).toEqual(gardenLit("evening"));
+  });
+
   it("is dark in the evening, when the lamps light the room", () => {
     for (const mood of ["evening", "spotlight"] as const) expect(beside(mood, 0.9)).toBeLessThan(0.6);
   });

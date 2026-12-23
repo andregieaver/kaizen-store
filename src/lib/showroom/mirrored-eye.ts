@@ -3,6 +3,8 @@
 
 import * as THREE from "three";
 
+import { waysFrom } from "./glsl/dull";
+
 const turned = new THREE.Matrix4();
 const cut = new THREE.Vector4();
 const far = new THREE.Vector4();
@@ -39,4 +41,20 @@ export function horizonOf(eye: THREE.PerspectiveCamera): number {
   // Straight ahead, but level: how far up and how far ahead of the eye that is.
   const level = Math.max(Math.hypot(m[8], m[10]), 1e-3);
   return (p[5] * m[9]) / level - p[9];
+}
+
+/**
+ * How far ahead of an eye a place lies, from where in its picture it is seen (`at`, 0 to 1 each way) and how deep there: w / (x * at.x + y * at.y +
+ * z + depth). An eye behind a mirror measures depth from the mirror, which lies aslant before it: so where in the picture it is counts too. What is
+ * deeper than anything can lie comes out at nought or more under the line, and is the sky.
+ */
+export function rangeOf(p: ArrayLike<number>): [number, number, number, number] {
+  const [x, y] = [p[2] / p[0], p[6] / p[5]];
+  return [-x, -y, (p[10] - 1 - x * (p[8] - 1) - y * (p[9] - 1)) / 2, p[14] / 2];
+}
+
+/** Sets a flat piece whose corners are at 1 and -1 each way a metre before an eye, where it fills all that eye sees. */
+export function before(eye: THREE.PerspectiveCamera, to: THREE.Matrix4): void {
+  const [w, m] = [waysFrom(eye.projectionMatrix.elements, eye.matrixWorld.elements), eye.matrixWorld.elements];
+  to.set(w[0], w[1], 0, w[2] + m[12], w[3], w[4], 0, w[5] + m[13], w[6], w[7], 0, w[8] + m[14], 0, 0, 0, 1);
 }

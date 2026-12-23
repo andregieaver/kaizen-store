@@ -524,7 +524,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     sky.uniforms.uBare.value = inMirror.uBare.value = look.bare;
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
-    garden?.light(options.mood);
+    garden?.light(options.mood, options.season);
     const { open, white, usual, deep, works, cast } = cameraFor(options, look, setup.felt);
     opened = open;
     uniforms.uDeep.value = deep;
@@ -832,7 +832,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       sums = (adds ? [0] : [0, 1]).map(() => new THREE.WebGLRenderTarget(size.x, size.y, { type, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
       count = 0;
     }
-    if (count === 0) mirrorGarden(camera, size.clone(), plan.mirrored.rest);
+    if (count === 0) mirrorGarden(camera, size.clone(), plan.mirrored.rest(size.x * size.y, dullLies()));
     const base = camera.projectionMatrix.clone();
     // Each picture is a little beside the last: bell-shaped round the dot, for a spread that ends sharply lets a pattern finer than the dots through as rings.
     const share = (v: number) => v - Math.floor(v);

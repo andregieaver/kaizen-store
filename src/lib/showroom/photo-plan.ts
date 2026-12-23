@@ -9,13 +9,14 @@ const PICTURES = { phone: 110, computer: 200 } as const;
 /** After the first ones, which take the walk's place, a device that runs on its battery draws one so many milliseconds after the last: it stays cool, and a visitor who walks on has spent less of it. */
 const GENTLY = 45;
 /** The dots each way the garden behind the windows is drawn with, as a share of the page's: it lies far off and behind glass, and takes as much memory as the room does. */
-const GARDEN = { phone: 0.72, computer: 1 } as const;
+const GARDEN = { phone: 0.69, computer: 1 } as const;
 /**
  * A mirror floor or ceiling shows the garden as sharp as the window beside it, for which the garden is drawn once more, from the eye behind the
- * mirror: this share of the window's dots each way, on the move (a phone has the garden's picture of itself in the mirror until the visitor stands
- * still) and once for the pictures at rest. `fine`: in numbers finer than a screen's, or a dusk sky would show steps on a large one.
+ * mirror: on the move with this share of the window's dots each way (a phone has the garden's picture of itself in the mirror until the visitor
+ * stands still), and once with all of them for the pictures at rest. `fine`: in numbers finer than a screen's, or a dusk sky would show steps on a
+ * large one. `dull`: the most dots a page may have for that picture to be held beside those of a dull floor; under a mirror floor there are none.
  */
-const MIRRORED = { phone: { move: 0, rest: 1, fine: false }, computer: { move: 0.5, rest: 1, fine: true } } as const;
+const MIRRORED = { phone: { move: 0, fine: false, dull: 1.55e6 }, computer: { move: 0.5, fine: true, dull: Infinity } } as const;
 /** The sky over the roof is soft: half as many dots each way do, but for a computer's picture of fewer dots than this, whose own are large enough to tell. */
 const SKY_WHOLE = 2.2e6;
 /** Once the room is finished only the clouds, and what else is seen through its glass, are drawn anew: so many milliseconds after the last time, on a battery and off one. */
@@ -30,8 +31,8 @@ export interface DevicePlan {
   /** Milliseconds between two pictures at rest on a battery, once the first are there. */
   gently: number;
   garden: number;
-  /** And, as a share of that, the garden in a mirror floor or ceiling. */
-  mirrored: { move: number; rest: number; fine: boolean };
+  /** And, as a share of that, the garden in a mirror floor or ceiling: at rest, for a page of so many dots, where the floor is a dull mirror or none. */
+  mirrored: { move: number; rest: (dots: number, dull: boolean) => 0 | 1; fine: boolean };
   /** The same share for the sky alone, in a picture with so many dots. */
   sky: (dots: number) => 0.5 | 1;
   /** The side of the clouds' picture, half of it on a phone. */
@@ -49,7 +50,7 @@ export function planFor(phone: boolean): DevicePlan {
     pictures: PICTURES[kind],
     gently: GENTLY,
     garden: GARDEN[kind],
-    mirrored: MIRRORED[kind],
+    mirrored: { ...MIRRORED[kind], rest: (dots, dull) => (dull && dots > MIRRORED[kind].dull ? 0 : 1) },
     sky: (dots) => (phone || dots > SKY_WHOLE ? 0.5 : 1),
     clouds: phone ? 640 : 1280,
     outside: (battery) => (phone || battery ? OUTSIDE.battery : OUTSIDE.mains),
