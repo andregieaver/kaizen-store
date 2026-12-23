@@ -17,14 +17,15 @@ vec3 askew(vec3 p, vec3 n, bool outer) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w ? 1 : 0;
   vec2 half_ = 0.5 * vec2(uRoof[i].z, i == 0 ? uPanes.x : uPanes.y), q = (p.xz - uRoof[i].xy + uRoof[i].zw) / half_, many = floor(0.5 * q);
   q -= 2.0 * many + 1.0;
-  q = (outer ? 0.0027 : -0.0018) * q * (1.0 - q * q) / max(half_, 0.2) + 0.006 * specks(many, 20 + 2 * i + int(outer)) - 0.003;
+  q = (outer ? 0.004 : -0.003) * q * (1.0 - q * q) / max(half_, 0.2) + 0.014 * specks(many, 20 + 2 * i + int(outer)) - 0.007;
   return normalize(n + vec3(q.x, 0.0, q.y));
 }
 `;
 
 const LATE = /* glsl */ `
-// After sunset: deepest straight up, twice as light at the slant a visitor sees most of it, violet lower down all round, and what is left of the day where the sun went. toGlow: how near to that a look goes, from 0 to 1.
-float toGlow(vec3 d) { float to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), normalize(uSunWay.xz)); return to * to; }
+// After sunset: deepest straight up, twice as light at the slant a visitor sees most of it, violet lower down all round, and what is left of the day where the sun went. toGlow: how near to that a look goes, from 0 to 1. The sun
+// went on to the left since the day's pictures, so a room seen from its near end has the roof's one side darker than the other.
+float toGlow(vec3 d) { float to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), vec2(-0.94, -0.34)); return to * to; }
 vec3 lateSky(vec3 d) {
   float low = 1.0 - d.y;
   return uSkyLit * (0.55 + 2.0 * low * low + 0.6 * low) + uAfter * (0.02 + 1.7 * low * low) * (0.25 + 0.75 * toGlow(d));
@@ -78,7 +79,7 @@ void heapsAt(vec2 at, float clearing, float soft, out vec2 much, out vec2 light,
   own += 0.07 * (vec2(noise(vec3(own * 2.1, uAge * 0.8)), noise(vec3(own * 2.1 + 31.0, uAge * 0.8))) - 0.5);
   vec2 q = own / ${f(CLOUD_TILE)};
   float wave = 0.7 * noise(vec3(own * 1.2, uAge)) + 0.3 * noise(vec3(own * 2.9 + 7.0, uAge * 1.7));
-  float rags = cloudsAt(q * 2.3 + vec2(0.13, 0.4) * uAge * 0.06, soft).b + 0.6 * cloudsAt(q.yx * 5.3 - vec2(0.3, 0.1) * uAge * 0.09, soft).b - 0.53;
+  float rags = cloudsAt(q * 2.3 + vec2(0.13, 0.4) * uAge * 0.06, 1.4 * soft).b + 0.6 * cloudsAt(q.yx * 5.3 - vec2(0.3, 0.1) * uAge * 0.09, 1.7 * soft).b - 0.53;
   vec2 wear = vec2(smoothstep(0.54, 0.28, wave), smoothstep(0.46, 0.72, wave)) + clearing;
   vec2 one = cloudsAt(q, soft).rg, two = cloudsAt(q.yx * vec2(-1.0, 1.0) + vec2(0.37, 0.61), soft).rg;
   deep = vec2(one.r, two.r);
@@ -214,6 +215,8 @@ float leafAt(vec2 at, float wide) {
     q = vec2(cos(turn) * q.x + sin(turn) * q.y, cos(turn) * q.y - sin(turn) * q.x);
     q.y += 0.16 * q.x * q.x - 0.08;
     float body = abs(q.x) > 1.0 ? -1.0 : 0.44 * (1.0 - q.x * q.x) * (1.0 - 0.4 * q.x) - abs(q.y), stalk = 0.045 - abs(q.y) - 2.0 * max(abs(q.x + 0.8) - 0.8, 0.0), soft = max(0.7 * wide / long_, 0.05);
+    // From afar its stalk would be a row of dots.
+    stalk += 0.05 - soft;
     sum = max(sum, smoothstep(-soft, soft, max(body, stalk)) * (0.78 + 0.22 * smoothstep(0.09, 0.03, abs(q.y))));
   }
   return sum;
@@ -247,7 +250,7 @@ ${ON_GLASS}void main() {
   // Against the light dust is a grey veil, silt brown, and a leaf lets a little through. By lamplight they are paler than what is behind them, for they have the light of the room.
   c *= (1.0 - 0.8 * dirt.x) * (1.0 - dirt.y * vec3(0.94, 0.97, 1.0));
   c = mix(c, dot(c, vec3(0.3333)) * vec3(0.17, 0.10, 0.035), leaf);
-  c += room * (0.16 * dirt.x * vec3(1.0, 0.97, 0.92) + 0.07 * dirt.y * vec3(1.0, 0.9, 0.72) + 0.05 * leaf * vec3(1.0, 0.62, 0.3));
+  c += room * (0.09 * dirt.x * vec3(1.0, 0.97, 0.92) + 0.07 * dirt.y * vec3(1.0, 0.9, 0.72) + 0.05 * leaf * vec3(1.0, 0.62, 0.3));
   // The two panes are held apart by a strip of dull metal along their edges: a look that slants meets it above the rubber, and just inside it the green of the glass.
   vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);
   float in_ = min(there.x, there.y) - ${f(GLAZING.gasket / 2 + 0.004)};
