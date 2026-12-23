@@ -130,7 +130,7 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
   int k = 0;
   float far = 0.16;
   for (int i = 0; i < ${MARKS}; i++) { vec3 off = p - uMarks[i].xyz; float d = dot(off, off); if (d < far) { far = d; k = i; } }
-  float kind = floor(uMarks[k].w), cover = 0.0;
+  float kind = floor(uMarks[k].w);
   lot = fract(uMarks[k].w);
   if (far >= 0.16) return vec2(0.0);
   // Nothing done by hand has a straight edge, and nothing painted by hand covers evenly.
@@ -140,17 +140,11 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
   // Round a switch hands have left their grey, more of it beside the plate than over it.
   if (kind > 3.5) return vec2(0.0, 0.6 * exp(-dot(on / vec2(0.095, 0.075), on / vec2(0.095, 0.075))) * (0.5 + thin * 0.6));
   if (kind > 2.5) return vec2(0.0, (1.0 - smoothstep(0.2, 1.0, length((on + vec2(0.0, 0.5 * (lot - 0.5) * on.x)) / vec2(0.14, 0.018)))) * smoothstep(0.42, 0.62, texture(uPlaster, on * vec2(0.25, 2.2) + lot).r));
-  if (kind < 0.5) {
-    // With a small roller: three strokes beside each other, none like the next, each of which runs dry at its ends.
-    for (int j = 0; j < 3; j++) {
-      vec2 one = fract(lot * vec2(17.3, 71.7) * float(j + 1)), at = abs(on - vec2(0.08 * (float(j) - 1.0) + 0.03 * (one.x - 0.5) + 0.35 * (one.y - 0.5) * on.y, 0.22 * (one.x - 0.5)));
-      cover = max(cover, (1.0 - smoothstep(0.034, 0.058, at.x)) * (1.0 - smoothstep(0.03 + 0.09 * one.y, 0.10 + 0.13 * one.y, at.y)) * (0.75 + 0.25 * one.x));
-    }
-    return vec2(cover * thin, 0.0);
-  }
+  // With a roller, one soft round patch as big as a folded newspaper and hardly told from the wall: strokes beside each other, each of its own length, look like letters from across the room.
+  if (kind < 0.5) return vec2(0.35 * thin * (1.0 - smoothstep(0.35, 1.2, length(on / vec2(0.14, 0.12 + 0.08 * fract(lot * 7.0))) + 2.0 * frays.x)), 0.0);
   // With a brush: one dab, or one over each of the two holes a work hung from.
   if (kind > 1.5) on.x = abs(on.x) - 0.14 - 0.12 * lot;
-  return vec2(thin * (1.0 - smoothstep(0.35, 1.2, length(on / (kind > 1.5 ? vec2(0.034, 0.030) : vec2(0.095, 0.05 + 0.04 * lot))) + 2.5 * frays.x)), 0.0);
+  return vec2(thin * (1.0 - smoothstep(0.35, 1.2, length(on / (kind > 1.5 ? vec2(0.034, 0.030) : vec2(0.095, 0.05 + 0.04 * lot))) + 2.5 * frays.x)) * (kind > 1.5 ? 1.0 : 0.6), 0.0);
 }
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
