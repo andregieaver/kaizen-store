@@ -23,6 +23,8 @@ int headAt(vec3 p, vec2 at, out vec3 aim, out vec3 r, out float z, out float far
 }
 // Black metal, told from other metal by its pattern (solid.ts, buildRails and buildSpot). wide: how much of it one look covers.
 void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
+  // What hangs under the ceiling is lacquered, satin: all that is lit in the room lies along it as a sheen. The bars up in the roof are dull.
+  if (p.y < uHigh.y) { s.tone *= 2.2; s.f0 *= 1.3; s.rough = 0.31; }
   float across = at.x < ${f(TRACK)} || at.x > ${f(TRACK + RAIL_WIDE)} ? at.y - ${f(TRACK)} : at.x - ${f(TRACK)};
   if (n.y < -0.9 && across >= 0.0 && across <= ${f(RAIL_WIDE)}) {
     // The track from below: a lip on either side, and between them the slot the lamps hang in, out of which hardly any light comes back.
@@ -135,7 +137,18 @@ vec3 lampSeen(int stuff, vec3 d, vec3 n) {
   if (stuff == ${id("strip")}) return held(uStripLit, 60.0);
   // A spot's lens: as bright from inside its beam as nothing else in the room, and from beside it still far brighter than any wall.
   float straight = clamp(-dot(d, n), 0.0, 1.0);
-  return held(uLensLit * (90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), 120.0);
+  return held(uLensLit * (8.0 * straight + 90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), 120.0);
+}
+// A breath of each lamp's light gets out beside its lens, and lies on the ceiling above it.
+vec3 overLamps(vec3 p) {
+  float sum = 0.0;
+  for (int i = 0; i < uMany.x; i++) {
+    vec4 at = texelFetch(uHung, ivec2(0, i), 0);
+    vec3 d = p - at.xyz;
+    float far2 = dot(d, d) + 0.01;
+    if (at.w > 0.0) sum += max(d.y, 0.0) / (far2 * sqrt(far2));
+  }
+  return 0.0035 * sum * uLensLit;
 }
 bool shines(int stuff) { return stuff == ${id("strip")} || stuff == ${id("lens")}; }
 `;
