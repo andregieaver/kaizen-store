@@ -1104,7 +1104,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       const share = ratioAt(LEVELS[level]) / ratioAt(LEVELS[restLevel]);
       pace = paceFrom(share * Math.min(1, Math.sqrt(SMOOTH_DRAW / Math.max(1, took))));
       leaps = tooWeak(took, share);
-      photo.timed();
     }
     if (garden) garden.group.visible = shown;
     recent = [];
@@ -1395,8 +1394,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       if (sizeDue) garden?.setDetail(level, canvas.width * canvas.height);
       sizeDue = false;
     }
-    // The photoreal look comes on without what the room mirrors: with that in it, and nobody on the way, it is timed again before its pictures at rest. A slow device would walk with too many dots.
-    if ((tuneAsked || (photo.untimed() && !glide && !pointer.held())) && firstDrawn) tune();
+    if (tuneAsked && firstDrawn) tune();
     // `lastFrame` is cleared whenever the room comes to rest, so a gap here is one frame after another.
     const gap = lastFrame ? now - lastFrame : 0;
     lastFrame = now;
