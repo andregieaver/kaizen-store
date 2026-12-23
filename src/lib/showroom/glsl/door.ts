@@ -17,8 +17,8 @@ float atDoor(vec3 p, out vec2 at) {
   at = vec2(dot(off, uLeaf.zw), p.y);
   return abs(off.x * uLeaf.w - off.y * uLeaf.z);
 }
-// How far outside of its frame a place on its wall is; no more than nothing on the door itself, and metres on any other wall.
-float besideDoor(vec2 at, float deep) { return deep < ${f(LEAF.proud + 0.001)} ? max(abs(at.x) - ${f(BROAD)}, at.y - ${f(OVER)}) : 9.0; }
+// How far outside of its frame a place on its wall is; nothing on the door itself, and metres on any other wall.
+float besideDoor(vec2 at, float deep) { return deep < ${f(LEAF.proud + 0.001)} ? max(max(abs(at.x) - ${f(BROAD)}, at.y - ${f(OVER)}), 0.0) : 9.0; }
 #if defined(LETTERS) || defined(WORK) || defined(GROUND)
 // No word and no work hangs so close to a door that its frame could throw a shadow there, and the floor before it has none of it.
 float pastDoor(vec3 p, vec3 n, vec3 d, float wide) { return 1.0; }
@@ -37,10 +37,13 @@ float pastDoor(vec3 p, vec3 n, vec3 d, float wide) {
 
 /** What is on it, told where it is looked at. After the paint's own words, which it uses. */
 export const DOOR_NEAR = /* glsl */ `
-// Sheet steel, sprayed with the wall's paint: smoother than that, glossier and a shade off. on, deep: as atDoor tells them.
-void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, float wide) {
+// How much of what a dot shows of a piece is taken by a line along the piece's edge. off: how far inside of it the dot's middle is; w: the line's breadth; blur: the dot's.
+// A dot on the edge shows only a part of the piece, and the smaller that is, the more of it is line: told without that, a line thinner than a dot is a row of dashes on the move.
+float line(float off, float w, float blur) { float half_ = 0.5 * blur + 1e-5; return max(min(w, off + half_) - max(off - half_, 0.0), 0.0) / (min(abs(off), half_) + half_); }
+// Sheet steel, sprayed with the wall's paint: smoother than that, glossier and a shade off. on, deep: as atDoor tells them; thin: how broad a dot is, along the wall and up it.
+void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, float wide) {
   vec3 a = vec3(n.z, 0.0, -n.x);
-  vec2 q = vec2(dot(p, a), p.y), cloud = textureLod(uPlaster, q / 1.9 + 0.37, 3.0).ba - 0.5, thin = max(vec2(wide), uRest > 0.5 ? vec2(0.0) : 0.7 * fwidth(on));
+  vec2 q = vec2(dot(p, a), p.y), cloud = textureLod(uPlaster, q / 1.9 + 0.37, 3.0).ba - 0.5;
   s.tone *= vec3(0.968, 0.966, 0.96) * (1.0 + 0.06 * cloud.x);
   s.rough = min(s.rough, 0.36 + 0.10 * cloud.y);
   s.f0 = 0.04;
@@ -64,13 +67,12 @@ void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, float wide) {
     float label = max(abs(on.x + 0.05) - 0.044, abs(on.y - 1.56) - 0.029);
     s.tone *= 1.0 + 0.018 * (1.0 - edge(label, 0.0006 + blur)) - 0.07 * (1.0 - smoothstep(0.0004, 0.001 + blur, abs(label))) * min(1.0, 0.0012 / max(blur, 0.0012));
     lean += 0.05 * dent * exp(-dot(dent, dent));
-    float shut = (1.0 - edge(rim - seal, 0.0003 + 0.6 * blur)) * min(1.0, seal / max(0.5 * blur, seal));
-    s.tone *= 1.0 - 0.94 * shut;
+    s.tone *= 1.0 - 0.94 * line(rim, seal, blur);
   } else {
     // The frame's face: folded over at both its edges, joined on the slant in its corners, and rubbed where things are carried through. It turns the leaf on two hinges, each a pin in three rounds.
     vec2 way = top ? vec2(0.0, 1.0) : vec2(side * toLever, 0.0), pin = vec2(-on.x - ${f(HALF + 0.0085)}, abs(on.y - ${f(HIGH / 2)}) - ${f(HIGH / 2 - 0.24)});
-    float fold = max(0.0019, 0.9 * blur), across = -rim, bare = max(abs(pin.x) - 0.0075, abs(pin.y) - 0.045);
-    lean -= 0.75 * way * (smoothstep(fold, 0.0, ${f(LEAF.frame)} - across) - smoothstep(fold, 0.0, across)) * min(1.0, 0.0019 / fold);
+    float bare = max(abs(pin.x) - 0.0075, abs(pin.y) - 0.045);
+    lean -= 0.5 * way * (line(${f(LEAF.frame)} + rim, 0.0016, blur) - line(-rim, 0.0016, blur));
     s.tone *= 1.0 - 0.35 * (1.0 - smoothstep(0.0002, 0.0005 + thin.x, abs(in_.x - in_.y) * 0.71)) * step(max(in_.x, in_.y), 0.0) * min(1.0, 0.0007 / max(thin.x, 0.0007));
     s.tone *= 1.0 - 0.16 * exp(-p.y / 0.02);
     if (bare < 0.0) {
