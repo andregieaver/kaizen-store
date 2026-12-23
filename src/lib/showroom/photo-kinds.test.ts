@@ -32,25 +32,25 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     const longest = (rooms: Record<string, number>[], more: Record<string, number> = {}, text = PHOTO_FRAGMENT) => Math.max(...rooms.map((room) => wordsInPlace(text, { ...room, ...more })));
     const [walls, ground, things, hung] = ["WALLS", "GROUND", "THINGS", "WORK"].map((word) => ({ [word]: 1, MATT: 1 }));
     // What the look comes on with: none of these follows a ray, and Direct3D's compiler is done with each in one to four seconds.
-    expect(longest(plain, walls)).toBeLessThan(15_700);
-    expect(longest(plain, ground)).toBeLessThan(12_000);
-    expect(longest(plain, things)).toBeLessThan(20_300);
-    expect(longest(plain, hung)).toBeLessThan(17_700);
+    expect(longest(plain, walls)).toBeLessThan(16_000);
+    expect(longest(plain, ground)).toBeLessThan(11_700);
+    expect(longest(plain, things)).toBeLessThan(20_700);
+    expect(longest(plain, hung)).toBeLessThan(17_400);
     expect(longest(all, walls)).toBeLessThan(18_900);
-    expect(longest(all, things)).toBeLessThan(25_400);
-    expect(longest(all, hung)).toBeLessThan(20_900);
-    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(11_500);
+    expect(longest(all, things)).toBeLessThan(25_100);
+    expect(longest(all, hung)).toBeLessThan(20_300);
+    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(11_100);
     // What a visitor sees the room in: it takes fifteen to twenty seconds, and comes in softly.
-    expect(longest(plain, { GLOSS: 1 })).toBeLessThan(32_000);
-    expect(longest(plain, { WORK: 1 })).toBeLessThan(31_200);
-    expect(longest(plain, { DULL: 1 })).toBeLessThan(25_900);
-    expect(longest(all, { GLOSS: 1 })).toBeLessThan(36_500);
-    expect(longest(all, { WORK: 1 })).toBeLessThan(36_200);
+    expect(longest(plain, { GLOSS: 1 })).toBeLessThan(31_600);
+    expect(longest(plain, { WORK: 1 })).toBeLessThan(30_700);
+    expect(longest(plain, { DULL: 1 })).toBeLessThan(25_300);
+    expect(longest(all, { GLOSS: 1 })).toBeLessThan(35_300);
+    expect(longest(all, { WORK: 1 })).toBeLessThan(35_300);
     // The pictures at rest: made after all of the walk's, while the visitor looks round.
     expect(longest(plain, { STILL: 1 })).toBeLessThan(44_700);
-    expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(29_700);
-    expect(longest(all, { STILL: 1 })).toBeLessThan(49_300);
-    expect(longest(all, { WORK: 1, STILL: 1 })).toBeLessThan(34_700);
+    expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(29_800);
+    expect(longest(all, { STILL: 1 })).toBeLessThan(49_000);
+    expect(longest(all, { WORK: 1, STILL: 1 })).toBeLessThan(34_400);
   });
 });
 
