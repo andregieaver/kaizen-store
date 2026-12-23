@@ -77,7 +77,7 @@ Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   Face s = plainFace(stuff, n);
   if (stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
-  else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n, wide, near);
+  else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n);
   else if (stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
   else if (stuff == ${id("plate")}) plateFace(s, p, n, at, wide, near);
   else if (stuff == ${id("gap")}) gapFace(s, p, wide);
@@ -253,8 +253,10 @@ void main() {
 #else
   silver = mirrorOf(OF, vPlace, N);
   Face s = Face(vec3(0.0), 0.0, 0.0, N);
-  if (silver < 0) s = surface(OF, vPlace, N, vAt, wide, true);
-  else {
+  if (silver < 0) {
+    s = surface(OF, vPlace, N, vAt, wide, true);
+    if (OF == ${id("wall")} || OF == ${id("ceiling")}) paintNear(s, OF, vPlace, N, wide);
+  } else {
     // A mirror: what is seen of it itself is what lies on it.
     plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
     s.tone = vec3(plate.dust);
