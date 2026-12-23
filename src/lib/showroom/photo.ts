@@ -138,9 +138,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   };
   const surface = (own: Record<string, THREE.IUniform> = {}, work = false) =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...own }, defines: work ? { WORK: 1 } : {}, depthWrite: false });
-  const { uEye, uSkyLow, uSkyLit, uHaze } = uniforms;
-  const above = { uEye, uSkyLow, uSkyLit, uHaze, uSky: { value: null as THREE.Texture | null } };
-  const sky = keep(roofSky(renderer, above));
+  const sky = keep(roofSky(renderer, uniforms));
   /** What is seen through the room's glass, the furthest first. */
   const outside: Outside[] = [sky.outside];
   const lining = { uSlats: { value: nothing as THREE.Texture }, uLining: { value: new THREE.Vector4() } };
@@ -440,6 +438,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uOpen: uniforms.uOpen,
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
+  const cloudy = pass(S.CLOUDS_FRAGMENT, { uFrom: { value: null } });
   const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } });
   const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: 1 }, uPressed: { value: true } });
   const halves = [0, 1, 2, 3, 4].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
@@ -631,6 +630,23 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     map.needsUpdate = true;
     uniforms.uSkyLow.value = map;
   }
+  /** The clouds' three pictures, put into one that goes on where it ends. */
+  async function clouds() {
+    const from = new THREE.Texture(await pictureAt(`${setup.materials}clouds.webp`));
+    from.format = THREE.RedFormat;
+    from.flipY = false;
+    from.generateMipmaps = false;
+    from.minFilter = from.magFilter = THREE.NearestFilter;
+    from.needsUpdate = true;
+    if (gone) return;
+    const side = (from.image as HTMLImageElement).naturalWidth;
+    const made = keep(new THREE.WebGLRenderTarget(side, side, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: Math.min(4, setup.sharp) }));
+    cloudy.uniforms.uFrom.value = from;
+    run(cloudy, made);
+    renderer.setRenderTarget(null);
+    from.dispose();
+    sky.uniforms.uClouds.value = made.texture;
+  }
   /**
    * The graphics card's programs, made beside the page: some computers take seconds over them, and the page would stand still for as long at
    * the room's first picture. One of each kind is kept for as long as the look is, so whatever is hung later finds its own made.
@@ -638,7 +654,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function programs() {
     const kinds = new THREE.Scene();
     const own = [surface({}, true), letter(nothing, [1, 1, 1], true), letter(nothing, [1, 1, 1], false)].map(keep);
-    for (const kind of [sky.material, roomMaterial, nearMaterial, mix, average, half, film, plaster, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
+    for (const kind of [sky.material, roomMaterial, nearMaterial, mix, average, half, film, plaster, cloudy, ...own]) kinds.add(new THREE.Mesh(plane.geometry, kind));
     // A browser that cannot tell when they are done is only asked to begin.
     if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(kinds, flatCamera);
     else renderer.compile(kinds, flatCamera);
@@ -652,21 +668,19 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const ready = (async () => {
     // Light is added up in amounts finer than a screen's: without them there is no such look.
     if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float")) throw new Error("This graphics card cannot add light up");
-    const [room, floor, oak, disc] = await Promise.all([
+    const [room, floor, oak] = await Promise.all([
       fetch(`${setup.light}/room.json`).then((answer) => {
         if (!answer.ok) throw new Error("The room's light did not come");
         return answer.json() as Promise<WrittenRoom>;
       }),
       material("floor.webp", false),
       material("oak.webp", true),
-      material("sky-disc.webp", false),
       smoothSky(),
+      clouds(),
       programs(),
     ]);
-    disc.wrapS = disc.wrapT = THREE.ClampToEdgeWrapping;
     Object.assign(uniforms.uFloor, { value: floor });
     Object.assign(uniforms.uOak, { value: oak });
-    Object.assign(above.uSky, { value: disc });
     traced = readRoom(room);
     mixed = keep(new THREE.WebGLRenderTarget(traced.size, traced.size, { type: THREE.HalfFloatType, depthBuffer: false }));
     uniforms.uLight.value = mixed.texture;
