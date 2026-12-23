@@ -77,7 +77,7 @@ Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   Face s = plainFace(stuff, n);
   if (stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
-  else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n, wide, near);
+  else if (stuff == ${id("wall")} || stuff == ${id("ceiling")}) paintFace(s, stuff, p, n);
   else if (stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
   else if (stuff == ${id("plate")}) plateFace(s, p, n, at, wide, near);
   else if (stuff == ${id("gap")}) gapFace(s, p, wide);
@@ -253,8 +253,10 @@ void main() {
 #else
   silver = mirrorOf(OF, vPlace, N);
   Face s = Face(vec3(0.0), 0.0, 0.0, N);
-  if (silver < 0) s = surface(OF, vPlace, N, vAt, wide, true);
-  else {
+  if (silver < 0) {
+    s = surface(OF, vPlace, N, vAt, wide, true);
+    if (OF == ${id("wall")} || OF == ${id("ceiling")}) paintNear(s, OF, vPlace, N, wide);
+  } else {
     // A mirror: what is seen of it itself is what lies on it.
     plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
     s.tone = vec3(plate.dust);
@@ -262,7 +264,7 @@ void main() {
 #endif
   vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
   vec3 sum;
-  float gloss = 1.0;  // how much of what it mirrors is seen
+  vec3 gloss = vec3(1.0);  // how much of what it mirrors is seen
   bool even = false, plain = false;
   vec3 calm = vec3(0.0);
   bool afar = false;
@@ -346,10 +348,10 @@ void main() {
     // What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
     if (OF == ${id("blind")}) { bright *= uFine[OF].y; sunny *= uFine[OF].y; }
     // The camera holds a patch of sun by how bright it is as a whole, as whoever develops a photograph does: nearly white, and what it lies on can still be told.
-    float high = dot(uTone[OF].rgb, vec3(0.3333)) * dot(L + uSunLit * bright, vec3(0.3333)) / uUsual;
-    if (sunny > 0.0 && high > 0.7) { high = (0.7 + 0.35 * (1.0 - exp((0.7 - high) / 0.35))) / high; L *= high; bright *= high; }
+    float high = dot(OF == ${id("floor")} ? uTone[OF].rgb : s.tone, vec3(0.3333)) * dot(L + uSunLit * bright, vec3(0.3333)) / uUsual;
+    if (silver < 0 && high > 0.8) { high = mix(1.0, (0.8 + 0.45 * (1.0 - exp((0.8 - high) / 0.45))) / high, min(8.0 * sunny, 1.0)); L *= high; bright *= high; }
     // And it falls aslant and brings out all grain and wear in a floor: without that, its patch would be one blank sheet of light.
-    if (OF == ${id("floor")} && silver < 0) { float grain = clamp(dot(s.tone, vec3(1.0)) / dot(uTone[OF].rgb, vec3(1.0)), 0.5, 1.6); bright *= grain * grain; }
+    if (OF == ${id("floor")} && silver < 0) bright *= clamp(dot(s.tone, vec3(1.0)) / dot(uTone[OF].rgb, vec3(1.0)), 0.4, 1.8);
     L += uSunLit * bright;
     if (OF == ${id("wall")}) bleached = uSunLit * bright * bleach(s.tone);
     if (live(OF)) L += reached * spotsAt(vPlace, s.n, vNear, own, wide);
@@ -374,13 +376,15 @@ void main() {
     outward = 0.0022;
     s.n = normalize(uFacing + X * 0.012 * (speck(vec3(float(uWork), 1.0, 6.0)) - 0.5) - vec3(0.0, 0.003 + 0.009 * speck(vec3(float(uWork), 2.0, 6.0)), 0.0));
     s.rough = 0.0;
-    s.f0 = 0.013;
+    // It gives back a twentieth of what is opposite, a little greener. Bare window glass gives back a twelfth, and would take the depth from every dark print.
+    s.f0 = 0.05;
+    gloss = vec3(0.92, 1.0, 0.95);
   }
 #else
   // What is behind a pane is drawn by itself and laid under this picture (film.ts): here it has only what it mirrors.
   sum = s.tone * L + bleached;
 #ifdef LACQUER
-  if (OF == ${id("lacquer")}) gloss = s.tone.g / uTone[OF].g;
+  if (OF == ${id("lacquer")}) gloss = vec3(s.tone.g / uTone[OF].g);
 #endif
 #ifdef SLATS
   bool cloth = OF == ${id("felt")};
@@ -390,7 +394,7 @@ void main() {
     if (much > 0.0) {
       sum = mix(sum, whole, much);
       bool face = !cloth && dot(N, way) > 0.5;
-      gloss = partOf(face, much);
+      gloss = vec3(partOf(face, much));
       if (!face || much > 0.5) {
         // As rough as they are up close, taken as a whole (slatFace).
         s.n = way; s.rough = 1.12 * uTone[${id("slat")}].a; s.f0 = uFine[${id("slat")}].x; L = light;
@@ -419,7 +423,7 @@ void main() {
   if (dim > 0.0) sum += dim * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
   bool shiny = afar || glass || silver >= 0 || OF != ${id("gap")} && OF != ${id("felt")} && OF != ${id("card")} && OF != ${id("back")} && OF != ${id("mount")} && OF != ${id("slot")} && OF != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
   if ((shiny || ends) && dot(V, s.n) > 0.0) {
-    vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, v = V, n = silver < 0 ? s.n : plate.n, through = vec3(gloss);
+    vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
     float rough = s.rough, f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
     if (ends) { p += V * 0.03 / max(dot(V, N), 0.05); rough = soft = 0.0; }
 #if defined(LACQUER) && !defined(WORK) && !defined(DULL)
@@ -510,8 +514,8 @@ void main() {
       reach += met.far;
       vec3 rad;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
-      // A pane before a work lets most of a lamp through, or a strip of light opposite would lie across the picture like a scratch. Seen aslant it mirrors three times as much, so little is let into it at all.
-      float most = uUsual * (glass ? 2.6 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
+      // In a pane before a work a lit wall is seen, and a window, but no lamp much brighter than those: a strip of light opposite would lie across the picture like a scratch.
+      float most = uUsual * (glass ? 1.6 : mix(k == 0 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
       // Hardly any light lies on dark matt paint, and a strip that one ray finds would stand out of it: no ray brings more than a few times what lies there.
       if (dark > 0.0) most = mix(most, min(most, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b))), dark);
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
@@ -691,7 +695,7 @@ void main() {
   if (uIn >= 0) {
     // As the plate they are seen in lies, and as much deeper as its glass is thick.
     vec3 n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), on = mix(uEye, vec3(p.x, 2.0 * high - p.y, p.z), (uEye.y - high) / (uEye.y + p.y - 2.0 * high));
-    vec2 lean = leanOf(uIn, inPlates(uIn, on.xz));
+    vec2 lean = slopeOf(uIn, inPlates(uIn, on.xz));
     vec3 leans = n + vec3(lean.x, 0.0, lean.y);
     float c = abs(normalize(uEye - on).y);
     p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans + aside(uIn, c) * c * n;

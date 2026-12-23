@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { openingOptions } from "./opening";
 import { LAMP_NAMES, LAMPS } from "./options";
 import type { MoodKey, RoomOptions, Triple } from "./options";
-import { cameraFor, LIGHTS, onSheet, photoLook } from "./photo-look";
+import { cameraFor, glowOf, LIGHTS, onSheet, photoLook } from "./photo-look";
 import type { Felt } from "./photo-look";
 
 /** The photoreal look's camera (D1080): what the owner's dimmers and hues do to a picture, and what they must leave alone. */
@@ -130,6 +130,40 @@ describe("the photoreal look's camera", () => {
       if (name === "sky" || name === "sun") expect(Math.abs(bright(kept, there) / bright(light, there) - 1)).toBeLessThan(0.03);
       else expect(kept).toEqual(light);
     }
+  });
+
+  it("throws a frame's shadow by day without a hue of its own: the spots are nearly of the daylight's white", () => {
+    const [red, blue] = tilt(over(look.lens, cameraFor(options, look, marble).white));
+    expect(red).toBeLessThan(1.06);
+    expect(blue).toBeGreaterThan(0.95);
+    const evening = photoLook(room({ mood: "evening" })).lens;
+    expect(look.lens[2] / look.lens[0]).toBeGreaterThan((1.2 * evening[2]) / evening[0]);
+  });
+
+  it.each(MOOD_NAMES)("has nothing lit behind the frames until the owner turns it up (%s)", (mood) => {
+    const lit = (halo: number) => photoLook(room({ mood, halo })).lights.halo[1];
+    expect(lit(LAMPS.halo.level)).toBe(0);
+    expect(lit(LAMPS.halo.level / 2)).toBe(0);
+    expect(lit(1)).toBeGreaterThan(0);
+    expect(lit(1)).toBeLessThan(0.1 * photoLook(room({ mood })).lens[1]);
+  });
+
+  it("lays most of its glow close round what is bright, in a picture of any size, and next to none over what is black", () => {
+    for (const height of [400, 800, 1600, 2400]) {
+      const shares = glowOf(height, 7);
+      expect(shares.reduce((sum, one) => sum + one, 0)).toBeCloseTo(1, 9);
+      // Wider than a fiftieth of the picture's height: what a black rail across a white ceiling would be veiled by.
+      const wide = shares.reduce((sum, one, k) => sum + (2 ** (k + 1) >= height / 50 ? one : 0), 0);
+      expect(wide * photoLook(room({ mood: "daylight" })).glow).toBeLessThan(0.006);
+      shares.slice(1).forEach((one, k) => expect(one).toBeLessThan(shares[k]));
+    }
+  });
+
+  it("lets the strips glow with their own dimmer and hue, and not at all without the owner's glow", () => {
+    const lines = (change: Partial<RoomOptions>) => photoLook(room({ mood: "evening", ...change })).lines;
+    expect(lines({ strips: 0 })).toEqual([0, 0, 0]);
+    expect(lines({ glow: false })).toEqual([0, 0, 0]);
+    expect(lines({ stripsColour: "#ff2080" })[1]).toBeLessThan(0.1 * lines({ stripsColour: "#ff2080" })[0]);
   });
 
   it("lets a dimmer be felt evenly, and leaves a lamp that is off without light", () => {

@@ -293,10 +293,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     box(p, "ceiling", [first ? 0 : end, last ? span : span - end], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, ["y-", "y+"]);
     if (first || last) box(p, "ceiling", [0, span], [0, LEDGE.thick], [0, LEDGE.deep], FINE.ledge, [...(first ? (["x-"] as const) : []), ...(last ? (["x+"] as const) : [])]);
     // It shines more out into the room than up, or all of its light would lie in a band along the wall: so it thins out over a metre and more of the
-    // ceiling, and the track throws its shadow there. It comes in lengths, each a little weaker than the one before it: it is fed from one end.
-    const [lengths, run] = [3, span - 0.12];
+    // ceiling, and the track throws its shadow there. It comes in lengths of two metres or so, each a little weaker than the one before it, as it is fed from
+    // one end, and none quite like the next. Where two of them meet there are some centimetres without light, and more in a corner: it bends round none.
+    const run = span - 0.16, lengths = Math.max(2, Math.round(run / 2.1));
     for (let k = 0; k < lengths; k += 1) {
-      const strip: StripLamp = { at: placeIn(p, 0.06 + (run * (k + 0.5)) / lengths, LEDGE.thick + 0.009, 0.04), half: times(p.x, run / lengths / 2 - 0.004), wide: 0.012, way: unit(add(times(p.z, 0.95), [0, 0.32, 0])), spread: 2, power: 1.05 - 0.05 * k, group: "strips" };
+      const power = 1.04 - (0.08 * k) / (lengths - 1) + 0.02 * Math.sin(9.1 * k + 3.3 * p.o[0] + 5.7 * p.o[2]);
+      const strip: StripLamp = { at: placeIn(p, 0.08 + (run * (k + 0.5)) / lengths, LEDGE.thick + 0.009, 0.04), half: times(p.x, run / lengths / 2 - 0.02), wide: 0.012, way: unit(add(times(p.z, 0.95), [0, 0.32, 0])), spread: 2, power, group: "strips" };
       strips.push(strip);
       // A mirror overhead shows what lies on the ledge: there the strip itself is seen.
       if (choices.ceiling === "mirror") {
