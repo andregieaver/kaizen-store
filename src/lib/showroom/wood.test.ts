@@ -40,3 +40,29 @@ describe("the oak", () => {
     expect(partOf(true, 1, mix, SLAT.wide, next)).toBeCloseTo(partOf(false, 1, mix, SLAT.wide, next), 9);
   });
 });
+
+describe("the passage's black lacquer", () => {
+  const face = /void lacquerFace\(.+?\n\}/s.exec(PHOTO_FRAGMENT)![0];
+
+  it("has joints that take as much of its picture from afar as from near", () => {
+    const smoothstep = (a: number, b: number, x: number) => {
+      const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+      return t * t * (3 - 2 * t);
+    };
+    const words = new Function("covers", "seam", "smoothstep", "min", "max", `return ${face.split("float gap = ")[1].split(";")[0]};`);
+    const gap = (covers: number, seam: number) => words(covers, seam, smoothstep, Math.min, Math.max) as number;
+    expect(gap(0.0005, 0)).toBe(1);
+    for (const covers of [0.0005, 0.002, 0.01, 0.038]) {
+      let broad = 0;
+      for (let seam = 5e-6; seam < 0.05; seam += 1e-5) broad += 2e-5 * gap(covers, seam);
+      expect(broad, `seen by dots that cover ${1000 * covers} mm`).toBeGreaterThan(0.0011);
+      expect(broad).toBeLessThan(0.002);
+    }
+  });
+
+  it("is nowhere so dull that the walk would let its picture go: a dot on a joint would be a black dash", () => {
+    const limit = Number(/uRest < 0\.5 && soft > ([\d.]+)/.exec(PHOTO_FRAGMENT)![1]);
+    expect(madeOf(room({ passage: "black" })).lacquer.rough).toBeLessThan(limit);
+    expect(face).not.toMatch(/s\.rough/);
+  });
+});

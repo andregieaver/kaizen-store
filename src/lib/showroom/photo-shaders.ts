@@ -347,6 +347,7 @@ void main() {
 #else
   // What is behind a pane is drawn by itself and laid under this picture (film.ts): here it has only what it mirrors.
   sum = s.tone * L + bleached;
+  if (vStuff == ${id("lacquer")}) gloss = s.tone.g / uTone[vStuff].g;
   bool cloth = vStuff == ${id("felt")};
   if (cloth || vStuff == ${id("slat")}) {
     vec3 whole, light, way;

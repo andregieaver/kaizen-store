@@ -74,12 +74,11 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
     lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.4 * (1.0 - smoothstep(0.0006, 0.002, seam)) * (1.0 - smoothstep(0.0006, 0.0016, covers));
   }
   s.n = normalize(n + lean.x * a + lean.y * b);
-  // Between two panels is nothing but dark.
+  // Between two panels is nothing but dark. A dot that has a share of it mirrors that much less, but as sharply as ever (main() reads its share off the tone):
+  // dulled by a trace it would lose its picture on the move, and leave a black dash.
   float gap = (1.0 - smoothstep(0.0006, 0.0006 + max(0.0006, covers), seam)) * min(1.0, 0.0012 / max(covers, 0.0012));
-  s.f0 *= 1.0 - gap;
   s.tone *= 1.0 - gap;
-  // Dull is only what lies in the joint itself. A dot that has a share of it mirrors that much less, but as sharply: dulled by a trace it would lose its picture on the move, and leave a black dash.
-  s.rough = mix(s.rough, 1.0, smoothstep(0.5, 1.0, gap));
+  if (!near) s.f0 *= 1.0 - gap;
 }
 // The steel of a bench's legs: brushed, blackened, and standing on small feet of rubber.
 void steelFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
