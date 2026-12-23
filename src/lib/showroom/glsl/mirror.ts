@@ -1,16 +1,18 @@
-// A mirror floor and a mirror ceiling (D1080): plates of silvered glass laid edge to edge. Part of `photo-shaders.ts`: a ray that meets one goes
-// on from there, a little weaker, and what is told here is all that sets a real one apart from none at all. The silver lies under glass as thick
-// as a finger, so what stands on it does not touch its own image, and the glass's upper face gives a second, faint one. No plate lies quite true
-// or is quite flat, there is a joint between two of them, and people have walked on the floor since it was last wiped.
+// A mirror floor and a mirror ceiling (D1080). Part of `photo-shaders.ts`: a ray that meets one goes on from there, weaker, and what is told here is
+// all that sets a real one apart from none at all. Overhead hang plates of silvered glass, whose upper face gives a second, faint image. The floor is
+// no glass: one that throws back all it is shown is taken for the room's picture upside down. It is dark stone in slabs under a clear coat, polished
+// until it mirrors: a third of the light at one's feet and nearly all of it far off, and under that lie the stone's own light and shadow. No plate
+// lies quite true or is quite flat, there is a joint between two of them, and people have walked on the floor since it was last wiped.
 
+import { COATED, SILVER } from "../photo-look";
 import { SKY_IN_MIRROR } from "./sky";
 import { SUN_DISC } from "./straight";
 import { f, id } from "./words";
 
 /** How large the plates are, in metres: on the floor as they are sold, and smaller ones overhead, where somebody has to hold them up. */
 export const PLATES = { floor: [1.25, 2.5], ceiling: [1.25, 1.25] } as const;
-/** How thick the glass over the silver is, in metres: on the floor it carries people. */
-const THICK = { floor: 0, ceiling: 0.004 };
+/** How thick the glass over the silver is, in metres. */
+const THICK = 0.004;
 /** How much light bends on its way into it. */
 const BENDS = 1.5;
 /** What so thick a glass leaves of each colour beside what `SILVER` says of a thin one: who lays a floor of it takes the clear kind, that has only a breath of green left. */
@@ -29,12 +31,6 @@ const ROUGH = { floor: 0.003, ceiling: 0.0012 };
 /** The same where a shoe, a hand or a wet mop left its film, and how much of that is seen of itself. */
 const SMEARED = 0.035;
 const VEILED = 0.06;
-/**
- * The mirror floor is no glass: it is dark stone under a clear coat that is polished until it mirrors. How much the coat mirrors seen straight on (at a flat look it is nearly all),
- * and how light the stone under it is, as a share of the floor's own colour: that takes light and shadow as any floor does.
- */
-const COAT = 0.18;
-const STONE = 0.42;
 /** Half the joint between two plates, and how wide the edge beside it is ground off, in metres. */
 const JOINT = 0.0008;
 const GROUND = 0.0024;
@@ -80,7 +76,7 @@ vec2 alike(float picture) { return fract((picture + 1.0) * vec2(0.7548776662, 0.
 vec2 strays(float spreads, vec2 r) { float much = 0.88 * r.y, way = 44.0 * r.x; return spreads * sqrt(much / (1.0 - much)) * vec2(cos(way), sin(way)); }
 // How straight a look that meets the glass so straight, c, goes on through it; and how far along the mirror it comes up again, for the share of its way that goes along it. So much, times c, an image lies deeper than the glass's face.
 float inGlass(float c) { return sqrt(1.0 - (1.0 - c * c) / ${f(BENDS ** 2)}); }
-float aside(int mirror, float c) { return (mirror == 0 ? ${f((2 * THICK.floor) / BENDS)} : ${f((2 * THICK.ceiling) / BENDS)}) / inGlass(c); }
+float aside(int mirror, float c) { return mirror == 0 ? 0.0 : ${f((2 * THICK) / BENDS)} / inGlass(c); }
 `;
 
 /** What a room without a mirror has of this is told at its end: nothing but `insideOf`, which black lacquer goes by too, so its programs are hardly longer than they were. */
@@ -108,6 +104,7 @@ float insideOf(Met met, vec3 q, vec3 d, float one, out vec3 past) {
 #ifdef MIRRORS
 uniform vec4 uMirror[2];             // the mirror floor and the mirror ceiling: what each leaves of the light, and whether it is there
 const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
+const vec3 TINTED = vec3(${SILVER.map((v) => f(1 / v)).join(", ")});  // the owner's own tint of the floor is what it leaves of the light, less what silver takes
 
 ${PLATES_LIE}${SKY_IN_MIRROR}
 // The sky by way of a mirror: with its clouds, and past the two panes of the roof (sky.ts, PANE_FRAGMENT).
@@ -150,16 +147,16 @@ vec3 silverOf(int mirror, float c) {
   return (1.0 - face) * (1.0 - face) * back / (1.0 - face * back);
 }
 // How much of a look that meets the floor so straight, c, its coat throws back: the rest goes on into the stone.
-float coatOf(float c) { return ${f(COAT)} + ${f(1 - COAT)} * pow(1.0 - c, 5.0); }
+float coatOf(float c) { return ${f(COATED.mirrors)} + ${f(1 - COATED.mirrors)} * pow(1.0 - c, 5.0); }
 // What a mirror leaves of a look at q of its plates, joints and all, for whoever sees it in passing. foot: how much of it a dot covers each way.
 vec3 leavesOf(int mirror, vec2 q, float c, vec2 foot) {
   vec2 size = plateSize(mirror), on = mod(q, size), line = onLine(min(on, size - on), ${f(JOINT + 0.3 * GROUND)}, foot);
-  return (SILVERED && mirror == 0 ? vec3(coatOf(c)) : faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y));
+  return (SILVERED && mirror == 0 ? coatOf(c) * TINTED * uMirror[0].rgb : faceOf(c) + silverOf(mirror, c)) * (0.97 - 0.8 * max(line.x, line.y));
 }
 // And what the stone there throws back of the light on it: in clouds, and each slab cut from another place in the block.
 vec3 stoneOf(vec2 q, float c) {
   float cloud = 0.62 * field(q * 1.9, 31.0) + 0.38 * field(q * 7.3, 32.0) + 0.5 * specks(q / plateSize(0), 57).x;
-  return (1.0 - coatOf(c)) * ${f(STONE)} * (0.72 + 0.37 * cloud) * uTone[${id("floor")}].rgb;
+  return (1.0 - coatOf(c)) * ${f(COATED.stone)} * (0.72 + 0.37 * cloud) * TINTED * uMirror[0].rgb * uTone[${id("floor")}].rgb;
 }
 // A place on a mirror that a ray met. c: how straight. foot: how much of it a dot covers each way.
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
@@ -177,9 +174,11 @@ float wornAt(vec2 p, float off) {
   mat2 other = mat2(0.654, 0.511, -0.511, 0.654);
   return trod * max(mix(textureGrad(uFloor, a, x, y).r, textureGrad(uFloor, other * a, other * x, other * y).r, smoothstep(0.42, 0.58, field(p * 0.8 + uOwn, 6.0))) - ${f(EVERYWHERE)}, 0.0);
 }
-// A place on a mirror that is looked at from the way v. r: two numbers of chance. At rest each picture follows one of all the ways the light may have come, as often as it does.
-Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
+// A place on a mirror that is looked at from the way v. At rest each picture follows one of all the ways the light may have come, as often as it does, and all its dots the same one:
+// so what is soft in a mirror has no grain, as it would if each dot threw its own dice.
+Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) {
   bool rest = uRest > 0.5;
+  vec2 r = alike(uFrame);
   float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), worn = 0.0, smeared = 0.0;
   vec3 up = vec3(-v.x, 0.0, -v.z) * aside(mirror, c);
   float off = toWall(p.xz + up.xz);
@@ -193,18 +192,19 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   // A thin veil hides more of what is behind it the flatter it is looked at.
   float veil = 1.0 - exp(-(0.002 + ${f(VEILED)} * worn) / max(c, 0.1));
   bool stone = SILVERED && mirror == 0;
-  Plate made = Plate(n, stone ? vec3(coatOf(c)) : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, smeared + (mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING));
+  Plate made = Plate(n, stone ? coatOf(c) * TINTED * uMirror[0].rgb : face + silverOf(mirror, c), vec3(0.5 * veil) + (stone ? stoneOf(q, c) : vec3(0.0)), up, 0.0, smeared + (mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING));
   if (rest) {
     // From the glass's upper face, or from the silver under it. Both weigh as much, so nothing is left to chance where both show the same.
     float both = made.leaves.g;
-    if (stone) {} else if (r.x * both < face) { made.leaves = vec3(both); made.up = vec3(0.0); }
-    else made.leaves = (made.leaves - face) * both / (both - face);
+    if (!stone) {
+      if (r.x * both < face) { made.leaves = vec3(both); made.up = vec3(0.0); }
+      else made.leaves = (made.leaves - face) * both / (both - face);
+    }
     // A ground edge faces the joint, and shows, dull as it is, what lies across it and overhead. Of a plate that ends towards the eye it is hidden, and the next one's is seen.
     // It is ground by hand and at no one slope, so a lamp glints along a stretch of it and not at one spot.
     vec2 edge = (0.5 + 0.8 * r.y) * sign(on - 0.5 * size) * cut_;
     lean += dot(v, n + vec3(edge.x, 0.0, edge.y)) > 0.0 ? edge : -edge;
-    // All dots of a picture stray alike by as much as the mirror does everywhere, so that leaves no grain; and each its own way where a mark lies.
-    lean += strays(mirror == 0 ? ROUGH_FLOOR : ROUGH_CEILING, alike(uFrame)) + strays(smeared, r);
+    lean += strays(made.spreads, r);
     // No lamp that one of the wide ones finds may stay as a white dot.
     made.soft = max(0.3 * ground, 0.6 * smeared);
   }
@@ -278,7 +278,7 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
 const int GOES = ${BOUNCES.plain};
 int mirrorOf(int stuff, vec3 p, vec3 n) { return -1; }
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) { return Plate(n, vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 0.0); }
-Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) { return plateOf(mirror, p, n, 1.0, foot); }
+Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot) { return plateOf(mirror, p, n, 1.0, foot); }
 vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) { straight = sunAt(p, n, wide, r, roof); return vec3(straight); }
 #endif
 `;

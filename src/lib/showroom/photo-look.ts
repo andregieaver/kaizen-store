@@ -219,7 +219,12 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): {
 }
 
 /** What silver behind glass gives back of the light, before the owner's own tint: glass is a little green. */
-const SILVER: Triple = [0.9, 0.925, 0.905];
+export const SILVER: Triple = [0.9, 0.925, 0.905];
+/**
+ * The mirror floor as it is seen: stone, or what is poured to look like it, under a clear coat polished until it mirrors. How much the coat throws back
+ * of what is looked at straight down (the flatter the look the more, up to all of it), and how light the stone is, as a share of the floor's own colour.
+ */
+export const COATED = { mirrors: 0.35, stone: 0.42 };
 /** The mirrors a room has, each with what it leaves of the light it mirrors. */
 export interface Mirrors { floor?: Triple; ceiling?: Triple }
 export function mirrorsOf(options: Pick<RoomOptions, "floor" | "floorTint" | "ceiling" | "ceilingTint">): Mirrors {
