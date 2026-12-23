@@ -8,7 +8,7 @@
 import { FLOOR } from "./glsl/floor";
 import { CURVE, PRESSED } from "./glsl/film";
 import { LAMPS } from "./glsl/lamps";
-import { PAINT, RELIEF_STUFFS } from "./glsl/paint";
+import { PAINT, RELIEF_STUFFS, VEIL } from "./glsl/paint";
 import { RAYS } from "./glsl/rays";
 import { SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
@@ -89,7 +89,7 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = c <= 0.0 ? 0.0 : 2.0 * c / (c + sqrt(a2 + (1.0 - a2) * c * c));
   return normalize(nh.x * t + nh.y * b + nh.z * n);
 }
-${LAMPS}${PRESSED}`;
+${LAMPS}${VEIL}${PRESSED}`;
 
 export const PHOTO_VERTEX = /* glsl */ `
 in vec3 position;
@@ -230,7 +230,12 @@ void main() {
   }
 #endif
   float sunny = 0.0;
-  if (vStuff == ${id("gap")}) L = vec3(0.35 * uUsual);
+  if (vStuff == ${id("gap")}) {
+    // The joint at the foot of a wall has no light of its own on the sheet: it gets what lies on the floor before it.
+    Met met;
+    L = vec3(0.0);
+    if (N.y > -0.5 && meets(vPlace + N * 0.0006, normalize(0.05 * N - vec3(0.0, vPlace.y, 0.0)), 1.0, false, met)) { vec4 lit = pieceDot(met.piece, 4); L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb; }
+  }
   vec3 around_ = L;
 #ifndef WORK
   if (${RELIEF_STUFFS}) L *= max(dot(s.n, N + comes(vPlace, N, L)), 0.15);
@@ -284,12 +289,13 @@ void main() {
   bool plaster = vStuff == ${id("wall")} || vStuff == ${id("ceiling")};
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then the light on it stands for what they find.
   if (plaster && uRest < 0.5 && s.rough >= 0.35) sum += 0.8 * around_ * bloom(s.f0, s.rough, max(dot(V, s.n), 0.0));
+  if (vStuff == ${id("wall")} && s.rough > 0.36 && s.tone.g < 0.3) sum += smoothstep(0.36, 0.46, s.rough) * veil(vPlace, V, s.n, vNear, s.rough, s.f0);
   bool shiny = afar || vStuff != ${id("gap")} && vStuff != ${id("felt")} && vStuff != ${id("card")} && vStuff != ${id("back")} && vStuff != ${id("mount")} && vStuff != ${id("slot")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || uSkyLit.g < 0.2 * uUsual);
   if (shiny && dot(V, s.n) > 0.0) {
     vec3 p = vPlace, v = V, n = s.n, through = vec3(gloss);
     float rough = s.rough, f0 = s.f0, soft = s.rough, reach = 0.0;
     // Fine scratches and dust in the lacquer light up round a lamp mirrored in it.
-    if (vStuff == ${id("lacquer")} && wide < 0.02) sum += (0.03 + 0.5 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.004, 0.0012, wide)) * gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41));
+    if (vStuff == ${id("lacquer")} && wide < 0.02) sum += (0.03 + 0.1 * step(0.98, speck(vPlace * 640.0)) * smoothstep(0.003, 0.0012, wide)) * gleam(p, v, n, 0.26, f0, fract(shift.yx + 0.41));
     // The sun itself in a surface it falls on.
     if (sunny > 0.0 && rough > 0.06) sum += through * uSunLit * min(PI * sunny / max(dot(n, uSunWay), 0.05) * sheen(v, uSunWay, n, rough * rough, f0), 20.0);
     for (int k = 0; k < 3; k++) {
