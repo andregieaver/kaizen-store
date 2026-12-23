@@ -13,6 +13,8 @@ import type { Disposable, Eye, Glide, LampKey, Look, LookFade, MoveOptions, Pict
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, tooWeak } from "./pace";
 import { photoRoom } from "./photo-room";
+import { begun } from "./programs";
+import type { Drawing } from "./programs";
 import { pictureLoader, sharpest } from "./pictures";
 import { cloudPass } from "./sky";
 import { pointerInput } from "./pointer";
@@ -531,6 +533,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     photo.hung();
     placeGarden();
     applyBlinds();
+    unmade = true;
   }
 
   let seenWhole = () => {};
@@ -548,7 +551,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     first,
     garden: { made: () => (gardenShown ? garden : null), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
     turned: () => {
-      if (!photo.on()) garden?.sun(null); // the garden has its own sun again
+      if (!photo.on()) {
+        garden?.sun(null); // the garden has its own sun again
+        unmade = true; // and what changed meanwhile was never drawn the ordinary way
+      }
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
       tuneAsked = true;
       retakePassage();
@@ -654,7 +660,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       })
       .finally(() => {
         gardenDue = false;
-        readyIf();
+        invalidate();
       });
   }
 
@@ -940,8 +946,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // is known not to: the walls are glass from the first look, never a wall that turns to glass a moment later. The same for its light
   // (D1080): a photoreal room is so from the first look.
   let gardenDue = false;
+  let whole = false; // the room has been drawn with everything that is in it
   function readyIf() {
-    if (firstDrawn && !gardenDue && !photo.due()) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
+    if (whole && !photo.due()) requestAnimationFrame(() => requestAnimationFrame(resolveReady));
   }
 
   function firstPictureDone() {
@@ -949,8 +956,44 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (firstPictures >= setup.works.length && !firstDrawn) {
       firstDrawn = true;
       invalidate();
-      readyIf();
     }
+  }
+
+  // All that is drawn of the room as it stands now, on the screen and in the pictures its mirrors show. A browser that cannot say when a program
+  // is done is mostly one without a graphics card, which never draws those of the floor and the ceiling: they are made when they are drawn.
+  function* drawings(): Generator<Drawing> {
+    const mirrors = LEVELS[level].mirror && renderer.extensions.has("KHR_parallel_shader_compile");
+    const pictured = (mirrors && (FLOORS[options.floor].mirror || options.ceiling === "mirror")) || (plan!.passage && options.passage === "black");
+    for (const thing of scene.children) {
+      if (thing === garden?.group || thing === below) continue;
+      yield { thing, place: scene, into: null };
+      if (pictured) yield { thing, place: scene, into: mirror };
+    }
+    if (mirrors) yield { thing: below, place: scene, into: mirror };
+    if (!garden || !glassy()) return;
+    // The garden takes pictures of itself without the room and its light. What flies and falls is in none of them but the photoreal look's.
+    yield { thing: garden.apart(), place: garden.group, into: mirror };
+    for (const thing of garden.group.children) {
+      if (!thing.visible) continue; // what this season has none of
+      yield { thing, place: scene, into: null };
+      if (mirrors) yield { thing, place: scene, into: mirror };
+      if (!thing.userData.lives || photo.due()) yield { thing, place: garden.group, into: mirror };
+    }
+  }
+
+  // The graphics card's programs are made beside the page (`programs.ts`). What was built is drawn once those it takes are there: until then
+  // the picture on show stays, and the page never stands still for them.
+  let unmade = true; // something stands in the room that may have none yet
+  let made: (() => boolean) | null = null; // whether those begun last are there
+  function drawable(): boolean {
+    if (photo.on()) return true;
+    if (unmade) {
+      unmade = false;
+      made = begun(renderer, camera, drawings());
+    }
+    if (made && !made()) return false;
+    made = null;
+    return true;
   }
 
   // How many dots each way are drawn for a point of the page at a step.
@@ -1097,7 +1140,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // device draws a picture in good time, a moment after it has come to a stop, and steps down again when it moves.
   function rest() {
     restTimer = 0;
-    if (frameAsked || !active || !plan || gone || options.quality !== "auto") return;
+    if (frameAsked || !active || !plan || gone || options.quality !== "auto" || !drawable()) return;
     const step = restStep(gardenShown ? costs.whole : costs.alone);
     if (step >= level) return;
     restLevel = step;
@@ -1131,7 +1174,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     skyTimer = 0;
     if (frameAsked || !active || !plan || gone) return; // a frame is on its way, and draws the sky as it is by then
     requestAnimationFrame((now) => {
-      if (frameAsked || !active || !plan || gone || measuring) return;
+      if (frameAsked || !active || !plan || gone || measuring || !drawable()) return;
       driftOn(now);
       // The garden is out of sight here, so its clock may take the whole wait in one step: its clouds are
       // the ones over the roof glass, and they keep their pace.
@@ -1347,6 +1390,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       clearTimeout(restTimer);
       restTimer = 0;
     }
+    if (!drawable()) {
+      lastFrame = 0;
+      restTimer = window.setTimeout(invalidate, 20);
+      return;
+    }
     if (atRest && !photo.on()) {
       atRest = false;
       sizeDrawing();
@@ -1457,7 +1505,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       adding = photo.on();
     }
     skyDrawn = sunStrength();
-    if (firstDrawn && !gardenDue) seenWhole();
+    if (!whole && firstDrawn && !gardenDue) {
+      whole = true;
+      seenWhole();
+      readyIf();
+    }
 
     // "Auto" gives up sharpness when the room stutters while it moves. When a step down does not make it
     // faster the limit is somewhere else (a phone saving power draws 30 frames a second whatever it is
@@ -1732,6 +1784,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       paintSurroundings(lookNow);
       settle();
     }
+    if (refloor || relight) unmade = true; // a first mirror is drawn into pictures of its own
     if (refloor) {
       applyFloor();
       paintSurroundings(lookFade ? lookFade.to : lookNow);
@@ -1821,6 +1874,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     clearBuild();
     for (const picture of pictures.values()) {
       for (const held of picture.textures.values()) held.dispose();
+      picture.material.map?.dispose();
       picture.material.dispose();
     }
     glassEdgeMat.dispose();
@@ -1916,7 +1970,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     count: () => (plan ? plan.placements.length : 0),
     rooms: () => (plan ? plan.rooms.length : 0),
     workAtIndex: (index) => shown[index],
-    setLight: photo.light,
+    setLight: (url) => {
+      photo.light(url);
+      // The garden is drawn another way for it, once it comes.
+      if (photo.due()) begun(renderer, camera, drawings());
+    },
     setSold: (keys) => {
       sold.clear();
       for (const key of keys) sold.add(key);

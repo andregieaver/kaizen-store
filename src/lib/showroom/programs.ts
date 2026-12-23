@@ -4,10 +4,11 @@
 
 import * as THREE from "three";
 
-/** What three.js keeps of a program, as far as it is asked for here. */
-interface Program { program: WebGLProgram; isReady(): boolean; getUniforms(): unknown; getAttributes(): unknown }
+/** What three.js keeps of a program, as far as it is asked for here: `program` is gone once nothing is drawn with it any more. */
+interface Program { program: WebGLProgram | undefined; isReady(): boolean; getUniforms(): unknown; getAttributes(): unknown }
 /** What is needed of three.js's renderer. */
 export type Maker = Pick<THREE.WebGLRenderer, "compile" | "extensions" | "getContext"> & { properties: { get(material: THREE.Material): unknown } };
+const tells = (renderer: Maker) => renderer.extensions.has("KHR_parallel_shader_compile");
 
 /** Milliseconds between two looks at what is in the making. */
 const LOOK = 20;
@@ -19,13 +20,57 @@ const BREATH = 120;
  */
 export const handsFor = (processors: number): number => Math.min(4, Math.max(2, processors - 2));
 
+/** Where one program cannot be asked after, all that the graphics card was given until now can. */
+function fence(renderer: Maker): () => boolean {
+  const gl = renderer.getContext() as WebGL2RenderingContext;
+  let sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  return () => {
+    if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+    gl.deleteSync(sync);
+    sync = null;
+    return true;
+  };
+}
+/** Why the graphics card cannot have a program that is done, or null where it has it. */
+function refused(renderer: Maker, program: WebGLProgram): string | null {
+  const gl = renderer.getContext();
+  return gl.getProgramParameter(program, gl.LINK_STATUS) ? null : `The graphics card cannot have this program: ${gl.getProgramInfoLog(program)}`;
+}
+
+/** What is to be drawn: a thing, where it stands (its lights and its air), and the picture it is drawn into; none is the screen. */
+export interface Drawing { thing: THREE.Object3D; place: THREE.Object3D; into: THREE.WebGLRenderTarget | null }
+/**
+ * Begins, all at once, every program the ordinary look is still to draw these with, and answers whether they can be drawn without waiting. A
+ * thing takes one program on the screen and another in a picture.
+ */
+export function begun(renderer: Maker & Pick<THREE.WebGLRenderer, "getRenderTarget" | "setRenderTarget">, camera: THREE.Camera, drawings: Iterable<Drawing>): () => boolean {
+  const was = renderer.getRenderTarget();
+  const programs = new Set<Program>();
+  for (const { thing, place, into } of drawings) {
+    renderer.setRenderTarget(into);
+    for (const material of renderer.compile(thing, camera, place as THREE.Scene)) (renderer.properties.get(material) as { programs: Map<string, Program> }).programs.forEach((one) => programs.add(one));
+  }
+  renderer.setRenderTarget(was);
+  const passed = tells(renderer) ? () => true : fence(renderer);
+  return () => {
+    if (!passed()) return false;
+    for (const one of programs) {
+      if (one.program && !one.isReady()) return false;
+      const wrong = one.program && refused(renderer, one.program);
+      if (wrong) console.error(wrong);
+      programs.delete(one);
+    }
+    return true;
+  };
+}
+
 interface Job { material: THREE.Material; wanted: () => boolean; done: () => boolean; end: (made: boolean | Error) => void }
 
 /** Makes programs beside the page, in the order they are asked for. */
 export function programsOf(renderer: Maker, processors = navigator.hardwareConcurrency || 4) {
-  const gl = renderer.getContext() as WebGL2RenderingContext;
-  const tells = renderer.extensions.has("KHR_parallel_shader_compile");
-  const hands = tells ? handsFor(processors) : 1;
+  const telling = tells(renderer);
+  const hands = telling ? handsFor(processors) : 1;
   const camera = new THREE.Camera();
   const shape = new THREE.BufferGeometry();
   const waiting: Job[] = [];
@@ -34,25 +79,16 @@ export function programsOf(renderer: Maker, processors = navigator.hardwareConcu
   let gone = false;
   const programOf = (material: THREE.Material) => (renderer.properties.get(material) as { currentProgram: Program }).currentProgram;
 
-  /** Where one program cannot be asked after, all that the graphics card was given until now can. */
-  function fence(): () => boolean {
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    return () => {
-      if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
-      gl.deleteSync(sync);
-      return true;
-    };
-  }
   function begin(job: Job) {
     renderer.compile(new THREE.Mesh(shape, job.material), camera);
     const program = programOf(job.material);
-    job.done = tells ? () => program.isReady() : fence();
+    job.done = telling ? () => program.isReady() : fence(renderer);
     making.push(job);
   }
   function finish({ material, end }: Job) {
     const program = programOf(material);
-    if (!gl.getProgramParameter(program.program, gl.LINK_STATUS)) return end(new Error(`The graphics card cannot have this program: ${gl.getProgramInfoLog(program.program)}`));
+    const wrong = refused(renderer, program.program!);
+    if (wrong) return end(new Error(wrong));
     // Asked now, so that the first picture drawn with it has nothing left to ask.
     program.getUniforms();
     program.getAttributes();
@@ -63,7 +99,7 @@ export function programsOf(renderer: Maker, processors = navigator.hardwareConcu
     const done = making.filter((job) => job.done());
     making = making.filter((job) => !done.includes(job));
     done.forEach(finish);
-    const breath = !tells && done.length > 0;
+    const breath = !telling && done.length > 0;
     while (!breath && making.length < hands && waiting.length > 0) {
       const job = waiting.shift()!;
       // What nobody wants any more is not begun. What is begun cannot be called back.

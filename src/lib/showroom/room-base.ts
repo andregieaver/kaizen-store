@@ -24,6 +24,8 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   } catch (error) {
     throw new RoomError("no-webgl", error);
   }
+  // Asking a program whether it is all right waits for it. Whoever begins them asks once they are done (`programs.ts`).
+  renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.setClearColor(0x14120f);
   renderer.info.autoReset = false; // one frame is two drawings (the mirror picture, then the room): count both // one frame is two drawings (the mirror picture, then the room): count both

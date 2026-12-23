@@ -73,6 +73,9 @@ export function pictureLoader({
   let fetchingNow = 0;
   // A work hung without a frame has no lip to shade its edges and no glass over it, whatever the room gives the others: it is a canvas.
   const bare = { uLip: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlass: { value: new THREE.Vector2(0, 0) }, uCanvas: { value: 1 } };
+  // A work hangs with a white picture until its own is here: so it is drawn with one and the same program all along.
+  const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  blank.needsUpdate = true;
 
   function pump() {
     while (fetchingNow < 3 && fetching.length > 0) {
@@ -97,7 +100,7 @@ export function pictureLoader({
   function pictureOf(work: RoomWork): Picture {
     let picture = pictures.get(work.key);
     if (!picture) {
-      const material = new THREE.MeshBasicMaterial({ toneMapped: false });
+      const material = new THREE.MeshBasicMaterial({ toneMapped: false, map: blank });
       const size = { value: new THREE.Vector2(work.width, work.height) };
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, ...uniforms, { uWorkSize: size }, work.bare ? bare : null);
@@ -130,12 +133,8 @@ export function pictureLoader({
       }
     }
     if (best < 0 || best === picture.shown) return;
-    const hadMap = picture.material.map !== null;
     picture.material.map = picture.textures.get(best)!;
-    if (!hadMap) {
-      picture.material.needsUpdate = true;
-      appeared();
-    }
+    if (picture.shown < 0) appeared();
     picture.shown = best;
     // The smallest size is always kept; anything sharper than wanted is let go.
     for (const [held, texture] of picture.textures) {

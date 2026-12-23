@@ -124,6 +124,32 @@ describe("the room as solid things", () => {
     }
   });
 
+  it("lays the strips on the ledges in lengths, with a dark joint between two and more dark in a corner, none much weaker than the next", () => {
+    const { plan, solid } = room(6);
+    const [one] = plan.rooms;
+    const ledge = solid.strips.filter((strip) => strip.group === "strips" && strip.at[1] > one.h - 0.3);
+    // One wall's strips look the same way.
+    const walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => ledge.filter((strip) => strip.way[0] * x + strip.way[2] * z > 0.9).map((strip) => {
+      const [middle, half, end, mid] = x === 0 ? [strip.at[0], Math.abs(strip.half[0]), one.x / 2, one.cx] : [strip.at[2], Math.abs(strip.half[2]), one.z / 2, one.cz];
+      return { from: middle - mid - half, to: middle - mid + half, end, power: strip.power };
+    }).sort((a, b) => a.from - b.from));
+    for (const wall of walls) {
+      expect(wall.length).toBeGreaterThan(1);
+      expect(wall[0].from + wall[0].end).toBeGreaterThan(0.07);
+      expect(wall[0].from + wall[0].end).toBeLessThan(0.2);
+      expect(wall.at(-1)!.end - wall.at(-1)!.to).toBeGreaterThan(0.07);
+      for (const { from, to, power } of wall) {
+        expect(to - from).toBeGreaterThan(1.4);
+        expect(to - from).toBeLessThan(3.2);
+        expect(Math.abs(power - 1)).toBeLessThan(0.07);
+      }
+      wall.slice(1).forEach((strip, k) => {
+        expect(strip.from - wall[k].to).toBeCloseTo(0.04, 3);
+        expect(strip.power).not.toBe(wall[k].power);
+      });
+    }
+  });
+
   it("shows the way out over the opening of the second room, and a camera that no lamp shines through", () => {
     const { plan, solid } = room(20);
     // The shader draws a plate by its kind, told ten metres off for each: the sign is the fourth.
