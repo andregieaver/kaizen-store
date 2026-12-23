@@ -349,7 +349,11 @@ void main() {
       sum = mix(sum, whole, much);
       // The cloth takes its part in what the slats mirror too, or each dot of it would show.
       gloss = (cloth ? much : 1.0) * mix(1.0, SLAT_WIDE / SLAT_NEXT, cloth ? 1.0 : much);
-      if (cloth || much > 0.5) { s.n = way; s.rough = uTone[${id("slat")}].a; s.f0 = uFine[${id("slat")}].x; L = light; }
+      if (cloth || much > 0.5) {
+        s.n = way; s.rough = uTone[${id("slat")}].a; s.f0 = uFine[${id("slat")}].x; L = light;
+        // The lining mirrors with its face: from down between two slats a ray would only find the next one.
+        outward = max(way.y < 0.0 ? vPlace.y - uLining.z : abs(vPlace.x) - uLining.y, 0.0);
+      }
       afar = true;
     }
   }
@@ -381,6 +385,15 @@ void main() {
     // What it comes to by reckoning alone: at rest the rays only add how far they are from that.
     vec3 around = 0.62 * min(L, vec3(uUsual));
     if (uRest > 0.5) calm = sum;
+    // Oak and dark matt paint mirror the sun's patches all blurred, and too few of some dozen rays find one: the oak would look like sandpaper by day. So for the sun alone each
+    // ray has eight looks, along ways reckoned through the bare rooms.
+    bool looked = uRest > 0.5 && uSunLit.g > 0.0 && rough > 0.3 && (plaster ? dark > 0.0 : matt && (vStuff == ${id("seat")} || abs(n.z) < 0.5))
+      && mirrorOf(${id("floor")}, vec3(0.0), vec3(0.0, 1.0, 0.0)) < 0 && mirrorOf(${id("ceiling")}, vec3(0.0, uHigh.y, 0.0), vec3(0.0, -1.0, 0.0)) < 0;
+    if (looked) for (int j = 0; j < 8; j++) {
+      float w;
+      vec3 h = facet(v, n, rough, fract(shift.yx + mod(uFrame * 8.0 + float(j) + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910)), w), d = reflect(-v, h);
+      if (dot(d, n) > 0.0) sum += 0.125 * w * through * fresnel(f0, max(dot(v, h), 0.0)) * sunAlong(p, d);
+    }
 #ifdef DULL
     outGleam = vec4(0.0, 0.0, 0.0, 1.0);
 #endif
@@ -502,8 +515,9 @@ void main() {
       vec4 at = pieceDot(met.piece, 3), lit = pieceDot(met.piece, 4);
       vec2 on = at.xy + at.zw * met.st;
       vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb, falls = vec3(0.0);
-      // Dull wood, paint and floors blur the sun's patches: each of their rays tells how much sun lies about the place it finds, or the patches would come out as grains.
-      float about = uRest > 0.5 && !mirrored && rough > (vStuff == ${id("floor")} ? 0.17 : 0.3) && (matt || vStuff == ${id("floor")}) && stuff != ${id("blind")} ? sunAbout(q, met.far * rough * rough) : -1.0;
+      // Dull floors blur the sun's patches: each of their rays tells how much sun lies about the place it finds, or the patches would come out as grains. What was looked for already is not counted again.
+      bool counted = looked && k == 0 && (stuff == ${id("floor")} || stuff == ${id("wall")} || stuff == ${id("ceiling")}) && q.y < uHigh.y + 0.001 && (uDoor.x <= 0.0 || q.z > uDoor.z - 0.002 || q.z < uDoor.w + 0.002);
+      float about = counted ? 0.0 : uRest > 0.5 && !mirrored && rough > 0.17 && vStuff == ${id("floor")} && stuff != ${id("blind")} ? sunAbout(q, met.far * rough * rough) : -1.0;
       vec3 sunlit = uSunLit * max(dot(fn, uSunWay), 0.0);
       if (about < 0.0) falls = uSunLit * sunHere(q, fn, cone, fract(turn + 0.37), beside) * (stuff == ${id("blind")} ? uFine[stuff].y : 1.0);
       else light += uSunLit * windowsOnly(q, fn, cone, fract(turn + 0.37));
