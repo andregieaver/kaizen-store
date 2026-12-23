@@ -179,10 +179,13 @@ float standing(vec3 p, float wide) {
   float over = 0.25 * (rims.x - rims.z) * (rims.y - rims.w);
   return (1.0 - 0.40 * exp(-far / soft) * 0.012 / soft) * (1.0 - 0.22 * exp(-far / 0.045)) * exp(min(max(off.x, off.y), 0.0) / 0.0045) * (1.0 - (uSunLit.g > 0.0 ? 0.15 : 0.70) * over);
 }
-// The joint at the foot of a wall: some light reaches its floor, where dust lies, and none its back.
+// The joint at the foot of a wall. At its back is a strip of metal, grey, which has some light from the room before it, the less the higher up. On its floor lies dust, here a finger's
+// breadth high and there none: so the line is nowhere quite like it is a step further on.
 void gapFace(inout Face s, vec3 p, float wide) {
   // From afar it is of one tone, and dust is never paler than the floor it lies on: a dark one's edge would fray.
-  float dust = mix(noise(p * vec3(37.0, 0.0, 37.0)) * noise(p * vec3(210.0, 90.0, 210.0)), 0.25, smoothstep(0.002, 0.006, wide));
-  s.tone = vec3(0.10, 0.095, 0.088) * min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4))) * (0.2 + 1.6 * dust) * exp(-p.y / 0.003) + 0.012;
+  vec2 on = vec2(p.x + p.z, p.y);
+  float dust = 0.25 + 1.2 * (textureLod(uPlaster, on / 0.9, max(log2(max(wide, 1e-5) * 1140.0), 0.0)).r - 0.5), drift = textureLod(uPlaster, vec2(on.x / 5.0, 0.3), 1.0).b;
+  s.tone = vec3(0.105, 0.102, 0.097) * uTone[${id("wall")}].g * (0.8 + 0.8 * (drift - 0.5)) * exp(-p.y / 0.009)
+    + vec3(0.12, 0.114, 0.105) * min(1.0, dot(uTone[${id("floor")}].rgb, vec3(1.4))) * (0.2 + 1.6 * dust) * exp(-p.y / (0.0012 + 0.009 * smoothstep(0.42, 0.72, drift))) + 0.010;
 }
 `;

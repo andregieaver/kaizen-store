@@ -205,14 +205,35 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   s.tone *= 1.0 + (0.036 + 0.05 * (1.0 - s.tone.g)) * other * vec3(0.96, 1.0, 1.06);
   s.rough *= 1.0 - 0.10 * other;
   s.tone = mix(s.tone, min(vec3(0.30, 0.29, 0.275), 1.6 * s.tone), 0.13 * done.y);
-  // The leaf of a service door is painted with the wall, but it is no part of it: smoother, a shade off, not quite in its plane, and grey where hands push it.
+  // The leaf of a service door is painted with the wall, but it is no part of it: smoother, glossier, a shade off, not quite in its plane, and grey where hands push it.
   vec2 on;
-  float leaf = over ? 0.0 : step(0.0, onLeaf(p, on));
+  float in_ = over ? -9.0 : onLeaf(p, on), leaf = step(0.0, in_);
   if (leaf > 0.0) {
-    vec2 hand_ = (on - vec2(0.31, 1.22)) / vec2(0.10, 0.17);
-    s.tone *= 1.0 - 0.016 - 0.045 * exp(-dot(hand_, hand_)) * (0.5 + 5.0 * abs(cloud.x));
-    s.rough *= 0.93;
+    vec2 hand_ = (on - vec2(0.31, 1.20)) / vec2(0.11, 0.19);
+    s.tone *= 1.0 - 0.016 - 0.075 * exp(-dot(hand_, hand_)) * (0.5 + 5.0 * abs(cloud.x)) - 0.22 * mark(on, vec2(0.21, 0.13), 0.7, 50, 0.0012, wide) * smoothstep(0.42, 0.10, on.y);
+    s.rough *= 0.84;
     lean += vec2(0.004, -0.003);
+  }
+  bool hinged = false;
+  if (in_ > -0.06) {
+    // It hangs a few millimetres behind the wall's face: what is over it and beside it throws a narrow shade on it. The gap about it is wider where it opens than where it hangs, and is never
+    // quite even. Both its edges are eased, and take light or lose it as they are turned.
+    bool top = in_ > ${f(LEAF.high)} - p.y - 1e-5;
+    float gap = (top ? 0.0017 : on.x > 0.0 ? 0.0021 : 0.0012) + 0.0008 * cloud.y, beside = abs(in_) - gap, rim_ = max(0.0016, 0.7 * wide);
+    s.tone *= 1.0 - leaf * (top ? 0.50 : 0.24) * exp(-max(beside, 0.0) / (top ? 0.009 : 0.005));
+    s.tone *= 1.0 - 0.9 * (1.0 - edge(beside, 0.0005 + 0.7 * wide)) * min(1.0, 2.0 * gap / max(wide, 2.0 * gap));
+    vec2 to_ = (top ? vec2(0.0, 1.0) : vec2(sign(on.x * dot(a.xz, uLeaf.zw)), 0.0)) * (2.0 * leaf - 1.0);
+    lean -= 0.6 * to_ * (1.0 - smoothstep(0.0, rim_, abs(beside - 0.0008))) * min(1.0, 0.0016 / rim_);
+    // Its steel frame is let into the wall, and round that the paint has cracked, here and there.
+    s.tone *= 1.0 - 0.4 * (1.0 - smoothstep(0.0003, 0.0004 + wide, abs(in_ + 0.045))) * min(1.0, 0.0006 / max(wide, 0.0006)) * smoothstep(0.45, 0.6, texture(uPlaster, q / 3.1).b);
+    // It turns on two hinges of steel, each a pin in three rounds.
+    vec2 pin = vec2(on.x + ${f(LEAF.wide / 2)}, abs(p.y - ${f(LEAF.high / 2)}) - ${f(LEAF.high / 2 - 0.24)});
+    float bare = max(abs(pin.x) - 0.0075, abs(pin.y) - 0.045);
+    hinged = bare < 0.0;
+    if (hinged) {
+      s = Face(vec3(0.05, 0.049, 0.047) * (1.0 - 0.85 * (1.0 - edge(abs(abs(pin.y) - 0.015) - 0.0004, 0.7 * wide)) * min(1.0, 0.0008 / max(wide, 0.0008))), 0.34, 0.5, n);
+      lean = vec2(-sign(dot(a.xz, uLeaf.zw)) * 1.6 * pin.x / 0.0075, 0.0);
+    } else s.tone *= 1.0 - 0.4 * exp(-bare / 0.006);
   }
   float stipple = roll * (0.9 + 0.4 * laid) * (1.0 - 0.6 * brushed) * (1.0 - 0.5 * filled) * (1.0 - 0.45 * leaf);
   // In each lane its grain begins elsewhere: a wall shows no pattern that comes again.
@@ -232,6 +253,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec2 rise = vec2(1.25 * (fract(board + 0.5) - 0.5), row) / 0.1;
   lean -= (over ? 0.004 : 0.014) * (1.0 - leaf) * (1.0 - hand) * (0.6 + 0.8 * abs(cloud)) * rise * exp(-0.5 * rise * rise);
   s.n = n - lean.x * a - lean.y * b;
+  if (hinged) { s.n = normalize(s.n); return; }
   s.tone *= 1.0 - 0.006 * brushed * roll;
   s.rough *= 1.0 - 0.04 * brushed * roll + 0.05 * laid * roll;
   // Relief too fine for a dot to show still spreads what the paint mirrors.
@@ -249,7 +271,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   s.tone *= 1.0 - 0.05 * (1.0 - smoothstep(0.0, max(0.006, wide), crease)) * min(1.0, 0.006 / max(wide, 0.006));
   // The edge of an opening is eased, and worn by hands and by what is carried through it.
   if (door < 0.1) {
-    float chip = noise(vec3(p.xz * 60.0, p.y * 45.0)), edge_ = max(0.0028, 1.2 * wide);
+    float chip = 0.5 + 1.6 * (texture(uPlaster, vec2(p.x + p.z, p.y) / 0.6).r - 0.5), edge_ = max(0.0028, 1.2 * wide);
     s.n += (1.0 - smoothstep(0.0, edge_, door)) * min(1.0, 0.0028 / edge_) * out_;
     float worn = (1.0 - smoothstep(0.0, max(0.0022, wide), door - 0.002 * chip)) * smoothstep(0.45, 0.8, chip) * min(1.0, 0.0022 / max(wide, 0.0022));
     // What shows there is plaster, but on a dark wall never much paler than the paint: in the sun it would be a row of white dashes.
