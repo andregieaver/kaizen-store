@@ -63,7 +63,7 @@ designs come later.
   starts a trace and never waits for one: saving from inside the room asks at once, and the every-minute pages job asks for every other way a
   page is published, for works that come, go or change their size, and again for one that failed; at most 25 a day for a store and 100 for
   all, about 5 US cents each. Mood, dimmers, lamp colours, shine and grain change on the light that is there, at once. A visitor
-  downloads about 1.8 MB for the room's own light and 1.6 MB for the materials all such rooms share; the ordinary look comes first and stays.
+  downloads about 1.8 MB for the room's own light, 0.4 MB for the materials all such rooms share and up to 0.4 MB for its floor; the ordinary look comes first and stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
   leaves out exactly that, and `straight.test.ts` holds the two together. A spot's beam falls off as such lamps are measured to (`beam()` in
@@ -80,7 +80,7 @@ designs come later.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
   ordinary look. Where the pictures come from: `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of
   `brushed_concrete`, `boards.webp` (eight oak boards, for both wooden floors) Poly Haven's `wood_floor`, all CC0; `stones.webp` (marble in its left half,
-  limestone in its right, both for the tiles) is our own, made by a script from noise. A visitor fetches only the one of the floor that lies there, 330 to 460 kB.
+  limestone in its right, both for the tiles) is our own, made by a script from noise. A visitor fetches only the one of the floor that lies there, 285 to 385 kB.
 - **What opens the room.** On a store's page: the online shop is on and the store's account has the Showroom extension
   (`showroomFacts().open`, kept with the store's tag and no longer than the extension lasts by date). Without it the page shows the same
   works as a product grid, so nothing an owner published disappears when a trial ends. A browser without scripts or 3D, a fetch that failed

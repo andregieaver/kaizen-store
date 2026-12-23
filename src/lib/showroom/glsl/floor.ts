@@ -119,7 +119,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   float fine = near ? 1.0 - smoothstep(0.0012, 0.0035, dot_) : 0.0;
   if (fine > 0.0) { float c = textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r; cloud *= 1.0 + fine * 0.55 * (c * c / ${f(SAND)} - 1.0); }
   s.tone *= max(mix(1.0, cloud, grain), 0.0);
-  s.rough *= (1.47 + 1.35 * (a - 0.38)) * (1.0 + 0.35 * sweep + 0.45 * patch_);
+  s.rough = min(s.rough * (1.47 + 1.35 * (a - 0.38)) * (1.0 + 0.35 * sweep + 0.45 * patch_), 1.0);
   // Dust and the mop's edge leave it duller, and a little darker, along the walls.
   float foot = near ? toWall(p.xz) : 9.0;
   if (foot < 0.3) {
@@ -212,11 +212,10 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   s.rough = mix(s.rough, 1.0, seam);
   s.f0 *= 1.0 - 0.9 * seam;
   // Feet, mops and years: nowhere does a floor shine quite as it does a step further on, and least of all along the walls.
-  s.rough *= 0.86 + 0.28 * field(p.xz * 1.9, 3.0);
+  float dull = near ? 1.0 - smoothstep(0.0, 0.16, toWall(p.xz)) : 0.0;
+  s.rough = min(s.rough * (0.86 + 0.28 * field(p.xz * 1.9, 3.0)) * (1.0 + 0.5 * dull), 1.0);
+  s.tone *= 1.0 - 0.07 * dull;
   if (near) {
-    float dull = 1.0 - smoothstep(0.0, 0.16, toWall(p.xz));
-    s.tone *= 1.0 - 0.07 * dull;
-    s.rough *= 1.0 + 0.5 * dull;
     // No two pieces lie quite level, and none is quite flat.
     vec2 lean = 0.0052 * (vec2(own(l, 10.0), own(l, 11.0)) - 0.5) + 0.45 * out_ * (mine - next);
     if (wood) lean.y += 0.004 * (l.at.y / l.size.y - 0.5);
