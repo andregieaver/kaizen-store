@@ -103,17 +103,18 @@ designs come later.
   black (`LID` in `glsl/wood.ts`). As lacquer it showed whoever stood in a room the work on the far wall once more, upside down over itself, and looked like a house built wrong.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone (blocks of 7 by 42 cm), marble, dark limestone and
   chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade of
-  its own, and nothing repeats in two rooms. One coat of finish lies over them all: from piece to piece it hardly differs, so a wall, a doorway or a work stands whole in it. No two
+  its own, and nothing repeats in two rooms. One coat of finish lies over them all, on wood two fifths smoother than its
+  slider alone says: a doorway or a work stands in it so that one can name it, and since no two pieces lie quite level its edge is broken a hair at their joints. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, a hue that wanders a little, a hairline
-  crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls; close by the clouds fade and, while the visitor
+  crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls (how far off a wall is, `toWall()`, runs on across the opening in it: a step there drew a straight line over every floor); close by the clouds fade and, while the visitor
   stands still, there are sand, a scratch or two and pores of one to four millimetres. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
   round, and its cuts share that room out. The walls, the dark panel of a passage and the works stand in every floor but the mirror as tall soft shapes: a finish lies
   in waves, so it strays what it mirrors about two times further up and down than aside (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts`) and the owner's colour stays what bounces.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
-  ordinary look. Chequered tiles are two honed stones, the one four or five times lighter than the other; only the end of the grain slider makes a chessboard of them.
+  ordinary look. Chequered tiles are two stones, the one four or five times lighter than the other and only the pale one veined; only the end of the grain slider makes a chessboard of them.
 - **How light a photoreal floor is** (D1080, `THROWS` in `photo-look.ts`). The colours to choose from are those of floors in pictures, with the light already in them; lit once more by rays,
   concrete was as light as chalk walls by day and marble lighter. In photographs of galleries a floor has a fifth to three quarters of the light its walls have, so each floor throws back a share of its
   colour (0.52 to 0.7; the dark limestone all of it), an owner's own colour too, which keeps its hue. The tracer, the camera and the shader read it in one place (`madeOf()`), so a change gives every
