@@ -36,7 +36,7 @@ export const CEILING = { x: 0.18, z: 0.31, edge: 0.23 };
  */
 function labelOn({ width, height }: Screen) {
   if (width >= 900 && width >= height) return { wide: 390, high: 235, down: 18 };
-  const high = Math.min(174, height * 0.3);
+  const high = width < 560 ? 174 : 153; // its words in two lines, or in one
   return { wide: width, high, down: 25 - high / 2 };
 }
 
@@ -71,7 +71,7 @@ export function filled(plan: Rooms, room: PlanRoom, at: Omit<LookOut, "pitch">, 
         const [top, foot] = [down(p.y + p.h / 2, wall.off), down(p.y - p.h / 2, wall.off)];
         const under = corner && (i / COLUMNS) * screen.width < label.wide ? Math.max(0, foot - Math.max(top, screen.height - label.high)) : 0;
         const work = seen.get(p) ?? { share: 0, from: i, to: i, whole: i > 0 };
-        seen.set(p, { share: work.share + (foot - top - under) * part, from: work.from, to: i, whole: work.whole && under === 0 && i < COLUMNS - 1 });
+        seen.set(p, { share: work.share + (foot - top - under) * part, from: work.from, to: i, whole: work.whole && under === 0 && (corner || foot < high) && i < COLUMNS - 1 });
       }
     };
 

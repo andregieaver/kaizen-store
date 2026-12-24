@@ -688,9 +688,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // The room is centred in what is left of the screen: above a phone's label, and beside an open panel (without one 28 points are left free there).
   const centred = () => ({ ox: Math.min(0, 28 - safe.right) / 2, oy: (safe.top - safe.bottom) / 2 });
 
+  let came = { ...eye }; // where the visitor stood and how they looked as they came in
   function viewOfArrival(): Eye {
     const { x, z, yaw, pitch } = arrival(plan!, { width: view.w + 2 * centred().ox, height: view.h, focal: focal() }, (spot) => awayFromBenches(spot.x, spot.z));
-    return { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() };
+    return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 
   // Takes the visitor to a place and a way of looking. In one room they go straight there; a walk that has to go round by the passage looks
@@ -1683,9 +1684,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
     if (w === view.w && h === view.h) return;
-    view.w = w;
-    view.h = h;
-    view.fov = lensFor(w, h);
+    const turned = w < h !== view.w < view.h;
+    Object.assign(view, { w, h, fov: lensFor(w, h) });
     camera.fov = view.fov;
     camera.aspect = w / h;
     atRest = false;
@@ -1700,6 +1700,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     if (plan) {
       if (focused !== null) Object.assign(eye, viewOfWork(focused));
+      // Whoever turns their phone before they have taken a step comes in anew: another place is the best one now.
+      else if (turned && Math.hypot(eye.x - came.x, eye.z - came.z, shortTurn(eye.yaw - came.yaw), eye.pitch - came.pitch) < 1e-6) void overview({ instant: true });
       placeCamera();
     }
     invalidate();
