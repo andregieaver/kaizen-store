@@ -252,7 +252,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
 }
 #ifdef BEADS
 // The strips on the ledge, seen in the ceiling, are finer than a dot. On a walk a dot has one look, and that met one here and missed it there: a string of beads. So each look that comes down
-// along a wall is told how much of it they take, met or not: they lie .04 off the wall in lengths of two metres or so, with some centimetres between two of them (solid.ts).
+// along a wall is told how much of it they take, met or not: they lie .04 off the wall in lengths of two metres or so, and between two of them a hand's breadth is dark (solid.ts, taped in lamps.ts).
 // wide: how wide the look is where it begins, and by how much more a metre.
 vec3 stripsSeen(vec3 p, vec3 d, vec2 wide) {
   vec4 room = uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] : uWalls[0];
@@ -261,7 +261,7 @@ vec3 stripsSeen(vec3 p, vec3 d, vec2 wide) {
   float far = min(to.x, to.y), one = (wide.x + wide.y * far) / abs(x ? d.x : d.z), up = p.y + d.y * far - uHigh.y + ${f(LEDGE.under - 0.009)};
   vec2 ends = (x ? room.zw : room.xy) + vec2(0.08, -0.08);
   float on = (x ? p.z + d.z * far : p.x + d.x * far) - ends.x, run = ends.y - ends.x, each = run / max(2.0, floor(run / 2.1 + 0.5)), along = mod(on, each);
-  float takes = clamp((min(up + 0.5 * one, 0.0057) - max(up - 0.5 * one, -0.0057)) / one, 0.0, 1.0) * clamp(0.5 + (min(along, each - along) - 0.02) / one, 0.0, 1.0) * step(0.0, on) * step(on, run);
+  float takes = clamp((min(up + 0.5 * one, 0.0057) - max(up - 0.5 * one, -0.0057)) / one, 0.0, 1.0) * clamp(0.5 + (min(along, each - along) - 0.06) / one, 0.0, 1.0) * step(0.0, on) * step(on, run);
   vec3 lit = 0.7 * held(uStripLit[0], 60.0);
   // As it is added up at rest, pressed together with what lies beside it (film.ts).
   return takes * lit / (1.0 + (1.0 - takes) * max(lit.r, max(lit.g, lit.b)));

@@ -1042,7 +1042,12 @@ void main() {
   own.rgb *= (0.985 + 0.03 * field(q * 2600.0, 1.0)) * (1.0 + 0.28 * rim * clamp(q.y / (0.35 * vSize.y), -1.0, 1.0));
   own = vec4(own.rgb * own.a / max(all, 1e-4), all);
 #else
-  vec4 own = texture(uMap, vUv);
+  float blurs = 0.0;
+#ifdef MIRRORS
+  // On a walk a mirror shows them in one look, blurred as far as all the looks at rest stray: the more, the larger the part of the way that lies beyond the mirror.
+  if (uIn >= 0 && uFrame <= 0.0) { vec2 way = abs(vec2(uEye.y, vPlace.y) - (uIn == 0 ? 0.0 : uHigh.y)); blurs = log2(1.0 + 4.0 * (uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING) / uDot * way.y / (way.x + way.y)); }
+#endif
+  vec4 own = texture(uMap, vUv, blurs);
 #endif
   if (own.a < 0.004) discard;
   Met met;
