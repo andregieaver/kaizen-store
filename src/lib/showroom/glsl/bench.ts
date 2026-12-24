@@ -58,7 +58,7 @@ uniform float uBlack;                // by day how far leather holds against a c
 vec3 litBy(int side, vec3 p) {
   int at = ${FACE_DOTS} * side;
   vec4 lit = texelFetch(uBenchLit, ivec2(at + 2, vBench), 0), w = vec4(p, 1.0);
-  return textureLod(uLight, lit.xy + lit.zw * clamp(vec2(dot(texelFetch(uBenchLit, ivec2(at, vBench), 0), w), dot(texelFetch(uBenchLit, ivec2(at + 1, vBench), 0), w)), 0.0, 1.0), 0.0).rgb;
+  return lightAt(lit.xy + lit.zw * clamp(vec2(dot(texelFetch(uBenchLit, ivec2(at, vBench), 0), w), dot(texelFetch(uBenchLit, ivec2(at + 1, vBench), 0), w)), 0.0, 1.0));
 }
 // The light on something round that faces n, a way of the bench's own: of what lies on the three sides of the flat thing in its place that face that way, each as far as it does.
 vec3 litFrom(int thing, vec3 p, vec3 n) {
@@ -98,7 +98,7 @@ vec3 roomAlong(vec3 o, vec3 d, float wide, float rough, float often, float most,
   if (stuff == ${id("window")}) return min(gardenAt(q, d, max(rough * rough, uDot)), vec3(most));
 #endif
   vec4 lit = pieceDot(met.piece, 4), at = pieceDot(met.piece, 3);
-  vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
+  vec3 light = lightAt(lit.xy + lit.zw * met.st);
   // A mirror sends the look on: what it finds there is told as a walk tells it.
   if (mirrorOf(stuff, q, n) >= 0) return min(roundSeen(q, reflect(d, n), 0.0, 0.62 * light, 0.0), vec3(most));
   float straight, cone = wide + met.far * rough * rough * 1.6;

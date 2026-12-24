@@ -429,7 +429,7 @@ uniform vec3 uRoofSunWay;      // the way to the sun
 uniform vec3 uRoofSun;         // its light once through the roof glass: none after dark
 uniform vec4 uRoofGlass;       // that glass: half across, half along, the height of the ceiling, the depth of the well under it
 uniform vec4 uRoofBars;        // its bars: a pane's length, half the shadow of the bar down the middle, half that of a bar across, the frame round the edge
-uniform vec4 uRoofRooms;       // north of this (z) a place is lit from the second room; the middle of that room's floor; half a room's depth
+uniform vec2 uRoofRooms;       // north of this (z) there is none; half a room's depth
 uniform vec2 uRoofDoor;        // the doorway of the passage: half its width, its height
 uniform vec4 uRoofBench[ 4 ];  // the seats of the benches: the middle of each, and half the length and depth of its shadow; none when those are 0
 float roofIn( vec2 at, vec2 reach, float soft ) {
@@ -443,8 +443,9 @@ float roofBar( float off, float wide, float soft ) {
 // How much of the sun reaches a place.
 float roofSun( vec3 p ) {
   if ( uRoofSun.r + uRoofSun.g + uRoofSun.b < 0.002 || uRoofSunWay.y < 0.05 ) return 0.0;
-  float middle = p.z > uRoofRooms.x ? 0.0 : uRoofRooms.y;
-  vec3 at = vec3( p.x, p.y, p.z - middle );
+  // A taller house next door keeps the sun off the second room's roof (glsl/patch.ts): with two patches alike the second was taken for a copy of the first.
+  if ( p.z < uRoofRooms.x ) return 0.0;
+  vec3 at = p;
   vec3 way = uRoofSunWay / uRoofSunWay.y; // for each metre up
   float run = length( way );
   float up = uRoofGlass.z + uRoofGlass.w - at.y;
@@ -452,15 +453,13 @@ float roofSun( vec3 p ) {
   vec2 on = at.xz + way.xz * up;
   float soft = 0.003 + up * run * 0.006;
   float lit = roofIn( on, uRoofGlass.xy - uRoofBars.w, soft );
-  // A taller house next door keeps the sun off half of the second room's glass (NEXT_LETS in glsl/patch.ts): with two patches alike the second was taken for a copy of the first.
-  if ( middle != 0.0 ) lit *= smoothstep( -0.04, 0.04, uRoofSunWay.x * on.y - uRoofSunWay.z * on.x );
   if ( lit < 0.002 ) return 0.0;
   float under = uRoofGlass.z - at.y;
   if ( under > 0.0 ) lit *= roofIn( at.xz + way.xz * under, uRoofGlass.xy, 0.003 + under * run * 0.006 );
   lit *= 1.0 - roofBar( on.x, uRoofBars.y, soft );
   float pane = mod( on.y + uRoofGlass.y + 0.5 * uRoofBars.x, uRoofBars.x ) - 0.5 * uRoofBars.x;
   lit *= 1.0 - roofBar( pane, uRoofBars.z, soft );
-  float beyond = abs( at.z ) - uRoofRooms.z;
+  float beyond = abs( at.z ) - uRoofRooms.y;
   if ( beyond > 0.0 ) {
     float back = -sign( at.z ) * way.z; // how far back towards the room, for each metre up
     if ( back < 0.0001 ) return 0.0;

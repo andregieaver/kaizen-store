@@ -51,6 +51,19 @@ export function sunBy(since: number): number {
 }
 
 /**
+ * Somebody who stands still sees the clouds go by, so the light in the room has to go with them. The picture at rest is a mean of many, and while the sun comes or goes new ones are added
+ * to it, the older ones counting for less and less. `held` is how much of the sun there is in that mean, `now` how much there should be: it is gone on with from a change that anybody would
+ * see (the little a veiled sun swells and fades is none), and then until nobody could tell the two apart.
+ */
+export const strays = (held: number, now: number, going: boolean): boolean => Math.abs(held - now) > (going ? 0.006 : 0.03);
+/** In how many seconds from `since` that is so again, for a room that is to be left alone until then: to half a second, and no further ahead than a minute. */
+export function straysIn(since: number, held: number): number {
+  let ahead = 0;
+  while (ahead < 60 && !strays(held, sunBy(since + ahead), false)) ahead += 0.5;
+  return ahead;
+}
+
+/**
  * Whether some of an opening's glass can be seen from where a visitor stands, walls and ceilings considered: always from the room under it, and
  * from the passage or the room at its other end as long as a look under the passage's ceiling (`door` high) still climbs to the glass.
  */

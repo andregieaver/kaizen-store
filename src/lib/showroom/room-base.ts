@@ -185,7 +185,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     uRoofSun: { value: new THREE.Color(0, 0, 0) },
     uRoofGlass: { value: new THREE.Vector4(1, 1, 3.6, WELL_DEEP) },
     uRoofBars: { value: new THREE.Vector4(1.3, 0, 0, ROOFS.large.edge) },
-    uRoofRooms: { value: new THREE.Vector4(-1e5, 0, 1e5, 0) },
+    uRoofRooms: { value: new THREE.Vector2(-1e5, 1e5) },
     uRoofDoor: { value: new THREE.Vector2(0, 0) },
     uRoofBench: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },
   };

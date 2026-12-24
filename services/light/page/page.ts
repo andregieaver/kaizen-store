@@ -62,4 +62,17 @@ const take = (pose: object | null, samples: number) =>
     };
     requestAnimationFrame(look);
   });
-Object.assign(window, { room, heard, when, passing, take });
+/**
+ * So many seconds of the clock later: what somebody sees who has stayed, or has come so much further on their way from `start` to `pose` meanwhile. The room is drawn ten times for each of those
+ * seconds, for the sun comes and goes a little with each picture.
+ */
+const later = async (seconds: number, pose: Record<string, number>, start: Record<string, number> | null, share: number, step: number) => {
+  let picture = "";
+  for (let i = 1, steps = Math.max(1, Math.round(seconds * 10)); i <= steps; i += 1) {
+    (window as unknown as { past: number }).past += seconds / steps;
+    const there = (key: string) => start![key] + (pose[key] - start![key]) * (share + (step * i) / steps);
+    picture = start ? await passing(Object.fromEntries(Object.keys(pose).map((key) => [key, there(key)]))) : ((await take(null, 0)) as { picture: string }).picture;
+  }
+  return picture;
+};
+Object.assign(window, { room, heard, when, passing, take, later });

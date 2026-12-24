@@ -1,7 +1,9 @@
 // draw.mjs <page's folder> <views.json> <number of the view> <out folder> : draws one view of a room and writes <its name>.png. A view:
-// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, at?: 40000, angle?: "d3d11", clock?: true, calm?: true, only?: "GLOSS", walk?: { from: { x, z, yaw, pitch }, pictures?: 6 } }.
+// { name, room, pose: { x, z, yaw, pitch }, more?, set?, size?: [1200, 800], scale?: 2, samples?: 200, at?: 40000, angle?: "d3d11", clock?: true, calm?: true, only?: "GLOSS", walk?: { from: { x, z, yaw, pitch }, pictures?: 6 },
+// film?: { pictures?: 10, every?: 1, from? } }.
 // With `walk` the visitor comes to the pose from there: each picture on the way is written as it is seen on the move (<its name>-1.png and on, the last
-// of them from the pose itself), and then the one at rest. Drawn without a graphics card, so minutes a view. On Windows the browser hands the shaders
+// of them from the pose itself), and then the one at rest. With `film` the clock goes on, `every` seconds from picture to picture (<its name>-film-1.png and on): what somebody sees who stays
+// there while the clouds pass, or, `from` somewhere, on the way to the pose, with the sun coming and going as it does for them. Drawn without a graphics card, so minutes a view. On Windows the browser hands the shaders
 // to Direct3D and on a Mac to Metal, as it does on visitors' own machines: how long they take to be made there is said for each view.
 import { createReadStream, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -41,7 +43,8 @@ const clock = view.clock ? await listen(page) : null;
 // Every picture at the same time of the clock (`at`, in seconds), so that two of them differ by nothing but what was changed: the clouds are where they were. The visitor came
 // in at 40,000: a thin one is before the sun, as it is then for everybody (photo-sky.ts, sunBy). From 40,095 to 40,135 it is out.
 await page.addInitScript((at) => {
-  Date.now = () => at * 1000;
+  window.past = 0; // so many seconds later it is by now (`film`)
+  Date.now = () => (at + window.past) * 1000;
   Object.defineProperty(performance, "timeOrigin", { get: () => 40_000_000 - performance.now() });
 }, view.at ?? 40_000);
 // Without a graphics card the page's drawing takes the processor from the programs that are being made: `calm` lets it draw only twice a second until all of
@@ -98,6 +101,11 @@ const { picture, samples } = await page.evaluate(([pose, most]) => window.take(p
 // A work that did not come hangs there grey, and the picture is worth nothing.
 if (missing.length > 0) throw new Error(`Not there: ${[...new Set(missing)].join(", ")}`);
 written(view.name, picture);
+if (view.film) {
+  const { pictures = 10, every = 1, from } = view.film;
+  for (let i = 1; i <= pictures; i += 1)
+    written(`${view.name}-film-${i}`, await page.evaluate(([seconds, pose, start, share, step]) => window.later(seconds, pose, start, share, step), [every, view.pose, from ?? null, (i - 1) / pictures, 1 / pictures]));
+}
 console.log(`${view.name}: the look was there after ${look} s and what it mirrors after ${mirrors} s, ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
 if (clock) console.log(await alone(browser, page, view.only));
 clearInterval(waits);
