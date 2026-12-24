@@ -101,14 +101,20 @@ void main() { outColor = vec4(lightOf(uLow, uFull, vUv) * uWeight, 1.0); }`;
  * What is seen through the glass of the roof and the windows moves while the room stands still, so it is drawn by itself (`Outside` in
  * `photo.ts`) and laid under the room's picture only here. That picture's fourth number says how much of a dot looks out: all of it in a pane,
  * and as much as there is beside a bar. In a pane its colour is what the glass mirrors, and that is added in light, not in pressed light.
+ *
+ * By day the sky is shown held back, as a second picture, taken darker, has it. What it threw about in the lens is of the first: the fourth
+ * number of the layer says how many times as bright the sky was in that, and `lens` is 1 where that much is asked for.
  */
 export const OUTSIDE = /* glsl */ `
 uniform sampler2D uOuter;
 uniform bool uOuts;
+float lens = 0.0;
 vec3 whole(vec4 x, vec2 at) {
   if (!uOuts || x.a < 0.002) return released(x.rgb);
   vec3 mirrored = released(x.rgb) * pow(min(x.a, 1.0), 8.0);
-  return released(x.rgb + x.a * (pressed(texture(uOuter, at).rgb + mirrored) - pressed(mirrored)));
+  vec4 outer = texture(uOuter, at);
+  outer.rgb *= mix(1.0, max(outer.a, 1.0), lens);
+  return released(x.rgb + x.a * (pressed(outer.rgb + mirrored) - pressed(mirrored)));
 }`;
 
 /** One more picture into the one at rest. */
@@ -148,6 +154,7 @@ uniform vec4 uShare;
 uniform bool uPressed;
 ${PRESSED}${OUTSIDE}${DAZZLES}
 void main() {
+  lens = 1.0;
   vec4 s = vec4(0.0);
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? vec4(dazzling(whole(c, at)), max(-c.a, 0.0)) : c) * float((2 - abs(x)) * (2 - abs(y))); }
   outColor = s / 16.0 * uShare;

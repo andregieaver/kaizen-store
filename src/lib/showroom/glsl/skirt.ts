@@ -25,6 +25,13 @@ void skirtNear(inout Face s, vec3 p, vec3 n, float wide) {
   // Boards of two metres and a half, each from another tin. Where two meet, and in a corner, the filler has shrunk: a thin line, plainer here than there.
   float board = q.x / ${f(BOARD.long)}, k = floor(board), beside = ${f(BOARD.long)} * (0.5 - abs(board - k - 0.5)), lot = speck(vec3(k, side, 5.0));
   if (!top) beside = min(beside, abs(far - SKIRT_THICK));
+  // Into a painted passage it goes on round the corner: there two of them meet in a mitre, its edge eased as the wall's is.
+  if (!LINED && !top && abs(p.x) < uDoor.x + 0.05 && p.z < uDoor.z + 0.02 && p.z > uDoor.w - 0.02) {
+    bool within_ = abs(n.x) > 0.5, south = p.z > 0.5 * (uDoor.z + uDoor.w);
+    float edge_ = SKIRT_THICK + (within_ ? south ? uDoor.z - p.z : p.z - uDoor.w : abs(p.x) - uDoor.x);
+    s.n += line(edge_, ${f(BOARD.round)}, blur.x) * (within_ ? vec3(0.0, 0.0, south ? 1.0 : -1.0) : vec3(-sign(p.x), 0.0, 0.0));
+    beside = min(beside, edge_);
+  }
   vec4 rubbed = texture(uPlaster, q / vec2(1.9, 0.31) + 0.37 * side);
   s.tone *= (0.955 + 0.03 * lot + 0.06 * (rubbed.b - 0.5)) * (1.0 - 0.5 * lot * line(beside, 0.0007, blur.x));
   s.rough = min(s.rough, 0.44) * (0.92 + 0.16 * rubbed.r);
@@ -38,7 +45,7 @@ void skirtNear(inout Face s, vec3 p, vec3 n, float wide) {
   } else {
     // Mops leave a grey haze along the floor, and shoes and hoovers their marks.
     s.tone *= 1.0 - (0.05 + 0.16 * rubbed.g) * exp(-p.y / 0.011);
-    s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.3 * mark(q, vec2(0.47, 0.035), 0.16, 71 + int(side), 0.0013, wide));
+    s.tone = mix(s.tone, rubOff(s.tone), 0.3 * mark(q, vec2(0.47, 0.035), 0.16, 71 + int(side), 0.0013, wide));
   }
   s.n = normalize(s.n);
 }
