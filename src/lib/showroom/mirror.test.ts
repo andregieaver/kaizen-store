@@ -299,6 +299,16 @@ it("shows the store's name and the stickers as pale as the wall they are on, and
   }
 });
 
+it("shows them overhead in the metal alone, and not in the sky where the ceiling is open", () => {
+  // The paint's own word for where a mirror hangs, run here for places so far past the opening's side.
+  const [, says] = /int mirrorOf\(int stuff, vec3 p, vec3 n\) \{([^]+?)\n\}/.exec(MIRROR)!;
+  const mirrorOf = new Function("stuff", "p", "n", "uMirror", "uHigh", "offOpening", "max", says.replace("vec2 off", "const off"));
+  const ceiling = STUFFS.indexOf("ceiling");
+  const past = (far: number) => mirrorOf(ceiling, { y: 4.2, xz: far }, { y: -1 }, [{ a: 1 }, { a: 1 }], { y: 4.2 }, (x: number) => ({ x, y: -1 }), Math.max) as number;
+  expect([-1, 0, 0.9 * FRAMED, FRAMED + 0.001, 1].map(past)).toEqual([-1, -1, -1, 1, 1]);
+  expect(LETTERS_FRAGMENT).toMatch(new RegExp(`if \\(uIn == 1 && mirrorOf\\(${ceiling}, on, n\\) < 0 \\|\\| [^;]+\\) discard;`));
+});
+
 it("has a floor that mirrors little at one's feet and nearly all far off, and is sharp and clear where things stand on it alone", () => {
   // The shader's own formulas, run here.
   const told = (name: string) => {
