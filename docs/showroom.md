@@ -110,8 +110,10 @@ designs come later.
 - **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
   view and something moves. By day and at dusk two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away
-  and form again; at night the sky is still. By lamplight the glass mirrors the room twice, as two panes do. On it lie a film of dust, the tracks of
-  dried rain, silt along its lower edges and a leaf or two (`ON_GLASS` in `glsl/sky.ts`). Reflections show a smooth average sky. The sun's patch is
+  and form again; at night the sky is still. By lamplight the glass mirrors the room twice, as two panes do, before a sky about a tenth as bright as
+  a lit wall. By day a camera open for the room would show the sky as one white, so it is held back, as a second, darker exposure laid into the roof
+  does it (`daySeen()` in `glsl/sky.ts`); the layer's fourth number tells the lens's glow how bright it really is. On the glass lie a film of dust, the
+  tracks of dried rain, silt along its lower edges and a leaf or two (`ON_GLASS`). Reflections show a smooth average sky. The sun's patch is
   drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
   looked up wherever the sun can fall. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or
   two it comes out for less than one (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40). A picture
