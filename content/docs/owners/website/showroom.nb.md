@@ -57,16 +57,15 @@ Under **Tilpass** krysser du av for **Fotorealistisk** og lagrer. Da regnes lyse
 gjennom taket, hvordan hver lampe faller på verket sitt, og hva veggene og gulvet kaster tilbake. Skygger, speilinger og farger er som på
 et fotografi, og verkene dine beholder sine egne, ekte farger.
 
-Et maleri i olje, akryl eller tempera henger der uten glass, slik rammemakere gjør det, og et trykk, en tegning eller et fotografi er bak
-glass. Rommet går etter tittelen på verket og ordene på etiketten. Vil du ha glass over alle verkene, eller over ingen, velger du det ved
+Et maleri i olje, akryl eller tempera henger der uten glass, slik rammemakere gjør det, men ikke i rammen med passepartout. Et trykk, en
+tegning eller et fotografi er bak glass. Rommet går etter tittelen på verket og ordene på etiketten. Vil du ha glass over alle verkene, eller over ingen, velger du det ved
 **Et verk ses** under **Tilpass**, **Rammer**.
 
 Det tar rundt tre minutter etter at du har lagret. Til da har rommet det vanlige utseendet, for deg og for besøkende; står du i rommet,
 skifter det av seg selv. Lysstyrke, lampefarger, dag eller kveld, glans og struktur endres med en gang. Når verk kommer til eller blir
 borte, flyttes eller endrer størrelse, regnes lyset ut på nytt av seg selv.
 
-Foreløpig virker det med gulv av polert betong, malt tak og ingen vinduer. Med noe annet sier bryteren hva den venter på, og rommet
-beholder det vanlige utseendet.
+Det virker med alle valgene under **Tilpass**: alle gulv, og speil, vinduer og lamellgardiner også.
 
 ## Vinduer og hage
 
