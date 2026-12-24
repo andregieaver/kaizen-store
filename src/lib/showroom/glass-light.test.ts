@@ -4,12 +4,13 @@ import { glassBright, glassNumbers, NEAR_GLASS, seenPast, slatHides, SUNNY, sunS
 import type { GlassNumbers } from "./glass-light";
 import { glassOf, glassSheets, SILL_DEEP } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
-import { HELD, HELD_BACK } from "./glsl/windows";
+import { MIRROR } from "./glsl/mirror";
+import { HELD_BACK } from "./glsl/windows";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
 import { BLIND, WINDOW } from "./options";
 import type { Triple } from "./options";
-import { gardenLit } from "./photo-garden";
+import { GARDEN_FRAGMENT, gardenLit } from "./photo-garden";
 import { cameraFor, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt } from "./photo-look";
 import { cross, dot } from "./solid";
@@ -160,9 +161,10 @@ describe("the garden behind the glass, in the camera's light", () => {
   });
 
   it("is held back by day, so that one sees it: stone in the sun is not quite white, leaves in the shade are darker than the walls, and nothing changes places", () => {
-    // The shader's own sum. In the camera's measure, in which a well lit white wall is about 0.8, and all from 5 on is white alone.
-    const times = new Function("pow", "over", `return ${HELD_BACK.match(/times = (pow\(.*\));/)![1]};`) as (pow: typeof Math.pow, over: number) => number;
-    const seen = (light: number) => (light * HELD.stop) / times(Math.pow, light / HELD.knee);
+    // The shader's own sum, all of it. In the camera's measure, in which a well lit white wall is about 0.8, and all from 5 on is white alone.
+    const words = /out float times\) \{([^]+?)\n\}/.exec(HELD_BACK)![1].replace("float over", "const over").replace("times =", "const times =").replace("return c ", "return c.g ");
+    const held = new Function("c", "shows", "pow", words) as (c: { g: number }, shows: number, pow: typeof Math.pow) => number;
+    const seen = (light: number) => held({ g: light }, 1, Math.pow);
     for (let light = 0.05; light < 60; light *= 1.1) expect(seen(1.1 * light)).toBeGreaterThan(seen(light));
     const wall = 0.8;
     const [stone, lawn, shade] = [0.9, 0.05, 0.01].map((of) => seen(wall * beside("daylight", of)));
@@ -171,6 +173,17 @@ describe("the garden behind the glass, in the camera's light", () => {
     expect(lawn).toBeLessThan(wall);
     expect(shade).toBeLessThan(lawn);
     expect(shade).toBeGreaterThan(0.1);
+  });
+
+  it("is held back wherever it is drawn, behind its own panes and in a mirror, and by day alone", () => {
+    // The two lines that ask for it, run here with a word in place of the sum.
+    const own = new Function("c", "uLit", "uRaw", "uShows", "times", "heldBack", `${/if \(!uRaw && uLit\.w[^\n]+/.exec(GARDEN_FRAGMENT)![0]} return c;`);
+    const mirrored = new Function("c", "uGardenLit", "uShows", "times", "heldBack", /vec3 gardenShown\(vec3 c\) \{ float times; (return [^}]+)\}/.exec(MIRROR)![1]);
+    for (const [mood, is] of [["daylight", "held back"], ["evening", "as it is"], ["spotlight", "as it is"]] as const) {
+      const lit = { w: gardenLit(mood)[3] };
+      expect(own("as it is", lit, false, 1, 1, () => "held back"), mood).toBe(is);
+      expect(mirrored("as it is", lit, 1, 1, () => "held back"), mood).toBe(is);
+    }
   });
 
   it("keeps the shadows in snow and the colours of an autumn", () => {
