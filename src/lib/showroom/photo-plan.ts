@@ -21,6 +21,12 @@ const MIRRORED = { phone: { move: 0, fine: false, dull: 1.55e6 }, computer: { mo
 const SKY_WHOLE = 2.2e6;
 /** Once the room is finished only the clouds, and what else is seen through its glass, are drawn anew: so many milliseconds after the last time, on a battery and off one. */
 const OUTSIDE = { battery: 100, mains: 50 } as const;
+/**
+ * The sun takes a quarter of a minute to come or go (`sunBy` in photo-sky.ts), and a finished picture follows it: one more so many milliseconds after the last, for a tenth of what a walk asks of
+ * the device. Each counts for as much as one of the first `KEEPS`, so nobody sees a step, and no more grain than when so many had been added up twice over.
+ */
+const FOLLOW = { battery: 160, mains: 80 } as const;
+const KEEPS = { phone: 36, computer: 60 } as const;
 
 export interface DevicePlan {
   /** Looks at each dot's edges in a picture on the move with so many dots. */
@@ -44,6 +50,9 @@ export interface DevicePlan {
   scan: (wide: number, high: number) => [number, number];
   /** And between two of what is outside, in a finished room. */
   outside: (battery: boolean) => number;
+  /** And between two pictures at rest that are added to a finished one, for the sun has come or gone since it was begun; and of how many pictures each is one then. */
+  follow: (battery: boolean) => number;
+  keeps: number;
 }
 
 /** `phone`: a phone or a tablet, whatever is held in the hand. */
@@ -60,5 +69,7 @@ export function planFor(phone: boolean): DevicePlan {
     clouds: phone ? 576 : 1280,
     scan: (wide, high) => (phone && wide > 2048 ? [3 * Math.floor(wide / 6), 3 * Math.floor(high / 6)] : [wide, high]),
     outside: (battery) => (phone || battery ? OUTSIDE.battery : OUTSIDE.mains),
+    follow: (battery) => (phone || battery ? FOLLOW.battery : FOLLOW.mains),
+    keeps: KEEPS[kind],
   };
 }

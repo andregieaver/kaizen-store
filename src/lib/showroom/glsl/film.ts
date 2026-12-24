@@ -108,6 +108,7 @@ void main() { vUv = position.xy * 0.5 + 0.5; vPlace = place; gl_Position = vec4(
  *
  * What lies in the passage has its own strips' light (`uOwn`) in place of the others' (`within` in `straight.ts`): `uRun` says where along the passage they lie, how far they reach from there and how far
  * they are from its middle. And of the sun the second room has less than it was traced with (`shaded`): `uNext` says where the first room ends and it begins, and how much is gone from there on.
+ * How much of the sun's comes to a place (`uSuns` is 1 for it) is told once more by the fourth number: with the sun out it throws about more than the sheet has of it (`thrownMore` in `photo-look.ts`).
  *
  * The sides of a lamp's tube share their light (`roundOf`, with `uRound`): `vPlace` then says how far off on the sheet the light comes from, and how much of it.
  *
@@ -123,6 +124,7 @@ in vec3 vPlace;
 out vec4 outColor;
 uniform sampler2D uLow, uFull;
 uniform vec3 uWeight, uOwn, uRun, uNext;
+uniform float uSuns;
 uniform bool uRound;
 ${LIGHT_OF}
 float uneven(vec2 p) {
@@ -133,10 +135,9 @@ float uneven(vec2 p) {
 }
 void main() {
   vec3 light = lightOf(uLow, uFull, uRound ? vUv + vPlace.xy : vUv), much = uWeight;
-  if (uRound) much *= vPlace.z;
   if (uRun.y > 0.0) much = (uOwn * uneven(vPlace.xz) - uWeight) * max(1.0 - 0.5 / max(light.g, 1e-4), 0.0);
-  if (uNext.z > 0.0) much *= uNext.z * (smoothstep(uNext.y, uNext.x, vPlace.z) - 1.0);
-  outColor = vec4(light * much, 1.0);
+  float share = uRound ? vPlace.z : uNext.z > 0.0 ? uNext.z * (smoothstep(uNext.y, uNext.x, vPlace.z) - 1.0) : 1.0;
+  outColor = vec4(light * much, light.g * uSuns) * share;
 }`;
 
 /**

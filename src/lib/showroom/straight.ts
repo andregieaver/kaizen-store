@@ -2,7 +2,6 @@
 // reach each piece of the room and which works can stand in their way, so a dot on a wall asks after three lamps and not after thirty, and
 // what the roof's glazing lets past of the sun. Pure arithmetic, no three.js.
 
-import { NEXT_LETS } from "./glsl/patch";
 import { ROUND } from "./glsl/round";
 import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
@@ -256,7 +255,7 @@ export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): 
   return { run: [middle, reach, Math.abs(own.at[0])], cells: cellsOf(pieces, inside) };
 }
 /**
- * What of the house the sun lights less than it was traced, for `MIX_FRAGMENT`: a taller house stands before half of the second room's opening (`NEXT_LETS`), and the passage goes from the one light to the
+ * What of the house the sun lights less than it was traced, for `MIX_FRAGMENT`: a taller house keeps it off the second room's roof (`glsl/patch.ts`), and the passage goes from the one light to the
  * other. `run`: where the first room ends and the next begins, and how much of the sun is gone from there on. The two rooms' ceilings lie at one height, and the passage's lower.
  */
 export function shaded(pieces: readonly Piece[], high: number): { run: Triple; cells: Cell[] } {
@@ -264,8 +263,7 @@ export function shaded(pieces: readonly Piece[], high: number): { run: Triple; c
   const above = pieces.filter((piece) => piece.stuff === "ceiling" && Math.abs(on(piece, 0.5, 0.5)[1] - high) < 0.01).map(ends);
   let end = Math.max(...above.map(([, near]) => near));
   for (const [far, near] of above.sort((a, b) => b[1] - a[1])) {
-    // The lamps' sides keep theirs: each has a share of its neighbours' already (roundOf), and half of its own taken from that would bring the stripes back.
-    if (near < end - 0.1) return { run: [end, near, 1 - NEXT_LETS], cells: cellsOf(pieces, (piece) => on(piece, 0.5, 0.5)[2] < end && !isSide(piece)) };
+    if (near < end - 0.1) return { run: [end, near, 1], cells: cellsOf(pieces, (piece) => on(piece, 0.5, 0.5)[2] < end) };
     end = Math.min(end, far);
   }
   return { run: [0, 0, 0], cells: [] };
@@ -384,9 +382,7 @@ function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple,
     if (a === 0) return;
     const [left, right, far, near] = walls[i];
     const at = (y: number, [l, r, f, n]: Four): Triple[] => [[l, f], [r, f], [r, n], [l, n]].map(([p, q]): Triple => [x + p, y, z + q]);
-    const whole = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
-    // Over the second room a taller house keeps the sun off half of it (nextDoor in glsl/patch.ts).
-    const opening = i > 0 ? cut(whole, (p) => way[0] * (p[2] - z) - way[2] * (p[0] - x)) : whole;
+    const opening = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
     /** Where the sun's light lands on a surface `off` that way from each corner of the opening, as far as that surface goes. */
     const lands = (off: (p: Triple) => number, ...ends: [number, number, number][]): number => {
       const on = (from: readonly Triple[], to: Triple) => {
@@ -395,8 +391,10 @@ function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple,
       };
       return on(opening, way) + (mirrors[0] ? AGAIN[0] * on(twin(opening, 0), [way[0], -way[1], way[2]]) : 0);
     };
-    // The sun stands to the right and in front, so its light goes to the floor, the wall on the left and the one ahead.
     sky += seen(at(high[1], [-a, a, -b, b]), true);
+    // Over the second room's roof stands a taller house (glsl/patch.ts).
+    if (i > 0) return;
+    // The sun stands to the right and in front, so its light goes to the floor, the wall on the left and the one ahead.
     sun += (mirrors[0] ? 0.3 : 0.7) * lands((p) => p[1] / way[1], [0, left, right], [2, far, near])
       + lands((p) => (p[0] - left) / way[0], [1, 0, high[1]], [2, far, near])
       + lands((p) => (p[2] - far) / way[2], [1, 0, high[1]], [0, left, right]);

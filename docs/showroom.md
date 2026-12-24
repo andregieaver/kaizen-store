@@ -182,10 +182,11 @@ designs come later.
   does it (`daySeen()` in `glsl/sky.ts`); the layer's fourth number tells the lens's glow how bright it really is. On the glass lie a film of dust, the
   tracks of dried rain, silt along its lower edges and a leaf or two (`ON_GLASS`). Reflections show a smooth average sky. The sun's patch is
   drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
-  looked up wherever the sun can fall. A taller house next door keeps half of it off the second room's roof (`NEXT_LETS`): with the same slanting patch in both,
-  judges took the second for a copy of the first. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or
-  two it comes out for less than one (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40). A picture
-  at rest keeps the sun it was begun with. Windows on the garden are traced like the rest of the room: panes, frames
+  looked up wherever the sun can fall. Off the second room's roof a taller house next door keeps it: the same slanting patch in both was taken for a copy, and half of one
+  for a stage. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or two it comes out for less than one
+  (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40).
+  Floor and walls throw a fifth of the sun's light about on a veiled day and all of it in the sun (`thrownMore`). A picture at rest goes with the clouds: while the sun comes
+  or goes, new pictures join the mean it is made of (`strays`), and then it rests again. Windows on the garden are traced like the rest of the room: panes, frames
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`). A frame is a real one (`PROFILE`): posts of black tube 66 mm deep, rails between them with the
   bead that holds the pane, rubber in a groove against the glass, a gap over the head; close by it has dust, a seal along the floor, screws and the hairlines of its joints (`frameNear` in
   `glsl/windows.ts`). Outside stand terrace, lawn, hedge and trees as
@@ -217,7 +218,7 @@ designs come later.
   the doorway it leaves by, and looked up in the room there (`outOf()`). Walls whose shine an owner turned up send rays at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
   a second a picture keeps the ordinary look for as long as the page is open: a few pictures are timed once, before anybody sees the look, and `data-light` says
   `weak`. *Customise* says why, and shows the look all the same to staff who ask for it: there whoever goes somewhere is there at once. A finished room draws
-  nothing more; with clouds or a garden in view only what is behind the glass is drawn anew.
+  nothing more; with clouds or a garden in view only what is behind the glass is drawn anew, and the room itself while the sun comes or goes.
 - **How soon the look is there** goes by its graphics programs, above all on Windows, where every function is written out in each place it is called
   from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
   chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page

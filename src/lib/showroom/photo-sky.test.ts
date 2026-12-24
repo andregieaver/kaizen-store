@@ -6,7 +6,8 @@ import { PANE_FRAGMENT } from "./glsl/sky";
 import { photoLook } from "./photo-look";
 import { openingOptions } from "./opening";
 import type { MoodKey, SkylightKey } from "./options";
-import { canSee, cloudsAt, roofSky, sunBy } from "./photo-sky";
+import { planFor } from "./photo-plan";
+import { canSee, cloudsAt, roofSky, strays, straysIn, sunBy } from "./photo-sky";
 
 const brightness = ([r, g, b]: readonly number[]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 const lookOf = (mood: MoodKey, skylight: SkylightKey = "clear") => photoLook({ ...openingOptions({ works: [1, 2, 3] }), mood, skylight });
@@ -62,6 +63,45 @@ describe("the sun behind the clouds", () => {
 
   it("takes ten seconds and more over it", () => {
     for (let k = 1; k < visit.length; k += 1) if (Math.abs(visit[k] - visit[k - 1]) > 0.125) throw new Error(`${k}: from ${visit[k - 1]} to ${visit[k]} in a second`);
+  });
+});
+
+describe("the finished picture of somebody who stands still", () => {
+  /** An hour of it: each picture counts for one of so many, as `rest` in photo.ts adds them. */
+  const stands = (phone: boolean) => {
+    const { keeps, follow } = planFor(phone);
+    const gap = follow(phone) / 1000;
+    const told: { at: number; sun: number; held: number; following: boolean }[] = [];
+    for (let [at, held, following] = [0, sunBy(0), false] as [number, number, boolean]; at < 3600; at += gap) {
+      following = strays(held, sunBy(at), following);
+      if (following) held += (sunBy(at) - held) / (keeps + 1);
+      told.push({ at, sun: sunBy(at), held, following });
+    }
+    return told;
+  };
+
+  it.each([false, true])("has the sun come and go as it does behind the glass, a few seconds late and without a step (a phone: %s)", (phone) => {
+    const told = stands(phone);
+    for (const [i, { held }] of told.entries()) if (i > 0) expect(Math.abs(held - told[i - 1].held)).toBeLessThan(0.016);
+    // Out for ten seconds and more it is there, and so it is gone again.
+    const long = (sure: (sun: number) => boolean) => told.filter(({ at }, i) => told.slice(Math.max(0, i - 200), i + 1).every((one) => at - one.at > 12 || sure(one.sun)));
+    expect(Math.min(...long((sun) => sun === 1).map(({ held }) => held))).toBeGreaterThan(0.9);
+    expect(Math.max(...long((sun) => sun < 0.06).map(({ held }) => held))).toBeLessThan(0.14);
+  });
+
+  it("is left alone while the sun is behind a cloud, or out", () => {
+    const told = stands(false);
+    expect(told.filter(({ at }) => at < 75).some(({ following }) => following)).toBe(false);
+    expect(told.filter(({ following }) => following).length / told.length).toBeLessThan(0.45);
+  });
+
+  it("is looked at again just when the sun is another one", () => {
+    expect(straysIn(0, sunBy(0))).toBe(60);
+    for (const since of [20, 40, 70, 74.5]) {
+      const ahead = straysIn(since, sunBy(0));
+      expect(strays(sunBy(0), sunBy(since + ahead), false)).toBe(ahead < 60);
+      if (ahead > 0) expect(strays(sunBy(0), sunBy(since + ahead - 0.5), false)).toBe(false);
+    }
   });
 });
 

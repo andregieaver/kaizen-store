@@ -7,7 +7,7 @@ import { f } from "./words";
 const SKY_WIDE = (75 * Math.PI) / 180;
 export const SKY_SIDE = 64;
 /** That picture's dots, across and up. */
-export const SHARED = [192, 256] as const;
+export const SHARED = [96, 256] as const;
 
 /** How the panes of the roof lean, for what they mirror at night. */
 export const ASKEW = /* glsl */ `

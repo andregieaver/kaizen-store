@@ -39,11 +39,11 @@ import { pipesOf, shadeOf } from "./breaks";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, veilOf, WIDE } from "./photo-look";
+import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
-import { roofSky, sunBy } from "./photo-sky";
+import { roofSky, strays, straysIn, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
 import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
@@ -203,6 +203,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uPieces: { value: null as THREE.Texture | null },
     uHung: { value: null as THREE.Texture | null },
     uLight: { value: null as THREE.Texture | null },
+    uThrown: { value: new THREE.Matrix4() },
     uFloor: { value: null as THREE.Texture | null },
     uOak: { value: null as THREE.Texture | null },
     uSkyLow: { value: null as THREE.Texture | null },
@@ -344,6 +345,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         uOwn: { value: new THREE.Vector3() },
         uRun: { value: new THREE.Vector3() },
         uNext: { value: new THREE.Vector3() },
+        uSuns: { value: 0 },
         uRound: { value: false },
       },
       S.MIX_VERTEX,
@@ -396,22 +398,25 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const alpha = renderer.getClearAlpha();
     const clears = renderer.autoClear;
     renderer.autoClear = false;
-    renderer.setClearColor(0x000000, 1);
+    renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(mixed);
     renderer.clear(true, false, false);
-    const { uLow, uFull, uWeight, uOwn, uRun, uNext, uRound } = mix.uniforms;
+    const { uLow, uFull, uWeight, uOwn, uRun, uNext, uSuns, uRound } = mix.uniforms;
     const side = mixed!.width;
     on.forEach((name, i) => {
       [uLow.value, uFull.value] = pairs[i];
       uWeight.value.set(...onSheet(name, lights[name], setup.felt[name]));
+      uSuns.value = name === "sun" ? 1 : 0;
       run(mix, mixed);
+      const less = name === "sun" ? shaded(traced!.pieces, ceilingOf(traced!.pieces)) : null;
       uRound.value = true;
-      correct("round", () => roundOf(traced!.pieces, side));
+      // The lamps of the second room have none of the sun's to share.
+      const dark = new Set(less?.cells.map(({ piece }) => piece));
+      correct(less ? "round in the sun" : "round", () => roundOf(traced!.pieces.filter((piece) => !dark.has(piece)), side));
       uRound.value = false;
-      if (name === "sun") {
-        const { run: along, cells } = shaded(traced!.pieces, ceilingOf(traced!.pieces));
-        uNext.value.set(...along);
-        correct(name, () => squaresOf(cells, side));
+      if (less) {
+        uNext.value.set(...less.run);
+        correct(name, () => squaresOf(less.cells, side));
         uNext.value.set(0, 0, 0);
       }
       if (name === "strips") {
@@ -942,6 +947,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let shot: THREE.WebGLRenderTarget | null = null;
   let sums: THREE.WebGLRenderTarget[] = [];
   let count = 0; // how many pictures the still one is made of
+  let turn = 0; // and how many have been drawn for it: more, where the sun has come or gone over it
+  let [held, following] = [1, false]; // how much of the sun is in it, and whether it is being brought to what the sun is by now
   let most = plan.pictures;
   let stale = true; // something other than the visitor has changed since the last picture
   let openNow = 1;
@@ -1229,17 +1236,20 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // When the visitor came into this day, and how many seconds later it was last asked how the sun shines. A room by lamplight has a clock too: from 1970 on, each step cost seconds.
   let [came, shone] = [performance.timeOrigin + performance.now(), -1];
   let [through, passed] = [1, 0]; // how much of it the clouds let by, and how far their rims have gone on
+  /** For how many seconds the visitor has been in this day. Who asked for stillness has it as it is at first. */
+  const since = () => (setup.calm() ? 0 : (Date.now() - came) / 1000);
   /**
-   * The clouds take some of the sun and give it back. The picture at rest keeps what it was begun with; who walks on after it sees the sun come to what it is by now,
-   * no faster than it ever does. Some haze there always is, and a cloud is nowhere as thick as beside it: least evenly while its rim goes by.
+   * The clouds take some of the sun and give it back. The picture at rest is begun with what there is of it then, and brought to what it is later (`strays`); who walks on sees the sun come
+   * to that, no faster than it ever does. Some haze there always is, and a cloud is nowhere as thick as beside it: least evenly while its rim goes by.
    */
   function shines() {
-    const now = setup.calm() ? 0 : (Date.now() - came) / 1000;
+    const now = since();
     const [wanted, step] = [sunBy(now), Math.min(Math.max(now - shone, 0), 0.1)];
     through = shone < 0 ? wanted : through + Math.min(Math.max(wanted - through, -0.12 * step), 0.12 * step);
     passed += step;
     shone = Math.max(now, 0);
     uniforms.uSunLit.value.set(...look!.sun).multiplyScalar(through);
+    uniforms.uThrown.value.makeTranslation(...thrownMore(look!.lights.sun, through, setup.felt.sun));
     if (garden) garden.share.value = through;
     uniforms.uHazy.value = 0.12 + 0.7 * (1 - through);
     uniforms.uPasses.value.set(0.12 + 1.2 * Math.max(0, 1 - through) * Math.max(0, through - 0.64), 0.17 * passed);
@@ -1283,7 +1293,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (dullLies() && there > 0) takeDull(camera, w, h);
     render(camera, moving!, scene);
     count = 0;
-    stale = false;
+    stale = following = false;
     seenFrom.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
     renderer.getDrawingBufferSize(size);
     show(camera, goes(camera));
@@ -1307,6 +1317,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       move(camera, openNow, { share: 1, thrift: false });
       return true;
     }
+    // As soon as it is clean the clouds go on over it, until the sun in it is the sun behind the glass. Where there are two sums every other one lies in the other. The garden in a mirror, a
+    // picture of its own, is drawn anew once the sun has come to rest.
+    const went = following;
+    following = look!.sun[1] > 0 && count > plan.keeps && strays(held, sunBy(since()), following);
+    if (following) {
+      count = plan.keeps + ((count - plan.keeps) % 2);
+      shines();
+      adapts(camera, openNow);
+    } else if (went) mirrorGarden(camera, size.clone(), plan.mirrored.rest(size.x * size.y, dullLies()));
     if (count >= most || !has(1) || !has(2)) {
       // As long as there is none the walk's own is drawn once more, as fine as it comes.
       if (count < most && (!fits(moving, size.x, size.y) || uniforms.uThrift.value)) move(camera, openNow, { share: 1, thrift: false });
@@ -1328,17 +1347,18 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (count === 0) {
       stood = null;
       stops = performance.now();
+      turn = 0;
       mirrorGarden(camera, size.clone(), plan.mirrored.rest(size.x * size.y, dullLies()));
     }
     const base = camera.projectionMatrix.clone();
     // Each picture is a little beside the last: bell-shaped round the dot, for a spread that ends sharply lets a pattern finer than the dots through as rings.
     const share = (v: number) => v - Math.floor(v);
-    const aside = BESIDE * Math.sqrt(-2 * Math.log(1 - 0.989 * share(0.5 + (count + 1) * 0.856674883)));
-    const round = 2 * Math.PI * share(0.5 + (count + 1) * 0.733891856);
+    const aside = BESIDE * Math.sqrt(-2 * Math.log(1 - 0.989 * share(0.5 + (turn + 1) * 0.856674883)));
+    const round = 2 * Math.PI * share(0.5 + (turn + 1) * 0.733891856);
     camera.projectionMatrix.elements[8] += (2 * aside * Math.cos(round)) / size.x;
     camera.projectionMatrix.elements[9] += (2 * aside * Math.sin(round)) / size.y;
     uniforms.uThrift.value = false;
-    uniforms.uFrame.value = count;
+    uniforms.uFrame.value = turn;
     render(camera, shot!, scene, true);
     camera.projectionMatrix.copy(base);
     average.uniforms.uNow.value = shot!.texture;
@@ -1349,6 +1369,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     }
     run(average, sums[(count + 1) % sums.length], adds);
     count += 1;
+    turn += 1;
+    held += (through - held) / count;
     show(camera, movesNow());
     return count < most;
   }
@@ -1418,7 +1440,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (gone || !roof || !patch.uniforms.uDisc.value || now === casting) return;
     casting = now;
     cast ??= keep(new THREE.WebGLRenderTarget(S.PATCH.wide, S.PATCH.high, { type: THREE.HalfFloatType, depthBuffer: false }));
-    const sharp = new THREE.WebGLRenderTarget(S.LETS_SIDE, S.LETS_SIDE, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const sharp = new THREE.WebGLRenderTarget(S.LETS_SIDE / 2, S.LETS_SIDE, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     run(lets, sharp);
     patch.uniforms.uLets.value = sharp.texture;
     run(patch, cast);
@@ -1558,18 +1580,23 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     },
     outside,
     /** In how many milliseconds a finished picture is to be shown again, for what goes on moving in it while the visitor stands still; 0: nothing does. */
-    lives: (camera: THREE.PerspectiveCamera, battery: boolean) => (!setup.calm() && outside.some((one) => one.moves() && one.seen(camera)) ? plan.outside(battery) : 0),
+    lives(camera: THREE.PerspectiveCamera, battery: boolean) {
+      if (setup.calm()) return 0;
+      if (outside.some((one) => one.moves() && one.seen(camera))) return plan.outside(battery);
+      // The sun shines on where no glass is in view, too.
+      return look && look.sun[1] > 0 && count > plan.keeps ? 1000 * Math.max(straysIn(since(), held), 0.2) : 0;
+    },
     /** How many pictures the one at rest is made of: fewer where each takes long, and none where a clean one would never come. */
     enough: (pictures: number) => {
       most = pictures < FADED / 2 ? 0 : Math.max(FADED + 1, Math.min(plan.pictures, Math.round(pictures)));
     },
     /** How long the next picture at rest may wait, in milliseconds: the first have to take the walk's place at once. `battery`: the device runs on one. */
-    wait: (battery: boolean) => (count > FADED && movesNow() <= 0 && (setup.phone || battery) ? plan.gently : 0),
+    wait: (battery: boolean) => (following ? plan.follow(battery) : count > FADED && movesNow() <= 0 && (setup.phone || battery) ? plan.gently : 0),
     dirty: () => {
       stale = true;
     },
     making: () => there < (most > 0 ? 2 : 1),
-    state: () => ({ samples: count, of: most, mirrored: uniforms.uMirrored.value }),
+    state: () => ({ samples: count === 0 ? 0 : Math.min(turn, most), of: most, mirrored: uniforms.uMirrored.value }),
     dispose() {
       gone = true;
       for (const thing of [...made, ...rebuilt, ...sums]) thing.dispose();

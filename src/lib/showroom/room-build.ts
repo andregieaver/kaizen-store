@@ -67,7 +67,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   roof.uRoofGlass.value.set(glassX, glassZ, first.h, WELL_DEEP);
   roof.uRoofBars.value.x = (2 * glassZ) / panesAlong(first.z, options.roof);
   roof.uRoofBars.value.w = ROOFS[options.roof].edge;
-  roof.uRoofRooms.value.set(-1e5, rooms[1] ? rooms[1].cz : 0, first.z / 2, 0);
+  roof.uRoofRooms.value.set(-1e5, first.z / 2);
   roof.uRoofDoor.value.set(passage ? passage.x / 2 : 0, passage ? passage.h : 0);
 
   // Benches, for a sense of the rooms' size: a wooden seat on two thin steel frames, with an LED strip
