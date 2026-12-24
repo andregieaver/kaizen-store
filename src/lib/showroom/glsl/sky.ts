@@ -1,7 +1,6 @@
 // The sky (D1080), twice. `SKY`: as the room's floors and mirrors have it, smooth and still, for what a ray meets of it is one of many that
 // add up. `SKY_LIVE`: as it is seen through the glass of the roof, drawn anew as it moves (`photo-sky.ts`), and the glass itself.
 
-import { GLAZING } from "../options";
 import { f } from "./words";
 
 /** How far from straight up the picture of the sky goes, and how many dots it has each way. It lies in a corner of the picture that also has the sun's patch (`patch.ts`). */
@@ -15,7 +14,7 @@ export const ASKEW = /* glsl */ `
 // No pane lies quite level, and the air shut in between two bends both, the one in and the other out: what they mirror bows towards their edges.
 vec3 askew(vec3 p, vec3 n, bool outer) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w ? 1 : 0;
-  vec2 size = vec2(uRoof[i].z, uPanes[i]), q = (p.xz - uRoof[i].xy + uRoof[i].zw) / size, many = floor(q);
+  vec2 size = vec2(2.0 * uRoof[i].z / uGlazed.z, uPanes[i]), q = (p.xz - uRoof[i].xy + uRoof[i].zw) / size, many = floor(q);
   q = 2.0 * (q - many) - 1.0;
   q = (outer ? 0.008 : -0.006) * q * (1.0 - q * q) / size + 0.014 * specks(many, 20 + 2 * i + int(outer)) - 0.007;
   return normalize(n + vec3(q.x, 0.0, q.y));
@@ -187,21 +186,22 @@ void main() { vPlace = position; vAside = aside; vHalf = sized; gl_Position = pr
 
 /** What lies on the glass. vHalf: half the opening's size, and how long a pane is. */
 export const ON_GLASS = /* glsl */ `
-// How far a place on the opening is from the middle of the bars beside it: along the ridge or the edge, and across.
-vec2 toBars(vec2 at) { return vec2(min(abs(at.x), vHalf.x - abs(at.x)), 0.5 * vHalf.z - abs(mod(at.y + vHalf.y, vHalf.z) - 0.5 * vHalf.z)); }
+// How far a place on the opening is from the middle of the bars beside it: along the ridge or the edge, and across. A pane is so large: with no bar down the middle it goes from edge to edge.
+vec2 paned() { return vec2(2.0 * vHalf.x / uGlazed.z, vHalf.z); }
+vec2 toBars(vec2 at) { return 0.5 * paned() - abs(mod(at + vHalf.xy, paned()) - 0.5 * paned()); }
 // What weather leaves on a roof, as the share of the light it keeps back: x, a film over all of it, on each pane its own, with the tracks and the rings of dried drops, and y,
 // what gathers where water stands. It runs to both sides, from the bar down the middle, and at each pane's lower edge it dries: there lie silt and a little moss, most in the corners.
 // wide: how much of the glass a dot covers. What is finer than that is left out: a dot looks at one place of it, and would tell a drop here and none there.
 float tracks = 1.0;
 vec2 dirtAt(vec2 at, float wide) {
   vec2 bars = toBars(at);
-  float low = max(vHalf.x - abs(at.x) - ${f(GLAZING.edge + 0.012)}, 0.0), side = max(bars.y - ${f(GLAZING.gasket / 2)}, 0.0), top = max(bars.x - ${f(GLAZING.gasket / 2)}, 0.0);
+  float low = max(vHalf.x - abs(at.x) - uGlazed.y, 0.0), side = max(bars.y - uGlazed.x, 0.0), top = max(bars.x - uGlazed.x, 0.0);
   float blot = noise(vec3(at * 11.0, 3.0)), fine = mix(0.5, 0.6 * noise(vec3(at * 47.0, 5.0)) + 0.4 * noise(vec3(at * 130.0, 6.0)), smoothstep(0.016, 0.004, wide));
   // How far up from the edge it stood, and the line it left there; along the other bars there is only a little, that the wind brought.
   float ended = (0.008 + 0.055 * noise(vec3(at.y * 5.0, at.x * 2.0, 7.0))) * (1.0 + 1.6 * exp(-side / 0.05)), line = max(0.003, wide), rise = (low - ended) / line;
   float silt = (0.1 + 0.95 * blot) * (0.45 + 1.1 * fine) * smoothstep(ended + wide, 0.0, low + 0.025 * (fine - 0.5)) + 0.22 * exp(-rise * rise) * blot * 0.003 / line;
   silt = max(silt, 0.8 * blot * (0.3 + 1.2 * fine) * exp(-min(side, top) / 0.006));
-  vec2 pane = floor((at + vHalf.xy) / vHalf.xz);
+  vec2 pane = floor((at + vHalf.xy) / paned());
   float film = (0.03 + 0.07 * speck(vec3(pane, 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, 8.0)));
   film += 0.075 * tracks * smoothstep(0.5, 0.95, noise(vec3(at.y * 27.0, at.x * 1.9, 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
   if (wide < 0.012) for (int k = 0; k < 2; k++) {
@@ -242,6 +242,7 @@ flat in vec3 vHalf;
 out vec4 outColor;
 uniform vec3 uEye;
 uniform float uBare, uUsual, uHeld, uShows;  // uBare: how many times brighter the sky itself is than what mirrors it shows; uHeld: less the darker the walls are (cameraFor); uShows: how bright light of one comes out
+uniform vec3 uGlazed;                        // half as wide as the rubber under a bar, how far in the frame's reaches, and how many panes lie side by side
 ${SKY_LIVE}
 ${ON_GLASS}void main() {
   vec3 d = normalize(vPlace - uEye);
@@ -250,7 +251,7 @@ ${ON_GLASS}void main() {
   vec3 c = cloudySky(d);
   // No opening is of one white: towards the sun the clouds are thinner and the dust on the glass lights up, and away from it there still is a little sky to be seen.
   // And no pane lets through quite what the next one does: one was cleaned last week, and one is newer than the others.
-  if (day) c = daySeen(c, d, held) * exp2(1.3 * dot(vAside / vHalf.xy, normalize(uSunWay.xz))) * mix(vec3(1.0), vec3(0.80, 0.83, 0.855), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), 23.0)));
+  if (day) c = daySeen(c, d, held) * exp2(1.3 * dot(vAside / vHalf.xy, normalize(uSunWay.xz))) * mix(vec3(1.0), vec3(0.80, 0.83, 0.855), speck(vec3(floor((vAside + vHalf.xy) / paned()), 23.0)));
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), leaf = leafAt(vAside, 0.5 * wide);
   // Lit from below they would be stripes across a dark sky.
@@ -265,7 +266,7 @@ ${ON_GLASS}void main() {
   c += room * (0.09 * dirt.x * vec3(1.0, 0.97, 0.92) + 0.07 * dirt.y * vec3(1.0, 0.9, 0.72) + 0.05 * leaf * vec3(1.0, 0.62, 0.3));
   // The two panes are held apart by a strip of dull metal along their edges: a look that slants meets it above the rubber, and just inside it the green of the glass.
   vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);
-  float in_ = min(there.x, there.y) - ${f(GLAZING.gasket / 2 + 0.004)};
+  float in_ = min(there.x, there.y) - uGlazed.x - 0.004;
   c *= mix(vec3(0.80, 0.95, 0.90), vec3(1.0), smoothstep(0.0, 0.010, in_));
   c = mix((day ? vec3(0.05, 0.05, 0.052) : vec3(0.020, 0.017, 0.013)) * room, c, smoothstep(-0.7 * wide, 0.7 * wide, in_));
   // The fourth number is for the lens alone: how many times as bright as it is shown the sky is (film.ts).

@@ -53,6 +53,7 @@ in vec2 vUv;
 out vec4 outColor;
 uniform vec4 uRoof[2], uRim, uBars;
 uniform vec2 uPanes;
+uniform vec3 uGlazed;
 vec3 vHalf;
 ${CHANCE}${ON_GLASS}
 float between(float v, vec2 at) { return smoothstep(-0.006, 0.006, v - at.x) * (1.0 - smoothstep(-0.006, 0.006, v - at.y)); }
