@@ -15,7 +15,8 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 in vec3 position;                    // the corner of its square, and which lamp it is of
-uniform sampler2D uHung, uFrom;
+uniform sampler2D uHung, uFrom, uMoving;
+uniform float uMoves;                // so much of the moving picture is shown over the other
 uniform mat4 uSeen;
 uniform vec3 uEye, uLensLit;
 uniform vec2 uTall;                  // half the picture's width and height, a metre off
@@ -46,7 +47,9 @@ void main() {
   vec2 round_ = 0.3 * (1.0 - hides) * ${f(HEAD.bore)} / far / (2.0 * uTall);
   float seen = 0.0;
   for (int k = 0; k < 5; k++) {
-    vec3 c = textureLod(uFrom, uv + round_ * (k == 0 ? vec2(0.0) : k == 1 ? vec2(1.0, 0.0) : k == 2 ? vec2(-1.0, 0.0) : k == 3 ? vec2(0.0, 1.0) : vec2(0.0, -1.0)), 0.0).rgb;
+    vec2 at_ = uv + round_ * (k == 0 ? vec2(0.0) : k == 1 ? vec2(1.0, 0.0) : k == 2 ? vec2(-1.0, 0.0) : k == 3 ? vec2(0.0, 1.0) : vec2(0.0, -1.0));
+    vec3 c = textureLod(uFrom, at_, 0.0).rgb;
+    if (uMoves > 0.0 && uMoves < 1.0) c = mix(c, textureLod(uMoving, at_, 0.0).rgb, uMoves);
     seen += 0.2 * smoothstep(0.62, 0.74, max(c.r, max(c.g, c.b)));
   }
   vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;

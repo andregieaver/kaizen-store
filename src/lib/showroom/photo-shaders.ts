@@ -581,6 +581,7 @@ void main() {
   bool comes = false;     // a walk's rays go on from it
   vec3 before = vec3(0.0);  // and what it shows without them
   vec3 d = -V, from = p, past = p, nearer = vec3(0.0);
+  vec3 beside = vec3(0.0), shares = vec3(0.0);  // beside: what is too thin for a dot of its own, still without its light (insideOf)
   float takes = 1.0, off = 0.0;  // off: how far off is what a mirror floor shows, by way of nothing but mirrors
   Met met = Met(0.0, 0, 0.0, vec2(0.0), N);
 #ifdef MATT
@@ -624,12 +625,12 @@ void main() {
       if (dot(fn, d) > 0.0) fn = -fn;
       flat_ = fn;
       next = mirrorOf(stuff, q, fn);
-      float beyond_ = met.far - distance(from, past), hair = 3.0 * (wide + reach * uDot);
-      if (again && beyond_ < hair) {
+      float beyond_ = met.far - shares.z, hair = 3.0 * (wide + reach * uDot);
+      if (again) {
         // The next piece goes on where that one ends, so they share the dot by where its middle lies. Only against what is further off is an edge seen alone.
         // And what stands nearer hides where that one ends: then all of the dot is its own. (A wall is told in sheets, and one of them ends a hand's breadth beside each work: there its frame had a ghost.)
-        float more = min(beyond_ < -hair ? 1.0 : 0.5, 1.0 - takes);
-        sum += nearer * more;
+        float more = min(beyond_ < hair ? beyond_ < -hair && takes > 0.0 ? 1.0 : shares.x : shares.y, 1.0 - takes);
+        if (takes > 0.0) sum += nearer * more; else beside = nearer * more;
         through *= 1.0 - more / max(1.0 - takes, 1e-4);
         if (more >= 1.0 - takes) break;
       }
@@ -639,7 +640,7 @@ void main() {
       cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 && !mirrored ? 0.0 : met.far * rough * rough * (APART && SILVERED ? 0.8 : 1.6));
 #if defined(MIRRORS) || !defined(STILL)
       // At rest a room without a mirror has two hundred looks for each edge, and no need to be told how much of a dot it takes.
-      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && (uRest < 0.5 || mirrored) && !again && !uThrift ? insideOf(met, q, d, mirrored && (APART || uRest > 0.5) ? cone : wide + reach * uDot, past) : 1.0;
+      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && (uRest < 0.5 || mirrored) && !again && !uThrift ? insideOf(met, stuff, work, q, d, mirrored && (APART || uRest > 0.5) ? cone : wide + reach * uDot, past, shares) : 1.0;
       // What stands on a mirror ends in its own image: there is no going by between the two, nor back out from under it.
       if (met.far < 8.0 * (wide + reach * uDot) || abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
       by = takes < 1.0;
@@ -759,6 +760,8 @@ void main() {
 #endif
           light += spots;
           if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
+          sum += beside * light;
+          beside = vec3(0.0);
           vec3 rad = o.tone * light;
 #ifdef MIRRORS
           // A work has its own colours in a mirror, too. They are made to be seen whole, though: a twentieth of them, in a pane or on a frame's inner edge, would be yellow where its paper is cream.
@@ -793,7 +796,7 @@ void main() {
             if (part > 0.0) rad = mix(rad, lining_, part);
           }
 #endif
-          got = mix(min(rad, vec3(most)), around, lost);
+          got = takes > 0.0 ? mix(min(rad, vec3(most)), around, lost) : o.tone;
           sum += through * takes * got;
           if (!by) {
             through *= 1.0 - lost;  // the light around stands for all that would follow, too
@@ -826,7 +829,11 @@ void main() {
         // None comes out of the dark recess behind the lining's edge; and raw oak throws it about so widely that the passage's other sides get a good part of it.
         if (at_.z != p.z) part *= abs(p.x) > uDoor.x + 0.006 ? 0.0 : ${UNSOUGHT} ? 1.0 : 0.6;
 #endif
+#ifdef WORK
+        opposite = mix(around, roundSeen(at_, to, picture ? clamp(2.5 * rough - 0.25, 0.0, 1.0) : 1.0, around, 0.0), part);
+#else
         opposite = mix(around, roundSeen(at_, to, ${is("lacquer")} ? 0.5 : 1.0, around, ${is("wall", "ceiling")} ? mix(0.01, ${BLURS.toFixed(1)}, smoothstep(0.36, 0.42, s.rough)) : 0.0), part);
+#endif
       }
       // What matt paint sends on of that; and of the opening in the roof, which is as light as the sky, but no more than rays may bring. Looked at straight on it is held at one: a hair more, and
       // the dot would be white for good.
@@ -876,6 +883,10 @@ void main() {
       if (!APART && first) {
         even = uRest > 0.5 && rough > 0.15;
         plain = !SENDS || lid || uRest < 0.5 && (rough > 0.3 || below);
+#ifdef WORK
+        // One straight look laid the edge of a wall across a painting's varnish as if that were a pane, until the visitor stood still.
+        plain = plain || uRest < 0.5 && picture && !glass;
+#endif
         all = opposite;
         if (uRest < 0.5 && below) all = dullSeen(all);
         // A lit label far down a dark room is found by one ray in a hundred, and what those few found lay on the floor beneath it like sand. The small picture that a walk has of all this is smooth, and was taken from

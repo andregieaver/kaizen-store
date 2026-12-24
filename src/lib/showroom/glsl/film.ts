@@ -190,15 +190,21 @@ precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
 out vec4 outColor;
-uniform sampler2D uFrom;
+uniform sampler2D uFrom, uMoving;
 uniform vec2 uStep;
 uniform vec4 uShare;
-uniform bool uPressed;
+uniform bool uPressed;               // it is the picture itself
+uniform float uMoves;                // and so much of the moving one is shown over it
 ${PRESSED}${OUTSIDE}${DAZZLES}
 void main() {
   lens = 1.0;
   vec4 s = vec4(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? vec4(dazzling(whole(c, at)), max(-c.a, 0.0)) : c) * float((2 - abs(x)) * (2 - abs(y))); }
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 at = vUv + vec2(x, y) * uStep;
+    vec4 c = texture(uFrom, at);
+    if (uPressed && uMoves > 0.0 && uMoves < 1.0) c = mix(c, texture(uMoving, at), uMoves);
+    s += (uPressed ? vec4(dazzling(whole(c, at)), max(-c.a, 0.0)) : c) * float((2 - abs(x)) * (2 - abs(y)));
+  }
   outColor = s / 16.0 * uShare;
 }`;
 /**

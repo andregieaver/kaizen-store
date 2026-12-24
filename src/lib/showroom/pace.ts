@@ -34,6 +34,17 @@ export interface Pace {
   wait: number;
 }
 
+/** At rest pictures are added up. So many of them before the still one starts to take over from the walk's, and by which it is there. */
+export const FIRST = 6;
+export const FADED = 36;
+/** And in no fewer milliseconds than this, however quick the screen: at 120 pictures a second it was there within a third of a second, and seen to come. */
+const SOFTLY = 800;
+/** How much of the walk's own picture is still on show, `count` pictures and `passed` milliseconds after the visitor came to rest. */
+export function lingers(count: number, passed: number): number {
+  const t = Math.min(1, Math.max(0, Math.min((count - FIRST) / (FADED - FIRST), passed / SOFTLY)));
+  return 1 - t * t * (3 - 2 * t);
+}
+
 /** Where a picture takes this many milliseconds even with the fewest dots, no walk is one: a browser that draws without a graphics card takes a second. */
 const NO_WALK = 100;
 /**
