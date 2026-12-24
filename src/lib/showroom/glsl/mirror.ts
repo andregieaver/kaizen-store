@@ -261,7 +261,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   return made;
 }
-#ifdef GLOSS
+#if defined(GLOSS) || defined(STILL) && !defined(WALLS) && !defined(WORK)
 // The duct up a wall, or the cable (loose in paint.ts), where a mirror shows it: a line that goes on overhead and is broken at each joint. On a white wall by day there is little else by which one sees
 // that what hangs there is a mirror and no matt grey board. d: the way of the look.
 void looseMet(inout Face s, vec3 p, vec3 n, vec3 d, float wide) {
