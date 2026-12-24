@@ -151,7 +151,7 @@ export const showroomSettingsEn = {
     ownSize: "Its own size",
     exact: "Exact place",
     wall: "Wall",
-    walls: { west: "Left wall", north: "Far wall", east: "Right wall", south: "Wall by the door" },
+    walls: { west: "Left wall", north: "Far wall", east: "Right wall", south: "Wall by the door", passage: "Beside the passage" },
     second: "{wall}, second room",
     along: "From the wall's middle, in cm (minus is left)",
     height: "Its middle above the floor, in cm",

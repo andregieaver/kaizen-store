@@ -5,7 +5,7 @@
  */
 import { roomHanging } from "./showroom";
 import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, type ShowroomHanging, type ShowroomHung } from "./showroom-choices";
-import { HANGING, sees, type HandLimits, type HangingPlan, type HangingRun, type HungWork, type Vec3 } from "./showroom/hanging";
+import { handWall, HANGING, sees, stretchAt, type HandLimits, type HangingPlan, type HangingRun, type HungWork, type Vec3 } from "./showroom/hanging";
 import type { Room } from "./showroom/options";
 
 export type ScreenPoint = { x: number; y: number };
@@ -39,7 +39,7 @@ export function hangingOf(plan: HangingPlan, ids: readonly string[], scales: rea
     if (!hung || !run) return;
     const scale = Math.round((scales[i] ?? 1) * 1000) / 1000;
     works[id] = {
-      at: { room: hung.room === 1 ? 1 : 0, wall: hung.run, x: tenth((hung.s - run.length / 2) * 100), y: tenth(hung.y * 100) },
+      at: { room: hung.room === 1 ? 1 : 0, wall: handWall(run), x: tenth((hung.s - run.length / 2) * 100), y: tenth(hung.y * 100) },
       ...(scale !== 1 ? { scale } : {}),
     };
   });
@@ -84,13 +84,14 @@ export function onPlane(run: HangingRun, origin: Vec3, direction: Vec3): (WallPl
   return { s: (x - run.ox) * run.dx + (z - run.oz) * run.dz, y: origin.y + direction.y * t, t };
 }
 
-/** The wall a line of sight lands on, of the walls works hang on, and where; the nearest that can be seen, or null. */
+/** The wall a line of sight lands on, of the walls works hang on, and where; the nearest that can be seen, or null. Through the passage it goes on to the wall behind. */
 export function wallAt(plan: HangingPlan, origin: Vec3, direction: Vec3): (WallPlace & { run: HangingRun }) | null {
   let best: (WallPlace & { run: HangingRun; t: number }) | null = null;
   for (const run of plan.runs) {
     const hit = onPlane(run, origin, direction);
     const high = plan.rooms[run.room]?.h ?? 0;
     if (!hit || hit.s < 0 || hit.s > run.length || hit.y < 0 || hit.y > high || (best && hit.t >= best.t)) continue;
+    if (run.hole && hit.s > run.hole[0] && hit.s < run.hole[1] && hit.y < (plan.passage?.h ?? 0)) continue;
     const place = { x: run.ox + run.dx * hit.s, y: hit.y, z: run.oz + run.dz * hit.s };
     if (sees(plan, origin, place)) best = { ...hit, run };
   }
@@ -98,13 +99,14 @@ export function wallAt(plan: HangingPlan, origin: Vec3, direction: Vec3): (WallP
 }
 
 /**
- * A work's middle on a wall, kept clear of the wall's ends, the floor and the ceiling as the plan keeps a work hung by hand: `hand` is
- * the plan's own (`HangingPlan.hand`), which differs where the plaques hang under the works (D1077).
+ * A work's middle on a wall, kept clear of the wall's ends (or the passage), the floor and the ceiling as the plan keeps a work hung by
+ * hand: `hand` is the plan's own (`HangingPlan.hand`), which differs where the plaques hang under the works (D1077).
  */
 export function onWall(run: HangingRun, high: number, w: number, h: number, place: WallPlace, hand: HandLimits = HANGING): WallPlace {
   const within = (value: number, low: number, top: number) => Math.min(Math.max(low, top), Math.max(low, value));
+  const [from, to] = stretchAt(run, place.s);
   return {
-    s: within(place.s, w / 2 + hand.edge, run.length - w / 2 - hand.end),
+    s: within(place.s, from + w / 2 + hand.edge, to - w / 2 - hand.end),
     y: within(place.y, h / 2 + hand.low, high - h / 2 - hand.top),
   };
 }
@@ -127,7 +129,8 @@ export function cornersOf(run: HangingRun, place: WallPlace, w: number, h: numbe
  */
 export function scaleLimits(width: number, height: number, run: HangingRun, high: number, hand: HandLimits = HANGING): { min: number; max: number } {
   const longest = Math.max(width, height);
-  const max = Math.min(SHOWROOM_SCALE.max, SIDE.max / longest, (run.length - hand.edge - hand.end - 0.1) / width, (high - hand.low - hand.top - 0.1) / height);
+  const [from, to] = stretchAt(run, 0);
+  const max = Math.min(SHOWROOM_SCALE.max, SIDE.max / longest, (to - from - hand.edge - hand.end - 0.1) / width, (high - hand.low - hand.top - 0.1) / height);
   const min = Math.min(Math.max(SHOWROOM_SCALE.min, SIDE.min / longest), max);
   return { min, max };
 }
