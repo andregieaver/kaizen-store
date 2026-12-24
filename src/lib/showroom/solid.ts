@@ -6,7 +6,7 @@
 // A sheet is a flat four-sided piece: a corner (`o`) and its two edges (`u` and `v`), seen from the side `u × v` points to. A place on it
 // is told as (s, t), each from 0 to 1 along those edges.
 
-import { BARE, builtStretch, FRAMES, matWidth, wallsOf } from "./hanging";
+import { BARE, builtStretch, FRAMES, freeOnRail, matWidth, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
 import { FRAME_SINK, GLAZING, HEAD_BACK, HEAD_RADIUS, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, SEAT_HIGH, WELL_DEEP } from "./options";
 import type { CeilingKey, Pair, PassageKey, PlaqueKey, RoomBench, Triple } from "./options";
@@ -235,7 +235,7 @@ export function leafOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
     const free = plan.placements.every((p) => {
       if (p.room !== room.index || p.nx !== wall.nx || p.nz !== wall.nz) return true;
       const middle = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
-      const right = Math.max(p.w / 2, plaquePlace(plaques, p.w, p.h, p.y, CARD.high).x + PLAQUE.wide / 2);
+      const right = Math.max(p.w / 2, plaquePlace(plaques, p.w, p.h, p.y, CARD.high, p.rows).x + PLAQUE.wide / 2);
       return middle + right < at - LEAF.wide / 2 - 0.3 || middle - p.w / 2 > at + LEAF.wide / 2 + 0.3;
     });
     if (free) return { wall, at, hinge };
@@ -253,6 +253,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   const spots: SpotLamp[] = [];
   // The second lamps of large works come after all the first ones, so that a work and its first lamp have the same number.
   const seconds: (() => void)[] = [];
+  const onRails: Record<string, number[]> = {};
   // What sets the lamps of this showroom apart from those of any other.
   const hand = Math.round(plan.rooms.reduce((sum, { x, z, h }) => sum + 131 * x + 173 * z + 97 * h, plan.placements.length)) % 997;
   const strips: StripLamp[] = [];
@@ -613,7 +614,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const mine = { work: i };
     const [w, h] = [placement.w / 2, placement.h / 2];
     const [pw, ph] = [work.width / 2, work.height / 2];
-    const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high);
+    const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high, placement.rows);
     const deep = canvas ? (frame.bar ? BARE.depth : frame.depth) : frame.depth;
     hungBoxes.push({
       at: p.o,
@@ -714,8 +715,14 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const { along, reach } = onRail(placement, room, p);
     // At most as far as halfway to the next work's lamp.
     const next = plan.placements.reduce((least, q, k) => (k !== i && q.room === placement.room && q.nx === placement.nx && q.nz === placement.nz ? Math.min(least, Math.hypot(q.x - placement.x, q.z - placement.z)) : least), Infinity);
-    const free = Math.min(0.42, next / 2 - 0.08);
-    const beside = Math.abs(along) < reach ? Math.min(reach, Math.max(-reach, along + free * (side === 0 ? by(1) : side * (0.8 + 0.2 * by(1))))) - along : 0;
+    const free = placement.rows ? 0.25 : Math.min(0.42, next / 2 - 0.08);
+    let beside = Math.abs(along) < reach ? Math.min(reach, Math.max(-reach, along + free * (side === 0 ? by(1) : side * (0.8 + 0.2 * by(1))))) - along : 0;
+    if (placement.rows) {
+      // Over works that hang above one another the rail has one place: each lamp takes the nearest to it that is free.
+      const railed = (onRails[`${placement.room} ${placement.run}`] ??= []);
+      beside = freeOnRail(along + beside, railed, reach) - along;
+      railed.push(along + beside);
+    }
     const at = placeIn(p, beside, over - placement.y, RAIL_OFFSET);
     // Its light falls steeply and from near on a work's upper edge: it points under the middle, and its beam is so wide that the work, not the wall over it, is what is bright.
     const [upper, lower] = [0.5, -0.5].map((share) => Math.atan2(RAIL_OFFSET, over - (placement.y + share * placement.h)));
@@ -764,7 +771,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const z = dot(to, aim) / far;
     const middling = beam(dot(to, a) / far / z / wide[0], dot(to, head.y) / far / z / wide[1], z);
     const facing = -dot(to, p.z) / far;
-    const strong = sort === "flood" ? 0.84 : 1 + 0.18 * by(7);
+    // Works in rows are lit together: whoever set the lamps turned each down by what its neighbours throw on its work, or a block of small works would glare beside a large one.
+    const together = (q: HungWork) => (q.room === placement.room && q.run === placement.run ? Math.exp(-(((q.s - placement.s) / 0.75) ** 2) - ((q.y - placement.y) / 0.75) ** 2) : 0);
+    const strong = (sort === "flood" ? 0.84 : 1 + 0.18 * by(7)) / (placement.rows ? plan.placements.reduce((sum, q) => sum + together(q), 0) : 1);
     // A flap ends the light beside the work, never on it.
     const flapped = Math.sign(by(8)) || 1;
     const edge = add(to, times(p.x, (flapped * placement.w) / 2));

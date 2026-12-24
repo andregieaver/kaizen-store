@@ -6,7 +6,7 @@ import { PLAQUE, PROUD, STICKER, type PassageKey, type Triple } from "./options"
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, BENCH, benchesOf, benchPlace, CARD, cross, dot, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
+import { BACKING, beam, BENCH, benchesOf, benchPlace, CARD, cross, dot, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -248,6 +248,38 @@ describe("the room as solid things", () => {
       expect(spots.length).toBeGreaterThan(count);
       spots.forEach((a, i) => spots.slice(0, i).forEach((b) => expect(long([a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]])).toBeGreaterThan(0.12)));
     }
+  });
+
+  it("gives each work of a block a lamp clear of the others', and a plaque beside the work or under it that lies over nothing", () => {
+    // Two rows of three, close along the wall where the plaques hang under them, a large one beside them, and one above it.
+    const hung: SolidWork[] = [...Array.from({ length: 6 }, () => ({ width: 0.4, height: 0.4, bare: true })), { width: 1.2, height: 0.7, bare: true }, { width: 0.4, height: 0.3, bare: true }];
+    for (const [plaques, step] of [["beside", 0.75], ["below", 0.5]] as const) {
+      const at = [...[0, 1].flatMap((row) => [0, 1, 2].map((column) => ({ s: -2 + column * step, y: 1 + row * 0.8 }))), { s: 1.6, y: 1.1 }, { s: 1.6, y: 2 }];
+      const plan = planHanging(hung.map(({ width, height }, i) => ({ w: width, h: height, pin: { room: 0, wall: "north" as const, ...at[i] } })), plaques === "below" ? HUNG_CLOSE : {});
+      plan.placements.forEach((p, i) => expect([p.x, p.y]).toEqual([expect.closeTo(at[i].s, 9), at[i].y]));
+      const { spots, works } = solidRoom(plan, hung, { frames: "canvas", passage: "none", plaques });
+      expect(spots).toHaveLength(9);
+      spots.forEach((a, i) => spots.slice(0, i).forEach((b) => expect(long([a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]])).toBeGreaterThan(0.12)));
+      for (const spot of spots) expect(Math.abs(spot.at[0] - plan.placements[spot.work].x)).toBeLessThan(0.7);
+      // Each plaque's box against every work and every other plaque.
+      const boxes = works.flatMap(({ half, card }, i) => [{ x: at[i].s, y: at[i].y, w: half[0], h: half[1] }, { x: at[i].s + card[0], y: at[i].y + card[1], w: PLAQUE.wide / 2, h: CARD.high / 2 }]);
+      boxes.forEach((a, i) => boxes.slice(0, i).forEach((b) => expect(Math.max(Math.abs(a.x - b.x) - a.w - b.w, Math.abs(a.y - b.y) - a.h - b.h)).toBeGreaterThan(0.01)));
+    }
+  });
+
+  it("lights a block of small works no more than a large one that hangs beside it", () => {
+    const small = Array.from({ length: 8 }, (_, i) => ({ w: 0.36, h: 0.3, pin: { room: 0, wall: "north" as const, s: -2.4 + (i % 4) * 0.44, y: i < 4 ? 1.2 : 1.8 } }));
+    const plan = planHanging([...small, { w: 1.6, h: 1.1, pin: { room: 0, wall: "north", s: 0.9, y: 1.5 } }], HUNG_CLOSE);
+    const { spots } = solidRoom(plan, plan.placements.map(({ w, h }) => ({ width: w, height: h, bare: true })), { frames: "canvas", passage: "none", plaques: "below" });
+    // What all lamps together throw on the middle of a work: 1 is what the lamps over a work that hangs alone do.
+    const lit = plan.placements.map((p) =>
+      spots.reduce((sum, { at: from, aim, side, wide, power }) => {
+        const to: Triple = [p.x - from[0], p.y - from[1], p.z - from[2]], far = long(to), z = dot(to, aim) / far;
+        return sum + (power * beam(dot(to, side) / far / z / wide[0], dot(to, cross(aim, side)) / far / z / wide[1], z) * -(to[0] * p.nx + to[2] * p.nz)) / far ** 3;
+      }, 0));
+    for (const light of lit) expect(light).toBeGreaterThan(0.7);
+    for (const light of lit) expect(light).toBeLessThan(1.6);
+    expect(Math.max(...lit) / lit[8]).toBeLessThan(1.35);
   });
 
   it("lays the strips on the ledges in lengths, with a dark joint between two and more dark in a corner, none much weaker than the next", () => {

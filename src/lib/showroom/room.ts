@@ -426,7 +426,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     plan.placements.forEach((p, i) => {
       if (!sold.has(shown[i].key)) return;
       placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      const plaque = plaquePlace(options.plaques, outer[i].w, outer[i].h, p.y, plaqueHigh);
+      const plaque = plaquePlace(options.plaques, outer[i].w, outer[i].h, p.y, plaqueHigh, p.rows);
       const off = (plaqueHigh / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
       mesh.setMatrixAt(hung, at(plaque.x - PLAQUE.wide / 2 + wide / 2, plaque.y + off, 0.006, wide, high, 1));
       hung += 1;
