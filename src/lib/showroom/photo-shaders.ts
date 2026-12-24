@@ -612,6 +612,9 @@ void main() {
 #endif
         {
           Face o = surface(stuff, q, fn, on, cone, false);
+#ifndef WORK
+          if (stuff == ${id("wall")}) wallMet(o, q, cone);
+#endif
           bool painted = stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5;  // the picture itself, or carried round a canvas's sides
           if (painted) {
             // Over a canvas's sides go the colours of its edge, in a mirror as beside it (clothSeen).
