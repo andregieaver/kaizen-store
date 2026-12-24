@@ -669,7 +669,7 @@ describe("the room as solid things", () => {
 
   it.each([[true, false], [false, true], [true, true]])("has a socket beside the last post of the entrance wall's glass (west %s, east %s)", (west, east) => {
     const hung = works(6), plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: 1, corners: { west, east } });
-    const { sheets } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside", benches: true });
+    const { sheets } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside", bench: "leather" });
     const sockets = sheets.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === 1).map(({ o, u, v }) => o.map((c, k) => c + (u[k] + v[k]) / 2));
     const beside = plan.corners.flatMap(({ x, z, wide }) => sockets.filter(([a, , b]) => Math.abs(b - z) < 0.05 && Math.abs(Math.abs(a - x) - wide - 0.46) < 0.01));
     expect(beside).toHaveLength(1);
