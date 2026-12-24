@@ -896,8 +896,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let dullShot: THREE.WebGLRenderTarget | null = null; // the same but for the lamps, as it can be read between its dots
   let dullSoft: THREE.WebGLRenderTarget | null = null; // the same, as blurred as such a mirror shows it
   /** Whether the floor is one of those glsl/dull.ts takes care of. */
-  const dullLies = () => laid !== "mirror" && uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
-  /** Before a picture on the move: what the dull floor in it mirrors. */
+  const dullLies = () => laid === "mirror" || uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
+  /** Before a picture on the move: what the dull floor in it mirrors, or a mirror floor. */
   function takeDull(camera: THREE.PerspectiveCamera, w: number, h: number) {
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
     if (!fits(dullShot, a, b)) {
@@ -1116,9 +1116,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       lined = null;
     }
     if (roundDue && performance.now() - rounded > ROUND_GAP) lookRound();
-    if (dullLies() && there > 0) takeDull(camera, w, h);
     if (silvered()) sky.drift(clock(), inMirror);
     mirrorGarden(camera, new THREE.Vector2(w, h), thrift ? 0 : plan.mirrored.move);
+    if (dullLies() && there > 0) takeDull(camera, w, h);
     render(camera, moving!, scene);
     count = 0;
     stale = false;

@@ -4,7 +4,7 @@
 // until it mirrors: a third of the light at one's feet and nearly all of it far off, and under that lie the stone's own light and shadow. No pane overhead
 // lies quite true, there is a joint between two of them, no mirror is quite flat, and people have walked on the floor since it was last wiped.
 
-import { COATED } from "../photo-look";
+import { COATED, LAID } from "../photo-look";
 import { SKY_IN_MIRROR } from "./sky";
 import { SUN_DISC } from "./patch";
 import { f, id } from "./words";
@@ -128,7 +128,7 @@ vec3 skySeen(vec3 d) {
 }
 
 #ifdef GARDEN
-#if defined(WORK) || defined(DULL)
+#if defined(WORK) || defined(DULL) && LAID != ${LAID.indexOf("mirror")}
 vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenAt(p, d, uDot); }
 #else
 uniform sampler2D uGardenIn;         // the garden as an eye behind the mirror sees it, for the floor and for the ceiling (photo-garden.ts)

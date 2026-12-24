@@ -23,6 +23,7 @@ import { WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
+import { LAID } from "./photo-look";
 import { BACKING, CARD, LEVER, LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
@@ -71,7 +72,7 @@ const bool SENDS = true;
 #if defined(WALLS)
 const bool PAINTED = true, UNDER = false, HOLLOW = false, THING = false, GLOSSY = false, SILVERY = false, HUNG = false;
 #elif defined(GROUND) || defined(DULL)
-const bool PAINTED = false, UNDER = true, HOLLOW = false, THING = false, GLOSSY = false, SILVERY = false, HUNG = false;
+const bool PAINTED = false, UNDER = true, HOLLOW = false, THING = false, GLOSSY = false, SILVERY = LAID == ${LAID.indexOf("mirror")}, HUNG = false;
 #elif defined(THINGS)
 // Lacquer and glass are drawn as things among others until the program that shows the room in them is there.
 const bool PAINTED = false, UNDER = false, HOLLOW = false, THING = true, GLOSSY = true, SILVERY = false, HUNG = false;
@@ -294,6 +295,9 @@ void main() {
   Face s = plainFace(OF, N);
 #ifdef DULL
   floorFace(s, OF, vPlace, N, wide, true);
+#ifdef MIRRORS
+  if (SILVERY) { silver = 0; plate = mirrorAt(0, vPlace, V, N, vec2(wide), turn); }
+#endif
 #endif
 #else
   if (SILVERY) silver = mirrorOf(OF, vPlace, N);
@@ -523,7 +527,7 @@ void main() {
   bool comes = false;     // a walk's rays go on from it
   vec3 before = vec3(0.0);  // and what it shows without them
   vec3 d = -V, from = p, past = p, nearer = vec3(0.0);
-  float takes = 1.0;
+  float takes = 1.0, seen_ = 0.0;  // seen_: how far off that is, along the look
   Met met = Met(0.0, 0, 0.0, vec2(0.0), N);
 #ifdef MATT
   const int k = 0;  // no ray goes on from here: there is the first turn alone
@@ -541,6 +545,7 @@ void main() {
       stuff = int(mod(met.info, 64.0) + 0.5);
       work = int(floor(met.info / 64.0)) - 1;
       reach += met.far;
+      if (APART && mirrored) seen_ = reach;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
       // In a pane before a work a lit wall is seen, and a window, but no lamp much brighter than those: a strip of light opposite would lie across the picture like a scratch.
       most = uUsual * (glass ? 1.6 : mix(k == 1 || mirrored ? 60.0 : 6.0, brightest, smoothstep(0.02, 0.3, soft)));
@@ -565,7 +570,8 @@ void main() {
       }
       // Black lacquer shows a room almost as sharp as a mirror does. Only another panel seen in it has edges nobody misses, and what that one mirrors would be lost there.
       // At rest, too, a look by way of the floor takes in as much as lies between one of all the looks and the next: so what is soft in it is smooth, not a crowd of dots.
-      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 && !(SILVERED && mirrored) ? 0.0 : met.far * rough * rough * 1.6);
+      // On a walk the small picture of the floor is blurred as a whole, so there a look is as thin as a dot.
+      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (APART && SILVERED || uRest > 0.5 && !(SILVERED && mirrored) ? 0.0 : met.far * rough * rough * 1.6);
       takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && (uRest < 0.5 || SILVERED && mirrored) && !again && !uThrift ? insideOf(met, q, d, mirrored ? cone : wide + reach * uDot, past) : 1.0;
       // What stands on a mirror ends in its own image: there is no going by between the two, nor back out from under it.
       if (met.far < 8.0 * (wide + reach * uDot) || abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
@@ -750,7 +756,7 @@ void main() {
     else if (silver >= 0) {
       d = reflect(-v, n);
       d.y = silver == 0 ? abs(d.y) : -abs(d.y);
-      through *= plate.leaves;
+      if (!APART || !first) through *= plate.leaves;  // in the small picture that is the large one's to say
       passed++;
       shown = first ? silver : 2;
     }
@@ -775,7 +781,7 @@ void main() {
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
         if (lined) all = rooms_;
 #endif
-        all *= through * sent;
+        all *= through * (UNDER && silver >= 0 ? plate.leaves : vec3(sent));
         if (even) calm += all;
         if (plain) sum += all;
       }
@@ -821,7 +827,7 @@ void main() {
 #ifdef DULL
   // Only what the floor mirrors: its own light stands in the large picture.
   outColor = vec4(min(sum, vec3(200.0)), 1.0);
-  outFar = vec2(min(reach, 60.0), s.rough);
+  outFar = SILVERED ? vec2(min(seen_, 60.0), sqrt(plate.spreads)) : vec2(min(reach, 60.0), s.rough);
   handOver();
 #else
   // What is looked at itself, in the light that was found for it.
