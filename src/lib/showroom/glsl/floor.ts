@@ -285,6 +285,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   dx = vec2(dot(dx, l.along), dot(dx, across));
   dy = vec2(dot(dy, l.along), dot(dy, across));
   vec2 w = max((uRest > 0.5 ? 1.4 : 1.0) * (abs(dx) + abs(dy)), 1e-4);  // a joint is no sharper than a lens draws it
+  float afar = near ? smoothstep(1.5, 5.0, distance(uEye, p)) : 1.0;  // the light on a floor seen flat veils what is under it: there more of it must stand against that
   vec4 lot = owns(l, 1), lot2 = owns(l, 2);
   vec2 turn = vec2(lot.x < 0.5 ? -1.0 : 1.0, lot.y < 0.5 ? -1.0 : 1.0);
   if (MARBLE) turn.y = turn.x;  // turned half round its veins still run the way of all the others: turned over they would not
@@ -302,18 +303,18 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // Timber is sorted: laid, the boards are of nearly one tone, so most of what makes the scan's own boards differ is taken out. One in fifteen stands out all the same, darker and browner.
     a /= mix(vec3(1.0), 2.0 * textureLod(uFloor, vec2((from.x + at.x) * per.x, (row + 0.5) / 8.0), 8.0).rgb, 0.75);
     float dark = smoothstep(0.93, 0.97, lot2.w);
-    tone = mix(vec3(0.99), a, (OAK ? 1.4 : 1.2) - 0.3 * deep) * (1.0 + (OAK ? 0.19 : 0.15) * shade - 0.13 * dark) / 0.985 * vec3(0.98 + 0.04 * some.x + 0.03 * dark, 1.0, 1.03 - 0.06 * some.x - 0.07 * dark);
+    tone = mix(vec3(0.99), a, (OAK ? 1.4 : 1.2) + 0.7 * afar - 0.3 * deep) * (1.0 + ((OAK ? 0.19 : 0.15) + 0.09 * afar) * shade - 0.13 * dark) / 0.985 * vec3(0.98 + 0.04 * some.x + 0.03 * dark, 1.0, 1.03 - 0.06 * some.x - 0.07 * dark);
     // No board is one tone from end to end: heartwood runs into paler sapwood, and the years' lines stand close here and wide there. The scan has
     // this only as fine grain, which is gone a few steps off.
-    if (SMALL && near) tone *= 1.0 + 0.13 * (field(vec2(at.x * 1.6, at.y * 13.0) + 61.0 * some, 31.0) - 0.5) + 0.11 * (field(vec2(at.x * 2.3, at.y * 62.0) + 97.0 * some, 32.0) - 0.5);
+    if (SMALL && near) tone *= 1.0 + (0.13 + 0.15 * afar) * (field(vec2(at.x * 1.6, at.y * 15.0) + 61.0 * some, 31.0) - 0.5) + (0.11 + 0.19 * afar) * (field(vec2(at.x * 2.3, at.y * 62.0) + 97.0 * some, 32.0) - 0.5);
     // One board took more of the oil than the next. The blocks of a parquet were set and sanded one by one: seen low, some shine where their neighbours do not. And two or three were
     // replaced since, with oak that has not yet darkened.
     if (!OAK && own(l, 24.0) > 0.994) tone *= vec3(1.18, 1.21, 1.27);
     // One coat of varnish lies over them all, far smoother than the wood under it, unless an owner wants the floor all but without shine: from board to board it hardly differs.
-    s.rough *= mix(1.0, 0.6, smoothstep(0.62, 0.33, s.rough)) * exp2(0.3 * shine);
+    s.rough *= mix(1.0, 0.5, smoothstep(0.62, 0.33, s.rough)) * exp2(0.3 * shine);
     // Wood works: one joint is shut, the next stands open, and each comes and goes along the board.
     float open = own(l, 21.0);
-    gap = vec2(0.00008 + 0.00034 * open * open * (near ? 1.6 * smoothstep(0.1, 0.9, field(vec2(l.at.x * 2.7, 4.0) + 53.0 * some, 33.0)) : 0.8));
+    gap = vec2(0.0002 + 0.0004 * open * open * (near ? 1.6 * smoothstep(0.1, 0.9, field(vec2(l.at.x * 2.7, 4.0) + 53.0 * some, 33.0)) : 0.8));
     dirt *= 0.2;
   } else {
     float dark = TILED ? mod(l.one.x + l.one.y, 2.0) : MARBLE ? 0.0 : 1.0;
@@ -383,9 +384,9 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   if (SMALL && near) {
     // An eased edge faces the light from the middle of its room or away from it: one side of a joint is a hair lighter than the floor, and the other darker.
     vec2 light = normalize(vec2(0.0, 0.5 * (p.z < uWalls[0].z ? uWalls[1].z + uWalls[1].w : uWalls[0].z + uWalls[0].w)) - p.xz + 1e-3);
-    eased = 1.0 - 0.10 * side + 0.32 * dot(out_ * (mine - next), vec2(dot(light, l.along), dot(light, across)));
+    eased = 1.0 - (WOOD ? 0.24 : 0.10) * side + 0.32 * dot(out_ * (mine - next), vec2(dot(light, l.along), dot(light, across)));
     // And the mop fills a joint in wood with dust here, and there it is open and dark.
-    if (WOOD) dirt = mix(dirt, vec3(0.26, 0.24, 0.21), 0.55 * smoothstep(0.35, 0.8, wave(dot(l.at, vec2(2.9, 31.0)) + 80.0 * some.y, l.one.x - l.one.y)));
+    if (WOOD) dirt = mix(dirt, vec3(0.26, 0.24, 0.21), 0.35 * smoothstep(0.35, 0.8, wave(dot(l.at, vec2(2.9, 31.0)) + 80.0 * some.y, l.one.x - l.one.y)));
   }
   s.tone = mix(s.tone * eased, WOOD ? mix(dirt, vec3(0.30, 0.28, 0.25), 0.6 * dull) : dirt * (1.25 - 0.4 * worn - 0.35 * way), seam);
   s.rough = mix(s.rough, 1.0, seam);
@@ -416,9 +417,9 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     }
     // What is seen flat shines, and what lies on it as well: there the light no longer finds the small roughness of a finish.
     s.rough *= 1.0 - (WOOD ? 0.25 : 0.4) * smoothstep(0.40, 0.12, normalize(uEye - p).y);
-    // No two pieces lie quite level, and none is quite flat: ground by hand or machine, its edges are a hair lower than its middle.
+    // No two pieces lie quite level, and none is quite flat: a stone's edges are ground a hair lower than its middle, and a board is cupped.
     // By that each throws what it mirrors a hair aside, and an edge in it is broken from piece to piece.
-    vec2 lean = (TILED ? 0.010 + 0.012 * smoothstep(0.86, 0.90, lot2.w) : 0.007) * (owns(l, 10).xy - 0.5) + 0.0035 * (l.at / l.size - 0.5) + 0.45 * out_ * (mine - next);
+    vec2 lean = (TILED ? 0.010 + 0.012 * smoothstep(0.86, 0.90, lot2.w) : WOOD ? 0.012 : 0.007) * (owns(l, 10).xy - 0.5) + (WOOD ? vec2(0.0, 0.012) : vec2(0.0035)) * (l.at / l.size - 0.5) + 0.45 * out_ * (mine - next);
     n -= bent(p.xz * 1.1 + uOwn);
     s.n = normalize(n + vec3(l.along.x, 0.0, l.along.y) * lean.x + vec3(across.x, 0.0, across.y) * lean.y);
     if (WOOD) {
@@ -434,7 +435,7 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   if (!SILVERED) {
     // How far a dot reaches on the floor. The pictures at rest are many, each a little beside the last: each may be sharper than one alone. But only
     // close by: a lens draws what lies some steps off softer than a scan is.
-    float keen = uRest > 0.5 ? mix(0.6, WOOD ? 1.4 : 1.9, smoothstep(1.4, 5.5, distance(uEye, p))) : 1.0;
+    float keen = uRest > 0.5 ? mix(0.6, TILED ? 1.7 : 1.1, smoothstep(1.4, 5.5, distance(uEye, p))) : 1.0;
     vec2 dx = near ? keen * dFdx(p.xz) : vec2(wide, 0.0), dy = near ? keen * dFdy(p.xz) : vec2(0.0, wide);
     if (CONCRETE) concreteFace(s, uFine[stuff].y, p, n, dx, dy, near);
     else laidFace(s, uFine[stuff].y, p, n, dx, dy, near);
