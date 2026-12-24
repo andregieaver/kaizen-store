@@ -471,7 +471,7 @@ void main() {
   const bool plaster = false, matt = false;
 #else
   bool plaster = ${is("wall", "ceiling")};
-  if (${is("metal")}) others = inTube(OF, vPlace, N, vAt);
+  if (${is("metal")}) others = inTube(vPlace, N, vAt, wide);
   if (${is("ceiling")}) others = overLamps(vPlace);
 #ifdef LACQUER
   if (${is("lacquer")}) {

@@ -11,7 +11,7 @@ export const HEADS_FACE = /* glsl */ `
 vec3 held(vec3 c, float most) { return c * min(1.0, most / max(max(c.r, max(c.g, c.b)), 1e-4)); }
 // Which lamp's head a piece of metal is part of, none being -1; and where on it: z along the way it points from its middle, and r out from that line.
 int headAt(vec3 p, vec2 at, out vec3 aim, out vec3 r, out float z, out float far) {
-  int lamp = at.x < ${f(HEADS.from - 0.5)} ? -1 : int((at.x - ${f(HEADS.from - 0.5)}) / ${f(HEADS.each)});
+  int lamp = int(floor((at.x - ${f(HEADS.from - 0.5)}) / ${f(HEADS.each)}));
   if (lamp < 0 || lamp >= uMany.x) return -1;
   aim = texelFetch(uHung, ivec2(1, lamp), 0).xyz;
   r = p - texelFetch(uHung, ivec2(0, lamp), 0).xyz + ${f(HEAD.light)} * aim;
@@ -30,6 +30,7 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   vec4 off = abs(p.xxzz - wallsAt(p));
   if (min(min(off.x, off.y), min(off.z, off.w)) < 0.3) paint = vec4(1.5);
 #endif
+  vec3 black = 1.5 * s.tone;
   s.tone *= paint.rgb;
   s.f0 *= 1.3;
   s.rough = 0.31;
@@ -44,6 +45,8 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   vec3 aim, r;
   float z, far;
   if (headAt(p, at, aim, r, z, far) < 0) return;
+  // The ring in front, which holds the lens and keeps its glare in, is black on a white lamp too: seen across the room that is what tells its mouth from its back.
+  if (z > 0.0475) s.tone = black;
   if (abs(dot(n, aim)) > 0.7) {
     // Its two ends: whatever is turned has its edge taken off.
     float bevel = max(0.0016, wide);
@@ -54,21 +57,21 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   s.n = dot(r, n) < 0.0 ? -r : r;
   // Inside it is black whatever the lamp is painted, or its lit wall would be seen from across the room.
   if (dot(r, n) < 0.0) { s.tone = vec3(0.018); return; }
-  // On the back it has ribs, to let its warmth go, and in front the seam of the ring that holds the lens.
+  // On the back it has ribs, to let its warmth go.
   float soft = wide / 0.0062, rib = (z + 0.0585) / 0.0062, in_ = fract(rib);
   float cut = rib < 0.0 || rib > 5.0 ? 0.0 : mix(smoothstep(0.58 - 0.5 * soft, 0.58 + 0.5 * soft, in_) * (1.0 - smoothstep(1.0 - soft, 1.0, in_)), 0.4, smoothstep(0.35, 0.8, soft));
-  cut = max(cut, (1.0 - smoothstep(0.0004, 0.0004 + wide, abs(z - 0.0575))) * min(1.0, 0.0008 / wide));
   s.tone *= 1.0 - 0.75 * cut;
   s.f0 *= 1.0 - 0.85 * cut;
 }
-// What a lamp's own lens throws on the inside of its tube: from beside the lamp that lit rim is all one sees of its light, and it is burnt out like the lens.
-vec3 inTube(int stuff, vec3 p, vec3 n, vec2 at) {
+// What a lamp's own lens throws on its head. From beside the lamp the inside of the tube is all one sees of its light, burnt out by the lens and softer towards the front. The lip there is
+// rounded, and a little gets past it: from behind, too, one sees by a thin line that the lamp is lit.
+vec3 inTube(vec3 p, vec3 n, vec2 at, float wide) {
   vec3 aim, r;
   float z, far;
-  int lamp = stuff == ${id("metal")} ? headAt(p, at, aim, r, z, far) : -1;
-  if (lamp < 0 || dot(r, n) > -0.7 || texelFetch(uHung, ivec2(0, lamp), 0).w <= 0.0) return vec3(0.0);
-  float out_ = max(z - ${f(HEAD.lens)}, 0.0);
-  return held(uLensLit, 1.5) * (600.0 * exp(-out_ / 0.006) + 240.0);
+  int lamp = headAt(p, at, aim, r, z, far);
+  if (lamp < 0 || texelFetch(uHung, ivec2(0, lamp), 0).w <= 0.0) return vec3(0.0);
+  float line = max(0.003, wide), much = dot(n, aim) > 0.7 ? 2.0 * exp((${f(HEAD.bore)} - far) / 0.002) : dot(r, n) < -0.7 ? 600.0 * exp((${f(HEAD.lens)} - z) / 0.006) + 50.0 : 0.002 / line * exp((z - ${f(HEAD.front)}) / line);
+  return held(uLensLit, 1.5) * much;
 }
 `;
 
