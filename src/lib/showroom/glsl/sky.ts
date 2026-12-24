@@ -18,8 +18,7 @@ vec3 askew(vec3 p, vec3 n, bool outer) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w ? 1 : 0;
   vec2 size = vec2(uRoof[i].z, uPanes[i]), q = (p.xz - uRoof[i].xy + uRoof[i].zw) / size, many = floor(q);
   q = 2.0 * (q - many) - 1.0;
-  q = (outer ? 0.008 : -0.006) * q * (1.0 - q * q) / size + 0.022 * specks(many, 20 + 2 * i) + 0.006 * specks(many, 30 + 2 * i + int(outer)) - 0.014;
-  q.x += many.x > 0.5 ? -0.03 : 0.03;
+  q = (outer ? 0.008 : -0.006) * q * (1.0 - q * q) / size + 0.022 * specks(many, 20 + i) - vec2(many.x > 0.5 ? 0.041 : -0.019, outer ? 0.008 : 0.011);
   return normalize(n + vec3(q.x, 0.0, q.y));
 }
 `;
@@ -270,7 +269,7 @@ ${ON_GLASS}void main() {
   // And no pane lets through quite what the next one does: one was cleaned last week, and one is newer than the others.
   if (day) c = daySeen(c, d, held) * exp2(1.3 * dot(vAside / vHalf.xy, normalize(uSunWay.xz))) * mix(vec3(1.0), vec3(0.80, 0.83, 0.855), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), lot + 23.0)));
   // Nor is any at dusk of one blue: the last light lies on one side of it, and the other is nearly night already.
-  else c *= exp2(0.9 * dot(vAside / vHalf.xy, vec2(-0.94, -0.34)) - 0.4);
+  else c *= exp2(0.9 * dot(vAside / vHalf.xy, vec2(-0.94, -0.34)) - 0.6);
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), leaf = leafAt(vAside, 0.5 * wide);
   // Lit from below they would be stripes across a dark sky.

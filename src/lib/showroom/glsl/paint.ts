@@ -102,12 +102,11 @@ void wellNear(inout Face s, vec3 p, vec3 n) {
   bool aside = abs(n.x) > 0.5;
   float along = aside ? p.z - uRoof[i].y : p.x - uRoof[i].x, half_ = aside ? uRoof[i].w : uRoof[i].z, under = uHigh.x - p.y, step_ = aside ? uPanes[i] : half_;
   float bar = floor((along + half_) / step_ + 0.5), off = along + half_ - bar * step_, some = fract(0.618 * bar + 0.27 * dot(n, vec3(1.0, 3.0, 5.0)) + 0.41 * float(i));
-  bool day = uSunLit.g > 0.0;
-  float cloud = (day ? 1.0 : 0.25) * (texture(uPlaster, vec2(along / 1.9 + some, p.y / 1.1)).b - 0.5);
+  float day = uSunLit.g > 0.0 ? 1.0 : 0.25, cloud = day * (texture(uPlaster, vec2(along / 1.9 + some, p.y / 1.1)).b - 0.5);
   off += 0.03 * cloud + 0.02 * (some - 0.5);
-  float ran = exp(-off * off / 0.0006) * smoothstep(0.05 + 0.4 * some, 0.0, under - 0.04) * step(0.3, some);
-  s.tone *= 0.72 * (1.0 + 0.6 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - (day ? 0.2 : 0.1) * ran * vec3(0.7, 1.0, 1.4));
-  s.tone *= day ? 1.0 - 0.34 * smoothstep(0.06, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under);
+  float ran = day * exp(-off * off / 0.0006) * smoothstep(0.05 + 0.4 * some, 0.0, under - 0.04) * step(0.3, some);
+  s.tone *= 0.72 * (1.0 + 0.6 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - 0.2 * ran * vec3(0.7, 1.0, 1.4));
+  s.tone *= day > 0.5 ? 1.0 - 0.34 * smoothstep(0.06, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under);
 }
 // Where on its wall or ceiling a place lies, and which that is: none is painted quite like the next. cloud: how its paint is a little lighter here and darker there.
 vec2 onWall(vec3 p, vec3 n, out float side, out vec2 cloud) {
