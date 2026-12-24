@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { roomHanging } from "./showroom";
 import { cornersOf, hangingOf, hangKey, onPlane, onWall, quadMatrix, runOf, scaleLimits, scalesOf, wallAt } from "./showroom-arrange";
-import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE } from "./showroom-choices";
+import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, type ShowroomHanging } from "./showroom-choices";
 import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging } from "./showroom/hanging";
 
 /**
@@ -87,7 +87,25 @@ describe("a pointer on a wall", () => {
   it("never finds a wall of the other room through the wall between them, only through the passage", () => {
     const two = planHanging(Array.from({ length: 10 }, () => outerSize(0.6, 0.8, FRAMES.black)), { rooms: 2 });
     expect(wallAt(two, eye, { x: 0, y: 0, z: -1 })).toMatchObject({ run: { room: 1, name: "north" } });
-    expect(wallAt(two, eye, { x: 0.45, y: 0, z: -1 })).toBeNull();
+    expect(wallAt(two, eye, { x: 0.45, y: 0, z: -1 })).toMatchObject({ run: { room: 0, name: "north" } });
+  });
+
+  it("hangs a work beside the passage, clear of it, and keeps it as put there", () => {
+    const works = Array.from({ length: 10 }, () => outerSize(0.6, 0.8, FRAMES.black));
+    const two = planHanging(works, { rooms: 2 });
+    const [wall, high] = [two.runs.find((run) => run.room === 0 && run.name === "north")!, two.rooms[0].h];
+    const [from, to] = wall.hole!;
+    // Over the passage there is wall again: a work that is held there goes to the nearer side.
+    const over = wallAt(two, eye, { x: 0.05, y: 0.4, z: -1 })!;
+    expect(over.run).toBe(wall);
+    expect(onWall(wall, high, 0.6, 0.8, over).s).toBeCloseTo(to + 0.3 + HANGING.edge, 9);
+    expect(onWall(wall, high, 0.6, 0.8, { s: over.s - 0.5, y: 1.5 }).s).toBeCloseTo(from - 0.3 - HANGING.end, 9);
+    expect(scaleLimits(1, 0.5, wall, high).max).toBeCloseTo(from - HANGING.edge - HANGING.end - 0.1, 9);
+    const ids = works.map((_, i) => `0000000${i}-0000-4000-8000-000000000000`);
+    const kept = { width: 650, works: { [ids[0]]: { at: { room: 0, wall: "passage", x: 215, y: 150 } }, [ids[1]]: { at: { room: 1, wall: "passage", x: -220, y: 170 } } } } satisfies ShowroomHanging;
+    const { hang, atLeast } = roomHanging(kept, ids);
+    const hung = planHanging(works.map((work, i) => ({ ...work, ...hang[i] })), { rooms: 2, atLeast });
+    expect(hangingOf(hung, ids, scalesOf(kept, ids)).works).toMatchObject(kept.works);
   });
 
   it("follows a pointer past the wall's end on the wall's plane, and keeps a work on the wall", () => {

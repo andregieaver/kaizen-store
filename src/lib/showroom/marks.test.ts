@@ -48,6 +48,24 @@ describe("what was mended on the walls", () => {
     expect(new Set(marks.map(({ kind }) => kind)).size).toBeGreaterThan(1);
   });
 
+  it("is beside a work more often than not, no lower than its foot and hardly higher than its top: there the last ones hung", () => {
+    let [all, beside] = [0, 0];
+    for (const [count, rooms] of [[6, 1], [10, 1], [14, 2]] as const) {
+      const plan = planOf(count, rooms);
+      for (let own = 0; own < 40; own += 1) {
+        for (const { wall, s, y, kind } of marksOf(plan, "beside", [own, 91])) {
+          const works = plan.placements.filter((one) => one.nx === wall.nx && one.nz === wall.nz && Math.abs((one.x - wall.ox) * wall.nx + (one.z - wall.oz) * wall.nz) < 0.1);
+          if (!works.length) continue;
+          all += 1;
+          if (works.some((p) => Math.abs((p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz - s) < p.w / 2 + MARK_KINDS[kind].half[0] + 0.55 && y > p.y - 0.6 * p.h && y < p.y + 0.9 * p.h)) beside += 1;
+        }
+      }
+    }
+    expect(all).toBeGreaterThan(500);
+    expect(beside / all).toBeGreaterThan(0.5);
+    expect(beside / all).toBeLessThan(0.9);
+  });
+
   it("leaves grey round every switch, right behind its plate, and mends nothing close by", () => {
     const plan = planOf(14, 2);
     const switches = switchesAmong(solidRoom(plan, plan.placements.map(() => ({ width: 0.5, height: 0.75, bare: false })), { frames: "black", passage: "black", plaques: "beside" }).sheets);

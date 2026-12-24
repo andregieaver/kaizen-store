@@ -140,7 +140,7 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
     ownSize: "Egen størrelse",
     exact: "Nøyaktig plass",
     wall: "Vegg",
-    walls: { west: "Venstre vegg", north: "Bakveggen", east: "Høyre vegg", south: "Veggen ved døren" },
+    walls: { west: "Venstre vegg", north: "Bakveggen", east: "Høyre vegg", south: "Veggen ved døren", passage: "Ved siden av passasjen" },
     second: "{wall}, andre rom",
     along: "Fra veggens midte, i cm (minus er til venstre)",
     height: "Midten over gulvet, i cm",
