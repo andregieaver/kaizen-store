@@ -32,8 +32,8 @@ export const gardenLit = (mood: MoodKey, season: SeasonKey = "summer") => LIT[mo
 const LENS = { soft: 0.0023, focus: 4, late: 0.0014, air: 0.0005, leaf: 0.13, stray: 0.005, tell: 0.5 };
 /** How large leaves are, in metres: which of these is seen goes by how far off they stand. */
 const GRAINS = [0.12, 0.06, 0.03];
-/** How far aside, as an angle, a mirror's plates show the garden at most: they lean, wave and fall away at their edges (`glsl/mirror.ts`). */
-const ASIDE = 0.006;
+/** How far aside, as an angle, a mirror's plates show the garden at most: they lean, wave and belly (`glsl/mirror.ts`). */
+const ASIDE = 0.015;
 
 const VERTEX = /* glsl */ `
 in vec3 position;
