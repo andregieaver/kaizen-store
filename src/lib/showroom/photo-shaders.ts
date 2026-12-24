@@ -1086,8 +1086,9 @@ void main() {
 #else
   float blurs = 0.0;
 #ifdef MIRRORS
-  // On a walk a mirror shows them in one look, blurred as far as all the looks at rest stray: the more, the larger the part of the way that lies beyond the mirror.
-  if (uIn >= 0 && uFrame <= 0.0) { vec2 way = abs(vec2(uEye.y, vPlace.y) - (uIn == 0 ? 0.0 : uHigh.y)); blurs = log2(1.0 + 4.0 * (uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING) / uDot * way.y / (way.x + way.y)); }
+  // On a walk a mirror shows them in one look, blurred as wide as most of the looks at rest stray (strays() is half as dense at 0.64 of its measure, and turned by twice as much): the more, the larger the
+  // part of the way that lies beyond the mirror.
+  if (uIn >= 0 && uFrame <= 0.0) { vec2 way = abs(vec2(uEye.y, vPlace.y) - (uIn == 0 ? 0.0 : uHigh.y)); blurs = log2(1.0 + 2.6 * (uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING) / uDot * way.y / (way.x + way.y)); }
 #endif
   vec4 own = texture(uMap, vUv, blurs);
 #endif
