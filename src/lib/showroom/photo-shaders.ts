@@ -496,8 +496,8 @@ void main() {
   vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
   float rough = max(s.rough, sqrt(plate.spreads)), f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
-  // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it has a picture of the rooms.
-  bool lined = uLined && ${is("lacquer")};
+  // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it has a picture of the rooms. The passage's ceiling is satin, and never has one.
+  bool lid = ${is("lacquer")} && rough > 0.1, lined = uLined && ${is("lacquer")} && rough < 0.1;
   vec3 rooms_ = vec3(0.0);
   if (lined) rooms_ = passageSeen(p, reflect(-V, n));
 #endif
@@ -730,7 +730,13 @@ void main() {
 #endif
       around = 0.62 * min(swapped ? instead : L, vec3(uUsual));
       // On a walk that is not all: what stands opposite is lighter or darker. A rough wall throws the look about, and a little steeper than it came.
-      if (uRest < 0.5 && !APART) opposite = roundSeen(p, reflect(-v, n) + (matt ? 0.14 : 0.0) * n, 1.0, around); else opposite = around;
+      vec3 at_ = p, to = reflect(-v, n) + (matt ? 0.14 : 0.0) * n;
+#if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
+      float part = lid ? outOf(at_, to) : 1.0;
+#else
+      const float part = 1.0;
+#endif
+      if (uRest < 0.5 && !APART) opposite = mix(around, roundSeen(at_, to, 1.0, around), part); else opposite = around;
     }
     // And on from there: how much of what it mirrors is seen, and which way the ray goes.
 #ifdef MATT
@@ -784,7 +790,7 @@ void main() {
       }
 #if defined(LACQUER) && !defined(WORK) && !defined(DULL)
       // Fine scratches and dust in the lacquer light up round a lamp mirrored in it. No ray may add much of that light by itself, or it would stay as a white dot.
-      if (first && ${is("lacquer")} && wide < 0.005) dust = (0.006 + 0.03 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.0022, 0.0009, wide)) * smoothstep(0.005, 0.003, wide);
+      if (first && ${is("lacquer")} && rough < 0.1 && wide < 0.005) dust = (0.006 + 0.03 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.0022, 0.0009, wide)) * smoothstep(0.005, 0.003, wide);
 #endif
       // Of the lamps' gleam on a floor a matt wall has no picture, nor has oak: one ray in hundreds would find it, and leave a white dot on a dark wall.
       if ((SENDS || THING || HUNG) && (dust > 0.0 || k < passed + 2 && k < 4 && rough > (uRest > 0.5 ? ${f(POLISHED)} : 0.06) && rough < 0.46 && !(matt && !first && soft > 0.3) && !(plain && below))) {

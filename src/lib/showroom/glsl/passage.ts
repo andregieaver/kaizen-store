@@ -21,14 +21,19 @@ vec3 passageSeen(vec3 p, vec3 way) {
       p += way * max(min(to.x, min(to.y, to.z)), 0.0);
       break;
     }
-    if (to.y <= far && way.y < 0.0) break;
+    if (to.y <= far) break;
     // Another panel: black itself, and it mirrors in its turn.
-    vec3 panel = to.y <= far ? vec3(0.0, -1.0, 0.0) : vec3(-sign(way.x), 0.0, 0.0);
-    share *= fresnel(uFine[${id("lacquer")}].x, -dot(way, panel));
-    way = reflect(way, panel);
+    share *= fresnel(uFine[${id("lacquer")}].x, abs(way.x));
+    way.x = -way.x;
   }
   vec4 rooms = textureLod(uPassage, p - middle, 0.0);
   return share * (released(rooms.rgb) + max(rooms.a, 0.0) * uSkyLit);
+}
+// Its ceiling is only satin, and shows on a walk how light it is, all blurred, in the room the look comes out into. Takes p along to that room's doorway; and how much of the look gets there,
+// past the sides and the floor of the passage.
+float outOf(inout vec3 p, vec3 way) {
+  p += way * 1.001 * abs((way.z < 0.0 ? uDoor.w : uDoor.z) - p.z) / max(abs(way.z), 1e-3);
+  return smoothstep(-0.3, 0.3, min(uDoor.x - abs(p.x), p.y));
 }
 #endif
 `;
