@@ -324,8 +324,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     s.n += (0.28 + 0.22 * laid) * turned * to;
     s.rough *= 1.0 - 0.15 * turned;
   }
-  // Under the ledge no light comes into the joint.
-  s.tone *= 1.0 - 0.05 * (1.0 - smoothstep(0.0, max(0.006, wide), crease)) * min(1.0, 0.006 / max(wide, 0.006));
+  // Under the ledge no light comes into the joint: in photographs a line as fine as a hair, and the moulding looks nailed on because of it.
+  s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.003, 0.7 * wide), crease)) * min(1.0, 0.003 / max(wide, 0.003)) * (0.7 + 0.6 * laid);
   // The edge of an opening is eased, and worn by hands and by what is carried through it.
   if (door < 0.1) {
     float chip = 0.5 + 1.6 * (texture(uPlaster, vec2(p.x + p.z, p.y) / 0.6).r - 0.5), edge_ = max(0.0028, 1.2 * wide);
