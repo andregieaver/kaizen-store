@@ -197,7 +197,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   if (p.y < SKIRT_HIGH + 0.02 && !(LINED && jamb) && (n.y > 0.5 || cornerAt(p, vec3(0.0, 1.0, 0.0), to) > 0.5 * SKIRT_THICK)) { skirtNear(s, p, n, wide); return; }
   bool over = abs(n.y) > 0.5;
   // All of a side, with the hair by which it reaches under the ceiling: of four dots that are drawn together none may stay behind, or the slope of what is looked up further down is no number for the others.
-  if (!over && p.y > uHigh.y - 0.01) { wellNear(s, p, n); return; }
+  if (stuff == ${id("ceiling")} && !over && p.y > uHigh.y - 0.01) { wellNear(s, p, n); return; }
   float side, grain = uFine[stuff].y;
   vec2 cloud, q = onWall(p, n, side, cloud);
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
