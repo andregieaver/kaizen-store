@@ -4,7 +4,7 @@ import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, type Fra
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
 import { PLAQUE, PROUD, STICKER, type PassageKey, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { farSlats, raysOf } from "./rays";
+import { FAR_ROWS, farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
 import { BACKING, beam, BENCH, benchesOf, benchPlace, CARD, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, PIN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
@@ -786,7 +786,7 @@ describe("the passage's slats from afar", () => {
     const far = farSlats(lit)!;
     const { x, h } = plan.passage!;
     expect([far.half, far.high]).toEqual([x / 2, h]);
-    expect(far.values).toHaveLength(far.count * 9 * 4);
+    expect(far.values).toHaveLength(far.count * FAR_ROWS * 4);
     // How far along a slat the shader takes a place to be.
     const words = new Function("over", "p", "uLining", `return ${/float along = (over .+?);/.exec(PHOTO_FRAGMENT)![1]};`);
     const ways: Triple[] = [[1, 0, 0], [-1, 0, 0], [0, -1, 0]];

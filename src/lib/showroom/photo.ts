@@ -40,7 +40,7 @@ import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
 import { roofSky, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
-import { farSlats, RAY_WIDTH, raysOf } from "./rays";
+import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
@@ -471,7 +471,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));
     garden?.glaze(traced.pieces.filter((p) => p.stuff === "window"));
     const slats = farSlats(traced);
-    lining.uSlats.value = slats ? numbers(slats.values, 9, slats.count) : nothing;
+    lining.uSlats.value = slats ? numbers(slats.values, FAR_ROWS, slats.count) : nothing;
     if (slats) uniforms.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
     castSun();
     const own = (words: (of: Kind) => readonly string[], material: THREE.RawShaderMaterial) => {

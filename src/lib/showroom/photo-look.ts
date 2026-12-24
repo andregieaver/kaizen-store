@@ -319,6 +319,8 @@ const OAK: Triple = [0.42, 0.29, 0.17];
 /** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
 export const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
 const OAKEN = OAK.map((v, i) => v / SCANNED[i]) as Triple;
+/** The passage's slats are oiled and never sat on or washed: more golden than the benches and a sixth lighter. That is little enough for the light that lies on them, which was worked out with the same oak for both. */
+const OILED = ([0.5, 0.335, 0.182] as const).map((v, i) => v / SCANNED[i]) as Triple;
 
 /** The paint of rails, lamps and roof bars where they are white (`whiteMetal`), beside the black metal it takes the place of (`madeOf`). The tracer is told of black ones either way: so little paint is nothing to a room's light. */
 const LACQUERED: Triple = [63.3, 62.5, 60.8];
@@ -341,7 +343,7 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     floor: plain(floorTone(options), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
     gap: plain([0.01, 0.01, 0.01], 0.9, 0),
     lacquer: plain([0.004, 0.004, 0.004], 0.02, 0.0465),
-    slat: plain(OAKEN, 0.46),
+    slat: plain(OILED, 0.5),
     felt: plain([0.012, 0.012, 0.012], 1, 0),
     metal: plain([0.012, 0.012, 0.012], 0.42),
     rubber: plain([0.01, 0.01, 0.01], 0.8),

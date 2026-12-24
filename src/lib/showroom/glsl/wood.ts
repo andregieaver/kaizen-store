@@ -2,11 +2,10 @@
 
 import { PANEL_WIDTH, REVEAL, SEAT_HIGH } from "../options";
 import { SCANNED } from "../photo-look";
+import { PANEL } from "../slats";
 import { BENCH, SAWN, SLAT } from "../solid";
 import { f } from "./words";
 
-/** The oak slats come glued to felt in panels of so many, five to ten thumbs' breadths each. How far from the first slat's end of a side its first panel's edge would lie, on the right, on the left and overhead: a fitter begins where he likes. */
-export const PANELS = { slats: 12, off: [4, 2, 0] };
 /** How much more strongly a slat's grain is told than the picture of a quiet veneer has it, and what that adds to its mean. */
 export const GRAINED = { power: 1.5, more: 1.006 };
 const NEXT = SLAT.wide + SLAT.gap;
@@ -30,82 +29,64 @@ void frameFace(inout Face s, int stuff, vec2 at, float wide, bool near) {
   if (!near && uTone[stuff].r > 0.99) s.tone *= textureLod(uOak, at.xy / 1.1, max(log2(max(wide / 1.1 * 1024.0, 1e-4)), 2.0)).rgb;
 }
 uniform vec4 uLining;                // the passage's slats: the first one's middle, half the passage's width, its height, and how many there are
-// Where on the lining a place is: to the right (1), to the left (2) or overhead (3); which slat it is on, how far across it from its middle, and how far along it, from the floor or from the left.
-int lining(vec3 p) { return p.y > uDoor.y - 0.01 ? 3 : p.x > 0.0 ? 1 : 2; }
+uniform sampler2D uSlats;            // where the light of each of them lies, and what is its own (rays.ts, farSlats; slats.ts)
+// Where on the lining a place is: on the left (0), on the right (1) or overhead (2); which slat it is on; and how far along it, from the floor or from the left.
+int lining(vec3 p) { return p.y > uDoor.y - 0.01 ? 2 : int(p.x > 0.0); }
 float slatOf(vec3 p) { return floor((p.z - uLining.x) / ${f(NEXT)} + 0.5); }
-vec2 onSlat(vec3 p, float k, int lies) { return vec2(p.z - uLining.x - ${f(NEXT)} * k, lies == 3 ? p.x + uLining.y : p.y); }
-// Which slat of its panel one is, all panels of a side counted through.
-float inPanel(float k, int lies) { return k + (lies == 1 ? ${f(PANELS.off[0])} : lies == 2 ? ${f(PANELS.off[1])} : ${f(PANELS.off[2])}); }
-// Each panel was sawn from boards of its own and oiled by itself, and is a shade off the next. And in it each slat is lighter or darker, redder or greyer than the one beside it: most by a little, one
-// in ten by a lot, dark as heartwood or pale from under the bark. own: its chance numbers, the first and the third.
-vec3 ownOak(float k, int lies, out vec4 own) {
-  own = drawn(ivec2(int(k), 2 * lies), 3);
-  vec4 lot = drawn(ivec2(int(inPanel(k, lies) / ${f(PANELS.slats)}), 2 * lies), 8);
-  float x = 2.0 * own.x - 1.0;
-  return (0.92 + 0.16 * lot.x) * (1.0 + x * (0.10 + 0.14 * x * x * x * x)) * mix(vec3(1.05, 1.0, 0.90), vec3(0.952, 1.0, 1.09), 0.6 * own.z + 0.4 * lot.z);
-}
+float upSlat(vec3 p, int lies) { return lies == 2 ? p.x + uLining.y : p.y; }
+// A slat's tone beside the others', and its chance number. Each panel is a shade off the next, and each slat in it off the one beside it.
+vec4 ownOak(float k, int lies) { return texelFetch(uSlats, ivec2(clamp(k, 0.0, uLining.w - 1.0), 9 + lies), 0); }
 // The scan is of a quiet veneer: what it has beside its mean is told more strongly, as sawn boards have it.
 vec3 grained(vec3 a) { const vec3 mean = vec3(${SCANNED.map(f).join(", ")}); return mean / ${f(GRAINED.more)} * pow(a / mean, vec3(${f(GRAINED.power)})); }
-// How far a place on a slat is from its knot, across it and along: one in six has one.
-vec2 slatKnot(vec2 on, vec4 own) { return fract(own.z * 13.7) < 0.17 ? on - vec2(0.018 * (fract(own.x * 9.1) - 0.5), 0.3 + 1.9 * fract(own.x * 5.3)) : vec2(9.0); }
 // Where on the scan a slat was cut: its grain never runs quite along it, so what comes again after a scan's length lies further aside.
-vec2 sawn(vec2 at, vec2 on, vec4 own) { return vec2(at.y + 0.07 * (own.z - 0.5) * on.y, at.x) / 1.4; }
+vec2 sawn(vec2 at, float along, float luck) { return vec2(at.y + 0.07 * (luck - 0.5) * along, at.x) / 1.4; }
 // The same seen from so far that its breadth is one dot of the scan. along: how far up the slat, or across the passage.
 vec3 oakAfar(float k, int lies, float along) {
-  vec4 own;
-  vec3 tone = ownOak(k, lies, own);
-  float place = ${f(SAWN.each)} * k + (lies == 3 ? ${f(SAWN.over)} : lies == 1 ? ${f(SAWN.right)} : 0.0);
-  return tone * grained(textureLod(uOak, sawn(vec2(place + along, ${f(SAWN.across)} * place + ${f(SLAT.wide / 2)}), vec2(0.0, along), own), 4.6).rgb);
+  vec4 own = ownOak(k, lies);
+  float place = ${f(SAWN.each)} * k + (lies == 2 ? ${f(SAWN.over)} : lies == 1 ? ${f(SAWN.right)} : 0.0);
+  return own.rgb * grained(textureLod(uOak, sawn(vec2(place + along, ${f(SAWN.across)} * place + ${f(SLAT.wide / 2)}), along, own.a), 4.6).rgb);
 }
 void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
   int lies = lining(p);
-  float k = slatOf(p);
-  vec4 own;
-  vec3 tone = ownOak(k, lies, own);
-  vec2 on = onSlat(p, k, lies), by = slatKnot(on, own), q = sawn(at, on, own);
-  // The grain runs round a knot.
-  q.x -= 0.5 * by.x * exp(-dot(by * vec2(60.0, 22.0), by * vec2(60.0, 22.0)));
+  vec4 own = ownOak(slatOf(p), lies);
+  vec2 q = sawn(at, upSlat(p, lies), own.a);
   vec3 a = grained(near ? texture(uOak, q).rgb : textureLod(uOak, q, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb);
-  s.tone *= tone * a;
-  s.rough *= mix(0.8, 1.25, 1.0 - a.r) * (0.92 + 0.16 * own.z);
+  s.tone *= own.rgb * a;
+  s.rough *= mix(0.8, 1.25, 1.0 - a.r) * (0.92 + 0.16 * own.a);
 }
 // What whoever walks through sees of a slat besides. Told where it is looked at, not where a ray meets it.
 void slatNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   int lies = lining(p);
-  float k = slatOf(p), side = p.z - uLining.x > ${f(NEXT)} * k ? 1.0 : 0.0;
-  vec4 own = drawn(ivec2(int(k), 2 * lies), 3);
-  vec2 on = onSlat(p, k, lies), by = slatKnot(on, own);
-  s.tone *= pores(at, 40.0 * own.x, wide);
-  // The first and the last of a side are strips of solid oak that hide where the panels end: from another tree, and paler.
-  if (k < 0.5 || k > uLining.w - 1.5) s.tone *= vec3(1.17, 1.14, 1.04);
+  float k = slatOf(p), luck = ownOak(k, lies).a, across = p.z - uLining.x - ${f(NEXT)} * k, along = upSlat(p, lies), side = step(0.0, across);
+  s.tone *= pores(at, 40.0 * luck, wide);
   if (abs(n.z) > 0.5) return;
-  float in_ = ${f(SLAT.wide / 2)} - abs(on.x), wander = texture(uPlaster, vec2(0.13 * on.y, 0.31 * k + 0.17 * side)).r - 0.5, place = mod(inPanel(k, lies), ${f(PANELS.slats)});
+  vec3 more = texelFetch(uSlats, ivec2(int(k), 12 + lies), 0).xyz;
+  float in_ = ${f(SLAT.wide / 2)} - abs(across), sway = sin(2.1 * along + 40.0 * luck + 3.14 * side);
   // Nothing sawn from a tree stays straight: beside a slat the gap is a hair wider here and narrower there. And where two panels meet it is wider by a millimetre or two than any other.
-  float bare = 0.0045 * max(wander, 0.0) + (place + side == 0.0 || place + side == ${f(PANELS.slats)} ? 0.0014 + 0.002 * wander : 0.0);
+  float bare = 0.0008 * max(sway, 0.0) + (more.z + side == 0.0 || more.z + side == ${f(PANEL)} ? 0.0012 : 0.0);
   s.tone *= mix(0.1, 1.0, smoothstep(bare - 0.5 * wide - 0.0002, bare + 0.5 * wide, in_));
-  // One in eight was cut from under the bark, and has a pale edge of sapwood.
-  if (fract(own.z * 37.0) < 0.13 && side < 0.5) s.tone *= 1.0 + 0.3 * smoothstep(0.003, -0.001, in_ - 0.008 - 0.03 * wander) * vec3(0.9, 1.0, 1.2);
-  // Its knot.
-  float ring = length(by / vec2(0.8, 1.35));
-  s.tone *= 1.0 - 0.62 * smoothstep(0.0075, 0.0025, ring + 0.006 * wander) - 0.2 * exp(-ring / 0.014);
+  // Cut from under the bark, one in eight has a pale edge of sapwood; and one in eleven has a knot, small or large.
+  s.tone *= 1.0 + 0.28 * smoothstep(0.003, -0.001, abs(across + 0.017) - more.y - 0.003 * sway) * vec3(0.9, 1.0, 1.2);
+  float ring = length(vec2(across + 0.018 * (luck - 0.5), 0.62 * (along - more.x))) / (0.6 + 0.9 * fract(17.0 * luck));
+  s.tone *= 1.0 - 0.6 * smoothstep(0.007, 0.0025, ring) - 0.2 * exp(-ring / 0.013);
   // Something hard has taken a chip off an edge here and there, more of them low down, where trolleys go by: raw wood is pale, and what was only pressed in is dark.
-  vec2 cell = vec2(on.y / 0.29, 2.0 * k + side);
+  vec2 cell = vec2(along / 0.29, 2.0 * k + side);
   vec4 hit = drawn(ivec2(floor(cell)), 20 + lies);
-  float off = (fract(cell.x) - 0.15 - 0.7 * hit.y) * 0.29 / (0.002 + 0.008 * hit.z * hit.z), low = smoothstep(0.9, 0.15, p.y);
-  if (hit.x < 0.07 + 0.22 * low) s.tone *= mix(1.0, hit.w > 0.4 ? 1.4 : 0.5, smoothstep(-0.5 * wide, 0.5 * wide, 0.0028 * (0.35 + hit.w) * (1.0 - off * off) - in_));
-  // What shoes and wheels rub off runs over many slats at one height, and only their faces have it. At the height of a hand they are a little darker by the two mouths, and smooth.
-  vec2 left = scuffed(p.zy, vec2(0.34, 0.09), 0.75 * smoothstep(0.42, 0.1, p.y), 57 + lies, wide);
-  s.tone = mix(s.tone, rubOff(s.tone), 0.6 * left.x);
-  float hands = lies == 3 ? 0.0 : exp(-6.0 * (p.y - 1.12) * (p.y - 1.12) - 2.2 * min(uDoor.z - p.z, p.z - uDoor.w)) * smoothstep(0.3, 0.7, texture(uPlaster, p.zy * vec2(0.5, 0.28)).b);
+  float off = (fract(cell.x) - 0.15 - 0.7 * hit.y) * 0.29 / (0.002 + 0.008 * hit.z * hit.z), low = smoothstep(0.7, 0.1, p.y), swell = texture(uPlaster, p.zy * vec2(0.6, 1.9)).b;
+  if (hit.x < 0.06 + 0.2 * low) s.tone *= mix(1.0, hit.w > 0.4 ? 1.4 : 0.5, smoothstep(-0.5 * wide, 0.5 * wide, 0.0028 * (0.35 + hit.w) * (1.0 - off * off) - in_));
+  // There shoes and wheels have left them greyer and duller. At the height of a hand they are a little darker by the two mouths, and smooth.
+  low *= smoothstep(0.45, 0.65, swell);
+  s.tone = mix(s.tone, vec3(0.17, 0.155, 0.135), 0.22 * low);
+  float hands = lies == 2 ? 0.0 : exp(-6.0 * (p.y - 1.12) * (p.y - 1.12) - 2.2 * min(uDoor.z - p.z, p.z - uDoor.w)) * smoothstep(0.35, 0.6, swell);
   s.tone *= 1.0 - 0.16 * hands;
-  s.rough *= 1.0 - 0.3 * hands - 0.2 * left.y;
+  s.rough *= 1.0 - 0.3 * hands + 0.2 * low;
 }
 // Where the plaster of a doorway ends against the lining a painter has drawn a bead of filler along it: never quite straight, a shade greyer than his paint, and with a hair of dark beside it where it shrank.
 void beaded(inout Face s, vec3 p, float wide) {
-  float in_ = min(p.z - uDoor.w, uDoor.z - p.z);
-  if (in_ < 0.0 || in_ > ${f(REVEAL)}) return;
-  float wander = texture(uPlaster, vec2(0.6 * (p.x + p.y), 0.41 + 0.1 * p.y)).r - 0.5, off = ${f(REVEAL)} - in_, broad = 0.0035 + 0.006 * wander;
-  s.tone *= 1.0 - 0.16 * smoothstep(broad + 0.0008 + wide, broad, off) * min(1.0, broad / wide) - 0.5 * smoothstep(0.0004 + wide, 0.0, off) * min(1.0, 0.0012 / wide) * smoothstep(-0.12, 0.1, wander);
+  float in_ = min(p.z - uDoor.w, uDoor.z - p.z), off = ${f(REVEAL)} - in_;
+  if (in_ < 0.0 || off < 0.0) return;
+  float wander = sin(3.1 * (p.x + p.y)) * sin(7.3 * p.y + 2.0), broad = 0.0035 + 0.0012 * wander;
+  s.tone *= 1.0 - 0.16 * smoothstep(broad + 0.0008 + wide, broad, off) * min(1.0, broad / wide) - 0.5 * smoothstep(0.0004 + wide, 0.0, off) * min(1.0, 0.0012 / wide) * smoothstep(-0.5, 0.5, wander);
 }
 // Where a place is on the bench nearest to it: across the seat, over the floor and along the seat, from the bench's middle. which: the bench.
 vec3 onBench(vec3 p, out float which) {
