@@ -112,7 +112,7 @@ designs come later.
 - **The photoreal look's walls** (D1080, `glsl/paint.ts`, `glsl/plaster.ts`). Paint is drawn from one small pattern made when the room opens: a roller's stipple up to the
   middle of *Wall grain*, a wall laid on by hand at its end. What paint mirrors is taken off its own colour, so its mean stays the owner's, which is all the stored light knows. How
   much a wall varies is measured on plain gallery walls in photographs: hardly at all, near by as little as from across the room. Within three metres there is the roller's stipple, seen
-  by nothing but the light that falls along it, and a nib, a hair or a filled hole here and there; a soft pattern a hand wide, in the paint's tone or in its relief, was taken for a
+  by nothing but the light that falls along it (a lamp shows a quarter of it, `rise`: with all of it a wall beside a label was taken for embossed paper), and a nib, a hair or a filled hole here and there; a soft pattern a hand wide, in the paint's tone or in its relief, was taken for a
   picture laid over the wall. Where the wall meets the moulding there is a joint as fine as a hair. What else is on it is placed by `marks.ts` from the room's own numbers and never beneath a work or a label: a few
   mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a duct or a cable from a socket up to the ceiling, painted over with the wall (a black cable, seen from across a white room, was taken for a crack). And what
   the walls have been through since they were built is placed by `worn.ts`, one thing for about three metres of wall, never two of a kind in one picture, and each beside what left it there: a joint between
