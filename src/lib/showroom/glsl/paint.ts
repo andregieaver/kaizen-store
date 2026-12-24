@@ -92,6 +92,18 @@ void lidded(inout Face s, vec3 p, float wide) {
   float off = max(hatch.x, hatch.y);
   if (abs(off) < 0.03 + wide) s.tone *= 1.0 - 0.55 * (1.0 - smoothstep(0.0006, 0.0006 + blur, abs(off))) * min(1.0, 0.0013 / max(wide, 0.0013));
 }
+// The sides of the well under the roof's glass. Nobody has painted them since the glass was put in: they are greyer than the ceiling, dusty under the frame, and where a bar ends on them
+// water has run down from it, once and long ago. All in that light they would be nothing but white.
+void wellNear(inout Face s, vec3 p, vec3 n) {
+  int i = abs(p.z - uRoof[1].y) < uRoof[1].w + 0.01 ? 1 : 0;
+  bool aside = abs(n.x) > 0.5;
+  float along = aside ? p.z - uRoof[i].y : p.x - uRoof[i].x, half_ = aside ? uRoof[i].w : uRoof[i].z, under = uHigh.x - p.y, step_ = aside ? uPanes[i] : half_;
+  float bar = floor((along + half_) / step_ + 0.5), off = along + half_ - bar * step_, some = fract(0.618 * bar + 0.27 * dot(n, vec3(1.0, 3.0, 5.0)) + 0.41 * float(i));
+  float cloud = texture(uPlaster, vec2(along / 1.9 + some, p.y / 1.1)).b - 0.5;
+  off += 0.03 * cloud + 0.02 * (some - 0.5);
+  float ran = exp(-off * off / 0.0006) * smoothstep(0.05 + 0.4 * some, 0.0, under - 0.04) * step(0.3, some);
+  s.tone *= 0.72 * (1.0 + 0.6 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - 0.2 * ran * vec3(0.7, 1.0, 1.4));
+}
 // Where on its wall or ceiling a place lies, and which that is: none is painted quite like the next. cloud: how its paint is a little lighter here and darker there.
 vec2 onWall(vec3 p, vec3 n, out float side, out vec2 cloud) {
   vec2 q = abs(n.y) > 0.5 ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
@@ -159,6 +171,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec3 to;
   if (p.y < SKIRT_HIGH + 0.02 && !jamb && (n.y > 0.5 || cornerAt(p, vec3(0.0, 1.0, 0.0), to) > 0.5 * SKIRT_THICK)) { skirtNear(s, p, n, wide); return; }
   bool over = abs(n.y) > 0.5;
+  if (!over && p.y > uHigh.y + 0.0005) { wellNear(s, p, n); return; }
   float side, grain = uFine[stuff].y;
   vec2 cloud, q = onWall(p, n, side, cloud);
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
@@ -171,11 +184,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float at = (q.x + 0.05 * (fract(3.7 * side) - 0.5) * q.y) / 0.235 + 7.31 * side, lane = floor(at), beside = at - lane;
   float laid = 3.4 * (textureLod(uPlaster, vec2((lane + smoothstep(0.55, 1.0, beside)) / 7.0, 0.31 * side), 4.0).b - 0.5) * clamp(0.5 + 6.0 * cloud.x, 0.0, 1.2);
   // Nor does it lay the paint quite evenly from one thumb's breadth to the next.
-  s.tone *= 1.0 + 0.002 * roll * laid + 0.03 * grainy * (texture(uPlaster, q / 2.1 + 0.4 * side).r - 0.5);
-  // Wide apart, and none like the next, a stroke lies over one that was dry already: a soft upright band, hardly lighter or darker, which ends where the arm did.
-  float lap = smoothstep(-0.03, 0.05, textureLod(uPlaster, vec2(q.x / 5.3 + 0.29 * side, q.y / 17.0), 4.0).b - 0.5) - 0.5;
-  s.tone *= 1.0 + 0.003 * lap * roll;
-  s.rough *= 1.0 - 0.06 * lap * roll;
+  s.tone *= 1.0 + 0.03 * grainy * (texture(uPlaster, q / 2.1 + 0.4 * side).r - 0.5);
   vec2 lean = vec2(0.0);
 
   // Beside a corner, under the ledge and over the floor the paint was cut in with a brush: smoother there, in a band as wide as the brush.
@@ -223,12 +232,6 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   lean += 0.036 * roll * grainy * (texture(uPlaster, q / 2.3 + 0.41 * side).rg - 0.5);
   // No wall is plane: over a metre or two it swells by a millimetre or two, more so where the roller was full. That is what the edge of a lamp's pool shows from across the room.
   lean += (0.010 + 0.015 * full) * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
-  // Behind the paint are boards, and where two meet the filler lies a hair higher, two hands wide, in one place more than in the next: light along the wall shows it, if anything does.
-  float board = q.x / 1.25 + 0.37 * side, row = over ? 2.5 * (fract(q.y / 2.5 + 0.21 * side) - 0.5) : q.y - (fract(0.5 * floor(board)) < 0.25 ? 2.5 : 1.25);
-  vec2 rise = vec2(1.25 * (fract(board + 0.5) - 0.5), row) / 0.1;
-  // The filler drinks more of the paint than the board does, or less.
-  s.tone *= 1.0 + 0.005 * (1.0 - hand) * (3.4 * textureLod(uPlaster, vec2(floor(board + 0.5) / 7.0, 0.13 * side), 4.0).a - 1.6) * (0.7 + 3.0 * cloud.y) * exp(-0.5 * rise.x * rise.x);
-  lean -= (over ? 0.004 : 0.008) * (1.0 - hand) * smoothstep(-0.10, 0.12, cloud.yx) * rise * exp(-0.5 * rise * rise);
   s.n = n - lean.x * a - lean.y * b;
   s.tone *= 1.0 - 0.008 * brushed * roll;
   s.rough *= 1.0 - 0.04 * brushed * roll + 0.05 * laid * roll;
@@ -236,7 +239,13 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float lost = 0.019 * stipple * smoothstep(0.0003, 0.003, wide), dull = s.rough * s.rough;
   s.rough = sqrt(sqrt(dull * dull + 2.0 * lost * lost));
 
-  if (over) { s.n = normalize(s.n); lidded(s, p, wide); return; }
+  if (over) {
+    // Where it meets the walls the filler has cracked by a hair's breadth, here and there and not all along.
+    if (corner < 0.004 + wide && p.y > uHigh.y - 0.001) s.tone *= 1.0 - 0.5 * (1.0 - smoothstep(0.3 * wide, 0.0015 + wide, corner)) * min(1.0, 0.0015 / max(wide, 0.0015)) * smoothstep(-0.02, 0.08, texture(uPlaster, vec2(p.x + p.z, 0.37) / 3.1).a - 0.5);
+    s.n = normalize(s.n);
+    lidded(s, p, wide);
+    return;
+  }
   // The corner itself is filled, and round by a millimetre. Only from close by is that a line: from further off it is told by the light alone, which falls off towards it.
   if (corner < 0.004 + 1.2 * wide) {
     float reach = max(0.0014, 1.2 * wide), turned = (1.0 - smoothstep(0.35 * reach, reach, corner)) * min(1.0, 0.0014 / reach);

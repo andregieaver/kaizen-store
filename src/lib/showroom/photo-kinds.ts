@@ -8,8 +8,10 @@ import { facing } from "./light-map";
 import type { Piece } from "./light-map";
 import { LAID, madeOf, photoLook } from "./photo-look";
 import { FLOORS } from "./options";
-import type { FloorKey, RoomOptions } from "./options";
+import type { FloorKey, RoomOptions, Triple } from "./options";
+import { LEDGE } from "./solid";
 import type { Stuff } from "./solid";
+import type { DrawnPiece } from "./straight";
 
 /** The words a program is made with (`#ifdef` in `photo-shaders.ts`). */
 export type Words = Record<string, number>;
@@ -40,6 +42,48 @@ export function groupOf(piece: Pick<Piece, "stuff" | "work" | "o" | "u" | "v">, 
   if (piece.work >= 0) return piece.stuff === "work" || piece.stuff === "mount" ? "glazed" : "rest";
   if (piece.stuff === "ceiling" && facing(piece)[1] < -0.5 && piece.o[1] > high - 0.002) return "ceiling";
   return GROUPS[piece.stuff] ?? "things";
+}
+
+/** So far out from a wall the strips on its ledge light the ceiling in full. */
+const COVED = 0.2;
+/**
+ * The strips' own housing keeps their light off the last hand's breadth of the ceiling before the wall, where it fades over several dots. In the corner itself the ceiling is then just as
+ * light as the wall, so nobody saw an edge there, and the cove looked like the corner of a cushion. No housing in a real cove does that: so the ceiling is cut there, and what lies nearer
+ * to a wall with a ledge has the light of the cut. The edge is as sharp as the pieces are, and the stored light stays as it is.
+ */
+export function covedOf(pieces: readonly DrawnPiece[]): DrawnPiece[] {
+  const high = ceilingOf(pieces);
+  // The walls that have a ledge, by the band of wall over it: a wall of glass has none.
+  const bands = pieces.filter(({ stuff, work, o, u, v }) => stuff === "wall" && work < 0 && u[1] === 0 && Math.abs(v[1] - LEDGE.under) < 1e-4 && Math.abs(o[1] + v[1] - high) < 1e-3);
+  const walled = (axis: 0 | 2, x: number, from: number, to: number) => bands.some(({ o, u }) => {
+    const along = 2 - axis;
+    const [a, b] = [o[along], o[along] + u[along]].sort((p, q) => p - q);
+    return Math.abs(u[axis]) < 1e-6 && Math.abs(o[axis] - x) < 2e-3 && Math.min(b, to) - Math.max(a, from) > 0.01;
+  });
+  return pieces.flatMap((piece): DrawnPiece[] => {
+    if (groupOf(piece, high) !== "ceiling" || piece.hole >= 0) return [piece];
+    // Where each of its two sides is cut, and the place its light is taken from at either end of every part.
+    const cuts = ([[piece.u, piece.v], [piece.v, piece.u]] as const).map(([side, other]) => {
+      const axis = Math.abs(side[0]) > 0.5 * Math.hypot(...side) ? 0 : 2;
+      const across = 2 - axis;
+      const [from, to] = [piece.o[across], piece.o[across] + other[across]].sort((a, b) => a - b);
+      const share = COVED / Math.abs(side[axis]);
+      const [first, last] = [0, 1].map((end) => share < 0.45 && walled(axis, piece.o[axis] + side[axis] * end, from, to));
+      const whole = [first ? share : 0, last ? 1 - share : 1];
+      return [...(first ? [[0, share, share, share]] : []), [whole[0], whole[1], whole[0], whole[1]], ...(last ? [[1 - share, 1, 1 - share, 1 - share]] : [])];
+    });
+    return cuts[0].flatMap(([s0, s1, a0, a1]) => cuts[1].map(([t0, t1, b0, b1]): DrawnPiece => {
+      const part = ([x, y, w, h]: DrawnPiece["lit"], [p0, p1, q0, q1]: readonly number[]): DrawnPiece["lit"] => [x + w * p0, y + h * q0, w * (p1 - p0), h * (q1 - q0)];
+      return {
+        ...piece,
+        o: piece.o.map((x, k) => x + piece.u[k] * s0 + piece.v[k] * t0) as Triple,
+        u: piece.u.map((x) => x * (s1 - s0)) as Triple,
+        v: piece.v.map((x) => x * (t1 - t0)) as Triple,
+        at: part(piece.at, [s0, s1, t0, t1]),
+        lit: part(piece.lit, [a0, a1, b0, b1]),
+      };
+    }));
+  });
 }
 
 /**
