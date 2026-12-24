@@ -1738,7 +1738,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");
     const repaint = (changed("wallColour") || changed("ceilingColour")) && !relight;
-    const refinish = (["wallShine", "wallGrain", "ceilingShine", "ceilingGrain", "surface", "canvasEdge", "glow", "lens", "frames"] as const).some(changed);
+    const refinish = (["wallShine", "wallGrain", "worn", "ceilingShine", "ceilingGrain", "surface", "canvasEdge", "glow", "lens", "frames"] as const).some(changed);
     const refloor = changed("floor");
     const repolish = !refloor && (["floorColour", "floorShine", "floorGrain", "floorTint"] as const).some(changed);
     const requality = changed("quality");

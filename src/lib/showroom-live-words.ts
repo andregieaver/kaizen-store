@@ -24,6 +24,7 @@ export const SHOWROOM_LIVE_KEYS = [
   "ownColour",
   "shine",
   "grain",
+  "worn",
   "frames",
   "frameKinds",
   "surface",

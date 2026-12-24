@@ -34,6 +34,7 @@ export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
 export { LETS_FRAGMENT, LETS_SIDE, PATCH, PATCH_FRAGMENT } from "./glsl/patch";
 export { CLOUD_RIM, CLOUDS_FRAGMENT, SKY_SIDE } from "./glsl/sky";
+export { WORN_FRAGMENT, WORN_VERTEX } from "./glsl/worn";
 export const ROUND_FRAGMENT = ROUNDED(PRESSED, STUFFS.length);
 
 export const PHOTO_COMMON = /* glsl */ `

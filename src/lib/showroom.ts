@@ -133,6 +133,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     walls: "chalk",
     wallShine: usual.wall.shine,
     wallGrain: usual.wall.grain,
+    worn: usual.worn,
     ceiling: "white",
     ceilingShine: usual.ceiling.shine,
     ceilingGrain: usual.ceiling.grain,
@@ -332,6 +333,7 @@ const STILL_FRAMES: Record<(typeof SHOWROOM_FRAMES)[number], string> = { black: 
 export const SHOWROOM_AS_IT_COMES = {
   ceilings: { white: "#e8e5df", clay: "#b47d64", ink: "#2f2d2b" },
   wall: { shine: 0, grain: 0.5 },
+  worn: 1,
   ceiling: { shine: 0, grain: 0.5 },
   floorShine: { concrete: 0.5, oak: 0.35, stone: 0.65, marble: 0.65, tiles: 0.6, parquet: 0.4, mirror: 1 },
   floorGrain: 0.5,
@@ -341,6 +343,7 @@ export const SHOWROOM_AS_IT_COMES = {
 } as const satisfies {
   ceilings: Record<Exclude<(typeof SHOWROOM_CEILINGS)[number], "mirror">, string>;
   wall: { shine: number; grain: number };
+  worn: number;
   ceiling: { shine: number; grain: number };
   floorShine: Record<(typeof SHOWROOM_FLOORS)[number], number>;
   floorGrain: number;

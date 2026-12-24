@@ -14,6 +14,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     wallColour: WALLS.chalk.colour,
     wallShine: WALL_FINISH.shine,
     wallGrain: WALL_FINISH.grain,
+    worn: 1,
     ceiling: "white",
     ceilingColour: CEILINGS.white.colour,
     ceilingShine: CEILING_FINISH.shine,

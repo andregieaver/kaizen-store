@@ -61,6 +61,8 @@ export type ShowroomLook = {
   wallColour?: string;
   wallShine?: number;
   wallGrain?: number;
+  /** How much the walls show of what they have been through, in the photoreal look (D1080): 1 as they come, 0 as if painted this morning. */
+  worn?: number;
   ceiling?: (typeof SHOWROOM_CEILINGS)[number];
   ceilingColour?: string;
   ceilingShine?: number;

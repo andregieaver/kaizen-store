@@ -457,6 +457,8 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
           />
           <Share label={fillWords(w.shine, { part: w.walls })} value={look.wallShine} usual={SHOWROOM_AS_IT_COMES.wall.shine} onChange={(wallShine) => setLook({ wallShine })} />
           <Share label={fillWords(w.grain, { part: w.walls })} value={look.wallGrain} usual={SHOWROOM_AS_IT_COMES.wall.grain} onChange={(wallGrain) => setLook({ wallGrain })} />
+          {/* What the walls have been through, down to none as if painted this morning: the photoreal look alone shows it. */}
+          {look.photo ? <Share label={w.worn} value={look.worn} usual={SHOWROOM_AS_IT_COMES.worn} onChange={(worn) => setLook({ worn })} /> : null}
 
           <Choices
             legend={w.ceiling}
