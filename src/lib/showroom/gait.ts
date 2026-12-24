@@ -1,5 +1,5 @@
 // How a visitor moves through the room (D1080): how long a step, a walk and a turn take, how their speed comes and goes, what is left of it
-// in whoever is sent elsewhere halfway, and how the look comes to rest after the finger that turned it. Plain numbers, no three.js.
+// in whoever is sent elsewhere halfway, how the look comes to rest after the finger that turned it, and what closing in turns it to. Plain numbers, no three.js.
 
 /** Metres a second in the middle of a walk. In a gallery people take 1 to 1.4: this is brisk, and calm still. */
 const TOP = 2.3;
@@ -36,3 +36,18 @@ export function carried(ms: number, time: number): number {
 
 /** The share of its last bit the look has turned at the share `t` of `COAST`: at first as fast as the finger that let go, three times that bit in the time, then coming to rest. */
 export const coasting = (t: number): number => 1 - (1 - t) ** 3;
+
+/** The steepest a finger turns the look up or down. */
+export const STEEPEST = 1.05;
+/** So many times larger a pinch or the wheel makes the picture at most. */
+const CLOSEST = 4;
+/**
+ * The look with another `zoom`, turned so that what lies (x, y) points off the middle of the picture stays there: who closes in on a work means that one, wherever in the
+ * picture it hangs. About the middle, whoever has just come in, and looks up a little, closed in on the wall over the works. `fov`: the lens at a zoom of one, in degrees.
+ */
+export function closer(eye: { yaw: number; pitch: number; zoom: number }, view: { h: number; fov: number }, x: number, y: number, zoom: number): { yaw: number; pitch: number; zoom: number } {
+  const next = Math.min(CLOSEST, Math.max(1, zoom));
+  const point = Math.tan((view.fov * Math.PI) / 360) / (view.h / 2);
+  const turn = (off: number) => Math.atan((off * point) / eye.zoom) - Math.atan((off * point) / next);
+  return { yaw: eye.yaw - turn(x), pitch: Math.min(STEEPEST, Math.max(-STEEPEST, eye.pitch - turn(y))), zoom: next };
+}

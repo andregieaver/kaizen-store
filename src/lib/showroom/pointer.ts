@@ -3,32 +3,18 @@
 
 import * as THREE from "three";
 
+import { closer, STEEPEST } from "./gait";
 import { floorAt, onFloor, workAt } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import type { AimHit, Drag, Eye } from "./options";
 
 const { clamp, degToRad } = THREE.MathUtils;
 
-/** The steepest a finger turns the look up or down. */
-export const STEEPEST = 1.05;
 /** A finger's speed as it lets go is that of its last so many milliseconds, and it had none if it rested for so many before it was lifted. */
 const LAST = 60;
 const RESTED = 50;
 /** The milliseconds from one picture to the next. */
 const PICTURE = 17;
-
-/** So many times larger a pinch or the wheel makes the picture at most. */
-const CLOSEST = 4;
-/**
- * The look with another `zoom`, turned so that what lies (x, y) points off the middle of the picture stays there: who closes in on a work means that one, wherever in the
- * picture it hangs. About the middle, whoever has just come in, and looks up a little, closed in on the wall over the works.
- */
-export function closer(eye: Eye, view: { h: number; fov: number }, x: number, y: number, zoom: number): Pick<Eye, "yaw" | "pitch" | "zoom"> {
-  const next = clamp(zoom, 1, CLOSEST);
-  const point = Math.tan(degToRad(view.fov) / 2) / (view.h / 2);
-  const turn = (off: number) => Math.atan((off * point) / eye.zoom) - Math.atan((off * point) / next);
-  return { yaw: eye.yaw - turn(x), pitch: clamp(eye.pitch - turn(y), -STEEPEST, STEEPEST), zoom: next };
-}
 
 /**
  * Listens on the canvas until `dispose()`. The room hands over what the visitor's hand moves (the eye, and the ring that marks a place on
