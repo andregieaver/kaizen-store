@@ -580,8 +580,9 @@ void main() {
       }
       // Black lacquer shows a room almost as sharp as a mirror does. Only another panel seen in it has edges nobody misses, and what that one mirrors would be lost there.
       // At rest, too, a look by way of a mirror takes in as much as lies between one of all the looks and the next: so what is soft in it is smooth, not a crowd of dots.
-      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 && !mirrored ? 0.0 : met.far * rough * rough * 1.6);
-      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && (uRest < 0.5 || mirrored) && !again && !uThrift ? insideOf(met, q, d, mirrored ? cone : wide + reach * uDot, past) : 1.0;
+      // So does one in the small picture of a mirror floor, or its edges would shift when the visitor stops. In the ceiling they are as sharp on a walk as the dots are.
+      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 && !mirrored ? 0.0 : met.far * rough * rough * (APART && SILVERED ? 0.8 : 1.6));
+      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && (uRest < 0.5 || mirrored) && !again && !uThrift ? insideOf(met, q, d, mirrored && (APART || uRest > 0.5) ? cone : wide + reach * uDot, past) : 1.0;
       // What stands on a mirror ends in its own image: there is no going by between the two, nor back out from under it.
       if (met.far < 8.0 * (wide + reach * uDot) || abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
       by = takes < 1.0;

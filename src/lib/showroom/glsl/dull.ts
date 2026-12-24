@@ -4,7 +4,6 @@
 // found: far things blurred, and drawn out towards the visitor, what stands on the floor sharp where it touches it. Nothing in it is left to
 // chance, so nothing in it boils as the picture moves. Part of `photo-shaders.ts`; `photo.ts` runs it.
 
-import { LAID } from "../photo-look";
 import { f, id } from "./words";
 
 /**

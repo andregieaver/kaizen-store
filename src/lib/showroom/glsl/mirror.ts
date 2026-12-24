@@ -201,7 +201,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   float c = clamp(dot(v, n), 0.03, 1.0);
   vec2 lean = slopeOf(mirror, p.xz);
   Plate made = Plate(n, vec3(1.0), vec3(0.0), 0.0, ROUGH_CEILING);
-  if (SILVERED && mirror == 0) {
+  if (SILVERED && UNDER && mirror == 0) {
     float off = toWall(p.xz);
     // What a mop left there takes from the mirror, the more the flatter one looks, and shows itself instead: pale before a dark wall, dull before a white one, and bright in the sun.
     vec3 worn = wornAt(p.xz, off);
