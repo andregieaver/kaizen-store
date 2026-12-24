@@ -305,7 +305,7 @@ void main() {
   if (!SILVERY || silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
 #ifdef MIRRORS
-    if (${is("ceiling")} && uMirror[1].a > 0.5 && N.y < -0.5 && vPlace.y > uHigh.y - 0.002) framed(s, vPlace.xz, N, wide); else
+    if (SILVERY && ${is("ceiling")} && uMirror[1].a > 0.5 && N.y < -0.5 && vPlace.y > uHigh.y - 0.002) framed(s, vPlace.xz, N, wide); else
 #endif
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
