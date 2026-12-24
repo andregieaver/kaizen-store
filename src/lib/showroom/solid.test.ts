@@ -6,7 +6,7 @@ import { PLAQUE, STICKER, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, BENCH, benchesOf, benchPlace, CARD, cross, dot, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
+import { BACKING, BENCH, benchesOf, benchPlace, CARD, cross, dot, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -47,6 +47,53 @@ function met(lit: LitRoom, from: Triple, way: Triple): { piece: Piece; far: numb
   }
   return best;
 }
+
+/** The boards at the foot of the walls: whatever is painted with them and ends so low. */
+const skirting = <T extends Pick<Piece, "stuff" | "o" | "u" | "v">>(pieces: readonly T[]) => pieces.filter((one) => one.stuff === "wall" && one.o[1] + Math.max(0, one.u[1]) + Math.max(0, one.v[1]) < SKIRT.high + 1e-9);
+
+describe("the skirting at the foot of every wall", () => {
+  it.each([[6, "none"], [20, "black"], [30, "slats"]] as const)("runs round every room with %i works, shut in its corners and at its ends (%s)", (count, passage) => {
+    const { plan, solid } = room(count, "black", passage);
+    const lit = litRoom(solid), leaf = leafOf(plan, "beside");
+    const boards = new Set<Piece>(skirting(lit.pieces));
+    plan.rooms.forEach((one) => {
+      const from: Triple = [one.cx + 0.2, 1.5, one.cz - 0.3];
+      const round = (step: number) => [
+        ...Array.from({ length: Math.floor(one.x / step) }, (_, i) => -one.x / 2 + (i + 0.37) * step).flatMap((s) => [[s, -one.z / 2], [s, one.z / 2]]),
+        ...Array.from({ length: Math.floor(one.z / step) }, (_, i) => -one.z / 2 + (i + 0.37) * step).flatMap((s) => [[-one.x / 2, s], [one.x / 2, s]]),
+      ];
+      const corners = [-1, 1].flatMap((i) => [-1, 1].flatMap((k) => [0.0005, 0.006, 0.0115, 0.0125, 0.03].flatMap((off) => [[i * (one.x / 2 - off), k * one.z / 2], [(i * one.x) / 2, k * (one.z / 2 - off)]])));
+      let seen = 0;
+      for (const [x, z] of [...round(0.11), ...corners]) {
+        const p: Triple = [one.cx + x, 0, one.cz + z];
+        // Not where a wall is open: the way through to the other room, and the service door.
+        if (plan.passage && Math.abs(p[0]) < plan.passage.x / 2 + 0.03 && [plan.passage.south, plan.passage.north].some((at) => Math.abs(p[2] - at) < 0.01)) continue;
+        if (leaf && Math.hypot(p[0] - leaf.wall.ox - leaf.wall.dx * leaf.at, p[2] - leaf.wall.oz - leaf.wall.dz * leaf.at) < LEAF.wide / 2 + LEAF.frame + 0.03) continue;
+        // A little over the floor, on the board's face, and on its upper side.
+        for (const y of [0.004, SKIRT.high / 2, SKIRT.high - 0.0005]) {
+          const to = met(lit, from, [p[0] - from[0], y - from[1], p[2] - from[2]])!;
+          if (to.piece.work >= 0 || !["wall", "floor"].includes(to.piece.stuff)) continue;
+          // From above one sees the floor before a board, the board, and never what is behind it.
+          expect(to.piece.stuff === "floor" || boards.has(to.piece), `${to.piece.stuff} at ${p.map((v) => v.toFixed(3)).join(", ")}, ${y} high`).toBe(true);
+          seen += Number(boards.has(to.piece));
+        }
+      }
+      expect(seen).toBeGreaterThan(100);
+    });
+  });
+
+  it("is seen from its end where a wall opens to the next room, and nothing hangs so low that it would lie on it", () => {
+    const { plan, solid } = room(20);
+    const lit = litRoom(solid), boards = skirting(lit.pieces), { x, south, north } = plan.passage!;
+    for (const [z, out] of [[south, 1], [north, -1]])
+      for (const side of [-1, 1]) {
+        const hit = met(lit, [0, SKIRT.high / 2, z + out * SKIRT.thick / 2], [side, 0, 0])!;
+        expect(boards).toContain(hit.piece);
+        expect(hit.far).toBeCloseTo(x / 2 - 0.004, 9);
+      }
+    for (const one of solid.sheets.filter(({ stuff }) => stuff === "plate" || stuff === "card")) expect(Math.min(one.o[1], one.o[1] + one.u[1], one.o[1] + one.v[1])).toBeGreaterThan(SKIRT.high + 0.05);
+  });
+});
 
 describe("the room as solid things", () => {
   it.each([
@@ -331,7 +378,7 @@ describe("the room as solid things", () => {
               .reduce((least, far) => Math.min(least, far), Infinity);
             expect(met).toBeLessThan(1.2);
           }
-      // The hole in the wall lies behind the frame's face all round, and the joint at the wall's foot ends at the frame.
+      // The hole in the wall lies behind the frame's face all round, and the skirting ends at the frame.
       const holed = solid.sheets.filter(({ stuff, cut }) => stuff === "wall" && cut?.kind === "hole" && Math.abs(of([0, 0, 0])[2]) >= 0).filter((sheet) => reach(sheet).every(([, , z]) => Math.abs(z) < close));
       expect(holed).toHaveLength(1);
       const [sheet] = holed;
@@ -344,9 +391,11 @@ describe("the room as solid things", () => {
         expect(y).toBeGreaterThan(LEAF.high + 0.005);
         expect(y).toBeLessThan(over - 0.005);
       }
-      const joints = solid.sheets.filter((one) => one.stuff === "gap" && !parts.includes(one)).map(reach).filter((points) => points.every(([, , z]) => Math.abs(z) < 0.0125));
-      expect(joints.length).toBeGreaterThan(3);
-      for (const points of joints) expect(Math.max(...points.map(([s]) => s)) < -broad + close || Math.min(...points.map(([s]) => s)) > broad - close).toBe(true);
+      const boards = skirting(solid.sheets).map(reach).filter((points) => points.every(([, , z]) => z > -close && z < SKIRT.thick + close));
+      const ends = boards.flatMap((points) => [Math.min(...points.map(([s]) => s)), Math.max(...points.map(([s]) => s))]).map(Math.abs);
+      expect(ends.filter((s) => Math.abs(s - broad) < close)).toHaveLength(4);
+      expect(Math.min(...ends)).toBeGreaterThan(broad - close);
+      expect(SKIRT.thick).toBeLessThan(LEAF.proud);
     }
   });
 

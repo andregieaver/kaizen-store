@@ -77,8 +77,11 @@ designs come later.
   screen's 255 steps (`film.ts`). A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
 - **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
-  painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`); a joint under the walls; sockets, a
-  thermostat, a detector, a slot for the air. No benches yet: people who looked but once took ours for a model in a room they otherwise believed, so neither
+  painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`); sockets, a
+  thermostat, a detector, a slot for the air. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
+  usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and an uneven crack at the floor. It ends against the door's
+  frame, in the post of a window, and shows its end where the wall opens to the other room, whose plaster goes straight down to the floor. Before it the walls ended over a dark gap,
+  and people who looked but once named that black line first. No benches yet: people who looked but once took ours for a model in a room they otherwise believed, so neither
   this look nor the room it takes over from has any (`SolidChoices.benches`, `benched` in `room.ts`), while the ordinary look keeps its own. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.

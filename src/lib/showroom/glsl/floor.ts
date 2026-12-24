@@ -6,6 +6,7 @@
 
 import { LAID } from "../photo-look";
 import type { FloorKey } from "../options";
+import { SKIRT } from "../solid";
 import { f } from "./words";
 
 const laid = (floor: FloorKey) => `LAID == ${LAID.indexOf(floor)}`;
@@ -112,12 +113,12 @@ vec3 tileOf(vec3 whole, float grain, bool pale) {
   return pale ? light : max(2.0 * whole - light, 0.03 * whole);
 }
 
-// How far off the nearest wall of its room is. Where the passage opens there is none.
+// How far off the skirting of the nearest wall of its room is. Where the passage opens there is none.
 float toWall(vec2 q) {
   bool pair = uWalls[1].y > uWalls[1].x, further = pair && q.y < uWalls[1].w, open = pair && abs(q.x) < 1.1;
   vec4 room = uWalls[further ? 1 : 0];
   float far = min(min(q.x - room.x, room.y - q.x), min(open && !further ? 9.0 : q.y - room.z, open && further ? 9.0 : room.w - q.y));
-  return far < -0.02 ? 9.0 : far;
+  return far < -0.02 ? 9.0 : far - ${f(SKIRT.thick)};
 }
 
 // Where people walk: before the works, a good step off the walls, straight on through the opening, and round the benches. There the polish goes first.

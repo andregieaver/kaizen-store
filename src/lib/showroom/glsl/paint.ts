@@ -2,8 +2,9 @@
 
 import { MARKS } from "../marks";
 import { RAIL_OFFSET } from "../options";
-import { JOINT, LEAF, LEDGE, LEVER } from "../solid";
+import { LEAF, LEDGE, LEVER } from "../solid";
 import { DOOR_NEAR } from "./door";
+import { SKIRTING } from "./skirt";
 import { f, id, is } from "./words";
 
 /** How far under the ceiling the strips lie that light it, and how far from their wall (`ledge` in `solid.ts`). */
@@ -13,9 +14,6 @@ export const PAINT = /* glsl */ `
 uniform vec4 uDoor;                  // the opening to the passage: half its width, its height, and the two walls it is in (no width: there is none)
 
 uniform vec4 uMarks[${MARKS}];         // what was mended on the walls (marks.ts): where the middle of each is, and its kind with a chance number of its own after the point
-// No floor is level: along a wall it rises into the joint at its foot by so many metres, in slow waves, so that the joint stands open by nine millimetres here and by all it was built with there.
-// along: x and z of the place, added.
-float rises(float along) { return 0.007 * smoothstep(0.36, 0.64, textureLod(uPlaster, vec2(along / 9.0, 0.83), 3.5).b); }
 vec4 wallsAt(vec3 p) { return uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] : uWalls[0]; }
 // How far a place is from the four corners of its room, and the way the wall there faces: the nearest one.
 float cornerAt(vec3 p, vec3 n, out vec3 to) {
@@ -125,7 +123,7 @@ float mark(vec2 q, vec2 cell, float often, int k, float thin, float wide) {
   thin *= 1.0 + 1.1 * fract(luck.y * 5.0);
   return (1.0 - smoothstep(0.5 * thin, thin + wide, abs(on.y))) * min(1.0, thin / max(wide, thin)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / (cell.x * (0.032 + 0.113 * fract(luck.y * 17.0))))) * clamp(0.7 + 2.5 * (texture(uPlaster, vec2(on.x * 0.8, luck.y)).r - 0.5), 0.3, 1.0);
 }
-${DOOR_NEAR}// What was done to a wall after it was painted. How much of a place new paint covers, and how much of it something rubbed. a: along the wall.
+${DOOR_NEAR}${SKIRTING}// What was done to a wall after it was painted. How much of a place new paint covers, and how much of it something rubbed. a: along the wall.
 vec2 mended(vec3 p, vec3 a, out float lot) {
   int k = 0;
   float far = 0.16;
@@ -150,10 +148,16 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec2 on;
   float deep = atDoor(p, on), beside_ = besideDoor(on, deep);
+  // The plaster in the way through to the other room, which has no skirting.
+  bool jamb = p.z < uDoor.z - 0.002 && p.z > uDoor.w + 0.002;
   // At rest the looks fall all over a dot, and the mean of them is right by itself.
   vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : fwidth(on);
+  if (p.y < 0.03 && n.y < 0.5) s.tone *= 1.0 - crack(p.x + p.z, p.y, thin.y, wide);
   // The wall goes on behind the frame, and the middle of a dot half of which is wall can lie there: it is wall.
   if (beside_ < 0.0005 && deep > 0.0004) { doorNear(s, p, n, on, deep, thin, wide); return; }
+  // And so with the skirting, which stands out from the wall: of a dot half of which is wall the middle can lie on either.
+  vec3 to;
+  if (p.y < SKIRT_HIGH + 0.02 && !jamb && (n.y > 0.5 || cornerAt(p, vec3(0.0, 1.0, 0.0), to) > 0.5 * SKIRT_THICK)) { skirtNear(s, p, n, wide); return; }
   bool over = abs(n.y) > 0.5;
   float side, grain = uFine[stuff].y;
   vec2 cloud, q = onWall(p, n, side, cloud);
@@ -175,14 +179,11 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec2 lean = vec2(0.0);
 
   // Beside a corner, under the ledge and over the floor the paint was cut in with a brush: smoother there, in a band as wide as the brush.
-  vec3 to;
   float corner = cornerAt(p, n, to), crease = 9.0, rim = corner;
-  bool jamb = false;
   float door = 9.0;
   vec3 out_ = vec3(0.0);
   if (!over) {
     if (uDoor.x > 0.0) {
-      jamb = p.z < uDoor.z - 0.002 && p.z > uDoor.w + 0.002;
       if (jamb) {
         bool south = p.z > 0.5 * (uDoor.z + uDoor.w);
         door = south ? uDoor.z - p.z : p.z - uDoor.w;
@@ -195,7 +196,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     }
     if (jamb) corner = 9.0;
     crease = abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick)} - p.y);
-    rim = min(min(corner, crease), p.y);
+    rim = min(min(corner, crease), p.y - SKIRT_HIGH);
   }
   float brushed = 1.0 - smoothstep(0.045, 0.11, rim + 0.25 * cloud.y);
   // Here and there it was mended. What was gone over again is a shade off, more so the darker the paint, and shines a little more or less: on a wall that has been up for years no new paint is quite the old.
@@ -258,8 +259,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // Between the height of a shin and that of a knee they are what carts and hoovers left: as thick as a finger, and fainter.
   float foot = exp(-p.y / 0.09), busy = max(door < 9.0 ? exp(-door / 0.8) : 0.0, exp(-3.0 * beside_));
   s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * foot - (0.012 + 0.016 * full) * exp(-p.y / 0.5);
-  // Nor does its paint end over the joint in a ruler's line.
-  if (p.y < 0.03) s.tone *= 1.0 - 0.88 * (1.0 - edge(p.y - ${f(JOINT.high)} - 0.006 * max(textureLod(uPlaster, vec2(q.x / 1.9, 0.7 + side), 1.0).a - 0.5, 0.0), 0.0004 + 0.5 * wide));
+  // Over the skirting it is a little in the shade of the filler there.
+  if (!jamb) s.tone *= 1.0 - 0.25 * line(p.y - SKIRT_HIGH, 0.002, thin.y);
   bool cart = p.y > 0.25 && p.y < 0.75;
   if (p.y < 0.75 + 0.35 * busy) s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), (cart ? 0.11 : 0.22) * mark(q, vec2(0.62, 0.25), (cart ? 0.17 : 0.10) + 0.3 * busy, 54 + int(side), cart ? 0.0045 : 0.0011, wide));
   s.n = normalize(s.n);
