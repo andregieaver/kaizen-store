@@ -229,6 +229,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uUnbalance: { value: new THREE.Matrix3() },
     uMirrored: { value: 0 },
     uOpen: { value: 0 },
+    uShows: { value: 1 },
     uDeep: { value: 1 },
     uHeld: { value: 1 },
     uCast: { value: new THREE.Vector3(1, 1, 1) },
@@ -1049,6 +1050,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     before = m.slice();
     const more = WIDE.stops * wide;
     uniforms.uOpen.value = opened + Math.log2(open) - shut + more;
+    uniforms.uShows.value = 2 ** uniforms.uOpen.value;
     uniforms.uDeep.value = deepened * WIDE.deep ** wide;
     // What burns out glares no wider for it: the lamps and the strips are as bright as they were.
     glare.uniforms.uOpen.value = uniforms.uOpen.value - more;

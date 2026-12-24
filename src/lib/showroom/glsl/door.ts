@@ -56,7 +56,7 @@ void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, floa
   bool leaf = deep < ${f(LEAF.back + 0.001)};
   float rim = min(in_.x, in_.y), blur = top ? thin.y : thin.x;
   // Shoes and trolleys have marked the foot of both.
-  s.tone = mix(s.tone, vec3(0.17, 0.165, 0.16), 0.32 * mark(on, vec2(0.23, 0.11), leaf ? 0.75 : 0.4, 50, 0.0016, wide) * smoothstep(leaf ? 0.46 : 1.2, 0.12, on.y));
+  s.tone = mix(s.tone, rubOff(s.tone), 0.32 * mark(on, vec2(0.23, 0.11), leaf ? 0.75 : 0.4, 50, 0.0016, wide) * smoothstep(leaf ? 0.46 : 1.2, 0.12, on.y));
   if (leaf) {
     // The leaf. Where it lies against the frame a seal of black rubber shows, pressed flatter here than there; hands have greyed it about the lever, and there is a band at the height of a kick.
     float seal = 0.0034 + 0.012 * max(textureLod(uPlaster, vec2(top ? on.x : on.y, 0.2 + 0.3 * side) / 2.3, 3.0).a - 0.5, -0.1), kick = (on.y - 0.17) / 0.075;
