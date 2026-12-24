@@ -137,7 +137,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if ((GLOSSY || MET) && stuff == ${id("lacquer")}) lacquerFace(s, p, n, at, wide, near);
 #endif
 #ifdef BLINDS
-  else if ((THING || MET) && stuff == ${id("blind")}) clothFace(s, p, n, at, wide, near);
+  else if ((THING || MET) && stuff == ${id("blind")}) clothFace(s, n, at);
 #endif
   return s;
 }
@@ -318,6 +318,9 @@ void main() {
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, fwidth(vSpan), wide);
     else if (${is("floor")}) inAngle(s, vPlace.xz, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
+#ifdef BLINDS
+    else if (${is("blind")}) clothNear(s, N, vAt, wide);
+#endif
 #ifdef SLATS
     else if (${is("slat")}) slatNear(s, vPlace, N, vAt, wide);
     if (${is("wall")}) beaded(s, vPlace, wide);
