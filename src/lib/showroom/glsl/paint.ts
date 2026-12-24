@@ -253,8 +253,9 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   // Up to the middle of its slider the grain is a roller's; from there on the wall is more and more one laid on by hand.
   float hand = smoothstep(1.0, 2.0, grain), roll = min(grain, 1.0) * (1.0 - 0.7 * hand);
-  // Whoever stands before a wall sees all of its grain. From three metres off a photograph hardly shows any, and none at all where the roller was full: an even one would be a pattern.
-  float near_ = smoothstep(2.9, 1.2, distance(uEye, p)), full = smoothstep(-0.06, 0.06, textureLod(uPlaster, q / 6.1 + 0.53 * side, 4.0).a - 0.5), grainy = mix(0.55 * full, 1.0, near_);
+  // Whoever stands right before a wall sees all of its grain. From two or three metres off a photograph hardly shows any, and from across the room none at all where the roller was full: an even
+  // one would be a pattern.
+  float near_ = smoothstep(2.9, 1.4, distance(uEye, p)), full = smoothstep(-0.06, 0.06, textureLod(uPlaster, q / 6.1 + 0.53 * side, 4.0).a - 0.5), grainy = mix(0.55 * mix(full, 1.0, near_), 1.0, smoothstep(0.0017, 0.0005, wide));
   // The roller goes up and down in lanes a hand's breadth or two wide, never quite upright. Only its grain begins anew in each. What one lane has more of paint than the next is told by nothing:
   // in a lamp's pool, on dark paint above all, a wall's sheen would be in stripes like brushed steel. It wanders in soft patches as wide as a step.
   float lane = floor((q.x + 0.05 * (fract(3.7 * side) - 0.5) * q.y) / 0.235 + 7.31 * side), laid = clamp(5.0 * cloud.y, -1.0, 1.0);
@@ -292,10 +293,17 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     s.rough *= 1.0 - 0.12 * hand * stroke.y;
   }
   // And it dries uneven, a thumb's breadth high here and low there: where a lamp stands close over a wall, that is what one sees of its paint from across the room.
-  lean += 0.036 * (1.0 + near_) * roll * grainy * (texture(uPlaster, q / 2.3 + 0.41 * side).rg - 0.5);
+  lean += 0.036 * roll * grainy * (texture(uPlaster, q / 2.3 + 0.41 * side).rg - 0.5);
   // No wall is plane: over a metre or two it swells by a millimetre or two, more so where the roller was full. That is what the edge of a lamp's pool shows from across the room.
   lean += (0.010 + 0.015 * full + 0.02 * near_) * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
-  if (near_ > 0.0) specked(s, q, side, near_, wide);
+  if (near_ > 0.0) {
+    // From near one sees how unevenly it lies as well, and what has touched it: soft clouds a hand wide and less, as strong as near walls have them in photographs (a quarter to a third of a
+    // hundredth over 2 to 4 cm).
+    vec2 clouds = near_ * (texture(uPlaster, q / 0.55 + 0.29 * side).ba - 0.5);
+    lean += 0.04 * clouds;
+    s.tone *= 1.0 + 0.13 * clouds.x;
+    specked(s, q, side, near_, wide);
+  }
   s.n = n - lean.x * a - lean.y * b;
   s.tone *= 1.0 - 0.008 * brushed * roll;
   s.rough *= 1.0 - 0.04 * brushed * roll + 0.05 * laid * roll;
