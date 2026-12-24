@@ -23,8 +23,11 @@ const HANGS = 0.0005;
 export const FRAMED = 0.035;
 /** How steep the waves are that a floor sets in when it is poured, an arm to a step long: what is straight in the room swims a little in it. */
 export const WAVES = 0.002;
-/** How rough the mirror itself is, as the slope that half of its light goes by: too little to see near by, so what stands on it is sharp and what is far off is soft. */
-export const ROUGH = { floor: 0.006, ceiling: 0.0032 };
+/**
+ * How rough the mirror itself is, as the slope that half of its light goes by: too little to see near by, so what stands on it is sharp and what is far off is soft. The ceiling's metal is
+ * the clearer one: whoever chooses it wants to see the room up there, works and all, only not so well that a label could be read.
+ */
+export const ROUGH = { floor: 0.006, ceiling: 0.0026 };
 /**
  * And by how much more where people walk along the works: there the polish is worn dull. It changes from step to step, never from one dot to the next, as no more than the edges of the
  * marks do: where the blur itself changed with those, all that is seen in the floor would have ragged edges.
@@ -40,7 +43,7 @@ const FILM = 0.06;
 const MARKED = 0.3;
 const SMEARS = 0.05;
 /** So much of what polished metal mirrors is a pale veil: it is wiped, never clear. */
-const MILKY = 0.1;
+const MILKY = 0.06;
 /** Up to a wall no mop goes: what is left there darkens the floor's last two fingers' breadths by so much at its edge. */
 const UNWIPED = 0.4;
 /** Half the joint between two cassettes, and how wide the bend is by which a sheet goes up into it, in metres. */
