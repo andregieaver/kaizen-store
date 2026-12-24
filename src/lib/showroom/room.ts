@@ -686,12 +686,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     return { x: clear.x, y: stand.y, z: clear.z, yaw: look.yaw, pitch: look.pitch, zoom: 1, ox: (safe.left - safe.right) / 2, oy: (safe.top - safe.bottom) / 2 };
   }
 
-  // On a phone the label covers the foot of the screen: the room is centred in what is left above it.
-  const restOy = () => (safe.top - safe.bottom) / 2;
+  // The room is centred in what is left of the screen: above a phone's label, and beside an open panel (without one 28 points are left free there).
+  const centred = () => ({ ox: Math.min(0, 28 - safe.right) / 2, oy: (safe.top - safe.bottom) / 2 });
 
   function viewOfArrival(): Eye {
-    const { x, z, yaw, pitch } = arrival(plan!, { width: view.w, height: view.h, focal: focal() }, (spot) => awayFromBenches(spot.x, spot.z));
-    return { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ox: 0, oy: restOy() };
+    const { x, z, yaw, pitch } = arrival(plan!, { width: view.w + 2 * centred().ox, height: view.h, focal: focal() }, (spot) => awayFromBenches(spot.x, spot.z));
+    return { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() };
   }
 
   // Takes the visitor to a place and a way of looking. In one room they go straight there; a walk that has to go round by the passage looks
@@ -807,7 +807,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     focused = null;
     setup.onFocus?.(null, null);
     ringFlash = { start: performance.now(), x: clear.x, z: clear.z };
-    return moveTo({ ...eye, x: clear.x, z: clear.z, y: HANGING.eyeHeight, pitch: eye.pitch * 0.3, zoom: 1, ox: 0, oy: restOy() });
+    return moveTo({ ...eye, x: clear.x, z: clear.z, y: HANGING.eyeHeight, pitch: eye.pitch * 0.3, zoom: 1, ...centred() });
   }
 
   // Back from the work in front of the visitor, far enough to see its wall, still facing it.
@@ -822,7 +822,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const look = facing({ x: clear.x, y: HANGING.eyeHeight, z: clear.z }, { x: p.x, y: HANGING.eyeHeight - 0.05, z: p.z });
     focused = null;
     setup.onFocus?.(null, null);
-    return moveTo({ x: clear.x, y: HANGING.eyeHeight, z: clear.z, yaw: look.yaw, pitch: look.pitch, zoom: 1, ox: 0, oy: restOy() }, how);
+    return moveTo({ x: clear.x, y: HANGING.eyeHeight, z: clear.z, yaw: look.yaw, pitch: look.pitch, zoom: 1, ...centred() }, how);
   }
 
   // Once the visitor stands still: ask for sharper pictures of what is near, let go of what is far.
@@ -1832,7 +1832,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // On a phone the label takes another height as soon as somebody sets out for the next work: they go on as calmly as they were going.
     const left = glide ? glide.start + glide.length - performance.now() : 0;
     if (focused !== null) moveTo(viewOfWork(focused), { length: Math.max(420, left) });
-    else if (!glide) moveTo({ ...eye, oy: restOy() }, { length: 420 });
+    else if (!glide) moveTo({ ...eye, ...centred() }, { length: 420 });
   }
 
   function setActive(on: boolean) {
@@ -1927,7 +1927,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     stand: (pose, how) => {
       focused = null;
       setup.onFocus?.(null, null);
-      return moveTo({ ...eye, y: HANGING.eyeHeight, zoom: 1, ox: 0, oy: restOy(), ...pose }, how);
+      return moveTo({ ...eye, y: HANGING.eyeHeight, zoom: 1, ...centred(), ...pose }, how);
     },
     back: stepBack,
     lookOut: (glass) => {
@@ -1935,7 +1935,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       if (!pose) return false;
       focused = null;
       setup.onFocus?.(null, null);
-      void moveTo({ ...eye, y: HANGING.eyeHeight, zoom: 1, ox: 0, oy: restOy(), ...pose });
+      void moveTo({ ...eye, y: HANGING.eyeHeight, zoom: 1, ...centred(), ...pose });
       return true;
     },
     // Where the middle of a work is on the screen, in the page's points; null when it is behind the visitor.
