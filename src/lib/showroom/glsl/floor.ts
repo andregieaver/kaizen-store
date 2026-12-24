@@ -128,12 +128,14 @@ const bool LINED = true;
 #else
 const bool LINED = false;
 #endif
-// How far off the skirting of the nearest wall of its room is. Where a lined passage opens there is none, nor before the service door, where its leaf and all who come through it keep the floor clean.
+// How far off the skirting of the nearest wall of its room is. In a lined passage there is none, nor before the service door, where its leaf and all who come through it keep the floor clean.
+// Before the opening it is how far off the nearer end of the wall beside it is. Did that wall just stop to count there, the way worn along it would break off in a straight line across the floor.
 float toWall(vec2 q) {
-  bool pair = uWalls[1].y > uWalls[1].x, further = pair && q.y < uWalls[1].w, open = pair && abs(q.x) < 1.1;
+  bool pair = uWalls[1].y > uWalls[1].x, further = pair && q.y < uWalls[1].w;
   vec4 room = uWalls[further ? 1 : 0];
-  float far = min(min(q.x - room.x, room.y - q.x), min(open && !further ? 9.0 : q.y - room.z, open && further ? 9.0 : room.w - q.y));
-  if (!LINED && open && q.y < uWalls[0].z && q.y > uWalls[1].w) far = 1.1 - abs(q.x);
+  float end = further ? room.w - q.y : q.y - room.z, open = pair ? 1.1 - abs(q.x) : 0.0;
+  if (open > 0.0) end = length(vec2(open, end > 0.0 ? end : LINED ? 4.0 * min(-end, q.y - uWalls[1].w) : 0.0));
+  float far = min(min(q.x - room.x, room.y - q.x), min(end, further ? q.y - room.z : room.w - q.y));
   vec2 on;
   float deep = atDoor(vec3(q.x, 0.0, q.y), on);
   return far < -0.02 ? 9.0 : far - ${f(SKIRT.thick)} + max(0.3 - deep, 0.0) * smoothstep(${f(LEAF.wide / 2 + LEAF.frame)}, ${f(LEAF.wide / 2 - 0.1)}, abs(on.x));
@@ -206,14 +208,15 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   vec2 qx = lies * dx, qy = lies * dy, rx = turned * qx, ry = turned * qy, w = max(abs(dx) + abs(dy), 1e-4);
   float dot_ = max(w.x, w.y);
   vec2 two = textureLod(uFloor, r / 5.1, 5.5).rb;  // the tone, and the sweeps, which are of another floor
-  float a = textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, b = two.x, sweep = max(two.y - 0.5, -0.2);
-  float patch_ = 0.7 * field(r * 0.4, 3.0) + 0.5 * field(r * 1.1, 9.0) + 0.16 * field(q * 4.3, 5.0) - 0.68;
+  float b = two.x, sweep = max(two.y - 0.5, -0.2), patch_ = 0.7 * field(r * 0.4, 3.0) + 0.5 * field(r * 1.1, 9.0) + 0.16 * field(q * 4.3, 5.0) - 0.68;
+  // The scan has a score of dark holes as wide as a thumb: one here and there is left whole, where the slab dried last, and over most of them lies cement. Else they come back every 2.5 m.
+  float a = max(textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, 0.335 - 0.5 * max(patch_, 0.0));
   // From a step off its clouds are too wide to be seen as clouds, and would only blur it: what counts there is what is small, its sand, its pores and its scratches.
   float wide_ = near ? mix(0.4, 1.0, smoothstep(1.5, 4.5, distance(uEye, p))) : 1.0;
   float cloud = (0.55 * a * a + 0.45 * mix(${f(SAND)}, b * b, wide_)) / ${f(SAND)} * (1.0 + wide_ * (0.3 * sweep + 0.4 * patch_));
   // Close by the scan runs out of dots: the sand in it is told by the same scan, finer.
   float fine = SMALL && near ? 1.0 - smoothstep(0.0012, 0.0035, dot_) : 0.0;
-  if (fine > 0.0) { float c = textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r; cloud *= 1.0 + fine * 0.6 * (c * c / ${f(SAND)} - 1.0); }
+  if (fine > 0.0) { float c = max(textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r, 0.3); cloud *= 1.0 + fine * 0.6 * (c * c / ${f(SAND)} - 1.0); }
   // Sand in the cement, and pinholes where there was air: further off all that is left of them is that no floor is smooth. The moving picture
   // looks once at each dot, and would boil with them.
   float see = !SMALL || !near ? 0.0 : uRest > 0.5 ? 1.0 : 1.0 - smoothstep(0.0009, 0.0022, dot_), hole = 0.0;
@@ -268,7 +271,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   vec2 across = vec2(-l.along.y, l.along.x);
   dx = vec2(dot(dx, l.along), dot(dx, across));
   dy = vec2(dot(dy, l.along), dot(dy, across));
-  vec2 w = max(abs(dx) + abs(dy), 1e-4);
+  vec2 w = max((uRest > 0.5 ? 1.4 : 1.0) * (abs(dx) + abs(dy)), 1e-4);  // a joint is no sharper than a lens draws it
   vec4 lot = owns(l, 1), lot2 = owns(l, 2);
   vec2 turn = vec2(lot.x < 0.5 ? -1.0 : 1.0, lot.y < 0.5 ? -1.0 : 1.0);
   if (MARBLE) turn.y = turn.x;  // turned half round its veins still run the way of all the others: turned over they would not

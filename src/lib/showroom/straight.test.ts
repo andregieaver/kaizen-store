@@ -419,7 +419,7 @@ describe("the service door", () => {
     const smoothstep = (a: number, b: number, x: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (x - a) / (b - a))));
     const given = {
       uLeaf: { x: x0, y: z0, z: dx, w: dz }, uWalls: [0, 1].map((i) => (([x, y, z, w]) => ({ x, y, z, w }))(plan.rooms[i] ? [plan.rooms[i].cx - plan.rooms[i].x / 2, plan.rooms[i].cx + plan.rooms[i].x / 2, plan.rooms[i].cz - plan.rooms[i].z / 2, plan.rooms[i].cz + plan.rooms[i].z / 2] : [0, 0, 0, 0])),
-      LINED, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
+      LINED, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, length: ({ x, y }: { x: number; y: number }) => Math.hypot(x, y), smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
     };
     return new Function(...Object.keys(given), `${words}\nreturn { wallMet, toWall };`)(...Object.values(given)) as { wallMet: (s: { tone: number }, p: { x: number; y: number; z: number }, wide: number) => void; toWall: (q: { x: number; y: number }) => number };
   };
@@ -469,6 +469,23 @@ describe("the service door", () => {
     const { plan } = room(20), { south, north, x } = plan.passage!, there = { x: x / 2 - 0.2, y: (south + north) / 2 };
     expect(told(plan, false).toWall(there)).toBeCloseTo(0.2 - SKIRT.thick, 9);
     expect(told(plan).toWall(there)).toBeGreaterThan(1);
+  });
+
+  it("goes on without a step from before a wall to before the opening in it and through the passage, or what is worn along the wall would end in a straight line", () => {
+    const { plan } = room(20), { south, north, x } = plan.passage!, tenth = 1e-4;
+    for (const lined of [true, false]) {
+      const { toWall } = told(plan, lined), [low, high] = [Math.min(south, north), Math.max(south, north)];
+      let most = 0;
+      // Three metres into either room and all through the passage; the edge of the opening itself, and both its ends, are among the places.
+      for (const along of [-1.7, -1.2, -x / 2, -0.6, 0.013, 0.6, x / 2, 1.2, 1.7]) for (let z = low - 3; z <= high + 3; z += 0.0317) {
+        if (Math.abs(along) >= x / 2 && z > low - 0.01 && z < high + 0.01) continue; // the wall itself
+        const at = (dx: number, dz: number) => toWall({ x: along + dx, y: z + dz });
+        if (Math.abs(along) > x / 2 || z < low || z > high) most = Math.max(most, Math.abs(at(-tenth, 0) - at(tenth, 0)));
+        most = Math.max(most, Math.abs(at(0, -tenth) - at(0, tenth)));
+      }
+      for (const z of [low, high]) for (const along of [-0.9, -0.3, 0.013, 0.7]) most = Math.max(most, Math.abs(toWall({ x: along, y: z - tenth }) - toWall({ x: along, y: z + tenth })));
+      expect(most).toBeLessThan(0.0015);
+    }
   });
 });
 
