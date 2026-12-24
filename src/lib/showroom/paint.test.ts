@@ -74,6 +74,21 @@ describe("the joint between a wall and the ledge", () => {
   });
 });
 
+describe("the opening in the roof, as matt paint shows it", () => {
+  it("is the one over the room a place is in, and the only one where there is one room: the further half of that has no other", () => {
+    const further = run(/vec4 roof = uRoof\[([^\]]+) \? 1 : 0\];\n  float sum/), over = (z: number, uDoor: object) => further({ q: { z }, uDoor });
+    const way = { y: 2.6, w: north };
+    expect([over(north - 0.1, way), over(north + 0.1, way), over(south + 0.1, way)]).toEqual([true, false, false]);
+    for (const z of [-3, 3]) expect(over(z, { y: 0, w: 0 })).toBe(false);
+  });
+
+  it("is left out of the pictures a wall of any shine looks its room up in: it is reckoned by itself, and would be there twice", () => {
+    const shut = run(/roundSeen\(at_, to, [^;]+ \? (mix\(0\.01, [^?:]+\)) : 0\.0\), part\)/);
+    const mix = (a: number, b: number, t: number) => a + (b - a) * t, smoothstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    for (let rough = 0.1; rough < 1; rough += 0.1) expect(Math.ceil(shut({ mix, smoothstep, s: { rough } })), `${rough.toFixed(1)} rough`).toBe(1);
+  });
+});
+
 describe("a power", () => {
   // Two ways that are the same have a product that is a hair over one, and a card may reckon a power by way of a logarithm: of less than nothing that is no number, and a glow spreads it over the picture.
   it.each([["the room", PHOTO_FRAGMENT], ["the lettering", LETTERS_FRAGMENT]])("is taken of nothing that can be below nought (%s)", (_, text) => {
