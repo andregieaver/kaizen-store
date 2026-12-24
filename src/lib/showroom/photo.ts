@@ -657,6 +657,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uUsual.value = usual;
     balance(options);
     film.uniforms.uGlow.value = look.glow;
+    half.uniforms.uBeyond.value = look.beyond;
     film.uniforms.uCorners.value = look.corners;
     return Promise.all([mixLights(), options.mood === "spotlight" ? null : clouds(), look.sun[1] > 0 ? dawns() : null]).then(() => undefined);
   }
@@ -714,7 +715,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // What the ordinary look showed last, laid over this one: the same program, in the screen's own colours.
   const last = Object.assign(pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } }), laidOver);
   const summed = () => sums[count % sums.length].texture;
-  const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
+  const half = pass(S.HALF_FRAGMENT, { ...outer, uOpen: uniforms.uOpen, uBeyond: { value: 0 }, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
   const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
   const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
