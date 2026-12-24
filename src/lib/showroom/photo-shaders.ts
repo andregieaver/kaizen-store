@@ -824,7 +824,7 @@ void main() {
   if (picture) {
     // Its own colours are made to be seen whole. In a dot that it shares with a frame's lip, half of them would be yellow where its paper is cream: there it stands as any other thing does.
     vec2 q = (vAt - 0.5) * vSize, lip = uHalf - uBar - abs(q);
-    float shared = OF == ${id("work")} ? 1.0 - smoothstep(0.4, 1.3, min(lip.x, lip.y) * max(dot(V, N), 0.2) / wide) : 0.0;
+    float shared = OF == ${id("work")} ? 1.0 - smoothstep(0.2, 0.9, min(lip.x, lip.y) * max(dot(V, N), 0.2) / wide) : 0.0;
     // ownColour evens the light out a little. But a lamp's pool lies on a work as it lies on the wall, and by that one sees that it hangs there: so within it the light falls off in full, and only a
     // middling light is left as it was.
     float light = max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.01) / 1.15;
