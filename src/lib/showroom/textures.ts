@@ -1187,8 +1187,11 @@ export function sticker(text: string, colour: string, fonts: Pick<Fonts, "body">
 /** The same for a wall's lettering: so large, a browser's own serif or sans-serif is known at once for what it is. A sign-maker without other orders cuts this one, and every system has it or its twin. */
 export const signType = (font: string) => (/^\s*["']?(serif|sans-serif|ui-serif|ui-sans-serif|system-ui|times( new roman)?|arial|helvetica)["']?\s*(,|$)/i.test(font) ? '"Helvetica Neue", Helvetica, Arial, sans-serif' : font);
 
+/** Letters that stand each by itself, as those of many scripts do not. */
+const standsAlone = (words: string) => /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\P{L}]*$/u.test(words);
+
 /** The line under it: in capitals, its letters apart, and in cut film further still. There the letters of a script that joins them, or has no capitals, are left as they are. */
-export const spread = (line: string, cut: boolean) => (cut && !slants(line) ? line : line.toUpperCase().split("").join("\u200a".repeat(cut ? 5 : 3)));
+export const spread = (line: string, cut: boolean) => (cut && !standsAlone(line) ? line : line.toUpperCase().split("").join("\u200a".repeat(cut ? 5 : 3)));
 
 /**
  * The store's name as lettering for the wall a visitor arrives by: white on clear, to be tinted. `cut`: for the photoreal look (D1080), as a sign-maker sets it, a large line's letters closer
@@ -1205,7 +1208,7 @@ export function lettering(name: string, line: string | undefined, fonts: Fonts, 
   let size = cut ? 190 : 210;
   const large = () => {
     g.font = `500 ${size}px ${cut ? signType(fonts.display) : fonts.display}`;
-    if (cut && slants(name)) g.letterSpacing = `${(-0.022 * size).toFixed(1)}px`;
+    if (cut && standsAlone(name)) g.letterSpacing = `${(-0.022 * size).toFixed(1)}px`;
   };
   large();
   while (g.measureText(name).width > width - 80 && size > 60) {
