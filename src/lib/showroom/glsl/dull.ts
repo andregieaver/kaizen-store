@@ -22,8 +22,9 @@ export const DULL_FROM = 0.05;
  * window's bars before a garden. So what is gathered for one is pressed too, by so much of its light as the coat throws back.
  */
 export const PRESSES = 0.4;
-/** How many places each dot gathers from. */
+/** How many places each dot gathers from, and which way the first of them lies: from here on they lean up and down as the rays of a picture at rest do. */
 const TAPS = 16;
+const START = 3.9;
 /** On the move so many of what is lit gets a ray each, the last of them a strip: in the small picture, and in the large. */
 const LOOKED_FOR = [3, 2] as const;
 
@@ -167,6 +168,12 @@ uniform mat3 uWays;                  // from a place in the picture to the way i
 uniform vec3 uEye;
 uniform float uTall;                 // how many times further this floor strays what it mirrors up and down than aside (floor.ts)
 vec2 placed(vec3 p) { vec4 q = uSees * vec4(p, 1.0); return 0.5 + 0.5 * q.xy / q.w; }
+// How often a look seen from so flat, c, leans down by leans, against how often it goes straight back (facet() at rest). Of a wavy floor's little mirrors one sees more of those that lean
+// towards one, and the others send the look into the floor. So what stands far off is not only drawn out on it, it lies further off than it would in a mirror.
+float often(float c, float leans, float a) {
+  float h = c - leans, back = 2.0 * h - c;
+  return back <= 0.0 ? 0.0 : h * (0.04 + 0.96 * pow(max(1.0 - h, 0.0), 5.0)) * back / (back + sqrt(back * back + a * a));
+}
 void main() {
   // Beside a mirror's edge a dot goes by the mirror next to it: the large picture reads between the two.
   float beside = 0.0, much = textureLod(uSeen, vUv, 0.0).a;
@@ -184,17 +191,17 @@ void main() {
   float wide = 2.0 * rough * rough * far / whole, step_ = 0.01 * whole;
   vec2 here = placed(at), size = vec2(textureSize(uSeen, 0));
   vec2 along = (placed(at + up * step_) - here) / 0.01 * wide * uTall, across = (placed(at + side * step_) - here) / 0.01 * wide * c;
-  float dots = sqrt(length(along * size) * length(across * size) * 0.92 * 3.14159 / ${TAPS}.0);
+  float dots = sqrt(length(along * size) * length(across * size) * 0.92 * 3.14159 / ${TAPS}.0), a = rough * rough * uTall;
   vec4 sum = vec4(0.0);
   for (int i = 0; i < ${TAPS}; i++) {
-    float u = (float(i) + 0.5) / ${TAPS}.0 * 0.92, r2 = u / (1.0 - u), r = sqrt(r2), turn = 2.39996 * float(i) + 0.6;
-    vec2 q = vUv + r * (cos(turn) * along + sin(turn) * across);
+    float u = (float(i) + 0.5) / ${TAPS}.0 * 0.92, r2 = u / (1.0 - u), r = sqrt(r2), turn = 2.39996 * float(i) + ${START};
+    vec2 lies = r * vec2(cos(turn), sin(turn)), q = vUv + lies.x * along + lies.y * across;
     float level = log2(max(dots * (1.0 + r2), 1.0));
     vec4 seen = textureLod(uSeen, q, level);
     if (seen.a < 0.02) continue;
     // What lies nearer to the mirror than this dot's own ray went is met by rays that lean further: it counts for less, and spreads less.
     float met = max(textureLod(uFar, q, level).x / seen.a, 0.001), lean = (off + met) / met * far / whole, l2 = lean * lean, share = (1.0 + r2) / (1.0 + l2 * r2);
-    sum += seen * min(l2 * share * share, 3.0);
+    sum += seen * min(l2 * share * share, 3.0) * (uTall > 1.0 ? often(c, lies.x * a, a) : 1.0);
   }
   // The lamps: the dot's own, or those of the mirror's dots around it.
   vec4 lamps = vec4(0.0);

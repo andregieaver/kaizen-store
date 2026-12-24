@@ -31,6 +31,7 @@ import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, whiteMetal } from "./options";
 import type { RoomOptions, Triple } from "./options";
+import { FADED, FIRST, lingers } from "./pace";
 import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
@@ -52,9 +53,8 @@ import type { DrawnPiece, RoofNumbers, View } from "./straight";
 import type { PlaqueCell } from "./textures";
 import { allAlong, tracePieces, tracesOf } from "./worn";
 
-/** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
-const FIRST = 6;
-const FADE = 30;
+/** Whoever walks on takes it along until what is two metres off has moved by so many dots. */
+const LEAVES = 2.5;
 /** How far beside one another those pictures are taken, in dots: the bell's own measure. */
 const BESIDE = 0.4;
 /** How far off a piece may be from the room the light was traced for, in metres. */
@@ -901,7 +901,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // What the ordinary look showed last, laid over this one: the same program, in the screen's own colours.
   const last = Object.assign(pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } }), laidOver);
   const summed = () => sums[count % sums.length].texture;
-  const half = pass(S.HALF_FRAGMENT, { ...outer, uOpen: uniforms.uOpen, uBeyond: { value: 0 }, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
+  const { uMoving, uMoves } = film.uniforms;
+  const half = pass(S.HALF_FRAGMENT, { ...outer, uMoving, uMoves, uOpen: uniforms.uOpen, uBeyond: { value: 0 }, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
   const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye, uTall: { value: 1 } });
   const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked, uPresses: { value: 0 } });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
@@ -909,7 +910,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const halves = [0, 1, 2, 3, 4, 5, 6].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
   film.uniforms.uAround.value = halves[0].texture;
   const { uEye, uHung, uLensLit } = uniforms;
-  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen: { value: 0 }, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
+  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen: { value: 0 }, uEye, uFrom: half.uniforms.uFrom, uMoving, uMoves, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
   const glares = new THREE.Mesh(whole, glare);
   glares.frustumCulled = false;
   const dazzle = new THREE.Scene();
@@ -1125,16 +1126,18 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   /** Puts the picture on the screen: `moves` is how much of the moving one is still shown over the one at rest; `again`: it is the finished one, shown before. */
   function show(camera: THREE.PerspectiveCamera, moves: number, again = false) {
-    lookOut(camera, again || count > 0 || moves < 1, again);
+    lookOut(camera, again || count > 0, again);
     const now = performance.now();
+    const still = count > 0 ? summed() : stood?.picture;
+    uMoving.value = moving!.texture;
+    uMoves.value = moves;
+    film.uniforms.uStill.value = still ?? moving!.texture;
     if (look && look.glow > 0 && (!again || now - glowed > GLOW_GAP)) {
       glowed = now;
-      if (moves > 0.5 || count === 0) scatter(camera, moving!.texture, moving!.width, moving!.height);
-      else scatter(camera, summed(), shot!.width, shot!.height);
+      // Of both pictures, as long as both are shown: a lamp's glare that changed over at once would give the moment away.
+      if (still && moves < 1) scatter(camera, still, sums[0].width, sums[0].height);
+      else scatter(camera, moving!.texture, moving!.width, moving!.height);
     }
-    film.uniforms.uMoving.value = moving!.texture;
-    film.uniforms.uStill.value = count > 0 ? summed() : moving!.texture;
-    film.uniforms.uMoves.value = moves;
     film.uniforms.uWalked.value.set(moving!.width, moving!.height);
     renderer.getDrawingBufferSize(size);
     film.uniforms.uAspect.value = size.x / size.y;
@@ -1150,10 +1153,22 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     picture.dispose();
     leaving = null;
   }
-  const movesNow = () => {
-    const t = Math.min(1, Math.max(0, (count - FIRST) / FADE));
-    return 1 - t * t * (3 - 2 * t);
-  };
+  let stops = 0; // when the first picture of the one at rest was made
+  const movesNow = () => lingers(count, performance.now() - stops);
+  let stood: { picture: THREE.Texture; much: number; from: THREE.Matrix4 } | null = null; // the picture at rest that the visitor walks away from, how much of it was on show, and from where
+  /** How much of a walk's own picture is shown. A walk begins by less than a dot a picture, and what was seen at rest, put aside with the first of them, was seen to change: so it goes as the view leaves it. */
+  function goes(camera: THREE.PerspectiveCamera): number {
+    if (!stood) return 1;
+    const p = camera.projectionMatrix.elements;
+    const back = stood.from.clone().invert();
+    const off = [-0.8, 0, 0.8].map((at) => {
+      const q = new THREE.Vector3(at, at, p[14] / 2 - p[10]).applyMatrix4(back).applyMatrix4(seenFrom);
+      return Math.hypot((q.x - at) * size.x, (q.y - at) * size.y) / 2;
+    });
+    const left = stood.much * (1 - Math.max(...off) / LEAVES);
+    if (left <= 0) stood = null;
+    return Math.min(1, 1 - left);
+  }
 
   /** What the camera does for what is in the picture. By day it closes, by so many stops, where that is mostly sky or sunlit floor. In a dark room it opens, from 0 to 1, where no lit work is in it. */
   function asks(camera: THREE.PerspectiveCamera): [number, number] {
@@ -1222,6 +1237,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** One picture while the visitor moves. `open`: how far their eye has opened up in the dark. `share`: how many of the page's dots each way it is drawn with; `thrift`: and that is not few enough. */
   function move(camera: THREE.PerspectiveCamera, open: number, { share, thrift }: { share: number; thrift: boolean }) {
     renderer.getDrawingBufferSize(size);
+    if (stale || !fits(sums[0] ?? null, size.x, size.y)) stood = null;
+    else if (count > FIRST) stood = { picture: summed(), much: 1 - movesNow(), from: seenFrom.clone() };
     // By steps of eight dots: a new picture to draw in is made only where the change is worth one.
     const [w, h] = share > 0.995 ? [size.x, size.y] : [size.x, size.y].map((dots) => Math.max(8, 8 * Math.round((dots * share) / 8)));
     const samples = thrift && !coded ? 2 : edges(w * h);
@@ -1249,7 +1266,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     count = 0;
     stale = false;
     seenFrom.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-    show(camera, 1);
+    renderer.getDrawingBufferSize(size);
+    show(camera, goes(camera));
   }
 
   const settled = (camera: THREE.PerspectiveCamera) => {
@@ -1273,7 +1291,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (count >= most || !has(1) || !has(2)) {
       // As long as there is none the walk's own is drawn once more, as fine as it comes.
       if (count < most && (!fits(moving, size.x, size.y) || uniforms.uThrift.value)) move(camera, openNow, { share: 1, thrift: false });
-      else show(camera, count === 0 ? 1 : movesNow(), true);
+      else {
+        const moves = count === 0 ? 1 : movesNow();
+        show(camera, moves, count === 0 || moves <= 0);
+        return count > 0 && moves > 0;
+      }
       return false;
     }
     if (!fits(shot, size.x, size.y)) {
@@ -1284,7 +1306,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       sums = (adds ? [0] : [0, 1]).map(() => new THREE.WebGLRenderTarget(size.x, size.y, { type, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }));
       count = 0;
     }
-    if (count === 0) mirrorGarden(camera, size.clone(), plan.mirrored.rest(size.x * size.y, dullLies()));
+    if (count === 0) {
+      stood = null;
+      stops = performance.now();
+      mirrorGarden(camera, size.clone(), plan.mirrored.rest(size.x * size.y, dullLies()));
+    }
     const base = camera.projectionMatrix.clone();
     // Each picture is a little beside the last: bell-shaped round the dot, for a spread that ends sharply lets a pattern finer than the dots through as rings.
     const share = (v: number) => v - Math.floor(v);
@@ -1504,10 +1530,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     lives: (camera: THREE.PerspectiveCamera, battery: boolean) => (!setup.calm() && outside.some((one) => one.moves() && one.seen(camera)) ? plan.outside(battery) : 0),
     /** How many pictures the one at rest is made of: fewer where each takes long, and none where a clean one would never come. */
     enough: (pictures: number) => {
-      most = pictures < (FIRST + FADE) / 2 ? 0 : Math.max(FIRST + FADE + 1, Math.min(plan.pictures, Math.round(pictures)));
+      most = pictures < FADED / 2 ? 0 : Math.max(FADED + 1, Math.min(plan.pictures, Math.round(pictures)));
     },
     /** How long the next picture at rest may wait, in milliseconds: the first have to take the walk's place at once. `battery`: the device runs on one. */
-    wait: (battery: boolean) => (count > FIRST + FADE && (setup.phone || battery) ? plan.gently : 0),
+    wait: (battery: boolean) => (count > FADED && movesNow() <= 0 && (setup.phone || battery) ? plan.gently : 0),
     dirty: () => {
       stale = true;
     },

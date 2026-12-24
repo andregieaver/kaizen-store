@@ -114,9 +114,9 @@ it("gives a frame no ghost in a mirror where a sheet of the wall ends just besid
   // The shader's own lines by which a look that goes past the end of one piece shares its dot with what lies there, run here: what the first has of the dot, all told, if it took so much of
   // it by itself, its end is five metres off, and the next thing so far.
   const words = /float beyond_ =[\s\S]*?break;/.exec(PHOTO_FRAGMENT)![0].replaceAll("float ", "let ").replace("break;", "return takes + sum;");
-  const run = new Function("met", "past", "takes", `const from = 0, wide = 0.0026, reach = 9, uDot = 0.00064, again = true, nearer = 1, { min, max } = Math, distance = (a, b) => Math.abs(a - b);
-    let sum = 0, through = 1; ${words} } return takes + sum;`);
-  const has = (far: number, takes: number) => run({ far }, 5, takes) as number;
+  const run = new Function("met", "shares", "takes", `const wide = 0.0026, reach = 9, uDot = 0.00064, again = true, nearer = 1, { min, max } = Math;
+    let sum = 0, through = 1, beside = 0; ${words} } return takes + sum + beside;`);
+  const has = (far: number, takes: number, more = 0.5, alone = 0) => run({ far }, { x: more, y: alone, z: 5 }, takes) as number;
   // Where the wall's next sheet goes on, by where the middle of the dot lies.
   expect(has(5, 0.7)).toBeCloseTo(1, 6);
   expect(has(5, 0.2)).toBeCloseTo(0.7, 6);
@@ -124,6 +124,11 @@ it("gives a frame no ghost in a mirror where a sheet of the wall ends just besid
   expect(has(6, 0.2)).toBeCloseTo(0.2, 6);
   // And what stands out before the wall hides that end of the sheet, however little it does: there is no looking past it.
   expect(has(5 - STAND_OFF - FRAMES.black.depth, 0.2)).toBeCloseTo(1, 6);
+  // The cut edge of a work's card, thinner than a dot, has as much of it as the dots beside have of the card, and the picture has the rest: whole, it would be a white dot on that edge.
+  expect(has(5.002, 0, 0.6, 0.6)).toBeCloseTo(0.6, 6);
+  // The top of a skirting has no more than its own width, though its plane runs far back; and a thin rod before a wall is seen wider than that, or it would be lost.
+  expect(has(5.01, 0.05, 0.1, 0.6)).toBeCloseTo(0.15, 6);
+  expect(has(7, 0.05, 0.1, 0.6)).toBeCloseTo(0.65, 6);
 });
 
 describe("the cassettes of a mirror ceiling", () => {
