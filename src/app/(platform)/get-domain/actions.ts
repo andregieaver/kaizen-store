@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import type { FormState } from "@/components/admin/action-form";
+import { clientAddress } from "@/lib/client-address";
 import { langOfLocale, platformPath } from "@/lib/platform-lang";
 import { platformText } from "@/lib/platform-text";
 import { siteUrl } from "@/lib/site";
@@ -34,7 +35,7 @@ export async function startDomainCheckout(_state: FormState, form: FormData): Pr
   const email = z.email().safeParse(String(form.get("email") ?? "").trim());
   if (!email.success) return { status: "error", messages: [w.invalidEmail] };
   const h = await headers();
-  const address = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const address = clientAddress(h) || "unknown";
   const visitor = createHash("sha256").update(`${address}|${new Date().toISOString().slice(0, 10)}|kaizena-domain-start`).digest("hex").slice(0, 24);
   if (!(await startDomainAccount(email.data, visitor))) return { status: "error", messages: [w.tooMany] };
   let supabase;
