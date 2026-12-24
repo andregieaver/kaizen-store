@@ -23,6 +23,8 @@ export const OFF = 0.005;
 export const WIDER = 0.16;
 export const DEEPER = 0.007;
 export const GROWS = { from: 0.6, to: 1.6, wide: 0.03 };
+/** But works that belong together may hang two centimetres apart (`HUNG_CLOSE`): of the wall between it and the next one a frame takes at most this share, so three quarters of it are left. */
+const TAKES = 1 / 8;
 /** Labels are stuck on foam board so thick, in metres: thicker than the light was reckoned with (`CARD`), which is no less so for a millimetre and a half. */
 export const BOARD = 0.0045;
 /** And so far a label is off its place, up or down and to either side, at most. */
@@ -64,12 +66,12 @@ export function cutCards(pieces: readonly Piece[], works: readonly HungBox[], si
 }
 
 /** What is wider about its frame than the light was reckoned with, how much further out the frame's face stands, how much further off the wall the work hangs, and its top once more. */
-function built({ half, open, sheet }: HungBox, index: number) {
+function built({ half, open, sheet, free = Infinity }: HungBox, index: number) {
   // A frame with a mount in it is only wider: were its face further out, the mount and the glass would lie deeper in it.
   const mounted = open !== null && open.half[0] - sheet[0] > 0.01;
   const large = Math.min(Math.max((2 * Math.max(...half) - GROWS.from) / (GROWS.to - GROWS.from), 0), 1), bar = open === null ? 0 : half[0] - open.half[0];
   return {
-    more: open ? WIDER * bar * lot(index, 7) + Math.max(GROWS.wide - bar, 0) * large : 0,
+    more: open ? Math.min(WIDER * bar * lot(index, 7) + Math.max(GROWS.wide - bar, 0) * large, TAKES * free) : 0,
     face: open && !mounted ? DEEPER * lot(index, 8) : 0,
     off: OFF * lot(index, 6),
     top: Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)),

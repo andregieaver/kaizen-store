@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { asDrawn, ASIDE, BOARD, BY_EYE, byHand, cutCards, DEEPER, GROWS, LEANS, OFF, stuckOn, TOP, TURNED, WIDER } from "./by-hand";
-import { outerSize, planHanging } from "./hanging";
+import { HANGING, HUNG_CLOSE, outerSize, planHanging } from "./hanging";
 import { litRoom } from "./light-map";
 import { FRAMES, PLAQUE, PLAQUES, type Pair, type PlaqueKey, type Triple } from "./options";
 import { dot, long, solidRoom, type HungBox } from "./solid";
@@ -102,6 +102,24 @@ describe("a work as somebody hung it (D1080)", () => {
     }
     const thrown = Array.from({ length: 12 }, (_, i) => asDrawn(framed([0.4, 0.5], 0.02), i).deep[1]);
     expect(Math.max(...thrown) - Math.min(...thrown)).toBeGreaterThan(0.006);
+  });
+
+  it.each([["side by side", HUNG_CLOSE.between], ["one over the other", HANGING.over]] as const)("keeps clear of the next one %s, however close they hang and however large they are", (how, gap) => {
+    const over = how === "one over the other", size = { width: 1.6, height: 0.9, bare: false }, { w, h } = outerSize(size.width, size.height, FRAMES.black);
+    const pin = (i: number) => ({ room: 0, wall: "north" as const, s: over ? 0 : i * (w + gap), y: over ? 0.7 + i * (h + gap) : 1.5 });
+    const plan = planHanging([0, 1].map((i) => ({ w, h, pin: pin(i) })), { rooms: 1, ...(over ? {} : HUNG_CLOSE) });
+    const { works } = solidRoom(plan, [size, size], { frames: "black", passage: "none", plaques: over ? "beside" : "below" });
+    const [a, b] = plan.placements;
+    expect(over ? b.y - a.y - h : b.s - a.s - w).toBeCloseTo(gap, 6);
+    // Whichever frames they were given.
+    for (let i = 0; i < 40; i += 1) {
+      const [mine, next] = [asDrawn(works[0], i), asDrawn(works[1], i + 1)], k = over ? 1 : 0;
+      expect(gap - (mine.half[k] - works[0].half[k]) - (next.half[k] - works[1].half[k])).toBeGreaterThanOrEqual(0.75 * gap - 1e-9);
+      expect(mine.half[0]).toBeGreaterThan(works[0].half[0]);
+    }
+    // And a work with a wall to itself is as wide as it ever was.
+    const [alone] = solidRoom(planHanging([{ w, h }], { rooms: 1 }), [size], { frames: "black", passage: "none", plaques: "beside" }).works;
+    expect(asDrawn(alone, 0).half[0] - alone.half[0]).toBeGreaterThanOrEqual(GROWS.wide - FRAMES.black.bar);
   });
 
   it("leaves its lamp where it is", () => {

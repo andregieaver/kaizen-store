@@ -78,8 +78,9 @@ export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple
  * A work as something in the way of its lamp's light, in its own measure (to its right, up, out from the wall; `at` is its middle on the wall
  * and `x` its right): half its size with the frame, where it starts and ends out from the wall, half the opening in its frame and how far out the
  * card or the picture in there lies (null: it has no frame), the middle of its plaque and half that card's size, and half the size of the picture itself.
+ * `free`: how much of the wall is bare between it and the nearest other work there, beside it or over it.
  */
-export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; cut: Pair; sheet: Pair }
+export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; cut: Pair; sheet: Pair; free?: number }
 /** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
 export interface SolidWork { width: number; height: number; bare: boolean }
 export interface SolidChoices extends BlindsAsked {
@@ -627,6 +628,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const [pw, ph] = [work.width / 2, work.height / 2];
     const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high, placement.rows);
     const deep = canvas ? (frame.bar ? BARE.depth : frame.depth) : frame.depth;
+    const apart = (q: HungWork) => Math.max(Math.abs(q.s - placement.s) - (q.w + placement.w) / 2, Math.abs(q.y - placement.y) - (q.h + placement.h) / 2);
     hungBoxes.push({
       at: p.o,
       x: p.x,
@@ -636,6 +638,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       card: [label.x, label.y],
       cut: [PLAQUE.wide / 2, CARD.high / 2],
       sheet: [pw, ph],
+      free: plan.placements.reduce((least, q, k) => (k !== i && q.room === placement.room && q.run === placement.run ? Math.min(least, Math.max(apart(q), 0)) : least), Infinity),
     });
     const picture = (z: number) => sheet("work", placeIn(p, -pw, -ph, z), times(p.x, 2 * pw), [0, 2 * ph, 0], FINE.work, { ...mine, at: [0, 0, 1, 1] });
     if (canvas) {
