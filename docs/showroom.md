@@ -66,7 +66,9 @@ designs come later.
   starts a trace and never waits for one: saving from inside the room asks at once, and the every-minute pages job asks for every other way a
   page is published, for works that come, go or change their size, and again for one that failed; at most 25 a day for a store and 100 for
   all, about 5 US cents each. Mood, dimmers, lamp colours, shine and grain change on the light that is there, at once. A visitor
-  downloads about 1.8 MB for the room's own light, 0.4 MB for the materials all such rooms share and up to 0.4 MB for its floor; the ordinary look comes first and stays.
+  downloads about 1.8 MB for the room's own light, 0.4 MB for the materials all such rooms share and up to 0.4 MB for its floor. With a graphics
+  card the door waits 4 s for this look alone, and mostly the ordinary one is never drawn (`PHOTO_WAIT`); otherwise the ordinary one comes first
+  and this one is laid over it; without a card, or where it proves too slow, the ordinary one stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
   leaves out exactly that, and `straight.test.ts` holds the two together. The strips over the ledge start out at a twentieth of what their dimmer gives
@@ -75,7 +77,9 @@ designs come later.
   ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
   (`cameraFor()`), further down for a picture full of sky or sun (`closesFor()`), and by up to 1.3 stops further open, over about a second, where
   the visitor stands in a dark room with nothing lit before them (`widensFor()`). Over it all lies a camera's noise, still and under one of a
-  screen's 255 steps (`film.ts`). A change to what the tracer does raises `TRACER` in
+  screen's 255 steps (`film.ts`). The rails, the lamps and the bars in the roof are white where walls and ceiling are both pale and without a colour of
+  their own, and black elsewhere and under a mirror (`whiteMetal()`): judges gave the same wide view 64 of 100 with white ones and 47 with black. No
+  option, and no new light: the tracer is told of black ones either way. A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
 - **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`), with a round steel handle that turns back to the leaf (`HANDLE`), a lock
@@ -89,15 +93,15 @@ designs come later.
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone (blocks of 7 by 42 cm), marble, dark limestone and
-  chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade, a
-  shine, a wear and a slight lean of its own (one tile in eight lies askew), so what the floor mirrors breaks from piece to piece and nothing repeats in two rooms. No two
+  chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade of
+  its own, and nothing repeats in two rooms. One coat of finish lies over them all: from piece to piece it hardly differs, so a wall, a doorway or a work stands whole in it. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
-  up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, rounds of the machine that show in the sheen, a hairline
-  crack in some panels, sawn cuts with worn edges, and a duller strip along the walls; close by, while the visitor
-  stands still, sand and pinholes of a millimetre or two. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
-  round, and its cuts share that room out. The works and the walls between them stand in wood and concrete as tall soft shapes that come up to the visitor's feet: a finish lies
-  in waves, so it strays what it mirrors two to three times further up and down than aside (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
+  up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, a hue that wanders a little, a hairline
+  crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls; close by the clouds fade and, while the visitor
+  stands still, there are sand, a scratch or two and pores of one to four millimetres. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
+  round, and its cuts share that room out. The walls, the dark panel of a passage and the works stand in every floor but the mirror as tall soft shapes: a finish lies
+  in waves, so it strays what it mirrors about two times further up and down than aside (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts`) and the owner's colour stays what bounces.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
   ordinary look. Chequered tiles are two honed stones, the one four or five times lighter than the other; only the end of the grain slider makes a chessboard of them.
@@ -170,7 +174,10 @@ designs come later.
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
   (`hungSize()`): its longest side is its product's longest side (D1050; on the wall at least 10 cm and at most 3 m,
-  `SHOWROOM_HUNG_CM`), or 70 cm for a work without a size (the owner's 20 to 200).
+  `SHOWROOM_HUNG_CM`). Works without a size all hang at one that suits the walls (D1080, `hungWorks()`): 110 cm with up to ten, less
+  as the walls fill, down to 70, and never so large that the rooms grow for it; the owner may set one size for them (20 to 200). While
+  there is a work for each of two rooms neither is bare: of two works the first hangs beside the passage, where a visitor looks as they
+  arrive, the other where it is seen through it.
 - **A work's own size (D1050)** is `product_variants.width_mm`, `height_mm` and `framed`, typed in the product editor. The room states
   what every variant on sale shares (`showroomFacts().sizes`, `.framed`): a print sold in three sizes states none and hangs by its
   picture's shape, and its own page says which size is which. The label says "50 × 70 cm · Framed", the decimal as the page's

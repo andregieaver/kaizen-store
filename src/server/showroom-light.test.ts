@@ -68,6 +68,7 @@ describe("the light of a room", () => {
       { wallShine: 0.9, wallGrain: 0.1, floorShine: 0.2, floorGrain: 0.9, ceilingShine: 1, ceilingGrain: 0 },
       { skylight: "tinted" },
       { surface: "canvas", canvasEdge: "white" },
+      { surface: "glass" },
       { glow: false, lens: false },
     ] satisfies ShowroomLook[])
       expect([look, key(look)]).toEqual([look, own]);

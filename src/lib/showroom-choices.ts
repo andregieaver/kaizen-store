@@ -27,7 +27,11 @@ export const SHOWROOM_FLOORS = ["concrete", "oak", "stone", "marble", "tiles", "
 export const SHOWROOM_TINTS = ["clear", "smoke", "amber", "gold"] as const;
 /** What holds a work (D1074): a frame, or `canvas` for none, where every work hangs as a canvas on its stretcher and no glass lies over it. */
 export const SHOWROOM_FRAMES = ["black", "oak", "white", "canvas"] as const;
-export const SHOWROOM_SURFACES = ["glass", "canvas"] as const;
+/**
+ * What a work is seen through (D1080): as it suits each work (a painting in oil without glass, a print behind it), or glass over every
+ * framed one, or none. The first is the room's own: a page keeps the key only where it says another.
+ */
+export const SHOWROOM_SURFACES = ["suits", "glass", "canvas"] as const;
 /** What the sides of a canvas without a frame show (D1076): the picture carried round them as it comes, or left white, or painted black. */
 export const SHOWROOM_CANVAS_EDGES = ["picture", "white", "black"] as const;
 /**
@@ -46,7 +50,7 @@ export type ShowroomMood = (typeof SHOWROOM_MOODS)[number];
 
 /**
  * How the owner set the room, every key optional: one left out is the room's own (daylight, chalk walls, a white ceiling, polished
- * concrete, black frames behind glass, warm lamps). Colours are `#rrggbb`; a shine, a grain and a dimmer run from 0 to 1. The room cleans
+ * concrete, black frames with glass where it suits the work, warm lamps). Colours are `#rrggbb`; a shine, a grain and a dimmer run from 0 to 1. The room cleans
  * what it is handed (`createRoom()`), so a look saved by an older version can never break it.
  */
 export type ShowroomLook = {
@@ -137,11 +141,12 @@ export type ShowroomHung = {
 /**
  * The works as the owner hung them by hand (D1068), by product id. `width` is how wide the rooms were then, in centimetres: they are
  * never narrower, so every wall is as long as it was. A work that is not named (one added to the collection since) hangs by the plan,
- * on the wall that is left free; a named work that left the collection is kept, for when it comes back.
+ * on the wall that is left free; a named work that left the collection is kept, for when it comes back. `side`: how long the longest side
+ * of the works nobody gave a size was then, in centimetres (D1080), where it was not `SHOWROOM_SIDE_CM.usual`.
  */
-export type ShowroomHanging = { width?: number; works: Record<string, ShowroomHung> };
+export type ShowroomHanging = { width?: number; side?: number; works: Record<string, ShowroomHung> };
 
-/** The longest side a work hangs at when its product has no size, in centimetres, and the least and most an owner may set. */
+/** The longest side a work comes with when its product has no size, in centimetres (the room hangs few of them larger, D1080), and the least and most an owner may set for them all. */
 export const SHOWROOM_SIDE_CM = { usual: 70, min: 20, max: 200 } as const;
 
 /**

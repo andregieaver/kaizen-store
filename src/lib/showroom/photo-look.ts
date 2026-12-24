@@ -315,11 +315,16 @@ const OAK: Triple = [0.42, 0.29, 0.17];
 const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
 const OAKEN = OAK.map((v, i) => v / SCANNED[i]) as Triple;
 
+/** The paint of rails, lamps and roof bars where they are white (`whiteMetal`), beside the black metal it takes the place of (`madeOf`). The tracer is told of black ones either way: so little paint is nothing to a room's light. */
+const LACQUERED: Triple = [63.3, 62.5, 60.8];
+/** The rails and the lamps beside plain black metal, lit from all round as satin lacquer is; and how much more of the light the lips of the track have, which look down. */
+export const railsOf = (white: boolean): [number, number, number, number] => (white ? [...LACQUERED, 1] : [1.5, 1.5, 1.5, 1.5]);
 /**
- * The bars under the roof's glass beside the lamps' metal: of anthracite paint, a little brown, with dust on it, for one as black as the lamps would stand against the sky like a hole. By day the
- * light comes from over them: what looks down has only that of the room, and the last number says how much more their edge right under the glass has.
+ * The bars under the roof's glass beside the same: black ones are of anthracite paint, a little brown, with dust on it, for as black as the lamps they would stand against the sky like a hole.
+ * By day the light comes from over them: what looks down has only that of the room, and the last number says how much more their edge right under the glass has.
  */
-export const barsOf = (day: boolean, bars: BarsKey): [number, number, number, number] => (bars === "white" ? [1, 1, 1, day ? 0.6 : 0] : day ? [3.6, 3.25, 2.8, 1.5] : [4.8, 4.3, 3.75, 0]);
+export const barsOf = (day: boolean, white: boolean, bars: BarsKey): [number, number, number, number] =>
+  bars === "white" ? [1, 1, 1, day ? 0.6 : 0] : white ? [...LACQUERED, day ? 0.6 : 0] : day ? [3.6, 3.25, 2.8, 1.5] : [4.8, 4.3, 3.75, 0];
 
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   const cloth = clothOf(options);

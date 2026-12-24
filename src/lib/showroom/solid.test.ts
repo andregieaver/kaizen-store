@@ -322,6 +322,8 @@ describe("the room as solid things", () => {
       expect(spots).toHaveLength(9);
       spots.forEach((a, i) => spots.slice(0, i).forEach((b) => expect(long([a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]])).toBeGreaterThan(0.12)));
       for (const spot of spots) expect(Math.abs(spot.at[0] - plan.placements[spot.work].x)).toBeLessThan(0.7);
+      // A sold work's sticker over its plaque ends where the work does: another may hang right above it.
+      if (plaques === "beside") for (const { half, card } of works) expect(card[1] + CARD.high / 2 + STICKER.gap + STICKER.high).toBeLessThanOrEqual(half[1] + 1e-9);
       // Each plaque's box against every work and every other plaque.
       const boxes = works.flatMap(({ half, card }, i) => [{ x: at[i].s, y: at[i].y, w: half[0], h: half[1] }, { x: at[i].s + card[0], y: at[i].y + card[1], w: PLAQUE.wide / 2, h: CARD.high / 2 }]);
       boxes.forEach((a, i) => boxes.slice(0, i).forEach((b) => expect(Math.max(Math.abs(a.x - b.x) - a.w - b.w, Math.abs(a.y - b.y) - a.h - b.h)).toBeGreaterThan(0.01)));
@@ -347,6 +349,22 @@ describe("the room as solid things", () => {
       const cards = sheets.filter(({ stuff, o }) => (stuff === "card" || stuff === "work") && (Math.abs(o[2] - south) < 0.1 || Math.abs(o[2] - north) < 0.1));
       expect(cards.length).toBeGreaterThanOrEqual(8);
       for (const card of cards) for (const [s, t] of [[0, 0], [1, 0], [0, 1], [1, 1]]) expect(Math.abs(at(card, s, t)[0])).toBeGreaterThan(x / 2 + 0.02);
+    }
+  });
+
+  it("keeps the switch by the passage clear of a label under the work that hangs there, and of its sticker", () => {
+    for (const y of [1.4, 1.5, 1.6]) {
+      const works = [{ w: 0.337, h: 0.46, pin: { room: 0, wall: "passage" as const, s: -1.4185, y } }, ...Array.from({ length: 6 }, () => ({ w: 0.7, h: 0.6 }))];
+      const plan = planHanging(works, { rooms: 2, ...HUNG_CLOSE });
+      const { sheets, works: hung } = solidRoom(plan, works.map(({ w, h }) => ({ width: w, height: h, bare: true })), { frames: "canvas", passage: "black", plaques: "below" });
+      const [p, { card }] = [plan.placements[0], hung[0]];
+      const label = { x: p.x + p.nz * card[0], y: p.y + card[1] };
+      const plates = sheets.filter(({ stuff, o, v }) => stuff === "plate" && Math.abs(o[2] - p.z) < 0.02 && Math.abs(v[1]) > 0.05);
+      expect(plates.length).toBeGreaterThan(0);
+      for (const plate of plates) {
+        const [x, high] = at(plate, 0.5, 0.5);
+        expect(Math.max(Math.abs(x - label.x) - PLAQUE.wide / 2, Math.abs(high - label.y) - CARD.high / 2)).toBeGreaterThan(0.04 + STICKER.gap + STICKER.high);
+      }
     }
   });
 

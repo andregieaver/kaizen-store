@@ -27,7 +27,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     floorGrain: FLOOR_GRAIN,
     floorTint: "clear",
     frames: "black",
-    surface: "glass",
+    surface: "suits",
     canvasEdge: "picture",
     passage: "black",
     count: setup.works.length,
@@ -38,6 +38,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     hang: [] as RoomOptions["hang"],
     plaques: "beside",
     atLeast: 0,
+    side: 0,
     garden: false,
     cornerWest: false,
     cornerEast: false,
@@ -71,16 +72,36 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
   return options;
 }
 
-/** The works as a room hangs them, one by one, and what holds each on its wall. A work the owner made larger or smaller (D1068) is that size from here on. */
-export function hungWorks<W extends Pick<RoomWork, "width" | "height" | "bare">>(works: readonly W[], options: RoomOptions): { shown: W[]; items: Work[] } {
+/** The longest side of a work nobody gave a size, in metres (D1080): as it comes (`hungSize()`), and the larger ones it may hang at, the largest first. */
+export const UNSIZED = { comes: 0.7, larger: [1.1, 1.05, 1, 0.95, 0.9, 0.85, 0.8, 0.75] };
+
+/**
+ * The works as a room hangs them, one by one, and what holds each on its wall. A work the owner made larger or smaller (D1068) is that size from here on.
+ *
+ * Works nobody gave a size (`unsized`) all hang at one size that suits the walls (D1080): the largest that leaves the rooms as small as they are with the works as
+ * they come. So a few hold a long wall, where 0.7 m is lost on it, and on full walls they are as they come. Works hung by hand keep the size they had then (`side`).
+ */
+export function hungWorks<W extends Pick<RoomWork, "width" | "height" | "bare" | "unsized">>(works: readonly W[], options: RoomOptions): { shown: W[]; items: Work[] } {
   const hungBy = (i: number) => options.hang[i % works.length] ?? null;
-  const shown = Array.from({ length: options.count }, (_, i) => {
-    const work = works[i % works.length];
-    const scale = hungBy(i)?.scale ?? 1;
-    return scale === 1 ? work : { ...work, width: work.width * scale, height: work.height * scale };
-  });
   const frame = FRAMES[options.frames];
-  return { shown, items: shown.map((work, i) => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin })) };
+  const at = (side: number) => {
+    const shown = Array.from({ length: options.count }, (_, i) => {
+      const work = works[i % works.length];
+      const scale = (hungBy(i)?.scale ?? 1) * (work.unsized ? side / UNSIZED.comes : 1);
+      return scale === 1 ? work : { ...work, width: work.width * scale, height: work.height * scale };
+    });
+    return { shown, items: shown.map((work, i) => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin })) };
+  };
+  const comes = at(options.side || UNSIZED.comes);
+  const byHand = options.atLeast > 0 || options.hang.some(Boolean);
+  if (byHand || !works.some((work) => work.unsized)) return comes;
+  const across = ({ items }: { items: Work[] }) => hangingOf(items, options, glazingOf(options)).rooms[0].x;
+  const least = across(comes);
+  for (const side of UNSIZED.larger) {
+    const larger = at(side);
+    if (across(larger) <= least) return larger;
+  }
+  return comes;
 }
 
 /** The glass on the garden an owner asked for, room by room. */

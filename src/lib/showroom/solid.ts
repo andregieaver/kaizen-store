@@ -6,7 +6,7 @@
 // A sheet is a flat four-sided piece: a corner (`o`) and its two edges (`u` and `v`), seen from the side `u × v` points to. A place on it
 // is told as (s, t), each from 0 to 1 along those edges.
 
-import { BARE, builtStretch, FRAMES, freeOnRail, matWidth, wallsOf } from "./hanging";
+import { BARE, builtStretch, FRAMES, freeOnRail, matWidth, onRail, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
 import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOF_BARS, SEAT_HIGH, WELL_DEEP } from "./options";
 import type { BarsKey, CeilingKey, Pair, PassageKey, PlaqueKey, RoomBench, Triple } from "./options";
@@ -193,11 +193,6 @@ export const unit = (a: Triple): Triple => times(a, 1 / (long(a) || 1));
 interface Place { o: Triple; x: Triple; y: Triple; z: Triple }
 const ROOM: Place = { o: [0, 0, 0], x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
 const placeIn = (p: Place, x: number, y: number, z: number): Triple => add(add(p.o, times(p.x, x)), add(times(p.y, y), times(p.z, z)));
-/** How far along its wall a work hangs from the wall's middle, and how far from there the rail over it reaches. */
-const onRail = (work: HungWork, room: PlanRoom, p: Place) => ({
-  along: p.x[0] * (work.x - room.cx) + p.x[2] * (work.z - room.cz),
-  reach: (Math.abs(p.x[0]) > 0.5 ? room.x : room.z) / 2 - RAIL_OFFSET - 0.06,
-});
 
 type Side = "x-" | "x+" | "y-" | "y+" | "z-" | "z+";
 const ALL: Side[] = ["x-", "x+", "y-", "y+", "z-", "z+"];
@@ -715,7 +710,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       glow(s * (w - inset), 0, [0, h - inset, 0], times(p.x, s));
       glow(0, s * (h - inset), times(p.x, w - inset), [0, s, 0]);
     }
-    const { along, reach } = onRail(placement, room, p);
+    const { along, reach } = onRail(placement, room, RAIL_OFFSET + 0.06);
     const two = Math.max(placement.w, placement.h) > LARGE && Math.abs(along) < reach; // beyond the rail's end both would hang in one place
     buildSpot(placement, room, i, i, p, two ? -1 : 0);
     if (two) seconds.push(() => buildSpot(placement, room, i, spots.length, p, 1));
@@ -730,7 +725,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     // Some way off to either side, but never by nothing.
     const off = (k: number, least: number, most: number) => Math.sign(by(k)) * (least + (most - least) * Math.abs(by(k)));
     const over = room.h - 0.21;
-    const { along, reach } = onRail(placement, room, p);
+    const { along, reach } = onRail(placement, room, RAIL_OFFSET + 0.06);
     // At most as far as halfway to the next work's lamp.
     const next = plan.placements.reduce((least, q, k) => (k !== i && q.room === placement.room && q.nx === placement.nx && q.nz === placement.nz ? Math.min(least, Math.hypot(q.x - placement.x, q.z - placement.z)) : least), Infinity);
     const free = placement.rows ? 0.25 : Math.min(0.42, next / 2 - 0.08);
@@ -855,8 +850,11 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       !(leaf && leaf.wall.name === wall.name && Math.abs(s - leaf.at) < LEAF.wide / 2 + LEAF.frame + 0.12) &&
       plan.placements.every((q) => {
         if (q.room !== room.index || q.nx !== wall.nx || q.nz !== wall.nz) return true;
-        const beside = Math.abs((q.x - wall.ox) * wall.dx + (q.z - wall.oz) * wall.dz - s) - q.w / 2;
-        return beside > 0.42 || Math.abs(q.y - y) - q.h / 2 > 0.2;
+        const aside = (q.x - wall.ox) * wall.dx + (q.z - wall.oz) * wall.dz - s;
+        const label = plaquePlace(choices.plaques, q.w, q.h, q.y, CARD.high, q.rows);
+        // The label's own place, with room for a sold work's sticker over it or under it.
+        const read = Math.abs(aside + label.x) - PLAQUE.wide / 2 > 0.15 || Math.abs(q.y + label.y - y) - CARD.high / 2 > 0.12;
+        return read && (Math.abs(aside) - q.w / 2 > 0.42 || Math.abs(q.y - y) - q.h / 2 > 0.2);
       });
     // A plate's own pattern is told from its middle, ten metres off for each kind: the shader draws its sockets or its rocker by it.
     // Whoever screwed it on had no level at hand: it hangs up to half a degree askew.

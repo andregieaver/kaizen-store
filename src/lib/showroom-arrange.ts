@@ -4,7 +4,7 @@
  * (`src/components/inline-edit/showroom-arrange.tsx`), never by a visitor's room.
  */
 import { roomHanging } from "./showroom";
-import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, type ShowroomHanging, type ShowroomHung } from "./showroom-choices";
+import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, SHOWROOM_SIDE_CM, type ShowroomHanging, type ShowroomHung } from "./showroom-choices";
 import { handWall, HANGING, sees, stretchAt, type HandLimits, type HangingPlan, type HangingRun, type HungWork, type Vec3 } from "./showroom/hanging";
 import type { Room } from "./showroom/options";
 
@@ -25,6 +25,16 @@ const tenth = (cm: number) => Math.round(cm * 10) / 10;
 /** The wall a hung work is on. */
 export const runOf = (plan: HangingPlan, work: Pick<HungWork, "room" | "run">): HangingRun | undefined =>
   plan.runs.find((run) => run.room === work.room && run.name === work.run);
+
+/**
+ * What a hanging by hand starts from (D1080): the works nobody gave a size keep the one they hang at now, however many works hang later. Named
+ * only where it is not the size they come in.
+ */
+export function startOf(room: Pick<Room, "workAtIndex">, count: number): ShowroomHanging {
+  const free = Array.from({ length: count }, (_, i) => room.workAtIndex(i)).find((work) => work?.unsized);
+  const side = free && Math.round(Math.max(free.width, free.height) * 100);
+  return { ...(side && side !== SHOWROOM_SIDE_CM.usual ? { side } : {}), works: {} };
+}
 
 /**
  * The works as the room hangs them now, as a page keeps them: every work shown is named with its wall, its place and its size, so what
@@ -49,7 +59,7 @@ export function hangingOf(plan: HangingPlan, ids: readonly string[], scales: rea
   }
   // Never narrower than the rooms were when the works were first hung by hand, to the millimetre above: a work made larger may make
   // them grow, and made smaller again lets them back.
-  return { width: kept?.width ?? Math.ceil(plan.rooms[0].x * 1000) / 10, works };
+  return { width: kept?.width ?? Math.ceil(plan.rooms[0].x * 1000) / 10, ...(kept?.side ? { side: kept.side } : {}), works };
 }
 
 /** Each work's size beside the size it comes in, in the works' order, as a hanging says it. */
@@ -71,7 +81,7 @@ export function hangKey(hang: ShowroomHanging | null | undefined): string {
       if (!at && (scale === undefined || scale === 1)) return [];
       return [[id, at ? [at.room, at.wall, at.x, at.y] : null, scale === undefined || scale === 1 ? null : scale]];
     });
-  return works.length === 0 ? "" : JSON.stringify([hang.width ?? null, works]);
+  return works.length === 0 ? "" : JSON.stringify([hang.width ?? null, works, ...(hang.side ? [hang.side] : [])]);
 }
 
 /** Where a line of sight meets the plane of a wall, on the wall or beyond its ends; null when it looks away from it. */

@@ -75,6 +75,8 @@ export type RoomOptions = LampSettings & {
   plaques: PlaqueKey;
   /** The rooms are never narrower than this, in metres: the width they had as the works were hung by hand. */
   atLeast: number;
+  /** The longest side, in metres, that the works nobody gave a size had as the works were hung by hand (D1080); 0: as they come. */
+  side: number;
   /** A garden outside (D1069): the first room's east wall is glass from floor to ceiling. */
   garden: boolean;
   /** A corner window by the entrance, on the visitor's left as they walk in (`cornerWest`) and on their right: each by itself. */
@@ -99,7 +101,7 @@ export interface RoomHang { pin?: Pin; scale?: number }
 export const HANG_SCALE = { min: 0.25, max: 4 };
 export type RoomChoices = Partial<RoomOptions>;
 /** One work to hang. `bare`: it is sold without a frame, and hangs without the room's. */
-export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[]; bare?: boolean }
+export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[]; bare?: boolean; /** Nobody gave it a size (D1080): it comes with a longest side of 0.7 m, and hangs as large as suits the walls (`hungWorks()`). */ unsized?: boolean }
 export interface RoomStats {
   fps: number | null;
   ratio: number;
@@ -379,8 +381,11 @@ export const INK_ON_LIGHT = "#2b2622";
 export const INK_ON_DARK = "#f6efe4";
 
 // What a work is seen through. Behind glass it mirrors a little of the room: the skylight and the LED strips
-// slide across it as the visitor moves. On canvas it shows its weave close up and a sheen from its spot.
+// slide across it as the visitor moves. On canvas it shows its weave close up and a sheen from its spot. As it
+// suits the work, a painting in oil hangs without glass in the photoreal look (`behindGlass()`); the ordinary
+// look has glass over it as over the others.
 export const SURFACES = {
+  suits: { label: "As it suits the work" },
   glass: { label: "Behind glass" },
   canvas: { label: "On canvas" },
 } satisfies Record<string, Choice>;
@@ -439,6 +444,17 @@ export const WELL_DEEP = 0.28; // the glass of a skylight lies this far above th
 export const RAIL_WIDE = 0.036; // the lamp rail, a metal profile that lies against the ceiling
 export const RAIL_HIGH = 0.034;
 export const FIXTURE_COLOUR = "#555452"; // the rails and the spots: black anodised metal, as light as it mirrors
+/** Whether a paint is pale and has hardly a colour of its own, by the six digits it is written with: its least part gives back half the light, and is not far under its largest. */
+const palePaint = (hex: string): boolean => {
+  const parts = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  return Math.min(...parts) > Math.max(187, 0.79 * Math.max(...parts));
+};
+/**
+ * Whether the photoreal look (D1080) paints a room's rails, its lamps and the bars in its roof white. In a pale room black ones are the hardest lines there are, and what an eye goes to that
+ * looks for something drawn: judges gave the same wide view 64 of 100 with white ones and 47 with black. Black goes with walls or a ceiling that are dark or have a colour of their own,
+ * and with a mirror overhead, which shows each of them twice. A garden window's frames are black either way.
+ */
+export const whiteMetal = ({ ceiling, ceilingColour, wallColour }: Pick<RoomOptions, "ceiling" | "ceilingColour" | "wallColour">): boolean => ceiling !== "mirror" && palePaint(ceilingColour) && palePaint(wallColour);
 // The glazing of a skylight, seen from below: T-bars of the black anodised metal the lamp rails and the window
 // frames are of. A bar's stem is `stem` wide and hangs `deep` under the glass (`slim` for the one down the
 // middle, which only steadies the bars across); the flange the panes lie on is `flange` wide and `plate` thick,
@@ -530,12 +546,12 @@ export type PlaqueKey = keyof typeof PLAQUES;
 /**
  * A plaque's middle from its work's own middle, in metres to the right and up. `w`, `h`: the work on the wall, its frame included; `y`:
  * how high the work's middle hangs; `high`: the plaque's own height; `rows`: works hang above one another on its wall, so a plaque
- * beside its work hangs no higher and no lower than the work does, and one under its work hangs `close` to it.
+ * beside its work hangs no higher and no lower than the work does, a sold work's sticker over it included, and one under its work hangs `close` to it.
  */
 export const plaquePlace = (where: PlaqueKey, w: number, h: number, y: number, high: number, rows = false): { x: number; y: number } => {
   if (where === "below") return { x: (PLAQUE.wide - w) / 2, y: -h / 2 - (rows ? PLAQUE.close : PLAQUE.under) - high / 2 };
   const most = rows ? Math.max(0, (h - high) / 2) : Infinity;
-  return { x: w / 2 + PLAQUE.off, y: Math.min(most, Math.max(-most, PLAQUE.y - y)) };
+  return { x: w / 2 + PLAQUE.off, y: Math.min(Math.max(-most, most - STICKER.gap - STICKER.high), Math.max(-most, PLAQUE.y - y)) };
 };
 /** A sold work's sticker (D1052), over the plaque from its left edge: how high, at most how wide (longer words make it lower), the wall between the two, and how much of its height its picture leaves clear at each edge. */
 export const STICKER = { high: 0.042, wide: 0.26, gap: 0.02, clear: 1 / 32 };
@@ -600,6 +616,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
     });
   }
   if (number(from.atLeast)) found.atLeast = clamp(from.atLeast, 0, 60);
+  if (number(from.side)) found.side = clamp(from.side, 0, 3);
   if (typeof from.plaques === "string" && Object.hasOwn(PLAQUES, from.plaques)) found.plaques = from.plaques;
   return found;
 }
