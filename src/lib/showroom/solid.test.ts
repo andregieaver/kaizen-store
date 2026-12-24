@@ -6,7 +6,7 @@ import { PLAQUE, PROUD, STICKER, type PassageKey, type Triple } from "./options"
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, beam, BENCH, benchesOf, benchPlace, CARD, cross, dot, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type Solid, type SolidWork } from "./solid";
+import { BACKING, beam, BENCH, benchesOf, benchPlace, CARD, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, PIN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -461,7 +461,7 @@ describe("the room as solid things", () => {
       const { plan, hung, solid } = room(count, "black", undefined, plaques);
       const [one] = plan.rooms;
       const leaf = leafOf(plan, plaques);
-      expect(levers(solid)).toHaveLength(leaf ? 15 : 0);
+      expect(levers(solid)).toHaveLength(leaf ? 123 : 0);
       if (!leaf) continue;
       const { wall, at, hinge } = leaf;
       const near = Math.min(at, wall.length - at) - LEAF.wide / 2;
@@ -483,9 +483,45 @@ describe("the room as solid things", () => {
       const moved = { ...plan, placements: plan.placements.map((p, i) => (i > 0 ? p : { ...p, room: one.index, nx: wall.nx, nz: wall.nz, x: wall.ox + at * wall.dx, z: wall.oz + at * wall.dz })) };
       const next = leafOf(moved, plaques);
       expect(next && next.wall.name === wall.name && Math.abs(next.at - at) < LEAF.wide).toBeFalsy();
-      expect(levers(solidRoom(moved, hung, { frames: "black", passage: "none", plaques }))).toHaveLength(next ? 15 : 0);
+      expect(levers(solidRoom(moved, hung, { frames: "black", passage: "none", plaques }))).toHaveLength(next ? 123 : 0);
     }
     expect([4, 6, 14, 20].some((count) => leafOf(room(count).plan, "beside") !== null)).toBe(true);
+  });
+
+  it("gives the door a handle of round steel, from its neck round a bend, along the bar and back towards the leaf: closed all round, and as thick everywhere", () => {
+    const { round, off, long: reach, bend, ends, thick } = HANDLE, low = off - bend;
+    for (const count of [6, 20]) {
+      const { plan, solid } = room(count), lit = litRoom(solid), { wall, at, hinge } = leafOf(plan, "beside")!;
+      const steel = { ...lit, pieces: lit.pieces.filter((piece) => piece.stuff === "plate" && Math.floor(piece.at[0] / 10 + 0.5) === LEVER) };
+      // Its middle line: how far from the neck towards the hinges, how far out from the leaf, and which way it runs there.
+      const line: [number, number, number, number][] = [];
+      for (let k = 0; k <= 10; k += 1) {
+        const [c, d, t] = [Math.cos((k * Math.PI) / 20), Math.sin((k * Math.PI) / 20), (k + 0.5) / 11];
+        line.push([0, thick + (low - thick) * t, 0, 1], [bend * (1 - c), low + bend * d, d, c], [bend + (reach - 2 * bend) * t, off, 1, 0], [reach - bend * (1 - d), low + bend * c, c, -d], [reach, ends + (low - ends) * t, 0, -1]);
+      }
+      const first = at - hinge * (LEAF.wide / 2 - LEAF.in);
+      const turned = (along: number, up: number, out: number): Triple => [along * hinge * wall.dx + out * wall.nx, up, along * hinge * wall.dz + out * wall.nz];
+      for (const [along, out, tx, tz] of line) {
+        const [mx, my, mz] = turned(along, LEAF.lever, out - LEAF.back), middle: Triple = [wall.ox + first * wall.dx + mx, my, wall.oz + first * wall.dz + mz];
+        for (let k = 0; k < 24; k += 1) {
+          const [c, d] = [Math.cos(((k + 0.3) * Math.PI) / 12), Math.sin(((k + 0.3) * Math.PI) / 12)], away = turned(-tz * c, d, tx * c), far = 1.4 * round;
+          const hit = met(steel, middle.map((v, i) => v + away[i] * far) as Triple, times(away, -1));
+          expect(hit, `${along.toFixed(3)} along, ${out.toFixed(3)} out`).not.toBeNull();
+          expect(dot(hit!.n, away)).toBeGreaterThan(0);
+          expect((far - hit!.far) / round).toBeGreaterThan(0.88);
+          expect((far - hit!.far) / round).toBeLessThan(1.06);
+        }
+      }
+      // And two hinges on the seam at the other side, which stand out before the frame.
+      const pins = lit.pieces.filter((piece) => piece.stuff === "plate" && Math.floor(piece.at[0] / 10 + 0.5) === LEVER + 1);
+      expect(pins).toHaveLength(20);
+      for (const { o, u, v } of pins) {
+        const p = [0, 1, 2].map((i) => o[i] + (u[i] + v[i]) / 2), along = ((p[0] - wall.ox) * wall.dx + (p[2] - wall.oz) * wall.dz - at) * hinge, out = (p[0] - wall.ox) * wall.nx + (p[2] - wall.oz) * wall.nz;
+        expect(Math.abs(along - LEAF.wide / 2 - PIN.out)).toBeLessThan(PIN.round);
+        expect(Math.abs(out - LEAF.proud - PIN.before)).toBeLessThan(PIN.round);
+        expect(Math.min(Math.abs(p[1] - PIN.from), Math.abs(LEAF.high - PIN.from - p[1]))).toBeLessThan(PIN.half + 1e-9);
+      }
+    }
   });
 
   it("hangs the door in a frame that closes round it: every look at it ends on its own pieces, and the wall is open behind them alone", () => {

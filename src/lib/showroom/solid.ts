@@ -131,15 +131,22 @@ export const BENCH = { half: [0.21, 0.8] as Pair, planks: 3, air: 0.021, thick: 
  * floor, in a frame of sheet steel whose face is so broad, stands so far before the wall, and hides so much of it round the opening.
  */
 export const LEAF = { wide: 0.9, high: 2.1, lever: 1.05, in: 0.07, back: 0.01, air: 0.007, frame: 0.055, proud: 0.014, hides: 0.025 };
+/**
+ * Its handle, of round steel: half so thick, its bar so far before the leaf and so long from the middle of its neck to that of its return, both ends bent so far round, and the return ending so far
+ * before the leaf, as they must where people walk by with sleeves and bags. It stands on a round plate half so wide and so thick; a second one, so much lower, holds the lock.
+ */
+export const HANDLE = { round: 0.01, off: 0.05, long: 0.122, bend: 0.018, ends: 0.012, plate: 0.026, thick: 0.008, lock: 0.072 };
+/** Its two hinges, each a pin in three rounds of steel: half so thick and half so high, its middle so far out from the leaf's edge and so far before the frame, and so high over the floor or under the leaf's top. */
+export const PIN = { round: 0.0085, half: 0.055, out: 0.0075, before: 0.004, from: 0.24 };
 /** Where in the veneer each slat is cut from: so much further along it than the one before, and as much of that across it as `across`; to the right and overhead from elsewhere. */
 export const SAWN = { each: 0.377, right: 0.61, over: 0.29, across: 0.83 };
 /** How far inside a wall's face something behind it ends. */
 const INSIDE = 0.005;
 /** How many samples of light a metre of each thing is given. */
-const FINE = { wall: 52, near: 210, ceiling: 52, well: 46, floor: 84, ledge: 40, lining: 60, frame: 110, work: 60, small: 40, seat: 90, slat: 60, card: 60 };
+const FINE = { wall: 52, near: 210, ceiling: 52, well: 46, floor: 84, ledge: 40, lining: 60, frame: 110, work: 60, small: 40, seat: 90, slat: 60, card: 60, shade: 160 };
 /** How far round a work its wall is given more light samples: as far as the strip behind it glows. */
 const NEAR = 0.15;
-/** Which kind of plate a door's lever is, beside the sockets (1), the switch (2), the climate box (3) and the way out (4): each has its pattern ten metres further on. */
+/** Which kind of plate a door's handle is, beside the sockets (1), the switch (2), the climate box (3) and the way out (4), and its hinges after it: each has its pattern ten metres further on. */
 export const LEVER = 5;
 /** And of the lamps' parts, beside plain metal: the underside of the track (across it, then along it), and each lamp's head, so many numbers for every lamp. */
 export const TRACK = 10;
@@ -864,14 +871,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       return places.find((s) => s > from + 0.2 && s < to - 0.2 && free(wall, s, y));
     };
     if (leaf) {
-      serviceDoor(on(leaf.wall, leaf.at, 0));
-      const front = on(leaf.wall, leaf.at - leaf.hinge * (LEAF.wide / 2 - LEAF.in), LEAF.lever), p: Place = { ...front, o: placeIn(front, 0, 0, -LEAF.back) };
-      const steel = (x: Pair, y: Pair, z: Pair, sides: readonly Side[], at: Pair) => box(p, "plate", x, y, z, FINE.small, sides, { at: [10 * LEVER + at[0], at[1], 0, 0] });
-      sheet("plate", placeIn(p, -0.02, -0.11, 0.006), times(p.x, 0.04), times(p.y, 0.17), FINE.card, { at: [10 * LEVER - 0.02, -0.11, 0.04, 0.17] });
-      steel([-0.02, 0.02], [-0.11, 0.06], [0, 0.006], ["x-", "x+", "y-", "y+"], [0, 1]);
-      steel([-0.009, 0.009], [-0.009, 0.009], [0.006, 0.042], ["x-", "x+", "y-", "y+"], [0, 1]);
-      steel(leaf.hinge < 0 ? [-0.125, 0.01] : [-0.01, 0.125], [-0.009, 0.009], [0.042, 0.056], ALL, [0, 1]);
-      touches.push({ o: placeIn(p, -0.02, -0.11, 0), u: times(p.x, 0.04), v: times(p.y, 0.17) });
+      serviceDoor(on(leaf.wall, leaf.at, 0), leaf.hinge);
+      const front = on(leaf.wall, leaf.at - leaf.hinge * (LEAF.wide / 2 - LEAF.in), LEAF.lever);
+      doorHandle({ ...front, o: placeIn(front, 0, 0, -LEAF.back) }, leaf.hinge);
     }
     walls.forEach((wall, k) => {
       if (allGlass(plan, room, wall.name)) return;
@@ -894,12 +896,17 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   }
 
   // The door's own pieces, from the foot of its leaf's middle: all of them are painted with the wall, and drawn by where they stand (`doorNear` in `glsl/door.ts`).
-  function serviceDoor(p: Place) {
+  function serviceDoor(p: Place, hinge: number) {
     const { back, air, proud } = LEAF;
     const [w, h, broad, high] = [LEAF.wide / 2, LEAF.high, LEAF.wide / 2 + LEAF.frame, LEAF.high + LEAF.frame];
     const part = (o: Triple, u: Triple, v: Triple, fine: number) => sheet("wall", o, u, v, fine);
     const deep = times(p.z, proud + back);
-    part(placeIn(p, -w, air, -back), times(p.x, 2 * w), times(p.y, h - air), FINE.wall);
+    // The leaf has its light closer where it changes most: in the shade along the frame, and behind the handle.
+    const lever = -hinge * (w - LEAF.in), spans = (at: number, to: number, long_: number): Pair => [Math.min(at, to) / long_, Math.max(at, to) / long_];
+    part(placeIn(p, -w, air, -back), times(p.x, 2 * w), times(p.y, h - air), FINE.wall).near = {
+      s: [[0, 0.05 / LEAF.wide], [1 - 0.05 / LEAF.wide, 1], spans(w + lever - hinge * 0.05, w + lever + hinge * (HANDLE.long + 0.05), LEAF.wide)],
+      t: [[1 - 0.05 / (h - air), 1], spans(LEAF.lever - 0.17, LEAF.lever + 0.05, h - air)], fine: FINE.shade,
+    };
     // The frame: on either side of the leaf its face, the side towards the leaf and the one towards the wall; and the same over it.
     for (const s of [-1, 1]) {
       part(placeIn(p, s < 0 ? -broad : w, 0, proud), times(p.x, LEAF.frame), times(p.y, high), FINE.card);
@@ -916,18 +923,58 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     sheet("gap", placeIn(p, -w, 0, -back), times(p.x, 2 * w), times(p.z, -back), 0);
     sheet("gap", placeIn(p, -w, 0, -2 * back), times(p.x, 2 * w), times(p.y, 2 * air), 0);
     touches.push({ o: placeIn(p, -broad, 0, 0), u: times(p.x, 2 * broad), v: times(p.y, high) });
+    // Its hinges stand on the seam between leaf and frame.
+    for (const y of [PIN.from, h - PIN.from]) {
+      const { round, half } = PIN, foot: Place = { o: placeIn(p, hinge * (w + PIN.out), y, proud + PIN.before), x: p.z, y: p.x, z: p.y };
+      ring(foot, round, [-half, half], 8, "plate", { at: [10 * LEVER + 10, 0, 0, 0] });
+      for (const side of [-1, 1])
+        sheet("plate", placeIn(foot, -side * round, -round, side * half), times(foot.x, 2 * side * round), times(foot.y, 2 * round), FINE.small, { cut: { kind: "disc", hole: 0 }, at: [10 * LEVER + 10, 0, 0, 0] });
+    }
+  }
+
+  // Its handle, from where its neck stands on the leaf, the bar running to the side `s`: flat strips, which the shader makes round (`handleNear` in `glsl/door.ts`).
+  function doorHandle(p: Place, s: number) {
+    const { round, off, long: reach, bend, ends, plate, thick, lock } = HANDLE;
+    for (const y of [0, -lock]) {
+      const at: Place = { ...p, o: placeIn(p, 0, y, 0) }, [u, v] = [times(p.x, 2 * plate), times(p.y, 2 * plate)];
+      ring(at, plate, [0, thick], 16, "plate", { at: [10 * LEVER, 2, 0, 0] });
+      sheet("plate", placeIn(at, -plate, -plate, thick), u, v, FINE.card, { cut: { kind: "disc", hole: 0 }, at: [10 * LEVER - plate, y - plate, 2 * plate, 2 * plate] });
+      touches.push({ o: placeIn(at, -plate, -plate, 0), u, v });
+    }
+    // A length of the bar: its middle, which of its sides lies outside of the bend, and half of how long it is.
+    const rod = (x: number, z: number, [a, b]: Pair, half: number, lean = 0) => {
+      const out = add(times(p.x, a), times(p.z, b));
+      ring({ o: placeIn(p, x, 0, z), x: out, y: p.y, z: cross(out, p.y) }, round, [-half, half], 8, "plate", { at: [10 * LEVER, 1, 0, 0] }, lean);
+    };
+    const low = off - bend, part = Math.PI / 16, far = bend * Math.cos(part), half = bend * Math.sin(part);
+    rod(0, (thick + low) / 2, [-s, 0], (low - thick) / 2);
+    rod((s * reach) / 2, off, [0, 1], reach / 2 - bend);
+    rod(s * reach, (ends + low) / 2, [s, 0], (low - ends) / 2);
+    // Each bend in four parts.
+    for (const k of [1, 3, 5, 7]) {
+      const [c, d] = [Math.cos(k * part), Math.sin(k * part)];
+      rod(s * (bend - far * c), low + far * d, [-s * c, d], half, Math.tan(part));
+      rod(s * (reach - bend + far * d), low + far * c, [s * d, c], half, Math.tan(part));
+    }
+    // Its end is a round that keeps within the eight sides of the bar.
+    const end = round * Math.cos(2 * part);
+    sheet("plate", placeIn(p, s * reach + end, -end, ends), times(p.x, -2 * end), times(p.y, 2 * end), FINE.small, { cut: { kind: "disc", hole: 0 }, at: [10 * LEVER, 1, 0, 0] });
+  }
+
+  // The round side of something, from z[0] to z[1] in a place of its own, out of so many flat strips. As a part of a bend it is longer on the side of its x: `lean` tells by how much for every metre.
+  function ring(p: Place, r: number, [z0, z1]: Pair, sides: number, stuff: Stuff, more: Partial<Sheet> = {}, lean = 0) {
+    for (let k = 0; k < sides; k += 1) {
+      const [f, g] = [(k / sides) * 2 * Math.PI, ((k + 1) / sides) * 2 * Math.PI], over = lean * r * Math.max(Math.cos(f), Math.cos(g));
+      const from = placeIn(p, r * Math.cos(f), r * Math.sin(f), z0 - over);
+      sheet(stuff, from, add(placeIn(p, r * Math.cos(g), r * Math.sin(g), z0 - over), times(from, -1)), times(p.z, z1 - z0 + 2 * over), FINE.small, more);
+    }
   }
 
   // Something round on the ceiling or a wall, in steps: each so wide, from so far out to so far. `upper`: what it is made of over its foot.
   function drum(p: Place, steps: Triple[], upper: Stuff = "plate") {
-    const sides = 16;
     steps.forEach(([r, z0, z1], i) => {
       const stuff = i > 0 ? upper : "plate";
-      for (let k = 0; k < sides; k += 1) {
-        const [f, g] = [(k / sides) * 2 * Math.PI, ((k + 1) / sides) * 2 * Math.PI];
-        const from = placeIn(p, r * Math.cos(f), r * Math.sin(f), z0);
-        sheet(stuff, from, add(placeIn(p, r * Math.cos(g), r * Math.sin(g), z0), times(from, -1)), times(p.z, z1 - z0), FINE.small);
-      }
+      ring(p, r, [z0, z1], 16, stuff);
       sheet(stuff, placeIn(p, -r, -r, z1), times(p.x, 2 * r), times(p.y, 2 * r), FINE.small, { cut: { kind: "disc", hole: i + 1 < steps.length ? steps[i + 1][0] / r : 0 } });
     });
     const [r] = steps[0];
