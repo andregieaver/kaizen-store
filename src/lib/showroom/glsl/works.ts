@@ -106,7 +106,7 @@ vec2 paintSeen(inout Face s, vec3 own, vec3 X, vec2 at, vec2 size, float aside, 
   float thick = smoothstep(0.55, 1.05, uneven(q * 19.0, float(uWork) + 2.0) + 0.5 * sqrt(light));
   // A varnish shines as one: most near the top, where it looks up at the roof and the lamps, and on the side further off, that one sees the most aslant, and so it thins out over half a metre
   // and more. Anything smaller would lie on the picture like a smear. One painting was given more of it than the next.
-  float shiny = uPainted * (0.6 + 0.8 * fract(0.618034 * float(uWork) + 0.1)) * smoothstep(0.45, 1.25, 0.8 * at.y + 0.3 * (0.5 - sign(aside) * (at.x - 0.5)) + 0.3 * uneven(q * 0.9, float(uWork) + 5.0));
+  float shiny = uPainted * (0.6 + 0.8 * fract(0.618034 * float(uWork) + 0.1)) * smoothstep(0.45, 1.25, 0.8 * at.y + 0.3 * (0.5 - clamp(3.0 * aside, -1.0, 1.0) * (at.x - 0.5)) + 0.3 * uneven(q * 0.9, float(uWork) + 5.0));
   if (seen > 0.0) {
     float fine = max(0.9 / dots, wide), level = max(log2(fine * dots), 0.0);
     lean += seen * mix(0.16, 0.7, thick) * (strokesAt(at, size, fine, level) + 0.8 * strokesAt(at, size, 3.2 * fine, level + 1.4));

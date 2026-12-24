@@ -134,8 +134,8 @@ void main() {
  * `photo.ts`) and laid under the room's picture only here. That picture's fourth number says how much of a dot looks out: all of it in a pane,
  * and as much as there is beside a bar. In a pane its colour is what the glass mirrors, and that is added in light, not in pressed light.
  *
- * By day the sky is shown held back, as a second picture, taken darker, has it. What it threw about in the lens is of the first: the fourth
- * number of the layer says how many times as bright the sky was in that, and `lens` is 1 where that much is asked for.
+ * By day sky and garden are shown held back, as a second picture, taken darker, has them, and what the glass mirrors before them with them. What they threw about in the lens is of
+ * the first: the fourth number of the layer says how many times as bright they were in that, and `lens` is 1 where that much is asked for.
  */
 export const OUTSIDE = /* glsl */ `
 uniform sampler2D uOuter;
@@ -145,8 +145,8 @@ vec3 whole(vec4 x, vec2 at) {
   if (!uOuts || x.a < 0.002) return released(x.rgb);
   vec3 mirrored = released(x.rgb) * pow(min(x.a, 1.0), 8.0);
   vec4 outer = texture(uOuter, at);
-  outer.rgb *= mix(1.0, max(outer.a, 1.0), lens);
-  return released(x.rgb + x.a * (pressed(outer.rgb + mirrored) - pressed(mirrored)));
+  float times = max(outer.a, 1.0);
+  return released(x.rgb + x.a * (pressed((outer.rgb + mirrored / times) * mix(1.0, times, lens)) - pressed(mirrored)));
 }`;
 
 /** One more picture into the one at rest. */

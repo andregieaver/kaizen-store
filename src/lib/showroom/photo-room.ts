@@ -162,19 +162,21 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
         pictures(held!.photo);
         held!.photo.tried(...how);
       }, card === true);
-      if (weak) return leave();
+      if (weak) return leave("weak");
     }
     take(boxes !== null);
     // A light from before the last save goes on being shown while the new one is worked out: only the last asked for is spoken of.
     if (held.address === asked) tell(boxes ? "on" : "other");
   }
 
-  /** The room keeps its ordinary look, and the graphics card gets back what this one took of it. */
-  function leave() {
+  /** The room has its ordinary look again, and the graphics card gets back what this one took of it. */
+  function leave(why: LightState) {
     held?.photo.dispose();
     held = null;
+    cut?.dispose();
+    cut = null;
     take(false);
-    tell("weak");
+    tell(why);
   }
 
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
@@ -238,18 +240,12 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     coming?.dispose();
     const mine = turn;
     const late = () => mine !== turn;
-    if (!url) {
-      held?.photo.dispose();
-      held = null;
-      take(false);
-      tell("off");
-      return;
-    }
+    if (!url) return leave("off");
     if (weak === null && room.options.quality === "auto") {
       card ??= hasCard(renderer);
       if (card === false) weak = true;
     }
-    if (weak) return leave();
+    if (weak) return leave("weak");
     if (state === "off") due = true;
     // Where the card is known to be quick enough, and the browser can say when a program is done, nothing keeps the look from being the first the visitor sees.
     leads = due && card === true && room.fresh() && renderer.extensions.has("KHR_parallel_shader_compile") ? performance.now() + PHOTO_WAIT : 0;
@@ -353,7 +349,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       if (!asked) return;
       turn += 1;
       coming?.dispose();
-      leave();
+      leave("weak");
     },
     /** "Auto" has just timed the look as it is drawn now. `quick`: with so much to spare that what the room mirrors will not make it too slow, and nobody has to stand still for that to be timed. */
     timed(quick: boolean) {
