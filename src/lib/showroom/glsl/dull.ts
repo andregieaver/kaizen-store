@@ -107,7 +107,7 @@ vec3 gleams(vec3 p, vec3 v, vec3 n, float rough, float f0) {
     vec2 told = vec2(one.w, meets(p + n * 0.0006, one.xyz / off, off - 0.03, true, met) ? 0.0 : one.w);
     if (ofLamps) found.xy += told; else found.zw += told;
   }
-  return found.y * lamps / max(found.x, 1e-6) * uLensLit / max(uLensLit.g, 1e-6) + found.w * strips / max(found.z, 1e-6) * uStripLit / max(uStripLit.g, 1e-6);
+  return found.y * lamps / max(found.x, 1e-6) * uLensLit / max(uLensLit.g, 1e-6) + found.w * strips / max(found.z, 1e-6) * uStripLit[1] / max(uStripLit[1].g, 1e-6);
 }`;
 
 /** Sets out of that picture what the gathering reads between its dots and from smaller copies. Where there is no dull mirror nothing is rough. */

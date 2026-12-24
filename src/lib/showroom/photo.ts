@@ -44,7 +44,7 @@ import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, standNumbers, widensFor } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -195,7 +195,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uMirror: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uTone: { value: STUFFS.map(() => new THREE.Vector4()) },
     uFine: { value: STUFFS.map(() => new THREE.Vector2()) },
-    uStripLit: { value: new THREE.Vector3() },
+    uStripLit: { value: [new THREE.Vector3(), new THREE.Vector3()] },
     uLensLit: { value: new THREE.Vector3() },
     uSkyLit: { value: new THREE.Vector3() },
     uAfter: { value: new THREE.Vector3() },
@@ -292,7 +292,17 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let [boxes, door]: [readonly HungBox[], ReturnType<typeof doorNumbers>] = [[], [0, 0, 0, 0]]; // the works, and the opening between the two rooms
   let roof: RoofNumbers | null = null;
   let glasses: Glass[] = [];
-  const mix = adding(pass(S.MIX_FRAGMENT, { uLow: { value: null }, uFull: { value: null }, uWeight: { value: new THREE.Vector3() } }));
+  const mix = adding(
+    pass(S.MIX_FRAGMENT, {
+      uLow: { value: null },
+      uFull: { value: null },
+      uWeight: { value: new THREE.Vector3() },
+      uOwn: { value: new THREE.Vector3() },
+      uRun: { value: new THREE.Vector3() },
+      uCell: { value: new THREE.Vector4() },
+      uPlace: { value: [0, 1, 2].map(() => new THREE.Vector2()) },
+    }),
+  );
 
   const lightPicture = async (name: string) => {
     const map = new THREE.Texture(await pictureAt(`${setup.light}/${name}.webp`));
@@ -316,7 +326,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function mixLights(): Promise<void> {
     const asked = (mixing += 1);
     if (!look) return;
-    const { lights } = look;
+    const { lights, passage } = look;
     const on = LIGHTS.filter((name) => shows(lights[name]));
     // The sheets set out along with all the rest: only adding them up waits for the room's numbers.
     const [pairs] = await Promise.all([Promise.all(on.map(sheetsOf)), sized]);
@@ -333,6 +343,20 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       mix.uniforms.uFull.value = pairs[i][1];
       mix.uniforms.uWeight.value.set(...onSheet(name, lights[name], setup.felt[name]));
       run(mix, mixed);
+      if (name === "strips") {
+        // What lies in the passage has strips of its own: one after another its pieces' samples get their light, and lose that of the others.
+        const { run: along, cells } = within(traced!);
+        mix.uniforms.uOwn.value.set(...onSheet(name, passage, setup.felt[name]));
+        mix.uniforms.uRun.value.set(...along);
+        for (const { rect, place } of cells) {
+          mix.uniforms.uCell.value.set(...rect);
+          place.forEach((one, k) => mix.uniforms.uPlace.value[k].set(...one));
+          mixed!.scissor.set(...rect);
+          run(mix, mixed);
+        }
+        mix.uniforms.uRun.value.set(0, 0, 0);
+        mixed!.scissor.set(0, 0, mixed!.width, mixed!.width);
+      }
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
     });
     renderer.setRenderTarget(null);
@@ -700,7 +724,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         sheets.clear();
       }
     }
-    uniforms.uStripLit.value.set(...look.strip);
+    look.strip.forEach((one, i) => uniforms.uStripLit.value[i].set(...one));
     uniforms.uLensLit.value.set(...look.lens);
     uniforms.uSkyLit.value.set(...look.seenSky);
     uniforms.uAfter.value.set(...look.afterglow);

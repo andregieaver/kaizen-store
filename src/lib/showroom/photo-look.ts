@@ -66,8 +66,9 @@ const THROWN = 0.2;
 const SKY: Triple = [1.35, 1.38, 1.365];
 
 export interface PhotoLook {
-  /** What each kind of light on the sheets is multiplied by. */
+  /** What each kind of light on the sheets is multiplied by, and in place of the strips' what lies in the passage has from its own. */
   lights: Record<LightName, Triple>;
+  passage: Triple;
   /** What falls straight from the sun, on what faces it; the spots' own is as `lights` has it. */
   sun: Triple;
   /** What is seen of the sky through the roof's glass, and its haze. */
@@ -76,8 +77,8 @@ export interface PhotoLook {
   /** What the day has left along the horizon, and how many times brighter the sky itself is than what mirrors it shows. */
   afterglow: Triple;
   bare: number;
-  /** Each lamp's own face, and what the lens scatters of a strip that fills a dot. */
-  strip: Triple;
+  /** Each lamp's own face: a strip's on a ledge and in the passage, what the lens scatters of one that fills a dot, and a spot's. */
+  strip: [Triple, Triple];
   lines: Triple;
   lens: Triple;
   white: number;
@@ -93,28 +94,31 @@ export interface PhotoLook {
  * How strong each light is just now: a dimmer is felt evenly when the light goes by its square, and past the place it starts out at once more so,
  * up to all its lamp can give. What is behind the frames starts out dark: a gallery's frames throw a shadow, and a breath of light in it only
  * made that pale. And the strips under the ceiling hardly shine: with a band of light all round it the ceiling is as bright as the walls, and
- * that is a shop's or a hotel's. A gallery's lies in the half dark, over walls that its lamps light. Both come as they are turned up.
+ * that is a shop's or a hotel's. A gallery's lies in the half dark, over walls that its lamps light. Both come as they are turned up. So do the
+ * strips at the foot and the head of black lacquer, which start out dark: even a breath of light is a bright line there, and nobody sees where from.
  */
 export function photoLook(options: RoomOptions): PhotoLook {
   const mood = MOODS[options.mood];
   const roof = SKYLIGHTS[options.skylight];
   const tone = amounts(roof.tone);
-  const lamp = (key: LampKey) => {
-    const [{ level }, [first, most]] = [LAMPS[key], mood.lamps[key]];
+  const lamp = (key: LampKey, [first, most] = mood.lamps[key]) => {
+    const { level } = LAMPS[key];
     return by(amounts(options[`${key}Colour`]), first * Math.min(1, options[key] / level) ** 2 + (most - first) * Math.max(0, (options[key] - level) / (1 - level)) ** 2);
   };
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
+  const passage = options.passage === "black" ? lamp("strips", [0, mood.lamps.strips[1]]) : strips;
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
   return {
     lights: { sky, sun: by(sun, THROWN), spots, strips, halo },
+    passage,
     sun: by(sun, SUN),
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
     haze: mood.haze,
     afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),
     bare: typeof mood.seen === "number" ? mood.seen : 1,
-    strip: by(strips, 60),
-    lines: by(strips, options.glow ? 16 : 0),
+    strip: [by(strips, 60), by(passage, 60)],
+    lines: by(passage, options.glow ? 16 : 0),
     lens: spots,
     white: mood.white,
     bright: mood.bright,

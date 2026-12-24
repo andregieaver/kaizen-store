@@ -32,7 +32,7 @@ vec3 comes(vec3 p, vec3 n, vec3 L) {
   vec4 w = wallsAt(p);
   if (n.y < -0.5 && p.y > uHigh.y - 0.01) {
     vec4 off = max(vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z) - ${f(COVE.off)}, 0.0), way = 1.3 * off / (off * off + ${f(COVE.under ** 2)}) / (1.0 + 0.25 * off);
-    vec3 low = min(uStripLit.g / 60.0 / max(L.g, 1e-4), 3.0) * vec3(way.y - way.x, 0.0, way.w - way.z);
+    vec3 low = min(uStripLit[0].g / 60.0 / max(L.g, 1e-4), 3.0) * vec3(way.y - way.x, 0.0, way.w - way.z);
     return low / max(1.0, 0.25 * length(low));
   }
   if (abs(n.y) > 0.5) return vec3(0.0);

@@ -176,6 +176,26 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
   return made;
 }
 
+/** A place's x and z. */
+type Plan = [number, number];
+/**
+ * What of the room is lit by the passage's own strips, for `MIX_FRAGMENT`: each such piece's samples on the sheet, and where on the floor's plan the first of them is and how far it is to the last along
+ * both of its edges. `run`: where along the passage the strips lie, how far they reach from there, and how far off its middle.
+ */
+export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): { run: Triple; cells: { rect: Four; place: [Plan, Plan, Plan] }[] } {
+  // Those on a ledge shine out into the room, and these up and down.
+  const own = strips.find(({ group, way }) => group === "strips" && Math.abs(way[1]) > 0.6);
+  if (!own) return { run: [0, 0, 0], cells: [] };
+  const [middle, reach] = [own.at[2], long(own.half)];
+  // Their ends stop a little short of the lining's, which ends where the plaster of the doorways begins.
+  const inside = (piece: Piece) => Math.abs(on(piece, 0.5, 0.5)[2] - middle) < reach + REVEAL + 0.02;
+  const plan = (v: Triple): Plan => [v[0], v[2]];
+  return {
+    run: [middle, reach, Math.abs(own.at[0])],
+    cells: pieces.flatMap((piece) => (piece.rect && inside(piece) ? [{ rect: piece.rect, place: [plan(piece.o), plan(piece.u), plan(piece.v)] as [Plan, Plan, Plan] }] : [])),
+  };
+}
+
 /** How the roof lets the sun in, for the shader: each opening's middle and half its size, how long a pane is, and what the well and the bars keep back. `walls`: the room under it, left, right, far and near. */
 export interface RoofNumbers { roof: [Four, Four]; panes: Pair; rim: Four; bars: Four; high: Pair; walls: [Four, Four] }
 /**
