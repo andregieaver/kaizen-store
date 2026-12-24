@@ -202,9 +202,9 @@ float walked(vec2 q, float off) {
   return way;
 }
 // What a day leaves: here and there the streak of a heel, bent and broken, a scratch, and a drop that was paint or dried dull, which is only seen in
-// what the floor mirrors. So are the strokes of the mop on stone, to and fro and nowhere alike, for which patch is any smooth chance there is
-// at the place. x: how dark, or under nought how much lighter, y: how dull.
-vec2 marks(vec2 q, float patch_) {
+// what the floor mirrors. x: how dark, or under nought how much lighter, y: how dull. (Strokes of the mop lay here, too, duller and shinier by a sixth. Before white walls nobody saw them, but where a
+// window with trees behind it lay in the floor, they broke it into dark fronds.)
+vec2 marks(vec2 q) {
   vec2 cell = floor(q / 1.3);
   vec4 a = drawn(ivec2(cell + uOwn), 63), b = drawn(ivec2(cell + uOwn), 64);
   vec2 way = normalize(a.zw - 0.5), c = q - 1.3 * (cell + 0.2 + 0.6 * a.xy);
@@ -218,7 +218,7 @@ vec2 marks(vec2 q, float patch_) {
   if (WOOD) return vec2(0.45 * heel, 1.5 * t);
   else {
     float drop = 1.0 - smoothstep(0.8, 1.05, length(q - 1.3 * (cell + 0.03 + 0.94 * b.zw)) / (0.004 + 0.022 * a.x * b.y));
-    return vec2(0.3 * heel - 0.15 * t - 0.8 * drop * step(b.w, 0.07), drop + (0.45 * patch_ * (wave(24.0 * (q.y + 0.2 * sin(1.7 * q.x + 6.0 * patch_)), 66.0) - 0.5)));
+    return vec2(0.3 * heel - 0.15 * t - 0.8 * drop * step(b.w, 0.07), drop);
   }
 }
 // How the ground under a floor leans: none is a plane, so what it mirrors bends slowly. It is how steeply a smooth patch of chance rises, both ways.
@@ -298,7 +298,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
     float net = abs(field(q * 19.0, 47.0) - 0.5) / (24.0 * dot_);
     s.tone *= 1.0 - 0.11 * clamp(1.0 - net, 0.0, 1.0) * min(0.0012 / dot_, 1.0) * smoothstep(0.62, 0.75, field(q * 1.4, 48.0));
     float way = walked(p.xz, foot) * (0.8 + 0.5 * patch_);
-    vec2 left = marks(p.xz, 0.5 + 0.5 * patch_);
+    vec2 left = marks(p.xz);
     s.tone = mix(s.tone * (1.02 - 0.10 * way), vec3(0.17, 0.165, 0.16), 0.8 * max(left.x, 0.0)) * (1.0 - 0.05 * left.y - 1.2 * min(left.x, 0.0));
     given += 0.4 * way + 0.7 * left.y;
   }
@@ -506,7 +506,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       s.tone = mix(s.tone, vec3(0.34, 0.33, 0.31), (TILED ? 0.17 : 0.1) * soil);
     } else if (SMALL) {
       vec2 left = vec2(0.0);
-      for (int i = 0; i < (WOOD ? 2 : 1); i++) { vec2 m = marks(i == 0 ? p.xz : p.zx * 0.36 + 47.0, worn) * (i == 0 ? 1.0 : 0.5 + 0.5 * way); left = vec2(left.x + m.x, max(left.y, m.y)); }
+      for (int i = 0; i < (WOOD ? 2 : 1); i++) { vec2 m = marks(i == 0 ? p.xz : p.zx * 0.36 + 47.0) * (i == 0 ? 1.0 : 0.5 + 0.5 * way); left = vec2(left.x + m.x, max(left.y, m.y)); }
       s.tone = mix(s.tone, vec3(0.17, 0.165, 0.16), max(left.x, 0.0)) * (1.0 - min(left.x, 0.0));
       s.rough = min(s.rough * (1.0 + 1.2 * left.y), 1.0);
     }
