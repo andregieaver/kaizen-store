@@ -168,11 +168,12 @@ describe("the photoreal look's camera", () => {
 
   it("lays most of its glow close round what is bright, in a picture of any size, and next to none over what is black", () => {
     for (const height of [400, 800, 1600, 2400]) {
-      const shares = glowOf(height, 7);
+      const { glow, close } = photoLook(room({ mood: "daylight" }));
+      const shares = glowOf(height, 7, close);
       expect(shares.reduce((sum, one) => sum + one, 0)).toBeCloseTo(1, 9);
       // Wider than a fiftieth of the picture's height: what a black rail across a white ceiling would be veiled by.
       const wide = shares.reduce((sum, one, k) => sum + (2 ** (k + 1) >= height / 50 ? one : 0), 0);
-      expect(wide * photoLook(room({ mood: "daylight" })).glow).toBeLessThan(0.006);
+      expect(wide * glow).toBeLessThan(0.006);
       shares.slice(1).forEach((one, k) => expect(one).toBeLessThan(shares[k]));
     }
   });

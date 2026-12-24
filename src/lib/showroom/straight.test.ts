@@ -439,6 +439,8 @@ describe("the service door", () => {
       expect([lies(side * (half - 0.001), 1, -LEAF.back), lies(side * (half + 0.03), 1, LEAF.proud), lies(side * (broad + 0.05), SKIRT.high / 2, SKIRT.thick), lies(side * (broad + 0.05), 1, 0)]).toEqual([true, true, true, true]);
       expect(left(side * (half - 0.001), 1, -LEAF.back)).toBeLessThan(0.1);
       expect(left(side * (half - 0.1), 1, -LEAF.back)).toBeCloseTo(0.96, 9);
+      // The side of the frame towards the leaf lies right on the leaf's edge, give or take what a graphics card loses: it is paint, and no broad black strip.
+      for (const lost of [-2e-5, 0, 2e-5]) expect(left(side * (half + lost), 1, LEAF.proud / 2)).toBeCloseTo(0.96, 9);
       expect(left(side * (half + 0.03), 1, LEAF.proud)).toBeCloseTo(0.96, 9);
       expect(left(side * (broad - 0.001), 1, LEAF.proud)).toBeCloseTo(0.96 * 0.7, 9);
       expect(left(side * (broad + 0.05), 0.001, SKIRT.thick)).toBeLessThan(0.25);
