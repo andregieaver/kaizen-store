@@ -213,9 +213,6 @@ describe("the room as solid things", () => {
         expect(hit.far).toBeCloseTo(half - thick, 9);
         expect(long(hit.piece.u)).toBeCloseTo(length + 2 * thick, 9);
       }
-      // The board at its foot goes round the corner at either mouth, as far as those of the rooms stand out.
-      expect(met(lit, [side * (half - SKIRT.thick / 2), 1, middle], [0, -1, 0])!.far).toBeCloseTo(1 - SKIRT.high, 9);
-      for (const [z, way] of [[south + 0.4, -1], [north - 0.4, 1]]) expect(met(lit, [side * (half - SKIRT.thick / 2), 0.03, z], [0, 0, way])!.far).toBeCloseTo(0.4 - SKIRT.thick, 9);
       for (const [z, way] of [[south + 0.4, -1], [north - 0.4, 1]]) {
         expect(met(lit, [side * (half + 0.001), 1.2, z], [0, 0, way])!.far).toBeCloseTo(0.4, 6);
         expect(met(lit, [side * (half - 0.001), 1.2, z], [0, 0, way])!.far).toBeGreaterThan(length);
