@@ -972,6 +972,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let unmade = true; // something stands in the room that may have none yet
   let made: (() => boolean) | null = null; // whether those begun last are there
   let madeFrom = 0; // when the first were wanted: a garden that comes later must not put the first picture off again
+  let spare = false; // the ordinary look is made ready beside the photoreal one
   function begin() {
     unmade = false;
     if (aroundStale) paintSurroundings(); // a thing that reflects takes another program than one that does not
@@ -1460,6 +1461,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
     if (photo.on()) {
       // The photoreal look follows its reflections through the room itself: that picture waits until the ordinary look is back.
+      if (spare && unmade && !photo.making()) begin();
     } else if (passageStale && plan.passage && options.passage === "black") {
       // While a light is changing (a fade, or a dimmer being dragged) the picture is taken some twenty times a
       // second at most, and once more when the light has settled.
@@ -1974,6 +1976,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       for (const key of keys) sold.add(key);
       hangStickers();
       photo.dirty();
+      invalidate();
+    },
+    prepare: () => {
+      spare = true;
       invalidate();
     },
     redraw: invalidate,

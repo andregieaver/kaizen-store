@@ -179,6 +179,8 @@ export interface Room {
   workAtIndex(index: number): RoomWork | undefined;
   /** Another light for the room, by the address of its files, or none (D1080). `anyDevice`: from now on, the look is shown even if this device is too weak for it. */
   setLight(url: string | null, anyDevice?: boolean): void;
+  /** Whoever changes the room can come to need its ordinary look at any moment: it is made ready beside the photoreal one (D1080). */
+  prepare(): void;
   /** Which works are sold, by their keys: each gets the sticker over its plaque, and any other loses it. */
   setSold(keys: readonly string[]): void;
   redraw(): void;
