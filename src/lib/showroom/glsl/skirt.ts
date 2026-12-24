@@ -38,7 +38,7 @@ void skirtNear(inout Face s, vec3 p, vec3 n, float wide) {
   } else {
     // Mops leave a grey haze along the floor, and shoes and hoovers their marks.
     s.tone *= 1.0 - (0.05 + 0.16 * rubbed.g) * exp(-p.y / 0.011);
-    s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.3 * mark(q, vec2(0.47, 0.035), 0.16, 71 + int(side), 0.0013, wide));
+    s.tone = mix(s.tone, rubOff(s.tone), 0.3 * mark(q, vec2(0.47, 0.035), 0.16, 71 + int(side), 0.0013, wide));
   }
   s.n = normalize(s.n);
 }
