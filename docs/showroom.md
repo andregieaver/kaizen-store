@@ -211,7 +211,7 @@ designs come later.
 - **What a visitor sees first** (D1080, `arrival.ts`) is the room from across it, in both looks: never square on from its middle, and never one work from near by. Eight judges a picture
   took the room for a photograph far more often (71 of 100 against 44 on a wide screen, 60 against 45 on an upright phone). Whatever hangs, a visitor is tried in every corner and along every
   wall, looking into each far corner, and comes in where the picture is best: whole works, as many as the place allows, told from their four corners, clear of the picture's edge and of the
-  label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, the way to the second room and the service door. They look a
+  label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, the way to the second room and the service door. The store's name (`NAME`) stays behind them. They look a
   little up (`gaze()`): 4.6 degrees, on a wide screen up to 8, less where the strip of floor would be lost. Much ceiling and a passage's sides seen from near are against a place. The label counts
   by its real height (174 points at a phone's foot, 153 where its words fit on one line). Beside an open panel the place is chosen for what is left of the screen. Whoever turns their phone
   before they have taken a step comes in anew. `leaf.ts` says where the service door is: only the photoreal look draws it, and both looks have the same first view.

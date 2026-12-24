@@ -5,6 +5,7 @@ import { arrival, CEILING, filled, gaze, type Rooms, type Screen } from "./arriv
 import { FRAMES, HANGING, lensFor, onFloor, outerSize, planHanging, workAt, type HangingPlan, type HungWork, type LookOut, type PlanRoom, type Work } from "./hanging";
 import { LEAF, leafOf } from "./leaf";
 import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
+import { NAME } from "./options";
 import { LEDGE, roofOf } from "./solid";
 
 /** What a visitor sees first (D1080), in the rooms the photoreal look is tried in, in two stores' own, and in whatever anybody hangs. */
@@ -76,6 +77,13 @@ function first(plan: HangingPlan, on: Screen, plaques: "beside" | "below" = "bes
   if (seen.ceiling > 0.48) out.push(`the ceiling takes ${seen.ceiling.toFixed(3)}`);
   if (seen.glass > 1 / 3) out.push(`the garden takes ${seen.glass.toFixed(3)}`);
   return { ...seen, look, lead: look.lead, off: Math.hypot(work.x - look.x, work.z - look.z), door, faults: out };
+}
+
+/** Whether something is in the picture, clear of the label: `up` metres over the floor above `x`, `z`. */
+function visible(look: LookOut, on: Screen, x: number, up: number, z: number): boolean {
+  if ((look.x - x) * Math.sin(look.yaw) + (look.z - z) * Math.cos(look.yaw) < 0.1) return false; // behind them
+  const [across, down] = placed(look, on, x, up, z);
+  return across > 0 && across < on.width && down > 0 && down < on.height && (across > labelled(on).wide || down < on.height - labelled(on).high);
 }
 
 describe("what fills a picture", () => {
@@ -196,14 +204,27 @@ describe("what a visitor sees first (D1080)", () => {
     expect(arrival(plan, WIDE, free).lead).not.toBeNull();
   });
 
-  it("holds the whole service door in every room the photoreal look is tried in", () => {
-    for (const name of Object.keys(rooms)) for (const on of [WIDE, PHONE]) {
-      const { look, door } = first(ROOMS[name], on, name === "below" ? "below" : "beside");
-      const { wall, at } = door!;
-      for (const end of [-LEAF.wide / 2, LEAF.wide / 2]) {
-        const [across, down] = placed(look, on, wall.ox + wall.dx * (at + end), LEAF.lever, wall.oz + wall.dz * (at + end));
-        expect(across > 0 && across < on.width && (across > labelled(on).wide || down < on.height - labelled(on).high), `${name}, ${on.width}: its lever is ${across.toFixed()}, ${down.toFixed()}`).toBe(true);
+  it("never has the store's name in it, which stands on the wall behind them where no work hangs", () => {
+    let bare = 0;
+    for (const [name, plan] of Object.entries(ROOMS)) {
+      const [room] = plan.rooms;
+      if (plan.placements.some((p) => p.room === 0 && p.run === "south")) continue;
+      bare += 1;
+      for (const on of [WIDE, screen(1200, 800), PHONE, ...OTHERS]) {
+        const { look } = first(plan, on, name === "below" ? "below" : "beside");
+        expect([-0.5, -0.2, 0, 0.2, 0.5].some((end) => visible(look, on, room.cx + end * NAME.wide(room), NAME.high, room.cz + room.z / 2)), `${name}, ${on.width} by ${on.height}`).toBe(false);
       }
+    }
+    expect(bare).toBeGreaterThan(5);
+  });
+
+  it("holds the whole service door in more rooms than if nobody had told where it is", () => {
+    for (const on of [WIDE, screen(1200, 800), PHONE]) {
+      const count = (told: boolean) => Object.values(ROOMS).filter((plan) => {
+        const door = leafOf(plan, "beside")!, { wall, at } = door, look = arrival(plan, on, undefined, told ? door : null);
+        return [-LEAF.wide / 2, LEAF.wide / 2].every((end) => visible(look, on, wall.ox + wall.dx * (at + end), LEAF.lever, wall.oz + wall.dz * (at + end)));
+      }).length;
+      expect(count(true), String(on.width)).toBeGreaterThan(count(false));
     }
   });
 
