@@ -366,7 +366,10 @@ describe("the pictures floors are drawn from", () => {
     for (let y = 0; y < info.height; y += 1) for (let x = 0; x < info.width; x += 1) {
       const which = Math.floor(y / high) * 3 + Math.floor(x / wide), v = lights[data[(y * info.width + x) * info.channels]];
       if (which === 2) wear += Math.abs(v - lights[white.data[(y * info.width + x) * white.info.channels + 1]]) / (wide * high);
-      else if (v < VEINED.from) (bare[0] += v), (bare[1] += 1);
+      else if (v < VEINED.from) {
+        bare[0] += v;
+        bare[1] += 1;
+      }
       else veins[which] += (v - VEINED.from) / (VEINED.to - VEINED.from) / (wide * high);
     }
     expect(bare[0] / bare[1] / VEINED.stone).toBeCloseTo(1, 1);
