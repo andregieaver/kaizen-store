@@ -91,6 +91,7 @@ describe("the light of a room", () => {
       key({ plaques: "below" }),
       key({ passage: "black" }),
       key({ passage: "slats" }),
+      key({ passage: "painted" }),
       // What comes in by the windows: which there are, the season outside them, and the blinds, their turn and their cloth.
       key({ garden: true }),
       key({ cornerWest: true }),

@@ -247,6 +247,8 @@ export function shareOf(corners: readonly Triple[], { eye, ahead, right, up, hal
   return Math.abs(flat.reduce((sum, [x, y], i) => sum + x * flat[(i + 1) % flat.length][1] - flat[(i + 1) % flat.length][0] * y, 0)) / 8;
 }
 
+/** How much of what is bright a mirror shows again: the coated floor less than the ceiling's silver, and the more the flatter it is seen (`COATED` in photo-look.ts). */
+const AGAIN = [0.45, 0.8] as const;
 /** A flat shape as a mirror shows it that lies `up` metres high. */
 const twin = (shape: readonly Triple[], up: number) => shape.map(([x, y, z]): Triple => [x, 2 * up - y, z]);
 
@@ -272,7 +274,7 @@ export function widensFor(view: View, works: readonly Pick<HungBox, "at" | "x" |
       for (const [k, edge, side] of [[0, -door[0], 1], [0, door[0], -1], [1, door[1], -1]])
         pool = cut(pool, (p) => side * Math.sign(near) * ((p[k] - eye[k]) * near - (edge - eye[k]) * (p[2] - eye[2])));
     }
-    return sum + shareOf(pool, middle) + (mirrors[0] ? 0.8 * shareOf(twin(pool, 0), middle) : 0) + (mirrors[1] ? 0.8 * shareOf(twin(pool, high), middle) : 0);
+    return sum + shareOf(pool, middle) + (mirrors[0] ? AGAIN[0] * shareOf(twin(pool, 0), middle) : 0) + (mirrors[1] ? AGAIN[1] * shareOf(twin(pool, high), middle) : 0);
   }, 0);
   return 1 - soft((lit - 0.004) / 0.056);
 }
@@ -280,7 +282,7 @@ export function widensFor(view: View, works: readonly Pick<HungBox, "at" | "x" |
 /** How much of a picture is burnt out: sky in the roof, and sun on the floor and the walls. `mirrors` as in `closesFor`. */
 function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple, mirrors: readonly [boolean, boolean]): { sun: number; sky: number } {
   let [sun, sky] = [0, 0];
-  const seen = (shape: readonly Triple[], overhead = false) => shareOf(shape, view) + (mirrors[0] ? 0.8 * shareOf(twin(shape, 0), view) : 0) + (mirrors[1] && !overhead ? 0.8 * shareOf(twin(shape, high[1]), view) : 0);
+  const seen = (shape: readonly Triple[], overhead = false) => shareOf(shape, view) + (mirrors[0] ? AGAIN[0] * shareOf(twin(shape, 0), view) : 0) + (mirrors[1] && !overhead ? AGAIN[1] * shareOf(twin(shape, high[1]), view) : 0);
   roof.forEach(([x, z, a, b], i) => {
     if (a === 0) return;
     const [left, right, far, near] = walls[i];
@@ -292,11 +294,11 @@ function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple,
         const shape = from.map((p): Triple => [0, 1, 2].map((k) => p[k] - to[k] * off(p)) as Triple);
         return seen(ends.reduce((rest, [k, least, most]) => cut(cut(rest, (p) => p[k] - least), (p) => most - p[k]), shape));
       };
-      return on(opening, way) + (mirrors[0] ? 0.8 * on(twin(opening, 0), [way[0], -way[1], way[2]]) : 0);
+      return on(opening, way) + (mirrors[0] ? AGAIN[0] * on(twin(opening, 0), [way[0], -way[1], way[2]]) : 0);
     };
     // The sun stands to the right and in front, so its light goes to the floor, the wall on the left and the one ahead.
     sky += seen(at(high[1], [-a, a, -b, b]), true);
-    sun += (mirrors[0] ? 0 : 0.7 * lands((p) => p[1] / way[1], [0, left, right], [2, far, near]))
+    sun += (mirrors[0] ? 0.3 : 0.7) * lands((p) => p[1] / way[1], [0, left, right], [2, far, near])
       + lands((p) => (p[0] - left) / way[0], [1, 0, high[1]], [2, far, near])
       + lands((p) => (p[2] - far) / way[2], [1, 0, high[1]], [0, left, right]);
   });
@@ -306,7 +308,7 @@ function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple,
 /**
  * How much a camera closes, in stops, for a picture that is mostly sky, or sun on the floor and the walls: a little of either burns out, as in
  * any photograph of a room. `besides`: how much of the picture is as bright by the windows (glass-light.ts). `mirrors`: whether the floor is
- * one, and the ceiling. A mirror shows all that is bright a second time, and the sun that falls on a mirror floor goes on to the walls.
+ * one, and the ceiling. A mirror shows all that is bright a second time, and a part of the sun that falls on a mirror floor goes on to the walls.
  * `shines`: how much of the sun the clouds let by.
  */
 export function closesFor(view: View, room: RoofNumbers, way: Triple, besides = 0, mirrors: readonly [boolean, boolean] = [false, false], shines = 1): number {

@@ -4,7 +4,7 @@
 // `shapes.ts` cuts; `room.ts` calls these two each time the room is built again and keeps what they give back.
 
 import * as THREE from "three";
-import { BARE, builtStretch, matWidth, wallSegments, wallsOf } from "./hanging";
+import { BARE, builtStretch, freeOnRail, matWidth, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
 import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, BLIND, CORNER_BLIND, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
@@ -50,7 +50,7 @@ function rowSpan(from: number, to: number) {
 
 /** Builds the rooms themselves. Gives back the benches, where the blinds hang (a row for each window wall), the floor, what lies over the ceiling, and what is kept for the next build. */
 export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
-  const { aroundBox, aroundGlass, at, barMat, below, benchLegMat, benchTopMat, blindMat, blindParts, ceilingMat, ceilings, cornerBlindMat, cornerBlindParts, cornerBoxes, windowBoxes, doorway, doorwayPlaster, floorMat, glassEdgeMat, glassMat, instanced, keep, lacquer, lacquerMat, lacquerMatBelow, lamp, local, noTurn, options, pictureOptions, placed, quarterRound, railMat, retakePassage, revealMat, roof, roofIs, seatShape, seen, sharp, sheet, shell, size, slatMat, spot, stretch, stripMat, textureOf, trackMat, trimmed, unitBox, view, wallMaterial, wandShape, win } = kit;
+  const { aroundBox, aroundGlass, at, barMat, below, benchLegMat, benchTopMat, blindMat, blindParts, ceilingMat, ceilings, cornerBlindMat, cornerBlindParts, cornerBoxes, windowBoxes, doorway, doorwayPlaster, paintedPassage, floorMat, glassEdgeMat, glassMat, instanced, keep, lacquer, lacquerMat, lacquerMatBelow, lamp, local, noTurn, options, pictureOptions, placed, quarterRound, railMat, retakePassage, revealMat, lidMat, roof, roofIs, seatShape, seen, sharp, sheet, shell, size, slatMat, spot, stretch, stripMat, textureOf, trackMat, trimmed, unitBox, view, wallMaterial, wandShape, win } = kit;
   let { slatMap, passagePicture, pictureCamera } = kept;
   const blindRows: BlindRow[] = [];
 
@@ -332,7 +332,8 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   const south = Math.max(...rooms.map((room) => room.cz + room.z / 2));
   // No wall stands where a window is, so none darkens the floor along its foot.
   const standing = wallSegments(plan).filter((wall) => !windows.some((glazed) => wall.x0 === glazed.x && wall.x1 === glazed.x && Math.min(wall.z0, wall.z1) >= glazed.z0 - 1e-6 && Math.max(wall.z0, wall.z1) <= glazed.z1 + 1e-6));
-  const floorShade = keep(textureOf(paint.floorShade(rooms, passage, standing, 0.56, 1.6, benches), { colour: false }));
+  const painted = options.passage === "painted";
+  const floorShade = keep(textureOf(paint.floorShade(rooms, passage && { ...passage, strips: !painted }, standing, 0.56, 1.6, benches), { colour: false }));
   floorShade.channel = 1;
   floorMat.aoMap = floorShade;
   floorMat.needsUpdate = true;
@@ -368,8 +369,18 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   aroundGlass.scale.set(first.x * 0.36, first.z * 0.62, 1);
   aroundGlass.position.set(first.cx, first.h - 0.05, first.cz);
 
-  // The passage: two walls and a ceiling, lower than the rooms, in oak slats or in black lacquer.
-  if (passage) {
+  // The floor blurs its mirror picture, and beside a wall the blur reaches up into the wall itself: the passage's walls are drawn into that
+  // picture the right way up as well, or the bright colour the picture is cleared to would shine along their foot.
+  const upright = new THREE.Group();
+  upright.scale.y = -1;
+  if (passage) below.add(upright);
+  // The passage: two walls and a ceiling, lower than the rooms. Painted as those are, their plaster goes on through it.
+  if (passage && painted) {
+    const { sides, lid } = paintedPassage(passage);
+    for (const group of [shell, below, upright]) group.add(new THREE.Mesh(sides, revealMat));
+    for (const group of [shell, below]) group.add(new THREE.Mesh(lid, lidMat));
+  } else if (passage) {
+    // Or it is lined with oak slats or with black lacquer.
     const middle = (passage.south + passage.north) / 2;
     const slatted = options.passage === "slats";
     if (slatted) {
@@ -404,12 +415,6 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     // wall would flicker there as a dotted line.
     const sideShape = trimmed(passage.length, passage.h, REVEAL / 2);
     const lidShape = trimmed(passage.length, passage.x, REVEAL / 2);
-    // The floor blurs its mirror picture, and beside a wall the blur reaches up into the wall itself: the
-    // passage's walls are drawn into that picture the right way up as well, or the bright colour the
-    // picture is cleared to would shine along the foot of the dark lining.
-    const upright = new THREE.Group();
-    upright.scale.y = -1;
-    below.add(upright);
     [shell, below, upright].forEach((group, n) => {
       const lining = slatted ? slatMat : n === 1 ? lacquerMatBelow : lacquerMat;
       const westSide = new THREE.Mesh(sideShape, lining);
@@ -499,6 +504,7 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
   const aim = new THREE.Vector3();
   const down = new THREE.Vector3(0, -1, 0);
 
+  const onRails: Record<string, number[]> = {};
   placements.forEach((p, i) => {
     const work = shown[i];
     const item = items[i];
@@ -549,8 +555,12 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
 
     // The lamp: an adapter in the rail, a stem down from it and a head turned to the work. (Its pool of
     // light is the wall's own.)
-    const hx = p.x + p.nx * RAIL_OFFSET;
-    const hz = p.z + p.nz * RAIL_OFFSET;
+    // Over works that hang above one another the rail has one place: each lamp takes the nearest to it that is free.
+    const railed = (onRails[`${p.room} ${p.run}`] ??= []);
+    const aside = p.rows ? freeOnRail(p.s, railed) - p.s : 0;
+    railed.push(p.s + aside);
+    const hx = p.x + p.nx * RAIL_OFFSET + p.nz * aside;
+    const hz = p.z + p.nz * RAIL_OFFSET - p.nx * aside;
     aim.set(p.x - hx, p.y - hy, p.z - hz).normalize();
     glareAt.set([hx + aim.x * 0.05, hy + aim.y * 0.05, hz + aim.z * 0.05], i * 3);
     glareAim.set([aim.x, aim.y, aim.z], i * 3);
@@ -561,15 +571,15 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     const steep = -aim.y;
     const joint = hy + Math.min(HEAD_RADIUS / Math.max(Math.sqrt(1 - steep * steep), 1e-3), HEAD_BACK / Math.max(steep, 1e-3));
     const under = room.h - RAIL_HIGH - 0.026; // the underside of the adapter
-    fixture(lampsFirst + i * 3, at(0, under + 0.013 - p.y, RAIL_OFFSET, 0.11, 0.026, RAIL_WIDE - 0.004), 0.9);
-    fixture(lampsFirst + i * 3 + 1, at(0, (under + joint) / 2 - p.y, RAIL_OFFSET, 0.012, under - joint + 0.006, 0.012), 1);
-    fixture(lampsFirst + i * 3 + 2, at(0, joint - p.y, RAIL_OFFSET, 0.04, 0.018, 0.02), 1.15);
+    fixture(lampsFirst + i * 3, at(aside, under + 0.013 - p.y, RAIL_OFFSET, 0.11, 0.026, RAIL_WIDE - 0.004), 0.9);
+    fixture(lampsFirst + i * 3 + 1, at(aside, (under + joint) / 2 - p.y, RAIL_OFFSET, 0.012, under - joint + 0.006, 0.012), 1);
+    fixture(lampsFirst + i * 3 + 2, at(aside, joint - p.y, RAIL_OFFSET, 0.04, 0.018, 0.02), 1.15);
 
     // The plaque beside the work or under it (D1077), all plaques in one shape.
     const cell = plaqueSheet.cells[i];
     const pw = PLAQUE.wide;
     const ph = pw / plaqueSheet.aspect;
-    const { x: px, y: py } = plaquePlace(options.plaques, item.w, item.h, p.y, ph);
+    const { x: px, y: py } = plaquePlace(options.plaques, item.w, item.h, p.y, ph, p.rows);
     [
       [px - pw / 2, py - ph / 2, cell.u0, cell.v0],
       [px + pw / 2, py - ph / 2, cell.u1, cell.v0],

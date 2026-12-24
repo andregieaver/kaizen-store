@@ -64,9 +64,10 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   p = vec3(dot(p, X), p.y, dot(p, Z));
   a = vec3(dot(a, X), a.y, dot(a, Z));
   // No shadow on the wall reaches further than that, nor hangs a plaque so far off.
-  if (!own && (p.z > z.y || max(abs(p.x) - at.w, abs(p.y) - x.z) > 0.5)) return 1.0;
-  // For each metre out from the wall the light comes so far aside, and the lamp is so wide: what shines round its lens softens the shadow, too.
-  float off = max(a.z - p.z, 0.05), lamp = ${f(1.4 * LENS)} / off, least = 0.5 * wide + 0.0002;
+  float beyond = max(abs(p.x) - at.w, abs(p.y) - x.z);
+  if (!own && (p.z > z.y || beyond > 0.5)) return 1.0;
+  // For each metre out from the wall the light comes so far aside, and the lamp is so wide: its lens, the rim that shines round it, and what lights up in the tube about them.
+  float off = max(a.z - p.z, 0.05), lamp = ${f(3 * LENS)} / off, least = 0.5 * wide + 0.0002;
   vec2 way = (a.xy - p.xy) / off;
   if (own) {
     float up = z.y - p.z;
@@ -76,9 +77,9 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   float seen = 1.0;
   if (p.z < z.y) {
     vec2 from = vec2(max(z.x - p.z, 0.0), z.y - p.z);
-    // The lens is bright and its rim and the tube about it are dim: a sharp edge, and over it a wide and faint one.
+    // The lens is bright and its rim and the tube about it are dim: a narrow edge, and over it a wide and faint one. Right at the frame it is darkest: further off the wall sees more of the room again.
     float deep = deepest(p.xy, way, from, vec2(at.w, x.z)), soft = lamp * from.y + least;
-    seen = 1.0 - mix(edge(deep, soft), edge(deep, 4.0 * soft + 0.002), 0.35);
+    seen = 1.0 - mix(edge(deep, soft), edge(deep, 3.0 * soft + 0.002), 0.35) * (1.0 - min(1.5 * max(beyond, 0.0), 0.15));
   }
   float up = ${f(CARD.thick)} - p.z;
   if (up > 0.0001) {

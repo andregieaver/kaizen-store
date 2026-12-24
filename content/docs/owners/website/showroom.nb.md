@@ -39,8 +39,8 @@ detaljene, og de vises på etiketten.
 
 **Tilpass** har resten: lyset, veggene, taket og gulvet med egen farge, glans og struktur, rammene (eller ingen: hvert verk som lerret
 på blindramme, for malerier), hva sidene på et lerret viser (bildet som går rundt kanten, hvitt eller svart), om et verk er bak
-glass eller på lerret, hvor etikettene henger, de tre lampene med lysstyrke og farge, og et rom til med en
-passasje når det er flere verk enn ett rom rommer.
+glass eller på lerret, hvor etikettene henger, de tre lampene med lysstyrke og farge, og et rom til når
+det er flere verk enn ett rom rommer. Passasjen mellom de to er svart lakk, eikespiler, eller malt som veggene.
 
 **Verk som hører sammen.** En etikett henger ved siden av verket sitt, og det holder to verk en etikett fra hverandre. Under
 **Tilpass**, **Rammer**, setter du **Etikettene henger** til **Under verket**: hver etikett flytter seg under verket, og verk du

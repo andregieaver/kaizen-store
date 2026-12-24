@@ -4,6 +4,7 @@ import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
 import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
+import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { beam, BENCH, benchesOf, dot, LEAF, leafOf, LEVER, long, solidRoom, STUFFS, type SolidWork } from "./solid";
@@ -25,6 +26,15 @@ function room(count: number, frames: FrameKey = "black", passage: "black" | "sla
 }
 const on = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((i) => p.o[i] + p.u[i] * s + p.v[i] * t) as Triple;
 const listed = (packed: number) => [0, 1, 2].map((k) => ((packed >> (8 * k)) & 255) - 1).filter((i) => i >= 0);
+
+describe("two pieces that meet without sharing their corners", () => {
+  it("reach further over each other than a card can misplace them", () => {
+    // The coarsest grid a card may count corners on has sixteen steps to a dot: each edge is off by half a step at most, both ways, and there are two of them.
+    const off = 2 * Math.hypot(1 / 32, 1 / 32);
+    // Of two walls in a corner one at least is seen at 45 degrees or more, and the hair with it.
+    expect(OVER * Math.SQRT1_2).toBeGreaterThan(off);
+  });
+});
 
 describe("the spots", () => {
   it.each([[6, "none"], [20, "black"], [30, "slats"]] as const)("give the middle of each of %i works the same light, and the work more than the wall high over it (%s)", (count, passage) => {

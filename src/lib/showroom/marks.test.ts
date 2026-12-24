@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { MARK_KINDS, MARKS, markNumbers, marksOf, switchesAmong } from "./marks";
-import { PLAQUE, plaquePlace } from "./options";
+import { PLAQUE, plaquePlace, PROUD } from "./options";
 import { CARD, LEAF, leafOf, solidRoom } from "./solid";
 
 /** What was mended on a gallery's walls (D1080): a place gone over again beside a work is a sign of life, one behind its plaque a fault. */
@@ -61,6 +61,27 @@ describe("what was mended on the walls", () => {
       for (const other of marks) if (other !== one && other.wall === one.wall) expect(Math.hypot(other.s - one.s, other.y - one.y)).toBeGreaterThan(0.5);
     });
     expect(marksOf(plan, "beside", [17, 91]).some(({ kind }) => MARK_KINDS[kind].name === "touched")).toBe(false);
+  });
+
+  it("rubs a painted passage at the height of an elbow, on both of its sides, and none that is lined", () => {
+    const plan = planOf(14, 2);
+    const { x, south, north } = plan.passage!;
+    for (const own of [[3, 250], [18, 91], [200, 0]] as const) {
+      const within = (painted: boolean) => {
+        const marks = marksOf(plan, "beside", own, [], painted);
+        expect(marks.length).toBeLessThanOrEqual(MARKS);
+        return markNumbers(marks).filter(([, , z]) => z < south && z > north);
+      };
+      const rubs = within(true);
+      expect(rubs).toHaveLength(3);
+      expect(new Set(rubs.map(([at]) => Math.sign(at))).size).toBe(2);
+      for (const [at, y, z, kind] of rubs) {
+        expect(Math.abs(at)).toBeCloseTo(x / 2 - PROUD, 9);
+        expect(MARK_KINDS[Math.floor(kind)].name).toBe("rubbed");
+        expect(y > 0.95 && y < 1.2 && z < south - 0.4 && z > north + 0.4).toBe(true);
+      }
+      expect(within(false)).toHaveLength(0);
+    }
   });
 
   it("is told the shader as places on the walls, and what is not there far off", () => {

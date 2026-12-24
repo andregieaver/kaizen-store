@@ -318,6 +318,9 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   const revealMat = new THREE.MeshLambertMaterial({ map: plasterMap, vertexColors: true, dithering: true });
   revealMat.onBeforeCompile = sunlit;
   revealMat.customProgramCacheKey = () => "the plaster in a doorway";
+  const lidMat = revealMat.clone(); // the same in the ceiling's colour, over a passage that is painted as the rooms are
+  lidMat.onBeforeCompile = revealMat.onBeforeCompile;
+  lidMat.customProgramCacheKey = revealMat.customProgramCacheKey;
   const glare = { uColour: { value: new THREE.Color(0, 0, 0) }, uSize: { value: 0.5 } };
   const glareMat = new THREE.ShaderMaterial({ uniforms: glare, vertexShader: GLARE_VERTEX, fragmentShader: GLARE_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const benchLegMat = new THREE.MeshStandardMaterial({ color: "#1a1918", roughness: 0.5, metalness: 0.35 });
@@ -388,7 +391,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   aroundGlass.rotation.x = Math.PI / 2;
   around.add(aroundBox, aroundGlass);
 
-  return { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, cornerTurn, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBoxes, gapBox, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, wallMaterial, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, glassMat, barMat, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, glare, glareMat, benchLegMat, letterMat, ringMat, stripMat, slatMat, pictureOptions, lacquer, lacquerMat, lacquerMatBelow, shadowStrength, shadowShare, shadowMat, unitPlane, unitBox, headShape, ringMesh, pmrem, around, aroundMats, aroundBox, aroundGlass };
+  return { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, cornerTurn, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBoxes, gapBox, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, wallMaterial, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, glassMat, barMat, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, glareMat, benchLegMat, letterMat, ringMat, stripMat, slatMat, pictureOptions, lacquer, lacquerMat, lacquerMatBelow, shadowStrength, shadowShare, shadowMat, unitPlane, unitBox, headShape, ringMesh, pmrem, around, aroundMats, aroundBox, aroundGlass };
 }
 /** What a room is made of, by name. */
 export type RoomBase = ReturnType<typeof roomBase>;

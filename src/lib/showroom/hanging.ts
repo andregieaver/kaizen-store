@@ -34,6 +34,7 @@ export const HANGING = {
   edge: 0.15, // the least wall between it and the corner at its left
   end: 0.4, // and the corner at its right, where its plaque hangs beside it
   between: 0.34, // the least wall between two of them: a plaque's width and its place beside its work
+  over: 0.02, // the least wall between one and another that hangs above it: with less, or none, they keep each other apart along the wall
   beside: 0.5, // the least wall between it and a work that hangs by the plan
   low: 0.15, // its lower edge clears the floor by this
   top: 0.3, // and its upper edge the ceiling by this
@@ -42,9 +43,11 @@ export const HANGING = {
 /**
  * What changes for works hung by hand when every plaque hangs under its work and none beside it (D1077): two works that belong
  * together may hang 2 cm apart, a work may hang as near the corner at its right as the one at its left, and its lower edge stays
- * high enough for the plaque, and a sold work's sticker under that, to clear the floor.
+ * high enough for the plaque, and a sold work's sticker under that, to clear the floor, or the work that hangs below it.
  */
-export const HUNG_CLOSE = { end: 0.15, between: 0.02, low: 0.4 } satisfies Partial<typeof HANGING>;
+export const HUNG_CLOSE = { end: 0.15, between: 0.02, over: 0.28, low: 0.4 } satisfies Partial<typeof HANGING>;
+/** A page keeps where works hang to the millimetre: two that were hung as close as they may be can come back this much closer, in metres. */
+const HAIR = 0.002;
 
 // What a frame adds around a work. `mat` is the width of the card border inside the frame.
 export const FRAMES = {
@@ -59,7 +62,7 @@ export const BARE: Frame = { label: "", bar: 0, depth: 0.02, mat: 0 };
 
 export type HangingSettings = typeof HANGING;
 /** What a work hung by hand is kept within on its wall, as one plan was made: by whoever moves a work on that plan's walls. */
-export type HandLimits = Pick<HangingSettings, "edge" | "end" | "between" | "low" | "top">;
+export type HandLimits = Pick<HangingSettings, "edge" | "end" | "between" | "over" | "low" | "top">;
 /** `atLeast`: the rooms are never narrower than this, so walls hung by hand stay as long as they were (D1068). */
 /**
  * Which of a room's two outer corners are glass, each by itself: the first room's at the entrance end (the south-west and the
@@ -90,8 +93,11 @@ export interface PlanRoom { index: number; cx: number; cz: number; x: number; z:
 export interface Passage { x: number; h: number; length: number; south: number; north: number }
 /** `axis`: where the line of sight through the passage meets the wall, in metres from its left end, where that is not its middle. */
 export interface HangingRun extends Wall { room: number; count?: number; axis?: number }
-/** `s` is its middle along its wall from the wall's left end; `byHand` where the owner put it there (D1068). */
-export interface HungWork { index: number; room: number; run: WallName; s: number; x: number; y: number; z: number; nx: number; nz: number; yaw: number; w: number; h: number; byHand?: true }
+/**
+ * `s` is its middle along its wall from the wall's left end; `byHand` where the owner put it there (D1068). `rows`: its wall has works
+ * above one another, so its plaque hangs beside the work itself and its lamp beside another that has its place (`freeOnRail`).
+ */
+export interface HungWork { index: number; room: number; run: WallName; s: number; x: number; y: number; z: number; nx: number; nz: number; yaw: number; w: number; h: number; byHand?: true; rows?: true }
 /** A glass wall: the room whose east wall it is, where it stands (`x`), from where to where it runs (`z0` north, `z1` south) and how high it is. */
 export interface PlanWindow { room: number; x: number; z0: number; z1: number; h: number }
 /**
@@ -357,7 +363,7 @@ export function planHanging(items: readonly Work[], options: HangingOptions = {}
   return { rooms, passage, runs, placements, focal, ...glassOf(rooms, o, h), hand: handOf(o) };
 }
 
-const handOf = (o: HangingSettings): HandLimits => ({ edge: o.edge, end: o.end, between: o.between, low: o.low, top: o.top });
+const handOf = (o: HangingSettings): HandLimits => ({ edge: o.edge, end: o.end, between: o.between, over: o.over, low: o.low, top: o.top });
 
 // The glass a plan has: the window walls, and the corner windows. A room's corner windows are at its end away
 // from the passage: the first room's south end, the second room's north end.
@@ -420,22 +426,38 @@ function hungAt(index: number, item: Work, run: HangingRun, s: number, y: number
   };
 }
 
+// How high a work hung by hand hangs in a room `h` high: where it was put, clear of the floor and the ceiling.
+const heightOf = (item: Work, h: number, o: HangingSettings) => clamp(item.pin!.y, item.h / 2 + o.low, Math.max(item.h / 2 + o.low, h - item.h / 2 - o.top));
+
 // The works of one wall that were hung by hand, where they can hang: each as near to where it was put as the wall's ends and its
-// neighbours allow, in the order they were put. Null when the wall is too short for them.
-function settled(group: readonly number[], items: readonly Work[], run: HangingRun, o: HangingSettings): number[] | null {
+// neighbours allow, in the order they were put. A neighbour hangs at the same height: a work above another, clear of it, moves it no
+// more than it is moved by it, so works may hang in two rows or as a block. Null when the wall is too short for them.
+function settled(group: readonly number[], items: readonly Work[], run: HangingRun, h: number, o: HangingSettings): number[] | null {
   const centres = group.map((i) => run.length / 2 + items[i].pin!.s);
-  let least = o.edge;
-  group.forEach((i, n) => {
-    centres[n] = Math.max(centres[n], least + items[i].w / 2);
-    least = centres[n] + items[i].w / 2 + o.between;
+  const at = group.map((i, n) => ({ s: centres[n], y: heightOf(items[i], h, o), w: items[i].w, h: items[i].h }));
+  // Those put just as close as they may be were kept apart before: they are neighbours whatever their heights, so a room that is opened again is the same to the last digit.
+  const meet = (a: number, b: number) =>
+    Math.abs(at[a].y - at[b].y) < (at[a].h + at[b].h) / 2 + o.over || Math.abs(Math.abs(at[a].s - at[b].s) - (at[a].w + at[b].w) / 2 - o.between) < HAIR;
+  at.forEach(({ w }, n) => {
+    centres[n] = Math.max(centres[n], o.edge + w / 2);
+    for (let m = 0; m < n; m += 1) if (meet(m, n)) centres[n] = Math.max(centres[n], centres[m] + at[m].w / 2 + o.between + w / 2);
   });
-  let most = run.length - o.end;
-  for (let n = group.length - 1; n >= 0; n -= 1) {
-    const half = items[group[n]].w / 2;
-    centres[n] = Math.min(centres[n], most - half);
-    most = centres[n] - half - o.between;
+  for (let n = at.length - 1; n >= 0; n -= 1) {
+    const half = at[n].w / 2;
+    centres[n] = Math.min(centres[n], run.length - o.end - half);
+    for (let m = n + 1; m < at.length; m += 1) if (meet(n, m)) centres[n] = Math.min(centres[n], centres[m] - at[m].w / 2 - o.between - half);
   }
-  return group.length > 0 && centres[0] - items[group[0]].w / 2 < o.edge - 1e-9 ? null : centres;
+  return centres.some((centre, n) => centre - at[n].w / 2 < o.edge - 1e-9) ? null : centres;
+}
+
+/**
+ * Where a lamp hangs on its rail when `want` is taken, or the lamps of `taken` hang too near: the nearest place that is `apart` from
+ * all of them, within `reach` of the rail's middle where there is one. All in metres along the rail.
+ */
+export function freeOnRail(want: number, taken: readonly number[], reach = Infinity, apart = 0.16): number {
+  const free = [want, ...taken.flatMap((one) => [one - apart, one + apart])].filter((place) => taken.every((one) => Math.abs(place - one) > apart - 1e-6));
+  const inReach = free.filter((place) => Math.abs(place) <= reach);
+  return (inReach.length > 0 ? inReach : free).reduce((best, place) => (Math.abs(place - want) < Math.abs(best - want) ? place : best));
 }
 
 // The plan where the owner hung works by hand (D1068): rooms laid out as ever, never narrower than `atLeast`, growing until every
@@ -450,15 +472,13 @@ function planByHand(items: readonly Work[], o: Laid, two: boolean, atLeast: numb
     const fixed = runs.map((_, k) => items.flatMap((item, i) => (wallOf(item.pin) === k ? [i] : [])).sort((a, b) => items[a].pin!.s - items[b].pin!.s || a - b));
     if (fixed.every((group) => group.length === 0)) return null;
     const loose = items.flatMap((item, i) => (wallOf(item.pin) < 0 ? [i] : []));
-    const centres = fixed.map((group, k) => settled(group, items, runs[k], o));
-    if (centres.some((list) => list === null)) continue;
     const h = heightFor(x, items, o);
+    const centres = fixed.map((group, k) => settled(group, items, runs[k], h, o));
+    if (centres.some((list) => list === null)) continue;
     const placements: HungWork[] = [];
     fixed.forEach((group, k) =>
       group.forEach((i, n) => {
-        const item = items[i];
-        const y = clamp(item.pin!.y, item.h / 2 + o.low, Math.max(item.h / 2 + o.low, h - item.h / 2 - o.top));
-        placements[i] = { ...hungAt(i, item, runs[k], centres[k]![n], y), byHand: true };
+        placements[i] = { ...hungAt(i, items[i], runs[k], centres[k]![n], heightOf(items[i], h, o)), byHand: true };
       }),
     );
     // What is left of each wall between its corners and the works hung by hand: a stretch of wall of its own, hung as a wall is.
@@ -468,10 +488,13 @@ function planByHand(items: readonly Work[], o: Laid, two: boolean, atLeast: numb
       const stretch = (to: number) => {
         if (to - from > 0.2) stretches.push({ ...run, of: k, from, length: to - from });
       };
-      fixed[k].forEach((i, n) => {
-        stretch(centres[k]![n] - items[i].w / 2 - o.beside);
-        from = centres[k]![n] + items[i].w / 2 + o.beside;
-      });
+      let taken = -Infinity;
+      const spans = fixed[k].map((i, n) => [centres[k]![n] - items[i].w / 2, centres[k]![n] + items[i].w / 2]).sort((a, b) => a[0] - b[0]);
+      for (const [left, right] of spans) {
+        stretch(left - o.beside);
+        taken = Math.max(taken, right);
+        from = taken + o.beside;
+      }
       stretch(run.length - o.corner);
     });
     if (loose.length > 0) {
@@ -489,7 +512,10 @@ function planByHand(items: readonly Work[], o: Laid, two: boolean, atLeast: numb
     }
     for (const room of rooms) room.h = h;
     runs.forEach((run) => {
-      run.count = placements.filter((p) => p.room === run.room && p.run === run.name).length;
+      const here = placements.filter((p) => p.room === run.room && p.run === run.name);
+      run.count = here.length;
+      const rows = here.some((p, n) => here.slice(0, n).some((q) => Math.abs(p.s - q.s) < (p.w + q.w) / 2 + o.between - HAIR));
+      if (rows) for (const p of here) p.rows = true;
     });
     // The work on the line of sight through the passage, where one hangs in the middle of that wall.
     const seen = axis < 0 ? undefined : placements.find((p) => p.room === runs[axis].room && p.run === runs[axis].name && Math.abs(p.s - (runs[axis].axis ?? runs[axis].length / 2)) < 0.05);
