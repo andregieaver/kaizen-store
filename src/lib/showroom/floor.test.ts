@@ -3,11 +3,12 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { BLOCK, BLOCKS_LONG, BOARD, CUTS, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
+import { BLOCK, BLOCKS_LONG, BOARD, CUTS, FLOOR, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
 import type { RoomOptions, Triple } from "./options";
 import { amounts, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, tracedColours } from "./photo-look";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
 
 /**
  * The floors of the photoreal look (D1080). What lies on them is worked out in the shader, for every dot: its own words are run here without a
@@ -51,6 +52,22 @@ describe("a floor's light", () => {
       tone.forEach((v, i) => expect(v / tone[0], floor).toBeCloseTo(chosen[i] / chosen[0], 9));
       tracedColours(options).floor!.forEach((v, i) => expect(v, floor).toBeCloseTo(tone[i], 3.5));
     }
+  });
+});
+
+describe("the angle between a floor and the skirting", () => {
+  it("has its dirt told once, after the floor's face, for what is looked at and not for what a ray meets", () => {
+    const main = PHOTO_FRAGMENT.slice(PHOTO_FRAGMENT.lastIndexOf("void main() {"));
+    expect(PHOTO_FRAGMENT.match(/\binAngle\(/g)).toHaveLength(2);
+    expect(main.indexOf("inAngle(s, vPlace.xz, wide)")).toBeGreaterThan(main.indexOf("s = surface(OF, vPlace, N, vAt, wide, true)"));
+    // Both faces, the poured floor's and the laid ones', say how far off the skirting is, or one of them would have none.
+    for (const face of ["concreteFace", "laidFace"]) expect(FLOOR.split(`void ${face}(`)[1].split("\n}\n")[0], face).toContain("= atFoot = near ? toWall(p.xz) : 9.0");
+  });
+  it("is dirty by the board and clean a hand's breadth off, on whichever floor", () => {
+    // The numbers are the shader's own.
+    const [, least, more] = /\(([\d.]+) \+ ([\d.]+) \* much\) \* lies/.exec(FLOOR)!.map(Number), [, near, far] = /exp\(-max\(atFoot, 0\.0\) \/ \(([\d.]+) \+ ([\d.]+) \* much/.exec(FLOOR)!.map(Number);
+    const share = (off: number, much: number) => (least + more * much) * Math.exp(-off / (near + far * much));
+    for (const much of [0, 0.5, 1]) expect([share(0, much) > 0.3, share(0, much) < 0.8, share(0.08, much) < 0.02]).toEqual([true, true, true]);
   });
 });
 

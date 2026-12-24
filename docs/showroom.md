@@ -83,7 +83,7 @@ designs come later.
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`), with a round steel handle that turns back to the leaf (`HANDLE`), a lock
   and two hinges (`PIN`): flat strips in its pieces, eight about a bar, which the shader makes round (`turns` in `photo-shaders.ts`); sockets, a
   thermostat, a detector, a slot for the air. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
-  usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and an uneven crack at the floor. It ends against the door's
+  usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and a crack at the floor that comes and goes. In the angle before it, where no machine gets, lie the mop's dirt and crumbs of paint (`inAngle()` in `glsl/floor.ts`). It ends against the door's
   frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
   door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`). Before it the walls ended over a dark gap,
   and people who looked but once named that black line first. No benches yet: people who looked but once took ours for a model in a room they otherwise believed, so neither

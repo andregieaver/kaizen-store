@@ -301,6 +301,7 @@ void main() {
   if (!SILVERY || silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, wide);
+    else if (${is("floor")}) inAngle(s, vPlace.xz, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
 #ifdef BENCHES
     else if (${is("seat")}) seatNear(s, vPlace, N, wide);

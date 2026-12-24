@@ -139,6 +139,18 @@ float toWall(vec2 q) {
   return far < -0.02 ? 9.0 : far - ${f(SKIRT.thick)} + max(0.3 - deep, 0.0) * smoothstep(${f(LEAF.wide / 2 + LEAF.frame)}, ${f(LEAF.wide / 2 - 0.1)}, abs(on.x));
 }
 
+// How far off the skirting the place on the floor is that is looked at. The two faces below find it out, and inAngle is asked after them, once, so that the rays' half of the program need not
+// carry it.
+float atFoot = 9.0;
+// Into the angle between floor and skirting no machine comes. What the mop has pushed along dries there, dark on a pale floor and pale on a dark one: a finger broad here and next to nothing
+// there, thinning out in grains, with crumbs of paint in it.
+void inAngle(inout Face s, vec2 q, float wide) {
+  if (atFoot > 0.08) return;
+  vec4 grit = texture(uPlaster, q / 1.3);
+  float much = clamp(4.0 * textureLod(uPlaster, q / 2.7, 4.0).a - 1.6, 0.0, 1.0), lies = min(3.6 * length(grit.rg - 0.5), 1.0) * exp(-max(atFoot, 0.0) / (0.004 + 0.016 * much + 0.5 * wide));
+  s.tone = mix(mix(s.tone, vec3(0.07, 0.065, 0.057), (0.35 + 0.4 * much) * lies), vec3(0.45), 0.7 * much * smoothstep(0.93, 0.98, grit.g));
+  s.rough = mix(s.rough, 0.7, lies);
+}
 // Where people walk: before the works, a good step off the walls, straight on through the opening, and round the benches. There the polish goes first.
 float walked(vec2 q, float off) {
   float a = 1.8 * off - 2.4, way = exp(-a * a), far = max(max(q.y - uWalls[0].z, uWalls[1].w - q.y), 0.0);
@@ -227,7 +239,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   s.tone *= max(mix(1.0, cloud, grain), 0.0) * (1.0 - 0.75 * hole) * (1.0 + min(grain, 1.0) * vec3(1.0, 0.0, -1.0) * clamp(0.06 * sweep - 0.13 * (cloud - 1.0), -0.05, 0.05));
   s.rough = min(s.rough * (1.47 + 0.6 * (a - 0.38)) * (1.0 + 0.35 * sweep + 0.45 * patch_), 1.0);
   // Dust and the mop's edge leave it duller, and a little darker, along the walls.
-  float foot = near ? toWall(p.xz) : 9.0;
+  float foot = atFoot = near ? toWall(p.xz) : 9.0;
   if (SMALL && near) {
     float way = walked(p.xz, foot) * (0.8 + 0.5 * patch_);
     vec2 left = marks(p.xz, 0.5 + 0.5 * patch_);
@@ -354,7 +366,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   }
   // Feet, mops and years: nowhere does a floor shine quite as it does a step further on, and least of all along the walls, where dust lies: pale on
   // black stone, grey on white. Of wood each board has it its own way along its length: what it mirrors changes at a joint, and there is no patch with an outline that no board has.
-  float worn = WOOD ? wave(l.at.x * 1.3 + 90.0 * some.x, l.one.x + 3.0 * l.one.y) : field(p.xz * 1.9 + uOwn, 3.0), off = near ? toWall(p.xz) : 9.0, dull = 1.0 - smoothstep(0.0, 0.06 + 0.2 * worn, off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
+  float worn = WOOD ? wave(l.at.x * 1.3 + 90.0 * some.x, l.one.x + 3.0 * l.one.y) : field(p.xz * 1.9 + uOwn, 3.0), off = atFoot = near ? toWall(p.xz) : 9.0, dull = 1.0 - smoothstep(0.0, 0.06 + 0.2 * worn, off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), TILED ? vec3(0.36, 0.35, 0.325) : vec3(0.57, 0.555, 0.51), pale);
   // A dot on the edge of a piece takes some of the next one, too: the one picture there is on the move would show steps there.
   vec2 e = min(lies, l.size - lies), over = clamp(0.5 - e / w, 0.0, 0.5);

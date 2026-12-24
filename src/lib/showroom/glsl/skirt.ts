@@ -12,7 +12,7 @@ const float SKIRT_HIGH = ${f(SKIRT.high)}, SKIRT_THICK = ${f(SKIRT.thick)};
 // one sees no more than how it is over the length of a step: what changes from one hand's breadth to the next would be a row of dashes there. along: along the wall; blur: how broad a dot is on it.
 float crack(float along, float y, float blur, float wide) {
   float near_ = textureLod(uPlaster, vec2(along / 3.1, 0.83), clamp(900.0 * wide, 1.0, 6.0)).b, far = textureLod(uPlaster, vec2(along / 9.0, 0.83), 3.5).b;
-  return 0.8 * line(y, 0.0005 + 0.0024 * smoothstep(0.42, 0.66, near_) + 0.0014 * smoothstep(0.40, 0.66, far), blur);
+  return 0.85 * line(y, 0.0002 + 0.0026 * smoothstep(0.46, 0.58, near_) + 0.0016 * smoothstep(0.46, 0.56, far), blur);
 }
 // Painted with the wall, but with a harder paint, and with a brush along it: smoother than the wall, glossier and a shade off.
 // to, far: which way the nearest corner's wall faces and how far off it is; on the board's upper side that is the wall it stands at.
@@ -32,7 +32,7 @@ void skirtNear(inout Face s, vec3 p, vec3 n, vec3 to, float far, float wide) {
     beside = min(beside, edge_);
   }
   vec4 rubbed = texture(uPlaster, q / vec2(1.9, 0.31) + 0.37 * side);
-  s.tone *= (0.955 + 0.03 * lot + 0.06 * (rubbed.b - 0.5)) * (1.0 - 0.5 * lot * line(beside, 0.0007, blur.x));
+  s.tone *= (0.955 + 0.03 * lot + 0.06 * (rubbed.b - 0.5)) * (1.0 - 0.6 * lot * line(beside, 0.0004 + 0.015 * lot * p.y, blur.x));
   s.rough = min(s.rough, 0.44) * (0.92 + 0.16 * rubbed.r);
   s.f0 = mix(s.f0, 0.04, 0.6);
   // Its upper edge is round, and catches the light from over it.
@@ -42,8 +42,9 @@ void skirtNear(inout Face s, vec3 p, vec3 n, vec3 to, float far, float wide) {
     // Dust lies on it, grey on white paint and hardly paler than the paint on dark: it gets the most light there is, and would glow. Against the wall is a bead of filler, thick here and thin there.
     s.tone = mix(s.tone, min(sqrt(vec3(0.30, 0.29, 0.27) * s.tone), 1.5 * s.tone + 0.012), 0.08 + 0.32 * rubbed.g) * (1.0 - 0.4 * line(far, 0.0008 + 0.0025 * rubbed.a, blur.y));
   } else {
-    // Mops leave a grey haze along the floor. The marks of shoes and hoovers are on it before this is asked (paintNear).
-    s.tone *= 1.0 - (0.05 + 0.16 * rubbed.g) * exp(-p.y / 0.011);
+    // Mops leave a grey haze along the floor, more of it here than there. The marks of shoes and hoovers are on it before this is asked (paintNear).
+    float dirt = smoothstep(0.42, 0.60, textureLod(uPlaster, vec2(q.x / 2.7, 0.21 + 0.1 * side), 4.0).a);
+    s.tone = mix(s.tone, min(vec3(0.24, 0.225, 0.20), 1.3 * s.tone), (0.08 + 0.40 * dirt) * exp(-p.y / (0.005 + 0.010 * dirt)));
   }
   s.n = normalize(s.n);
 }
