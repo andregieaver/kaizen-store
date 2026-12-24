@@ -1032,42 +1032,38 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 
 ## Showroom: works hung by hand (D1068, `showroom-arrange.tsx`, `src/lib/showroom-arrange.ts`, `src/lib/showroom/hanging.ts`, `docs/showroom.md`)
 
-- A showroom's works may hang where a person put them, at the size they pulled them to: `ShowroomBlock.hang` (`ShowroomHanging`),
-  by product id: `at` (room 0 or 1, the wall by name (`handWall()`), centimetres from the wall's middle and of the work's middle above the floor)
-  and `scale` (`SHOWROOM_SCALE`, against the size the work would hang at), with the rooms' `width` when first hung. At most
-  `SHOWROOM_HUNG_MAX` works, each id a uuid. Without `hang` the room hangs them (`planHanging()`).
-- The plan decides what fits, never the page or the tool: `roomHanging()` hands the room pins and scales in metres, and
-  `planByHand()` settles them. On one wall the work to the left keeps its place and the others at its height move along; a work above
-  another, clear of it by `HANGING.over` (`HUNG_CLOSE.over` with the plaques under the works), moves none and stays where it was put, so
-  works hang in rows and blocks. A wall with such works says so (`HungWork.rows`): a plaque there hangs beside its own work or
-  close under it, and each lamp takes a free place on the rail (`freeOnRail()`). Nothing crosses a
-  corner (`HANGING.edge` at the left, `HANGING.end` at the right, where the plaque hangs; `HUNG_CLOSE` with the plaques under the works), the floor or the ceiling; the rooms
-  grow until every wall holds its works and are never narrower than when first hung (`atLeast`); a work without a pin, or with one
-  on a wall the rooms no longer have, goes on wall left free. A new part of the room that takes wall (a window, a door) is taken
-  out of the plan's runs there, so every door to the tool obeys it.
-- The two walls the passage goes through are the plan's last runs, with a `hole` where the opening is. Only a person hangs works on
-  either side of it, never the plan (`share()`, the free stretches), so a room nobody touched looks as it did. A page calls such a wall
-  `passage`, not `north` or `south`: a place kept from a single room's whole wall is not one beside the passage.
-- One tool, `ShowroomArrange`, behind both doors; it only says what the hanging is (`onHang`). The room is set first
-  (`hangRoom()`) and the hanging is read back from the room's plan (`hangingOf()`): the first change pins every work shown where it
-  hangs, and works pushed aside are kept where they went. What it computes is `src/lib/showroom-arrange.ts` (the point of a wall
-  under the pointer, a work's corners on the screen, how far a pull may go), tested without a browser. A new gesture joins it
-  there and gets a field that does the same for a keyboard.
-- While the tool is drawn, a press on a work is the tool's (taken in the capture phase on the room's dialog); a press anywhere
-  else stays the room's own. A work chosen from the list or placed by a field is looked at from the middle of its room
-  (`Room.stand()`), never walked up to: up close a work made larger does not fit the screen.
-- On the live site it is Customise's view *The works* (D1067): the save carries `hang` beside `look` (`null` takes it away,
-  absent leaves it) under the same lock, fingerprint, refusals and audit (`hung`: how many, never where). `lookRevision()` covers
-  both, so a hanging changed elsewhere meanwhile is a 409.
-- In the builder, *Arrange on the walls* in a showroom's settings opens the room itself (`ShowroomArrangeRoom`: the page's
-  `ShowroomRoom` with its `tool` slot, which sells nothing and links nowhere), fetched on that press. Its works come from
-  `showroomRoomData()`, read through `showroomHung()` as `ShowroomSection` reads them: one read of what hangs, so the builder's
-  room and the site's cannot differ. It is answered by the builder's grid preview action asked with the showroom itself
-  (`storeGridPreviewAction`, `gridPreviewAction`: `room` on the grid's data), never by an action of its own: a showroom adds no
-  entry to the action manifest (`scripts/route-budget.mjs`). Done, Leave and Escape keep the hanging in the draft; Cancel keeps
-  nothing. The button is there only where the room would open.
-- A work that is resized no longer hangs at its product's size (D1050): `resized()` takes the promise of true sizes out of the
-  door's words.
+- Works may hang where a person put them, at the size they were pulled to: `ShowroomBlock.hang` (`ShowroomHanging`), by product id
+  (a uuid, at most `SHOWROOM_HUNG_MAX`): `at` (room 0 or 1, the wall by name (`handWall()`), its middle in centimetres from the
+  wall's and over the floor) and `scale` (`SHOWROOM_SCALE`, of the size it would hang at), with the rooms' `width` when first hung.
+  Without `hang` the room hangs them (`planHanging()`).
+- The plan decides what fits, never the page or the tool: `roomHanging()` hands the room pins and scales in metres, `planByHand()`
+  settles them. On a wall the work to the left keeps its place and others at its height move along; one above another, clear of it
+  by `HANGING.over`, moves none and stays where it was put, so works hang in rows and blocks. Such a wall says so (`HungWork.rows`):
+  a plaque hangs beside its own work or close under it, a lamp takes a free place on the rail (`freeOnRail()`). Nothing crosses a
+  corner (`HANGING.edge` at the left, `HANGING.end` at the right, where the plaque hangs), the floor or the ceiling (`HUNG_CLOSE`
+  with the plaques under the works). The rooms grow until every wall holds its works, never narrower than when first hung
+  (`atLeast`); a work without a pin, or whose wall is gone, goes on wall left free. A new part of the room that takes wall (a
+  window, a door) is taken out of the plan's runs, so both doors obey it.
+- The two walls the passage goes through are the plan's last runs, with a `hole` where it opens. Only a person hangs works beside
+  it, never the plan. A page calls such a wall `passage`, never `north` or `south`: a place kept from a single room's whole wall is
+  not one beside the passage.
+- One tool, `ShowroomArrange`, behind both doors; it only says what the hanging is (`onHang`). The room is set first (`hangRoom()`)
+  and the hanging read back from its plan (`hangingOf()`): the first change pins every work shown where it hangs, and works pushed
+  aside are kept where they went. What it computes is in `src/lib/showroom-arrange.ts`, tested without a browser; a new gesture
+  joins it there and gets a field that does the same for a keyboard.
+- While the tool is drawn, a press on a work is the tool's (taken in the capture phase on the room's dialog), any other the room's.
+  A work chosen from the list or placed by a field is looked at from the middle of its room (`Room.stand()`), never walked up to:
+  made larger, it would not fit the screen.
+- On the live site it is Customise's view *The works* (D1067): the save carries `hang` beside `look` (`null` takes it away, absent
+  leaves it) under the same lock, fingerprint, refusals and audit (`hung`: how many, never where). `lookRevision()` covers both, so
+  one changed elsewhere meanwhile is a 409.
+- In the builder, *Arrange on the walls*, there only where the room would open, opens the room itself (`ShowroomArrangeRoom`: the
+  page's `ShowroomRoom` with its `tool` slot, which sells nothing and links nowhere), fetched on that press. `showroomRoomData()`
+  reads its works through `showroomHung()`, as `ShowroomSection` does on the site, so the two cannot differ. The builder's grid
+  preview action answers it (`storeGridPreviewAction`, `gridPreviewAction`: `room` on the grid's data), never one of its own: a
+  showroom adds no entry to the action manifest (`scripts/route-budget.mjs`). Done, Leave and Escape keep the hanging in the draft,
+  Cancel nothing.
+- A resized work no longer hangs at its product's size (D1050): `resized()` takes the promise of true sizes out of the door's words.
 - Neither a visitor's room nor the builder's first scripts carry the tool or its styles (`kfsa-`, `SHOWROOM_PANEL_CSS`):
   `e2e/signed-in/showroom-customise.spec.ts` reads every script a visitor fetched for them.
 
