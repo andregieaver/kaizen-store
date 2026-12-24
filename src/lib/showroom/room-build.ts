@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { BARE, builtStretch, freeOnRail, matWidth, onRail, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
-import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, whiteMetal, BLIND, CORNER_BLIND, WINDOW } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, panesAlong, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP, whiteMetal, BLIND, CORNER_BLIND, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
@@ -62,9 +62,9 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   if (passage) lamp.uPassage.value.set(passage.x / 2, passage.h);
   seen.uRooms.value.set(passage ? (passage.south + passage.north) / 2 : -1e5, rooms[1] ? rooms[1].cz : 0);
   // The glass in the roof, for the sun it lets in (ROOF_PARS): the same over every room.
-  const roofPanes = Math.max(4, Math.round((first.z * 0.62) / 1.3));
   roof.uRoofGlass.value.set(first.x * 0.18, first.z * 0.31, first.h, WELL_DEEP);
-  roof.uRoofBars.value.x = (first.z * 0.62) / roofPanes;
+  roof.uRoofBars.value.x = (first.z * 0.62) / panesAlong(first.z, options.roof);
+  roof.uRoofBars.value.w = ROOFS[options.roof].edge;
   roof.uRoofRooms.value.set(-1e5, rooms[1] ? rooms[1].cz : 0, first.z / 2, 0);
   roof.uRoofDoor.value.set(passage ? passage.x / 2 : 0, passage ? passage.h : 0);
 
@@ -349,7 +349,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   ceilingMat.aoMap = ceilingShade;
   ceilingMat.needsUpdate = true;
   // Every room's ceiling in one shape, the glass over it, and where its glazing bars lie (`shapes.ts`).
-  const { slabShape, panesShape, barList } = ceilings(rooms, first);
+  const { slabShape, panesShape, barList } = ceilings(rooms, first, options.roof);
   const overCeiling: THREE.Object3D[] = [];
   for (const group of [shell, below]) {
     const parts = [new THREE.Mesh(slabShape, ceilingMat), new THREE.Mesh(panesShape, glassMat)];

@@ -8,7 +8,7 @@
 
 import { BARE, builtStretch, FRAMES, freeOnRail, matWidth, onRail, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
-import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, SEAT_HIGH, WELL_DEEP } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, panesAlong, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, SEAT_HIGH, WELL_DEEP } from "./options";
 import type { CeilingKey, Pair, PassageKey, PlaqueKey, RoofKey, RoomBench, Triple } from "./options";
 import { allGlass, glassOf, glassSheets } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
@@ -248,7 +248,7 @@ export function leafOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
 }
 
 /** The opening in a room's ceiling: half its size each way, and how many panes lie in it from end to end. */
-export const roofOf = (room: PlanRoom, roof: RoofKey = "large") => ({ half: [room.x * 0.18, room.z * 0.31] as Pair, panes: Math.max(ROOFS[roof].least, Math.round((room.z * 0.62) / ROOFS[roof].every)) });
+export const roofOf = (room: PlanRoom, roof: RoofKey = "large") => ({ half: [room.x * 0.18, room.z * 0.31] as Pair, panes: panesAlong(room.z, roof) });
 
 /** The whole room, as its plan has it. */
 export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choices: SolidChoices): Solid {

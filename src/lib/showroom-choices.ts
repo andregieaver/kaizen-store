@@ -41,6 +41,8 @@ export const SHOWROOM_PLAQUES = ["beside", "below"] as const;
 export const SHOWROOM_PASSAGES = ["black", "slats", "painted", "none"] as const;
 /** The glass in the roof (D1069): clear as it comes, or a grey glass that keeps most of the sun out. */
 export const SHOWROOM_SKYLIGHTS = ["clear", "tinted"] as const;
+/** How that glass is divided (D1080): large panes as it comes, two side by side, or narrow ones close together between rafters. */
+export const SHOWROOM_ROOFS = ["large", "narrow"] as const;
 /** The season in the garden outside (D1069): summer as it comes. */
 export const SHOWROOM_SEASONS = ["spring", "summer", "autumn", "winter"] as const;
 /** What hangs before a window wall (D1069): nothing as it comes. */
@@ -65,6 +67,7 @@ export type ShowroomLook = {
   ceilingGrain?: number;
   ceilingTint?: (typeof SHOWROOM_TINTS)[number];
   skylight?: (typeof SHOWROOM_SKYLIGHTS)[number];
+  roof?: (typeof SHOWROOM_ROOFS)[number];
   floor?: (typeof SHOWROOM_FLOORS)[number];
   floorColour?: string;
   floorShine?: number;
