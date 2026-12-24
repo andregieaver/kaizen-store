@@ -35,7 +35,7 @@ import { photoGarden } from "./photo-garden";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, SUN_WAY, WIDE } from "./photo-look";
+import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, SUN_WAY, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -244,7 +244,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uUnbalance: { value: new THREE.Matrix3() },
     uMirrored: { value: 0 },
     uOpen: { value: 0 },
-    uShows: { value: 1 },
+    uShows: garden?.shows ?? { value: 1 },
     uDeep: { value: 1 },
     uHeld: { value: 1 },
     uCast: { value: new THREE.Vector3(1, 1, 1) },
@@ -736,6 +736,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const side = STUFFS.indexOf("side");
     if (edge) uniforms.uTone.value[side].set(...amounts(edge), stuffs.side.rough);
     uniforms.uFine.value[side].y = edge ? 0 : 1;
+    // And a label as grey as it is on a dark wall.
+    uniforms.uTone.value[STUFFS.indexOf("card")].set(...labelTone(stuffs), stuffs.card.rough);
     for (const { work, own } of hung) {
       const canvas = work.bare || !frame.bar;
       own.uBar.value = canvas ? 0 : frame.bar;

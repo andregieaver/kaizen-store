@@ -18,8 +18,8 @@ vec4 wallsAt(vec3 p) { return uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] 
 // How far a place is from the four corners of its room, and the way the wall there faces: the nearest one. before: how far it stands out from its own wall.
 float cornerAt(vec3 p, vec3 n, out vec3 to, out float before) {
   vec4 w = wallsAt(p), off = vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z);
-  // In a passage that is painted as the rooms are: from its own two walls.
-  if (!LINED && abs(p.x) < uDoor.x - 0.001 && p.z < uDoor.z + ${f(SKIRT.thick / 2)} && p.z > uDoor.w - ${f(SKIRT.thick / 2)}) off = vec4(p.x + uDoor.x, uDoor.x - p.x, vec2(9.0));
+  // In a passage that is painted as the rooms are: from its own two walls, and those are in it themselves, or a strip of them over the skirting would be taken for the board.
+  if (!LINED && abs(p.x) < uDoor.x + 0.0001 && p.z < uDoor.z + ${f(SKIRT.thick / 2)} && p.z > uDoor.w - ${f(SKIRT.thick / 2)}) off = vec4(p.x + uDoor.x, uDoor.x - p.x, vec2(9.0));
   vec2 two = min(off.xz, off.yw);
   before = abs(n.x) > 0.5 ? two.x : two.y;
   two += 9.0 * step(vec2(0.5), abs(n.xz));
@@ -113,7 +113,8 @@ void wellNear(inout Face s, vec3 p, vec3 n, float wide) {
 // Where on its wall or ceiling a place lies, and which that is: none is painted quite like the next. cloud: how its paint is a little lighter here and darker there.
 vec2 onWall(vec3 p, vec3 n, out float side, out vec2 cloud) {
   vec2 q = abs(n.y) > 0.5 ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
-  side = dot(n, vec3(1.0, 3.0, 5.0)) + (uDoor.x > 0.0 && p.z < uDoor.w ? 20.0 : 9.0);
+  // The further room's wall with the passage lies right where that room begins: a hair more, or rounding would tell for every dot by itself which room it is in.
+  side = dot(n, vec3(1.0, 3.0, 5.0)) + (uDoor.x > 0.0 && p.z < uDoor.w + 0.001 ? 20.0 : 9.0);
   cloud = textureLod(uPlaster, q / 4.3 + 0.31 * side, 3.5).ba - 0.5;
   return q;
 }
@@ -216,8 +217,8 @@ void loose(inout Face s, vec3 p, vec3 n, vec3 a, vec2 on, float which, float wid
   if (cable) on.x += held * held / (held * held + 0.05) * (0.006 * sin(3.7 * on.y + 50.0 * which) + 0.002 * sin(11.0 * on.y));
   vec3 V = normalize(uEye - p);
   float aside = (cable ? 0.0045 : 0.011) * dot(V, a) / max(dot(V, n), 0.15), all = half_ + 0.5 * abs(aside), beyond = abs(on.x + 0.5 * aside) - all, much = (1.0 - edge(beyond, blur)) * min(1.0, 2.0 * all / max(wide, 0.001));
-  // Little light comes in beside it.
-  s.tone = mix(s.tone * (1.0 - 0.08 * exp(-max(beyond, 0.0) / 0.007) * min(1.0, 0.007 / max(wide, 0.007))), uTone[${id("wall")}].rgb, much);
+  // It has the wall's own tone, as that is seen: dark paint is told darker than its colour, for what it mirrors (paintFace). Little light comes in beside it.
+  s.tone *= 1.0 - 0.08 * (1.0 - much) * exp(-max(beyond, 0.0) / 0.007) * min(1.0, 0.007 / max(wide, 0.007));
   s.rough *= mix(1.0, 0.9, much);
   // Its flank is a tenth darker than the wall or a breath lighter, no more: a line as dark as a shadow close by would be, seen from across the room, is taken for a crack.
   // Where a dot is wider than all of the flank it has that much less of it.
@@ -329,8 +330,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
     s.n += (0.28 + 0.22 * laid) * turned * to;
     s.rough *= 1.0 - 0.15 * turned;
   }
-  // Under the ledge no light comes into the joint: in photographs a line as fine as a hair, and the moulding looks nailed on because of it.
-  s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.003, 0.7 * wide), crease)) * min(1.0, 0.003 / max(wide, 0.003)) * (0.7 + 0.6 * laid);
+  // Under the ledge no light comes into the joint: in photographs a line as fine as a hair, and the moulding looks nailed on because of it. It is the wall's: the moulding's own front begins as high.
+  if (stuff == ${id("wall")}) s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.003, 0.7 * wide), crease)) * min(1.0, 0.003 / max(wide, 0.003)) * (0.7 + 0.6 * laid);
   // The edge of an opening is eased, and worn by hands and by what is carried through it.
   if (door < 0.1) {
     float chip = 0.5 + 1.6 * (texture(uPlaster, vec2(p.x + p.z, p.y) / 0.6).r - 0.5), edge_ = max(0.0028, 1.2 * wide);
@@ -349,7 +350,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
   s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * exp(-p.y / 0.09) - (0.012 + 0.016 * full) * exp(-p.y / 0.5);
   // Over the skirting it is a little in the shade of the filler there.
   if (!(LINED && jamb)) s.tone *= 1.0 - 0.25 * line(p.y - SKIRT_HIGH, 0.002, thin.y);
-  vec4 run = uMarks[${MARKS} + (uDoor.x > 0.0 && p.z < uDoor.w ? 1 : 0)];
+  vec4 run = uMarks[${MARKS} + int(side > 14.5)];  // the further room's sides are told by 15 and more (onWall)
   vec3 off = p - run.xyz;
   if (abs(dot(off, n)) + 0.2 * abs(dot(off, a)) < 0.012 && off.y > 0.0 && p.y < uHigh.y - ${f(LEDGE.under + LEDGE.thick)}) loose(s, p, n, a, vec2(dot(off, a), off.y), run.w, wide);
   s.n = normalize(s.n);

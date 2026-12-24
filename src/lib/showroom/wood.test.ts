@@ -8,7 +8,7 @@ import type { RoomOptions, Triple } from "./options";
 import { madeOf, SCANNED, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { GRAINED, LID } from "./glsl/wood";
-import { SLAT } from "./solid";
+import { SLAT, STUFFS } from "./solid";
 
 /** The oak of the photoreal look (D1080): the passage's slats. */
 
@@ -43,6 +43,12 @@ describe("the oak", () => {
     }
     // Quite run together, no dot tells any more what it lies on.
     expect(partOf(true, 1, mix, SLAT.wide, next)).toBeCloseTo(partOf(false, 1, mix, SLAT.wide, next), 9);
+  });
+
+  it("throws a look on by the way the lining faces where its slats run together, and not by the flank the dot lies on: that one is told before they do", () => {
+    const name = /flat_ = .+? \? (\w+) : N/.exec(PHOTO_FRAGMENT)![1], told = PHOTO_FRAGMENT.search(new RegExp(`\\b${name} = (?:\\w+ < 0 \\? )?s\\.n\\b`));
+    expect(told).toBeGreaterThan(PHOTO_FRAGMENT.indexOf("s.n = way;"));
+    expect(PHOTO_FRAGMENT.indexOf("s.n = way;")).toBeGreaterThan(0);
   });
 });
 
@@ -81,5 +87,10 @@ describe("the passage's black lacquer", () => {
     const body = /float sends\(float f0, float rough, float c\) \{\n([\s\S]+?)\n\}/.exec(PHOTO_FRAGMENT)![1].replace("float a", "const a");
     const sends = (roughness: number, c: number) => new Function("f0", "rough", "c", "pow", body)(mirrors, roughness, c, Math.pow) as number;
     for (const c of [0.05, 0.12, 0.2, 0.5, 1]) expect(LID.sends * sends(LID.rough, c), `seen ${c} straight on`).toBeLessThan(0.45 * sends(rough, c));
+    // Nor does it give back more of the room in a panel beside it or in a mirror floor, where a ray finds it.
+    const [, stuff, from, share] = /if \(stuff == (\d+) && o\.rough > ([\d.]+)\) through \*= ([\d.]+);/.exec(PHOTO_FRAGMENT)!;
+    expect([Number(stuff), Number(share)]).toEqual([STUFFS.indexOf("lacquer"), LID.sends]);
+    expect(Number(from)).toBeGreaterThan(rough);
+    expect(Number(from)).toBeLessThan(LID.rough);
   });
 });

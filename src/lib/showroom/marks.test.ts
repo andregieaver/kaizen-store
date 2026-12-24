@@ -181,7 +181,9 @@ describe("what somebody ran up a wall after the painters", () => {
   it("is painted over with the wall, and nothing of it is much more than a tenth darker than that: a dark line from across the room is taken for a crack", () => {
     const loose = /void loose\([\s\S]+?\n\}/.exec(PHOTO_FRAGMENT)![0];
     expect(loose).not.toMatch(/vec3\(0/);
-    const [beside, lean] = [/s\.tone \* \(1\.0 - ([\d.]+) \* exp/, /s\.n \+= ([\d.]+) \* sign\(aside\)/].map((words) => Number(words.exec(loose)![1]));
+    // The wall as it is seen there, and not its colour as the owner chose it: dark paint is told darker than that, and the cable would run up it as a pale line.
+    expect(loose).not.toMatch(/uTone/);
+    const [beside, lean] = [/s\.tone \*= 1\.0 - ([\d.]+) \* \(1\.0 - much\) \* exp/, /s\.n \+= ([\d.]+) \* sign\(aside\)/].map((words) => Number(words.exec(loose)![1]));
     expect(beside).toBeLessThan(0.12);
     // Its flank leans away from the middle of the room, where the light is (`comes`): so much for each metre to there.
     const towards = Number(/return vec3\(0\.0, 0\.95, 0\.0\) \+ ([\d.]+) \* \(aside/.exec(PHOTO_FRAGMENT)![1]);
