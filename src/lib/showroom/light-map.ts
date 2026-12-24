@@ -177,13 +177,15 @@ const flat = (...parts: (Triple | number)[]) => parts.flat().map(round);
 
 /** The stuffs every room was written with before one could have glass on the garden: a room without any is still written so, and keeps the light it has. */
 const FIRST_STUFFS = STUFFS.slice(0, STUFFS.indexOf("window"));
+/** And those before the bars in a roof could be white. */
+const EARLY_STUFFS = [FIRST_STUFFS, STUFFS.slice(0, STUFFS.indexOf("sash"))];
 
 /** The room as it is written down: rows of numbers, a hundredth of a millimetre fine. */
 export function writeRoom(room: LitRoom) {
   return {
     version: room.version,
     size: room.size,
-    stuffs: room.pieces.every((p) => FIRST_STUFFS.includes(p.stuff)) ? FIRST_STUFFS : [...STUFFS],
+    stuffs: EARLY_STUFFS.find((stuffs) => room.pieces.every((p) => stuffs.includes(p.stuff))) ?? [...STUFFS],
     pieces: room.pieces.map((p) => [STUFFS.indexOf(p.stuff), p.work, round(p.hole), ...flat(p.o, p.u, p.v, ...p.at), ...(p.rect ?? [])]),
     shut: room.shut.map(({ o, u, v }) => flat(o, u, v)),
     touches: room.touches.map(({ o, u, v }) => flat(o, u, v)),

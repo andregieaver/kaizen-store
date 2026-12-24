@@ -3,7 +3,7 @@
 // itself all come from this one place.
 
 import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS, TINTS } from "./options";
-import type { FloorKey, LampKey, MoodKey, Pair, RoomOptions, Triple } from "./options";
+import type { BarsKey, FloorKey, LampKey, MoodKey, Pair, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
 
@@ -315,7 +315,7 @@ const OAKEN = OAK.map((v, i) => v / SCANNED[i]) as Triple;
  * The bars under the roof's glass beside the lamps' metal: of anthracite paint, a little brown, with dust on it, for one as black as the lamps would stand against the sky like a hole. By day the
  * light comes from over them: what looks down has only that of the room, and the last number says how much more their edge right under the glass has.
  */
-export const barsOf = (day: boolean): [number, number, number, number] => (day ? [3.6, 3.25, 2.8, 1.5] : [4.8, 4.3, 3.75, 0]);
+export const barsOf = (day: boolean, bars: BarsKey): [number, number, number, number] => (bars === "white" ? [1, 1, 1, day ? 0.6 : 0] : day ? [3.6, 3.25, 2.8, 1.5] : [4.8, 4.3, 3.75, 0]);
 
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   const cloth = clothOf(options);
@@ -350,6 +350,8 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     // Its sheets of light hold what falls on it from both sides, so its colour is what it throws back and lets through together. Straight
     // from the sun it only throws back: that share of the whole is in the place of the grain.
     blind: plain(plus(cloth.back, cloth.through), 0.9, 0.02, cloth.back[1] / Math.max(1e-3, cloth.back[1] + cloth.through[1])),
+    // Baked on, in the ceiling's own white, and smoother than a roller leaves it.
+    sash: plain(amounts(options.ceiling === "mirror" ? CEILING_COLOUR : options.ceilingColour), 0.4),
   };
 }
 
@@ -362,7 +364,8 @@ export const tracedThrough = (options: RoomOptions): Partial<Record<Stuff, Tripl
 export function tracedColours(options: RoomOptions, blinds = false): Partial<Record<Stuff, Triple>> {
   const made = madeOf(options);
   const wooden = new Set<Stuff>(["slat", "seat", ...(FRAME_LOOKS[options.frames].grain ? (["frame"] as const) : [])]);
-  const unlit = new Set<Stuff>(["strip", "lens", "pane", "window", "joint", "blind"]);
+  // White bars are told of only where a room has them: the light of every other room is known by this list.
+  const unlit = new Set<Stuff>(["strip", "lens", "pane", "window", "joint", "blind", ...(options.bars === "white" ? [] : (["sash"] as const))]);
   const lit = STUFFS.filter((stuff) => !unlit.has(stuff));
   // No paint throws back more than this, whatever its colour is written as.
   return {

@@ -32,6 +32,7 @@ export type CeilingKey = "white" | "clay" | "ink" | "mirror";
 export type CeilingTable = Record<Exclude<CeilingKey, "mirror">, ColourChoice> & { mirror: CeilingChoice };
 export type TintKey = keyof typeof TINTS;
 export type SkylightKey = keyof typeof SKYLIGHTS;
+export type BarsKey = keyof typeof ROOF_BARS;
 export type SeasonKey = keyof typeof SEASONS;
 export type BlindKey = keyof typeof BLINDS;
 export type SurfaceKey = keyof typeof SURFACES;
@@ -51,6 +52,8 @@ export type RoomOptions = LampSettings & {
   ceilingGrain: number;
   ceilingTint: TintKey;
   skylight: SkylightKey;
+  /** What holds the glass in the roof (D1080): a trial of the photoreal look, which no owner is offered yet. */
+  bars: BarsKey;
   floor: FloorKey;
   floorColour: string;
   floorShine: number;
@@ -442,6 +445,15 @@ export const FIXTURE_COLOUR = "#555452"; // the rails and the spots: black anodi
 // and between it and the glass lies a rubber gasket, `gasket` wide and `rubber` thick: a black line along both
 // sides of every bar. `edge` is how far the frame round the well stands in from the plaster.
 export const GLAZING = { stem: 0.032, deep: 0.085, slim: 0.06, flange: 0.054, plate: 0.009, gasket: 0.074, rubber: 0.005, edge: 0.045 };
+/**
+ * What can hold the glass in the roof. `lip`: how far the gasket shows beside the frame round the well; `every`: about how long a pane is, and `least` how many there are;
+ * `across`: how many panes lie side by side, two of them with a bar down the middle. White ones are painted as the ceiling is, and only the gasket is black: rafters as
+ * the roofs of factories and museums have had them for a hundred years, close together, with one long narrow pane from side to side between every two.
+ */
+export const ROOF_BARS = {
+  black: { label: "Black, with a bar down the middle", ...GLAZING, lip: 0.012, every: 1.3, least: 4, across: 2 },
+  white: { label: "White, with narrow panes", stem: 0.055, deep: 0.075, slim: 0, flange: 0.055, plate: 0, gasket: 0.069, rubber: 0.005, edge: 0.05, lip: 0.007, every: 0.6, least: 6, across: 1 },
+} satisfies Record<string, Choice & typeof GLAZING & { lip: number; every: number; least: number; across: number }>;
 export const GASKET_SHADE = 0.1; // how dark the rubber is beside the metal
 // A spot's head as it is turned on a lathe, each point its radius, how far along the head it is (the lens
 // end is the lower one) and how much of the lens's light it has: from the middle of the lens out, down the
@@ -621,6 +633,7 @@ export function finishChoices(from: RoomChoices): RoomChoices {
   }
   for (const key of ["ceilingTint", "floorTint"] as const) if (known(key, TINTS)) found[key] = from[key];
   if (known("skylight", SKYLIGHTS)) found.skylight = from.skylight;
+  if (known("bars", ROOF_BARS)) found.bars = from.bars;
   if (known("surface", SURFACES)) found.surface = from.surface;
   if (known("canvasEdge", CANVAS_EDGES)) found.canvasEdge = from.canvasEdge;
   for (const key of ["glow", "lens"] as const) if (typeof from[key] === "boolean") found[key] = from[key];

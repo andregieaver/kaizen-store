@@ -8,8 +8,8 @@
 
 import { BARE, builtStretch, FRAMES, freeOnRail, matWidth, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
-import { FRAME_SINK, GLAZING, HEAD_BACK, HEAD_RADIUS, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, SEAT_HIGH, WELL_DEEP } from "./options";
-import type { CeilingKey, Pair, PassageKey, PlaqueKey, RoomBench, Triple } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOF_BARS, SEAT_HIGH, WELL_DEEP } from "./options";
+import type { BarsKey, CeilingKey, Pair, PassageKey, PlaqueKey, RoomBench, Triple } from "./options";
 import { allGlass, glassOf, glassSheets } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
 
@@ -40,6 +40,7 @@ export const STUFFS = [
   "window", // the glass on the garden
   "joint", // the edge of the glass, where two panes of a corner window meet
   "blind", // the cloth of the blinds
+  "sash", // the bars under the roof's glass where they are painted white
 ] as const;
 export type Stuff = (typeof STUFFS)[number];
 
@@ -83,7 +84,7 @@ export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: 
 /** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
 export interface SolidWork { width: number; height: number; bare: boolean }
 export interface SolidChoices extends BlindsAsked {
-  frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey;
+  frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey; bars?: BarsKey;
   /** Benches, which no room asks for yet: people who looked but once at one of ours took it for a model, in a room they otherwise believed (D1080). */
   benches?: boolean;
 }
@@ -253,7 +254,7 @@ export function leafOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
 }
 
 /** The opening in a room's ceiling: half its size each way, and how many panes lie in it from end to end. */
-export const roofOf = (room: PlanRoom) => ({ half: [room.x * 0.18, room.z * 0.31] as Pair, panes: Math.max(4, Math.round((room.z * 0.62) / 1.3)) });
+export const roofOf = (room: PlanRoom, bars: BarsKey = "black") => ({ half: [room.x * 0.18, room.z * 0.31] as Pair, panes: Math.max(ROOF_BARS[bars].least, Math.round((room.z * 0.62) / ROOF_BARS[bars].every)) });
 
 /** The whole room, as its plan has it. */
 export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choices: SolidChoices): Solid {
@@ -414,7 +415,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const {
       half: [a, b],
       panes,
-    } = roofOf(room);
+    } = roofOf(room, choices.bars);
     const top = room.h + WELL_DEEP;
     sheet("ceiling", [room.cx - hx, room.h, room.cz - hz], [room.x, 0, 0], [0, 0, room.z], FINE.ceiling, {
       at: [room.cx - hx, room.cz - hz, room.x, room.z],
@@ -430,8 +431,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     ];
     for (const [o, u] of well) sheet("ceiling", o, u, [0, WELL_DEEP + 0.01, 0], FINE.well);
     sheet("pane", placeIn(p, -a, top, -b), [2 * a, 0, 0], [0, 0, 2 * b], 0, { seenOnly: true, at: [room.cx - a, room.cz - b, 2 * a, 2 * b] });
-    // The glazing: T-bars of black metal under the glass, with the gasket showing on both sides of each (`shapes.ts`).
-    const { stem, deep, slim, flange, plate, gasket, rubber, edge } = GLAZING;
+    // The glazing: T-bars of black metal under the glass, or plain ones painted white, with the gasket showing on both sides of each (`shapes.ts`).
+    const { stem, deep, slim, flange, plate, gasket, rubber, edge, lip: seen, across: beside } = ROOF_BARS[choices.bars ?? "black"];
+    const metal: Stuff = choices.bars === "white" ? "sash" : "metal";
     const glass = top + 0.004;
     const bar = (x: number, z: number, run: number, alongDepth: boolean, hangs: number, wide = stem, lip = flange, seal = gasket) => {
       const part = (across: number, high: number, upper: number, stuff: Stuff, fine: number, sides: readonly Side[]) => {
@@ -440,14 +442,14 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       };
       const flanks: readonly Side[] = alongDepth ? ["y-", "x-", "x+"] : ["y-", "z-", "z+"];
       part(seal, rubber, glass, "rubber", 0, ["y-"]);
-      part(lip, plate, glass - rubber, "metal", FINE.small, flanks);
-      part(wide, hangs - rubber - plate, glass - rubber - plate, "metal", FINE.small, flanks);
+      if (plate > 0) part(lip, plate, glass - rubber, metal, FINE.small, flanks);
+      part(wide, hangs - rubber - plate, glass - rubber - plate, metal, FINE.small, flanks);
     };
     for (const side of [-1, 1]) {
-      bar(side * (a - edge / 2), 0, 2 * b, true, deep, edge, edge + 0.006, edge + 0.024);
-      bar(0, side * (b - edge / 2), 2 * a, false, deep, edge, edge + 0.006, edge + 0.024);
+      bar(side * (a - edge / 2), 0, 2 * b, true, deep, edge, edge + 0.006, edge + 2 * seen);
+      bar(0, side * (b - edge / 2), 2 * a, false, deep, edge, edge + 0.006, edge + 2 * seen);
     }
-    bar(0, 0, 2 * b, true, slim);
+    if (beside > 1) bar(0, 0, 2 * b, true, slim);
     for (let k = 1; k < panes; k += 1) bar(0, -b + (k * 2 * b) / panes, 2 * a, false, deep);
     // Over the ceiling and round the well, for the tracer alone.
     const out = 0.04;

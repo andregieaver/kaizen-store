@@ -50,6 +50,7 @@ uniform vec4 uRoof[2];               // the opening in each room's ceiling: its 
 uniform vec2 uPanes;                 // how long a pane of each is
 uniform vec4 uRim;                   // how much of each side of an opening the sun does not come past: left, right, far, near
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
+uniform vec3 uGlazed;                // half as wide as the rubber under a bar, how far in the frame's reaches, and how many panes lie side by side
 uniform vec4 uAloft;                 // the bars' paint beside the lamps' metal, and how much more light their upper edge has
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
@@ -114,7 +115,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) paintFace(s, stuff, p, n, wide);
   else if (MET && stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
   else if ((THING || MET) && stuff == ${id("plate")}) plateFace(s, at, wide);
-  else if ((THING || MET) && stuff == ${id("metal")}) {
+  else if ((THING || MET) && (stuff == ${id("metal")} || stuff == ${id("sash")})) {
     // The bars under the roof's glass: by day the light comes from over them, and their edge right under it is the lightest.
     if (p.y > uHigh.y) s.tone *= uAloft.rgb * (1.0 + uAloft.w * exp(30.0 * (p.y - uHigh.x)));
     else metalFace(s, p, n, at, wide);
