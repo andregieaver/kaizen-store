@@ -11,12 +11,14 @@ import { COATED, mirrorsOf, tracedColours, tracedThrough } from "./photo-look";
 import type { Mirrors } from "./photo-look";
 import type { Stuff } from "./solid";
 import { solidRoom } from "./solid";
+import { litHere, LIVE } from "./straight";
 
 /**
  * `outside`, `through` (what a cloth lets through) and `mirrors` are only there for a room with glass on the garden, with blinds, and with a mirror, and `coated` (what a mirror floor is made of) for one
- * with a mirror floor: any other room's job, and so its light's key, is as it always was.
+ * with a mirror floor: any other room's job, and so its light's key, is as it always was. So with `baked`: the pieces, by their place in the list, of which the browser would work out by itself what the
+ * spots send straight to them, were they not in a passage painted like the walls (`litHere`). There the tracer lays that light on the sheet as well.
  */
-export interface LightJob { room: WrittenRoom; colours: Partial<Record<Stuff, Triple>>; outside?: OutsideRow[]; through?: Partial<Record<Stuff, Triple>>; mirrors?: Mirrors; coated?: typeof COATED }
+export interface LightJob { room: WrittenRoom; colours: Partial<Record<Stuff, Triple>>; outside?: OutsideRow[]; through?: Partial<Record<Stuff, Triple>>; mirrors?: Mirrors; coated?: typeof COATED; baked?: number[] }
 
 type Shape = Pick<RoomWork, "width" | "height" | "bare" | "unsized">;
 
@@ -29,13 +31,16 @@ export function jobOf(works: readonly Shape[], choices: RoomChoices): LightJob {
   const blinds = solid.sheets.some((sheet) => sheet.stuff === "blind");
   const outside = outsideOf(plan, options.season);
   const mirrors = mirrorsOf(options);
+  const room = litRoom(solid);
+  const baked = room.pieces.flatMap((piece, i) => (LIVE.includes(piece.stuff) && !litHere(piece, plan.rooms) ? [i] : []));
   return {
-    room: writeRoom(litRoom(solid)),
+    room: writeRoom(room),
     colours: tracedColours(options, blinds),
     ...(outside.length > 0 ? { outside } : {}),
     ...(blinds ? { through: tracedThrough(options) } : {}),
     ...(mirrors.floor || mirrors.ceiling ? { mirrors } : {}),
     ...(mirrors.floor ? { coated: COATED } : {}),
+    ...(baked.length > 0 ? { baked } : {}),
   };
 }
 

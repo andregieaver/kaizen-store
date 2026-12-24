@@ -38,6 +38,16 @@ export const lightPlace = ([x, y, w, h]: readonly number[], size: number): Four 
 const minus = (a: Triple, b: Triple): Triple => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const on = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [p.o[0] + p.u[0] * s + p.v[0] * t, p.o[1] + p.u[1] * s + p.v[1] * t, p.o[2] + p.u[2] * s + p.v[2] * t];
 
+type Room = Pick<PlanRoom, "cx" | "cz" | "x" | "z">;
+/** A lamp lights its own room, and the plaster in its doorway. */
+const inside = (one: Room, p: Triple) => Math.abs(p[0] - one.cx) < one.x / 2 + REVEAL + 0.01 && Math.abs(p[2] - one.cz) < one.z / 2 + REVEAL + 0.01;
+
+/**
+ * Whether the browser works out what the spots send straight to a piece. Not in a passage that is painted like the walls: it lies in neither room, and lamps of both shine into it past the edge of
+ * its ceiling. There that light is on the sheet with the rest, for the tracer is told which pieces those are (`baked` in `light-job.ts`).
+ */
+export const litHere = (piece: Pick<Piece, "stuff" | "o" | "u" | "v">, rooms: readonly Room[]): boolean => LIVE.includes(piece.stuff) && rooms.some((one) => inside(one, on(piece, 0.5, 0.5)));
+
 /** What a spot sends straight to a place that faces `n`, with nothing in between: the shader's own sum (`spotsAt`). */
 export function spotAt(spot: SpotLamp, p: Triple, n: Triple): number {
   const d = minus(p, spot.at);
@@ -52,10 +62,7 @@ export function spotAt(spot: SpotLamp, p: Triple, n: Triple): number {
 const packed = (list: readonly number[], from: number) => [0, 1, 2].reduce((sum, k) => sum + (from + k < list.length ? (list[from + k] + 1) * 2 ** (8 * k) : 0), 0);
 
 /** The room's pieces, each with the light and the lamps it has to do with. One that has too many of them is cut in two. */
-export function drawnPieces(room: Pick<LitRoom, "pieces" | "size" | "spots">, works: readonly HungBox[], rooms: readonly Pick<PlanRoom, "cx" | "cz" | "x" | "z">[]): DrawnPiece[] {
-  const live = new Set<Stuff>(LIVE);
-  // A lamp lights its own room, and the plaster in its doorway.
-  const inside = (one: (typeof rooms)[number], p: Triple) => Math.abs(p[0] - one.cx) < one.x / 2 + REVEAL + 0.01 && Math.abs(p[2] - one.cz) < one.z / 2 + REVEAL + 0.01;
+export function drawnPieces(room: Pick<LitRoom, "pieces" | "size" | "spots">, works: readonly HungBox[], rooms: readonly Room[]): DrawnPiece[] {
   const lampsOf = (piece: Piece, n: Triple): number[] => {
     const middle = on(piece, 0.5, 0.5);
     const own = rooms.filter((one) => inside(one, middle));
@@ -92,7 +99,7 @@ export function drawnPieces(room: Pick<LitRoom, "pieces" | "size" | "spots">, wo
   };
   return asHung(room.pieces).flatMap((piece) => {
     const whole: DrawnPiece = { ...piece, lit: piece.rect ? lightPlace(piece.rect, room.size) : [0, 0, 0, 0], near: [0, 0, 0, 0] };
-    return live.has(piece.stuff) ? listed(whole) : [whole];
+    return litHere(piece, rooms) ? listed(whole) : [whole];
   });
 }
 
