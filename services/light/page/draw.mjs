@@ -28,7 +28,10 @@ const server = createServer((ask, answer) => {
     answer.writeHead(404).end();
   }
 }).listen(0);
-const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" }), args: [`--use-angle=${view.angle ?? { win32: "d3d11-warp", darwin: "metal" }[process.platform] ?? "swiftshader"}`, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", ...(view.clock ? FRESH : [])] });
+// Mesa's renderer would else read a texture between two of its dots in 256 steps alone, where every graphics card knows many more: the light, which is stored in
+// stops, lay on the walls in pale rectangles.
+const env = { ...process.env, GALLIVM_PERF: "no_aos_sampling" };
+const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : { channel: "chrome" }), env, args: [`--use-angle=${view.angle ?? { win32: "d3d11-warp", darwin: "metal" }[process.platform] ?? "swiftshader"}`, "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", ...(view.clock ? FRESH : [])] });
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: view.scale ?? 1 });
 const wrong = [];
 page.on("pageerror", (error) => wrong.push(error.message));
