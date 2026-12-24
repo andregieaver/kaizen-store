@@ -8,7 +8,7 @@ import type { RoomOptions, Triple } from "./options";
 import { madeOf, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { FRAMES, outerSize, planHanging } from "./hanging";
-import { PLANK } from "./glsl/wood";
+import { LID, PLANK } from "./glsl/wood";
 import { BENCH, benchesOf, SLAT, solidRoom } from "./solid";
 import { standNumbers } from "./straight";
 
@@ -88,6 +88,17 @@ describe("the passage's black lacquer", () => {
   it("is nowhere so dull that the walk would let its picture go: a dot on a joint would be a black dash", () => {
     const limit = Number(/uRest < 0\.5 && soft > ([\d.]+)/.exec(PHOTO_FRAGMENT)![1]);
     expect(madeOf(room({ passage: "black" })).lacquer.rough).toBeLessThan(limit);
-    expect(face).not.toMatch(/s\.rough/);
+    // Only overhead it is another paint.
+    expect(face.match(/s\.rough/g)).toHaveLength(1);
+    expect(face).toContain("if (over) { s.rough =");
+  });
+
+  it("is satin overhead, and shows no picture there: only how light it is where the look goes, and far less of that than the sides", () => {
+    // From what is duller than this no ray goes on while the visitor walks.
+    expect(LID.rough).toBeGreaterThan(Number(/plain = uRest < 0\.5 && \(!SENDS \|\| rough > ([\d.]+)/.exec(PHOTO_FRAGMENT)![1]));
+    const { rough, mirrors } = madeOf(room({ passage: "black" })).lacquer;
+    const body = /float sends\(float f0, float rough, float c\) \{\n([\s\S]+?)\n\}/.exec(PHOTO_FRAGMENT)![1].replace("float a", "const a");
+    const sends = (roughness: number, c: number) => new Function("f0", "rough", "c", "pow", body)(mirrors, roughness, c, Math.pow) as number;
+    for (const c of [0.05, 0.12, 0.2, 0.5, 1]) expect(LID.sends * sends(LID.rough, c), `seen ${c} straight on`).toBeLessThan(0.45 * sends(rough, c));
   });
 });
