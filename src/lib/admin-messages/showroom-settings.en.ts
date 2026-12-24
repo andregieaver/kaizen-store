@@ -82,6 +82,7 @@ export const showroomSettingsEn = {
   ownColour: "{part}: your own colour",
   shine: "{part}: shine",
   grain: "{part}: grain",
+  worn: "Walls: traces of use",
   frames: "Frames",
   frameKinds: { black: "Black", oak: "Oak", white: "White with a mount", canvas: "None: a stretched canvas" },
   surface: "A work is seen",

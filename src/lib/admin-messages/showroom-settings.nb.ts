@@ -76,6 +76,7 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   ownColour: "{part}: din egen farge",
   shine: "{part}: glans",
   grain: "{part}: struktur",
+  worn: "Vegger: spor av bruk",
   frames: "Rammer",
   frameKinds: { black: "Svart", oak: "Eik", white: "Hvit med passepartout", canvas: "Ingen: lerret på blindramme" },
   surface: "Et verk ses",

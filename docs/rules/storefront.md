@@ -1107,7 +1107,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   `litRoom()`): pure, without three.js. Anything that moves or resizes a piece in the ordinary room (`room-build.ts`) changes `solid.ts` with
   it. The browser compares the room it built with the one the light was traced for (`sameRoom()`, 6 mm) before it draws.
 - **A light's key** is a hash of `lightJob()` and the tracer's version (`TRACER`, raised when the tracer makes another light of the same
-  room). What only colours the light that is there (mood, lamps, shine, grain, the canvas's edge, glow, lens) is not in it
+  room). What only colours the light that is there (mood, lamps, shine, grain, the walls' traces of use, the canvas's edge, glow, lens) is not in it
   (`showroom-light.test.ts`); what changes shapes, or how much a surface throws back, is.
 - **Nobody waits, and no visitor asks.** The page names the light's address and the browser looks once for its `done.json`; only staff's
   browser looks again, every ten seconds, while the room waits. A trace is asked for by the save in the room (`lightPageNow()`, after the

@@ -61,6 +61,9 @@ Et maleri i olje, akryl eller tempera henger der uten glass, slik rammemakere gj
 tegning eller et fotografi er bak glass. Rommet går etter tittelen på verket og ordene på etiketten. Vil du ha glass over alle verkene, eller over ingen, velger du det ved
 **Et verk ses** under **Tilpass**, **Rammer**.
 
+Veggene har vært i bruk, som i et ekte galleri: en skjøt som synes gjennom malingen, sparklede hull etter et tidligere verk, litt grått der
+hender har tatt tak ved en åpning. Vil du heller ha dem nymalte, setter du **Vegger: spor av bruk** under **Tilpass**, **Vegger**, til 0 %.
+
 Det tar rundt tre minutter etter at du har lagret. Til da har rommet det vanlige utseendet, for deg og for besøkende; står du i rommet,
 skifter det av seg selv. Lysstyrke, lampefarger, dag eller kveld, glans og struktur endres med en gang. Når verk kommer til eller blir
 borte, flyttes eller endrer størrelse, regnes lyset ut på nytt av seg selv.
