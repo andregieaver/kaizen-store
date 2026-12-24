@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 
 import type { Piece } from "./light-map";
+import { PANE_FRAGMENT } from "./glsl/sky";
 import { photoLook } from "./photo-look";
 import { openingOptions } from "./opening";
 import type { MoodKey, SkylightKey } from "./options";
@@ -72,6 +73,15 @@ describe("the sky as the room's glass shows it", () => {
     expect(brightness(night.seenSky)).toBeGreaterThan(0);
   });
 
+  it("is held back by day as a darker exposure laid into the picture would: the more the brighter it is, and never so far that a bright cloud comes out darker than a dull one", () => {
+    const held = new Function("pow", "bright", `return ${PANE_FRAGMENT.match(/held = (pow\(.*\));/)![1]};`) as (pow: typeof Math.pow, bright: number) => number;
+    // In the camera's own measure, where 1.2 is a well lit white wall and all from 5 on is white alone.
+    const shown = (b: number) => b * held(Math.pow, b / 0.8);
+    for (let b = 0.1; b < 40; b *= 1.1) expect(shown(1.1 * b)).toBeGreaterThan(shown(b));
+    expect(shown(0.3) / 0.3).toBeGreaterThan(0.95);
+    expect(shown(5)).toBeLessThan(2);
+  });
+
   it("is darker through tinted glass at any hour", () => {
     for (const mood of ["daylight", "evening", "spotlight"] as MoodKey[]) {
       const [clear, tinted] = [lookOf(mood), lookOf(mood, "tinted")];
@@ -108,7 +118,7 @@ describe("the roof's panes", () => {
   const uniform = () => ({ value: new THREE.Vector3() }) as THREE.IUniform;
   const skyOf = () => {
     let drawn = 0;
-    const sky = roofSky({ render: () => void (drawn += 1) } as never, { uEye: uniform(), uSkyLit: uniform(), uAfter: uniform(), uSunLit: uniform(), uSunWay: uniform(), uHaze: uniform(), uHazy: uniform(), uUsual: uniform(), uHeld: uniform() });
+    const sky = roofSky({ render: () => void (drawn += 1) } as never, { uEye: uniform(), uSkyLit: uniform(), uAfter: uniform(), uSunLit: uniform(), uSunWay: uniform(), uHaze: uniform(), uHazy: uniform(), uUsual: uniform(), uShows: uniform(), uHeld: uniform() });
     sky.glaze([glass(0), glass(-14)], roof, 2.7);
     return { sky, drawn: () => drawn };
   };
