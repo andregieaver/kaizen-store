@@ -34,7 +34,7 @@ void skirtNear(inout Face s, vec3 p, vec3 n, float wide) {
   s.n.y += 0.06 * (texture(uPlaster, q / vec2(2.7, 0.06) + 0.11 * side).r - 0.5);
   if (top) {
     // Dust lies on it, grey on white paint and hardly paler than the paint on dark: it gets the most light there is, and would glow. Against the wall is a bead of filler, thick here and thin there.
-    s.tone = mix(s.tone, min(vec3(0.30, 0.29, 0.27), 1.5 * s.tone + 0.012), 0.08 + 0.32 * rubbed.g) * (1.0 - 0.4 * line(far, 0.0008 + 0.0025 * rubbed.a, blur.y));
+    s.tone = mix(s.tone, min(sqrt(vec3(0.30, 0.29, 0.27) * s.tone), 1.5 * s.tone + 0.012), 0.08 + 0.32 * rubbed.g) * (1.0 - 0.4 * line(far, 0.0008 + 0.0025 * rubbed.a, blur.y));
   } else {
     // Mops leave a grey haze along the floor, and shoes and hoovers their marks.
     s.tone *= 1.0 - (0.05 + 0.16 * rubbed.g) * exp(-p.y / 0.011);
