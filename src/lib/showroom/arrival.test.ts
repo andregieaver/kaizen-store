@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import looks from "../../../services/light/looks.json";
-import { arrival, CEILING, filled, type Rooms, type Screen } from "./arrival";
+import { arrival, CEILING, filled, gaze, type Rooms, type Screen } from "./arrival";
 import { FRAMES, HANGING, lensFor, onFloor, outerSize, planHanging, workAt, type HangingPlan, type HungWork, type LookOut, type PlanRoom, type Work } from "./hanging";
+import { LEAF, leafOf } from "./leaf";
 import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import { LEDGE, roofOf } from "./solid";
 
@@ -35,42 +36,46 @@ const ROOMS: Record<string, HangingPlan> = {
 };
 
 /**
- * How many points of the work's height the label covers, reckoned from the work's two lower corners and not as `filled()` does, in strips: so what is less than half a strip
- * behind it does not count. The label as `showroom-css.ts` draws it: a card at the left foot of a wide screen, or along the whole foot, 153 points high and a line of 21 more
- * where its words take two.
+ * Where in the picture something is, in points across it and down it: `up` metres over the floor above `x`, `z`. Reckoned here on its own, with the angles a visitor sees it under,
+ * so that a fault in the rule's own arithmetic shows.
  */
-function underLabel(work: HungWork, look: LookOut, { width, height, focal, corner = width >= 900 && width >= height }: Screen): number {
-  const label = corner ? { wide: 388 - width / 72, high: 235, down: 18 } : { wide: Infinity, high: width < 560 ? 174 : 153, down: width < 560 ? -62 : -51.5 };
-  const [sin, cos] = [Math.sin(look.yaw), Math.cos(look.yaw)];
-  const corners = [-0.5, 0.5].map((end) => {
-    const [x, z] = [work.x + end * work.w * work.nz - look.x, work.z - end * work.w * work.nx - look.z];
-    const off = -x * sin - z * cos;
-    return { across: width / 2 + (focal * (x * cos - z * sin)) / off, down: height / 2 + label.down + (focal * (HANGING.eyeHeight - work.y + work.h / 2)) / off };
-  });
-  return Math.max(0, ...corners.map(({ across, down }) => (across < label.wide ? down - (height - label.high) : 0)));
+function placed(look: LookOut, on: Screen, x: number, up: number, z: number): [number, number] {
+  const [aside, ahead] = [(x - look.x) * Math.cos(look.yaw) - (z - look.z) * Math.sin(look.yaw), -(x - look.x) * Math.sin(look.yaw) - (z - look.z) * Math.cos(look.yaw)];
+  const rise = Math.atan2(up - HANGING.eyeHeight, ahead) - look.pitch;
+  const off = Math.hypot(ahead, up - HANGING.eyeHeight) * Math.cos(rise);
+  return [on.width / 2 + (on.focal * aside) / off, on.height / 2 + labelled(on).down - on.focal * Math.tan(rise)];
 }
+/** The label as `showroom-css.ts` draws it: a card at the left foot of a wide screen, or along the whole foot, 153 points high and a line of 21 more where its words take two. */
+const labelled = ({ width, height, corner = width >= 900 && width >= height }: Screen) =>
+  corner ? { wide: 388 - width / 72, high: 235, down: 18 } : { wide: Infinity, high: width < 560 ? 174 : 153, down: width < 560 ? -62 : -51.5 };
+const cornersOf = (work: HungWork, look: LookOut, on: Screen) =>
+  [-0.5, 0.5].flatMap((end) => [-0.5, 0.5].map((side) => placed(look, on, work.x + end * work.w * work.nz, work.y + side * work.h, work.z - end * work.w * work.nx)));
 
 /** A visitor's first view: where they stand, the work before them, what fills the picture and, in words, what is wrong with it. */
-function first(plan: HangingPlan, on: Screen) {
+function first(plan: HangingPlan, on: Screen, plaques: "beside" | "below" = "beside") {
   const out: string[] = [];
-  const look = arrival(plan, on);
+  const door = leafOf(plan, plaques);
+  const look = arrival(plan, on, undefined, door);
   const work = plan.placements.find((p) => p.index === look.lead)!;
   const room = plan.rooms[work.room];
   if (work.room !== Math.min(...plan.placements.map((p) => p.room))) out.push("a room with works is passed by");
-  if (Math.abs(look.x - room.cx) > room.x / 2 - HANGING.wallClearance + 1e-6 || Math.abs(look.z - room.cz) > room.z / 2 - HANGING.wallClearance + 1e-6) out.push("too near a wall");
+  // Nobody comes in with their back to a wall.
+  if (Math.abs(look.x - room.cx) > room.x / 2 - 1 + 1e-6 || Math.abs(look.z - room.cz) > room.z / 2 - 1 + 1e-6) out.push("too near a wall");
   const floor = onFloor(look.x, look.z, plan);
   if (Math.hypot(floor.x - look.x, floor.z - look.z) > 1e-6) out.push("not on the floor");
   const hit = workAt(plan, { x: look.x, y: HANGING.eyeHeight, z: look.z }, { x: work.x - look.x, y: work.y - HANGING.eyeHeight, z: work.z - look.z });
   if (hit?.index !== work.index) out.push("the work is not in sight");
-  const covered = underLabel(work, look, on);
-  if (covered > 3) out.push(`the label covers ${covered.toFixed()} points of the work`);
-  const seen = filled(plan, room, look, on, work);
-  if (seen.cut) out.push("the work is cut");
-  if (seen.first < 0.01) out.push(`the work takes ${seen.first.toFixed(3)} of the picture`);
-  if (seen.roof > 0.01) out.push(`the roof window takes ${seen.roof.toFixed(3)}`);
-  if (seen.ceiling > 0.16) out.push(`the ceiling takes ${seen.ceiling.toFixed(3)}`);
+  const label = labelled(on);
+  for (const [across, down] of cornersOf(work, look, on)) {
+    if (Math.min(across, on.width - across, down, on.height - down) < 0) out.push(`the work is cut at ${across.toFixed()}, ${down.toFixed()}`);
+    if (across < label.wide && down > on.height - label.high) out.push(`the label covers the work at ${across.toFixed()}, ${down.toFixed()}`);
+  }
+  const seen = filled(plan, room, look, on);
+  if (seen.first < 0.0015) out.push(`the work takes ${seen.first.toFixed(4)} of the picture`);
+  if (seen.roof > 0.25) out.push(`the roof window takes ${seen.roof.toFixed(3)}`);
+  if (seen.ceiling > 0.48) out.push(`the ceiling takes ${seen.ceiling.toFixed(3)}`);
   if (seen.glass > 1 / 3) out.push(`the garden takes ${seen.glass.toFixed(3)}`);
-  return { ...seen, lead: look.lead, off: Math.hypot(work.x - look.x, work.z - look.z), faults: out };
+  return { ...seen, look, lead: look.lead, off: Math.hypot(work.x - look.x, work.z - look.z), door, faults: out };
 }
 
 describe("what fills a picture", () => {
@@ -83,47 +88,64 @@ describe("what fills a picture", () => {
     const wide: PlanRoom = { index: 0, cx: 0, cz: 0, x: 40, z: 14, h: 4 };
     const [placement] = planHanging([{ w: 2, h: 1 } as Work]).placements;
     const plan: Rooms = { rooms: [wide], passage: null, windows: [], corners: [], placements: [{ ...placement, run: "north", x: 0, z: -7, nx: 0, nz: 1 }] };
-    const seen = filled(plan, wide, { x: 0, z: -1, yaw: 0 }, WIDE, plan.placements[0]);
+    const seen = filled(plan, wide, { x: 0, z: -1, yaw: 0, pitch: 0 }, WIDE);
     const [middle, metre] = [405 + 18, WIDE.focal / 6]; // the picture's middle, moved for the label, and a metre on that wall
     expect(seen.floor).toBeCloseTo((810 - middle - HANGING.eyeHeight * metre) / 810, 4);
     expect(seen.ceiling).toBeCloseTo((middle - (4 - CEILING.edge - HANGING.eyeHeight) * metre) / 810, 4);
     expect(seen.works).toBeCloseTo((2 * metre * metre) / (1440 * 810), 2);
-    expect(seen).toMatchObject({ first: seen.works, cut: false, sides: false, corner: false, roof: 0, way: 0, reveal: 0, glass: 0 });
+    expect(seen).toMatchObject({ first: seen.works, whole: plan.placements, corner: false, roof: 0, way: 0, reveal: 0, glass: 0, near: expect.closeTo(6, 1) });
+    // Three degrees up the wall's foot and its top are as much lower as these angles say.
+    const up = filled(plan, wide, { x: 0, z: -1, yaw: 0, pitch: 0.05 }, WIDE);
+    expect(up.floor).toBeCloseTo((810 - middle - WIDE.focal * Math.tan(Math.atan(HANGING.eyeHeight / 6) + 0.05)) / 810, 4);
+    expect(up.ceiling).toBeCloseTo((middle - WIDE.focal * Math.tan(Math.atan((4 - CEILING.edge - HANGING.eyeHeight) / 6) - 0.05)) / 810, 4);
     // Looking the other way the opening is overhead, from 5.34 m behind the wall seen to 3.34 m before it.
-    expect(filled(plan, wide, { x: 0, z: -6.9, yaw: Math.PI }, WIDE).roof).toBeGreaterThan(0.02);
+    expect(filled(plan, wide, { x: 0, z: -6.9, yaw: Math.PI, pitch: 0 }, WIDE).roof).toBeGreaterThan(0.02);
     // The room's corner counts where it is seen to stand on the floor: from six metres, and not from two.
-    expect(filled(plan, wide, { x: 16, z: -1, yaw: -0.4 }, WIDE).corner).toBe(true);
-    expect(filled(plan, wide, { x: 18.8, z: -5, yaw: -0.4 }, WIDE).corner).toBe(false);
+    expect(filled(plan, wide, { x: 16, z: -1, yaw: -0.4, pitch: 0 }, WIDE).corner).toBe(true);
+    expect(filled(plan, wide, { x: 18.8, z: -5, yaw: -0.4, pitch: 0 }, WIDE).corner).toBe(false);
+  });
+});
+
+describe("how far up a visitor looks as they come in", () => {
+  it("is so far that what is thirty degrees up is in the picture, but no further than leaves a strip of floor before the corner they look into", () => {
+    expect(gaze(9, WIDE)).toBe(0.14); // eight degrees
+    expect(gaze(9, PHONE)).toBe(0.08); // four and a half on an upright phone, which holds the roof window as it is
+    for (const on of [WIDE, PHONE, ...OTHERS, ...BESIDE]) {
+      const high = labelled(on).wide < on.width ? on.height : on.height - labelled(on).high;
+      for (const far of [5, 6, 7, 8, 10]) {
+        const pitch = gaze(far, on);
+        const [, foot] = placed({ x: 0, z: 0, yaw: 0, pitch }, on, 0, 0, -far);
+        const [, above] = placed({ x: 0, z: 0, yaw: 0, pitch }, on, 0, HANGING.eyeHeight + Math.tan(Math.PI / 6), -1);
+        if (pitch > 0) expect(foot).toBeLessThan(0.956 * high);
+        expect(above > -0.01 * high || foot > 0.95 * high || pitch === 0.14, `${on.width} by ${on.height}, ${far} off: ${pitch}`).toBe(true);
+      }
+    }
   });
 });
 
 describe("what a visitor sees first (D1080)", () => {
-  it.each(Object.entries(ROOMS))("is a work and not the roof, on a computer and on a phone: %s", (name, plan) => {
+  it.each(Object.entries(ROOMS))("is the room from across it, with its works, its roof window and a strip of floor, on a computer and on a phone: %s", (name, plan) => {
     for (const on of [WIDE, PHONE]) {
-      const seen = first(plan, on);
+      const seen = first(plan, on, name === "below" ? "below" : "beside");
       expect(seen.faults).toEqual([]);
-      // Works take a twelfth of the picture, or not much less; small ones in a low room half of that, and one in each of two rooms a little less again.
-      expect(seen.works).toBeGreaterThan(name.startsWith("two") ? 0.02 : ["tiles", "below"].includes(name) ? 0.04 : 0.06);
-      // There is floor before the visitor, but where one small print hangs beside a passage: from as far off as that takes it is lost on its wall.
-      if (!name.startsWith("two small")) expect(seen.floor).toBeGreaterThan(0.025);
-      // On either side is something to look at.
-      expect(seen.sides || seen.corner).toBe(true);
+      expect(seen).toMatchObject({ corner: true });
+      expect(seen.near).toBeGreaterThan(3); // a room, and not a wall
+      // A tenth of the picture, about, and a strip of floor before the corner; a very high room shows its roof window to nobody who looks along its wall.
+      if (plan.rooms[0].h < 4.1) expect(seen.roof).toBeGreaterThan(0.04);
+      expect(seen.floor).toBeGreaterThan(on === PHONE ? 0.1 : 0.005);
     }
   });
 
   it("is, where each of two rooms has one work, the first beside the passage and the other one through it", () => {
     const plan = planHanging([{ w: 0.773, h: 1.14 }, { w: 0.773, h: 1.14 }], { rooms: 2 });
-    const [wide, upright] = [first(plan, WIDE), first(plan, PHONE)];
-    expect(wide).toMatchObject({ lead: 0, sides: true, corner: true, faults: [] }); // both whole, and the room they are in
-    expect(wide.way).toBeGreaterThan(2 * wide.reveal); // the way through, and not the passage's sides
-    // An upright picture has no room for both: the first between its corner and a strip of the doorway, and nothing of the passage's sides.
-    expect(upright).toMatchObject({ lead: 0, sides: false, corner: true, beyond: false, reveal: 0, faults: [] });
-    expect(upright.way).toBeGreaterThan(0.03);
-    expect(upright.way).toBeLessThan(0.1);
-    for (const seen of [wide, upright]) expect(seen.floor).toBeGreaterThan(0.025);
-    expect(wide.off).toBeGreaterThan(5);
-    expect(upright.off).toBeGreaterThan(4);
-    // Two too wide for that wall: the first hangs on another, and is seen alone.
+    for (const on of [WIDE, PHONE]) {
+      const seen = first(plan, on);
+      expect(seen).toMatchObject({ lead: 0, corner: true, faults: [] });
+      expect(seen.whole.map((p) => p.index).sort()).toEqual([0, 1]); // both whole, and the room they are in
+      expect(seen.way).toBeGreaterThan(2 * seen.reveal); // the way through, and not the passage's sides
+      expect(seen.off).toBeGreaterThan(5);
+    }
+    // Two too wide for that wall: the first hangs on another.
     const large = planHanging([{ w: 1.64, h: 1.24 }, { w: 1.64, h: 1.24 }], { rooms: 2 });
     for (const on of [WIDE, PHONE]) expect(first(large, on)).toMatchObject({ lead: 0, faults: [] });
   });
@@ -158,11 +180,31 @@ describe("what a visitor sees first (D1080)", () => {
     expect(out).toEqual([]);
   });
 
+  it("cuts no work that hangs in two rows, or low on a wall, on a laptop either", () => {
+    const out: string[] = [];
+    const rows = (count: number, wall: "west" | "north" | "east") => Array.from({ length: count }, (_, i) => ({ ...outerSize(0.5, 0.7, FRAMES.black), pin: { room: 0 as const, wall, s: ((i >> 1) - (count / 2 - 1) / 2) * 0.85, y: i % 2 ? 1.02 : 1.98 } }));
+    for (const wall of ["west", "north", "east"] as const) {
+      for (const count of [2, 4, 6, 8]) out.push(...wrong(`${count} in two rows, ${wall}`, planHanging(rows(count, wall)), [WIDE, PHONE, screen(1366, 650), screen(1920, 940), screen(844, 390)]));
+    }
+    expect(out).toEqual([]);
+  });
+
   it("is seen from a place that whatever stands on the floor leaves free", () => {
     const plan = planHanging(sized(7));
     const free = (spot: { x: number; z: number }) => ({ x: Math.max(0.5, spot.x), z: spot.z });
     expect(arrival(plan, WIDE, free).x).toBeGreaterThanOrEqual(0.5);
     expect(arrival(plan, WIDE, free).lead).not.toBeNull();
+  });
+
+  it("holds the whole service door in every room the photoreal look is tried in", () => {
+    for (const name of Object.keys(rooms)) for (const on of [WIDE, PHONE]) {
+      const { look, door } = first(ROOMS[name], on, name === "below" ? "below" : "beside");
+      const { wall, at } = door!;
+      for (const end of [-LEAF.wide / 2, LEAF.wide / 2]) {
+        const [across, down] = placed(look, on, wall.ox + wall.dx * (at + end), LEAF.lever, wall.oz + wall.dz * (at + end));
+        expect(across > 0 && across < on.width && (across > labelled(on).wide || down < on.height - labelled(on).high), `${name}, ${on.width}: its lever is ${across.toFixed()}, ${down.toFixed()}`).toBe(true);
+      }
+    }
   });
 
   it("is the far wall from the near one in a room without works", () => {
