@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FRAMES, outerSize, planHanging } from "./hanging";
-import { looseOf, MARK_KINDS, MARKS, markNumbers, marksOf, platesAmong } from "./marks";
+import { frontOf, looseOf, MARK_KINDS, MARKS, markNumbers, marksOf, platesAmong } from "./marks";
 import { PLAQUE, plaquePlace, PROUD } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { CARD, LEAF, leafOf, SKIRT, solidRoom } from "./solid";
@@ -165,6 +165,14 @@ describe("what somebody ran up a wall after the painters", () => {
         const told = markNumbers(marks, loose)[MARKS + i];
         expect(told).toEqual([x, y, z, one!.kind + one!.lot]);
       });
+    }
+  });
+
+  it("is on a wall a visitor faces as they come in, where one of those has a place for it", () => {
+    for (const [count, rooms] of [[2, 2], [4, 1], [6, 2]] as const) {
+      const plan = planOf(count, rooms), front = frontOf(plan);
+      expect(front.walls.length).toBeGreaterThan(0);
+      for (const own of [[3, 250], [17, 91], [200, 0], [41, 41]] as const) expect(front.walls).toContain(looseOf(plan, "beside", own, platesAmong(sheetsOf(plan), "socket"))[front.room]!.wall.name);
     }
   });
 
