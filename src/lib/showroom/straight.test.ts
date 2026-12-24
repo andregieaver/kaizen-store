@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { asDrawn } from "./by-hand";
-import { dice } from "./glsl/dice";
-import { DOOR, DOOR_NEAR } from "./glsl/door";
+import { DOOR, DOOR_NEAR, LEFT } from "./glsl/door";
 import { FLOOR } from "./glsl/floor";
 import { PAINT } from "./glsl/paint";
 import { SKIRTING } from "./glsl/skirt";
@@ -725,17 +724,16 @@ describe("the service door", () => {
     expect(shaded / bright).toBeLessThan(0.01);
   });
 
-  it("shows low on its leaf that it is used, the same way in every room: two strokes of a shoe, and the edge of a trolley over them", () => {
-    const number = (what: RegExp) => Number(what.exec(PAINT)![1]);
-    const most = number(/leaf \? (\d\.\d+) \* smoothstep/), k = number(/often, leaf \? (\d+) :/), wide = number(/scuffed\(leaf \? on : q, leaf \? vec2\((.+?),/), high = number(/scuffed\(leaf \? on : q, leaf \? vec2\(.+?, (.+?)\)/);
-    const table = dice(), side = 256, marks = [-1, 0].flatMap((x) => [0, 1, 2, 3].map((y) => {
-      // As `drawn` and `scuffed` have it: whether there is a mark in this part of the leaf at all, how it is moved about in it, and of which of the three kinds it is.
-      const at = 4 * (((y + k * 17) & (side - 1)) * side + ((x + k * 37) & (side - 1))), [there, , kind] = [0, 1, 2].map((c) => table[at + c] / 256);
-      return { there: there < most, y: (y + 0.5) * high, kind: kind < 0.35 ? "long" : kind > 0.65 ? "spot" : "stroke" };
-    })).filter(({ there }) => there);
-    expect(2 * wide).toBeCloseTo(LEAF.wide, 1);
-    expect(marks.filter(({ kind, y }) => kind === "stroke" && y < 0.26)).toHaveLength(2);
-    expect(marks.filter(({ kind }) => kind === "long").map(({ y }) => y)).toEqual([expect.closeTo(3.5 * high, 6)]);
+  it("shows low on its leaf that it is used, the same way in every room: one broad faint mark and a few small ones, no two alike and none at even distances", () => {
+    const marks = LEFT.map(([x, y, half, dx, dy, much]) => ({ x: x + dx / 2, y: y + dy / 2, half, long: Math.hypot(dx, dy), much, ends: [[x, y], [x + dx, y + dy]] }));
+    for (const { ends, half } of marks) for (const [x, y] of ends) expect([Math.abs(x) + half < LEAF.wide / 2, y - half > LEAF.air, y < 0.7]).toEqual([true, true, true]);
+    const [broad, ...small] = [...marks].sort((a, b) => b.long - a.long);
+    expect([broad.long > 0.3, broad.much < 0.2]).toEqual([true, true]);
+    small.forEach((one, i) => expect(one.long, String(i)).toBeLessThan((i ? small[i - 1].long : broad.long) / 1.2));
+    // Most of the small ones lie where a foot holds the door open, close together, and one lies far off.
+    expect(small.filter(({ x, y }) => x > 0.28 && y < 0.11)).toHaveLength(small.length - 1);
+    // Its shader goes through all of them, and only there.
+    expect(PAINT).toContain(`for (int i = 0; i < ${LEFT.length} && on.y < 0.7; i++)`);
   });
 
   it("has a clean floor before it: there is no skirting to count from", () => {
