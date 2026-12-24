@@ -1200,7 +1200,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - How the skylight's glass is divided is the look's `roof` (D1080): `large` panes, two side by side, or `narrow` ones close together
   between rafters. The bars of each are one row of one table (`ROOFS`), and `panesAlong()` counts the panes: the shapes in `ceilings()`
   and `solidRoom()`, the shadows on the floor (`uRoofBars`, `roofNumbers()`) and what lies on the photoreal glass (`uGlazed`) are all made from it. A page that says no
-  `roof` has large panes, whatever a new room starts with: another division is another light to trace, and nobody asked for it.
+  `roof` has large panes: another division is another light to trace.
   The bars are the rails' metal (`barMat`), lit by the sky on their sides (`BAR_LIT`).
 - `SHOWROOM_FRAMES` holds `canvas`, the engine's `FRAMES.canvas` with no bar: every work hangs at its own size as a canvas on
   its stretcher (`stretched()`), with the weave and no glass whatever the look's `surface` says. Both panels leave *A work is
