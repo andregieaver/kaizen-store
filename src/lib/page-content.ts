@@ -4548,6 +4548,8 @@ const showroomBlock = z
         wallGrain: showroomShare,
         // What the walls have been through, which the photoreal look shows (D1080).
         worn: showroomShare,
+        // The details of a real building, which the photoreal look has unless they are switched off (D1080).
+        building: showroomOff,
         ceiling: showroomName(SHOWROOM_CEILINGS),
         ceilingColour: showroomColour,
         ceilingShine: showroomShare,

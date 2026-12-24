@@ -3,12 +3,13 @@
 // Worked out from the plan by the room's own numbers. Pure arithmetic, no three.js.
 
 import { arrival } from "./arrival";
+import { besideBoxes } from "./breaks";
 import { allGlass } from "./glass-pieces";
 import { builtStretch, wallsOf } from "./hanging";
 import type { HangingPlan, PlanRoom, Wall } from "./hanging";
 import { PLAQUE, plaquePlace, PROUD } from "./options";
 import type { Pair, PlaqueKey, Triple } from "./options";
-import { CARD, DOOR_TOP, LEAF, leafOf, SKIRT } from "./solid";
+import { breaksOf, CARD, DOOR_TOP, LEAF, leafOf, SKIRT } from "./solid";
 import type { Sheet } from "./solid";
 
 /** So many a showroom has at most: the shader asks each of them for every dot of a wall. */
@@ -66,6 +67,12 @@ export function frontOf(plan: HangingPlan): { room: number; walls: readonly Wall
   return { room: room.index, walls: wallsOf(room).filter(({ nx, nz }) => nx * Math.sin(yaw) + nz * Math.cos(yaw) > 0.25).map(({ name }) => name) };
 }
 
+/** From where to where a wall is seen: beside a corner window, and beside the pipes that are boxed in there (`breaks.ts`), which are a corner to whatever is on it. */
+export function seenStretch(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: PlaqueKey): Pair {
+  const whole = builtStretch(plan, room, wall), [part] = besideBoxes(breaksOf(plan, { plaques }), wall, whole, 0, CARD.thick);
+  return [part.from, part.to];
+}
+
 const numbered = (name: (typeof MARK_KINDS)[number]["name"]) => MARK_KINDS.findIndex((kind) => kind.name === name);
 const kindBy = (lot: number): number => {
   let left = lot * MARK_KINDS.reduce((sum, { often }) => sum + often, 0);
@@ -96,13 +103,14 @@ const isOn = (wall: Wall, x: number, z: number) => Math.abs((x - wall.ox) * wall
 /**
  * The one thing in each room that somebody put there after the painters: a duct, or a cable that two clips hold, painted over with the wall. It runs from a socket up to the ledge, or, where no
  * socket has its wall to itself so far, up beside a corner from the skirting. None where there is no such place. In the room a visitor comes into it is on a wall they face, if it can be: what lies
- * behind them tells them nothing. A floor that mirrors is too soft to show a cable: over one it is always the duct.
+ * behind them tells them nothing. A floor that mirrors is too soft to show a cable: over one it is always the duct. Where the owner wants no details of a real building there is none.
  */
 export function looseOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], sockets: readonly Triple[] = [], mirrored = false): (Mark | null)[] {
+  if (plan.building === false) return plan.rooms.map(() => null);
   const front = frontOf(plan);
   return plan.rooms.map((room) => {
     const lot = 0.02 + 0.96 * ((0.618034 * (own[0] + 1) + 0.414214 * (own[1] + 1) + 0.37 * room.index) % 1);
-    const walls = wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).map((wall) => ({ wall, stretch: builtStretch(plan, room, wall), boxes: taken(plan, room, wall, plaques) }));
+    const walls = wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).map((wall) => ({ wall, stretch: seenStretch(plan, room, wall, plaques), boxes: taken(plan, room, wall, plaques) }));
     const free = (places: (one: (typeof walls)[number]) => { s: number; y: number }[]) =>
       walls.flatMap((one) =>
         places(one)
@@ -124,7 +132,7 @@ export function looseOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [nu
  */
 export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], switches: readonly Triple[] = [], painted = false, loose: readonly (Mark | null)[] = []): Mark[] {
   const through = painted ? rubbedThrough(plan, own) : [];
-  const walls = plan.rooms.flatMap((room) => wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).map((wall) => ({ room, wall, stretch: builtStretch(plan, room, wall) })));
+  const walls = plan.rooms.flatMap((room) => wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).map((wall) => ({ room, wall, stretch: seenStretch(plan, room, wall, plaques) })));
   const each = Math.max(EACH, walls.reduce((sum, { stretch: [from, to] }) => sum + to - from, 0) / (MARKS - switches.length - through.length - walls.length / 2));
   const made: Mark[] = [...through];
   walls.forEach(({ room, wall, stretch: [from, to] }, k) => {

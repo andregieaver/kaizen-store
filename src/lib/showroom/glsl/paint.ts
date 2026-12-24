@@ -1,5 +1,6 @@
 // Painted plaster, and the white plastic of what is screwed to it (D1080). Part of `photo-shaders.ts`.
 
+import { BOXED, HATCH } from "../breaks";
 import { SUNNY } from "../glass-light";
 import { MARKS } from "../marks";
 import { RAIL_OFFSET } from "../options";
@@ -79,17 +80,17 @@ float bloom(float f0, float rough, float c) {
 
 // What lies flush in a ceiling: the lids over its sprinklers, each round and with a shadow about it, and a hatch to what runs over it, that is no more than a line.
 void lidded(inout Face s, vec3 p, float wide) {
-  if (abs(p.y - uHigh.y) > 0.01) return;
+  if (!uFitted || abs(p.y - uHigh.y) > 0.01) return;
   vec4 w = wallsAt(p);
   vec2 mid = 0.5 * (w.xz + w.yw), half_ = 0.5 * (w.yw - w.xz), at = p.xz - mid;
-  // Between the lamp rail and the opening in the roof, where nothing else is.
+  // Between the lamp rail and the opening in the roof, where nothing else is: on the right side of the room, for a beam can lie on the left (breaks.ts).
   float line = 0.5 * (half_.x - ${f(RAIL_OFFSET)} + 0.36 * half_.x), blur = max(0.0006, 0.7 * wide);
-  vec2 lid = vec2(abs(at.x) - line, abs(at.y) - 0.6 * half_.y);
+  vec2 lid = vec2(at.x - line, abs(at.y) - 0.6 * half_.y);
   float round_ = length(lid);
   if (round_ < 0.06) {
     float gap = between(round_, vec2(0.0405, 0.0425), blur) * min(1.0, 0.002 / max(wide, 0.002));
     s.tone *= (1.0 - 0.8 * gap) * (1.0 + 0.02 * (1.0 - edge(round_ - 0.0405, blur)));
-    s.n = normalize(s.n + 0.35 * vec3(lid.x * sign(at.x), 0.0, lid.y * sign(at.y)) / 0.04 * between(round_, vec2(0.037, 0.0405), blur));
+    s.n = normalize(s.n + 0.35 * vec3(lid.x, 0.0, lid.y * sign(at.y)) / 0.04 * between(round_, vec2(0.037, 0.0405), blur));
   }
   vec2 hatch = abs(at - vec2(line, -0.2 * half_.y)) - 0.2;
   float off = max(hatch.x, hatch.y);
@@ -111,6 +112,13 @@ void wellNear(inout Face s, vec3 p, vec3 n, float wide) {
   float off = at.x - bar * at.y + 0.03 * cloud, ran = day * exp(-off * off / 0.0006) * max(1.0 - under / (0.5 * some), 0.0);
   s.tone *= (day > 0.5 ? 1.0 - 0.5 * smoothstep(0.03, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under)) * (0.72 + 0.1 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - ran * vec3(0.14, 0.2, 0.28));
 }
+// What the surface itself mirrors is part of the colour a paint is known by: what lies under it gives that much less, or dark paint would look dusty.
+// Dark and matt it mirrors less too, straight on: no more than two thirds of the weakest of its colours, or ink would turn grey and bottle green pale.
+void known(inout Face s) {
+  float matt = smoothstep(0.3, 0.6, s.rough), mirrored = bloom(s.f0, s.rough, 1.0), held = mix(1.0, min(1.0, 0.65 * min(s.tone.r, min(s.tone.g, s.tone.b)) / mirrored), matt);
+  s.f0 *= held;
+  s.tone -= matt * held * mirrored;
+}
 // Where on its wall or ceiling a place lies, and which that is (sided): none is painted quite like the next. clouded: how its paint is a little lighter here and darker there.
 // Told once for each place that is painted (paintFace): what is seen of its paint from near by goes on from there (paintNear).
 vec2 onWall, clouded;
@@ -120,11 +128,7 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // The further room's wall with the passage lies right where that room begins: a hair more, or rounding would tell for every dot by itself which room it is in.
   sided = dot(n, vec3(1.0, 3.0, 5.0)) + (uDoor.x > 0.0 && p.z < uDoor.w + 0.001 ? 20.0 : 9.0);
   clouded = textureLod(uPlaster, onWall / 4.3 + 0.31 * sided, 3.5).ba - 0.5;
-  // What the surface itself mirrors is part of the colour a paint is known by: what lies under it gives that much less, or dark paint would look dusty.
-  // Dark and matt it mirrors less too, straight on: no more than two thirds of the weakest of its colours, or ink would turn grey and bottle green pale.
-  float matt = smoothstep(0.3, 0.6, s.rough), mirrored = bloom(s.f0, s.rough, 1.0), held = mix(1.0, min(1.0, 0.65 * min(s.tone.r, min(s.tone.g, s.tone.b)) / mirrored), matt);
-  s.f0 *= held;
-  s.tone -= matt * held * mirrored;
+  known(s);
   // No two walls took the paint alike, and none is one tone all over. But on the plain walls of real galleries, photographed, the tone wanders by half a hundredth over a hand's breadth to a metre,
   // the light's own share of that included: all that is broad on a rolled wall is kept to a quarter of a hundredth, or it looks smeared by day. A blue one among them wandered half as far again:
   // so the darker the paint, the more.
@@ -223,7 +227,9 @@ void loose(inout Face s, vec3 V, vec3 n, vec3 a, vec2 on, float which, float wid
   s.n += 0.14 * sign(aside) * a * clamp((0.5 * (flank + dot_) - abs(on.x - sign(aside) * half_ + 0.5 * aside)) / dot_, 0.0, min(1.0, flank / dot_));
 }
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
-void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) {
+// own: how far along its own pattern it is, which tells what breaks the room's box (breaks.ts) from the walls and the ceiling: that has plaster of its own, over a skirting of its own, and no ledge along it.
+void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide, float own) {
+  bool boxed = own > ${f(BOXED / 2)};
   vec2 on, q = onWall, cloud = clouded;
   float side = sided, before, deep = atDoor(p, on), beside_ = besideDoor(on, deep), grain = uFine[stuff].y, door = 9.0;
   vec3 to, out_ = vec3(0.0);
@@ -235,7 +241,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
   if (p.y < 0.03 && n.y < 0.5) s.tone *= 1.0 - crack(p.x + p.z, p.y, thin.y, wide);
   // The wall goes on behind the frame, and the middle of a dot half of which is wall can lie there: it is wall. And so with the skirting, which stands out from the wall.
   // But the sides of the frame pass through the wall's own plane, and there they are the frame's.
-  bool leaf = beside_ < 0.0005 && (deep > 0.0004 || abs(dot(n.xz, uLeaf.zw)) + abs(n.y) > 0.5), board = !leaf && p.y < SKIRT_HIGH + 0.02 && !(LINED && jamb) && (n.y > 0.5 || before > 0.5 * SKIRT_THICK);
+  bool leaf = beside_ < 0.0005 && (deep > 0.0004 || abs(dot(n.xz, uLeaf.zw)) + abs(n.y) > 0.5), board = !leaf && !boxed && p.y < SKIRT_HIGH + 0.02 && !(LINED && jamb) && (n.y > 0.5 || before > 0.5 * SKIRT_THICK);
   if (!over && uDoor.x > 0.0) {
     if (jamb) {
       bool south = p.z > 0.5 * (uDoor.z + uDoor.w);
@@ -267,7 +273,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
   if (board) { skirtNear(s, p, n, to, corner, thin); return; }
   // All of a side, with the hair by which it reaches under the ceiling, and a hand's breadth more: four dots are always reckoned together, those beside the piece too, and where only some of
   // them come by here the slope of what is looked up is no number for the others. The ledge lies lower.
-  if (stuff == ${id("ceiling")} && !over && p.y > uHigh.y - 0.1) { wellNear(s, p, n, wide); return; }
+  if (stuff == ${id("ceiling")} && !over && !boxed && p.y > uHigh.y - 0.1) { wellNear(s, p, n, wide); return; }
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   // Up to the middle of its slider the grain is a roller's; from there on the wall is more and more one laid on by hand.
   float hand = smoothstep(1.0, 2.0, grain), roll = min(grain, 1.0) * (1.0 - 0.7 * hand);
@@ -285,7 +291,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
   float crease = 9.0, rim = corner;
   if (!over) {
     if (jamb) corner = 9.0;
-    crease = abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick)} - p.y);
+    if (!boxed) crease = abs(uHigh.y - ${f(LEDGE.under + LEDGE.thick)} - p.y);
     rim = min(min(corner, crease), p.y - SKIRT_HIGH);
   }
   float brushed = 1.0 - smoothstep(0.045, 0.11, rim + 0.25 * cloud.y);
@@ -367,13 +373,25 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
 void plateFace(inout Face s, vec2 at, float wide) {
   float kind = floor(at.x / 10.0 + 0.5);
   vec2 q = at - vec2(10.0 * kind, 0.0);
-  if (kind == 1.0) s.tone *= 0.65 + 0.35 * edge(length(vec2(abs(q.x) - 0.0355, q.y)) - 0.0195, wide);
+  // The hatch to the pipes is painted with the wall.
+  if (kind < 0.0) s.tone = uTone[${id("wall")}].rgb;
+  else if (kind == 1.0) s.tone *= 0.65 + 0.35 * edge(length(vec2(abs(q.x) - 0.0355, q.y)) - 0.0195, wide);
   else if (kind == 4.0) s.tone = mix(s.tone, vec3(0.012, 0.19, 0.075), edge(within(q, vec2(0.147, 0.072)), wide) * (0.35 + 0.65 * edge(abs(abs(q.x) - 0.07) - 0.018, 0.012 + wide)));
   else if (kind >= ${f(LEVER)}) { s.tone = vec3(0.045, 0.043, 0.040); s.f0 = 0.54; s.rough = 0.26; }
 }
 void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   float kind = floor(at.x / 10.0 + 0.5), blur = max(0.0004, 0.7 * wide);
   vec2 q = at - vec2(10.0 * kind, 0.0);
+  if (kind < 0.0) {
+    // A lid of sheet steel in its frame, painted over with the wall, more than once by now, and a round lock for a square key.
+    vec2 lock = q - vec2(${f(HATCH.half[0] - 0.039)}, 0.0);
+    float round_ = length(lock);
+    s = Face(uTone[${id("wall")}].rgb, uTone[${id("wall")}].a, uFine[${id("wall")}].x, n);
+    known(s);
+    s.tone *= (1.0 - 0.62 * line(within(q, vec2(${f(HATCH.half[0] - 0.0145)}, ${f(HATCH.half[1] - 0.0145)})), 0.0016, blur)) * (1.0 - 0.35 * line(round_ - 0.0115, 0.0008, blur) - 0.85 * (1.0 - edge(max(abs(lock.x), abs(lock.y)) - 0.0035, blur)));
+    s.n = normalize(n - 35.0 * between(round_, vec2(0.0085, 0.0112), blur) * (vec3(n.z, 0.0, -n.x) * lock.x + vec3(0.0, lock.y, 0.0)));
+    return;
+  }
   if (kind >= ${f(LEVER)}) {
     // Between the three rounds of a hinge there is a dark gap, and each has its two edges eased.
     float to = p.y - ${f(LEAF.high / 2)}, on = abs(to) - ${f(LEAF.high / 2 - PIN.from)}, gap = abs(on) - 0.0185, dark = abs(gap) - 0.0009;

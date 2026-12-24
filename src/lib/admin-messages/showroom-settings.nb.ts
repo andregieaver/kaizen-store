@@ -80,6 +80,8 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   shine: "{part}: glans",
   grain: "{part}: struktur",
   worn: "Vegger: spor av bruk",
+  building: "Detaljer fra et ekte bygg",
+  buildingHint: "En driftsdør, et nødutgangsskilt, en bjelke og stikkontakter, slik ethvert ekte galleri har. Uten dem: bare vegger, gulv, tak og lamper.",
   frames: "Rammer",
   frameKinds: { black: "Svart", oak: "Eik", white: "Hvit med passepartout", canvas: "Ingen: lerret på blindramme" },
   surface: "Et verk ses",

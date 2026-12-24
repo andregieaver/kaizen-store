@@ -219,6 +219,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     wallShine: WALL_FINISH.shine,
     wallGrain: WALL_FINISH.grain,
     worn: 1,
+    building: true,
     ceiling: "white",
     ceilingColour: CEILINGS.white.colour,
     ceilingShine: CEILING_FINISH.shine,
@@ -273,7 +274,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     {},
     { ...SHOWROOM_ROOMS.evening },
     { ...SHOWROOM_ROOMS.dark },
-    { mood: "evening", walls: "clay", wallColour: "#445566", wallShine: 0.6, wallGrain: 0.1, worn: 0, frames: "white", surface: "canvas", passage: "slats" },
+    { mood: "evening", walls: "clay", wallColour: "#445566", wallShine: 0.6, wallGrain: 0.1, worn: 0, building: false, frames: "white", surface: "canvas", passage: "slats" },
     { ceiling: "mirror", ceilingTint: "gold", floor: "mirror", floorTint: "smoke", passage: "none" },
     // A room of frameless canvases with their sides left white (D1076), and one with black frames where an unframed work's are black.
     { frames: "canvas", canvasEdge: "white" },
@@ -317,6 +318,9 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     const all = roomSettings(undefined, 3);
     expect(all).toMatchObject({ mood: "daylight", walls: "chalk", ceiling: "white", floor: "concrete", frames: "black", surface: "suits", glow: true, lens: true, passage: "none", count: 3, stats: false });
     expect(roomSettings({ lens: false }, 3)).toMatchObject({ lens: false });
+    // The details of a real building are there unless a look says no (D1080), and come back when it says so no longer.
+    expect(all).toMatchObject({ building: true });
+    expect(roomSettings({ building: false }, 3)).toMatchObject({ building: false });
     expect(roomSettings({ photo: true }, 3)).not.toHaveProperty("photo");
     // A paint's and a floor's own colour, and a floor's own shine and grain, come back with their name: said only where the look has its own.
     for (const key of ["wallColour", "ceilingColour", "floorColour", "floorShine", "floorGrain"]) expect(all).not.toHaveProperty(key);

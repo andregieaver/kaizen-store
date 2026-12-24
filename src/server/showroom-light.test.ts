@@ -96,6 +96,7 @@ describe("the light of a room", () => {
       key({ roof: "narrow" }),
       key({ bench: "leather" }),
       key({ bench: "oak" }),
+      key({ building: false }),
       key({ passage: "black" }),
       key({ passage: "slats" }),
       key({ passage: "painted" }),

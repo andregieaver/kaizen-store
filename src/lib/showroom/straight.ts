@@ -156,17 +156,18 @@ export function ringsOf(lens: (r: number) => number): Four[] {
   });
 }
 
-/** Dots each work takes in the picture of numbers that says how it hangs and is lit: seven, then its lamp's rings, and three for what else that lamp has of its own. */
-export const HUNG_DOTS = 7 + RINGS.all + 3;
+/** Dots each work takes in the picture of numbers that says how it hangs and is lit: seven, then its lamp's rings, and four for what else that lamp has of its own. */
+export const HUNG_DOTS = 7 + RINGS.all + 4;
 /**
  * The seven: where its lamp's light starts and its power; where it points, and its beam's width to the side; the way across it, and its
  * height; the work's middle on its wall, and half its width; its right (x and z), half its height, and how far its picture came out with its frame (`moved`); where it starts and ends out from the
- * wall, and half its frame's opening (nothing where it has none); its plaque's middle, and half that card's size. The last three: where a flap ends the lamp's light, how warm it is, and how
+ * wall, and half its frame's opening (nothing where it has none); its plaque's middle, and half that card's size. The last four: where a flap ends the lamp's light, how warm it is, and how
  * far off along the rail (x and z) the lamp is that a fifth of its light comes from; how far beside the middle its hottest place lies, how much the facets of its
- * reflector show, and how much warmer its light is at the rim; and the way its head points (`heads`: as it was hung, for the head is made of the room's own pieces, and its light may point a little beside).
+ * reflector show, and how much warmer its light is at the rim; and the way its head points (`heads`: as it was hung, for the head is made of the room's own pieces, and its light may point a little beside);
+ * and the way out of the shade a beam throws it into (`shades`: `shadeOf` in breaks.ts).
  * After the works a row for each lit strip: its middle and how wide it is, half its length along the way it runs, and the way it faces.
  */
-export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = [], heads: readonly SpotLamp[] = spots): Float32Array<ArrayBuffer> {
+export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = [], heads: readonly SpotLamp[] = spots, shades: readonly Triple[] = []): Float32Array<ArrayBuffer> {
   const lamps = Math.max(works.length, spots.length);
   const made = new Float32Array(Math.max(1, lamps + strips.length) * HUNG_DOTS * 4);
   spots.forEach((spot, i) => {
@@ -178,7 +179,7 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
     const [far, facets] = [0.14 + 0.2 * lot(14), (i * 2 + 1) % 5 < 2 ? 0.11 : 0.045];
     // Along the work's wall, as the rail runs: across the beam the next lamp of one that hangs far to one side would be in the wall.
     const [along, next] = [works[spot.work]?.x ?? spot.side, (lot(11) < 0.5 ? -1 : 1) * (0.9 + 0.7 * lot(12))];
-    made.set([spot.cut, spot.warm + 0.03 * (lot(10) - 0.5), next * along[0], next * along[2], far * Math.cos(round), far * Math.sin(round), facets, rim, ...(heads[i] ?? spot).aim], (i * HUNG_DOTS + 7 + RINGS.all) * 4);
+    made.set([spot.cut, spot.warm + 0.03 * (lot(10) - 0.5), next * along[0], next * along[2], far * Math.cos(round), far * Math.sin(round), facets, rim, ...(heads[i] ?? spot).aim, 0, ...(shades[i] ?? [])], (i * HUNG_DOTS + 7 + RINGS.all) * 4);
   });
   works.forEach(({ at, x, half, deep, open, card, cut, moved }, i) => made.set([...at, half[0], x[0], x[2], half[1], moved ?? 0, ...deep, ...(open?.half ?? [0, 0]), ...card, ...cut], (i * HUNG_DOTS + 3) * 4));
   strips.forEach((strip, i) => {

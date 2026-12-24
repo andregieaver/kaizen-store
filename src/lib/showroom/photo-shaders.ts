@@ -62,6 +62,7 @@ uniform vec3 uGlazed;                // half as wide as the rubber under a bar, 
 uniform vec4 uAloft, uRails;         // the paint of the bars and of what hangs under the ceiling, beside plain black metal; how much more light the bars' upper edge has, and the track's lips
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
+uniform bool uFitted;                // whether anything is let into the ceiling and the floor: not where the owner wants no details of a real building
 // Whether this is one of the pictures at rest or the walk's. Each has programs of its own: what only the other needs is left out before they are made.
 #ifdef STILL
 const float uRest = 1.0, uMirrored = 1.0;
@@ -328,7 +329,7 @@ void main() {
 #ifdef MIRRORS
     if (SILVERY && ${is("ceiling")} && uMirror[1].a > 0.5 && N.y < -0.5 && vPlace.y > uHigh.y - 0.002) framed(s, vPlace.xz, N, wide, max(fwidth(vPlace.xz), vec2(wide))); else
 #endif
-    if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, fwidth(vSpan), wide);
+    if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, fwidth(vSpan), wide, vAt.x);
     else if (${is("floor")}) inAngle(s, vPlace.xz, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
 #ifdef GARDEN

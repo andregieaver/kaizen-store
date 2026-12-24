@@ -127,8 +127,8 @@ export interface PlanWindow { room: number; x: number; z0: number; z1: number; h
  * own, which it is not where that whole wall is a window.
  */
 export interface PlanCorner { room: number; side: "west" | "east"; x: number; z: number; sign: number; end: 1 | -1; wide: number; h: number; flank: boolean }
-/** `windows`: the glass walls, the first room's first. `corners`: the corner windows. */
-export interface HangingPlan { rooms: PlanRoom[]; passage: Passage | null; runs: HangingRun[]; placements: HungWork[]; focal: number | null; windows: PlanWindow[]; corners: PlanCorner[]; hand: HandLimits }
+/** `windows`: the glass walls, the first room's first. `corners`: the corner windows. `building`: false where the owner wants none of a real building's details (D1080), no service door or beam or socket. */
+export interface HangingPlan { rooms: PlanRoom[]; passage: Passage | null; runs: HangingRun[]; placements: HungWork[]; focal: number | null; windows: PlanWindow[]; corners: PlanCorner[]; hand: HandLimits; building?: false }
 export type FloorPlan = Pick<HangingPlan, "rooms" | "passage"> & { corners?: readonly PlanCorner[] };
 export interface Pose { x: number; y: number; z: number; tx: number; ty: number; tz: number }
 export interface Standpoint extends Pose { distance: number }

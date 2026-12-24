@@ -25,6 +25,8 @@ export const SHOWROOM_LIVE_KEYS = [
   "shine",
   "grain",
   "worn",
+  "building",
+  "buildingHint",
   "frames",
   "frameKinds",
   "surface",

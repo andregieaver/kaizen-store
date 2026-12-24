@@ -15,6 +15,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     wallShine: WALL_FINISH.shine,
     wallGrain: WALL_FINISH.grain,
     worn: 1,
+    building: true,
     ceiling: "white",
     ceilingColour: CEILINGS.white.colour,
     ceilingShine: CEILING_FINISH.shine,
@@ -110,7 +111,9 @@ export function hungWorks<W extends Pick<RoomWork, "width" | "height" | "bare" |
 /** The glass on the garden an owner asked for, room by room. */
 export const glazingOf = ({ garden, cornerWest, cornerEast, garden2, corner2West, corner2East }: RoomOptions): Glazing => ({ garden, corners: { west: cornerWest, east: cornerEast }, second: { garden: garden2, corners: { west: corner2West, east: corner2East } } });
 
-/** Where they hang. `glass`: the garden's windows, where the room has them. */
-export const hangingOf = (items: readonly Work[], options: RoomOptions, glass: Glazing = {}): HangingPlan =>
+/** Where they hang. `glass`: the garden's windows, where the room has them. The plan says too when the owner wants none of a real building's details: all that draws them asks it. */
+export const hangingOf = (items: readonly Work[], options: RoomOptions, glass: Glazing = {}): HangingPlan => ({
   // With every plaque under its work, works hung by hand may hang close (D1077).
-  planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glass, ...(options.plaques === "below" ? HUNG_CLOSE : {}), inGroups: options.hanging === "groups" });
+  ...planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glass, ...(options.plaques === "below" ? HUNG_CLOSE : {}), inGroups: options.hanging === "groups" }),
+  ...(options.building ? {} : { building: false }),
+});

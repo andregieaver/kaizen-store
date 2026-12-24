@@ -1738,8 +1738,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
     // Another way to hang the works (D1080) hangs them all anew: whoever stood before one stands before it again.
     const rebuild = changed("count") || changed("frames") || changed("passage") || changed("hanging") || (regarden && garden !== null);
-    // The works hung another way (D1068), the roof divided another way, another bench: the room is built again round a visitor who stays where they stand.
-    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques") || changed("roof") || changed("bench"));
+    // The works hung another way (D1068), the roof divided another way, another bench, the details of a real building switched on or off: the room is built again round a visitor who stays where they stand.
+    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques") || changed("roof") || changed("bench") || changed("building"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");

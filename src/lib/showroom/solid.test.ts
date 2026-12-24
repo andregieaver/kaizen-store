@@ -17,10 +17,11 @@ import { drawnPieces, lightPlace } from "./straight";
 const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
 const works = (count: number, bare = false): SolidWork[] => Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare }));
 
-function room(count: number, frames: FrameKey = "black", passage: PassageKey = count > 12 ? "black" : "none", plaques: "beside" | "below" = "beside") {
+/** `broken`: false for what is told of a room's plain box. A beam and boxed pipes cut into it, and move a lamp along: that is told in `breaks.test.ts`. */
+function room(count: number, frames: FrameKey = "black", passage: PassageKey = count > 12 ? "black" : "none", plaques: "beside" | "below" = "beside", broken?: false) {
   const hung = works(count);
   const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
-  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques, bench: "leather" }) };
+  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques, bench: "leather", broken }) };
 }
 
 /** The lamps that light something: after them come those that are switched off. */
@@ -56,7 +57,7 @@ const skirting = <T extends Pick<Piece, "stuff" | "o" | "u" | "v">>(pieces: read
 
 describe("the skirting at the foot of every wall", () => {
   it.each([[6, "none"], [20, "black"], [30, "slats"], [14, "painted"]] as const)("runs round every room with %i works, shut in its corners and at its ends (%s)", (count, passage) => {
-    const { plan, solid } = room(count, "black", passage);
+    const { plan, solid } = room(count, "black", passage, "beside", false);
     const lit = litRoom(solid), leaf = leafOf(plan, "beside");
     const boards = new Set<Piece>(skirting(lit.pieces));
     plan.rooms.forEach((one) => {
@@ -244,7 +245,7 @@ describe("the room as solid things", () => {
   });
 
   it("sets no two lamps alike, nor the same lamps in two showrooms, and none in another's way", () => {
-    const [one, other] = [room(20), room(12)].map(({ plan, solid }) =>
+    const [one, other] = [20, 12].map((count) => room(count, "black", undefined, "beside", false)).map(({ plan, solid }) =>
       burning(solid).map((spot) => {
         const { x, z, nx, nz } = plan.placements[spot.work];
         // How far along the wall it hangs beside its work.
@@ -404,7 +405,7 @@ describe("the room as solid things", () => {
   });
 
   it("lays the strips on the ledges in lengths, with a dark joint between two and more dark in a corner, none much weaker than the next", () => {
-    const { plan, solid } = room(6);
+    const { plan, solid } = room(6, "black", "none", "beside", false);
     const [one] = plan.rooms;
     const ledge = solid.strips.filter((strip) => strip.group === "strips" && strip.at[1] > one.h - 0.3);
     // One wall's strips look the same way.
@@ -478,7 +479,7 @@ describe("the room as solid things", () => {
   });
 
   it("has a camera in every room that no lamp shines through", () => {
-    const { plan, solid } = room(20);
+    const { plan, solid } = room(20, "black", "black", "beside", false);
     const lit = litRoom(solid);
     for (const one of plan.rooms) {
       const under: Triple = [one.cx + 0.62 - one.x / 2 + 0.01, 1.5, one.cz + 0.62 - one.z / 2 + 0.01];
@@ -669,7 +670,7 @@ describe("the room as solid things", () => {
 
   it.each([[true, false], [false, true], [true, true]])("has a socket beside the last post of the entrance wall's glass (west %s, east %s)", (west, east) => {
     const hung = works(6), plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: 1, corners: { west, east } });
-    const { sheets } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside", benches: true });
+    const { sheets } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside", bench: "leather" });
     const sockets = sheets.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === 1).map(({ o, u, v }) => o.map((c, k) => c + (u[k] + v[k]) / 2));
     const beside = plan.corners.flatMap(({ x, z, wide }) => sockets.filter(([a, , b]) => Math.abs(b - z) < 0.05 && Math.abs(Math.abs(a - x) - wide - 0.46) < 0.01));
     expect(beside).toHaveLength(1);

@@ -1,6 +1,8 @@
 // The lamps as somebody set them (D1080). `solid.ts` hangs them, and the tracer knows them as they hang; what they throw straight on the walls and the works is reckoned in the browser (`spotsAt`), and here it
 // gets what a hand on a ladder does to it. No light has to be worked out anew for that: a room's bounced light is the same whichever side of its picture a lamp's middle falls on.
 
+import { clearOf } from "./breaks";
+import type { Block } from "./breaks";
 import type { PlanRoom } from "./hanging";
 import { RAIL_OFFSET } from "./options";
 import type { Triple } from "./options";
@@ -34,9 +36,9 @@ function pointed(spot: SpotLamp, work: HungBox, at: Triple, [right, up]: readonl
 /**
  * Nobody points a lamp at the very middle of what it lights: it lies a hand's breadth or two beside it, mostly too high, and turned a little in its ring. And a work that hangs alone has two lamps, from its
  * left and its right, for one alone would throw all its shadow to one side: they cross on it, each off by its own hand, one of them wider than the other and of another year's white. Each work gets as much light as
- * it had. The second lamps come after all the others: no head hangs for them.
+ * it had. The second lamps come after all the others: no head hangs for them. `boxes`: what comes down from the ceiling (breaks.ts), where no lamp can hang.
  */
-export function aimed(spots: readonly SpotLamp[], works: readonly HungBox[], rooms: readonly Pick<PlanRoom, "cx" | "cz" | "x" | "z">[]): SpotLamp[] {
+export function aimed(spots: readonly SpotLamp[], works: readonly HungBox[], rooms: readonly Pick<PlanRoom, "cx" | "cz" | "x" | "z">[], boxes: readonly Block[] = []): SpotLamp[] {
   const second: SpotLamp[] = [];
   const first = spots.map((spot, i): SpotLamp => {
     const work = works[spot.work], had = work ? onWork(spot, work) : 0;
@@ -61,7 +63,7 @@ export function aimed(spots: readonly SpotLamp[], works: readonly HungBox[], roo
     const middle = dot(minus([room.cx, 0, room.cz], work.at), work.x), reach = Math.abs(work.x[0]) * (room.x / 2) + Math.abs(work.x[2]) * (room.z / 2) - RAIL_OFFSET;
     const [left, last] = [middle - reach, middle + reach].map((end) => Math.sign(end || 1) * Math.min(Math.abs(end), 0.85 + 0.5 * lot(5)));
     const there = Math.abs(left - beside) > Math.abs(last - beside) ? left : last;
-    const at = add(spot.at, times(work.x, there - beside));
+    const rail = add(spot.at, times(work.x, there - beside)), at = add(rail, times(work.x, clearOf(boxes, rail, work.x, [middle - reach - there, middle + reach - there])));
     const share = 0.3 + 0.14 * lot(6), wider = (lot(7) < 0.4 ? 0.82 : 1.22) * (1 + 0.1 * (lot(8) - 0.5)), year = lot(9) < 0.5 ? -1 : 1;
     const other = pointed({ ...spot, wide: [spot.wide[0] * wider, spot.wide[1] * wider], cut: 0, warm: Math.max(0, spot.warm) }, work, at, missed(10, -Math.sign(there)), 0.5 * (lot(12) - 0.5));
     second.push({ ...lit(other, share), warm: spot.warm + 0.028 * year });

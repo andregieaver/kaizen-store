@@ -233,7 +233,7 @@ describe("changing a showroom's look on the live page", () => {
     asked.account = admin;
     const id = await make(`check-${run}`, true);
     const rev = edit.lookRevision({});
-    for (const look of [{ walls: "velvet" }, { wallColour: "red" }, { wallShine: 3 }, { glow: true }, { spots: "bright" }]) {
+    for (const look of [{ walls: "velvet" }, { wallColour: "red" }, { wallShine: 3 }, { glow: true }, { building: true }, { spots: "bright" }]) {
       expect(await edit.saveShowroomLook({ store: null, page: id, block: "showroom-1", rev, look })).toMatchObject({ ok: false, status: 422, code: "invalid" });
     }
     expect(lookOf((await stored(id)).published)).toBeUndefined();

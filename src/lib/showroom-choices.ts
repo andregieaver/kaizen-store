@@ -71,6 +71,11 @@ export type ShowroomLook = {
   wallGrain?: number;
   /** How much the walls show of what they have been through, in the photoreal look (D1080): 1 as they come, 0 as if painted this morning. */
   worn?: number;
+  /**
+   * What every real gallery has, in the photoreal look (D1080): a service door with its sign, sockets, a beam, boxed pipes, and what is let
+   * into the ceiling and the floor. There unless `false`: then there are walls, a floor, a ceiling and lamps.
+   */
+  building?: false;
   ceiling?: (typeof SHOWROOM_CEILINGS)[number];
   ceilingColour?: string;
   ceilingShine?: number;
