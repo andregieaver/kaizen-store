@@ -15,8 +15,8 @@ import { SUN_WAY } from "./photo-look";
 import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, BRIGHT, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, widensFor, within, type View } from "./straight";
+import { beam, BENCH, BRIGHT, dot, HANDLE, HEADS, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, roundOf, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, widensFor, within, type View } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -111,16 +111,19 @@ describe("the spots", () => {
     lenses.forEach((lens, i) => {
       const inside = beams.map((r) => ({ much: lens(r), weighs: r * beam(r, 0, 1) }));
       expect(inside.reduce((sum, { much, weighs }) => sum + much * weighs, 0) / inside.reduce((sum, { weighs }) => sum + weighs, 0)).toBeCloseTo(1, 1);
-      // Its middle is the hottest place. From there the light only gets less, nowhere so fast that a pool would have an edge, and past the beam there is more left than an even one has.
+      // Its middle is the hottest place. From there the light only gets less, and nowhere so fast that a pool would look cut out; and once, where the tube ends it, a good deal faster than all about.
       const much = (r: number) => lens(r) * beam(r, 0, 1);
       expect(much(0)).toBeGreaterThan(much(0.4));
       for (let r = 0.6; r < 3.9; r += 0.1) {
         const left = much(r + 0.1) / much(r);
         expect(left, `lamp ${i} at ${r}`).toBeLessThan(1);
-        expect(left, `lamp ${i} at ${r}`).toBeGreaterThan(0.8);
+        expect(left, `lamp ${i} at ${r}`).toBeGreaterThan(0.6);
       }
-      expect(lens(2.5)).toBeGreaterThan(1.03);
-      expect(lens(2.5)).toBeLessThan(1.8);
+      const falls = steps.filter((r) => r > 1.2 && r < 2.9).map((r) => lens(r + 0.05) / lens(r));
+      expect(Math.min(...falls)).toBeLessThan(0.985);
+      // What is astray is more than an even beam has out there, until the tube ends it.
+      expect(Math.max(...steps.filter((r) => r > 1).map(lens))).toBeGreaterThan(1.03);
+      expect(Math.max(...steps.map(lens))).toBeLessThan(1.8);
       lenses.slice(0, i).forEach((other) => expect(apart(lens, other)).toBeGreaterThan(0.012));
     });
   });
@@ -146,12 +149,14 @@ describe("the spots", () => {
     const numbers = hungNumbers(solid.spots, solid.works);
     let flaps = 0;
     burning(solid).forEach((spot, i) => {
-      const [cut, warm, apart] = numbers.slice((i * HUNG_DOTS + 7 + RINGS.all) * 4);
+      const [cut, warm, x, z] = numbers.slice((i * HUNG_DOTS + 7 + RINGS.all) * 4);
       expect(cut).toBeCloseTo(spot.cut, 5);
       expect(Math.abs(warm - spot.warm)).toBeLessThan(0.016);
-      expect(Math.abs(apart)).toBeGreaterThan(0.85);
-      expect(Math.abs(apart)).toBeLessThan(1.65);
       const box = solid.works[spot.work];
+      // Along the rail: as far from the wall as the lamp itself.
+      expect(Math.abs(dot([x, 0, z], box.x))).toBeGreaterThan(0.85);
+      expect(Math.abs(dot([x, 0, z], box.x))).toBeLessThan(1.65);
+      expect(dot([x, 0, z], [-box.x[2], 0, box.x[0]])).toBeCloseTo(0, 5);
       for (const side of [-1, 1]) {
         const to = [0, 1, 2].map((k) => box.at[k] + side * box.half[0] * box.x[k] - spot.at[k]) as Triple;
         // As the shader has it (spotsAt): a soft end from a little over half as far to half as far again.
@@ -171,8 +176,8 @@ describe("the spots", () => {
       return { off: Math.hypot(x, y), facets, rim, lens: lensOf(spot, i) };
     });
     for (const { off, lens } of own) {
-      expect(off).toBeGreaterThan(0.09);
-      expect(off).toBeLessThan(0.23);
+      expect(off).toBeGreaterThan(0.13);
+      expect(off).toBeLessThan(0.35);
       // What a work's middle gets, whose lamp points at it.
       expect(lens(off)).toBeGreaterThan(0.94);
       expect(lens(off)).toBeLessThan(1.3);
@@ -251,6 +256,50 @@ describe("the spots", () => {
   });
 });
 
+/** Whether it is one of the sides of a lamp's head, seen from without. */
+const onHead = ({ stuff, at }: Piece) => stuff === "metal" && at[2] === 1 && at[1] < 0;
+
+describe("the light round a lamp's head", () => {
+  const { lit } = room(20);
+  const sides = lit.pieces.filter(onHead);
+  const { position, place } = roundOf(lit.pieces, LIGHT_SIZE);
+  /** What the drawing makes of a sheet of light, on both edges of each side: `light` tells what the tracer found on one. */
+  const drawn = (light: (lamp: number, k: number) => number) => {
+    const found = new Map(sides.map(({ rect, at }) => [`${rect![0]} ${rect![1]}`, light(Math.floor((at[0] - HEADS.from) / HEADS.each), (at[0] - HEADS.from) % HEADS.each)]));
+    const made = new Map([...found].map(([name, one]) => [name, [one, one]]));
+    // Two triangles for each, and the first two corners lie on its foot, left and right: half a sample out from the first column of its samples, and from the last.
+    for (let i = 0; i < position.length; i += 18) {
+      const [from, to] = [0, 3].map((k) => Math.round(((position[i + k] + 1) / 2) * LIGHT_SIZE)), y = Math.round(((position[i + 1] + 1) / 2) * LIGHT_SIZE);
+      const other = found.get(`${from + Math.round(place[i] * LIGHT_SIZE)} ${y + Math.round(place[i + 1] * LIGHT_SIZE)}`)!;
+      const here = made.get(`${from} ${y}`)!;
+      [0.5, to - from - 0.5].forEach((x, k) => (here[k] += other * (place[i + 2] + (x / (to - from)) * (place[i + 5] - place[i + 2]))));
+    }
+    return sides.map(({ rect, at }) => ({ lamp: Math.floor((at[0] - HEADS.from) / HEADS.each), k: (at[0] - HEADS.from) % HEADS.each, edges: made.get(`${rect![0]} ${rect![1]}`)! }));
+  };
+
+  it("is as it was found where every side has the same", () => {
+    expect(sides.length % 16).toBe(0);
+    for (const { lamp, edges } of drawn((lamp) => 1 + lamp)) for (const one of edges) expect(one).toBeCloseTo(1 + lamp, 4);
+  });
+
+  it("goes from side to side without a step, and none is lost", () => {
+    // As a lamp by a wall has it, bright on one half, and with as much chance in it as the tracer leaves.
+    const light = (lamp: number, k: number) => 1 + 0.4 * Math.cos((k * Math.PI) / 8) + 0.35 * Math.sin(12.9 * k + 78.2 * lamp);
+    const made = drawn(light);
+    for (let lamp = 0; lamp < sides.length / 16; lamp += 1) {
+      const own = made.filter((one) => one.lamp === lamp).sort((a, b) => a.k - b.k);
+      own.forEach(({ edges }, k) => {
+        const next = own[(k + 1) % 16].edges;
+        expect(Math.abs(edges[1] - next[0])).toBeLessThan(0.02);
+        // From the bright half to the other it is a sixth from side to side, and it was found with steps of up to 0.44.
+        expect(Math.abs(edges[0] - edges[1])).toBeLessThan(0.22);
+      });
+      const [all, was] = [own.reduce((sum, { edges }) => sum + (edges[0] + edges[1]) / 2, 0), own.reduce((sum, { k }) => sum + light(lamp, k), 0)];
+      expect(all / was).toBeCloseTo(1, 4);
+    }
+  });
+});
+
 describe("the sun in the second room", () => {
   it.each(["black", "slats", "painted"] as const)("is less than it was traced with from the end of the passage on, and falls off along it (%s)", (passage) => {
     const { plan, lit } = room(20, "black", passage);
@@ -260,7 +309,7 @@ describe("the sun in the second room", () => {
     expect(run[1]).toBeCloseTo(north, 2);
     expect(run[2]).toBe(1 - NEXT_LETS);
     const told = new Set(cells.map(({ piece }) => piece));
-    for (const piece of lit.pieces) expect(told.has(piece)).toBe(piece.rect !== null && on(piece, 0.5, 0.5)[2] < south - 0.001);
+    for (const piece of lit.pieces) expect(told.has(piece)).toBe(piece.rect !== null && !onHead(piece) && on(piece, 0.5, 0.5)[2] < south - 0.001);
   });
 
   it("is a matter of houses with a second room alone", () => {

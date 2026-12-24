@@ -3,7 +3,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { BLOCK, BLOCKS_LONG, BOARD, BOXES, CUTS, FLOOR, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
+import { BLOCK, BLOCKS_LONG, BOARD, BOXES, CUTS, FLOOR, HERRINGBONE, MARBLES, ROWS, SAND, SLAB, WHICH_SLAB, WIDTHS } from "./glsl/floor";
 import { BENCH_ASIDE, BENCH_HALF, benchesOf, FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
@@ -98,8 +98,9 @@ function run(words: string, names: string[], gives: string): (...values: number[
   const mod = (a: number, b: number) => a - b * Math.floor(a / b);
   // Each board's cut is a chance of its own, as far to either side as the shader lets it be.
   const cut = (row: number, i: number) => 0.32 * (mod(Math.sin(row * 12.9898 + i * 78.233) * 43758.5453, 1) - 0.5);
-  const made = new Function("mod", "cut", ...names, `${plain}\nreturn [${gives}].map(Number);`);
-  return (...values) => made(mod, cut, ...values) as number[];
+  const step = (edge: number, v: number) => (v < edge ? 0 : 1);
+  const made = new Function("mod", "cut", "step", "floor", ...names, `${plain}\nreturn [${gives}].map(Number);`);
+  return (...values) => made(mod, cut, step, Math.floor, ...values) as number[];
 }
 
 describe("a showroom's own floor", () => {
@@ -136,6 +137,21 @@ describe("what is laid", () => {
     // As many lie as stand, so the two ways the grain runs hold each other even.
     expect(whole.filter(([key]) => key.startsWith("lying")).length / whole.length).toBeCloseTo(0.5, 1);
     expect(BLOCKS_LONG * BLOCK).toBeCloseTo(0.42, 9);
+  });
+
+  it("is boards side by side, in three widths by turns, without a gap", () => {
+    const at = run(ROWS, ["across"], "row, in_, wide");
+    let last = at(-3);
+    for (let across = -3; across < 3; across += 0.001) {
+      const [row, in_, wide] = at(across);
+      expect([in_ > -1e-6, in_ < wide + 1e-6]).toEqual([true, true]);
+      expect(wide).toBeCloseTo(WIDTHS[((row % 3) + 3) % 3], 5);
+      // Into the next row goes only who has come to the end of this one.
+      if (row !== last[0]) expect([row, last[1] > last[2] - 0.0011, in_ < 0.0011]).toEqual([last[0] + 1, true, true]);
+      last = [row, in_, wide];
+    }
+    // None is so much wider than the scan's own that its grain would look drawn out.
+    expect(Math.max(...WIDTHS) / BOARD.wide).toBeLessThan(1.3);
   });
 
   it("is boards end to end: no gap between two of them, and none longer than the scan they are read from", () => {

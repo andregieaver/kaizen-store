@@ -83,7 +83,7 @@ designs come later.
   the visitor stands in a dark room with nothing lit before them (`widensFor()`). Over it all lies a camera's noise, still and under one of a
   screen's 255 steps (`film.ts`). The rails, the lamps and the bars in the roof are white where walls and ceiling are both pale and without a colour of
   their own, and black elsewhere and under a mirror (`whiteMetal()`): judges gave the same wide view 64 of 100 with white ones and 47 with black. No
-  option, and no new light: the tracer is told of black ones either way. A change to what the tracer does raises `TRACER` in
+  option, and no new light: the tracer is told of black ones either way. The light on a lamp's tube is evened out round it (`roundOf()`): each of its sixteen narrow sides is lit half by chance, and striped like that a white one passed for glass. A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
 - **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`), with a round steel handle that turns back to the leaf (`HANDLE`), a lock
@@ -95,6 +95,9 @@ designs come later.
   and people who looked but once named that black line first. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
+  Where the lamps' light falls, the browser moves once more, and no light is traced for that (`aimed.ts`): judges' first word on a lit wall was a smooth pool in just the right place. Every lamp lies 5 to 17 cm
+  beside what it was meant for and up to 20 cm too high, a little turned; a work that hangs alone has two that cross on it, one wider than the other and of another year's white; and each work
+  gets as much light as before. Each lens has a hot place of its own beside the middle, rings, streaks, and a soft edge a good way out where its tube ends (`lensOf()` in `straight.ts`).
 - **The photoreal look's bench** (D1080, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`). A cushion of black leather sewn down in 4 by 13 squares, on a rounded edge of steel and
   four round legs: a design of our own, no maker's. The light, the rays and every mirror know it as 27 flat pieces, so its shadow on the floor is the traced one, with nothing darkened by hand but the last
   millimetres round each foot, and floors, lacquer and mirrors show it. What is looked at is a round mesh in their place, made when the room opens and drawn by a program of its own, which a room
@@ -112,16 +115,19 @@ designs come later.
   drawn, not built, so none of it needs new light. The sides of the well under the roof's glass are drawn 28 % darker than the ceiling's paint (`wellNear`), as if dusty: in the
   ceiling's own white a camera would press them flat by day. The stored light is not told of it. A passage lined with lacquer mirrors with its sides alone: its ceiling is satin
   black (`LID` in `glsl/wood.ts`). As lacquer it showed whoever stood in a room the work on the far wall once more, upside down over itself, and looked like a house built wrong.
+  The first room's duct or cable runs up a wall that a visitor faces as they come in (`frontOf()` in `marks.ts`), where one of those has a place for it.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone (blocks of 7 by 42 cm), marble, dark limestone and
   chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade of
-  its own, and nothing repeats in two rooms. One coat of finish lies over them all, on wood half as rough as its
+  its own, and nothing repeats in two rooms. One coat of finish lies over them all, on wood not half as rough as its
   slider alone says and on tiles a quarter less: a doorway or a work stands in it so that one can name it, and since no two pieces lie quite level, and boards are cupped, its edge is broken a hair at their joints.
-  At rest all dots stray alike within a picture, but for a hair: each by its own chance they left the soft image like sandpaper, and shared out among sixteen neighbours like a weave. A floor seen flat is
-  veiled by what it mirrors, so from three metres on boards and grain keep more of their contrast than close by; measured in photographs, theirs is twice what ours was.
+  At rest all dots stray alike within a picture, but for a hair: each by its own chance they left the soft image like sandpaper, and shared out among sixteen neighbours like a weave.
   The marble has eight pictures of slabs, and one is met five times in a look, so each slab bends the veins its own way and has them at a size of its own. They are soft and grey, for light goes into
   marble and comes out again beside. The slabs come from four unlike blocks: half of them are calm, others grey and clouded, veined, or warmer. They are honed, twice as rough as the slider alone says, with
   the strokes of a sealer's mop in their gloss, and the joints are a millimetre or two wide and mixed to the stone: polished slabs of one block between dark joints were taken for a picture laid again and again.
   A row begins with what was left over from the last, so its joints lie nowhere quite at the middle of the next row's slabs.
+  Wood has the same cure. Nearly half of the pieces were sawn across the rings: they show the scan's arches drawn out three times as long, which is what straight grain looks like. One in six is
+  browner, some joints are shut and some stand open with dirt in the wood beside them, and boards lie in three widths by turns (`ROWS`). A herringbone's blocks are sorted: its tone differs by the
+  block, half as much as a board's, and never in patches across them.
   At rest the scan is looked at once a picture, as fine as a dot is wide (`seenAt()`), for the pictures lie a little beside each other and gather by themselves: the renderer of our test machines reckons
   a slanted filter from neighbouring dots, whatever it is told, and smeared the colours along every joint. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
@@ -131,7 +137,7 @@ designs come later.
   stands still, there are sand and gravel, thick where the slab dried last, a net of hairline cracks, a scratch or two, pores of one to four millimetres and somewhere a spot of paint. Whatever is dealt
   out by cells (a stone, a heel's mark) ends within its own cell: cut off at the border it drew a straight edge. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
   round, and its cuts share that room out. The walls, the dark panel of a passage and the works stand in every floor but the mirror as tall soft shapes: a finish lies
-  in waves, so it strays what it mirrors about two times further up and down than aside (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
+  in waves, so it strays what it mirrors two times further up and down than aside, and lacquered wood three and a half times (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts` runs the shader's own lines over the pictures) and the owner's colour stays what bounces.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
   ordinary look. Chequered tiles are two stones, the one four or five times lighter than the other and only the pale one veined, while the dark ones are clouded, each a shade and a polish of its own; only the end of the grain slider makes a chessboard of them.

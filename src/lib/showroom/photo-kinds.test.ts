@@ -10,7 +10,7 @@ import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf
 import type { Group, Kind } from "./photo-kinds";
 import { BENCH_FRAGMENT, LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { wordsInPlace } from "./shader-size-test-support";
-import { long, solidRoom } from "./solid";
+import { long, solidRoom, STUFFS } from "./solid";
 import type { Stuff } from "./solid";
 import { drawnPieces } from "./straight";
 import type { DrawnPiece } from "./straight";
@@ -139,6 +139,18 @@ describe("what of a room is drawn by itself", () => {
     expect(PHOTO_FRAGMENT).toContain("bool sought = SENDS && uRest > 0.5 && uSunLit.g > 0.0;");
     expect(PHOTO_FRAGMENT).toContain("plain = !SENDS || lid || ");
   });
+
+  // Either half alone and a dark wall goes darker in one step as its visitor stops, or by day has what it mirrors twice.
+  it("has matt paint show the looked-up light of its room instead, at rest as on a walk, and never beside a ray", () => {
+    const [looks, shows, takes] = [/if \((.+)\) \{\n\s+float part = outOf/, /if \((.+)\) \{\n\s+float sky_ = skyward/, /if \((.+)\) itself \+= hazy;/].map((line) => line.exec(PHOTO_FRAGMENT)![1]);
+    const asks = (words: string, uRest: number, stuff: Stuff, SENDS: boolean, rays: boolean) =>
+      new Function("uRest", "OF", "SENDS", "rays", `const PAINTED = true, APART = false, lid = false, plaster = true, uRound = false; return ${words};`)(uRest, STUFFS.indexOf(stuff), SENDS, rays) as boolean;
+    for (const stuff of ["wall", "ceiling"] as const) {
+      for (const uRest of [0, 1]) for (const SENDS of [true, false]) expect([looks, shows, takes].map((words) => asks(words, uRest, stuff, SENDS, false))).toEqual([true, true, true]);
+      expect([true, false].map((SENDS) => asks(takes, 1, stuff, SENDS, true))).toEqual([false, true]);
+    }
+  });
+
   it("takes a look from the passage's paint to the doorway it leaves by, as much of it as gets there", () => {
     // The shader's own words, for a passage two metres and a fifth wide and 2.6 high, from z = -4 to -7.
     const words = /float outOf\(inout vec3 p, vec3 way\) \{([^]*?)\n\}/.exec(PHOTO_FRAGMENT)![1].replace(/p \+= way \* ([^;]+);/, "const far = $1; p.x += way.x * far; p.y += way.y * far; p.z += way.z * far;");

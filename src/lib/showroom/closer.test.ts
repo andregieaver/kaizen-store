@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
+import { closer, STEEPEST } from "./gait";
 import { HANGING } from "./hanging";
 import type { Eye } from "./options";
-import { closer, STEEPEST } from "./pointer";
 
 const PAGE = { w: 1440, h: 900, fov: 60 };
 const COMES_IN: Eye = { x: 0, y: HANGING.eyeHeight, z: 2.6, yaw: 0.7, pitch: 0.13, zoom: 1, ox: 0, oy: -20 };

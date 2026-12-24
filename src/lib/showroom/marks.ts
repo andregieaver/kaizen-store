@@ -2,6 +2,7 @@
 // frame was carried past; and the one thing in each room that somebody put there afterwards, a duct or a cable up the wall. Rare and quiet, and never where a work, its plaque or a door is.
 // Worked out from the plan by the room's own numbers. Pure arithmetic, no three.js.
 
+import { arrival } from "./arrival";
 import { allGlass } from "./glass-pieces";
 import { builtStretch, wallsOf } from "./hanging";
 import type { HangingPlan, PlanRoom, Wall } from "./hanging";
@@ -56,6 +57,15 @@ function taken(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: PlaqueKey
   return boxes;
 }
 
+/** The screen it is judged by, a wide one. */
+const WIDE = { width: 1440, height: 810, focal: 405 / Math.tan((21 * Math.PI) / 180) };
+/** Where a visitor comes in: the room, and the walls of it that are turned to them by more than a quarter. */
+export function frontOf(plan: HangingPlan): { room: number; walls: readonly Wall["name"][] } {
+  const { x, z, yaw } = arrival(plan, WIDE);
+  const room = plan.rooms.find((one) => Math.abs(x - one.cx) <= one.x / 2 && Math.abs(z - one.cz) <= one.z / 2) ?? plan.rooms[0];
+  return { room: room.index, walls: wallsOf(room).filter(({ nx, nz }) => nx * Math.sin(yaw) + nz * Math.cos(yaw) > 0.25).map(({ name }) => name) };
+}
+
 const numbered = (name: (typeof MARK_KINDS)[number]["name"]) => MARK_KINDS.findIndex((kind) => kind.name === name);
 const kindBy = (lot: number): number => {
   let left = lot * MARK_KINDS.reduce((sum, { often }) => sum + often, 0);
@@ -85,9 +95,11 @@ const isOn = (wall: Wall, x: number, z: number) => Math.abs((x - wall.ox) * wall
 
 /**
  * The one thing in each room that somebody put there after the painters: a duct, or a cable that two clips hold, painted over with the wall. It runs from a socket up to the ledge, or, where no
- * socket has its wall to itself so far, up beside a corner from the skirting. None where there is no such place. A floor that mirrors is too soft to show a cable: over one it is always the duct.
+ * socket has its wall to itself so far, up beside a corner from the skirting. None where there is no such place. In the room a visitor comes into it is on a wall they face, if it can be: what lies
+ * behind them tells them nothing. A floor that mirrors is too soft to show a cable: over one it is always the duct.
  */
 export function looseOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], sockets: readonly Triple[] = [], mirrored = false): (Mark | null)[] {
+  const front = frontOf(plan);
   return plan.rooms.map((room) => {
     const lot = 0.02 + 0.96 * ((0.618034 * (own[0] + 1) + 0.414214 * (own[1] + 1) + 0.37 * room.index) % 1);
     const walls = wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).map((wall) => ({ wall, stretch: builtStretch(plan, room, wall), boxes: taken(plan, room, wall, plaques) }));
@@ -99,7 +111,9 @@ export function looseOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [nu
           .map((place) => ({ wall: one.wall, ...place })),
       );
     const over = free(({ wall }) => sockets.filter(([x, , z]) => isOn(wall, x, z)).map(([x, y, z]) => ({ s: alongOf(wall, x, z), y: y + PLATE.half })));
-    const all = over.length ? over : free(({ wall }) => [0.13, wall.length - 0.13].map((s) => ({ s, y: SKIRT.high })));
+    const corners = free(({ wall }) => [0.13, wall.length - 0.13].map((s) => ({ s, y: SKIRT.high })));
+    const faced = [over, corners].map((places) => places.filter(({ wall }) => room.index === front.room && front.walls.includes(wall.name)));
+    const all = [...faced, over, corners].find((places) => places.length > 0) ?? [];
     return all.length ? { ...all[Math.floor(lot * all.length)], kind: !mirrored && (lot * 7) % 1 < 0.5 ? 1 : 0, lot } : null;
   });
 }

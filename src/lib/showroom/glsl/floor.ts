@@ -15,6 +15,9 @@ const laid = (floor: FloorKey) => `LAID == ${LAID.indexOf(floor)}`;
  * over one. The scan holds eight boards of 1.7 m, drawn out to `scan`: grain runs as long as that in many an oak.
  */
 export const BOARD = { wide: 0.15, long: 1.9, scan: 2.6, rows: 8 };
+/** Boards are sold in three widths, and laid by turns: all of one, they ruled the floor like a sheet of paper. */
+export const WIDTHS = [0.12, 0.19, 0.15] as const;
+const THREE = WIDTHS[0] + WIDTHS[1] + WIDTHS[2];
 /** The side of the squares a herringbone's blocks are laid out on, and how many of them a block is long: seven by forty-two centimetres. */
 export const BLOCK = 0.07;
 export const BLOCKS_LONG = 6;
@@ -22,7 +25,7 @@ export const BLOCKS_LONG = 6;
  * How many times further than aside a floor strays what it mirrors up and down. A finish lies in waves, of the roller and of years of polish, and
  * seen flat they draw it out: the walls stand in a gallery's floor as one soft light, and the works as paler and darker columns in it.
  */
-export const TALL: Record<FloorKey, number> = { concrete: 2.5, oak: 1.8, stone: 1.8, marble: 2.4, tiles: 2.4, parquet: 1.8, mirror: 1 };
+export const TALL: Record<FloorKey, number> = { concrete: 2.5, oak: 3.5, stone: 1.8, marble: 2.4, tiles: 2.4, parquet: 3.5, mirror: 1 };
 /** A slab of marble, how much of the picture of one it shows, so that no two with the same picture are cut at the same place, and by how much of a slab at most a row begins later than it would by turns. */
 export const SLAB = { long: 1.2, wide: 0.6, shows: 0.84, later: 0.44 };
 /**
@@ -34,6 +37,11 @@ export const MARBLES = { many: 8, wide: 4095, high: 2046, rim: 21, worn: 2.6 };
 /** Which of the pictures the slab (i, j) is: no two of the same lie near each other. Run by a test, too. */
 export const WHICH_SLAB = `mod(i + 3.0 * j, ${f(MARBLES.many)})`;
 
+/** Which row of boards a place is in, so far across the floor, how far in from the row's edge, and how wide that row is. Its words are run by a test, too. */
+export const ROWS = /* glsl */ `
+  float by = floor(across / ${f(THREE)}), in_ = across - by * ${f(THREE)}, second = step(${f(WIDTHS[0])}, in_), third = step(${f(WIDTHS[0] + WIDTHS[1])}, in_);
+  float row = 3.0 * by + second + third, wide = ${f(WIDTHS[0])} + ${f(WIDTHS[1] - WIDTHS[0])} * second - ${f(WIDTHS[1] - WIDTHS[2])} * third;
+  in_ -= ${f(WIDTHS[0])} * second + ${f(WIDTHS[1])} * third;`;
 /** Which board of its row a place is on, and from where to where that one goes: z and the cuts are counted in `BOARD.long`. Its words are run by a test, too. */
 export const CUTS = /* glsl */ `
   float a = i + cut(row, i), b = i + 1.0 + cut(row, i + 1.0);
@@ -83,8 +91,9 @@ vec4 owns(Laid l, int k) { return drawn(ivec2(l.one + uOwn), k); }
 
 float cut(float row, float i) { return 0.32 * (speck(vec3(vec2(i, row) + uOwn, 11.0)) - 0.5); }
 Laid boards(vec2 p) {
-  float row = floor(-p.x / ${f(BOARD.wide)}), z = p.y / ${f(BOARD.long)} + 0.382 * row + 0.2 * speck(vec3(vec2(row, 5.0) + uOwn, 12.0)), i = floor(z);${CUTS}
-  return Laid(vec2((z - a) * ${f(BOARD.long)}, -p.x - row * ${f(BOARD.wide)}), vec2((b - a) * ${f(BOARD.long)}, ${f(BOARD.wide)}), vec2(0.0, 1.0), vec2(i, row));
+  float across = -p.x;${ROWS}
+  float z = p.y / ${f(BOARD.long)} + 0.382 * row + 0.2 * speck(vec3(vec2(row, 5.0) + uOwn, 12.0)), i = floor(z);${CUTS}
+  return Laid(vec2((z - a) * ${f(BOARD.long)}, in_), vec2((b - a) * ${f(BOARD.long)}, wide), vec2(0.0, 1.0), vec2(i, row));
 }
 Laid blocks(vec2 p) {
   vec2 q = vec2(dot(p, SLANT), dot(p, vec2(-SLANT.x, SLANT.y))), size = vec2(${f(BLOCKS_LONG)}, 1.0) * ${f(BLOCK)};
@@ -206,7 +215,7 @@ vec2 marks(vec2 q, float patch_) {
   way = normalize(b.xy - 0.5);
   s = dot(c, way);
   t = step(a.w, 0.3) * (1.0 - smoothstep(0.0003, WOOD ? 0.0022 : 0.0014, abs(dot(c, vec2(-way.y, way.x)) + (WOOD ? 5.0 * a.z - 2.5 : 0.4) * s * s))) * (1.0 - smoothstep(0.1, 0.24, abs(s)));
-  if (WOOD) return vec2(0.3 * heel, 1.5 * t);
+  if (WOOD) return vec2(0.45 * heel, 1.5 * t);
   else {
     float drop = 1.0 - smoothstep(0.8, 1.05, length(q - 1.3 * (cell + 0.03 + 0.94 * b.zw)) / (0.004 + 0.022 * a.x * b.y));
     return vec2(0.3 * heel - 0.15 * t - 0.8 * drop * step(b.w, 0.07), drop + (0.45 * patch_ * (wave(24.0 * (q.y + 0.2 * sin(1.7 * q.x + 6.0 * patch_)), 66.0) - 0.5)));
@@ -326,35 +335,49 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   dy = vec2(dot(dy, l.along), dot(dy, across));
   vec2 w = max((uRest > 0.5 ? WOOD ? 1.6 : 2.0 : 1.4) * sqrt(dx * dx + dy * dy), 1e-4);  // a joint is no sharper than a lens draws it
   float afar = near ? smoothstep(1.5, 5.0, distance(uEye, p)) : 1.0;  // the light on a floor seen flat veils what is under it: there more of it must stand against that
-  vec4 lot = owns(l, 1), lot2 = owns(l, 2);
+  vec4 lot = owns(l, 1), lot2 = owns(l, 2), lot3 = owns(l, 22);
   vec2 turn = 2.0 * step(0.5, lot.xy) - 1.0;
   if (MARBLE) turn.y = turn.x;  // turned half round its veins still run the way of all the others: turned over they would not
   vec2 at = mix(l.size - l.at, l.at, step(0.0, turn)), some = lot.zw;
-  // No piece is drawn as sharply as the one beside it: in one the grain or the veins lie at the face, in the next they are planed and polished away.
-  float given = s.rough, shade = lot2.x - 0.5, shine = lot2.y - 0.5, deep = own(l, 22.0), bevel = 0.0012, pale = 0.0, chip = 0.0;
-  deep = 1.0 + 0.6 * deep * deep;
+  float given = s.rough, shade = lot2.x - 0.5, shine = lot2.y - 0.5, bevel = 0.0012, pale = 0.0, chip = 0.0;
   vec2 gap, lies = l.at;  // half as wide as the joints along the piece and across it are; and the place as the piece itself lies
   vec3 tone, beside = s.tone, dirt = s.tone;  // of the piece itself, of those beside it, and of what lies in the joints
   if (WOOD) {
+    // Two kinds of timber lie in every floor. Nearly half of it was sawn across the rings: its lines run on from end to end and hardly show. The scan has only the other kind, with its arches; but those,
+    // drawn out three times as long, are such lines. With nothing but arches, each as bold as the next, the boards were a print of wood.
+    float calm = step(lot2.w, 0.45), go = 1.0 - 0.68 * calm;
     float row = floor(${f(BOARD.rows)} * lot2.z);
-    vec2 per = vec2(1.0 / ${f(BOARD.scan)}, 236.0 / (${f(BOARD.wide)} * 2048.0));
-    vec2 from = vec2(0.02 + (${f(BOARD.scan - 0.04)} - l.size.x) * some.x, (${f(BOARD.wide)} - l.size.y) * some.y);
+    vec2 per = vec2(go / ${f(BOARD.scan)}, 236.0 / (max(l.size.y, ${f(BOARD.wide)}) * 2048.0));
+    vec2 from = vec2((0.02 + (${f(BOARD.scan - 0.04)} - go * l.size.x) * some.x) / go, max(${f(BOARD.wide)} - l.size.y, 0.0) * some.y);
+    // No board is drawn as sharply as the one beside it: in one the grain lies at the face, in the next it is planed and polished away.
+    float deep = 1.0 + 0.6 * lot3.x * lot3.x;
     vec3 a = 2.0 * seenAt((from + at) * per + vec2(0.0, (row * 256.0 + 10.0) / 2048.0), deep * dx * turn * per, deep * dy * turn * per).rgb;
     // Timber is sorted: laid, the boards are of nearly one tone, so most of what makes the scan's own boards differ is taken out. One in fifteen stands out all the same, darker and browner.
     a /= mix(vec3(1.0), 2.0 * textureLod(uFloor, vec2((from.x + at.x) * per.x, (row + 0.5) / 8.0), 8.0).rgb, 0.75);
-    float dark = smoothstep(0.93, 0.97, lot2.w);
-    tone = mix(vec3(0.99), a, (OAK ? 1.12 : 1.05) + 0.9 * afar - 0.15 * deep) * (1.0 + ((OAK ? 0.19 : 0.15) + 0.09 * afar) * shade - 0.13 * dark) / 0.998 * vec3(0.98 + 0.04 * some.x + 0.03 * dark, 1.0, 1.03 - 0.06 * some.x - 0.07 * dark);
+    float dark = smoothstep(0.93, 0.97, lot2.w), heart = step(abs(lot2.w - 0.8), 0.08);
+    tone = mix(vec3(0.99), a, (1.0 - 0.3 * calm - 0.2 * afar) * (OAK ? 1.0 : 0.85)) * (1.0 + (OAK ? 0.25 : 0.12) * shade - (OAK ? 0.13 : 0.08) * dark - (OAK ? 0.10 : 0.05) * heart + 0.02 * calm) / 0.985
+      * vec3(0.97 + 0.06 * some.x + 0.03 * dark, 1.0, 1.045 - 0.09 * some.x - 0.07 * dark - 0.05 * heart);
     // No board is one tone from end to end: heartwood runs into paler sapwood, and the years' lines stand close here and wide there. The scan has
     // this only as fine grain, which is gone a few steps off.
-    if (SMALL && near) tone *= 1.0 + (0.13 + 0.15 * afar) * (field(vec2(at.x * 1.6, at.y * 15.0) + 61.0 * some, 31.0) - 0.5) + (0.11 + 0.19 * afar) * (field(vec2(at.x * 2.3, at.y * 62.0) + 97.0 * some, 32.0) - 0.5);
+    if (SMALL && near) tone *= 1.0 + 0.13 * (field(vec2(at.x * 1.6, at.y * 15.0) + 61.0 * some, 31.0) - 0.5) + 0.11 * (field(vec2(at.x * 2.3, at.y * 62.0) + 97.0 * some, 32.0) - 0.5);
     // One board took more of the oil than the next. The blocks of a parquet were set and sanded one by one: seen low, some shine where their neighbours do not. And two or three were
     // replaced since, with oak that has not yet darkened.
-    if (!OAK && own(l, 24.0) > 0.994) tone *= vec3(1.18, 1.21, 1.27);
+    if (!OAK && lot3.z > 0.994) tone *= vec3(1.18, 1.21, 1.27);
     // One coat of varnish lies over them all, far smoother than the wood under it, unless an owner wants the floor all but without shine: from board to board it hardly differs.
-    s.rough *= mix(1.0, 0.5, smoothstep(0.62, 0.33, s.rough)) * exp2(0.3 * shine);
+    s.rough *= mix(1.0, 0.42, smoothstep(0.62, 0.33, s.rough)) * exp2((OAK ? 0.6 : 1.1) * shine);
+    s.f0 *= 1.25;  // varnish bends light more than glass does
     // Wood works: one joint is shut, the next stands open, and each comes and goes along the board. Where it is open it is dark, and elsewhere the mop has filled it with dust.
-    float open = own(l, 21.0), here = near ? smoothstep(0.1, 0.9, field(vec2(l.at.x * 2.7, 4.0) + 53.0 * some, 33.0)) : 0.5;
-    gap = vec2(0.0002 + 0.00065 * open * open * here);
+    float open = lot3.y, here = near ? smoothstep(0.1, 0.9, field(vec2(l.at.x * 2.7, 4.0) + 53.0 * some, 33.0)) : 0.5;
+    gap = vec2(0.0002 + 0.0009 * open * open * here);
+    chip = open * here;
+    if (!OAK) {
+      // It was sanded and lacquered where it lies: no edge is eased, and most joints are shut, while a few have come open. And here and there a small knot was filled.
+      gap = vec2(0.00006 + 0.0011 * open * open * open * here);
+      bevel = 0.0004;
+      vec2 knot = l.at - l.size * vec2(0.15 + 0.7 * lot2.w, 0.2 + 0.6 * lot2.x);
+      float is = step(lot3.z, 0.035), away = length(knot * vec2(0.5 + 0.4 * some.y, 1.0)) / (0.0015 + 0.004 * some.x * some.x);
+      tone *= 1.0 - is * (0.28 * exp(-0.35 * away) + 0.42 * smoothstep(1.3, 0.7, away));
+    }
     dirt = mix(0.2 * dirt, vec3(0.26, 0.24, 0.21), 0.3 - 0.3 * here);
   } else {
     float dark = TILED ? mod(l.one.x + l.one.y, 2.0) : MARBLE ? 0.0 : 1.0;
@@ -427,7 +450,8 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   float worn;
   if (WOOD) worn = wave(l.at.x * 1.3 + 90.0 * some.x, l.one.x + 3.0 * l.one.y);
   else worn = field(p.xz * 1.9 + uOwn, 3.0);
-  float off = atFoot = near ? toWall(p.xz) : 9.0, dull = dustBy(off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
+  float off = atFoot = near ? toWall(p.xz) : 9.0, dull = dustBy(off), way = near ? walked(p.xz, off) : 0.0;
+  way *= 0.45 + 0.8 * worn;
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), vec3(0.57, 0.555, 0.51), pale);
   // A dot on the edge of a piece takes some of the next one, too: the one picture there is on the move would show steps there.
   vec2 e = min(lies, l.size - lies), over = clamp(0.5 - e / w, 0.0, 0.5);
@@ -466,8 +490,12 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     s.rough *= (0.81 + 0.22 * wave(0.46 * m.x + 40.0 * lane.x, 61.0) + 0.16 * lane.y - 0.12 * smoothstep(0.44, 0.5, abs(fract(m.y) - 0.5))) * (1.0 + 0.45 * way);
   }
   s.rough = min(s.rough * (0.9 + 0.2 * worn) * (1.0 + 0.9 * dull + (WOOD ? 0.0 : 0.25) * way), 1.0);
-  if (WOOD) s.tone *= 1.02 - 0.07 * way;
-  s.tone = mix(s.tone * (1.03 - 0.06 * worn), min(vec3(0.30, 0.29, 0.27), 1.5 * s.tone + 0.012), 0.12 * dull + 0.05 * way);
+  if (WOOD) {
+    // Dirt has crept into the wood on both sides of a joint that stands open.
+    float reach_ = max(0.005, max(w.x, w.y));
+    s.tone *= (1.02 - 0.07 * way) * (1.0 - 0.4 * chip * 0.005 / reach_ * exp(-max(min(e.x, e.y), 0.0) / reach_));
+  }
+  s.tone = mix(s.tone * (1.03 - 0.06 * worn), min(vec3(0.30, 0.29, 0.27), 1.5 * s.tone + 0.012), 0.12 * dull + (WOOD ? 0.0 : 0.05) * way);
   if (near) {
     // Nobody walks along a line, so the varnish is worn off without an edge: a patch with one would be a puddle.
     if (WOOD) s.rough = mix(s.rough, max(s.rough, min(0.34, 1.15 * given)), 0.2 * smoothstep(0.0, 1.25, way));
@@ -486,7 +514,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     s.rough *= 1.0 - (WOOD ? 0.25 : 0.4) * smoothstep(0.40, 0.12, normalize(uEye - p).y);
     // No two pieces lie quite level, and none is quite flat: a stone's edges are ground a hair lower than its middle, and a board is cupped.
     // By that each throws what it mirrors a hair aside, and an edge in it is broken from piece to piece.
-    vec2 lean = (TILED ? 0.010 + 0.012 * smoothstep(0.86, 0.90, lot2.w) : WOOD ? 0.012 : 0.007) * (owns(l, 10).xy - 0.5) + (WOOD ? vec2(0.0, 0.012) : vec2(0.0035)) * (l.at / l.size - 0.5);
+    vec2 lean = (TILED ? 0.010 + 0.012 * smoothstep(0.86, 0.90, lot2.w) : OAK ? 0.012 : WOOD ? 0.026 : 0.007) * (owns(l, 10).xy - 0.5) + (WOOD ? vec2(0.0, 0.012) : vec2(0.0035)) * (l.at / l.size - 0.5);
     n -= bent(p.xz * 1.1 + uOwn);
     s.n = normalize(n + vec3(l.along.x, 0.0, l.along.y) * lean.x + vec3(across.x, 0.0, across.y) * lean.y);
     if (WOOD) {
@@ -494,7 +522,9 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       // that it is lighter seen from one end than from the other: which boards stand out changes as one walks.
       vec2 h = normalize(uEye - p).xz;
       float c = dot(h, l.along);
-      s.tone *= 1.0 + min(grain, 1.0) * ((OAK ? 0.10 : 0.17) * (dot(h, h) - 2.0 * c * c) + (OAK ? 0.08 : 0.2) * (own(l, 12.0) - 0.5) * c);
+      s.tone *= 1.0 + min(grain, 1.0) * ((OAK ? 0.10 : 0.06) * (dot(h, h) - 2.0 * c * c) + (OAK ? 0.08 : 0.1) * (lot3.w - 0.5) * c);
+      // The lacquer sank into the fibres and lies in fine furrows along them: of the two ways the blocks lie, those one looks along show the room softer than those one looks across.
+      if (!OAK) s.rough *= 0.8 + 0.6 * c * c / max(dot(h, h), 0.01);
     }
   }
 }
