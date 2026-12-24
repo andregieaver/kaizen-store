@@ -3,7 +3,7 @@
 
 import { builtStretch, wallsOf } from "./hanging";
 import type { HangingPlan, Wall } from "./hanging";
-import { PLAQUE, plaquePlace } from "./options";
+import { NAME, PLAQUE, plaquePlace } from "./options";
 import type { PlaqueKey } from "./options";
 
 /**
@@ -12,30 +12,30 @@ import type { PlaqueKey } from "./options";
  */
 export const LEAF = { wide: 0.9, high: 2.1, lever: 1.05, in: 0.07, back: 0.01, air: 0.007, frame: 0.055, proud: 0.014, hides: 0.025 };
 
+/** How far from a corner of the room a door's leaf begins. */
+const OFF = 0.35;
 /** A service door: its wall, how far along that the middle of its leaf is, and to which side its hinges are, where the nearest corner is. */
 export interface Leaf { wall: Wall; at: number; hinge: 1 | -1 }
+
 /**
- * Where a room has its service door: beside a corner of the first room, on a stretch of wall that no work, plaque or glass comes near. A work that is hung there
- * later has its way: then the door is somewhere else, or there is none. The corners a visitor sees on coming in come first, those behind them last.
+ * Where the first room may have its service door: beside each of its corners, on a stretch of wall that no work, plaque, glass or lettering comes near, and never on the wall with the way
+ * to the second room. `leafOf()` in `arrival.ts` says which of them it has.
  */
-export function leafOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
+export function leavesOf(plan: HangingPlan, plaques: PlaqueKey): Leaf[] {
   const [room] = plan.rooms;
-  const [west, north, east, south] = wallsOf(room);
-  // In a room with a passage a bench once stood before that corner, and it has its place from then.
-  const far = plan.passage ? 0.7 : 0.35;
-  const corners: [Wall, 1 | -1, number][] = [[east, -1, far], [west, 1, far], ...(plan.passage ? [] : ([[north, 1, 0.35], [north, -1, 0.35]] as [Wall, 1 | -1, number][])), [west, -1, 0.3], [east, 1, 0.3], [south, 1, 0.35], [south, -1, 0.35]];
-  for (const [wall, hinge, off] of corners) {
-    if (wall.name === "east" && plan.windows.some((pane) => pane.room === room.index)) continue;
-    const at = hinge < 0 ? off + LEAF.wide / 2 : wall.length - off - LEAF.wide / 2;
+  const here = plan.placements.filter((p) => p.room === room.index);
+  return wallsOf(room).flatMap((wall) => {
+    if ((wall.name === "north" && plan.passage) || (wall.name === "east" && plan.windows.some((pane) => pane.room === room.index))) return [];
     const [from, to] = builtStretch(plan, room, wall);
-    if (at - LEAF.wide / 2 < from + 0.2 || at + LEAF.wide / 2 > to - 0.2) continue;
-    const free = plan.placements.every((p) => {
-      if (p.room !== room.index || p.nx !== wall.nx || p.nz !== wall.nz) return true;
+    /** What hangs on this wall, from where to where along it. */
+    const taken = here.filter((p) => p.nx === wall.nx && p.nz === wall.nz).map((p) => {
       const middle = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
-      const right = Math.max(p.w / 2, plaquePlace(plaques, p.w, p.h, p.y, PLAQUE.high, p.rows).x + PLAQUE.wide / 2);
-      return middle + right < at - LEAF.wide / 2 - 0.3 || middle - p.w / 2 > at + LEAF.wide / 2 + 0.3;
+      return [middle - p.w / 2, middle + Math.max(p.w / 2, plaquePlace(plaques, p.w, p.h, p.y, PLAQUE.high, p.rows).x + PLAQUE.wide / 2)];
     });
-    if (free) return { wall, at, hinge };
-  }
-  return null;
+    if (wall.name === "south" && !taken.length) taken.push([(wall.length - NAME.wide(room)) / 2, (wall.length + NAME.wide(room)) / 2]);
+    return ([-1, 1] as const).flatMap((hinge) => {
+      const at = hinge < 0 ? OFF + LEAF.wide / 2 : wall.length - OFF - LEAF.wide / 2, [near, far] = [at - LEAF.wide / 2, at + LEAF.wide / 2];
+      return near > from + 0.2 && far < to - 0.2 && taken.every(([a, b]) => b < near - 0.3 || a > far + 0.3) ? [{ wall, at, hinge }] : [];
+    });
+  });
 }

@@ -193,8 +193,8 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
  * A piece whose samples are drawn on the sheet of light once more. `own`: those of them that no other such piece has. Pieces cut from one sheet share the samples on their seam, and what is added there twice
  * is a line on the wall.
  */
-interface Cell { piece: Piece; own: Four }
-function cellsOf(pieces: readonly Piece[], some: (piece: Piece) => boolean): Cell[] {
+export interface Cell { piece: Piece; own: Four }
+export function cellsOf(pieces: readonly Piece[], some: (piece: Piece) => boolean): Cell[] {
   const cells = pieces.flatMap((piece) => (piece.rect && some(piece) ? [{ piece, rect: piece.rect }] : []));
   return cells.map(({ piece, rect: [x, y, w, h] }) => {
     const left = Number(cells.some(({ rect: [a, b, c, d] }) => a + c - 1 === x && b < y + h - 1 && b + d - 1 > y));

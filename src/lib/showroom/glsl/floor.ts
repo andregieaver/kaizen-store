@@ -185,12 +185,12 @@ float toWall(vec2 q) {
 // carry it.
 float atFoot = 9.0;
 // Into the angle between floor and skirting no machine comes. What the mop has pushed along dries there, dark on a pale floor and pale on a dark one: a finger broad here and next to nothing
-// there, thinning out in grains, with crumbs of paint in it.
+// there, like a film whose edge goes in and out, with a crumb of paint in it now and then. It is too fine to be seen as grains: drawn as such it was a net of little worms.
 void inAngle(inout Face s, vec2 q, float wide) {
   if (atFoot > 0.08) return;
-  vec4 grit = texture(uPlaster, q / 1.3);
-  float much = clamp(4.0 * textureLod(uPlaster, q / 2.7, 4.0).a - 1.6, 0.0, 1.0), lies = min(3.6 * length(grit.rg - 0.5), 1.0) * exp(-max(atFoot, 0.0) / (0.004 + 0.016 * much + 0.5 * wide));
-  s.tone = mix(mix(s.tone, vec3(0.07, 0.065, 0.057), (0.35 + 0.4 * much) * lies), vec3(0.45), 0.7 * much * smoothstep(0.93, 0.98, grit.g));
+  vec4 grit = texture(uPlaster, q / 1.3) - 0.5;
+  float much = clamp(4.0 * textureLod(uPlaster, q / 2.7, 4.0).a - 1.6, 0.0, 1.0), lies = 0.75 * exp(-max(atFoot, 0.0) / ((0.004 + 0.016 * much) * exp2(4.0 * grit.b) + 0.5 * wide));
+  s.tone = mix(mix(s.tone, vec3(0.07, 0.065, 0.057), (0.35 + 0.4 * much) * lies), vec3(0.45), 0.7 * much * smoothstep(0.17, 0.2, grit.r * grit.g));
   s.rough = mix(s.rough, 0.7, lies);
 }
 // How much of the dust along the walls lies so far off the skirting. It thins out over two hands, and as fast at one place of a wall as at the next: a floor seen flat shows the lit wall at its

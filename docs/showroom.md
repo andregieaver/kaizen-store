@@ -40,8 +40,8 @@ designs come later.
   as an ordinary product list under it (or, where the owner switched the list off, a link on the door that shows it, D1077). In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
   the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
   work's sticker), *Add to cart* or *View product*, *Copy link*. Escape steps back from a work, then leaves. They walk at 2.3 metres a second at most, no walk takes
-  longer than six seconds, and the look goes on for a moment after the finger that turned it (`gait.ts`); whoever asked for less motion is there at once. No walk ends in a
-  bench, and one that a bench in the middle of a room stands in the way of goes round it, 45 cm off, while the look turns as on a straight one (`aroundBenches()` in `hanging.ts`).
+  longer than six seconds, and the look goes on for a moment after the finger that turned it (`gait.ts`); whoever asked for less motion is there at once. No walk ends before
+  bare walls: whoever would see nothing there with the look they had turns to the nearest work as they go (`lookFrom()` in `arrival.ts`). None ends in a bench either, and one that a bench in the middle of a room stands in the way of goes round it, 45 cm off, while the look turns as on a straight one (`aroundBenches()` in `hanging.ts`).
 - **Kaizena Flow's own pages.** The same component with a store and a market chosen first; its labels link to the product in its store.
 
 ## 2. Rules
@@ -87,8 +87,11 @@ designs come later.
   `src/server/showroom-light.ts`, or rooms keep the light they had.
 - **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`), with a round steel handle that turns back to the leaf (`HANDLE`), a lock
-  and two hinges (`PIN`): flat strips in its pieces, eight about a bar, which the shader makes round (`turns` in `photo-shaders.ts`); its paint is one even satin, worn by hands over the handle and by shoes low down, the same way in every room; sockets, a
-  thermostat, a detector, a slot for the air. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
+  and two hinges (`PIN`): flat strips in its pieces, eight about a bar, which the shader makes round (`turns` in `photo-shaders.ts`); its paint is one even satin, worn by hands over the handle and by shoes low down, the same way in every room; sockets, one of them
+  beside the last post of a corner of glass, where the wall is worn as beside the opening; a climate box by a corner at the height of an eye (`CLIMATE`), a detector, a slot for the air. Over the service door hangs its green sign after ISO 7010, under the white box with its lamp (`SIGN`, `DOOR_TOP`):
+  it goes wherever the door goes, and hangs over nothing else, not over the opening between two rooms either. It is lit from within by a light of its own, which is never traced but added where the
+  lamps' are mixed (`signs.ts`, `glsl/sign.ts`): so every mirror shows it, and to make it brighter needs no new light. With these two, judges gave three rooms 65 of 100, and 58 without. A fire
+  extinguisher stays out: one view fell from 79 to 62 with it. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
   usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and a crack at the floor that comes and goes. In the angle before it, where no machine gets, lie the mop's dirt and crumbs of paint (`inAngle()` in `glsl/floor.ts`). It ends against the door's
   frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
   door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`). Before it the walls ended over a dark gap,
@@ -173,11 +176,15 @@ designs come later.
   judges took the second for a copy of the first. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or
   two it comes out for less than one (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40). A picture
   at rest keeps the sun it was begun with. Windows on the garden are traced like the rest of the room: panes, frames
-  and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
+  and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`). A frame is a real one (`PROFILE`): posts of black tube 66 mm deep, rails between them with the
+  bead that holds the pane, rubber in a groove against the glass, a gap over the head; close by it has dust, a seal along the floor, screws and the hairlines of its joints (`frameNear` in
+  `glsl/windows.ts`). Outside stand terrace, lawn, hedge and trees as
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
-  look's garden: by day two to three stops brighter than the room, and held back as the roof's sky is, a stop darker and its lights run out softly (`HELD` in `glsl/windows.ts`), so that
-  it is pale and yet there, and what the glass mirrors before it is as faint; its leaves are broken up into leaves of their true size, softer and paler the further off they stand.
+  look's garden: by day it is burnt out, as a camera set for the works has it (`BURNT` in `glsl/windows.ts`): white, with a trace of trunks, crowns and the lawn's edge. Shown pale but
+  whole, a drawn garden was what judges named first; each step brighter was taken for a photograph more often. The camera closes for a window by up to 1.3 stops (`COUNTS` in `glass-light.ts`), so the walls beside it are
+  light grey and not white, and by day its light lies over the whole picture as a thin veil from the lens, less of it with every step from the glass, with no ring of glow round the posts (`veilOf` in `photo-look.ts`).
+  Under a cloud the garden has the light the cloud spreads, not the sun's shadows. Its leaves are broken up into leaves of their true size, softer and paler the further off they stand.
 - **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from mirror to
   mirror, up to seven times, and only in rooms that have one. The ceiling is of cassettes of polished aluminium, 60 by 120 cm,
   laid so that none at a wall is a sliver (`platesLaid()`), each a hair out of true, a little bent and a breath lighter or darker than the next, so that a work mirrored across a joint is broken there as in a lift. They are wiped, not clear, and end in a dark gap and a flat white
@@ -221,13 +228,15 @@ designs come later.
   more open a second through a passage, unless the owner chose.
 - **The lens** (D1080, `lensFor()` in `hanging.ts`) is one for both looks, or the room would jump as one turns into the other: 42 degrees high on every
   wide screen, higher on an upright one, up to 72 on a phone's. Judges took the same view of a white room for a photograph far more often at 42 degrees than at 50.
-- **What a visitor sees first** (D1080, `arrival.ts`) is the room from across it, in both looks: never square on from its middle, and never one work from near by. Eight judges a picture
+- **What a visitor sees first** (D1080, `arrival.ts`) is the room from across it, in both looks: every wall at least fifteen degrees aslant, and never one work from near by. Eight judges a picture
   took the room for a photograph far more often (71 of 100 against 44 on a wide screen, 60 against 45 on an upright phone). Whatever hangs, a visitor is tried in every corner and along every
   wall, looking into each far corner, and comes in where the picture is best: whole works, as many as the place allows, told from their four corners, clear of the picture's edge and of the
-  label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, the way to the second room and the service door. The store's name (`NAME`) stays behind them. They look a
+  label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, the way to the second room and the service door. The store's name (`NAME`) stays behind them: a picture that cut its letters got 33. They look a
   little up (`gaze()`): 4.6 degrees, on a wide screen up to 8, less where the strip of floor would be lost. Much ceiling and a passage's sides seen from near are against a place. The label counts
   by its real height (174 points at a phone's foot, 153 where its words fit on one line). Beside an open panel the place is chosen for what is left of the screen. Whoever turns their phone
-  before they have taken a step comes in anew. `leaf.ts` says where the service door is: only the photoreal look draws it, and both looks have the same first view.
+  before they have taken a step comes in anew. The service door is planned with that view (`leafOf()`): of the places 35 cm from a corner that are clear of works, plaques, glass and the
+  store's name (`leavesOf()`), it has the one that makes the best first pictures on a computer, a narrower screen and a phone together: one place for every screen, since the door is in the
+  room's light. Eight judges of eight named it first in the best of our pictures. Only the photoreal look draws it, and both looks have the same first view.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
@@ -324,7 +333,7 @@ designs come later.
 | `src/lib/showroom-choices.ts` | Pure: what a page keeps (`ShowroomLook`, the names its settings take, its limits) and `showroomList()` |
 | `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
 | `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `arrival.ts` (where a visitor comes in), `gait.ts` (how a visitor moves), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
-| `src/lib/showroom/solid.ts`, `leaf.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, where its service door is, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
+| `src/lib/showroom/solid.ts`, `leaf.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, where its service door may be, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
 | `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
 | `src/lib/showroom/photo-kinds.ts`, `programs.ts` | What the look's graphics programs are made for (a room without slats gets none that knows them), which of its pieces are drawn with which (`groupOf`, `paintsOf`), and their making beside the page: what the look needs first, what follows mirrors next, those of the pictures at rest last. `photo-kinds.test.ts` holds how long they may be, `programs.test.ts` their order |
 | `src/lib/showroom/photo-plan.ts`, `pace.ts` | How many dots, looks and pictures the look draws on a phone and a computer, what that takes of the graphics card's memory (`photo-plan.test.ts` holds it), and the pace of a walk |

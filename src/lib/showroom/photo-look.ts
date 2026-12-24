@@ -158,6 +158,17 @@ export function glowOf(height: number, most: number, close: number): number[] {
   return shares.map((one) => one / all);
 }
 
+/**
+ * By day before a window: there a lens has more light astray than one that looks up at a roof, for the garden stands before it and not over it, and what it does with that is no ring of glow round each bar but a veil
+ * over all of the picture, thinner with every step from the glass. Each wider glow has half as much again as the one before, down to a picture a few dots high; all of them are so much of what `glow` says.
+ */
+const VEIL = { wider: 1.6, all: 0.35 };
+export function veilOf(height: number, most: number): number[] {
+  const shares = Array.from({ length: Math.min(most, Math.max(4, Math.round(Math.log2(height / 5)))) }, (_, k) => VEIL.wider ** k);
+  const all = shares.reduce((sum, one) => sum + one, 0);
+  return shares.map((one) => (VEIL.all * one) / all);
+}
+
 /** How much of each kind of light falls on the middle of a work, taken over all of them (`felt` in the tracer's `done.json`); of a spot's, only what comes by way of the room. */
 export type Felt = Partial<Record<LightName, Triple>>;
 /** The same in a room as most are, with chalk walls over concrete: for a light that does not say, and for the daylight's own colour indoors. */

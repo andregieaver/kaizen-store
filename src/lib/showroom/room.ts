@@ -3,13 +3,12 @@
 // and tells the page which work the visitor stands before.
 
 import * as THREE from "three";
-import { arrival } from "./arrival";
+import { arrival, leafOf, lookFrom } from "./arrival";
 import { aroundBenches, benchesOf, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Beside, Glazing, HangingPlan, Vec3, Work } from "./hanging";
-import { leafOf } from "./leaf";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, openingIn, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, restraint, tooWeak } from "./pace";
@@ -55,7 +54,7 @@ type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What the room is made of (`room-base.ts`).
   const base = roomBase(canvas, setup);
-  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, inView, seenThrough, sharp, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
+  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, sharp, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
 
   // The garden outside the window wall, once its code and its pictures are here. Until then, and whenever
   // the owner has not asked for one, that wall is a wall.
@@ -543,7 +542,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // ---------------------------------------------------------------- the glass on the garden
 
   // The blinds before a window wall and which of the glass is in the picture (`room-glass.ts`).
-  const { applyBlinds, blindAngle, blindShares, blindsHung, blindsLetSee, cornerBlindAngle, cornerBlindsHung, cornerInView, gardenParts, windowInView } = roomGlass(base, {
+  const { applyBlinds, blindAngle, blindShares, blindsHung, blindsLetSee, cornerBlindAngle, cornerBlindsHung, cornerInView, gardenParts, roofInView, windowInView } = roomGlass(base, {
     plan: () => plan,
     rows: () => blindRows,
     garden: () => garden,
@@ -702,10 +701,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   const centred = () => ({ ox: Math.min(0, 28 - safe.right) / 2, oy: (safe.top - safe.bottom) / 2 });
 
   let came = { ...eye }; // where the visitor stood and how they looked as they came in
+  // What an open panel leaves of the page; the label stands where the whole page has it.
+  const pageLeft = () => ({ width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h });
   function viewOfArrival(): Eye {
-    // What an open panel leaves of the page; the label stands where the whole page has it.
-    const left = { width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h };
-    const { x, z, yaw, pitch } = arrival(plan!, left, (spot) => awayFromBenches(spot.x, spot.z), leafOf(plan!, options.plaques));
+    const { x, z, yaw, pitch } = arrival(plan!, pageLeft(), (spot) => awayFromBenches(spot.x, spot.z), leafOf(plan!, options.plaques));
     return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 
@@ -823,7 +822,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     focused = null;
     setup.onFocus?.(null, null);
     ringFlash = { start: performance.now(), x: clear.x, z: clear.z };
-    return moveTo({ ...eye, x: clear.x, z: clear.z, y: HANGING.eyeHeight, pitch: eye.pitch * 0.3, zoom: 1, ...centred() });
+    const look = lookFrom(plan!, plan!.rooms[regionOf(plan!, clear.x, clear.z) ?? -1], { x: clear.x, z: clear.z, yaw: eye.yaw, pitch: eye.pitch * 0.3 }, pageLeft());
+    return moveTo({ ...eye, ...look, y: HANGING.eyeHeight, zoom: 1, ...centred() });
   }
 
   // Back from the work in front of the visitor, far enough to see its wall, still facing it.
@@ -910,7 +910,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let skyTicks = 0; // how many pictures were drawn for the clouds alone
   let restCost = 0; // milliseconds one picture of the room alone takes as it is drawn at rest, once "Auto" has timed it
   let walked = 0; // milliseconds from one frame to the next while the visitor last moved
-  const roofBox = new THREE.Box3();
   let tuneAsked = true; // "Auto" is to time this device before the next frame
   let tuneTimer = 0;
   let tunedAt: { level: string; ms: number } | null = null; // the step it settled on, and how long a frame took there
@@ -1224,25 +1223,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     return photo.rest(camera);
   }
-  // Whether any of the roof glass is in the picture: itself, or in a floor that mirrors.
-  function roofInView() {
-    const needed = mirrorsNow();
-    camera.updateMatrixWorld();
-    inView.setFromProjectionMatrix(seenThrough.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const room of plan!.rooms) {
-      const [a, b] = openingIn(room);
-      roofBox.min.set(room.cx - a, room.h, room.cz - b);
-      roofBox.max.set(room.cx + a, room.h + WELL_DEEP, room.cz + b);
-      if (inView.intersectsBox(roofBox)) return true;
-      if (needed.floorCopy || needed.floorSharp) {
-        roofBox.min.y = -room.h - WELL_DEEP;
-        roofBox.max.y = -room.h;
-        if (inView.intersectsBox(roofBox)) return true;
-      }
-    }
-    return false;
-  }
-
   function sizeMirror() {
     renderer.getDrawingBufferSize(mirrorSize.value);
     const share = photo.on() ? 0 : 0.5;

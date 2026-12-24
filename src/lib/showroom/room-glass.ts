@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { Garden } from "./garden";
 import { gardenSite } from "./garden-site";
 import type { HangingPlan } from "./hanging";
-import { BLIND } from "./options";
+import { BLIND, openingIn, WELL_DEEP } from "./options";
 import type { RoomBase } from "./room-base";
 import type { BlindRow } from "./room-build";
 
@@ -172,6 +172,26 @@ export function roomGlass(base: RoomBase, room: GlassRoom) {
   }
 
   // Whether any of the glass on the garden is in the picture: itself, or in a floor or a ceiling that mirrors.
+  const roofBox = new THREE.Box3();
+  /** Whether any of the roof glass is in the picture: itself, or in a floor that mirrors. */
+  function roofInView(): boolean {
+    const needed = room.mirrors();
+    camera.updateMatrixWorld();
+    inView.setFromProjectionMatrix(seenThrough.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const inside of room.plan()!.rooms) {
+      const [a, b] = openingIn(inside);
+      roofBox.min.set(inside.cx - a, inside.h, inside.cz - b);
+      roofBox.max.set(inside.cx + a, inside.h + WELL_DEEP, inside.cz + b);
+      if (inView.intersectsBox(roofBox)) return true;
+      if (needed.floorCopy || needed.floorSharp) {
+        roofBox.min.y = -inside.h - WELL_DEEP;
+        roofBox.max.y = -inside.h;
+        if (inView.intersectsBox(roofBox)) return true;
+      }
+    }
+    return false;
+  }
+
   function windowInView() {
     const needed = room.mirrors();
     const h = room.plan()!.rooms[0].h;
@@ -224,5 +244,5 @@ export function roomGlass(base: RoomBase, room: GlassRoom) {
     if (round) camera.layers.enable(garden.parts.round);
   }
 
-  return { applyBlinds, blindAngle, blindShares, blindsHung, blindsLetSee, cornerBlindAngle, cornerBlindsHung, cornerInView, gardenParts, windowInView };
+  return { applyBlinds, blindAngle, blindShares, blindsHung, blindsLetSee, cornerBlindAngle, cornerBlindsHung, cornerInView, gardenParts, roofInView, windowInView };
 }

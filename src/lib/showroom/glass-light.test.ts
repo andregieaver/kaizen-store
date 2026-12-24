@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { glassBright, glassNumbers, NEAR_GLASS, seenPast, slatHides, SUNNY, sunShare } from "./glass-light";
 import type { GlassNumbers } from "./glass-light";
-import { glassOf, glassSheets, SILL_DEEP } from "./glass-pieces";
+import { glassOf, glassSheets, PROFILE } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
 import { MIRROR } from "./glsl/mirror";
-import { HELD, HELD_BACK, WINDOWS } from "./glsl/windows";
+import { BURNT, BURNT_OUT, WINDOWS } from "./glsl/windows";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
-import { BLIND, WINDOW } from "./options";
+import { BLIND } from "./options";
 import type { Triple } from "./options";
 import { GARDEN_FRAGMENT, gardenLit } from "./photo-garden";
 import { cameraFor, photoLook, SUN_WAY } from "./photo-look";
@@ -36,12 +36,12 @@ function reaches({ at, way, bars, row }: GlassNumbers, p: Triple): boolean {
     const lean = [(SUN_WAY[0] * w[0] + SUN_WAY[2] * w[1]) / straight, SUN_WAY[1] / straight];
     const q = [from[0] * w[0] + from[1] * w[1] + lean[0] * inside, p[1] + lean[1] * inside];
     if (q[0] < 0 || q[0] > g[2] || q[1] < 0 || q[1] > g[3]) continue;
-    const deep = (WINDOW.deep / 2) * Math.abs(lean[0]);
+    const deep = [-PROFILE.post * lean[0], PROFILE.cap * lean[0]];
     for (let k = 0; k * bar[0] < g[2] + 0.01; k += 1) {
       const half = k === 0 ? bar[2] : k * bar[0] > g[2] - 0.01 ? bar[3] : bar[1];
-      if (half > 0 && between(q[0] - k * bar[0], -half - deep, half + deep)) return false;
+      if (half > 0 && between(q[0] - k * bar[0], -half - Math.max(...deep), half - Math.min(...deep))) return false;
     }
-    if (!between(q[1], WINDOW.sill + (SILL_DEEP / 2) * lean[1], g[3] - WINDOW.head - (WINDOW.deep / 2) * lean[1])) return false;
+    if (!between(q[1], PROFILE.foot + PROFILE.post * lean[1], g[3] - PROFILE.over - PROFILE.foot - PROFILE.cap * lean[1])) return false;
     const s = q[0] - lean[0] * BLIND.inside;
     const hides = slatHides(slats[3], lean[0]);
     for (let k = 0; k < slats[2]; k += 1) if (between(s, slats[0] + k * slats[1] - hides, slats[0] + k * slats[1] + hides)) return false;
@@ -127,9 +127,9 @@ describe("the sun through the garden's glass", () => {
     const { plan, glasses } = windows({ garden: true });
     const [room] = plan.rooms;
     const [glass] = glasses;
-    // The sun stands 47.8 degrees high and 44.6 degrees round from the glass: a ray that comes in under the head, 3.6 - 0.09 - 0.065 * 1.55 m
+    // The sun stands 47.8 degrees high and 44.6 degrees round from the glass: a ray that comes in under the plate over the head, 3.6 - 0.056 - 0.05 * 1.55 m
     // up, is 0.645 m further in for each metre down, and 0.637 m further to the left.
-    const top = glass.high - WINDOW.head - (WINDOW.deep / 2) * (SUN_WAY[1] / SUN_WAY[0]);
+    const top = glass.high - 0.056 - 0.05 * (SUN_WAY[1] / SUN_WAY[0]);
     const reach = (top * SUN_WAY[0]) / SUN_WAY[1];
     expect(SUN_WAY[0] / SUN_WAY[1]).toBeCloseTo(0.645, 2);
     const wall = room.cx + room.x / 2;
@@ -139,8 +139,8 @@ describe("the sun through the garden's glass", () => {
     const z = (inside: number) => glass.o[2] + 2.5 * every - (inside * SUN_WAY[2]) / SUN_WAY[0];
     expect(reaches(numbers, [wall - reach + 0.01, 0, z(reach - 0.01)])).toBe(true);
     expect(reaches(numbers, [wall - reach - 0.01, 0, z(reach + 0.01)])).toBe(false);
-    // The sill's inner edge keeps the first 0.1 m and what lies behind it for the sun's height in shade.
-    const first = SILL_DEEP / 2 + (WINDOW.sill * SUN_WAY[0]) / SUN_WAY[1];
+    // The lower rail stands 72 mm into the room and is 44 mm high: it keeps that much of the floor in shade, and what lies behind it for the sun's height.
+    const first = 0.072 + (0.044 * SUN_WAY[0]) / SUN_WAY[1];
     expect(reaches(numbers, [wall - first - 0.01, 0, z(first + 0.01)])).toBe(true);
     expect(reaches(numbers, [wall - first + 0.01, 0, z(first - 0.01)])).toBe(false);
   });
@@ -183,29 +183,39 @@ describe("the garden behind the glass, in the camera's light", () => {
     expect(beside("daylight", 0.05)).toBeLessThan(2);
   });
 
-  it("is held back by day, so that one sees it: stone in the sun is not quite white, leaves in the shade are darker than the walls, and nothing changes places", () => {
-    // The shader's own sum, all of it. In the camera's measure, in which a well lit white wall is about 0.8, and all from 5 on is white alone.
-    const words = /out float times\) \{([^]+?)\n\}/.exec(HELD_BACK)![1].replace("float over", "const over").replace("times =", "const times =").replace("return c ", "return c.g ");
-    const held = new Function("c", "shows", "pow", words) as (c: { g: number }, shows: number, pow: typeof Math.pow) => number;
-    const seen = (light: number) => held({ g: light }, 1, Math.pow);
-    for (let light = 0.05; light < 60; light *= 1.1) expect(seen(1.1 * light)).toBeGreaterThan(seen(light));
+  it("is burnt out by day, as a camera set for the works has it: stone, lawn and leaves are white, bark in the shade is still seen before them, and nothing changes places", () => {
+    // The shader's own sums. In the camera's measure, in which a well lit white wall is about 0.8, and all from 3 on is white to within four of 255.
+    const said = (name: string) => BURNT_OUT.match(new RegExp(`${name} = (.*?)(?:, seen|;)`))![1];
+    const tools = { pow: Math.pow, sqrt: Math.sqrt, min: Math.min, max: Math.max, mix: (a: number, b: number, t: number) => a + (b - a) * t };
+    const sum = (words: string, known: object) => new Function(...Object.keys(tools), ...Object.keys(known), `return ${words};`)(...Object.values(tools), ...Object.values(known)) as number;
+    const share = (b: number, leaf: number) => sum(said("seen"), { b, leaf, over: b / BURNT.knee });
+    const seen = (light: number, leaf = 0) => (light + BURNT.haze) * share(light + BURNT.haze, leaf);
+    for (const leaf of [0, 1]) for (let light = 0.05; light < 60; light *= 1.1) expect(seen(1.1 * light, leaf)).toBeGreaterThan(seen(light, leaf));
     const wall = 0.8;
-    const [stone, lawn, shade] = [0.9, 0.05, 0.01].map((of) => seen(wall * beside("daylight", of)));
-    expect(stone).toBeGreaterThan(1);
-    expect(stone).toBeLessThan(2.5);
-    expect(lawn).toBeLessThan(wall);
-    expect(shade).toBeLessThan(lawn);
-    expect(shade).toBeGreaterThan(0.1);
+    const [stone, lawn, bark] = [0.9, 0.2, 0.01].map((of) => seen(wall * beside("daylight", of)));
+    expect(stone).toBeGreaterThan(10);
+    expect(lawn).toBeGreaterThan(3);
+    expect(bark).toBeLessThan(2 * wall);
+    expect(bark).toBeGreaterThan(0.1);
+    // Leaves are the drawn garden's weakest side: they are white in the sun, and deep in a crown they are still brighter than the walls.
+    expect(seen(wall * beside("daylight", 0.1), 1)).toBeGreaterThan(3);
+    expect(seen(wall * beside("daylight", 0.01), 1)).toBeGreaterThan(wall);
+    // The lens never has less of it than is shown, nor more than it can do with.
+    for (let b = 0.05; b < 60; b *= 1.3) {
+      const has = sum(said("times"), { b, seen: share(b, 0) }) * seen(b);
+      expect(has).toBeGreaterThanOrEqual(seen(b) - 1e-9);
+      expect(has).toBeLessThanOrEqual(Math.max(BURNT.most, seen(b)) + 1e-9);
+    }
   });
 
-  it("is held back wherever it is drawn, behind its own panes and in a mirror, and by day alone", () => {
+  it("is burnt out wherever it is drawn, behind its own panes and in a mirror, and by day alone", () => {
     // The two lines that ask for it, run here with a word in place of the sum.
-    const own = new Function("c", "uLit", "uRaw", "uShows", "times", "heldBack", `${/if \(!uRaw && uLit\.w[^\n]+/.exec(GARDEN_FRAGMENT)![0]} return c;`);
-    const mirrored = new Function("c", "uGardenLit", "uShows", "times", "heldBack", /vec3 gardenShown\(vec3 c\) \{ float times; (return [^}]+)\}/.exec(MIRROR)![1]);
-    for (const [mood, is] of [["daylight", "held back"], ["evening", "as it is"], ["spotlight", "as it is"]] as const) {
+    const own = new Function("c", "uLit", "uRaw", "uShows", "leaf", "times", "burntOut", `${/if \(!uRaw && uLit\.w[^\n]+/.exec(GARDEN_FRAGMENT)![0]} return c;`);
+    const mirrored = new Function("c", "uGardenLit", "uShows", "times", "burntOut", /vec3 gardenShown\(vec3 c\) \{ float times; (return [^}]+)\}/.exec(MIRROR)![1]);
+    for (const [mood, is] of [["daylight", "burnt out"], ["evening", "as it is"], ["spotlight", "as it is"]] as const) {
       const lit = { w: gardenLit(mood)[3] };
-      expect(own("as it is", lit, false, 1, 1, () => "held back"), mood).toBe(is);
-      expect(mirrored("as it is", lit, 1, 1, () => "held back"), mood).toBe(is);
+      expect(own("as it is", lit, false, 1, 0, 1, () => "burnt out"), mood).toBe(is);
+      expect(mirrored("as it is", lit, 1, 1, () => "burnt out"), mood).toBe(is);
     }
   });
 

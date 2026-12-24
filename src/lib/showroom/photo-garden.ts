@@ -1,10 +1,10 @@
 // The garden behind the photoreal room's windows (D1080). It is the same living garden the ordinary look has (`garden.ts`), drawn through the
-// windows' panes into the layer that lies under the room's own picture (`Outside` in `photo.ts`), in the look's measure of light: by day two to
-// three stops brighter than the room, held back as in a photograph that was finished for its windows too, and in the evening the dusk with its lamps.
+// windows' panes into the layer that lies under the room's own picture (`Outside` in `photo.ts`), in the look's measure of light: by day so much
+// brighter than the room that a camera set for the works has little more of it than white, and in the evening the dusk with its lamps.
 
 import * as THREE from "three";
 
-import { HELD_BACK, OUTDOORS } from "./glsl/windows";
+import { BURNT_OUT, OUTDOORS } from "./glsl/windows";
 import type { Piece } from "./light-map";
 import { before, behindMirror, horizonOf, rangeOf } from "./mirrored-eye";
 import type { MoodKey, SeasonKey } from "./options";
@@ -65,7 +65,7 @@ uniform vec2 uStep, uSees, uPart;    // a dot of the picture; how much of it som
 uniform vec3 uFromEye;
 uniform bool uRaw;
 uniform float uShows;                // how bright light of one comes out in the picture (uOpen in photo.ts)
-${OUTDOORS}${HELD_BACK}
+${OUTDOORS}${BURNT_OUT}
 vec3 three(vec3 p) {
   vec3 q = fract(p * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yxz + 33.33);
@@ -90,9 +90,10 @@ float leafy(vec2 at) {
 float farAt(vec2 at) { return uRange.w / min(dot(uRange.xyz, vec3(at, 1.0)) + texture(uDepth, part(at)).r, uRange.w / 480.0); }
 void main() {
   vec2 at = gl_FragCoord.xy * uStep;
-  float lit = 1.0, soft = ${LENS.late.toFixed(4)};
+  float lit = 1.0, soft = ${LENS.late.toFixed(4)}, leaf = 0.0;
   if (uLit.w > 0.0) {
-    float behind = farAt(at), far = behind, leaf = leafy(at);
+    float behind = farAt(at), far = behind;
+    leaf = leafy(at);
     // What is seen behind leaves, close beside them, is broken up with them: the sky between two of them has no smooth outline.
     for (int i = 0; i < 4; i++) {
       vec2 by = at + ${(LENS.stray / 2).toFixed(5)} * uSees * vec2(i < 2 ? 1.0 : -1.0, i % 2 == 0 ? 1.0 : -1.0);
@@ -122,7 +123,7 @@ void main() {
   c *= lit / 13.0;
   float times = 1.0;
   if (!uRaw) c = outdoors(c, uLit);
-  if (!uRaw && uLit.w > 0.0) c = heldBack(c, uShows, times);
+  if (!uRaw && uLit.w > 0.0) c = burntOut(c, uShows, leaf, times);
   outColor = vec4(c, times);
 }`;
 
@@ -240,7 +241,7 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     material,
     /** The garden by way of the room's flat mirrors, for the room's shader (`gardenSeen` in `glsl/mirror.ts`). */
     mirrored,
-    /** How bright light of one comes out in the picture: the brighter, the more of the garden's light is held back (`heldBack` in `glsl/windows.ts`). */
+    /** How bright light of one comes out in the picture: the brighter, the sooner the garden's light runs out (`burntOut` in `glsl/windows.ts`). */
     shows,
     /**
      * Draws the garden for the mirrors a picture of the room is about to show. `high`: how high the mirror floor and the mirror ceiling lie, null for
