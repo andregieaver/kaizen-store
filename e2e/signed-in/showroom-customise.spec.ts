@@ -96,11 +96,11 @@ test.describe("the store's owner", () => {
     await expect(save).toBeDisabled();
     await expect(chip.locator("i")).toHaveCount(0);
 
-    // The dark room, without the camera's darker corners and grain: the page's own layer over the picture goes at once.
+    // The dark room, without the camera's darker corners: the page's own layer over the picture goes at once.
     await panel.getByRole("radio", { name: "Dark", exact: true }).check();
     await expect(room.locator(".kfs-lens")).toHaveCount(1);
     await panel.locator('details[data-part="lamps"] > summary').click();
-    await panel.getByRole("checkbox", { name: "The camera's darker corners and fine grain" }).uncheck();
+    await panel.getByRole("checkbox", { name: "The camera's darker corners" }).uncheck();
     await expect(room.locator(".kfs-lens")).toHaveCount(0);
     await panel.locator('[data-setting="spots"]').getByRole("slider").fill("40");
     await expect(panel.locator('[data-setting="spots"] [data-value]')).toHaveText("40 %");

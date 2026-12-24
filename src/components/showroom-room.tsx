@@ -183,26 +183,6 @@ async function pageFonts(box: HTMLElement): Promise<{ body: string; display: str
   return { body, display };
 }
 
-/** What a camera adds to a room: a fine grain that never sits still, painted once from a fixed seed. */
-function grainPicture(): { image: string; size: string } {
-  const side = 128;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = side;
-  const pen = canvas.getContext("2d");
-  if (!pen) return { image: "", size: "" };
-  const specks = pen.createImageData(side, side);
-  let seed = 20261217;
-  for (let i = 0; i < side * side; i += 1) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const chance = seed / 4294967296;
-    const tone = chance > 0.5 ? 255 : 0;
-    specks.data.set([tone, tone, tone, Math.round(Math.abs(chance - 0.5) * 2 * 16)], i * 4);
-  }
-  pen.putImageData(specks, 0, 0);
-  const fine = side / Math.min(3, Math.max(1, Math.round(window.devicePixelRatio || 1)));
-  return { image: `url(${canvas.toDataURL("image/png")})`, size: `${fine}px ${fine}px` };
-}
-
 /**
  * A showroom's room over the page (D1047): the browser's own modal `<dialog>` holding the 3D picture and, over it, Leave, the cart and the
  * label of the work in front, which sells it. Fetched on the press of Enter (`ShowroomDoor`), and Three.js with the room's engine only as it
@@ -219,7 +199,6 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
   const stage = useRef<HTMLCanvasElement>(null);
   const label = useRef<HTMLElement>(null);
   const leave = useRef<HTMLButtonElement>(null);
-  const grain = useRef<HTMLDivElement>(null);
   const room = useRef<Room | null>(null);
   // The drawings read on this page, by their address (`sizedDrawing()`): kept while the room may be built again, let go with the page.
   const drawings = useRef(new Map<string, Promise<Drawing | null>>());
@@ -486,15 +465,6 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // The grain is painted once, when the room is first seen with the lens on.
-  useEffect(() => {
-    const layer = grain.current;
-    if (!lifted || !lens || photoOn || !layer || layer.style.backgroundImage) return;
-    const { image, size } = grainPicture();
-    layer.style.backgroundImage = image;
-    layer.style.backgroundSize = size;
-  }, [lifted, lens, photoOn]);
-
   // The works that are sold get their sticker in the room, as their stock is known (D1052): the room is made before `hung` is set.
   useEffect(() => {
     if (!sticker || hung.length === 0) return;
@@ -578,11 +548,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
       }}
     >
       <canvas key={stageKey} ref={stage} className="kfs-stage" tabIndex={0} aria-label={words.canvas} onPointerDown={() => setHint(false)} />
-      {lens && (
-        <div className="kfs-lens" data-gone={photoOn ? "" : undefined} aria-hidden="true">
-          <div ref={grain} className="kfs-grain" />
-        </div>
-      )}
+      {lens && <div className="kfs-lens" data-gone={photoOn ? "" : undefined} aria-hidden="true" />}
       <div className="kfs-veil" data-gone={lifted ? "" : undefined} aria-hidden={lifted || undefined}>
         <p role="status">{lifted ? "" : words.loading}</p>
       </div>

@@ -36,7 +36,6 @@ import {
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
-  SHOWROOM_ROOFS,
   SHOWROOM_SEASONS,
   SHOWROOM_SKYLIGHTS,
   SHOWROOM_SURFACES,
@@ -426,7 +425,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
    * One of the look's named choices as its pills take it: the room's own while it is unset, and unset again when the room's own is
    * chosen. `also` is what choosing takes away with it (a paint's own colour).
    */
-  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "roof" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "plaques" | "passage" | "season", U extends string>(
+  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "plaques" | "passage" | "season", U extends string>(
     key: K,
     usualName: U,
     also: Partial<ShowroomLook> = {},
@@ -574,7 +573,6 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                     <Choices legend={w.tint} name="ceilingTint" options={tints} {...named("ceilingTint", "clear")} />
                   )}
                   <Choices legend={w.skylight} name="skylight" options={SHOWROOM_SKYLIGHTS.map((value) => ({ value, label: w.skylights[value] }))} {...named("skylight", "clear")} />
-                  <Choices legend={w.roof} name="roof" options={SHOWROOM_ROOFS.map((value) => ({ value, label: w.roofs[value] }))} {...named("roof", "large")} />
                 </Part>
 
                 <Part name="floor" title={w.floor}>

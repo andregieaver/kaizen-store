@@ -5,18 +5,17 @@ import { dice } from "./glsl/dice";
 import { DOOR, DOOR_NEAR } from "./glsl/door";
 import { FLOOR } from "./glsl/floor";
 import { PAINT } from "./glsl/paint";
-import { LETS_FRAGMENT, NEXT_LETS } from "./glsl/patch";
 import { SKIRTING } from "./glsl/skirt";
 import { STRAIGHT } from "./glsl/straight";
-import { benchesOf, FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
-import { facing, LIGHT_SIZE, litRoom, type Piece } from "./light-map";
-import type { RoofKey, Triple } from "./options";
+import { FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
+import { facing, litRoom, type Piece } from "./light-map";
+import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, BRIGHT, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, widensFor, within, type View } from "./straight";
+import { beam, BENCH, benchesOf, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, sizeTold, spotAt, standNumbers, type View, widensFor, within } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -25,10 +24,10 @@ import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumber
 
 const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
 
-function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "painted" | "none" = count > 12 ? "black" : "none", roof: RoofKey = "large") {
+function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none") {
   const works: SolidWork[] = Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare: false }));
   const plan = planHanging(works.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
-  const solid = solidRoom(plan, works, { frames, passage, plaques: "beside", benches: true, roof });
+  const solid = solidRoom(plan, works, { frames, passage, plaques: "beside", benches: true });
   const lit = litRoom(solid);
   return { plan, solid, lit, drawn: drawnPieces(lit, solid.works, plan.rooms) };
 }
@@ -233,10 +232,12 @@ describe("the spots", () => {
     expect(run[0]).toBeCloseTo((south + north) / 2, 4);
     expect(run[1]).toBeLessThan((south - north) / 2);
     expect(run[2]).toBeCloseTo(x / 2, 1);
-    const told = new Set(cells.map(({ piece }) => piece));
+    const told = new Map(cells.map(({ rect, place }) => [rect.join(), place]));
     for (const piece of lit.pieces) {
-      const z = on(piece, 0.5, 0.5)[2];
-      expect(told.has(piece)).toBe(piece.rect !== null && z < south - 0.001 && z > north + 0.001);
+      if (!piece.rect) continue;
+      const [z, place] = [on(piece, 0.5, 0.5)[2], told.get(piece.rect.join())];
+      expect(place !== undefined).toBe(z < south - 0.001 && z > north + 0.001);
+      if (place) expect(place.map(([, along]) => along)).toEqual([piece.o[2], piece.u[2], piece.v[2]]);
     }
   });
 
@@ -248,62 +249,6 @@ describe("the spots", () => {
     const { solid } = room(20, "black", "slats");
     // Five watts a metre (STRIP_WATTS in trace.py).
     for (const strip of solid.strips) expect((5 * strip.power) / (Math.PI * strip.wide)).toBeGreaterThan(60);
-  });
-});
-
-describe("the sun in the second room", () => {
-  it.each(["black", "slats", "painted"] as const)("is less than it was traced with from the end of the passage on, and falls off along it (%s)", (passage) => {
-    const { plan, lit } = room(20, "black", passage);
-    const { run, cells } = shaded(lit.pieces, plan.rooms[0].h);
-    const { south, north } = plan.passage!;
-    expect(run[0]).toBeCloseTo(south, 2);
-    expect(run[1]).toBeCloseTo(north, 2);
-    expect(run[2]).toBe(1 - NEXT_LETS);
-    const told = new Set(cells.map(({ piece }) => piece));
-    for (const piece of lit.pieces) expect(told.has(piece)).toBe(piece.rect !== null && on(piece, 0.5, 0.5)[2] < south - 0.001);
-  });
-
-  it("is a matter of houses with a second room alone", () => {
-    const { plan, lit } = room(6);
-    expect(shaded(lit.pieces, plan.rooms[0].h)).toEqual({ run: [0, 0, 0], cells: [] });
-  });
-});
-
-describe("what the sheet of light gets once more", () => {
-  const { plan, lit } = room(20, "black", "slats");
-  const kinds = [within(lit).cells, shaded(lit.pieces, plan.rooms[0].h).cells];
-
-  it("comes to every sample of its pieces, and only once where two of them share a seam", () => {
-    for (const cells of kinds) {
-      const [asked, given] = [new Uint8Array(LIGHT_SIZE ** 2), new Uint8Array(LIGHT_SIZE ** 2)];
-      const each = ([x, y, w, h]: readonly number[], what: (at: number) => void) => {
-        for (let j = y; j < y + h; j += 1) for (let i = x; i < x + w; i += 1) what(j * LIGHT_SIZE + i);
-      };
-      for (const { piece, own } of cells) {
-        each(piece.rect!, (at) => (asked[at] = 1));
-        each(own, (at) => (given[at] += 1));
-      }
-      expect(given.every((times, at) => Math.min(1, times) === asked[at])).toBe(true);
-      // Only at the two upper corners of a doorway two pieces have a sample to themselves.
-      expect(given.filter((times) => times > 1).length).toBeLessThan(5);
-    }
-  });
-
-  it("is told for each of them where in the room that is: the first and the last lie on a piece's edges", () => {
-    for (const cells of kinds) {
-      const { position, place } = squaresOf(cells, LIGHT_SIZE);
-      expect([position.length, place.length]).toEqual([cells.length * 18, cells.length * 18]);
-      cells.forEach(({ piece, own }, i) => {
-        // The first corner of a square, the ones beside and over it, and the last: how far the place goes for each sample, along and up.
-        const at = (k: number) => [0, 1].map((c) => ((position[(i * 6 + k) * 3 + c] + 1) / 2) * LIGHT_SIZE);
-        const there = (k: number) => Array.from(place.slice((i * 6 + k) * 3, (i * 6 + k + 1) * 3));
-        expect(at(0).map(Math.round)).toEqual([own[0], own[1]]);
-        expect(at(5).map(Math.round)).toEqual([own[0] + own[2], own[1] + own[3]]);
-        const told = (x: number, y: number) => there(0).map((c, k) => c + ((there(1)[k] - c) * (x - at(0)[0])) / own[2] + ((there(2)[k] - c) * (y - at(0)[1])) / own[3]);
-        const [x, y, w, h] = piece.rect!;
-        for (const [s, t] of [[0, 0], [1, 0], [0, 1], [1, 1]]) told(x + 0.5 + s * (w - 1), y + 0.5 + t * (h - 1)).forEach((c, k) => expect(Math.abs(c - on(piece, s, t)[k])).toBeLessThan(0.002));
-      });
-    }
   });
 });
 
@@ -339,10 +284,10 @@ describe("the sun", () => {
       return !(bar > 0.5 && bar < (2 * b) / panes[i] - 0.5 && off > bars[2] && off < bars[3]);
     });
 
-  it.each(["large", "narrow"] as const)("comes in where the roof is open and nowhere else, past the bars between its %s panes", (kind) => {
-    const { plan, drawn } = room(20, "black", "black", kind);
+  it("comes in where the roof is open and nowhere else", () => {
+    const { plan, drawn } = room(20);
     const rays = raysOf(drawn);
-    const numbers = roofNumbers(plan.rooms, SUN_WAY, kind);
+    const numbers = roofNumbers(plan.rooms, SUN_WAY);
     let [seen, off, tried] = [0, 0, 0];
     for (const one of plan.rooms) {
       for (let i = 0; i < 1500; i += 1) {
@@ -475,21 +420,20 @@ describe("the paint", () => {
     expect(doorNumbers(room(6).plan.passage)).toEqual([0, 0, 0, 0]);
   });
 
-  it("knows where the benches stand on the floor: every leg stands where the shade about it is reckoned from, and nothing else does", () => {
+  it("knows where the benches stand on the floor: every runner lies where the shade beside it is reckoned from, and nothing else does", () => {
     for (const count of [6, 20]) {
       const { plan, lit } = room(count);
       const stands = standNumbers(benchesOf(plan));
       expect(stands).toHaveLength(4);
-      // As `onBench` and `standing` in `glsl/wood.ts` have it: how far a place on the floor is from the nearest leg.
+      // As `onBench` and `standing` in `glsl/wood.ts` have it: how far a place on the floor is from the nearest runner.
       const off = (x: number, z: number) =>
         Math.min(...stands.map(([cx, cz, a, b]) => {
-          const [dx, dz, tx, tz] = [x - cx, z - cz, a / BENCH.legs[1], b / BENCH.legs[1]];
-          return Math.hypot(Math.abs(dx * tz - dz * tx) - BENCH.legs[0], Math.abs(dx * tx + dz * tz) - BENCH.legs[1]) - BENCH.leg;
+          const [dx, dz, tx, tz] = [x - cx, z - cz, a / BENCH.loops, b / BENCH.loops];
+          return Math.hypot(Math.max(Math.abs(dx * tz - dz * tx) - BENCH.out, 0), Math.max(Math.abs(Math.abs(dx * tx + dz * tz) - BENCH.loops) - BENCH.broad / 2, 0));
         }));
-      const low = lit.pieces.filter((p) => p.stuff === "steel" && p.at[0] === BRIGHT && Math.min(...[0, 1].flatMap((s) => [0, 1].map((t) => p.o[1] + s * p.u[1] + t * p.v[1]))) < 0.001);
-      expect(low).toHaveLength(16 * benchesOf(plan).length);
-      // The ends of each side of the box that stands for a leg: hardly further off than the round one reaches.
-      for (const p of low) for (const s of [0, 1]) for (const t of [0, 1]) expect(off(p.o[0] + s * p.u[0] + t * p.v[0], p.o[2] + s * p.u[2] + t * p.v[2])).toBeLessThan(0.003);
+      const low = lit.pieces.filter((p) => p.stuff === "steel" && [0, 1].every((s) => [0, 1].every((t) => p.o[1] + s * p.u[1] + t * p.v[1] < 0.03)));
+      expect(low.length).toBeGreaterThan(0);
+      for (const p of low) for (const s of [0, 0.5, 1]) for (const t of [0, 1]) expect(off(p.o[0] + s * p.u[0] + t * p.v[0], p.o[2] + s * p.u[2] + t * p.v[2])).toBeLessThan(0.002);
       for (const { x, z } of benchesOf(plan)) expect(off(x, z)).toBeGreaterThan(0.5);
     }
   });
@@ -708,30 +652,6 @@ describe("the camera", () => {
     };
     expect(closesFor(into(-1, -1), roof, SUN_WAY)).toBeGreaterThan(0.3);
     expect(closesFor(into(1, 1), roof, SUN_WAY)).toBe(0);
-  });
-
-  it("finds half as much sun in the second room, where a taller house next door shades the roof", () => {
-    // What the shader says of that shade, read from its text and run here: over an opening of any shape it leaves just as much as the stored light is told of.
-    const [, words] = /float nextDoor\(vec2 at\) \{ return ([^;]*); \}/.exec(LETS_FRAGMENT)!;
-    const shade = new Function("smoothstep", "at", "uSunWay", `return ${words};`) as (step: typeof soft, at: { x: number; y: number }, way: { x: number; z: number }) => number;
-    const soft = (from: number, to: number, v: number) => {
-      const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
-      return t * t * (3 - 2 * t);
-    };
-    const [x, , z] = SUN_WAY, places = Array.from({ length: 120 }, (_, i) => (i + 0.5) / 60 - 1);
-    for (const [wide, deep] of [[1.17, 2.32], [1.17, 3.4], [2.6, 1.9]]) {
-      const lit = places.flatMap((s) => places.map((t) => shade(soft, { x: s * wide, y: t * deep }, { x, z })));
-      expect(lit.reduce((sum, one) => sum + one) / lit.length).toBeCloseTo(NEXT_LETS, 3);
-      expect([Math.min(...lit), Math.max(...lit)]).toEqual([0, 1]);
-    }
-    // So the camera, held over the floor there, closes for the nearer end of the patch as it does in the first room, and for its further end not at all.
-    const { plan } = room(20), roof = roofNumbers(plan.rooms, SUN_WAY);
-    const over = (z: number) => plan.rooms.map(({ cx, cz }) => closesFor({ eye: [cx - 2.2, 1.6, cz + z], ahead: [0, -1, 0], right: [1, 0, 0], up: [0, 0, -1], half: [0.4, 0.4] }, roof, SUN_WAY));
-    const [[near, nearNext], [far, farNext]] = [over(-0.9), over(-3.4)];
-    expect(near).toBeGreaterThan(1);
-    expect(nearNext).toBeCloseTo(near, 6);
-    expect(far).toBeGreaterThan(1);
-    expect(farNext).toBe(0);
   });
 
   it("closes by about a stop for whoever looks into the sun's patch from near by, step by step, and hardly for a view of the whole room", () => {

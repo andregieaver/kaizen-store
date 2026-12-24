@@ -8,7 +8,7 @@ import { FLOORS } from "./options";
 import type { FloorKey, RoomOptions } from "./options";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind } from "./photo-kinds";
-import { BENCH_FRAGMENT, LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
+import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { wordsInPlace } from "./shader-size-test-support";
 import { long, solidRoom } from "./solid";
 import type { Stuff } from "./solid";
@@ -40,9 +40,6 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(longest(all, things)).toBeLessThan(24_400);
     expect(longest(all, hung)).toBeLessThan(19_500);
     expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(9_500);
-    // The bench a visitor sees has a program of its own, on a walk and at rest.
-    expect(longest([...plain, ...all], {}, BENCH_FRAGMENT)).toBeLessThan(10_000);
-    expect(longest([...plain, ...all], { STILL: 1 }, BENCH_FRAGMENT)).toBeLessThan(25_500);
     // What a visitor sees the room in: it takes fifteen to twenty seconds, and comes in softly.
     expect(longest(plain, { GLOSS: 1 })).toBeLessThan(28_700);
     expect(longest(plain, { WORK: 1 })).toBeLessThan(28_000);

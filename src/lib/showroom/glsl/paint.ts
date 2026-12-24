@@ -67,7 +67,7 @@ vec3 sunAlong(vec3 p, vec3 d) {
   if (facing <= 0.0 || door && !low && abs(q.x) < uDoor.x && q.y < uDoor.y && abs(q.z - (i == 0 ? uDoor.z : uDoor.w)) < 0.002) return vec3(0.0);
   vec2 at = q.xz + uSunWay.xz * (uHigh.x - q.y) / uSunWay.y - roof.xy, in_ = step(vec2(uRim.x - roof.z, uRim.z - roof.w), at) * step(at, vec2(roof.z - uRim.y, roof.w - uRim.w));
   // The bars are too thin for a blurred mirror to show: they only take their share.
-  return uSunLit * facing * in_.x * in_.y * (i > 0 ? nextDoor(at) : 1.0) * (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes[i]) * (low ? uTone[${id("floor")}].rgb : uTone[${id("wall")}].rgb + bleach(uTone[${id("wall")}].rgb));
+  return uSunLit * facing * in_.x * in_.y * (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes[i]) * (low ? uTone[${id("floor")}].rgb : uTone[${id("wall")}].rgb + bleach(uTone[${id("wall")}].rgb));
 }
 // What a matt surface mirrors of the light around it, all blurred into one: a wall's faint bloom, stronger along it than straight on.
 float bloom(float f0, float rough, float c) {
@@ -95,20 +95,20 @@ void lidded(inout Face s, vec3 p, float wide) {
   if (abs(off) < 0.03 + wide) s.tone *= 1.0 - 0.55 * (1.0 - smoothstep(0.0006, 0.0006 + blur, abs(off))) * min(1.0, 0.0013 / max(wide, 0.0013));
 }
 // The sides of the well under the roof's glass. Nobody has painted them since the glass was put in: they are greyer than the ceiling, dusty under the frame, and where a bar ends on them
-// water has run down from it, once and long ago. All in that light they would be nothing but white. By day it loses half on its way down. In the evening the room lights them from
-// below: they are darkest under the frame, and hardly anything of their stains is seen. Of the trowel's marks hardly more than a trace: in light this bright they were taken for marble, or
-// for a pattern laid over it.
+// water has run down from it, once and long ago. All in that light they would be nothing but white. By day it loses a third on its way down. In the evening the room lights them from
+// below: they are darkest under the frame, and hardly anything of their stains is seen.
 void wellNear(inout Face s, vec3 p, vec3 n, float wide) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w + 0.01 ? 1 : 0;
-  vec4 roof = uRoof[i];
-  // How far along this side of it from the corner, and how far it is from bar to bar.
-  vec2 at = abs(n.x) > 0.5 ? vec2(p.z - roof.y + roof.w, uPanes[i]) : vec2(p.x - roof.x + roof.z, 2.0 * roof.z / uGlazed.z);
-  float under = uHigh.x - p.y, bar = floor(at.x / at.y + 0.5), some = fract(0.618 * bar + 0.27 * n.x + 1.35 * n.z + roof.y);
+  bool aside = abs(n.x) > 0.5;
+  float along = aside ? p.z - uRoof[i].y : p.x - uRoof[i].x, half_ = aside ? uRoof[i].w : uRoof[i].z, under = uHigh.x - p.y, step_ = aside ? uPanes[i] : half_;
+  float bar = floor((along + half_) / step_ + 0.5), off = along + half_ - bar * step_, some = fract(0.618 * bar + 0.27 * dot(n, vec3(1.0, 3.0, 5.0)) + 0.41 * float(i));
   // How sharp it is looked up is told by how much a dot covers, never by the dots beside it. Seen from the middle of the room one of those lies half a step lower and does not come by here: then the
   // slope between them was no number, both long sides counted as burnt out, and a dark wall mirrored them on a walk as two pale patches.
-  float day = uSunLit.g > 0.0 ? 1.0 : 0.25, cloud = day * (textureLod(uPlaster, vec2(at.x / 1.9 + some, p.y / 1.1), log2(1.0 + 930.0 * wide)).b - 0.5);
-  float off = at.x - bar * at.y + 0.03 * cloud, ran = day * exp(-off * off / 0.0006) * max(1.0 - under / (0.5 * some), 0.0);
-  s.tone *= (day > 0.5 ? 1.0 - 0.5 * smoothstep(0.03, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under)) * (0.72 + 0.1 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - ran * vec3(0.14, 0.2, 0.28));
+  float day = uSunLit.g > 0.0 ? 1.0 : 0.25, cloud = day * (textureLod(uPlaster, vec2(along / 1.9 + some, p.y / 1.1), log2(max(wide * 930.0, 1.0))).b - 0.5);
+  off += 0.03 * cloud + 0.02 * (some - 0.5);
+  float ran = day * exp(-off * off / 0.0006) * smoothstep(0.05 + 0.4 * some, 0.0, under - 0.04) * step(0.3, some);
+  s.tone *= 0.72 * (1.0 + 0.6 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - 0.2 * ran * vec3(0.7, 1.0, 1.4));
+  s.tone *= day > 0.5 ? 1.0 - 0.34 * smoothstep(0.06, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under);
 }
 // Where on its wall or ceiling a place lies, and which that is: none is painted quite like the next. cloud: how its paint is a little lighter here and darker there.
 vec2 onWall(vec3 p, vec3 n, out float side, out vec2 cloud) {
@@ -208,13 +208,14 @@ void specked(inout Face s, vec2 q, float side, float much, float wide) {
   s.tone *= 1.0 + 0.00028 / size.y * much * at.y * exp(-dot(at, at));
 }
 // The one thing in a room that came after its painters (marks.ts): a duct up the wall, or a cable that two clips hold, and somebody went over either with the wall's own paint. It stands out from the
-// wall. So from aside one sees its flank, and the less of the wall behind it: that is told from how far aside the eye is for each metre in. V: the way to the eye. on: along the wall from its middle, and up from where it begins.
-void loose(inout Face s, vec3 V, vec3 n, vec3 a, vec2 on, float which, float wide) {
+// wall. So from aside one sees its flank, and the less of the wall behind it: that is told from how far aside the eye is for each metre in. on: along the wall from its middle, and up from where it begins.
+void loose(inout Face s, vec3 p, vec3 n, vec3 a, vec2 on, float which, float wide) {
   bool cable = which > 1.0;
   float held = min(abs(on.y - 0.5), abs(on.y - 1.8)), half_ = cable ? 0.0022 : 0.0095, blur = max(0.0003, 0.6 * wide);
   if (cable && held < 0.005) half_ = 0.0055;
   // It was pulled straight and yet never hangs so but where it is held.
   if (cable) on.x += held * held / (held * held + 0.05) * 0.007 * sin(3.7 * on.y + 50.0 * which);
+  vec3 V = normalize(uEye - p);
   float aside = (cable ? 0.0045 : 0.011) * dot(V, a) / max(dot(V, n), 0.15), all = half_ + 0.5 * abs(aside), beyond = abs(on.x + 0.5 * aside) - all, much = (1.0 - edge(beyond, blur)) * min(1.0, 2.0 * all / max(wide, 0.001));
   // It has the wall's own tone, as that is seen: dark paint is told darker than its colour, for what it mirrors (paintFace). Little light comes in beside it.
   s.tone *= 1.0 - 0.08 * (1.0 - much) * exp(-max(beyond, 0.0) / 0.007) * min(1.0, 0.007 / max(wide, 0.007));
@@ -353,7 +354,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
   if (!(LINED && jamb)) s.tone *= 1.0 - 0.25 * line(p.y - SKIRT_HIGH, 0.002, thin.y);
   vec4 run = uMarks[${MARKS} + int(side > 14.5)];  // the further room's sides are told by 15 and more (onWall)
   vec3 off = p - run.xyz;
-  if (abs(dot(off, n)) + 0.2 * abs(dot(off, a)) < 0.012 && off.y > 0.0 && p.y < uHigh.y - ${f(LEDGE.under + LEDGE.thick)}) loose(s, normalize(uEye - p), n, a, vec2(dot(off, a), off.y), run.w, wide);
+  if (abs(dot(off, n)) + 0.2 * abs(dot(off, a)) < 0.012 && off.y > 0.0 && p.y < uHigh.y - ${f(LEDGE.under + LEDGE.thick)}) loose(s, p, n, a, vec2(dot(off, a), off.y), run.w, wide);
   s.n = normalize(s.n);
 }
 // White plastic: sockets, a switch, a small box with a window, the plate over the way out, and the detector on the ceiling; and a door's handle and hinges, of satin steel. at: from the plate's middle,
@@ -450,5 +451,5 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   s.rough *= 0.8 + 0.4 * texture(uPlaster, 4.0 * at).b;
 }
 `;
-/** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or a profile of steel has any to speak of. */
-export const RELIEF_STUFFS = is("wall", "ceiling", "plate", "steel");
+/** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or part of a bench has any to speak of. */
+export const RELIEF_STUFFS = is("wall", "ceiling", "plate", "seat", "steel");

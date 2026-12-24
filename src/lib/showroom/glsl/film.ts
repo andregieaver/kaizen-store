@@ -96,18 +96,9 @@ in vec3 position;
 out vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
-/** The same for the sheet of light. Some of what is in a room is drawn on it once more by itself (`squaresOf` in `straight.ts`), and then `place` is where in the room each corner of a piece's samples lies. */
-export const MIX_VERTEX = /* glsl */ `
-in vec3 position, place;
-out vec2 vUv;
-out vec3 vPlace;
-void main() { vUv = position.xy * 0.5 + 0.5; vPlace = place; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
-
 /**
- * Every kind of lamp's light, each with its dimmer and its colour, added up.
- *
- * What lies in the passage has its own strips' light (`uOwn`) in place of the others' (`within` in `straight.ts`): `uRun` says where along the passage they lie, how far they reach from there and how far
- * they are from its middle. And of the sun the second room has less than it was traced with (`shaded`): `uNext` says where the first room ends and it begins, and how much is gone from there on.
+ * Every kind of lamp's light, each with its dimmer and its colour, added up. What lies in the passage has its own strips' light (`uOwn`) in place of the others' (`within` in `straight.ts`): `uRun` says
+ * where along the passage they lie, how far they reach from there and how far they are from its middle, and `uCell` and `uPlace` which place each dot of the sheet is, across it and along it.
  *
  * The tracer's strips shine as evenly as a line is drawn, and that is what gives them away. A real one's rows run together but not quite, one length of it is a little brighter than the next,
  * its ends are dark, and right under the lining's edge its light is softer than a hand further out. Further off all that runs together. What comes into the passage from the strips on the ledges
@@ -117,10 +108,11 @@ export const MIX_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
-in vec3 vPlace;
 out vec4 outColor;
 uniform sampler2D uLow, uFull;
-uniform vec3 uWeight, uOwn, uRun, uNext;
+uniform vec3 uWeight, uOwn, uRun;
+uniform vec4 uCell;
+uniform vec2 uPlace[3];
 ${LIGHT_OF}
 float uneven(vec2 p) {
   float off = max(uRun.z - abs(p.x), 0.0), rest = uRun.y - abs(p.y - uRun.x), joint = p.y - uRun.x - 0.23 * uRun.y * sign(p.x);
@@ -130,8 +122,10 @@ float uneven(vec2 p) {
 }
 void main() {
   vec3 light = lightOf(uLow, uFull, vUv), much = uWeight;
-  if (uRun.y > 0.0) much = (uOwn * uneven(vPlace.xz) - uWeight) * max(1.0 - 0.5 / max(light.g, 1e-4), 0.0);
-  if (uNext.z > 0.0) much *= uNext.z * (smoothstep(uNext.y, uNext.x, vPlace.z) - 1.0);
+  if (uRun.y > 0.0) {
+    vec2 q = (gl_FragCoord.xy - uCell.xy - 0.5) / max(uCell.zw - 1.0, 1.0);
+    much = (uOwn * uneven(uPlace[0] + q.x * uPlace[1] + q.y * uPlace[2]) - uWeight) * max(1.0 - 0.5 / max(light.g, 1e-4), 0.0);
+  }
   outColor = vec4(light * much, 1.0);
 }`;
 

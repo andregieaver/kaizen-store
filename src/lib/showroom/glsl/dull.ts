@@ -24,8 +24,9 @@ export const DULL_FROM = 0.05;
 export const PRESSES = 0.4;
 /** How many places each dot gathers from. */
 const TAPS = 16;
-/** On the move so many of what is lit gets a ray each, the last of them a strip: in the small picture, and in the large. */
-const LOOKED_FOR = [3, 2] as const;
+/** On the move a strip's mirror picture is asked for at so many places, and so many get a ray each, half of them lamps and half strips: in the small picture, and in the large. */
+const PLACES = 3;
+const LOOKED_FOR = [4, 2] as const;
 
 /**
  * For the main shader, which draws both: the small picture of what dull mirrors show (`DULL`), and the picture itself, which reads it. Which
@@ -64,69 +65,49 @@ float sends(float f0, float rough, float c) {
   float a = rough * rough, lost = pow(a / (0.06 + c * (0.4 + 0.2 * c)), 1.45);
   return f0 / (1.0 + 1.2 * a * a) + (1.0 - f0) * pow(1.0 - c, 5.0) / (1.0 + lost);
 }
-#if !defined(STILL) && !defined(WORK)
-// How much of lit strip i a dull surface sends on along the way that back is mirrored from, all its length at once. Asked for at three places of it, it lay on the floor as a row of beads. What such
-// a surface shows is spread about the way straight back (GGX), up and down and aside, the less aside the flatter it is seen; and of that spread the sum along a line comes out whole. No line is finer
-// than a dot: wide is how wide one is there. q: the way to where the strip counts most.
-float inStrip(int i, vec3 p, vec3 back, vec3 n, float rough, float f0, float wide, out vec3 q) {
-  vec4 at = texelFetch(uHung, ivec2(0, i), 0);
-  vec3 run = texelFetch(uHung, ivec2(1, i), 0).xyz, w = p - at.xyz;
-  float reach = length(run), c = max(dot(back, n), 0.03);
-  run /= reach;
-  float t = nearest(run, reach, w, back);
-  q = t * run - w;
-  float far = length(q), shines_ = -dot(texelFetch(uHung, ivec2(2, i), 0).xyz, q);
-  if (shines_ <= 0.0 || !openTo(p, q)) return 0.0;
-  mat2x3 axes;
-  axes[1] = normalize(cross(n, back + 1e-4));
-  axes[0] = cross(back, axes[1]);
-  vec2 leans = far * (2.0 * rough * rough * vec2(upright, c) + 0.8 * uDot) + 0.8 * wide + 0.3 * at.w, g = q * axes / leans, along = run * axes / leans;
-  // Along it in steps as long as the spread is wide: where the place that counts most lies, and how far from the line the way straight back goes by.
-  float so = max(length(along), 1e-4), mid = dot(g, along) / so, k = max(1.0 + dot(g, g) - mid * mid, 1.0);
-  vec2 s = mid + so * vec2(-reach - t, reach - t), sum = 0.5 * (s / (k * (k + s * s)) + atan(s / sqrt(k)) / (k * sqrt(k)));
-  return at.w * shines_ / far * reckoned(rough, far, true) * sends(f0, rough, c) * (sum.y - sum.x) / (so * PI * leans.x * leans.y);
-}
-#endif
 // The lamps and strips in a dull surface as gleam() has them at rest, but with nothing left to chance: those that count most are each looked
 // for by a ray of their own, and the rest taken to be hidden as often as they are: the lamps by the lamps' word, the strips by the strips'.
 // No list is kept, and each is asked in one and the same place: Direct3D's compiler takes ten times as long over an array that a loop writes into.
-// wide: how wide a dot is there.
-vec3 gleams(vec3 p, vec3 v, vec3 n, float rough, float f0, float wide) {
+vec3 gleams(vec3 p, vec3 v, vec3 n, float rough, float f0) {
   vec4 lamp = vec4(0.0), strip = vec4(0.0);  // the way to the one that counts most, and how much it does
 #ifdef DULL
-  vec4 lamp2 = vec4(0.0);
+  vec4 lamp2 = vec4(0.0), strip2 = vec4(0.0);
 #endif
   vec3 back = reflect(-v, n), d, lit;
   float lamps = 0.0, strips = 0.0;
-  for (int i = 0; i < uMany.x; i++) {
-    float much = asked(i, p, v, n, back, rough, f0, vec2(0.0), false, d, lit);
+  for (int i = 0; i < uMany.x + ${PLACES} * uMany.y; i++) {
+    bool ofLamps = i < uMany.x;
+    int j = i - uMany.x;
+    float much = asked(ofLamps ? i : uMany.x + j / ${PLACES}, p, v, n, back, rough, f0, vec2(0.0, ofLamps ? 0.5 : (float(j % ${PLACES}) + 0.5) / ${PLACES}.0), false, d, lit) * (ofLamps ? 1.0 : 1.0 / ${PLACES}.0);
     if (!(much > 0.0)) continue;
     vec4 one = vec4(d, much);
-    lamps += much;
+    if (ofLamps) {
+      lamps += much;
 #ifdef DULL
-    if (much > lamp.w) lamp2 = lamp; else if (much > lamp2.w) lamp2 = one;
+      if (much > lamp.w) lamp2 = lamp; else if (much > lamp2.w) lamp2 = one;
 #endif
-    if (much > lamp.w) lamp = one;
-  }
-#if !defined(STILL) && !defined(WORK)
-  // What hangs on a wall sees none of them: they shine up and down.
-  for (int i = uMany.x; i < uMany.x + uMany.y; i++) {
-    float much = inStrip(i, p, back, n, rough, f0, wide, d) * min(uStripLit[1].g, 60.0);
-    strips += much;
-    if (much > strip.w) strip = vec4(d, much);
-  }
+      if (much > lamp.w) lamp = one;
+    } else {
+      strips += much;
+#ifdef DULL
+      if (much > strip.w) strip2 = strip; else if (much > strip2.w) strip2 = one;
 #endif
+      if (much > strip.w) strip = one;
+    }
+  }
   float all = lamps + strips;
   if (all < 0.0004 * uUsual) return vec3(0.0);
   vec4 found = vec4(0.0);  // of the lamps looked for how much was asked and how much is seen, and of the strips
   for (int k = 0; k < LOOKED_FOR; k++) {
-    bool ofLamps = k < LOOKED_FOR - 1;
-    vec4 one = ofLamps ? lamp : strip;
 #ifdef DULL
-    if (k == 1) one = lamp2;
-    if (uThrift && k == 1) continue;
-#endif
+    bool ofLamps = k < 2;
+    vec4 one = k == 0 ? lamp : k == 1 ? lamp2 : k == 2 ? strip : strip2;
+    if (one.w <= 0.02 * all || uThrift && (k == 1 || k == 3)) continue;
+#else
+    bool ofLamps = k == 0;
+    vec4 one = ofLamps ? lamp : strip;
     if (one.w <= 0.02 * all) continue;
+#endif
     float off = length(one.xyz);
     Met met;
     vec2 told = vec2(one.w, meets(p + n * 0.0006, one.xyz / off, off - 0.03, true, met) ? 0.0 : one.w);

@@ -85,7 +85,7 @@ const isOn = (wall: Wall, x: number, z: number) => Math.abs((x - wall.ox) * wall
 
 /**
  * The one thing in each room that somebody put there after the painters: a duct, or a cable that two clips hold, painted over with the wall. It runs from a socket up to the ledge, or, where no
- * socket has its wall to itself so far, up beside a corner from the skirting. None where there is no such place. A floor that mirrors is too soft to show a cable: over one it is always the duct.
+ * socket has its wall to itself so far, up beside a corner from the skirting. None where there is no such place. No floor that mirrors shows it: there it is always the duct, which nobody misses.
  */
 export function looseOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], sockets: readonly Triple[] = [], mirrored = false): (Mark | null)[] {
   return plan.rooms.map((room) => {

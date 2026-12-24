@@ -4,9 +4,9 @@
 // `shapes.ts` cuts; `room.ts` calls these two each time the room is built again and keeps what they give back.
 
 import * as THREE from "three";
-import { BARE, benchesOf, builtStretch, freeOnRail, matWidth, onRail, wallSegments, wallsOf } from "./hanging";
+import { BARE, builtStretch, freeOnRail, matWidth, onRail, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
-import { BLIND, cardPlace, CORNER_BLIND, FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, panesAlong, PASSAGE_PICTURE, PHOTO_BENCHES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP, whiteMetal, WINDOW } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, NAME, PASSAGE_PICTURE, PLAQUE, cardPlace, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, whiteMetal, BLIND, CORNER_BLIND, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
@@ -34,12 +34,11 @@ export type Building = RoomBase & ReturnType<typeof shapeTools> & {
   pictureOf: (work: RoomWork) => Picture;
   roofIs: (built: RoofBuilt) => void;
   retakePassage: () => void;
-  /** Which benches stand in it. Where the photoreal look is to take over they are that look's own (`bench.ts`), or none (`PHOTO_BENCHES`): nobody is to see one change into another. */
-  seats: "planks" | "cushions" | "none";
+  /** Whether benches stand in it: not where the photoreal look is to take over, which has none (`SolidChoices` in `solid.ts`). */
+  benched: boolean;
 };
-export const seatsFor = (light: boolean): Building["seats"] => (!light ? "planks" : PHOTO_BENCHES ? "cushions" : "none");
 /** How light the rails, the lamps and the bars in the roof are beside black metal. Where the photoreal look is to take over they are white from the start if it paints them so: nothing changes its paint before a visitor's eyes. */
-const fittedShade = ({ seats, options }: Building): number => (seats !== "planks" && whiteMetal(options) ? 8.4 : 1);
+const fittedShade = ({ benched, options }: Building): number => (!benched && whiteMetal(options) ? 8.4 : 1);
 /** What is made once and kept from one build to the next: the passage's slats, and the picture its lacquer mirrors with the eye that takes it. */
 export interface ShellKept { slatMap: THREE.CanvasTexture | null; passagePicture: THREE.WebGLCubeRenderTarget | null; pictureCamera: THREE.CubeCamera | null }
 
@@ -63,19 +62,18 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   if (passage) lamp.uPassage.value.set(passage.x / 2, passage.h);
   seen.uRooms.value.set(passage ? (passage.south + passage.north) / 2 : -1e5, rooms[1] ? rooms[1].cz : 0);
   // The glass in the roof, for the sun it lets in (ROOF_PARS): the same over every room.
+  const roofPanes = Math.max(4, Math.round((first.z * 0.62) / 1.3));
   roof.uRoofGlass.value.set(first.x * 0.18, first.z * 0.31, first.h, WELL_DEEP);
-  roof.uRoofBars.value.x = (first.z * 0.62) / panesAlong(first.z, options.roof);
-  roof.uRoofBars.value.w = ROOFS[options.roof].edge;
+  roof.uRoofBars.value.x = (first.z * 0.62) / roofPanes;
   roof.uRoofRooms.value.set(-1e5, rooms[1] ? rooms[1].cz : 0, first.z / 2, 0);
   roof.uRoofDoor.value.set(passage ? passage.x / 2 : 0, passage ? passage.h : 0);
 
   // Benches, for a sense of the rooms' size: a wooden seat on two thin steel frames, with an LED strip
   // under the seat. A single room has them down its middle. With a passage they stand against the wall on
-  // either side of it, clear of the walk from room to room. The photoreal look has its own, in places of its own.
-  const cushioned = kit.seats === "cushions";
-  const benches: RoomBench[] = cushioned ? benchesOf(plan) : [];
-  if (kit.seats !== "planks") {
-    // Nothing else stands in the way.
+  // either side of it, clear of the walk from room to room.
+  const benches: RoomBench[] = [];
+  if (!kit.benched) {
+    // None: nothing stands in the way, and no shade lies under it.
   } else if (passage) {
     const aside = (first.x + passage.x) / 4;
     for (const [z, out] of [[passage.south, 1], [passage.north, -1]]) {
@@ -112,7 +110,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
       const along = (x: number, z: number) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz;
       const out = (x: number, z: number) => (x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz;
       const hung = placements.filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz).map((p) => ({ s: along(p.x, p.z), y: p.y, w: p.w, h: p.h }));
-      const seated = (cushioned ? [] : benches)
+      const seated = benches
         .filter((bench) => bench.turned === (wall.dz === 0) && out(bench.x, bench.z) > 0 && out(bench.x, bench.z) < 0.6 && along(bench.x, bench.z) > 0 && along(bench.x, bench.z) < wall.length)
         .map((bench) => along(bench.x, bench.z));
       const material = wallMaterial(walled);
@@ -337,7 +335,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   // No wall stands where a window is, so none darkens the floor along its foot.
   const standing = wallSegments(plan).filter((wall) => !windows.some((glazed) => wall.x0 === glazed.x && wall.x1 === glazed.x && Math.min(wall.z0, wall.z1) >= glazed.z0 - 1e-6 && Math.max(wall.z0, wall.z1) <= glazed.z1 + 1e-6));
   const painted = options.passage === "painted";
-  const floorShade = keep(textureOf(() => paint.floorShade(rooms, passage && { ...passage, strips: !painted }, standing, 0.56, 1.6, cushioned ? [] : benches), { colour: false }));
+  const floorShade = keep(textureOf(() => paint.floorShade(rooms, passage && { ...passage, strips: !painted }, standing, 0.56, 1.6, benches), { colour: false }));
   floorShade.channel = 1;
   floorMat.aoMap = floorShade;
   floorMat.needsUpdate = true;
@@ -351,7 +349,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   ceilingMat.aoMap = ceilingShade;
   ceilingMat.needsUpdate = true;
   // Every room's ceiling in one shape, the glass over it, and where its glazing bars lie (`shapes.ts`).
-  const { slabShape, panesShape, barList } = ceilings(rooms, first, options.roof);
+  const { slabShape, panesShape, barList } = ceilings(rooms, first);
   const overCeiling: THREE.Object3D[] = [];
   for (const group of [shell, below]) {
     const parts = [new THREE.Mesh(slabShape, ceilingMat), new THREE.Mesh(panesShape, glassMat)];
@@ -437,20 +435,11 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     });
   }
 
-  // The benches themselves. The strip under each seat is hidden from above; the polished floor shows it. A cushion of black leather on four steel legs has none: it is as large as the photoreal look's (`BENCH` in `solid.ts`), and drawn simply.
-  const seat = cushioned ? seatShape(0.5, 0.19, 1.6, 0.03) : seatShape(0.42, 0.05, 1.6, 0.006);
+  // The benches themselves. The strip under each seat is hidden from above; the polished floor shows it.
+  const seat = seatShape(0.42, 0.05, 1.6, 0.006);
   for (const group of benches.length > 0 ? [shell, below] : []) {
-    const seats = instanced(seat, cushioned ? benchLegMat : benchTopMat, benches.length);
-    const legs = instanced(unitBox, cushioned ? trackMat : benchLegMat, benches.length * (cushioned ? 4 : 6));
-    group.add(seats, legs);
-    if (cushioned) {
-      benches.forEach((bench, n) => {
-        placed.compose(spot.set(bench.x, 0, bench.z), bench.turned ? quarterRound : noTurn, size.set(1, 1, 1));
-        seats.setMatrixAt(n, at(0, 0.295, 0, 1, 1, 1));
-        [-1, 1].forEach((side, i) => [-1, 1].forEach((end, j) => legs.setMatrixAt(n * 4 + i * 2 + j, at(side * 0.205, 0.1, end * 0.735, 0.031, 0.2, 0.031))));
-      });
-      continue;
-    }
+    const seats = instanced(seat, benchTopMat, benches.length);
+    const legs = instanced(unitBox, benchLegMat, benches.length * 6);
     const strips = instanced(unitBox, stripMat, benches.length);
     benches.forEach((bench, n) => {
       placed.compose(spot.set(bench.x, 0, bench.z), bench.turned ? quarterRound : noTurn, size.set(1, 1, 1));
@@ -463,7 +452,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
         legs.setMatrixAt(leg + 2, at(0, 0.013, end, 0.376, 0.026, 0.026));
       });
     });
-    group.add(strips);
+    group.add(seats, legs, strips);
   }
   return { benches, blindRows, floorMesh: floor, overCeiling, slatMap, passagePicture, pictureCamera };
 }
@@ -683,9 +672,9 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     const map = keep(textureOf(words.canvas, { aniso: Math.min(4, sharp) }));
     letterMat.map = map;
     letterMat.needsUpdate = true;
-    const width = Math.min(first.x * 0.5, 3.6);
+    const width = NAME.wide(first);
     sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(width, width / words.aspect)), letterMat);
-    sign.position.set(first.cx, 1.82, first.cz + first.z / 2 - 0.005);
+    sign.position.set(first.cx, NAME.high, first.cz + first.z / 2 - 0.005);
     sign.rotation.y = Math.PI;
     sign.renderOrder = 12;
     hanging.add(sign);
