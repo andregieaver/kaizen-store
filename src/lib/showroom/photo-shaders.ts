@@ -69,6 +69,9 @@ const bool SENDS = false;
 #else
 const bool SENDS = true;
 #endif
+#ifndef LAID
+#define LAID 0
+#endif
 #if defined(WALLS)
 const bool PAINTED = true, UNDER = false, HOLLOW = false, THING = false, GLOSSY = false, SILVERY = false, HUNG = false;
 #elif defined(GROUND) || defined(DULL)
