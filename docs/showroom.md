@@ -87,17 +87,23 @@ designs come later.
   this look nor the room it takes over from has any (`SolidChoices.benches`, `benched` in `room.ts`), while the ordinary look keeps its own. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
-- **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone, marble, dark limestone and chequered tiles
-  are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade, a shine and
-  a lean (up to 0.6 degrees) of its own, so what the floor mirrors breaks from piece to piece and nothing repeats in two rooms. No two
+- **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone (blocks of 7 by 42 cm), marble, dark limestone and
+  chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade, a
+  shine, a wear and a slight lean of its own (one tile in eight lies askew), so what the floor mirrors breaks from piece to piece and nothing repeats in two rooms. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
-  up, the trowel's sweeps, broad patches, a hairline crack in some panels, sawn cuts with worn edges, and a duller strip along the walls; close by, while the visitor
+  up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, rounds of the machine that show in the sheen, a hairline
+  crack in some panels, sawn cuts with worn edges, and a duller strip along the walls; close by, while the visitor
   stands still, sand and pinholes of a millimetre or two. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
-  round, and its cuts share that room out. The
+  round, and its cuts share that room out. The works and the walls between them stand in wood and concrete as tall soft shapes that come up to the visitor's feet: a finish lies
+  in waves, so it strays what it mirrors two to three times further up and down than aside (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts`) and the owner's colour stays what bounces.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
-  ordinary look.
+  ordinary look. Chequered tiles are two honed stones, the one four or five times lighter than the other; only the end of the grain slider makes a chessboard of them.
+- **How light a photoreal floor is** (D1080, `THROWS` in `photo-look.ts`). The colours to choose from are those of floors in pictures, with the light already in them; lit once more by rays,
+  concrete was as light as chalk walls by day and marble lighter. In photographs of galleries a floor has a fifth to three quarters of the light its walls have, so each floor throws back a share of its
+  colour (0.52 to 0.7; the dark limestone all of it), an owner's own colour too, which keeps its hue. The tracer, the camera and the shader read it in one place (`madeOf()`), so a change gives every
+  photoreal room a new key, and the pages job has them traced anew.
 - **A photoreal floor is an ordinary day old** (D1080): people walk before the works, through the opening and round a bench where there is one (`walked()`), so there the
   polish is duller and the grout darker, while along the walls it is left, with a little dust in the joints. On marble and tiles, clear enough to show it, lies
   what a week leaves (`soilAt()`): the mop's strokes, dust and the marks of shoes, seen only in what the floor mirrors. A few tiles have lost a corner, and that was filled.
