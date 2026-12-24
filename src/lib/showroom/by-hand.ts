@@ -11,15 +11,16 @@ export const TURNED = { work: 0.007, card: 0.0065 };
 /** But no corner of a work is further from its place than this, in metres: who hangs a large one uses two hooks and a level. */
 export const ASIDE = 0.0035;
 /** For each metre of its height a work's top stands so much further off the wall than its foot, at most, and a tall one's no more than `TOP`. And one hangs so much further off its wall than another. */
-export const LEANS = 0.0035;
-export const TOP = 0.004;
-export const OFF = 0.0015;
+export const LEANS = 0.0045;
+export const TOP = 0.005;
+export const OFF = 0.005;
 /**
- * No two frames are planed to one size either: a bar is up to this share wider than the light was reckoned with, and its face stands up to so many metres further out. Never narrower: what lies behind
- * a frame has no light of its own.
+ * No two frames are planed to one size either: a bar is up to this share wider than the light was reckoned with, and its face stands up to so many metres further out. And a large work is given wider
+ * bars than a small one: narrow ones begin to grow where its longer side is `from` metres, and are up to `wide` where it is `to`. Never narrower: what lies behind a frame has no light of its own.
  */
 export const WIDER = 0.16;
 export const DEEPER = 0.007;
+export const GROWS = { from: 0.6, to: 1.6, wide: 0.03 };
 /** And so far a label is off its place, up or down and to either side, at most. */
 export const BY_EYE = 0.004;
 
@@ -33,22 +34,38 @@ const lot = (i: number, k: number): number => {
 /** Where the label is stuck on, to its work's right and up: its own shadow has to go with it. */
 export const stuckOn = ({ card }: Pick<HungBox, "card">, index: number): Pair => [card[0] + BY_EYE * (2 * lot(index, 4) - 1), card[1] + BY_EYE * (2 * lot(index, 5) - 1)];
 
+/** What is wider about its frame than the light was reckoned with, how much further out the frame's face stands, how much further off the wall the work hangs, and its top once more. */
+function built({ half, open, sheet }: HungBox, index: number) {
+  // A frame with a mount in it is left as it is: beside so much white one sees every hair.
+  const planed = open !== null && open.half[0] - sheet[0] < 0.01;
+  const large = Math.min(Math.max((2 * Math.max(...half) - GROWS.from) / (GROWS.to - GROWS.from), 0), 1), bar = open === null ? 0 : half[0] - open.half[0];
+  return {
+    more: planed ? WIDER * bar * lot(index, 7) + Math.max(GROWS.wide - bar, 0) * large : 0,
+    face: planed ? DEEPER * lot(index, 8) : 0,
+    off: OFF * lot(index, 6),
+    top: Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)),
+  };
+}
+
+/** A work as it is drawn, for the shadows it throws: they are reckoned from its frame as one sees it, so no two are of one length. */
+export function asDrawn(work: HungBox, index: number): HungBox {
+  const { more, face, off, top } = built(work, index);
+  return { ...work, half: [work.half[0] + more, work.half[1] + more], deep: [work.deep[0] + off, work.deep[1] + off + top + face], card: stuckOn(work, index) };
+}
+
 /** How far a corner of a piece of a work is drawn from where the room was reckoned with it. */
 export function byHand(work: HungBox, index: number, stuff: Stuff, corner: Triple): Triple {
   if (!HANGS.includes(stuff)) return [0, 0, 0];
-  const { at, x, half, card, deep, open, sheet } = work, label = stuff === "card";
+  const { at, x, half, card, deep } = work, label = stuff === "card", own = built(work, index);
   const [mx, my] = label ? card : [0, 0], [bx, by] = label ? stuckOn(work, index) : [0, 0];
   const from: Triple = [corner[0] - at[0], corner[1] - at[1], corner[2] - at[2]];
   const [right, high] = [dot(from, x), from[1]];
-  // A frame with a mount in it is left as it is: beside so much white one sees every hair.
-  const planed = stuff === "frame" && open !== null && open.half[0] - sheet[0] < 0.01;
-  const more = planed ? WIDER * (half[0] - open.half[0]) * lot(index, 7) : 0;
-  const [dx, dy] = [right, high].map((far, i) => (Math.abs(far) > half[i] - 1e-4 ? Math.sign(far) * more : 0));
-  const face = planed && x[0] * from[2] - x[2] * from[0] > deep[1] - 1e-4 ? DEEPER * lot(index, 8) : 0;
+  const [dx, dy] = [right, high].map((far, i) => (stuff === "frame" && Math.abs(far) > half[i] - 1e-4 ? Math.sign(far) * own.more : 0));
+  const face = stuff === "frame" && x[0] * from[2] - x[2] * from[0] > deep[1] - 1e-4 ? own.face : 0;
   const [along, up] = [right + dx - mx, high + dy - my];
   // One label in three was stuck on in a hurry.
   const turn = (2 * lot(index, label ? 2 : 1) - 1) * (label ? TURNED.card * (lot(index, 9) > 0.66 ? 2.5 : 1) : Math.min(TURNED.work, ASIDE / Math.hypot(...half)));
-  const lean = label ? 0 : ((up + half[1]) / (2 * half[1])) * Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)) + OFF * lot(index, 6);
+  const lean = label ? 0 : ((up + half[1]) / (2 * half[1])) * own.top + own.off;
   const [aside, out] = [dx + bx - mx - up * turn, face + lean];
   return [x[0] * aside - x[2] * out, dy + by - my + along * turn, x[2] * aside + x[0] * out];
 }
