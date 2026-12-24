@@ -284,7 +284,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   vec2 across = vec2(-l.along.y, l.along.x);
   dx = vec2(dot(dx, l.along), dot(dx, across));
   dy = vec2(dot(dy, l.along), dot(dy, across));
-  vec2 w = max((uRest > 0.5 ? 1.4 : 1.0) * (abs(dx) + abs(dy)), 1e-4);  // a joint is no sharper than a lens draws it
+  vec2 w = max((uRest > 0.5 ? WOOD ? 1.4 : 2.0 : 1.0) * (abs(dx) + abs(dy)), 1e-4);  // a joint is no sharper than a lens draws it
   float afar = near ? smoothstep(1.5, 5.0, distance(uEye, p)) : 1.0;  // the light on a floor seen flat veils what is under it: there more of it must stand against that
   vec4 lot = owns(l, 1), lot2 = owns(l, 2);
   vec2 turn = vec2(lot.x < 0.5 ? -1.0 : 1.0, lot.y < 0.5 ? -1.0 : 1.0);
@@ -324,11 +324,14 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       // and it lies any way round.
       vec4 a_ = owns(l, 7);
       bool upright = TILED && a_.x < 0.5;
-      vec2 share = TILED ? vec2(0.32, 0.64) : vec2(${f(SLAB.shows)}), k = share / l.size;
+      vec2 share = TILED ? vec2(0.32, 0.64) : vec2(${f(SLAB.shows)}) * (0.74 + 0.26 * lot2.z), k = share / l.size;
       if (upright) { at = at.yx; gx = gx.yx; gy = gy.yx; }
       float i = l.one.x, j = l.one.y, which = TILED ? floor(${f(MARBLES.many)} * lot2.z) : ${WHICH_SLAB};
-      vec2 place = 0.012 + (0.976 - share) * some + at * k;
+      vec2 place = 0.062 + (0.876 - share) * some + at * k;
+      // The same picture is met again within one look over a room, so in each slab its veins are bent their own way, and drawn at a size of their own: nobody finds one of them twice.
+      if (MARBLE) place += vec2(0.037, 0.038) * sin(at.yx * vec2(7.6, 4.4) + 31.0 * some.yx) + 0.011 * sin(at.yx * vec2(19.0, 11.0) + 47.0 * some);
       vec3 a = slabAt(which, place, gx * k, gy * k);
+      a += 0.8 * max(0.68 - a, 0.0);  // nor the few black spots by which one would know it
       // They come from several blocks: one slab in five is all but empty, one in six has a single strong vein and little beside it, and of the tiles most are calm. They were sorted when they
       // were laid, so one is hardly whiter than the next.
       if (MARBLE && a_.x > 0.84) a = 0.616 + 0.4 * a - 1.3 * max(0.8 - a, 0.0);
@@ -419,7 +422,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     s.rough *= 1.0 - (WOOD ? 0.25 : 0.4) * smoothstep(0.40, 0.12, normalize(uEye - p).y);
     // No two pieces lie quite level, and none is quite flat: a stone's edges are ground a hair lower than its middle, and a board is cupped.
     // By that each throws what it mirrors a hair aside, and an edge in it is broken from piece to piece.
-    vec2 lean = (TILED ? 0.010 + 0.012 * smoothstep(0.86, 0.90, lot2.w) : WOOD ? 0.012 : 0.007) * (owns(l, 10).xy - 0.5) + (WOOD ? vec2(0.0, 0.012) : vec2(0.0035)) * (l.at / l.size - 0.5) + 0.45 * out_ * (mine - next);
+    vec2 lean = (TILED ? 0.010 + 0.012 * smoothstep(0.86, 0.90, lot2.w) : WOOD ? 0.012 : 0.007) * (owns(l, 10).xy - 0.5) + (WOOD ? vec2(0.0, 0.012) : vec2(0.0035)) * (l.at / l.size - 0.5) + 0.45 * smoothstep(0.009, 0.002, w) * out_ * (mine - next);  // an edge finer than a dot would only glitter
     n -= bent(p.xz * 1.1 + uOwn);
     s.n = normalize(n + vec3(l.along.x, 0.0, l.along.y) * lean.x + vec3(across.x, 0.0, across.y) * lean.y);
     if (WOOD) {
