@@ -748,7 +748,7 @@ void main() {
           }
 #ifdef MIRRORS
           // Its lettering, the wrong way round as in any mirror, on the card its wall has (labelTone).
-          if (mirrored && stuff == ${id("card")} && at.z > 0.0) o.tone *= 1.05 * textureLod(uCard, on, log2(max(cone * uCardFine, 1.0))).rgb;
+          if (mirrored && stuff == ${id("card")} && at.z > 0.0) o.tone *= 1.13 * textureLod(uCard, on, log2(max(cone * uCardFine, 1.0))).rgb;
 #endif
           light += spots;
           if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
@@ -921,14 +921,11 @@ void main() {
   if (WAVY && !HUNG) upright = OF == ${id("floor")} ? TALL : 1.0;
 #ifdef WORK
   if (OF == ${id("card")}) {
-    // Print is never sharper than the eye that looks at it.
-    s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
-    // And its paper has a tooth: from close by it is no even white, nor its ink an even black.
-    s.tone += 0.07 * (uneven(vAt * vSize * 700.0, float(uWork)) - 0.5) * (1.0 - smoothstep(0.0005, 0.0015, wide));
-    // From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey lines still, and a dot of the card's own shade under it.
-    s.tone = max(s.tone - 0.6 * smoothstep(0.002, 0.006, wide) * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.28 * smoothstep(0.001, 0.003, wide) * (1.0 - smoothstep(0.5, 1.3, vAt.y * vSize.y / wide)));
-    // On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey.
-    s.tone *= mix(vec3(0.66, 0.64, 0.61), vec3(1.0), smoothstep(0.12, 0.45, uTone[${id("wall")}].g));
+    // Print is never sharper than the eye that looks at it. From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey
+    // lines still. And its paper has a tooth: from close by it is no even white, nor its ink an even black.
+    vec3 print = texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
+    print *= mix(vec3(1.0), print, 0.35 * smoothstep(0.002, 0.006, wide));
+    s.tone *= 1.13 * print + 0.08 * (uneven(vAt * vSize * 700.0, float(uWork)) - 0.5) * (1.0 - smoothstep(0.0005, 0.0015, wide));
     // Cut from foam board with a knife: its core is white, but duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
     if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.84, 0.82, 0.78) * (0.75 + 0.35 * N.y);
     else {

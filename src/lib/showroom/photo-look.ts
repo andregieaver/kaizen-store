@@ -345,7 +345,7 @@ export const railsOf = (white: boolean): [number, number, number, number] => (wh
 export const barsOf = (day: boolean, white: boolean): [number, number, number, number] => (white ? [...LACQUERED, day ? 0.6 : 0] : day ? [3.6, 3.25, 2.8, 1.5] : [4.8, 4.3, 3.75, 0]);
 
 /**
- * What mirrors show a label's card in. On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey, and the shader tells the label itself so.
+ * What a label's card is like, looked at or in a mirror. On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey.
  * The tracer is told of white ones either way: so little card is nothing to a room's light.
  */
 export function labelTone({ card, wall }: Record<Stuff, Made>): Triple {

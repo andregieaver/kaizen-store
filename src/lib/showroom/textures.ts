@@ -1077,8 +1077,8 @@ function setPlaque(g: Pen, { title, lines }: PlaqueEntry, body: string, wide: nu
     const parts = words.flatMap((line) => setLines(g, line.trim().replace(/\s+/g, " ").replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0"), most)).map((part) => part.replaceAll("\u00a0", " "));
     broken += parts.length - words.length;
     for (const text of parts) {
-      // A mark that opens a line stands in the margin, and its letters under the others.
-      const mark = /^["'(\u00ab\u2018\u201c\u201e\u2039]+/.exec(text)?.[0];
+      // A small mark that opens a line stands in the margin, and its letters under the others; a bracket is as high as a letter, and stands under them itself.
+      const mark = /^["'\u00ab\u2018\u201c\u201e\u2039]+/.exec(text)?.[0];
       at += size * (rows.length ? TYPE.leads[kind] : 0.72);
       rows.push({ text, font: g.font, title: kind === 0, from: CARD.edge - (mark ? g.measureText(mark).width : 0), at });
       fits &&= g.measureText(text).width <= most;
