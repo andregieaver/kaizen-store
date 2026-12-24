@@ -2,7 +2,7 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS, TINTS } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, PHOTO_BENCHES, SKYLIGHTS, TINTS } from "./options";
 import type { FloorKey, LampKey, MoodKey, Pair, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
@@ -397,7 +397,8 @@ export const tracedThrough = (options: RoomOptions): Partial<Record<Stuff, Tripl
 /** The colours the light is traced with: what every stuff throws back at the room. `blinds`: whether any hang in it. */
 export function tracedColours(options: RoomOptions, blinds = false): Partial<Record<Stuff, Triple>> {
   const made = madeOf(options);
-  const wooden = new Set<Stuff>(["slat", ...(FRAME_LOOKS[options.frames].grain ? (["frame"] as const) : [])]);
+  // As long as no room has a bench they are told as the oak they once were: light is kept by all it was asked with, and nobody is to make it anew for what is not there.
+  const wooden = new Set<Stuff>(["slat", ...(PHOTO_BENCHES ? [] : (["seat"] as const)), ...(FRAME_LOOKS[options.frames].grain ? (["frame"] as const) : [])]);
   const unlit = new Set<Stuff>(["strip", "lens", "pane", "window", "joint", "blind"]);
   const lit = STUFFS.filter((stuff) => !unlit.has(stuff));
   // No paint throws back more than this, whatever its colour is written as.
