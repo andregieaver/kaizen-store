@@ -169,12 +169,13 @@ vec3 clothSeen(inout Face s, vec3 own, vec2 at, vec2 size, float deep, float ove
   return own * (1.0 - 0.7 * thin * exp(-fold * fold)) * (1.0 - 0.12 * step(fold, 0.0)) + (0.3 * own + 0.02) * thin * exp(-(fold - 1.8) * (fold - 1.8));
 }
 
-// What lies on a pane, and how much of the light on it that throws back: the arcs in which it was wiped, and dust along its foot and in its corners, where no cloth comes. q: metres from its middle,
-// lip: how far off the frame's lip is, sideways and up. Whoever wiped it stood before each work in another place.
-float onPane(vec2 q, vec2 lip) {
+// What lies on a pane, and how much of the light on it that throws back: dust along its foot and in its corners, where no cloth comes. q: metres from its middle, lip: how far off the frame's lip is,
+// sideways and up.
+float onPane(vec2 q, vec2 lip) { return 0.02 * exp(-(lip.x + lip.y) / 0.011) + (q.y < 0.0 ? 0.014 * exp(-lip.y / 0.0035) : 0.0); }
+// Whoever wiped it left a few short strokes in one or two places, of unlike width, each round the elbow of that arm. They are so thin that only the lamp finds them, where the pane throws it on.
+float wipedOn(vec2 q) {
   vec2 arm = q - vec2(0.8 * speck(vec3(float(uWork), 4.0, 6.0)) - 0.4, -0.55 - 0.6 * speck(vec3(float(uWork), 5.0, 6.0)));
-  float wiped = uneven(vec2(length(arm) * 42.0, atan(arm.x, arm.y) * 2.3 + float(uWork)), 11.0);
-  return 0.013 * smoothstep(0.42, 0.85, wiped) + 0.02 * exp(-(lip.x + lip.y) / 0.011) + (q.y < 0.0 ? 0.014 * exp(-lip.y / 0.0035) : 0.0);
+  return 0.02 * smoothstep(0.58, 0.82, uneven(q * 2.7, float(uWork) + 12.0)) * smoothstep(0.45, 0.85, uneven(vec2(length(arm) * 38.0, atan(arm.x, arm.y) * 4.0 + float(uWork)), 11.0));
 }
 
 // One of a frame's bars. in_: how far in from the frame's outer edges, sideways and up; run: the same across this bar, from its outer side (under 0)
