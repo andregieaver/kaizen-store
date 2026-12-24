@@ -1,17 +1,30 @@
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
+import { FLOOR_SCANS } from "./photo-look";
 import { planFor } from "./photo-plan";
 import { drawnBytes, megabytes, readBytes } from "./photo-plan-test-support";
 
+/** How large each floor's own picture is. */
+const scans = await Promise.all(
+  Object.entries(FLOOR_SCANS).map(async ([floor, { file }]) => {
+    const { width, height } = await sharp(`public/showroom/photo/${file}`).metadata();
+    return { floor, wide: width, high: height };
+  }),
+);
+
 describe("what the photoreal room takes of a device's memory", () => {
+  /** With whichever floor takes the most of it. */
   const taken = (phone: boolean, page: number, share: number, works: number, garden = false, mirror?: "floor" | "ceiling") => {
     const plan = planFor(phone);
+    const sizes = scans.filter(({ floor }) => (floor === "mirror") === (mirror === "floor")).map(({ wide, high }) => plan.scan(wide, high));
+    const floor = sizes.reduce((most, size) => (size[0] * size[1] > most[0] * most[1] ? size : most));
     const walk = page * share * share;
     const dots = page * plan.garden ** 2;
     // Over a mirror floor nothing of a dull one is held; under a mirror ceiling there may be one.
     const dull = mirror !== "floor";
     const mirrors = mirror && plan.mirrored.rest(page, dull) ? (plan.mirrored.fine ? 8 : 4) : 0;
-    return megabytes({ ...drawnBytes({ page, walk, dull, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots), mirrors } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works, mirror !== undefined), clouds: plan.clouds }) });
+    return megabytes({ ...drawnBytes({ page, walk, dull, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots), mirrors } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works, mirror !== undefined), clouds: plan.clouds, floor }) });
   };
 
   it("stays under two hundred megabytes on a phone, whatever the pace of its walk", () => {
@@ -24,8 +37,19 @@ describe("what the photoreal room takes of a device's memory", () => {
     }
   });
 
-  it("stays under seven hundred on the largest picture a computer draws", () => {
-    expect(taken(false, 3840 * 2160, 1, 24)).toBeLessThan(700);
+  it("holds the marble's slabs whole on a phone, each half as large", () => {
+    const [marble] = scans.filter(({ floor }) => floor === "marble");
+    const [wide, high] = planFor(true).scan(marble.wide, marble.high);
+    expect([wide % 3, high % 3]).toEqual([0, 0]);
+    expect(wide / high).toBeCloseTo(marble.wide / marble.high, 2);
+    expect((wide * high) / (marble.wide * marble.high)).toBeLessThan(0.251);
+    // Any other floor is as fine there as anywhere, and so is this one on a computer.
+    for (const { floor, wide: across, high: up } of scans) if (floor !== "marble" && floor !== "tiles") expect(planFor(true).scan(across, up)).toEqual([across, up]);
+    expect(planFor(false).scan(marble.wide, marble.high)).toEqual([marble.wide, marble.high]);
+  });
+
+  it("stays near seven hundred on the largest picture a computer draws, over marble, whose slabs take twice what another floor's picture does", () => {
+    expect(taken(false, 3840 * 2160, 1, 24)).toBeLessThan(702);
     expect(taken(false, 1536 * 864 * 1.5625, 1, 12)).toBeLessThan(330);
   });
 

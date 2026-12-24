@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BOUNCES, PLATES, platesLaid, RESTS, ROUGH } from "./glsl/mirror";
+import { BOUNCES, LEAN, PLATES, platesLaid, RESTS, ROUGH } from "./glsl/mirror";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom } from "./light-map";
@@ -196,9 +196,11 @@ it("has a floor that mirrors little at one's feet and nearly all far off, and is
   expect(off(0.1)).toBeLessThan(0.001);
   expect(off(3)).toBeGreaterThan(0.01);
   expect(off(3)).toBeLessThan(0.025);
-  // And a long straight line there swims by a few millimetres.
+  // And a long straight line there swims by a few millimetres, and breaks at a joint by some centimetres: two slabs lie apart by two thirds of the most one may lie askew, on the whole.
   expect(2 * RESTS * 3).toBeGreaterThan(0.003);
   expect(2 * RESTS * 3).toBeLessThan(0.01);
+  expect(2 * (LEAN.floor * (2 / 3)) * 3).toBeGreaterThan(0.02);
+  expect(2 * LEAN.floor * 3).toBeLessThan(0.05);
 });
 
 it("tints a mirror as its owner chose, and a floor that is none not at all", () => {

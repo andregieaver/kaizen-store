@@ -432,6 +432,12 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
     };
   }, [lifted, staff, Customise]);
 
+  // Whoever can change the room may come to need its ordinary look at any moment.
+  const changes = tool !== undefined || staff !== "none";
+  useEffect(() => {
+    if (lifted && changes) room.current?.prepare();
+  }, [lifted, changes]);
+
   // The look as staff change it: the room is set to it at once, every setting said, so one taken away goes back to the room's own.
   const setLook = (next: ShowroomLook) => {
     setOwnLook(next);

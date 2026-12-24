@@ -549,18 +549,20 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     }
   }
 
-  // A passage painted as the rooms are: their plaster goes on through the wall from mouth to mouth over the same dark joint, under a ceiling in the ceiling's paint. It has no lamp of
-  // its own, as such an opening has none: what light there is in it comes in from the two rooms.
+  // A passage painted as the rooms are: their plaster goes on through the wall from mouth to mouth, and their skirting round the corners with it, under a ceiling in the ceiling's paint.
+  // It has no lamp of its own, as such an opening has none: what light there is in it comes in from the two rooms.
   function paintedThrough() {
     const { x, h, south, north, length } = passage!;
-    const [inner, high, foot] = [x / 2 - PROUD, h - PROUD, JOINT.high];
+    const [inner, high, { high: foot, thick }] = [x / 2 - PROUD, h - PROUD, SKIRT];
     for (const [s, from, run] of [[-1, south, -length], [1, north, length]]) {
-      const back = s * (inner + JOINT.deep);
       sheet("wall", [s * inner, foot, from], [0, 0, run], [0, high - foot, 0], FINE.wall);
-      sheet("gap", [back, 0, from], [0, 0, run], [0, foot, 0], 0);
-      sheet("gap", [back, foot, from], [0, 0, run], [-s * JOINT.deep, 0, 0], 0);
+      // The board is as long as the wall is thick and those of the two rooms are before it on either side: there one sees its ends.
+      const [front, ends, over] = [s * (inner - thick), from - s * thick, Math.sign(run) * 2 * thick];
+      sheet("wall", [front, 0, ends], [0, 0, run + over], [0, foot, 0], FINE.wall);
+      sheet("wall", [front, foot, ends], [0, 0, run + over], [s * thick, 0, 0], FINE.wall);
+      for (const [z, way] of [[south + thick, 1], [north - thick, -1]]) sheet("wall", [s * (inner - thick / 2) - (way * thick) / 2, 0, z], [way * thick, 0, 0], [0, foot, 0], FINE.wall);
       // The floor reaches in under the plaster, where nobody sees it.
-      touches.push({ o: [s < 0 ? -x / 2 - LIT.deep : back, 0, south], u: [x / 2 + LIT.deep - inner - JOINT.deep, 0, 0], v: [0, 0, -length] });
+      touches.push({ o: [s < 0 ? -x / 2 - LIT.deep : inner - thick, 0, south], u: [x / 2 + LIT.deep - inner + thick, 0, 0], v: [0, 0, -length] });
     }
     sheet("ceiling", [-inner, high, north], [2 * inner, 0, 0], [0, 0, length], FINE.ceiling);
   }

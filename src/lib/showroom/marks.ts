@@ -24,6 +24,8 @@ export const MARK_KINDS: readonly { name: "rolled" | "brushed" | "filled" | "rub
 const EACH = 2.3;
 /** So far they keep from works and plaques, from each other and from the corners. */
 const CLEAR = { work: 0.07, next: 0.9, corner: 0.35 };
+/** Most of what is gone over is gone over when works are hung anew: so many of all marks lie beside a work, no further from it than this. */
+const BESIDE = { share: 0.6, far: 0.45 };
 
 /** One of them: its wall, how far along it and how high its middle is, which kind it is, and a chance number of its own from 0 to 1. */
 export interface Mark { wall: Wall; s: number; y: number; kind: number; lot: number }
@@ -89,14 +91,21 @@ export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [nu
       .filter(([x, , z]) => Math.abs((x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz) < 0.05)
       .map(([x, y, z]) => ({ wall, s: (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz, y, kind: MARK_KINDS.length - 1, lot: 0.02 + 0.96 * chance() }));
     const count = Math.max(1, Math.round((to - from) / each));
+    const works = plan.placements.filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz);
     for (let i = 0; i < count; i += 1) {
       const wanted = kindBy(chance());
+      const near = works.length > 0 && chance() < BESIDE.share;
       for (let tried = 0; tried < 60; tried += 1) {
-        // Where a wall is full there is no room for what was wanted, but for something smaller.
+        // Where a wall is full there is no room for what was wanted, but for something smaller, and somewhere else.
         const kind = tried < 30 ? wanted : kindBy(chance());
-        const s = from + ((i + chance()) * (to - from)) / count;
         const { half: [a, b], high: [low, high] } = MARK_KINDS[kind];
-        const y = low + (high - low) * chance();
+        let s = from + ((i + chance()) * (to - from)) / count;
+        let y = low + (high - low) * chance();
+        if (near && tried < 30) {
+          const work = works[Math.floor(chance() * works.length)];
+          s = (work.x - wall.ox) * wall.dx + (work.z - wall.oz) * wall.dz + (chance() < 0.5 ? -1 : 1) * (work.w / 2 + a + CLEAR.work + BESIDE.far * chance());
+          y = Math.min(high, Math.max(low, work.y + work.h * (chance() - 0.35)));
+        }
         const lot = 0.02 + 0.96 * chance();
         if (s - a < from + CLEAR.corner || s + a > to - CLEAR.corner || y + b > room.h - 0.5) continue;
         if (boxes.some(([left, right, under, over]) => s + a > left - CLEAR.work && s - a < right + CLEAR.work && y + b > under - CLEAR.work && y - b < over + CLEAR.work)) continue;
