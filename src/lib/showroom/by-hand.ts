@@ -78,10 +78,13 @@ function built({ half, open, sheet, free = Infinity }: HungBox, index: number) {
   };
 }
 
-/** A work as it is drawn, for the shadows it throws: they are reckoned from its frame as one sees it, so no two are of one length. */
+/**
+ * A work as it is drawn, for the shadows it throws: they are reckoned from its frame as one sees it, so no two are of one length. But they fall on places that are told as they were reckoned: on its
+ * own picture, which came out from the wall with its frame, the shader takes off again what they both have `moved`, or the lip would throw as if it were nearly twice as high as one sees it.
+ */
 export function asDrawn(work: HungBox, index: number): HungBox {
   const { more, face, off, top } = built(work, index);
-  return { ...work, half: [work.half[0] + more, work.half[1] + more], deep: [work.deep[0] + off, work.deep[1] + off + top + face], card: stuckOn(work, index) };
+  return { ...work, half: [work.half[0] + more, work.half[1] + more], deep: [work.deep[0] + off, work.deep[1] + off + top + face], moved: off + top, card: stuckOn(work, index) };
 }
 
 /** How far a corner of a piece of a work is drawn from where the room was reckoned with it. */

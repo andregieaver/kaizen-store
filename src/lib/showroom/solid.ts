@@ -78,9 +78,10 @@ export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple
  * A work as something in the way of its lamp's light, in its own measure (to its right, up, out from the wall; `at` is its middle on the wall
  * and `x` its right): half its size with the frame, where it starts and ends out from the wall, half the opening in its frame and how far out the
  * card or the picture in there lies (null: it has no frame), the middle of its plaque and half that card's size, and half the size of the picture itself.
- * `free`: how much of the wall is bare between it and the nearest other work there, beside it or over it.
+ * `free`: how much of the wall is bare between it and the nearest other work there, beside it or over it. `moved`: how much further out all of it is drawn, its
+ * picture with its frame, than it was reckoned (`asDrawn()`).
  */
-export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; cut: Pair; sheet: Pair; free?: number }
+export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; cut: Pair; sheet: Pair; free?: number; moved?: number }
 /** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
 export interface SolidWork { width: number; height: number; bare: boolean }
 export interface SolidChoices extends BlindsAsked {

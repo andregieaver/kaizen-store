@@ -70,7 +70,8 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   float off = max(a.z - p.z, 0.05), lamp = ${f(3 * LENS)} / off, least = 0.5 * wide + 0.0002;
   vec2 way = (a.xy - p.xy) / off;
   if (own) {
-    float up = z.y - p.z;
+    // As high as the lip is drawn: p is told as it was reckoned, and has come out from the wall as far as the frame has.
+    float up = z.y - x.w - p.z;
     if (up <= 0.0 || z.z <= 0.0 || within(p.xy, z.zw) < -0.0002) return 1.0;
     return edge(within(p.xy + way * up, z.zw), lamp * up + least);
   }

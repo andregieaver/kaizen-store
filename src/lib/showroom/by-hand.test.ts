@@ -122,6 +122,23 @@ describe("a work as somebody hung it (D1080)", () => {
     expect(asDrawn(alone, 0).half[0] - alone.half[0]).toBeGreaterThanOrEqual(GROWS.wide - FRAMES.black.bar);
   });
 
+  it("shades its own picture from a lip as high as the one that is drawn: what came out from the wall with both of them is no part of it", () => {
+    const { bar } = FRAMES.black, sunk = 0.042;
+    for (const half of [[0.3, 0.4], [0.9, 0.6]] as Pair[]) {
+      const work: HungBox = { ...hung(half), open: { half: [half[0] - bar, half[1] - bar], sunk }, sheet: [half[0] - bar - 0.003, half[1] - bar - 0.003] };
+      for (let i = 0; i < 12; i += 1) {
+        const drawn = asDrawn(work, i);
+        expect(drawn.moved).toBeGreaterThan(0);
+        // At the foot, in the middle and at the top of its opening: the face of its frame, and its picture beside that.
+        for (const up of [-1, 0, 1]) {
+          const [right, high] = [half[0] - bar, up * (half[1] - bar)];
+          const [face, picture] = ([["frame", work.deep[1]], ["work", sunk]] as const).map(([stuff, off]) => off + out(work, byHand(work, i, stuff, place(work, right, high, off))));
+          expect(drawn.deep[1] - drawn.moved! - sunk).toBeCloseTo(face - picture, 9);
+        }
+      }
+    }
+  });
+
   it("leaves its lamp where it is", () => {
     expect(byHand(hung([0.4, 0.5]), 3, "lens", [2, 3, 1])).toEqual([0, 0, 0]);
   });
