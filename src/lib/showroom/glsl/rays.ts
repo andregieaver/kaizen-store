@@ -31,8 +31,8 @@ bool meets(vec3 o, vec3 d, float most, bool any, out Met met) {
   int height = 0, k = 0, last = 0;  // k: the next piece to ask, and before which one to stop
   met.far = most;
   met.piece = -1;
-  vec4 low, high;
-  bool in_ = boxAt(0, o, inv, most, low, high) < FAR;  // whether low and high are a box to look into
+  vec4 low = boxDot(0), high = boxDot(1);  // the box about everything: a ray that goes past it goes past both that lie in it
+  bool in_ = true;  // whether low and high are a box to look into
   for (int step = 0; step < 900; step++) {
     if (k < last) {
       vec4 corner = pieceDot(k, 0), u = pieceDot(k, 1), v = pieceDot(k, 2);
@@ -55,7 +55,7 @@ bool meets(vec3 o, vec3 d, float most, bool any, out Met met) {
     } else if (!in_) {
       if (height == 0) break;
       height--;
-      if (nears[height] < met.far) { boxAt(stack[height], o, inv, met.far, low, high); in_ = true; }
+      if (nears[height] < met.far) { int box = stack[height] * ${BOX_DOTS}; low = boxDot(box); high = boxDot(box + 1); in_ = true; }
     } else if (high.w > 0.5) {
       k = int(low.w + 0.5);
       last = k + int(high.w + 0.5);
