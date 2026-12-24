@@ -507,7 +507,7 @@ describe("the service door", () => {
       return `${text.slice(0, at)}hypot(${number(held, 0)}, ${number(held, 1)})${lengths(text.slice(at + 8 + held.length))}`;
     };
     const body = DOOR.split("#else")[1].split("float pastDoor")[1].split("\n").slice(1, -3).filter((row) => !/^\s*(\/\/|vec2 on;)/.test(row)).join("\n")
-      .replace(/^\s*vec2 (.+);$/gm, (_, all: string) => parted(all).map((one) => one.split(/ = (.*)/s)).map(([name, what]) => `const ${name.trim()} = { x: ${number(what, 0)}, y: ${number(what, 1)} };`).join("\n"))
+      .replace(/^\s*vec2 (.+);$/gm, (_, all: string) => parted(all).map((one) => one.split(/ = ([^]*)/)).map(([name, what]) => `const ${name.trim()} = { x: ${number(what, 0)}, y: ${number(what, 1)} };`).join("\n"))
       .replace(/^\s*float (.+);$/gm, (_, all: string) => parted(all).map((one) => `const ${lengths(one.trim())};`).join("\n"));
     const given = {
       uLeaf: { zw: { x: dx, y: dz } }, sign: Math.sign, inversesqrt: (v: number) => 1 / Math.sqrt(v), abs: Math.abs, min: Math.min, max: Math.max, hypot: Math.hypot, dot: (a: Way, b: Way) => a.x * b.x + a.y * b.y + (a.z ?? 0) * (b.z ?? 0),
