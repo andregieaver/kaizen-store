@@ -1,9 +1,39 @@
-// What the smoothness reading tells of the machine besides the walk's frames: the graphics card's name, and where
-// the time of one picture goes when the garden is in it (`measure()` in `room.ts`). And how long a device takes
+// What the smoothness reading tells (`measure()` in `room.ts`): how a walk's pictures followed one another, the graphics card's name,
+// and where the time of one picture goes when the garden is in it. And how long a device takes
 // over the photoreal look before anybody has seen it, and whether it has a graphics card at all.
 import * as THREE from "three";
 import type { Garden } from "./garden";
 import { SMOOTH_DRAW } from "./options";
+
+/**
+ * How long after the one before each picture comes, in milliseconds, while they follow one another. `rests`: none follows for now, and the next one is a first again (0). So it is after the
+ * page was hidden: a browser draws nothing for a page nobody sees, and what passed then is no picture's doing.
+ */
+export function pictureClock(page: Pick<Document, "addEventListener" | "removeEventListener"> = document) {
+  let last = 0;
+  const rests = () => void (last = 0);
+  page.addEventListener("visibilitychange", rests);
+  return {
+    next(now: number) {
+      const gap = last ? now - last : 0;
+      last = now;
+      return gap;
+    },
+    rests,
+    dispose: () => page.removeEventListener("visibilitychange", rests),
+  };
+}
+
+/**
+ * How smooth a walk was, by the time from each of its pictures to the next: how many came in a second, and how long the usual one took, the slowest of twenty, and the slowest of all. Every one counts,
+ * however long it took: a slow device draws two or three in a blink and then none for a second, and by the short ones alone it would be told as quick.
+ */
+export function smoothness(gaps: readonly number[]) {
+  const frames = [...gaps].sort((a, b) => a - b);
+  const part = (share: number) => frames[Math.min(frames.length - 1, Math.floor(share * frames.length))] ?? 0;
+  const total = frames.reduce((sum, gap) => sum + gap, 0);
+  return { frames: frames.length, average: total ? (1000 * frames.length) / total : 0, usual: part(0.5), slow: part(0.95), slowest: part(1) };
+}
 
 /** The graphics card as the browser names it. */
 export function cardName(renderer: THREE.WebGLRenderer) {
