@@ -29,7 +29,7 @@ import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
-import { painted } from "./pictures";
+import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { markNumbers, marksOf, switchesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
@@ -41,6 +41,7 @@ import * as S from "./photo-shaders";
 import { roofSky, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
+import { cardName } from "./room-timed";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, standNumbers, widensFor } from "./straight";
@@ -56,7 +57,7 @@ const SAME = 0.006;
 /** The side of the picture of how a painted wall leans. */
 const PLASTER = 1024;
 
-export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it. */ flat?: boolean; /** The plaque's place on the sheet of plaques. */ cell: { u0: number; u1: number; v0: number; v1: number } }
+export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques. */ cell: { u0: number; u1: number; v0: number; v1: number } }
 /** What hangs flat on a wall over its paint: a sold work's sticker, the store's name. */
 export interface PhotoDecal { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; map: THREE.Texture; tint: Triple }
 export interface PhotoRoom { plan: HangingPlan; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
@@ -95,8 +96,8 @@ const ROUND_GAP = 250;
 const TURN = 40;
 const STANDS = 150;
 const WAITS = 1200;
-/** Whoever has the short programs of the look within so many milliseconds has its first long ones within some three seconds. */
-const QUICK = 500;
+/** Whoever has the short programs of the look within so many milliseconds has its first long ones soon as well. An Apple device is hardly longer over those, any other many times as long. */
+const QUICK = { apple: 1500, others: 500 };
 /** The small picture of what a dull floor mirrors is written in whole numbers (glsl/dull.ts). */
 const PACKED = { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
 
@@ -544,6 +545,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   for (const [name, n] of Object.entries({ position: 3, uv: 2, normal: 3, at: 2, light: 2, disc: 3, info: 1, near: 4, size: 2, beyond: 3, askew: 3 })) triangle.geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * n), n));
   triangle.geometry.getAttribute("position").array.set([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
   const later = (time: number) => new Promise((go) => setTimeout(go, time));
+  let link = () => {};
+  const linked = new Promise<void>((yes) => (link = yes));
   /**
    * Uses a program for the first time, for a single dot. Only then does the graphics card make its own code of it, and nothing new is shown
    * meanwhile: on a Mac for a second, when the look came on with all of its programs at once. So each is used by itself before the look needs
@@ -551,6 +554,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
    * picture alone: this one is as the real ones are.
    */
   async function use(material: THREE.Material, lot: number) {
+    if (lot === 0) link();
     const { DULL, STILL, MIRRORS } = (material as THREE.RawShaderMaterial).defines;
     const edges = moving?.samples ?? plan.edges(renderer.getDrawingBufferSize(size).x * size.y);
     // What the room looks like from its middle has no smoothed edges (lookRound).
@@ -612,7 +616,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /**
    * Lays a floor, and hangs the mirrors. Its picture may have to come first, and programs that know such a room: until all of it is there the
    * room stays as it is, and then everything changes in the same picture. Of several wishes only the last counts. The paint and the polish of
-   * the floor that lies there are numbers, and follow the finger whatever is being made.
+   * the floor that lies there are numbers, and follow the finger whatever is being made, as long as it stays as dull or as shiny as its programs know it.
    */
   async function lay(options: RoomOptions, { tone, rough, mirrors: shine, grain }: Made, mirrors: Mirrors): Promise<void> {
     const mine = (laying += 1);
@@ -623,7 +627,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uFine.value[i].set(shine, grain);
       stale = roundDue = true;
     };
-    if (floor === laid) paints();
+    if (floor === laid && raysIn(options).floor === kind.rays.floor) paints();
     const wanted = kindFor(options);
     // A room that has lost its last mirror goes on with the programs it has.
     if (Object.entries(wanted.words).every(([word, value]) => kind.words[word] === value)) wanted.words = kind.words;
@@ -667,7 +671,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     for (const { work, own } of hung) {
       const canvas = work.bare || !frame.bar;
       own.uBar.value = canvas ? 0 : frame.bar;
-      own.uGlassy.value = options.surface === "glass" && !canvas ? 1 : 0;
+      own.uGlassy.value = behindGlass(options.surface, frame, work) ? 1 : 0;
       own.uWood.value = options.frames === "oak" ? 1 : 0;
       if (edge) own.uSides.value.set(...amounts(edge), 1);
       else own.uSides.value.set(0, 0, 0, 0);
@@ -734,7 +738,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       pen.drawImage(map.image as CanvasImageSource, 0, 0, side, side);
       const dots = pen.getImageData(0, 0, side, side).data;
       (layers.image.data as Uint8Array).set(dots, index * side * side * 4);
-      one.own.uPainted.value = one.work.flat ? 0 : painted(dots);
+      one.own.uPainted.value = one.work.flat ? 0 : one.work.oil ? 1 : painted(dots);
       layers.needsUpdate = true;
       roundDue = true;
     }
@@ -1263,10 +1267,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       () => void (coming = null),
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
-  const began = performance.now();
-  const passes = (setup.leads() ? Promise.resolve() : setup.first).then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const begun = setup.leads() ? Promise.resolve() : setup.first;
+  const passes = begun.then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
-  const quick = Promise.race([passes.then(() => performance.now() - began < QUICK), later(QUICK).then(() => false)]);
+  const quick = begun.then(() => {
+    const most = QUICK[/Metal|Apple/.test(cardName(renderer)) ? "apple" : "others"], since = performance.now();
+    return Promise.race([passes.then(() => performance.now() - since < most), later(most).then(() => false)]);
+  });
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {
     const answer = await fetch(`${setup.light}/room.json`);
@@ -1318,6 +1325,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     /** Done once it is known which room the light was traced for (`fits`), which is long before it can be drawn. */
     known,
     quick,
+    /** Done once the programs it comes on with are made, and have only to be used for the first time. */
+    linked,
     /** Whether it is on only once it mirrors all it is to mirror, which takes programs that a computer is long about. */
     waits,
     ready,
@@ -1366,6 +1375,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       moving?.dispose();
       layer?.dispose();
       shot?.dispose();
+      lined?.dispose();
       for (const target of [dullMet, dullShot, dullSoft]) target?.dispose();
       leaving?.picture.dispose();
     },

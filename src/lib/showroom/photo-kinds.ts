@@ -104,7 +104,7 @@ export function raysIn(options: RoomOptions): Rays {
   else if (floor.rough < DULL_FROM) rays.floor = "shine";
   // By day the glass in the roof is brighter than all it could mirror.
   if (photoLook(options).sun[1] <= 0) rays.pane = "mirror";
-  if (options.surface === "glass" && FRAMES[options.frames].bar > 0) rays.glazed = "mirror";
+  if (options.surface !== "canvas" && FRAMES[options.frames].bar > 0) rays.glazed = "mirror";
   return rays;
 }
 

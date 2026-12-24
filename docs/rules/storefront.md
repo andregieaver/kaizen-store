@@ -1045,7 +1045,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   (`atLeast`); a work without a pin, or whose wall is gone, goes on wall left free. A new part of the room that takes wall (a
   window, a door) is taken out of the plan's runs, so both doors obey it.
 - The two walls the passage goes through are the plan's last runs, with a `hole` where it opens. Only a person hangs works beside
-  it, never the plan. A page calls such a wall `passage`, never `north` or `south`: a place kept from a single room's whole wall is
+  it, the plan just one, lest the first room be bare. A page calls such a wall `passage`, never `north` or `south`: a place kept from a single room's whole wall is
   not one beside the passage.
 - One tool, `ShowroomArrange`, behind both doors; it only says what the hanging is (`onHang`). The room is set first (`hangRoom()`)
   and the hanging read back from its plan (`hangingOf()`): the first change pins every work shown where it hangs, and works pushed
@@ -1116,6 +1116,8 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - **The tracer is told shapes and colours only**: never add a name, a title, a picture's address or a store to a job. It writes to addresses
   signed for one file each, and neither side holds a key of the other's.
 - A work's picture keeps its own colours: it is shown past the camera's curve (`ownColour()` in `photo-shaders.ts`).
+- A work nobody gave a size (`unsized`, by `hungSize()`) hangs as large as suits the walls, in every look. `hungWorks()` alone says how
+  large, for the room and the tracer, so never work that size out anywhere else. Works hung by hand keep it (`ShowroomHanging.side`).
 
 ## Showroom: glass on a garden (D1069, D1070, `src/lib/showroom/garden.ts`, `wantGarden()`, `withGlass()`, `SHOWROOM_GLASS`, `docs/showroom.md`)
 
@@ -1204,6 +1206,10 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - A canvas's sides are the look's `canvasEdge` (`SHOWROOM_CANVAS_EDGES`, the engine's `CANVAS_EDGES`, D1076): the picture
   carried round, white or black, for every work that hangs without a frame. The builder always offers it (it does not know the
   works); *Customise* inside the room offers it while a work hangs without a frame or once it is set.
+- What a work is seen through is the look's `surface` (`SHOWROOM_SURFACES`, the engine's `SURFACES`), and as the room comes it is
+  `suits` (D1080): in the photoreal look a painting in oil, acrylic or tempera, by its title and label (`saysPainted()`), hangs
+  without a pane, and every other framed work, and every one in a mount, behind one (`behindGlass()`). The ordinary look draws
+  `suits` as `glass`. A page keeps the key only where it is not `suits`: saved without it before there were three, it gets `suits`.
 - A new frame is added to `FRAMES`, `FRAME_LOOKS`, `SHOWROOM_FRAMES`, the still picture's colours in `showroom.ts` and the
   words in both languages; `showroom.test.ts` holds the names to the room's own.
 

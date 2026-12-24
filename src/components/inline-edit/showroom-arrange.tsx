@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type PointerEvent a
 import { createPortal } from "react-dom";
 
 import { fillWords } from "@/lib/showroom";
-import { cornersOf, hangingOf, hangRoom, onPlane, onWall, quadMatrix, runOf, scaleLimits, scalesOf, wallAt, type ArrangeScene, type WallPlace } from "@/lib/showroom-arrange";
+import { cornersOf, hangingOf, hangRoom, onPlane, onWall, quadMatrix, runOf, scaleLimits, scalesOf, startOf, wallAt, type ArrangeScene, type WallPlace } from "@/lib/showroom-arrange";
 import type { ShowroomHanging, ShowroomHung } from "@/lib/showroom-choices";
 import type { ShowroomLiveWords } from "@/lib/showroom-live-words";
 import { floorAt, handWall, HANGING, sees, workAt, type HangingRun } from "@/lib/showroom/hanging";
@@ -156,7 +156,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
   const change = (id: string, patch: Partial<ShowroomHung>, walk = false) => {
     const made = room.plan();
     if (!made) return;
-    const base = hangingOf(made, ids, scalesOf(hang, ids), hang);
+    const base = hangingOf(made, ids, scalesOf(hang, ids), hang ?? startOf(room, ids.length));
     const one: ShowroomHung = { ...base.works[id], ...patch };
     if (one.scale === undefined || one.scale === 1) delete one.scale;
     put({ ...base, works: { ...base.works, [id]: one } }, id);

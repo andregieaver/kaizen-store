@@ -72,6 +72,8 @@ export type RoomOptions = LampSettings & {
   plaques: PlaqueKey;
   /** The rooms are never narrower than this, in metres: the width they had as the works were hung by hand. */
   atLeast: number;
+  /** The longest side, in metres, that the works nobody gave a size had as the works were hung by hand (D1080); 0: as they come. */
+  side: number;
   /** A garden outside (D1069): the first room's east wall is glass from floor to ceiling. */
   garden: boolean;
   /** A corner window by the entrance, on the visitor's left as they walk in (`cornerWest`) and on their right: each by itself. */
@@ -96,7 +98,7 @@ export interface RoomHang { pin?: Pin; scale?: number }
 export const HANG_SCALE = { min: 0.25, max: 4 };
 export type RoomChoices = Partial<RoomOptions>;
 /** One work to hang. `bare`: it is sold without a frame, and hangs without the room's. */
-export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[]; bare?: boolean }
+export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[]; bare?: boolean; /** Nobody gave it a size (D1080): it comes with a longest side of 0.7 m, and hangs as large as suits the walls (`hungWorks()`). */ unsized?: boolean }
 export interface RoomStats {
   fps: number | null;
   ratio: number;
@@ -376,8 +378,11 @@ export const INK_ON_LIGHT = "#2b2622";
 export const INK_ON_DARK = "#f6efe4";
 
 // What a work is seen through. Behind glass it mirrors a little of the room: the skylight and the LED strips
-// slide across it as the visitor moves. On canvas it shows its weave close up and a sheen from its spot.
+// slide across it as the visitor moves. On canvas it shows its weave close up and a sheen from its spot. As it
+// suits the work, a painting in oil hangs without glass in the photoreal look (`behindGlass()`); the ordinary
+// look has glass over it as over the others.
 export const SURFACES = {
+  suits: { label: "As it suits the work" },
   glass: { label: "Behind glass" },
   canvas: { label: "On canvas" },
 } satisfies Record<string, Choice>;
@@ -518,12 +523,12 @@ export type PlaqueKey = keyof typeof PLAQUES;
 /**
  * A plaque's middle from its work's own middle, in metres to the right and up. `w`, `h`: the work on the wall, its frame included; `y`:
  * how high the work's middle hangs; `high`: the plaque's own height; `rows`: works hang above one another on its wall, so a plaque
- * beside its work hangs no higher and no lower than the work does, and one under its work hangs `close` to it.
+ * beside its work hangs no higher and no lower than the work does, a sold work's sticker over it included, and one under its work hangs `close` to it.
  */
 export const plaquePlace = (where: PlaqueKey, w: number, h: number, y: number, high: number, rows = false): { x: number; y: number } => {
   if (where === "below") return { x: (PLAQUE.wide - w) / 2, y: -h / 2 - (rows ? PLAQUE.close : PLAQUE.under) - high / 2 };
   const most = rows ? Math.max(0, (h - high) / 2) : Infinity;
-  return { x: w / 2 + PLAQUE.off, y: Math.min(most, Math.max(-most, PLAQUE.y - y)) };
+  return { x: w / 2 + PLAQUE.off, y: Math.min(Math.max(-most, most - STICKER.gap - STICKER.high), Math.max(-most, PLAQUE.y - y)) };
 };
 /** A sold work's sticker (D1052), over the plaque from its left edge: how high, at most how wide (longer words make it lower), the wall between the two, and how much of its height its picture leaves clear at each edge. */
 export const STICKER = { high: 0.042, wide: 0.26, gap: 0.02, clear: 1 / 32 };
@@ -588,6 +593,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
     });
   }
   if (number(from.atLeast)) found.atLeast = clamp(from.atLeast, 0, 60);
+  if (number(from.side)) found.side = clamp(from.side, 0, 3);
   if (typeof from.plaques === "string" && Object.hasOwn(PLAQUES, from.plaques)) found.plaques = from.plaques;
   return found;
 }
