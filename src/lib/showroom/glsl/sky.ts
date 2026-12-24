@@ -2,7 +2,7 @@
 // add up. `SKY_LIVE`: as it is seen through the glass of the roof, drawn anew as it moves (`photo-sky.ts`), and the glass itself.
 
 import { GLAZING } from "../options";
-import { f, id } from "./words";
+import { f } from "./words";
 
 /** How far from straight up the picture of the sky goes, and how many dots it has each way. It lies in a corner of the picture that also has the sun's patch (`patch.ts`). */
 const SKY_WIDE = (75 * Math.PI) / 180;
