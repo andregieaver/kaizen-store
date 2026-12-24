@@ -43,6 +43,7 @@ import { roofSky, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
 import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
+import { SHINES, signOf } from "./signs";
 import { BRIGHT, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
@@ -325,9 +326,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       S.MIX_VERTEX,
     ),
   );
-  const again = new Map<LightName, THREE.BufferGeometry>();
+  /** The sign over the service door is lit from within: what it has of that, and the wall close round it, is added to the sheet as well. */
+  const sign = adding(pass(S.SIGN_FRAGMENT, { uShines: { value: 0 }, uSign: { value: new THREE.Vector3() }, uAlong: { value: new THREE.Vector3() } }, S.MIX_VERTEX));
+  const again = new Map<LightName | "sign", THREE.BufferGeometry>();
   /** What of the room is drawn on a light's sheet once more, by itself: some of the light is taken back there, or other light put in its place. */
-  function correct(name: LightName, cells: Parameters<typeof squaresOf>[0]) {
+  function correct(name: LightName | "sign", cells: Parameters<typeof squaresOf>[0], by = mix) {
     let squares = again.get(name);
     if (!squares) {
       const { position, place } = squaresOf(cells, mixed!.width);
@@ -336,7 +339,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       squares.setAttribute("place", new THREE.BufferAttribute(place, 3));
       again.set(name, squares);
     }
-    if (cells.length) run(mix, mixed, false, squares);
+    if (cells.length) run(by, mixed, false, squares);
   }
 
   const lightPicture = async (name: string) => {
@@ -394,6 +397,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       }
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
     });
+    const shone = signOf(traced!.pieces);
+    if (shone) {
+      sign.uniforms.uSign.value.set(...shone.middle);
+      sign.uniforms.uAlong.value.set(...shone.along);
+      correct("sign", shone.cells, sign);
+    }
     renderer.setRenderTarget(null);
     renderer.setClearColor(before, alpha);
     renderer.autoClear = clears;
@@ -810,6 +819,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
     if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
     uniforms.uUsual.value = usual;
+    sign.uniforms.uShines.value = usual * SHINES[look.sun[1] > 0 ? "day" : "evening"];
     balance(options);
     film.uniforms.uGlow.value = look.glow;
     half.uniforms.uBeyond.value = look.beyond;
@@ -1361,7 +1371,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
   const begun = setup.leads() ? Promise.resolve() : setup.first;
-  const passes = begun.then(() => programs.make([mix, plaster, cloudy, nearMaterial, benchNear, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = begun.then(() => programs.make([mix, sign, plaster, cloudy, nearMaterial, benchNear, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
     const since = performance.now();
