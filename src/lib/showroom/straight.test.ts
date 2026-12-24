@@ -5,7 +5,7 @@ import { FLOOR } from "./glsl/floor";
 import { SKIRTING } from "./glsl/skirt";
 import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
-import type { Triple } from "./options";
+import type { BarsKey, Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
@@ -20,10 +20,10 @@ import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumber
 
 const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
 
-function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none") {
+function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none", bars: BarsKey = "black") {
   const works: SolidWork[] = Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare: false }));
   const plan = planHanging(works.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
-  const solid = solidRoom(plan, works, { frames, passage, plaques: "beside", benches: true });
+  const solid = solidRoom(plan, works, { frames, passage, plaques: "beside", benches: true, bars });
   const lit = litRoom(solid);
   return { plan, solid, lit, drawn: drawnPieces(lit, solid.works, plan.rooms) };
 }
@@ -231,10 +231,10 @@ describe("the sun", () => {
       return !(bar > 0.5 && bar < (2 * b) / panes[i] - 0.5 && off > bars[2] && off < bars[3]);
     });
 
-  it("comes in where the roof is open and nowhere else", () => {
-    const { plan, drawn } = room(20);
+  it.each(["black", "white"] as const)("comes in where the roof is open and nowhere else, between %s bars", (bars) => {
+    const { plan, drawn } = room(20, "black", "black", bars);
     const rays = raysOf(drawn);
-    const numbers = roofNumbers(plan.rooms, SUN_WAY);
+    const numbers = roofNumbers(plan.rooms, SUN_WAY, bars);
     let [seen, off, tried] = [0, 0, 0];
     for (const one of plan.rooms) {
       for (let i = 0; i < 1500; i += 1) {
@@ -243,7 +243,7 @@ describe("the sun", () => {
         const met = firstMet(rays, p, SUN_WAY);
         const free = met !== null && STUFFS[met.info % 64] === "pane";
         // The lamp rail and what is on the ceiling stand in no opening.
-        if (met && ["metal", "rubber", "ceiling", "pane"].indexOf(STUFFS[met.info % 64]) < 0) continue;
+        if (met && ["metal", "sash", "rubber", "ceiling", "pane"].indexOf(STUFFS[met.info % 64]) < 0) continue;
         tried += 1;
         if (free) seen += 1;
         if (free !== past(numbers, p)) off += 1;
