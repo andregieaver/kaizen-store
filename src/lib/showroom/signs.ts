@@ -23,12 +23,12 @@ const middleOf = ({ o, u, v }: Pick<Piece, "o" | "u" | "v">): Triple => [0, 1, 2
 /** What lies in that light: the sign itself, the wall round it and the frame of the door under it. `middle`: that of its pane's front; `along`: the way along the wall. None where there is no sign. */
 export function signOf(pieces: readonly Piece[]): { middle: Triple; along: Triple; cells: Cell[] } | null {
   const own = 10 * PLATES.wayOut;
-  // Its front has the picture on it, told from the middle; and its edges say only that they are of it (`wayOut` in `solid.ts`).
+  // Its front has the picture on it, told from the middle; its edges say only that they are of it, and its box, which is not lit, says the same on the other side (`wayOut` in `solid.ts`).
   const pane = pieces.find(({ stuff, at, u }) => stuff === "plate" && Math.abs(at[0] + long(u) / 2 - own) < 0.01);
   if (!pane) return null;
   const [middle, along, out] = [middleOf(pane), times(pane.u, 1 / long(pane.u)), facing(pane)];
   const cells = cellsOf(pieces, (piece) => {
-    if (piece.stuff === "plate") return Math.round(piece.at[0] / 10) === PLATES.wayOut;
+    if (piece.stuff === "plate") return piece.at[0] > own - 1 && piece.at[0] < own + 5;
     if (piece.stuff !== "wall" || dot(facing(piece), out) < 0.99) return false;
     const to = middleOf(piece).map((c, k) => c - middle[k]) as Triple;
     // Whatever of that wall is near enough: the frame stands a little before it, and the leaf lies a little behind.
