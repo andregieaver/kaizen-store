@@ -44,7 +44,7 @@ uniform sampler2D uCard;             // the sheet all the plaques are on
 uniform vec2 uCardWide;              // how much of it one of them takes; where each lies is told with its work (uHung)
 uniform vec4 uTone[${STUFFS.length}];  // each stuff's colour, and how rough it is
 uniform vec2 uFine[${STUFFS.length}];  // how much of light it mirrors seen straight on, and its grain
-uniform vec3 uStripLit, uLensLit, uSkyLit, uAfter;
+uniform vec3 uStripLit[2], uLensLit, uSkyLit, uAfter;
 uniform vec3 uSunLit, uSunWay;       // the sun's light on what faces it, and the way to it
 uniform vec4 uRoof[2];               // the opening in each room's ceiling: its middle, and half its size
 uniform vec2 uPanes;                 // how long a pane of each is

@@ -11,7 +11,7 @@ import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { beam, BENCH, benchesOf, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, sizeTold, spotAt, standNumbers, type View, widensFor } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, sizeTold, spotAt, standNumbers, type View, widensFor, within } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -210,6 +210,26 @@ describe("the spots", () => {
       expect(long(n)).toBeCloseTo(1, 4);
       expect(run[0] * n[0] + run[1] * n[1] + run[2] * n[2]).toBeCloseTo(0, 4);
     });
+  });
+
+  it.each(["black", "slats"] as const)("tell the passage's own strips and what stands in their light from all the rest of the room (%s)", (passage) => {
+    const { plan, lit } = room(20, "black", passage);
+    const { run, cells } = within(lit);
+    const { south, north, x } = plan.passage!;
+    expect(run[0]).toBeCloseTo((south + north) / 2, 4);
+    expect(run[1]).toBeLessThan((south - north) / 2);
+    expect(run[2]).toBeCloseTo(x / 2, 1);
+    const told = new Map(cells.map(({ rect, place }) => [rect.join(), place]));
+    for (const piece of lit.pieces) {
+      if (!piece.rect) continue;
+      const [z, place] = [on(piece, 0.5, 0.5)[2], told.get(piece.rect.join())];
+      expect(place !== undefined).toBe(z < south - 0.001 && z > north + 0.001);
+      if (place) expect(place.map(([, along]) => along)).toEqual([piece.o[2], piece.u[2], piece.v[2]]);
+    }
+  });
+
+  it("are none where there is no such passage", () => {
+    expect(within(room(6).lit).cells).toHaveLength(0);
   });
 
   it("lie among strips that are as bright as the picture holds, every one of them", () => {

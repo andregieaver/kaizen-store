@@ -179,7 +179,7 @@ describe("the photoreal look's camera", () => {
   });
 
   it("lets the strips glow with their own dimmer and hue, and not at all without the owner's glow", () => {
-    const lines = (change: Partial<RoomOptions>) => photoLook(room({ mood: "evening", ...change })).lines;
+    const lines = (change: Partial<RoomOptions>) => photoLook(room({ mood: "evening", strips: 1, ...change })).lines;
     expect(lines({ strips: 0 })).toEqual([0, 0, 0]);
     expect(lines({ glow: false })).toEqual([0, 0, 0]);
     expect(lines({ stripsColour: "#ff2080" })[1]).toBeLessThan(0.1 * lines({ stripsColour: "#ff2080" })[0]);
@@ -192,6 +192,17 @@ describe("the photoreal look's camera", () => {
     expect(lit(level)).toBeGreaterThan(0);
     expect(lit(1)).toBeGreaterThan(10 * lit(level));
     for (let at = 0.05; at < 1; at += 0.05) expect(lit(at + 0.05)).toBeGreaterThan(lit(at));
+  });
+
+  it.each(MOOD_NAMES)("keeps the foot of black lacquer dark until the owner turns the strips up, and gives it all their light then (%s)", (mood) => {
+    const look = (strips: number, passage: RoomOptions["passage"] = "black") => photoLook(room({ mood, strips, passage }));
+    const { level } = LAMPS.strips;
+    for (const none of [look(level).passage, look(level).strip[1], look(level).lines]) expect(none).toEqual([0, 0, 0]);
+    expect(look(level).lights.strips[1]).toBeGreaterThan(0);
+    for (let at = level; at < 1; at += 0.05) expect(look(at + 0.05).passage[1]).toBeGreaterThan(look(at).passage[1]);
+    look(1).passage.forEach((part, i) => expect(part).toBeCloseTo(look(1).lights.strips[i], 9));
+    // Oak slats have a breath of it from the start, as the ledges have.
+    expect(look(level, "slats").passage).toEqual(look(level, "slats").lights.strips);
   });
 
   it("lets a dimmer be felt evenly, and leaves a lamp that is off without light", () => {
