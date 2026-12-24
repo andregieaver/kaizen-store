@@ -41,14 +41,15 @@ async function opened({ fresh = true, answers = true, walks = true, tells = true
   const { photoRoom } = await import("./photo-room");
   const told: LightState[] = [];
   const settled = vi.fn();
+  const walked = vi.fn<PhotoHost["walks"]>(() => walks);
   const room = {
     ring: {}, options: { quality: "auto" }, first: new Promise(() => undefined), fresh: () => fresh, parts: () => ({ shown: [], ink: {} }), pictures: new Map(),
-    changed: () => undefined, turning: () => undefined, turned: () => undefined, settled, walks: () => walks, told: (state: LightState) => told.push(state),
+    changed: () => undefined, turning: () => undefined, turned: () => undefined, settled, walks: walked, told: (state: LightState) => told.push(state),
   } as unknown as PhotoHost;
   const photo = photoRoom({ extensions: { has: () => tells } } as unknown as THREE.WebGLRenderer, room);
   open.push(photo);
   photo.light("/light/1");
-  return { photo, told, settled };
+  return { photo, told, settled, walked };
 }
 /** The look of that number, once it is begun. */
 const begun = async (number: number) => {
@@ -176,6 +177,20 @@ describe("which look a visitor sees first", () => {
     await vi.waitFor(() => expect(told).toEqual(["coming", "weak"]));
     expect(photo.on()).toBe(false);
     expect(photo.leads()).toBe(false);
+  });
+
+  it("is not taken for too slow by the ordinary one's pictures where there is a graphics card: a walk through it is timed there, and longer", async () => {
+    for (const card of [true, null]) {
+      Object.assign(device, { card, looks: [] });
+      const { photo, told, walked } = await opened();
+      const look = await begun(1);
+      photo.hopeless();
+      expect(told).toEqual(card ? ["coming"] : ["coming", "weak"]);
+      if (!card) continue;
+      look.ready();
+      await vi.waitFor(() => expect(photo.on()).toBe(true));
+      expect(walked).toHaveBeenCalledExactlyOnceWith(expect.anything(), true);
+    }
   });
 });
 

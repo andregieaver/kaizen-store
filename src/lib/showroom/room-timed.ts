@@ -14,13 +14,13 @@ export function cardName(renderer: THREE.WebGLRenderer) {
 
 /**
  * The quickest of a few pictures, in milliseconds. The first also readies all that it is drawn with, and does not count. One more tells enough of a
- * device that is quick (`enough`), or far too slow: it holds the page still. Only one in between is asked again.
+ * device that is quick (`enough`), or far too slow: it holds the page still. Only one in between is asked again. `most`: for how long, in all.
  */
-export function quickestOf(renderer: THREE.WebGLRenderer, draw: () => void, enough = 2 * SMOOTH_DRAW): number {
+export function quickestOf(renderer: THREE.WebGLRenderer, draw: () => void, enough = 2 * SMOOTH_DRAW, most = 250): number {
   const gl = renderer.getContext();
   const dot = new Uint8Array(4);
   let quickest = Infinity;
-  for (let i = 0, spent = 0; i < 4 && quickest > enough && spent < 250; i += 1) {
+  for (let i = 0, spent = 0; i < 4 && quickest > enough && spent < most; i += 1) {
     const from = performance.now();
     draw();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);

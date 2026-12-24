@@ -163,6 +163,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let gone = false;
   const plan = planFor(setup.phone);
   const programs = keep(programsOf(renderer, undefined, setup.leads));
+  const card = cardName(renderer);
+  const page = new THREE.Vector2();
+  /** Metal and Vulkan make their own code of a program for each number of looks that smooths the edges, and a walk would stand still for it. */
+  const coded = /Metal|Apple|Vulkan/.test(card);
+  /** With how many looks at each dot that is done in a picture of so many dots. There it goes by the page, of which the finest such picture has this share of the dots each way. */
+  const edges = (dots: number, share = 1) => plan.edges(coded ? renderer.getDrawingBufferSize(page).x * page.y * share ** 2 : dots);
 
   // ---------------------------------------------------------------- what every surface is drawn with
 
@@ -171,7 +177,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // Read dot for dot, and the same on every device: no smoothing, no smaller copies.
   const chances = keep(new THREE.DataTexture(dice(), DICE_SIDE, DICE_SIDE));
   chances.needsUpdate = true;
-  const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: plan.edges, fine: plan.mirrored.fine })) : null;
+  const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: (dots) => edges(dots, plan.garden), fine: plan.mirrored.fine })) : null;
   const four = () => Array.from({ length: SUNNY }, () => new THREE.Vector4());
   const uniforms = {
     ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenAt: setup.garden.at, uGardenLit: garden.lit, ...garden.mirrored } : {}),
@@ -558,9 +564,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function use(material: THREE.Material, lot: number) {
     if (lot === 0) link();
     const { DULL, STILL, MIRRORS } = (material as THREE.RawShaderMaterial).defines;
-    const edges = moving?.samples ?? plan.edges(renderer.getDrawingBufferSize(size).x * size.y);
+    const walks = moving?.samples ?? edges(renderer.getDrawingBufferSize(page).x * page.y);
     // What the room looks like from its middle has no smoothed edges (lookRound).
-    for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [edges, 0] : [edges]) {
+    for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [walks, 0] : [walks]) {
       const since = performance.now();
       const stands = () => setup.leads() || performance.now() - walkedAt >= STANDS || performance.now() - since >= WAITS;
       do await later(setup.leads() ? 0 : TURN);
@@ -1098,7 +1104,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.getDrawingBufferSize(size);
     // By steps of eight dots: a new picture to draw in is made only where the change is worth one.
     const [w, h] = share > 0.995 ? [size.x, size.y] : [size.x, size.y].map((dots) => Math.max(8, 8 * Math.round((dots * share) / 8)));
-    const samples = thrift ? 2 : plan.edges(w * h);
+    const samples = thrift && !coded ? 2 : edges(w * h);
     if (!fits(moving, w, h) || moving!.samples !== samples) {
       moving?.dispose();
       moving = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
@@ -1274,7 +1280,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const passes = begun.then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
-    const most = QUICK[/Metal|Apple/.test(cardName(renderer)) ? "apple" : "others"], since = performance.now();
+    const most = QUICK[/Metal|Apple/.test(card) ? "apple" : "others"], since = performance.now();
     return Promise.race([passes.then(() => performance.now() - since < most), later(most).then(() => false)]);
   });
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
