@@ -69,7 +69,7 @@ export async function storeResolver(now = Date.now()): Promise<(host: string, pa
 
 /**
  * Adds the hourly totals (F4, D669) to each store's hour, in one statement; a store gone since is skipped. Kept 35 days (`pruneUsageDaily()`),
- * long enough for the watch's four weeks before.
+ * long enough for the watch's four weeks before. The rows are taken in the key's order, as in `addTraffic()`.
  */
 export async function addTrafficHours(hours: readonly TrafficHour[]): Promise<number> {
   if (hours.length === 0) return 0;
@@ -81,6 +81,7 @@ export async function addTrafficHours(hours: readonly TrafficHour[]): Promise<nu
     insert into commerce.store_traffic_hourly (store_id, hour, requests, server_errors, estimated)
     select v.store_id, v.hour, v.requests, v.server_errors, v.estimated from (values ${values}) as v(store_id, hour, requests, server_errors, estimated)
     where exists (select 1 from commerce.stores s where s.id = v.store_id)
+    order by v.store_id, v.hour
     on conflict (store_id, hour) do update
       set requests = commerce.store_traffic_hourly.requests + excluded.requests,
           server_errors = commerce.store_traffic_hourly.server_errors + excluded.server_errors,
@@ -91,7 +92,8 @@ export async function addTrafficHours(hours: readonly TrafficHour[]): Promise<nu
 
 /**
  * Adds the totals to the day's counts, in one statement. A batch the drain sends again after a failed answer counts twice: accepted, as
- * traffic is a soft limit and an estimate either way.
+ * traffic is a soft limit and an estimate either way. The rows are taken in the key's order, so two batches at once wait for each other
+ * and never deadlock (incident 63fe090f).
  */
 export async function addTraffic(totals: readonly TrafficTotal[]): Promise<number> {
   const rows = totals.flatMap((t) => [
@@ -107,6 +109,7 @@ export async function addTraffic(totals: readonly TrafficTotal[]): Promise<numbe
     insert into commerce.store_usage_daily (store_id, day, metric, value, estimated)
     select v.store_id, v.day, v.metric, v.value, v.estimated from (values ${values}) as v(store_id, day, metric, value, estimated)
     where v.store_id is null or exists (select 1 from commerce.stores s where s.id = v.store_id)
+    order by v.store_id, v.day, v.metric
     on conflict (store_id, day, metric) do update
       set value = commerce.store_usage_daily.value + excluded.value,
           estimated = commerce.store_usage_daily.estimated or excluded.estimated,

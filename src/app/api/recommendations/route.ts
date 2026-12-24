@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { clientAddress } from "@/lib/client-address";
 import { recommendRequest } from "@/lib/recommendations-schema";
 import { visitorKey } from "@/server/chat-turns";
 import { fail } from "@/lib/route-fail";
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
   const shop = await resolveSellingShop(parsed.data.store, parsed.data.market);
   // A private store (D339) recommends only to a visitor let in.
   if (!shop || (await lockedOut(shop.store))) return fail(404, "No such store.");
-  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const address = clientAddress(request.headers) || "unknown";
   if (!(await takeRecommendRequest(shop.store.id, visitorKey(address), "ask"))) return fail(429, "Too many requests. Try again in a moment.");
   try {
     const { items, arm, placement } = await recommendFor(shop.store, shop.market, parsed.data);
