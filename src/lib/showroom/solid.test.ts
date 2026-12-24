@@ -400,7 +400,7 @@ describe("the room as solid things", () => {
       const { plan, hung, solid } = room(count, "black", undefined, plaques);
       const [one] = plan.rooms;
       const leaf = leafOf(plan, plaques);
-      expect(levers(solid)).toHaveLength(leaf ? 15 : 0);
+      expect(levers(solid)).toHaveLength(leaf ? 123 : 0);
       if (!leaf) continue;
       const { wall, at, hinge } = leaf;
       const near = Math.min(at, wall.length - at) - LEAF.wide / 2;
@@ -422,7 +422,7 @@ describe("the room as solid things", () => {
       const moved = { ...plan, placements: plan.placements.map((p, i) => (i > 0 ? p : { ...p, room: one.index, nx: wall.nx, nz: wall.nz, x: wall.ox + at * wall.dx, z: wall.oz + at * wall.dz })) };
       const next = leafOf(moved, plaques);
       expect(next && next.wall.name === wall.name && Math.abs(next.at - at) < LEAF.wide).toBeFalsy();
-      expect(levers(solidRoom(moved, hung, { frames: "black", passage: "none", plaques }))).toHaveLength(next ? 15 : 0);
+      expect(levers(solidRoom(moved, hung, { frames: "black", passage: "none", plaques }))).toHaveLength(next ? 123 : 0);
     }
     expect([4, 6, 14, 20].some((count) => leafOf(room(count).plan, "beside") !== null)).toBe(true);
   });
