@@ -32,7 +32,7 @@ vec3 comes(vec3 p, vec3 n, vec3 L) {
   vec4 w = wallsAt(p);
   if (n.y < -0.5 && p.y > uHigh.y - 0.01) {
     vec4 off = max(vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z) - ${f(COVE.off)}, 0.0), way = 1.3 * off / (off * off + ${f(COVE.under ** 2)}) / (1.0 + 0.25 * off);
-    vec3 low = min(uStripLit.g / 60.0 / max(L.g, 1e-4), 3.0) * vec3(way.y - way.x, 0.0, way.w - way.z);
+    vec3 low = min(uStripLit[0].g / 60.0 / max(L.g, 1e-4), 3.0) * vec3(way.y - way.x, 0.0, way.w - way.z);
     return low / max(1.0, 0.25 * length(low));
   }
   if (abs(n.y) > 0.5) return vec3(0.0);
@@ -185,16 +185,17 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
   if (kind > 2.5) on.x = abs(on.x) - 0.14 - 0.12 * lot;
   return vec2(thin * (1.0 - smoothstep(0.35, 1.2, length(on / (kind > 2.5 ? vec2(0.034, 0.030) : vec2(0.095, 0.05 + 0.04 * lot))) + 2.5 * frays.x)) * (kind > 2.5 ? 1.0 : 0.6), 0.0);
 }
-// What only whoever stands before a wall sees: every half metre or so a grain of dust or a hair under the paint, lit from above like all that stands out from a wall, or, at the height works
-// hang from, a hole that was filled and painted over, a shade off and a little shinier.
+// What only whoever stands before a wall sees: here and there a grain of dust or a hair under the paint, lit from above like all that stands out from a wall, or, at the height works hang from, a
+// hole that was filled and painted over, hardly a shade off but shinier.
 void specked(inout Face s, vec2 q, float side, float much, float wide) {
   vec2 cell = vec2(0.55, 0.45), at = q / cell;
   vec4 luck = drawn(ivec2(floor(at)), 31 + int(side));
+  if (fract(29.0 * luck.w) > 0.4) return;
   at = (fract(at) - 0.1 - 0.8 * luck.xy) * cell;
   if (luck.z < 0.4 && abs(q.y - 1.8) < 0.45) {
     much *= (1.0 - smoothstep(0.0025, 0.004 + wide, length(at))) * min(1.0, 0.007 / max(wide, 0.007));
-    s.tone *= 1.0 - 0.12 * (luck.w - 0.3) * much;
-    s.rough *= 1.0 - 0.15 * much;
+    s.tone *= 1.0 - 0.04 * luck.w * much;
+    s.rough *= 1.0 - 0.25 * much;
     return;
   }
   vec2 size = vec2(luck.z > 0.75 ? 0.009 : 0.001, 0.0008) + 0.4 * wide;
@@ -202,22 +203,23 @@ void specked(inout Face s, vec2 q, float side, float much, float wide) {
   at /= size;
   s.tone *= 1.0 + 0.00028 / size.y * much * at.y * exp(-dot(at, at));
 }
-// The one thing in a room that came after its painters (marks.ts): a duct up the wall, painted over with it, or a black cable that two clips hold. Either stands out from the wall. So from aside
-// one sees its flank, and the less of the wall behind it: that is told from how far aside the eye is for each metre in. on: along the wall from its middle, and up from where it begins.
+// The one thing in a room that came after its painters (marks.ts): a duct up the wall, or a cable that two clips hold, and somebody went over either with the wall's own paint. It stands out from the
+// wall. So from aside one sees its flank, and the less of the wall behind it: that is told from how far aside the eye is for each metre in. on: along the wall from its middle, and up from where it begins.
 void loose(inout Face s, vec3 p, vec3 n, vec3 a, vec2 on, float which, float wide) {
   bool cable = which > 1.0;
   float held = min(abs(on.y - 0.5), abs(on.y - 1.8)), half_ = cable ? 0.0022 : 0.0095, blur = max(0.0003, 0.6 * wide);
-  bool clip = cable && held < 0.005;
-  if (clip) half_ = 0.0055;
+  if (cable && held < 0.005) half_ = 0.0055;
   // It was pulled straight and yet never hangs so but where it is held.
   if (cable) on.x += held * held / (held * held + 0.05) * (0.006 * sin(3.7 * on.y + 50.0 * which) + 0.002 * sin(11.0 * on.y));
   vec3 V = normalize(uEye - p);
   float aside = (cable ? 0.0045 : 0.011) * dot(V, a) / max(dot(V, n), 0.15), all = half_ + 0.5 * abs(aside), beyond = abs(on.x + 0.5 * aside) - all, much = (1.0 - edge(beyond, blur)) * min(1.0, 2.0 * all / max(wide, 0.001));
   // Little light comes in beside it.
-  s.tone = mix(s.tone * (1.0 - 0.25 * exp(-max(beyond, 0.0) / 0.007)), clip ? 0.8 * s.tone + 0.02 : cable ? vec3(0.017) : uTone[${id("wall")}].rgb, much);
-  s.rough *= mix(1.0, cable ? 0.6 : 0.9, much);
-  on.x += aside;
-  s.n = mix(s.n, n + 1.5 * a * sign(on.x) * smoothstep(-0.0025, 0.0, abs(on.x) - half_), much);
+  s.tone = mix(s.tone * (1.0 - 0.08 * exp(-max(beyond, 0.0) / 0.007) * min(1.0, 0.007 / max(wide, 0.007))), uTone[${id("wall")}].rgb, much);
+  s.rough *= mix(1.0, 0.9, much);
+  // Its flank is a tenth darker than the wall or a breath lighter, no more: a line as dark as a shadow close by would be, seen from across the room, is taken for a crack.
+  // Where a dot is wider than all of the flank it has that much less of it.
+  float flank = abs(aside) + 0.002, dot_ = max(wide, 0.0006);
+  s.n += 0.14 * sign(aside) * a * clamp((0.5 * (flank + dot_) - abs(on.x - sign(aside) * half_ + 0.5 * aside)) / dot_, 0.0, min(1.0, flank / dot_));
 }
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
@@ -259,13 +261,13 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // Up to the middle of its slider the grain is a roller's; from there on the wall is more and more one laid on by hand.
   float hand = smoothstep(1.0, 2.0, grain), roll = min(grain, 1.0) * (1.0 - 0.7 * hand);
   // Whoever stands right before a wall sees all of its grain. From two or three metres off a photograph hardly shows any, and from across the room none at all where the roller was full: an even
-  // one would be a pattern.
+  // one would be a pattern. And near by a wall is nothing but that grain and the light on it: its colour is one, and whatever is soft and broad in it looks like a picture laid over the paint.
   float near_ = smoothstep(3.7, 1.9, distance(uEye, p)), full = smoothstep(-0.06, 0.06, textureLod(uPlaster, q / 6.1 + 0.53 * side, 4.0).a - 0.5), grainy = mix(0.55 * mix(full, 1.0, near_), 1.0, smoothstep(0.0017, 0.0005, wide));
   // The roller goes up and down in lanes a hand's breadth or two wide, never quite upright. Only its grain begins anew in each. What one lane has more of paint than the next is told by nothing:
   // in a lamp's pool, on dark paint above all, a wall's sheen would be in stripes like brushed steel. It wanders in soft patches as wide as a step.
   float lane = floor((q.x + 0.05 * (fract(3.7 * side) - 0.5) * q.y) / 0.235 + 7.31 * side), laid = clamp(5.0 * cloud.y, -1.0, 1.0);
   // Nor does it lay the paint quite evenly from one thumb's breadth to the next.
-  s.tone *= 1.0 + 0.03 * grainy * (texture(uPlaster, q / 2.1 + 0.4 * side).r - 0.5);
+  s.tone *= 1.0 + 0.03 * grainy * (1.0 - near_) * (texture(uPlaster, q / 2.1 + 0.4 * side).r - 0.5);
   vec2 lean = vec2(0.0);
 
   // Beside a corner, under the ledge and over the floor the paint was cut in with a brush: smoother there, in a band as wide as the brush.
@@ -289,7 +291,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float stipple = roll * grainy * (0.9 + 0.4 * laid) * (1.0 - 0.6 * brushed) * (1.0 - 0.5 * filled);
   // In each lane its grain begins elsewhere: a wall shows no pattern that comes again.
   vec2 fine = textureGrad(uPlaster, q / 0.43 + vec2(0.37, 0.61) * lane, dFdx(q) / 0.43, dFdy(q) / 0.43).rg - 0.5;
-  lean += 0.105 * (stipple + 0.12 * hand) * fine;
+  lean += (0.105 + 0.075 * near_) * (stipple + 0.12 * hand) * fine;
   // Laid on by hand: the trowel's swells and ridges, lighter where it pressed.
   if (hand > 0.0) {
     vec2 stroke = texture(uPlaster, q / 2.6 + 0.17 * side).ba - 0.5;
@@ -298,17 +300,10 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     s.rough *= 1.0 - 0.12 * hand * stroke.y;
   }
   // And it dries uneven, a thumb's breadth high here and low there: where a lamp stands close over a wall, that is what one sees of its paint from across the room.
-  lean += 0.036 * roll * grainy * (texture(uPlaster, q / 2.3 + 0.41 * side).rg - 0.5);
+  lean += 0.036 * roll * grainy * (1.0 - 0.7 * near_) * (texture(uPlaster, q / 2.3 + 0.41 * side).rg - 0.5);
   // No wall is plane: over a metre or two it swells by a millimetre or two, more so where the roller was full. That is what the edge of a lamp's pool shows from across the room.
-  lean += (0.010 + 0.015 * full + 0.02 * near_) * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
-  if (near_ > 0.0) {
-    // From near one sees how unevenly it lies as well, and what has touched it: soft clouds a hand wide and less, as strong as near walls have them in photographs (a quarter to a third of a
-    // hundredth over 2 to 4 cm).
-    vec2 clouds = near_ * (texture(uPlaster, q / 0.55 + 0.29 * side).ba - 0.5);
-    lean += 0.04 * clouds;
-    s.tone *= 1.0 + 0.13 * clouds.x;
-    specked(s, q, side, near_, wide);
-  }
+  lean += (0.010 + 0.015 * full) * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
+  if (near_ > 0.0) specked(s, q, side, near_, wide);
   s.n = n - lean.x * a - lean.y * b;
   s.tone *= 1.0 - 0.008 * brushed * roll;
   s.rough *= 1.0 - 0.04 * brushed * roll + 0.05 * laid * roll;
@@ -329,8 +324,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     s.n += (0.28 + 0.22 * laid) * turned * to;
     s.rough *= 1.0 - 0.15 * turned;
   }
-  // Under the ledge no light comes into the joint.
-  s.tone *= 1.0 - 0.05 * (1.0 - smoothstep(0.0, max(0.006, wide), crease)) * min(1.0, 0.006 / max(wide, 0.006));
+  // Under the ledge no light comes into the joint: in photographs a line as fine as a hair, and the moulding looks nailed on because of it.
+  s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.003, 0.7 * wide), crease)) * min(1.0, 0.003 / max(wide, 0.003)) * (0.7 + 0.6 * laid);
   // The edge of an opening is eased, and worn by hands and by what is carried through it.
   if (door < 0.1) {
     float chip = 0.5 + 1.6 * (texture(uPlaster, vec2(p.x + p.z, p.y) / 0.6).r - 0.5), edge_ = max(0.0028, 1.2 * wide);

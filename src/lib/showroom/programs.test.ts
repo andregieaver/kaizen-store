@@ -99,6 +99,28 @@ describe("the graphics card's programs, made beside the page", () => {
     expect(started).toHaveLength(5);
   });
 
+  it("go on when one of them goes wrong or is thrown away: whoever waits is told, and nobody waits for ever", async () => {
+    const { renderer, started, finish, kept } = card();
+    const { compile } = renderer;
+    Object.assign(renderer, { compile: (mesh: THREE.Mesh, ...rest: [THREE.Camera]) => {
+      if ((mesh.material as THREE.Material).name === "lost") throw new Error("no graphics card any more");
+      return compile.call(renderer, mesh, ...rest);
+    } });
+    const programs = programsOf(renderer, 4);
+    const [thrown, room, lost, dull] = named("thrown", "room", "lost", "dull");
+    const [first, second, third, last] = [thrown, room, lost, dull].map((one) => programs.make([one]).catch((error: Error) => error.message));
+    kept.get(thrown)!.program = undefined;
+    kept.delete(thrown);
+    await finish();
+    expect(await first).toBe(false);
+    await finish("room");
+    expect(await second).toBe(true);
+    expect(await third).toBe("no graphics card any more");
+    await finish("dull");
+    expect(await last).toBe(true);
+    expect(started).toEqual(["thrown", "room", "dull"]);
+  });
+
   it("are each used once, one after the other, before their lot counts as made", async () => {
     const { renderer, finish } = card();
     const used: string[] = [];

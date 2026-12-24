@@ -45,7 +45,7 @@ uniform sampler2D uCard;             // the sheet all the plaques are on
 uniform vec2 uCardWide;              // how much of it one of them takes; where each lies is told with its work (uHung)
 uniform vec4 uTone[${STUFFS.length}];  // each stuff's colour, and how rough it is
 uniform vec2 uFine[${STUFFS.length}];  // how much of light it mirrors seen straight on, and its grain
-uniform vec3 uStripLit, uLensLit, uSkyLit, uAfter;
+uniform vec3 uStripLit[2], uLensLit, uSkyLit, uAfter;
 uniform vec3 uSunLit, uSunWay;       // the sun's light on what faces it, and the way to it
 uniform vec4 uRoof[2];               // the opening in each room's ceiling: its middle, and half its size
 uniform vec2 uPanes;                 // how long a pane of each is
@@ -361,15 +361,14 @@ void main() {
       // one who stands before it, it shows a third of its shine, and a dark picture is as deep as its paint.
       if (!glass) { varnish = much.y * mix(1.0, 0.33, beheld); gloss = vec3(mix(0.7, 0.12, beheld) + varnish); brightest = 4.0; }
     }
-    if (uBar <= 0.0) {
-      // Cloth goes on round its stretcher, and bends there: at its sides out of the light.
-      vec2 bend = vec2(turnsAt(in_.x, roundOf(q.y), wide), turnsAt(in_.y, roundOf(q.x), wide));
-      s.n = normalize(s.n + X * sign(q.x) * bend.x + vec3(0.0, sign(q.y) * bend.y, 0.0));
-      L *= 1.0 - 0.45 * bend.x;
-    } else {
-      // Between a painting and its frame there is a gap of a few millimetres, and it is dark.
-      vec2 lip = uHalf - uBar - abs(q);
-      L *= shadeInside(lip) * (1.0 - 0.65 * uPainted * (1.0 - smoothstep(0.0012, 0.0028, min(lip.x, lip.y))));
+    // Nobody sets a painting in its frame quite true: the dark gap between the two is another on each side, from hardly any to three millimetres, and wider towards one end.
+    vec2 lip = uHalf - uBar - abs(q), free = uBar > 0.0 ? lip - 0.003 * fract(0.618034 * float(uWork) + sign(q) * vec2(0.21, 0.34) + 0.2 * vAt.yx) : in_;
+    // Cloth goes on round its stretcher, and bends there: at its sides out of the light. In a frame one still sees that it does.
+    vec2 bend = sign(q) * vec2(turnsAt(free.x, roundOf(q.y), wide), turnsAt(free.y, roundOf(q.x), wide)) * (uBar > 0.0 ? 0.35 * uPainted : 1.0);
+    s.n = normalize(s.n + X * bend.x + vec3(0.0, bend.y, 0.0));
+    if (uBar <= 0.0) L *= 1.0 - 0.45 * abs(bend.x);
+    else {
+      L *= shadeInside(lip) * (1.0 - 0.7 * uPainted * (1.0 - smoothstep(-0.0005, 0.0007, min(free.x, free.y))));
       if (!glass) L *= shadeUnder(q, sign(dot(X, uMiddle[uDoor.x > 0.0 && vPlace.z < uDoor.w ? 1 : 0] - vPlace)), uSunLit.g > 0.0 ? 0.55 : 0.3);
     }
   } else if (mount) {
@@ -421,7 +420,8 @@ void main() {
   if (${is("floor")}) L *= standing(vPlace, wide);
 #endif
 #endif
-  if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
+  // This light comes from half the room: the grain of paint, which a lamp close over the wall draws, all but goes in it.
+  if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, ${is("wall")} ? mix(N, s.n, 0.5) : s.n, L);
   if (${is("wall")} && silver < 0) L *= besideWorks(vPlace, int(vNear.w + 0.5));
 #endif
   vec3 faces = s.n, others = vec3(0.0), instead = vec3(0.0);  // the way it faces for the light on it; what lamps add to that from close by; and what stands for it where it lies far off
@@ -506,8 +506,8 @@ void main() {
   vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
   float rough = max(s.rough, sqrt(plate.spreads)), f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
-  // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it has a picture of the rooms.
-  bool lined = uLined && ${is("lacquer")};
+  // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it has a picture of the rooms. The passage's ceiling is satin, and never has one.
+  bool lid = ${is("lacquer")} && rough > 0.1, lined = uLined && ${is("lacquer")} && rough < 0.1;
   vec3 rooms_ = vec3(0.0);
   if (lined) rooms_ = passageSeen(p, reflect(-V, n));
 #endif
@@ -742,7 +742,13 @@ void main() {
 #endif
       around = 0.62 * min(swapped ? instead : L, vec3(uUsual));
       // On a walk that is not all: what stands opposite is lighter or darker. A rough wall throws the look about, and a little steeper than it came.
-      if (uRest < 0.5 && !APART) opposite = roundSeen(p, reflect(-v, n) + (matt ? 0.14 : 0.0) * n, 1.0, around); else opposite = around;
+      vec3 at_ = p, to = reflect(-v, n) + (matt ? 0.14 : 0.0) * n;
+#if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
+      float part = lid ? outOf(at_, to) : 1.0;
+#else
+      const float part = 1.0;
+#endif
+      if (uRest < 0.5 && !APART) opposite = mix(around, roundSeen(at_, to, 1.0, around), part); else opposite = around;
     }
     // And on from there: how much of what it mirrors is seen, and which way the ray goes.
 #ifdef MATT
@@ -796,7 +802,7 @@ void main() {
       }
 #if defined(LACQUER) && !defined(WORK) && !defined(DULL)
       // Fine scratches and dust in the lacquer light up round a lamp mirrored in it. No ray may add much of that light by itself, or it would stay as a white dot.
-      if (first && ${is("lacquer")} && wide < 0.005) dust = (0.006 + 0.03 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.0022, 0.0009, wide)) * smoothstep(0.005, 0.003, wide);
+      if (first && ${is("lacquer")} && rough < 0.1 && wide < 0.005) dust = (0.006 + 0.03 * step(0.985, speck(vPlace * 640.0)) * smoothstep(0.0022, 0.0009, wide)) * smoothstep(0.005, 0.003, wide);
 #endif
       // Of the lamps' gleam on a floor a matt wall has no picture, nor has oak: one ray in hundreds would find it, and leave a white dot on a dark wall.
       if ((SENDS || THING || HUNG) && (dust > 0.0 || k < passed + 2 && k < 4 && rough > (uRest > 0.5 ? ${f(POLISHED)} : 0.06) && rough < 0.46 && !(matt && !first && soft > 0.3) && !(plain && below))) {

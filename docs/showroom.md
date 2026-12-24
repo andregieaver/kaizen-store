@@ -72,7 +72,8 @@ designs come later.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
   leaves out exactly that, and `straight.test.ts` holds the two together. The strips over the ledge start out at a twentieth of what their dimmer gives
-  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls; with ours so, wide views in the evening got 85 to 91 of 100 from judges who gave real photographs 88 to 97. A spot's beam falls off as such lamps are measured to (`beam()` in
+  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls; with ours so, wide views in the evening got 85 to 91 of 100 from judges who gave real photographs 88 to 97. Those along the foot and the head of a black passage's lining start out dark: a bright, even line at its foot
+  was the first thing judges held against it. Turned up they shine a little unevenly, as a real strip does (`uneven()` in `film.ts`): the lights are added up once, and then what lies in the passage (`within()`) gets its own strips' share. A spot's beam falls off as such lamps are measured to (`beam()` in
   `solid.ts`), so the pools on a wall run into each other; the lamps and lit strips a dull floor mirrors are worked out too (`gleam()`), for a
   ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
   (`cameraFor()`), further down for a picture full of sky or sun (`closesFor()`), and by up to 1.3 stops further open, over about a second, where
@@ -96,9 +97,10 @@ designs come later.
   middle of *Wall grain*, a wall laid on by hand at its end. What paint mirrors is taken off its own colour, so its mean stays the owner's, which is all the stored light knows. How
   much a wall varies is measured on plain gallery walls in photographs: hardly at all from across the room, and within three metres a quarter to a third of a hundredth over two to four
   centimetres, with a nib, a hair or a filled hole here and there. What else is on it is placed by `marks.ts` from the room's own numbers and never beneath a work or a label: a few
-  mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a painted duct or a black cable from a socket up to the ceiling. All of it is
+  mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a duct or a cable from a socket up to the ceiling, painted over with the wall (a black cable, seen from across a white room, was taken for a crack). All of it is
   drawn, not built, so none of it needs new light. The sides of the well under the roof's glass are drawn 28 % darker than the ceiling's paint (`wellNear`), as if dusty: in the
-  ceiling's own white a camera would press them flat by day. The stored light is not told of it.
+  ceiling's own white a camera would press them flat by day. The stored light is not told of it. A passage lined with lacquer mirrors with its sides alone: its ceiling is satin
+  black (`LID` in `glsl/wood.ts`). As lacquer it showed whoever stood in a room the work on the far wall once more, upside down over itself, and looked like a house built wrong.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone (blocks of 7 by 42 cm), marble, dark limestone and
   chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade of
   its own, and nothing repeats in two rooms. One coat of finish lies over them all: from piece to piece it hardly differs, so a wall, a doorway or a work stands whole in it. No two
@@ -201,6 +203,9 @@ designs come later.
   is first seen, and each time the room opens. *Add to cart* is for a product that needs no choice; any other links to its page. The
   plaque painted on the wall names a price only where every shopper is shown the same. Where it hangs under its work, whoever steps up to the
   work has it in view as well (`standpoint()`).
+- **A plaque is set as a museum prints one** (`plaques()` in `textures.ts`, the same in both looks): the title heavy, a name close under it, then after a little
+  air what the work is, its year on a line of its own, and what it costs at the card's foot; ragged right, in the store's own typeface or, without one, the device's
+  Helvetica or its twin (`labelType()`). One size of type serves all the plaques of a room, the largest that breaks few of their titles (`plaqueShare()`).
 - **A work that is sold (D1052)** is one the store's stock calls sold out (`isSold()`). It keeps hanging, with a red sticker
   (`SHOWROOM_STICKER_RED`) under it on the still picture, over its plaque in the room (`Room.setSold()`, one draw for all of them) and
   on its label in place of the stock's sentence. The words are `stickerWords()`: the owner's (`ShowroomBlock.stickerText`, translated

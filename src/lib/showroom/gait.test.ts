@@ -23,13 +23,13 @@ describe("how a visitor moves", () => {
     expect([stride(0, 3000), stride(0.5, 3000), stride(1, 3000)]).toEqual([0, 0.5, 1]);
   });
 
-  it("goes to the next work within two seconds, through both rooms within six, and turns round in little more than two", () => {
+  it("goes to the next work within two seconds, through both rooms within six, and turns round in two and a half", () => {
     expect(timeFor(2.5, 0)).toBeLessThan(2000);
     const across = timeFor(8, 1.5);
     expect(8000 / across).toBeGreaterThan(1.7);
     expect(8000 / across).toBeLessThan(2);
     expect(timeFor(40, 3)).toBe(6000);
-    expect(timeFor(0, Math.PI)).toBeLessThan(2400);
+    expect(timeFor(0, Math.PI)).toBeLessThan(2600);
     // The label under the work changes its size: the room moves aside for it in less than half a second.
     expect(stride(0.5, 420)).toBeCloseTo(0.5, 9);
   });

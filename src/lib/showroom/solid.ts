@@ -107,7 +107,7 @@ export const LEDGE = { under: 0.2, thick: 0.03, deep: 0.11 };
 export const SKIRT = { high: 0.07, thick: 0.012 };
 /**
  * The passage's lining ends so high over the floor and so far under the ceiling, before a dark recess so deep. Behind its edge there lies a lit strip so wide, and of such a strength that
- * the way between two rooms is a third as bright as their walls when the strips on the ledges are all but dark, as they start out in the evening.
+ * the way between two rooms is a third as bright as their walls when the strips on the ledges are all but dark, as they start out in the evening (black lacquer's start out dark: photoLook).
  */
 export const LIT = { high: 0.07, deep: 0.04, wide: 0.012, power: 6 };
 /**

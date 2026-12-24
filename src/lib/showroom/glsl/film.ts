@@ -96,16 +96,38 @@ in vec3 position;
 out vec2 vUv;
 void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
-/** Every kind of lamp's light, each with its dimmer and its colour, added up. */
+/**
+ * Every kind of lamp's light, each with its dimmer and its colour, added up. What lies in the passage has its own strips' light (`uOwn`) in place of the others' (`within` in `straight.ts`): `uRun` says
+ * where along the passage they lie, how far they reach from there and how far they are from its middle, and `uCell` and `uPlace` which place each dot of the sheet is, across it and along it.
+ *
+ * The tracer's strips shine as evenly as a line is drawn, and that is what gives them away. A real one's rows run together but not quite, one length of it is a little brighter than the next,
+ * its ends are dark, and right under the lining's edge its light is softer than a hand further out. Further off all that runs together. What comes into the passage from the strips on the ledges
+ * is a faint, even light: only what is more than that is its own.
+ */
 export const MIX_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uLow, uFull;
-uniform vec3 uWeight;
+uniform vec3 uWeight, uOwn, uRun;
+uniform vec4 uCell;
+uniform vec2 uPlace[3];
 ${LIGHT_OF}
-void main() { outColor = vec4(lightOf(uLow, uFull, vUv) * uWeight, 1.0); }`;
+float uneven(vec2 p) {
+  float off = max(uRun.z - abs(p.x), 0.0), rest = uRun.y - abs(p.y - uRun.x), joint = p.y - uRun.x - 0.23 * uRun.y * sign(p.x);
+  float rows = 0.15 * sin(13.0 * p.y + 1.7 * p.x + 2.0 * sin(5.0 * p.y)) * exp(-8.0 * off * off), lengths = 0.05 * smoothstep(-0.02 - off, 0.02 + off, joint);
+  float ends = 0.5 * (1.0 - smoothstep(0.0, 0.25, rest)) * smoothstep(-0.15, 0.0, rest);
+  return (1.0 + rows - lengths) * (1.0 - ends) * mix(0.25, 1.0, smoothstep(0.0, 0.1, off));
+}
+void main() {
+  vec3 light = lightOf(uLow, uFull, vUv), much = uWeight;
+  if (uRun.y > 0.0) {
+    vec2 q = (gl_FragCoord.xy - uCell.xy - 0.5) / max(uCell.zw - 1.0, 1.0);
+    much = (uOwn * uneven(uPlace[0] + q.x * uPlace[1] + q.y * uPlace[2]) - uWeight) * max(1.0 - 0.5 / max(light.g, 1e-4), 0.0);
+  }
+  outColor = vec4(light * much, 1.0);
+}`;
 
 /**
  * What is seen through the glass of the roof and the windows moves while the room stands still, so it is drawn by itself (`Outside` in

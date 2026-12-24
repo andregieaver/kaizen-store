@@ -80,33 +80,43 @@ export function programsOf(renderer: Maker, processors = navigator.hardwareConcu
   let making: Job[] = [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   let gone = false;
-  const programOf = (material: THREE.Material) => (renderer.properties.get(material) as { currentProgram: Program }).currentProgram;
+  const programOf = (material: THREE.Material) => (renderer.properties.get(material) as { currentProgram: Program | undefined }).currentProgram;
 
   function begin(job: Job) {
     renderer.compile(new THREE.Mesh(shape, job.material), camera);
-    const program = programOf(job.material);
-    job.done = telling ? () => program.isReady() : fence(renderer);
+    const program = programOf(job.material)!;
+    // One whose material was thrown away meanwhile is never said to be ready.
+    job.done = telling ? () => !program.program || program.isReady() : fence(renderer);
     making.push(job);
   }
   function finish({ material, end }: Job) {
     const program = programOf(material);
-    const wrong = refused(renderer, program.program!);
+    if (!program?.program) return end(false);
+    const wrong = refused(renderer, program.program);
     if (wrong) return end(new Error(wrong));
     // Asked now, so that the first picture drawn with it has nothing left to ask.
     program.getUniforms();
     program.getAttributes();
     end(true);
   }
+  /** What goes wrong with one is told to whoever waits for it, and the others go on: thrown out of here, it would leave all of them waiting for ever, without a word. */
+  function tried(job: Job, step: (job: Job) => void) {
+    try {
+      step(job);
+    } catch (error) {
+      job.end(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
   function look() {
     timer = undefined;
     const done = making.filter((job) => job.done());
     making = making.filter((job) => !done.includes(job));
-    done.forEach(finish);
+    done.forEach((job) => tried(job, finish));
     const breath = !telling && done.length > 0;
     while (!breath && making.length < hands() && waiting.length > 0) {
       const job = waiting.shift()!;
       // What nobody wants any more is not begun. What is begun cannot be called back.
-      if (job.wanted()) begin(job);
+      if (job.wanted()) tried(job, begin);
       else job.end(false);
     }
     if (!gone && making.length + waiting.length > 0) timer = setTimeout(look, breath ? BREATH : LOOK);

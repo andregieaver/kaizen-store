@@ -49,8 +49,11 @@ export interface PhotoHost {
   turned: () => void;
   /** It is known now whether the light the room opened with is there. */
   settled: () => void;
-  /** Whether this device can walk through the look, which nobody has seen yet: `picture` draws a walk's. */
-  walks: (picture: (camera: THREE.PerspectiveCamera, open: number, pace: { share: number; thrift: boolean }) => void) => boolean;
+  /**
+   * Whether this device can walk through the look, which nobody has seen yet: `picture` draws a walk's. `carded`: it has a graphics card, and that one
+   * picture took long says nothing: a Mac's can have something else to do.
+   */
+  walks: (picture: (camera: THREE.PerspectiveCamera, open: number, pace: { share: number; thrift: boolean }) => void, carded: boolean) => boolean;
   told?: (state: LightState) => void;
 }
 
@@ -158,7 +161,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       weak ??= !room.walks((...how) => {
         pictures(held!.photo);
         held!.photo.tried(...how);
-      });
+      }, card === true);
       if (weak) return leave();
     }
     take(boxes !== null);
@@ -343,9 +346,9 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     /** In how many milliseconds a finished picture is to be shown again, for what goes on moving behind the glass; 0: nothing does, and nothing is drawn any more. */
     lives: (camera: THREE.PerspectiveCamera) => held?.photo.lives(camera, onBattery()) ?? 0,
     enough: (count: number) => held?.photo.enough(count),
-    /** The ordinary look alone takes so long here that nobody could walk through this one: it is not even made, nor tried, which would hold the page up for seconds. */
+    /** The ordinary look alone takes so long here that nobody could walk through this one: it is not even made, nor tried, which would hold the page up for seconds. Where there is a graphics card that is not believed. */
     hopeless() {
-      if (weak !== null) return;
+      if (weak !== null || card === true) return;
       weak = true;
       if (!asked) return;
       turn += 1;

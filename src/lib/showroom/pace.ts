@@ -19,7 +19,7 @@ const LEFT_ALONE = 900;
 export interface Pace {
   /** The share of the dots each way that the next picture is drawn with. */
   share: number;
-  /** The fewest dots were still too many: mirrors in mirrors are left out as well, and half of the smoothing of edges. */
+  /** The fewest dots were still too many: mirrors in mirrors are left out as well, and where that costs nothing else half of the smoothing of edges. */
   thrift: boolean;
   /** The mean time between the pictures looked at so far, and how many they are. */
   mean: number;

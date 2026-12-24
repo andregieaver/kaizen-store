@@ -52,6 +52,12 @@ if (view.calm)
     window.requestAnimationFrame = (draw) => (window.room?.describe().photo?.mirrored > 0 ? ask(draw) : window.setTimeout(() => ask(draw), 500));
   });
 const opened = Date.now();
+// A view takes a minute or two. Where it takes longer, the page says every two minutes how far it is, or a machine that stands still would tell nobody what it waits for.
+const waits = setInterval(async () => {
+  const asked = page.evaluate(() => JSON.stringify({ when: window.when, photo: window.room?.describe().photo })).catch((error) => error.message);
+  const far = await Promise.race([asked, new Promise((go) => setTimeout(() => go("the page does not answer"), 20_000))]);
+  console.log(`${view.name}: not done after ${Math.round((Date.now() - opened) / 1000)} s, ${far}; the page said: ${wrong.join(" ") || "nothing"}`);
+}, 120_000);
 await page.goto(`http://localhost:${server.address().port}/index.html?room=${view.room}&more=${encodeURIComponent(more)}${view.light ? `&light=${view.light}` : ""}`);
 const card = await page.evaluate(() => {
   const gl = document.createElement("canvas").getContext("webgl2");
@@ -94,5 +100,6 @@ if (missing.length > 0) throw new Error(`Not there: ${[...new Set(missing)].join
 written(view.name, picture);
 console.log(`${view.name}: the look was there after ${look} s and what it mirrors after ${mirrors} s, ${samples} pictures added up in ${Math.round((Date.now() - began) / 1000)} s${wrong.length ? `; the page said: ${wrong.join(" ")}` : ""}`);
 if (clock) console.log(await alone(browser, page, view.only));
+clearInterval(waits);
 await browser.close();
 server.close();
