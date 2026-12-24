@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { looseOf, MARK_KINDS, MARKS, markNumbers, marksOf, platesAmong } from "./marks";
 import { PLAQUE, plaquePlace, PROUD } from "./options";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { CARD, LEAF, leafOf, SKIRT, solidRoom } from "./solid";
 
 /** What was mended on a gallery's walls (D1080): a place gone over again beside a work is a sign of life, one behind its plaque a fault. */
@@ -175,6 +176,16 @@ describe("what somebody ran up a wall after the painters", () => {
     expect(cables).toBeLessThan(32);
     expect(new Set(kinds(true))).toEqual(new Set([0]));
     expect(looseOf(plan, "beside", [17, 91])).toEqual(looseOf(plan, "beside", [17, 91]));
+  });
+
+  it("is painted over with the wall, and nothing of it is much more than a tenth darker than that: a dark line from across the room is taken for a crack", () => {
+    const loose = /void loose\([\s\S]+?\n\}/.exec(PHOTO_FRAGMENT)![0];
+    expect(loose).not.toMatch(/vec3\(0/);
+    const [beside, lean] = [/s\.tone \* \(1\.0 - ([\d.]+) \* exp/, /s\.n \+= ([\d.]+) \* sign\(aside\)/].map((words) => Number(words.exec(loose)![1]));
+    expect(beside).toBeLessThan(0.12);
+    // Its flank leans away from the middle of the room, where the light is (`comes`): so much for each metre to there.
+    const towards = Number(/return vec3\(0\.0, 0\.95, 0\.0\) \+ ([\d.]+) \* \(aside/.exec(PHOTO_FRAGMENT)![1]);
+    for (const metres of [2, 3.5, 6]) expect((1 - lean * towards * metres) / Math.hypot(1, lean), `${metres} m from the middle`).toBeGreaterThan(0.88);
   });
 
   it("is not there where every wall is full", () => {
