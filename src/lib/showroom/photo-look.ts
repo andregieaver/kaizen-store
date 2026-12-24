@@ -51,8 +51,8 @@ interface Mood {
  */
 const MOODS: Record<MoodKey, Mood> = {
   daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.004, 0.24], halo: [0, 0.0095] }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.01, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0088, 0.0111, 0.0148], low: [0.021, 0.0165, 0.018] }, lamps: { spots: [1, 1.56], strips: [0.015, 0.3], halo: [0, 0.028] }, white: 0.8, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, white: 0.8, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0088, 0.0111, 0.0148], low: [0.021, 0.0165, 0.018] }, lamps: { spots: [1, 1.56], strips: [0.015, 0.3], halo: [0, 0.028] }, white: 0.5, bright: 1.3, deep: 1, glow: 0.04, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, corners: 0.08 },
 };
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
@@ -164,10 +164,10 @@ function gives(options: RoomOptions): number {
 }
 
 /**
- * By day a camera takes a pale wall for white, for most of the way: chalk is a warm paint, and by daylight alone it is still nearly white. Of a
+ * By day a camera takes a pale wall for white, for most of the way: chalk is a warm paint, and by daylight alone it is still white. Of a
  * paint with a colour of its own it takes nothing, or green walls would turn all else pink.
  */
-const PALE = 0.5;
+const PALE = 0.85;
 function paleOf(paint: Triple): Triple {
   if (Math.max(...paint) <= 0) return [1, 1, 1]; // pitch black has no colour to be taken for white
   const own = by(paint, 1 / brightness(paint));
@@ -178,17 +178,21 @@ function paleOf(paint: Triple): Triple {
 const USED = 0.2;
 /** And so much of the warmth the camera leaves in the lamps' own white lies on the works too: with none of it they are blue beside a wall that has it all. */
 const SHARED = 0.5;
+/** A camera guesses its white anew in every room and is never quite right: at most so far off to the warm or the cold side. By daylight a guess that far off is hardly seen, by lamplight it is. */
+const GUESSED = { day: 0.015, lamps: 0.07 };
 /**
  * How far the camera opens and the light it takes for white, by the light the works hang in: with the lamps as they are now, and as they are
  * at first. An owner who dims them all sees the room get darker, but by less than its light does: any camera, and any eye, opens up. Its white
  * is that of the lamps' first colours: one that made up for pink lamps would turn the daylight beside them green. And it is that of the daylight
  * itself, whatever the room makes of it: one that made up for an oak floor showed the black bars in the roof, which the sky alone lights, as navy.
+ * By lamplight it leaves a good part of the lamps' warmth, as photographs of an evening do, in each showroom a little more or less: `own` is a number
+ * of its own, from -1 to 1.
  *
  * Among dark walls it opens further, as an eye does that has got used to them: they stay dark, but there is a room to be seen. What hangs
  * there would then be too bright: `works` is how much of the light on it counts, as who hangs a dark room turns its spots down. And `usual`,
  * the light that comes out as a well lit white wall, is then so much less.
  */
-export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): { open: number; white: Triple; usual: number; deep: number; dim: number; works: number; cast: Triple } {
+export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt, own = 0): { open: number; white: Triple; usual: number; deep: number; dim: number; works: number; cast: Triple } {
   const colours = Object.fromEntries(LAMP_NAMES.map((key) => [`${key}Colour`, LAMPS[key].colour])) as Partial<RoomOptions>;
   const levels = Object.fromEntries(LAMP_NAMES.map((key) => [key, LAMPS[key].level])) as Partial<RoomOptions>;
   const felt: Felt = { ...there, sky: plainly("sky", there.sky), sun: plainly("sun", there.sun) };
@@ -199,9 +203,12 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt): {
   // By day the sky in the roof and the sun on the floor keep it from opening as far.
   const further = Math.min(2.3, -0.5 * Math.log2(pale)) * (look.sun[1] > 0 ? 0.5 : 1);
   const usual = light / 2 ** further;
-  const paint = look.sun[1] > 0 ? paleOf(madeOf(options).wall.tone) : [1, 1, 1];
-  const taken = plain.map((c, i) => (1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) * paint[i]) as Triple;
-  const left = plain.map((c) => (c / white / (1 + (c / white - 1) * look.white)) ** SHARED) as Triple;
+  const day = look.sun[1] > 0;
+  const paint = day ? paleOf(madeOf(options).wall.tone) : [1, 1, 1];
+  const guess = own * (day ? GUESSED.day : GUESSED.lamps);
+  const warmer: Triple = [1 + guess, 1, 1 - 2.2 * guess];
+  const taken = plain.map((c, i) => ((1 + (USED * (now[i] / light) + (1 - USED) * (c / white) - 1) * look.white) * paint[i]) / warmer[i]) as Triple;
+  const left = plain.map((c, i) => ((c / white / (1 + (c / white - 1) * look.white)) * warmer[i]) ** SHARED) as Triple;
   return {
     open: Math.log2(look.bright / (light ** 0.6 * start ** 0.4)) + further,
     white: taken,
