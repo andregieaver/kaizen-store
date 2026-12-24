@@ -51,24 +51,23 @@ float turnedTo(vec3 p, vec3 n, vec3 to, vec3 L) {
 vec3 sunAlong(vec3 p, vec3 d) {
   d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
   bool door = uDoor.x > 0.0;
-  int i = door && p.z < 0.5 * (uDoor.z + uDoor.w) ? 1 : 0;
-  if (door && p.z < uDoor.z - 0.001 && p.z > uDoor.w + 0.001) {
-    // Out of the passage by one of its two ends. The rooms' own walls lie right at them, and are not in it.
-    i = d.z > 0.0 ? 0 : 1;
-    p += d * (((i == 0 ? uDoor.z : uDoor.w) - p.z) / d.z);
+  if (door && p.z < uDoor.z - 0.001) {
+    // There is none in the second room (patch.ts), so only a way out of the passage by its other end finds any. The rooms' own walls lie right at both, and are not in it.
+    if (p.z < uDoor.w + 0.001 || d.z < 0.0) return vec3(0.0);
+    p += d * ((uDoor.z - p.z) / d.z);
     if (abs(p.x) > uDoor.x || p.y < 0.0 || p.y > uDoor.y) return vec3(0.0);
   }
-  vec4 w = uWalls[i], roof = uRoof[i];
+  vec4 w = uWalls[0], roof = uRoof[0];
   vec3 t = (vec3(d.x > 0.0 ? w.y : w.x, d.y > 0.0 ? uHigh.y : 0.0, d.z > 0.0 ? w.w : w.z) - p) / d;
   float far = min(t.x, min(t.y, t.z));
   bool low = far == t.y;
   vec3 q = p + d * far, n = low ? vec3(0.0, -sign(d.y), 0.0) : far == t.x ? vec3(-sign(d.x), 0.0, 0.0) : vec3(0.0, 0.0, -sign(d.z));
   float facing = dot(n, uSunWay);
   // What finds the opening to the other room goes on through it.
-  if (facing <= 0.0 || door && !low && abs(q.x) < uDoor.x && q.y < uDoor.y && abs(q.z - (i == 0 ? uDoor.z : uDoor.w)) < 0.002) return vec3(0.0);
+  if (facing <= 0.0 || door && !low && abs(q.x) < uDoor.x && q.y < uDoor.y && abs(q.z - uDoor.z) < 0.002) return vec3(0.0);
   vec2 at = q.xz + uSunWay.xz * (uHigh.x - q.y) / uSunWay.y - roof.xy, in_ = step(vec2(uRim.x - roof.z, uRim.z - roof.w), at) * step(at, vec2(roof.z - uRim.y, roof.w - uRim.w));
   // The bars are too thin for a blurred mirror to show: they only take their share.
-  return uSunLit * facing * in_.x * in_.y * (i > 0 ? nextDoor(at) : 1.0) * (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes[i]) * (low ? uTone[${id("floor")}].rgb : uTone[${id("wall")}].rgb + bleach(uTone[${id("wall")}].rgb));
+  return uSunLit * facing * in_.x * in_.y * (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes.x) * (low ? uTone[${id("floor")}].rgb : uTone[${id("wall")}].rgb + bleach(uTone[${id("wall")}].rgb));
 }
 // What a matt surface mirrors of the light around it, all blurred into one: a wall's faint bloom, stronger along it than straight on.
 float bloom(float f0, float rough, float c) {

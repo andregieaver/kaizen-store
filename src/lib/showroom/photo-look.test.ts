@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { openingOptions } from "./opening";
 import { FRAME_LOOKS, LAMP_NAMES, LAMPS, whiteMetal } from "./options";
 import type { MoodKey, RoomOptions, Triple } from "./options";
-import { barsOf, cameraFor, glowOf, labelTone, LIGHTS, madeOf, onSheet, photoLook, railsOf, tracedColours } from "./photo-look";
+import { barsOf, cameraFor, glowOf, labelTone, LIGHTS, madeOf, onSheet, photoLook, railsOf, thrownMore, tracedColours } from "./photo-look";
 import type { Felt } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 
@@ -143,6 +143,16 @@ describe("the photoreal look's camera", () => {
     // Beside a white room, whose ledge gives its walls a breath of warmth that no green or clay wall leaves in it.
     expect(red / plainRed).toBeGreaterThan(0.94);
     expect(blue / plainBlue).toBeLessThan(1.075);
+  });
+
+  it.each(tinted)("has floor and walls throw about all of the sun once it is out, and no more than at all times while it is veiled (%s)", (_, felt) => {
+    const [there, always] = [felt.sun ?? ([0.1, 0.1, 0.1] as Triple), onSheet("sun", look.lights.sun, felt.sun)];
+    expect(thrownMore(look.lights.sun, 0.06, felt.sun)).toEqual([0, 0, 0]);
+    // One number on the sheet, the green of it, stands for all three.
+    const more = thrownMore(look.lights.sun, 1, felt.sun).map((c, i) => (c * there[1]) / (always[i] * there[i]));
+    for (const one of more) expect(one).toBeCloseTo(4, 5);
+    const [red, , blue] = thrownMore(look.lights.sun, 0.7, felt.sun);
+    expect(red).toBeGreaterThan(blue);
   });
 
   it.each(tinted)("takes back hue, not light, and only the daylight's (%s)", (_, felt) => {

@@ -191,6 +191,14 @@ export function onSheet(name: LightName, light: Triple, felt: Triple | undefined
   return by(by(light, back), brightness(felt) / brightness(by(felt, back)));
 }
 
+/**
+ * With the sun out floor and walls throw about all of it, and not only what the sheets have at all times (`THROWN`): beside a patch that lit nothing round it the patch was taken for one laid on.
+ * A place on the sheet has one number for that, the green of the sun's light there. This is what the number is multiplied by, in the colour the works feel, where `through` of the sun is let by.
+ */
+export function thrownMore(light: Triple, through: number, felt: Triple = FELT.sun): Triple {
+  return by(by(onSheet("sun", light, felt), felt), Math.max(0, through / THROWN - 1) / Math.max(1e-4, felt[1]));
+}
+
 /** How deep the shadows are shown in a room that gives no light back at all (`deep` in `Mood`): opened, until its walls can be read. */
 const OPENED = 0.7;
 /** And what an eye does in such a room while nothing lit is before it (`widensFor` in straight.ts): it opens by so many stops, and tells its shadows apart by as much more. */

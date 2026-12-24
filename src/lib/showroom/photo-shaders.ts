@@ -50,6 +50,9 @@ uniform sampler2D uBoxes, uPieces, uHung, uLight, uFloor, uOak, uSkyLow, uPlaste
 uniform sampler2DArray uSmall;       // the works, small, for what mirrors them
 uniform sampler2D uCard;             // the sheet all the plaques are on
 uniform float uCardFine;             // how many of its dots go to a metre of a plaque, for what mirrors them: a little fewer, or it would swarm
+uniform mat4 uThrown;                // what is made of the four numbers a place has on that sheet: its light; and of the fourth, how much of the sun's comes there, what floor and walls throw about
+                                     // of a sun that is out, beyond what the sheet has of it at all times (photo-look.ts, thrownMore)
+vec3 lightAt(vec2 at) { return (uThrown * textureLod(uLight, at, 0.0)).rgb; }
 uniform vec4 uTone[${STUFFS.length}];  // each stuff's colour, and how rough it is
 uniform vec2 uFine[${STUFFS.length}];  // how much of light it mirrors seen straight on, and its grain
 uniform vec3 uStripLit[2], uLensLit, uSkyLit, uAfter;
@@ -277,9 +280,9 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
   if (much <= 0.0) return 0.0;
   float along = clamp(over ? 0.5 + 0.5 * p.x / (uLining.y + ${f(LIT.deep)}) : (p.y - ${f(LIT.high)}) / (uLining.z - ${f(2 * LIT.high)}), 0.0, 1.0);
   vec4 front = texelFetch(uSlats, ivec2(k, side), 0), flank = texelFetch(uSlats, ivec2(k, side + (V.z > 0.0 ? 2 : 1)), 0);
-  L = textureLod(uLight, front.xy + front.zw * along, 0.0).rgb;
+  L = lightAt(front.xy + front.zw * along);
   // The further round it is seen, the more of the slats' flanks and the less of the cloth between them.
-  vec3 beside = textureLod(uLight, flank.xy + flank.zw * along, 0.0).rgb;
+  vec3 beside = lightAt(flank.xy + flank.zw * along);
   // No slat is quite as light as the next, and by that a lining is known for wood from afar. A dot tells it as far as it does not hold too many of them.
   float at = (p.z - uLining.x) / SLAT_NEXT, low = floor(at), far = upSlat(p, lies);
   vec3 own = mix(oakAfar(low, lies, far), oakAfar(low + 1.0, lies, far), clamp((at - low - 0.5) / slats + 0.5, 0.0, 1.0));
@@ -350,7 +353,7 @@ void main() {
 #ifdef DULL
   vec3 coat = SILVERY ? plate.leaves : vec3(1.0);
 #endif
-  vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
+  vec3 L = pane ? vec3(0.0) : lightAt(vLight);
   vec3 gloss = vec3(1.0);  // how much of what it mirrors is seen
   bool afar = false;
   int own = -1;
@@ -716,7 +719,7 @@ void main() {
 #ifndef MATT
       if (!first) {
         vec4 lit = pieceDot(met.piece, 4);
-        light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
+        light = lightAt(lit.xy + lit.zw * met.st);
         near_ = pieceDot(met.piece, 5);
         at = pieceDot(met.piece, 3);
         on = at.xy + at.zw * met.st;
@@ -1142,7 +1145,7 @@ void main() {
 #endif
   if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {
     vec4 lit = pieceDot(met.piece, 4);
-    L = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb + spotsAt(vPlace, vWay, pieceDot(met.piece, 5), -1, wide);
+    L = lightAt(lit.xy + lit.zw * met.st) + spotsAt(vPlace, vWay, pieceDot(met.piece, 5), -1, wide);
   }
   float straight;
   L += uSunLit * sunHere(vPlace, vWay, wide, vec2(0.0), true, straight);
