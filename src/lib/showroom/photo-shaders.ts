@@ -411,7 +411,8 @@ void main() {
   if (${is("floor")}) L *= standing(vPlace, wide);
 #endif
 #endif
-  if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
+  // This light comes from half the room: the grain of paint, which a lamp close over the wall draws, all but goes in it.
+  if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, ${is("wall")} ? mix(N, s.n, 0.5) : s.n, L);
   if (${is("wall")} && silver < 0) L *= besideWorks(vPlace, int(vNear.w + 0.5));
 #endif
   vec3 faces = s.n, others = vec3(0.0), instead = vec3(0.0);  // the way it faces for the light on it; what lamps add to that from close by; and what stands for it where it lies far off
