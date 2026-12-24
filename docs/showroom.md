@@ -212,7 +212,9 @@ designs come later.
   work has it in view as well (`standpoint()`).
 - **A plaque is set as a museum prints one** (`plaques()` in `textures.ts`, the same in both looks): the title heavy, a name close under it, then after a little
   air what the work is, its year on a line of its own, and what it costs at the card's foot; ragged right, in the store's own typeface or, without one, the device's
-  Helvetica or its twin (`labelType()`). One size of type serves all the plaques of a room, the largest that breaks few of their titles (`plaqueShare()`).
+  Helvetica or its twin (`labelType()`). A room's cards are of one width, 11 to 17 cm, no wider than most of their words need (`plaqueWide()`), and each is as high as its own words (`plaqueWords()`).
+  The photoreal look's light is traced with the largest card in every place; the browser draws the cut one in a part of that place, by its upper left corner, on foam board of 4.5 mm (`cutCards()` in
+  `by-hand.ts`, `cardPlace()`), so new words need no new light. Its shadow, what mirrors it and a sold work's sticker go by its own size.
 - **A work that is sold (D1052)** is one the store's stock calls sold out (`isSold()`). It keeps hanging, with a red sticker
   (`SHOWROOM_STICKER_RED`) under it on the still picture, over its plaque in the room (`Room.setSold()`, one draw for all of them) and
   on its label in place of the stock's sentence. The words are `stickerWords()`: the owner's (`ShowroomBlock.stickerText`, translated
