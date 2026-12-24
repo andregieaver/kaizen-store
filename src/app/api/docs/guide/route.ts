@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { clientAddress } from "@/lib/client-address";
 import { guideTurnInput } from "@/lib/docs-guide-schema";
 import { isGuideLang } from "@/lib/docs-guide-shape";
 import { platformText } from "@/lib/platform-text";
@@ -49,7 +50,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!(await takeBudget(null, "docs_guide", visitor))) return fail(429, words.busy);
   const [guide, ai] = await Promise.all([getDocsGuide(), aiFor(null, { feature: "docs_guide" })]);
   if (!guide.enabled || !ai?.textModel) return fail(404, words.off);
-  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const address = clientAddress(request.headers) || "unknown";
   const turn = await takeChatTurn(null, visitorKey(address), guide.dailyLimit, "guide:");
   if (turn === "busy") return fail(429, words.busy);
   if (turn === "closed") return fail(429, words.closed);

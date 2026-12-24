@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { clientAddress } from "@/lib/client-address";
 import { t } from "@/lib/i18n";
 import { fail } from "@/lib/route-fail";
 
@@ -85,7 +86,7 @@ export async function chatContext(place: ChatPlace): Promise<ChatContext | Respo
  */
 export async function takeTurn(context: ChatContext, request: Request): Promise<Response | "limit" | null> {
   const m = t(context.lang);
-  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const address = clientAddress(request.headers) || "unknown";
   const turn = await takeChatTurn(context.storeId, visitorKey(address), context.agent?.dailyLimit ?? PEOPLE_DAILY_LIMIT);
   if (turn === "ok") return null;
   if (turn === "busy") return fail(429, m.chat.busy);

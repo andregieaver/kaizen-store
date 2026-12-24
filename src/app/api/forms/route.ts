@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { clientAddress } from "@/lib/client-address";
 import { FORM_FILE_QUESTIONS_MAX, FORM_FILES_BYTES } from "@/lib/form-files";
 import { formRequest } from "@/lib/forms-schema";
 import { fail } from "@/lib/route-fail";
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
   }
   const parsed = formRequest.safeParse(body);
   if (!parsed.success) return fail(400, "The form could not be read.");
-  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const address = clientAddress(request.headers) || "unknown";
   const { status, body: answer } = await submitForm(parsed.data, formVisitor(address), files, request.headers);
   return Response.json(answer, { status, headers: { "Cache-Control": "no-store" } });
 }
