@@ -74,7 +74,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let due = false;
   let on = false;
   let changes = 0;
-  let timed: Photo | null = null; // the look that was timed with all in it that the room mirrors
   let customising = false;
   const phone = window.matchMedia("(pointer: coarse)").matches;
   // A browser that says nothing of a battery is taken to be plugged in.
@@ -286,12 +285,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     /** In how many milliseconds a finished picture is to be shown again, for what goes on moving behind the glass; 0: nothing does, and nothing is drawn any more. */
     lives: (camera: THREE.PerspectiveCamera) => held?.photo.lives(camera, onBattery()) ?? 0,
     enough: (count: number) => held?.photo.enough(count),
-    /** "Auto" has just timed the look as it is drawn now. */
-    timed() {
-      if (held && held.photo.state().mirrored === 1) timed = held.photo;
-    },
-    /** Whether all that the room mirrors is in the look, which takes longer to draw with it, and it has not been timed since. */
-    untimed: () => on && held!.photo !== timed && held!.photo.state().mirrored === 1,
     dirty: () => held?.photo.dirty(),
     state: () => (on && held ? held.photo.state() : null),
     dispose() {
