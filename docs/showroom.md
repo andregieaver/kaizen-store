@@ -153,8 +153,9 @@ designs come later.
   the strokes of a sealer's mop in their gloss, and the joints are a millimetre or two wide and mixed to the stone: polished slabs of one block between dark joints were taken for a picture laid again and again.
   A row begins with what was left over from the last, so its joints lie nowhere quite at the middle of the next row's slabs.
   Wood has the same cure. Nearly half of the pieces were sawn across the rings: they show the scan's arches drawn out three times as long, which is what straight grain looks like. One in six is
-  browner, some joints are shut and some stand open with dirt in the wood beside them, and boards lie in three widths by turns (`ROWS`). A herringbone's blocks are sorted: its tone differs by the
-  block, half as much as a board's, and never in patches across them.
+  browner, some joints are shut and some stand open with dirt in the wood beside them, and boards lie in three widths by turns (`ROWS`). A herringbone's blocks hardly
+  differ from the next, for else it is taken for a tiled texture: its tone changes over some steps instead, block by block and never in patches across them. Four of its joints in five are shut and all but
+  gone, and its lacquer is clearer, and worn dull where people walk (`walked()`). Boards under that lacquer were believed less than before: their images looked smeared.
   At rest the scan is looked at once a picture, as fine as a dot is wide (`seenAt()`), for the pictures lie a little beside each other and gather by themselves: the renderer of our test machines reckons
   a slanted filter from neighbouring dots, whatever it is told, and smeared the colours along every joint. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
