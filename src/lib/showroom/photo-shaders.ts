@@ -320,7 +320,7 @@ void main() {
   if (!SILVERY || silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
 #ifdef MIRRORS
-    if (SILVERY && ${is("ceiling")} && uMirror[1].a > 0.5 && N.y < -0.5 && vPlace.y > uHigh.y - 0.002) framed(s, vPlace.xz, N, wide); else
+    if (SILVERY && ${is("ceiling")} && uMirror[1].a > 0.5 && N.y < -0.5 && vPlace.y > uHigh.y - 0.002) framed(s, vPlace.xz, N, wide, max(fwidth(vPlace.xz), vec2(wide))); else
 #endif
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, fwidth(vSpan), wide);
     else if (${is("floor")}) inAngle(s, vPlace.xz, wide);
@@ -1093,11 +1093,11 @@ void main() {
   float wide = distance(uEye, vPlace) * uDot, pale = 0.0;
 #ifdef MIRRORS
   if (uIn >= 0) {
-    // In a mirror: from where it is met, the way on to the wall has to be free.
+    // In a mirror: from where it is met, the way on to the wall has to be free. And where the ceiling is open there is none: they stood in the sky there.
     float high = uIn == 0 ? 0.0 : uHigh.y, down = abs(uEye.y - high) + abs(vPlace.y - high);
     vec3 on = mix(uEye, vec3(vPlace.x, 2.0 * high - vPlace.y, vPlace.z), abs(uEye.y - high) / down), n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), d = vPlace - on;
     float far = length(d), c = dot(d, n) / far;
-    if (meets(on + n * 0.0006, d / far, far - 0.01, true, met)) discard;
+    if (uIn == 1 && mirrorOf(${id("ceiling")}, on, n) < 0 || meets(on + n * 0.0006, d / far, far - 0.01, true, met)) discard;
     wide = (distance(uEye, on) + far) * uDot;
     leaves = leavesOf(uIn, on.xz, max(c, 0.03), max(fwidth(on.xz), vec2(wide)));
     // As pale as the wall they lie on is there, and over a poured floor's own stone, as a ray finds it (PHOTO_FRAGMENT): with neither they stood in it as if cut out of it.

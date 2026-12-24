@@ -52,7 +52,7 @@ void main() {
  * What a pane shows: the garden as it was drawn, as bright as this look has it. What the glass mirrors away the garden has taken off itself. For
  * a mirror (`uRaw`) the garden's light is left as it is: the room's own shader sees to that (`gardenSeen` in `glsl/mirror.ts`).
  */
-const FRAGMENT = /* glsl */ `
+export const GARDEN_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp sampler2D;
 in vec3 vPlace;
@@ -136,7 +136,7 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
   const shows = { value: 1 };
   const nothing = { value: null as THREE.Texture | null };
   const uniforms = { uLit: lit, uShows: shows, uFrom: { ...nothing }, uDepth: { ...nothing }, uStep: { value: new THREE.Vector2() }, uSees: { value: new THREE.Vector2() }, uPart: { value: new THREE.Vector2(1, 1) }, uRange: { value: new THREE.Vector4() }, uFromEye: { value: new THREE.Vector3() }, uRaw: { value: false } };
-  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: GARDEN_FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   let own: THREE.WebGLRenderTarget | null = null;
   function drop() {
     own?.depthTexture?.dispose();
