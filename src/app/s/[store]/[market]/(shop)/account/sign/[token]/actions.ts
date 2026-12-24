@@ -5,7 +5,6 @@ import { headers } from "next/headers";
 
 import { declineAsSigner, requestCode, signerByToken, signWithCode, type Request } from "@/server/contract-signing";
 import { resolveAfterSaleShop } from "@/server/shop";
-import { clientAddress } from "@/lib/client-address";
 
 /**
  * A contract's signer on their page (D695 step 3): asking for a code, signing with it, and declining. The link is the whole access (the
@@ -17,7 +16,7 @@ export type SignState = { status: "idle" | "code_sent" | "error"; problem?: stri
 
 const requestOf = async (): Promise<Request> => {
   const h = await headers();
-  return { ip: clientAddress(h) || null, userAgent: h.get("user-agent") };
+  return { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || null, userAgent: h.get("user-agent") };
 };
 
 /** Whether the link is one of this store's signers (another store's address never signs here). */

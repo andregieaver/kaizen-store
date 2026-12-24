@@ -1,6 +1,5 @@
 import { connection } from "next/server";
 
-import { clientAddress } from "@/lib/client-address";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
 import { formVisitor } from "@/server/forms";
@@ -23,7 +22,7 @@ export async function POST(request: Request) {
   }
   const parsed = productQuestionRequest.safeParse(body);
   if (!parsed.success) return fail(400, "The question could not be read.");
-  const address = clientAddress(request.headers) || "unknown";
+  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
   const { status, body: answer } = await askProductQuestion(parsed.data, formVisitor(address));
   return Response.json(answer, { status, headers: { "Cache-Control": "no-store" } });
 }

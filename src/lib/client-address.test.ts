@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addressPrefix, clientAddress } from "./client-address";
+import { addressPrefix } from "./client-address";
 
 describe("the part of an address a budget counts (D439 review)", () => {
   it("counts IPv4 whole and an IPv6 address by its /64, however it is written", () => {
@@ -21,13 +21,5 @@ describe("the part of an address a budget counts (D439 review)", () => {
     expect(addressPrefix("")).toBe("");
     expect(addressPrefix("not:an:address:::")).toBe("not:an:address:::");
     expect(addressPrefix("1:2:3:4:5:6:7:8:9")).toBe("1:2:3:4:5:6:7:8:9");
-  });
-});
-
-describe("one reader of the caller's address (code review step 3.16)", () => {
-  it("takes the first forwarded address, else the real one, else nothing", () => {
-    expect(clientAddress(new Headers({ "x-forwarded-for": " 203.0.113.7 , 10.0.0.1", "x-real-ip": "198.51.100.4" }))).toBe("203.0.113.7");
-    expect(clientAddress(new Headers({ "x-forwarded-for": "", "x-real-ip": " 198.51.100.4 " }))).toBe("198.51.100.4");
-    expect(clientAddress(new Headers())).toBe("");
   });
 });

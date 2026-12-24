@@ -84,22 +84,11 @@ test.describe("the store's owner", () => {
     await photo.scrollIntoViewIfNeeded();
     await shot(page, "photo-1-switch");
 
-    // Saved: this room's light is asked for as it hangs, and the room says that it is being worked out. A computer that draws with its processors, as
-    // this one does, is too slow for the look: the room says so at once and looks for no light, until the owner asks for it here all the same.
+    // Saved: this room's light is asked for as it hangs, and the room says that it is being worked out.
     await panel.getByRole("button", { name: "Save", exact: true }).click();
     await expect(panel.locator(".kfsc-note")).toHaveText("Saved. Visitors see this room now.", { timeout: STEP_MS });
-    await expect(room).toHaveAttribute("data-light", /^(waiting|weak)$/, { timeout: STEP_MS });
-    const noCard = (await room.getAttribute("data-light")) === "weak";
-    if (noCard) {
-      await expect(says).toHaveAttribute("data-photo", "weak");
-      await expect(room.locator(".kfs-lens")).toBeVisible();
-      expect(asked).toEqual([]);
-      await photo.scrollIntoViewIfNeeded();
-      await shot(page, "photo-2-weak");
-      await panel.getByRole("button", { name: "Show it here anyway" }).click();
-      await expect(room).toHaveAttribute("data-light", "waiting", { timeout: STEP_MS });
-    }
     await expect(says).toHaveAttribute("data-photo", "working", { timeout: STEP_MS });
+    await expect(room).toHaveAttribute("data-light", "waiting", { timeout: STEP_MS });
     await expect(room.locator(".kfs-lens")).toBeVisible();
     await photo.scrollIntoViewIfNeeded();
     await shot(page, "photo-2-working");
@@ -119,8 +108,8 @@ test.describe("the store's owner", () => {
       await sql.end();
     }
 
-    // Its files are there: the room looks again by itself and turns, with a lens of its own in place of the page's. A computer nobody could tell a
-    // graphics card of is timed now, and may be too slow for it: then the room says so and keeps its look, and the owner asks for the other all the same.
+    // Its files are there: the room looks again by itself and turns, with a lens of its own in place of the page's. A computer that draws with its
+    // processors, as this one does, may be too slow for it: then the room says so and keeps its look, and the owner asks for the other all the same.
     await expect(room).toHaveAttribute("data-light", /^(on|weak)$/, { timeout: ROOM_MS });
     const weak = (await room.getAttribute("data-light")) === "weak";
     if (weak) {
@@ -145,8 +134,8 @@ test.describe("the store's owner", () => {
     expect(await room.getAttribute("data-light")).toBeNull();
     expect(failed).toEqual([]);
 
-    // A visitor, who never saw the switch: the light is looked for once, and there as the veil lifts. A computer without a graphics card looks for
-    // none and keeps the ordinary look; one that is only slow at it lifts the veil first, and may keep that look.
+    // A visitor, who never saw the switch: the light is looked for once, and there as the veil lifts. A computer as slow at it as this one
+    // lifts the veil first, some seconds after the ordinary look could be seen, and may keep that look.
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] }, viewport: { width: 640, height: 480 }, reducedMotion: "reduce" });
     try {
       const visitor = await context.newPage();
@@ -154,10 +143,9 @@ test.describe("the store's owner", () => {
       const looked = await bucket(visitor, light);
       await visitor.goto(ADDRESS);
       await enterRoom(visitor);
-      await expect(parts(visitor).room).toHaveAttribute("data-light", noCard || weak ? /^(on|weak)$/ : "on", { timeout: ROOM_MS });
+      await expect(parts(visitor).room).toHaveAttribute("data-light", weak ? /^(on|weak)$/ : "on", { timeout: ROOM_MS });
       await expect(parts(visitor).chip).toHaveCount(0);
-      const looks = looked.filter((one) => one.endsWith("/done.json"));
-      expect(looks).toEqual(noCard && looks.length === 0 ? [] : [`${key}/done.json`]);
+      expect(looked.filter((one) => one.endsWith("/done.json"))).toEqual([`${key}/done.json`]);
       await shot(visitor, "photo-4-visitor");
       expect(failed).toEqual([]);
     } finally {

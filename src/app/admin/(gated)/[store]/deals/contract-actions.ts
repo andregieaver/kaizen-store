@@ -8,7 +8,6 @@ import { z } from "zod";
 import type { FormState } from "@/components/admin/action-form";
 import { adminLangOf } from "@/lib/admin-lang";
 import type { DealsMessages } from "@/lib/admin-messages/deals.en";
-import { clientAddress } from "@/lib/client-address";
 import { featureOffText } from "@/lib/feature-labels";
 import type { Membership } from "@/server/auth";
 import { signAsStore } from "@/server/contract-signing";
@@ -132,7 +131,7 @@ export async function signForStoreAction(storeSlug: string, contractId: string, 
       member,
       contractId,
       { name: String(form.get("name") ?? ""), agree: form.get("agree") === "on" },
-      { ip: clientAddress(h) || null, userAgent: h.get("user-agent") },
+      { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || null, userAgent: h.get("user-agent") },
     );
     if (!signed.ok) return { status: "error", messages: [w.signProblems[signed.problem]], fields: { name: String(form.get("name") ?? "") } };
     refresh();

@@ -110,10 +110,9 @@ test.describe("in a store's builder", () => {
     await expect(frames.getByRole("radio", { name: "Black", exact: true })).toBeChecked();
     await expect.poll(() => property(still, "--kfs-frame")).not.toBe(frame);
     // No frame at all (D1074): every work a stretched canvas. There is no glass to choose then, and the still picture draws no frame.
-    const seen = panel.locator("legend", { hasText: "A work is seen" }); // its explanation stands beside it
-    await expect(seen).toBeVisible();
+    await expect(panel.getByText("A work is seen", { exact: true })).toBeVisible();
     await panel.getByText("None: a stretched canvas", { exact: true }).click();
-    await expect(seen).toBeHidden();
+    await expect(panel.getByText("A work is seen", { exact: true })).toBeHidden();
     await expect(still.locator(".kfs-spot[data-bare]").first()).toBeVisible();
     await expect(still.locator(".kfs-spot:not([data-bare])")).toHaveCount(0);
     // A canvas's sides (D1076): the picture carried round them as it comes, or left white, or painted black.
@@ -133,7 +132,7 @@ test.describe("in a store's builder", () => {
     await labels.scrollIntoViewIfNeeded();
     await shot(page, "showroom-builder-labels");
     await labels.getByText("Beside the work", { exact: true }).click();
-    await expect(seen).toBeVisible();
+    await expect(panel.getByText("A work is seen", { exact: true })).toBeVisible();
     await expect(still.locator(".kfs-spot:not([data-bare])").first()).toBeVisible();
     // Glass on a garden outside (D1069): each piece a switch of its own, off until it is pressed; the season comes with the first, and
     // the blinds only with the window wall they hang at. Each room has its own three (D1070).

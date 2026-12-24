@@ -120,7 +120,7 @@ This report is a working document: the plan below is the list of work, and this 
 | 3.13 | Domain folders | FV4, FH6 | L | Open || the cycle of src/server cut from 229 to 15 files (bloat step 0.6, 12 Nov); `src/server/route-load.graph.test.ts` (step 1.8) holds what 18 entries reach; when a feature gets its folder, its reads and writes become two files (bloat step 2.20) |
 | 3.14 | Split `schema.ts` | FD5 | M | In progress | 12 Nov, bloat review step 0.4 commit 1: client.ts no longer imports the schema; splitting the file by area stays open, it saves reading only; pages' reads and writes two files (bloat 2.21, 19 Nov) |
 | 3.15 | Keep the big tables lean | FD7, FD8 | M | Open | The 13 duplicate indexes dropped by bloat step 0.26, 15 November 2026, commit f1c57b2f; hot-table index counts held by the surface budget. |
-| 3.16 | One error shape for the API | FD10 | M | Open | 24 Dec: the caller's address has one reader, `clientAddress()`, held by a scan test that names two exceptions. Body reader and error shape stay. |
+| 3.16 | One error shape for the API | FD10 | M | Open | |
 | 3.17 | Limit floods at the edge | FD11 | S | Open | |
 | 3.18 | Cheaper, faster AI rounds | FA1, FA9 | M | Open | FA9 done 13 Dec (58986d0). FA1's prompt half done 19 Dec (incident b0dc0a8f): rules first, cached across turns; time, page, memories after. Tool half left. |
 | 3.19 | A cut or failed round recovers | FA3, FA4 | S | Done | 12 Dec 2026, D960 (incident 43bab457): one retry a turn, `retryPlan()`. 16 Dec (incident b0eaca59, fe3ac39): a failed turn's question goes back in the box. |
