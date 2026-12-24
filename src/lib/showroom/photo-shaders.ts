@@ -328,7 +328,9 @@ void main() {
   bool picture = OF == ${id("work")} || OF == ${id("side")}, framed = OF == ${id("frame")}, mount = OF == ${id("mount")};
   glass = uGlassy > 0.5 && ${GLAZED};
   if (picture || framed || mount) own = uWork;
-  vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), mine = vec3(0.0);
+  // Whether somebody stands before the work, within reach of it: from no further off than a visitor is shown it whole (standpoint). Then it is all theirs, and its colours are those of its file.
+  vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), mine = vec3(0.0), to = uEye - texelFetch(uHung, ivec2(3, uWork), 0).xyz;
+  float beheld = smoothstep(2.0, 1.0, length(to) / (0.6 + 3.4 * max(uHalf.x, uHalf.y))) * smoothstep(0.7, 0.92, dot(normalize(to), uFacing));
   if (picture) mine = fileAt(vAt, OF == ${id("side")} ? 2.0 * uHalf : vSize, wide);
   if (framed) barSeen(s, N, X, uHalf - abs(vAt), V, wide);
   else if (OF == ${id("side")}) {
@@ -349,8 +351,9 @@ void main() {
     else {
       vec2 much = paintSeen(s, mine, X, vAt, vSize, dot(V, X), wide);
       reached = much.x;
-      // From straight before it a varnish shows a third of what it does from aside, and a dark picture is as deep as its paint.
-      if (!glass) { varnish = much.y * mix(1.0, 0.33, smoothstep(0.55, 0.9, dot(V, N))); gloss = vec3(0.12 + 2.0 * varnish); brightest = 4.0; }
+      // A varnish gives back what a room is lit by, as one soft veil over all of the picture, broken by its strokes: that lifts its darks for whoever sees it from the side or from across the room. To the
+      // one who stands before it, it shows a third of its shine, and a dark picture is as deep as its paint.
+      if (!glass) { varnish = much.y * mix(1.0, 0.33, beheld); gloss = vec3(mix(0.7, 0.12, beheld) + varnish); brightest = 4.0; }
     }
     if (uBar <= 0.0) {
       // Cloth goes on round its stretcher, and bends there: at its sides out of the light.
@@ -418,7 +421,7 @@ void main() {
   vec3 faces = s.n, others = vec3(0.0), instead = vec3(0.0);  // the way it faces for the light on it; what lamps add to that from close by; and what stands for it where it lies far off
   bool swapped = false;
 #ifdef WORK
-  float dusty = 0.0, wiped = 0.0;  // how much of the light on its pane is thrown back by what lies there; and of the lamp's by what a cloth left
+  float dusty = 0.0;  // how much of the light on its pane is thrown back by what lies there
   if (glass) {
     // The pane, a finger's breadth of air before print and card alike. No frame hangs quite straight: its top stands a little further out than its foot, each its own way. And no pane so thin
     // is flat: it bows by a millimetre or two, and so shows a little more of the room than a mirror would.
@@ -427,12 +430,12 @@ void main() {
     s.n = normalize(uFacing + X * (0.012 * (speck(vec3(float(uWork), 1.0, 6.0)) - 0.5) + q.x) + vec3(0.0, q.y - 0.003 - 0.009 * speck(vec3(float(uWork), 2.0, 6.0)), 0.0));
     s.rough = 0.0;
     // Bare window glass gives back a twelfth of what is opposite, and would take the depth from every dark print. A gallery's is coated, and gives back far less but at a slant, a little bluer
-    // and greener than it is. By day the whole light room stands opposite: then it is of the better kind.
-    s.f0 = uSunLit.g > 0.0 ? 0.016 : 0.045;
+    // and greener than it is. By day the whole light room stands opposite: whoever stands before it then sees through it as if it were of the better kind.
+    s.f0 = uSunLit.g > 0.0 ? mix(0.045, 0.016, beheld) : 0.045;
     gloss = vec3(0.86, 1.0, 1.02);
     // Where print and pane fill the whole frame, what lies on the pane shows: on a white card it would not.
     vec2 room_ = uHalf - uBar;
-    if (picture && uRest > 0.5 && room_.x - 0.5 * vSize.x < 0.003) { dusty = onPane((vAt - 0.5) * vSize, room_ - abs(vAt - 0.5) * vSize); wiped = wipedOn((vAt - 0.5) * vSize); }
+    if (picture && uRest > 0.5 && room_.x - 0.5 * vSize.x < 0.003) dusty = onPane((vAt - 0.5) * vSize, room_ - abs(vAt - 0.5) * vSize);
   }
   const bool plaster = false, matt = false;
 #else
@@ -481,7 +484,7 @@ void main() {
   // narrower: so strokes and threads that face lamp and eye gleam out of it. What is steep holds hardly any varnish: each crest would be a white dot.
   // What lies on a pane throws the lamp about more widely still. In a dark room a work is held back, and so is all of this.
   bool fine_ = uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
-  float film = uHeld * (glass ? 1.5 * (dusty + wiped) / s.f0 : picture ? (fine_ ? 3.2 : 1.1) * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0),
+  float film = uHeld * (glass ? 1.5 * dusty / s.f0 : picture ? (fine_ ? 3.2 : 1.1) * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0),
     broad = glass || !fine_ ? 0.62 : 0.44;
 #else
   float film = dark, broad = s.rough;
@@ -857,17 +860,13 @@ void main() {
     // ownColour evens the light out a little. But a lamp's pool lies on a work as it lies on the wall, and by that one sees that it hangs there: so within it the light falls off in full, and only a
     // middling light is left as it was.
     float light = max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.01) / 1.15;
-    vec3 full = L * pow(light, 0.176);
-    if (!glass) {
-      // One camera takes the work and the wall beside it: seen from the side or from across the room a painting stands in no more light than the wall does. For whoever goes up to it and stands before it
-      // it comes up to its file's own brightness, and evenly, as if the camera were set for the picture: from as far off as the visitor is shown it whole (standpoint). Its hues are its own from everywhere.
-      vec3 to = uEye - texelFetch(uHung, ivec2(3, uWork), 0).xyz;
-      full *= mix(0.68, (uSunLit.g > 0.0 ? 0.85 : 1.0) / sqrt(light), smoothstep(2.0, 1.0, length(to) / (0.6 + 3.4 * max(uHalf.x, uHalf.y))) * smoothstep(0.7, 0.92, dot(normalize(to), uFacing)));
-    }
+    // One camera takes the work and the wall beside it: seen from the side or from across the room a work stands in no more light than the wall does, a print in hardly less than the white card round it.
+    // For whoever stands before it, it comes up to its file's own brightness, and evenly, as if the camera were set for the picture. Its hues are its own from everywhere.
+    vec3 full = L * pow(light, 0.176) * mix(glass ? 0.8 : 0.68, (uSunLit.g > 0.0 ? 0.85 : 1.0) / sqrt(light), beheld);
     itself = uRound ? mine * L : mix(ownColour(mine, full), mine * (glass ? L : full), shared);
-    // What a pane gives back of a light room lies over all of a work like a thin grey veil. Whoever looks at one sees through it: so what it comes to on the whole is taken off, and a work's
-    // darks stay as dark as in its file. All that differs from it, a lamp, a window, a dark door, is seen as it is.
-    if (rays && glass && uSunLit.g > 0.0) itself -= min(0.65 * itself, 0.8 * gloss * around * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0)));
+    // What a pane gives back of a light room lies over all of a work like a thin grey veil, in every photograph of a framed one. Whoever stands before it sees through it: so there what it comes to
+    // on the whole is taken off, and a work's darks are as dark as in its file. All that differs from it, a lamp, a window, a dark door, is seen as it is.
+    if (rays && glass && uSunLit.g > 0.0) itself -= beheld * min(0.65 * itself, 0.8 * gloss * around * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0)));
     itself += dusty * L;
   }
 #else
