@@ -562,6 +562,13 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   <Share label={fillWords(w.grain, { part: w.walls })} name="wallGrain" value={look.wallGrain} usual={usual.wall.grain} onChange={(wallGrain) => change({ wallGrain })} />
                   {/* What the walls have been through, down to none as if painted this morning: the photoreal look alone shows it. */}
                   {look.photo ? <Share label={w.worn} name="worn" value={look.worn} usual={usual.worn} onChange={(worn) => change({ worn })} /> : null}
+                  {/* The service door, the beam and the small things a real gallery has: that look alone draws them. */}
+                  {look.photo ? (
+                    <>
+                      <Check label={w.building} name="building" checked={look.building !== false} onChange={(on) => change({ building: on ? undefined : false })} />
+                      <p>{w.buildingHint}</p>
+                    </>
+                  ) : null}
                 </Part>
 
                 <Part name="ceiling" title={w.ceiling}>

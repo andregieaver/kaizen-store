@@ -83,6 +83,8 @@ export const showroomSettingsEn = {
   shine: "{part}: shine",
   grain: "{part}: grain",
   worn: "Walls: traces of use",
+  building: "Details of a real building",
+  buildingHint: "A service door, an exit sign, a beam and sockets, as every real gallery has them. Without them: walls, floor, ceiling and lamps only.",
   frames: "Frames",
   frameKinds: { black: "Black", oak: "Oak", white: "White with a mount", canvas: "None: a stretched canvas" },
   surface: "A work is seen",

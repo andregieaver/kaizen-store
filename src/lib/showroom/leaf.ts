@@ -19,9 +19,10 @@ export interface Leaf { wall: Wall; at: number; hinge: 1 | -1 }
 
 /**
  * Where the first room may have its service door: beside each of its corners, on a stretch of wall that no work, plaque, glass or lettering comes near, and never on the wall with the way
- * to the second room. `leafOf()` in `arrival.ts` says which of them it has.
+ * to the second room. `leafOf()` in `arrival.ts` says which of them it has. None where the owner wants no details of a real building.
  */
 export function leavesOf(plan: HangingPlan, plaques: PlaqueKey): Leaf[] {
+  if (plan.building === false) return [];
   const [room] = plan.rooms;
   const here = plan.placements.filter((p) => p.room === room.index);
   return wallsOf(room).flatMap((wall) => {

@@ -65,6 +65,10 @@ under **Customise**, **Frames**.
 The walls have been in use, as a gallery's have: a joint that shows through the paint, filled holes from an earlier work, a little grey where
 hands turn round an opening. If you would rather have them freshly painted, set **Walls: traces of use** under **Customise**, **Walls**, to 0 %.
 
+The room also has what every real gallery has: a service door with a lit exit sign, sockets, a beam, boxed-in pipes in a corner, and small things on
+the ceiling and in the floor. If you would rather have walls, floor, ceiling and lamps only, untick **Details of a real building** under
+**Customise**, **Walls**, and save: the light is worked out again for the room without them.
+
 It takes about three minutes after you save. Until then the room has its ordinary look, for you and for visitors; if you stand in the room
 it turns by itself. Dimmers, lamp colours, day or evening, shine and grain change at once. When works come or go, are moved or change their
 size, the light is worked out again by itself.

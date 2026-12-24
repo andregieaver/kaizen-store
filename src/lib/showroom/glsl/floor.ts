@@ -558,7 +558,7 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     vec2 dx = near ? keen * dFdx(p.xz) : vec2(wide, 0.0), dy = near ? keen * dFdy(p.xz) : vec2(0.0, wide);
     if (CONCRETE) concreteFace(s, uFine[stuff].y, p, n, dx, dy, near);
     else laidFace(s, uFine[stuff].y, p, n, dx, dy, near);
-    if (SMALL && near) boxIn(s, p.xz, wide);
+    if (SMALL && near && uFitted) boxIn(s, p.xz, wide);
   }
 }
 `;

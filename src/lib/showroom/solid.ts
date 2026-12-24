@@ -229,7 +229,7 @@ export function benchPlace(bench: RoomBench, i: number): Place {
 
 /** What breaks the plain box of its first room: the beam, and the pipes that are boxed in. They come after the works, the glass and the service door, which have their places first. */
 export function breaksOf(plan: HangingPlan, choices: Pick<SolidChoices, "plaques" | "ceiling" | "broken">): Boxed[] {
-  if (choices.broken === false) return [];
+  if (choices.broken === false || plan.building === false) return [];
   const leaf = leafOf(plan, choices.plaques);
   return boxesOf(plan, { plaques: choices.plaques, mirrored: choices.ceiling === "mirror", door: leaf && { wall: leaf.wall, at: leaf.at, half: LEAF.wide / 2 + LEAF.frame, high: LEAF.high + LEAF.frame } });
 }
@@ -278,7 +278,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     buildRoom(room);
     buildCeiling(room);
     buildRails(room);
-    fittings(room);
+    if (plan.building !== false) fittings(room);
   }
   if (passage) buildPassage();
   if (choices.benches ?? PHOTO_BENCHES) benchesOf(plan).forEach(buildBench);

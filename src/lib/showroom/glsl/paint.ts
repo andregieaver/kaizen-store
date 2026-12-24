@@ -80,7 +80,7 @@ float bloom(float f0, float rough, float c) {
 
 // What lies flush in a ceiling: the lids over its sprinklers, each round and with a shadow about it, and a hatch to what runs over it, that is no more than a line.
 void lidded(inout Face s, vec3 p, float wide) {
-  if (abs(p.y - uHigh.y) > 0.01) return;
+  if (!uFitted || abs(p.y - uHigh.y) > 0.01) return;
   vec4 w = wallsAt(p);
   vec2 mid = 0.5 * (w.xz + w.yw), half_ = 0.5 * (w.yw - w.xz), at = p.xz - mid;
   // Between the lamp rail and the opening in the roof, where nothing else is: on the right side of the room, for a beam can lie on the left (breaks.ts).

@@ -229,6 +229,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uRails: { value: new THREE.Vector4() },
     uHigh: { value: new THREE.Vector2() },
     uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
+    uFitted: { value: true },
     uLaid: { value: new THREE.Vector2() },
     uDoor: { value: new THREE.Vector4() },
     uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
@@ -536,6 +537,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const lever = traced.pieces.some(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
     uniforms.uLeaf.value.set(...leafNumbers(lever ? leafOf(room.plan, options.plaques) : null));
     pipesOf(broken).forEach((one, i) => uniforms.uPipes.value[i].set(...one));
+    uniforms.uFitted.value = room.plan.building !== false;
     const lots = [uniforms.uOwn.value.x, uniforms.uOwn.value.y] as const, loose = looseOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "socket"), options.floor === "mirror");
     marks = { mended: marksOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "switch"), options.passage === "painted", loose), loose };
     age(options.worn);

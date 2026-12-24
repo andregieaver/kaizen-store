@@ -107,6 +107,10 @@ designs come later.
   taken for a drawing. Where all of it is comes from what hangs in the room alone (`breaksOf()` in `solid.ts`), the same on the server and in the browser: works, their plaques, the service door and
   glass have their places first, and a room without a free corner has none of it. Under a ceiling lower than 3.3 m, under a mirror ceiling and in a room with a window wall only the pipes stand there. Lamps
   keep 55 cm off the beam, their rail and the ledges end before it, and its shade in their straight light is one slant for each lamp (`shadeOf()`). The ordinary look has none of it.
+- **An owner may have a room without the details of a real building** (D1080): the look's `building`, left out as it comes and `false` once it is switched off (*Details of a real building*, under *Walls*). Then
+  there are walls, a floor, a ceiling and lamps. The plan says so (`hangingOf()` in `opening.ts`), and whatever draws a detail asks the plan: the service door and with it its sign (`leavesOf()`), the beam and the pipes
+  (`breaksOf()`), what is screwed to walls and ceiling (`fittings` in `solid.ts`), the loose thing on a wall (`looseOf()`), and the lids in the ceiling and the boxes in the floor, which are only drawn (`uFitted`).
+  The lamps' rail, the skirting and the roof window stay. A new detail asks the plan too. It is another room, so it has a light of its own.
 - **The photoreal look's bench** (D1080, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`). A cushion of black leather sewn down in 4 by 13 squares, on a rounded edge of steel and
   four round legs: a design of our own, no maker's. The light, the rays and every mirror know it as 27 flat pieces, so its shadow on the floor is the traced one, with nothing darkened by hand but the last
   millimetres round each foot, and floors, lacquer and mirrors show it. What is looked at is a round mesh in their place, made when the room opens and drawn by a program of its own, which a room

@@ -134,6 +134,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     wallShine: usual.wall.shine,
     wallGrain: usual.wall.grain,
     worn: usual.worn,
+    building: true,
     ceiling: "white",
     ceilingShine: usual.ceiling.shine,
     ceilingGrain: usual.ceiling.grain,
@@ -166,7 +167,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     cornerBlinds: "none",
     cornerBlindTurn: usual.blinds.turn,
     ...roomChoices(look, works),
-  } satisfies Omit<ShowroomLook, "photo" | "lens" | "glow" | "passage" | ShowroomGlass> & Record<ShowroomGlass, boolean> & { glow: boolean; lens: boolean; passage: string; count: number; stats: boolean };
+  } satisfies Omit<ShowroomLook, "photo" | "building" | "lens" | "glow" | "passage" | ShowroomGlass> & Record<ShowroomGlass, boolean> & { building: boolean; glow: boolean; lens: boolean; passage: string; count: number; stats: boolean };
 }
 
 /**

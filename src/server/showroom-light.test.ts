@@ -92,6 +92,7 @@ describe("the light of a room", () => {
       key({ frames: "canvas" }),
       key({ plaques: "below" }),
       key({ roof: "narrow" }),
+      key({ building: false }),
       key({ passage: "black" }),
       key({ passage: "slats" }),
       key({ passage: "painted" }),
