@@ -6,7 +6,6 @@ import { visitorKey } from "@/server/chat-turns";
 import { takeBudget } from "@/server/request-budget";
 import { resolveSellingShop } from "@/server/shop";
 import { suggestProducts, type Suggestion } from "@/server/search";
-import { clientAddress } from "@/lib/client-address";
 
 /** Type-ahead (Phase 2, S1): a few products as the shopper types, keyword only. */
 export async function suggestAction(storeSlug: string, marketSlug: string, query: string): Promise<Suggestion[]> {
@@ -15,7 +14,7 @@ export async function suggestAction(storeSlug: string, marketSlug: string, query
   if (!shop) return [];
   // A ceiling against abuse (D314): past it, type-ahead simply suggests nothing; the search page itself is never limited.
   const asked = await headers();
-  const address = clientAddress(asked) || "unknown";
+  const address = asked.get("x-forwarded-for")?.split(",")[0]?.trim() || asked.get("x-real-ip") || "unknown";
   if (!(await takeBudget(shop.store.id, "suggest", visitorKey(address)))) return [];
   return suggestProducts({ storeId: shop.store.id, market: shop.market }, query);
 }
