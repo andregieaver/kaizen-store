@@ -79,7 +79,7 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   frames: "Rammer",
   frameKinds: { black: "Svart", oak: "Eik", white: "Hvit med passepartout", canvas: "Ingen: lerret på blindramme" },
   surface: "Et verk ses",
-  surfaceHint: "Slik det passer verket, henger et maleri i olje, akryl eller tempera uten glass når rommet er fotorealistisk, slik rammemakere gjør det.",
+  surfaceHint: "Slik det passer verket, henger et maleri i olje, akryl eller tempera uten glass når rommet er fotorealistisk, slik rammemakere gjør det, men ikke når det har passepartout.",
   surfaces: { suits: "Slik det passer verket", glass: "Bak glass", canvas: "På lerret" },
   canvasEdge: "Sidene på et lerret viser",
   canvasEdgeHint: "et verk som henger uten ramme",

@@ -421,7 +421,8 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             hint={w.unsizedHint}
             options={(["auto", "own"] as const).map((value) => ({ value, label: w.unsizedSizes[value] }))}
             value={block.sideCm === undefined ? "auto" : "own"}
-            onChange={(value) => onChange({ sideCm: value === "auto" ? undefined : SHOWROOM_SIDE_CM.usual })}
+            // Works hung by hand stand on places set for the size they have: they keep it, whichever way it is chosen from now on.
+            onChange={(value) => onChange(value === "own" ? { sideCm: block.hang?.side ?? SHOWROOM_SIDE_CM.usual } : { sideCm: undefined, ...(block.hang && block.sideCm !== undefined ? { hang: { ...block.hang, side: block.sideCm } } : {}) })}
           />
           {block.sideCm !== undefined && (
             <NumberField label={w.side} value={block.sideCm} min={SHOWROOM_SIDE_CM.min} max={SHOWROOM_SIDE_CM.max} unit="cm" onChange={(side) => onChange({ sideCm: side })} />

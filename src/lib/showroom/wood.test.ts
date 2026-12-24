@@ -5,10 +5,10 @@ import { describe, expect, it } from "vitest";
 
 import { openingOptions } from "./opening";
 import type { RoomOptions, Triple } from "./options";
-import { madeOf, tracedColours } from "./photo-look";
+import { madeOf, SCANNED, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { FRAMES, outerSize, planHanging } from "./hanging";
-import { LID, PLANK } from "./glsl/wood";
+import { GRAINED, LID, PLANK } from "./glsl/wood";
 import { BENCH, benchesOf, SLAT, solidRoom } from "./solid";
 import { standNumbers } from "./straight";
 
@@ -20,13 +20,19 @@ describe("the oak", () => {
   it("is as light on the whole as the light was worked out with, or a bench of it would pass for walnut", async () => {
     const { data } = await sharp(path.join(process.cwd(), "public/showroom/photo/oak.webp")).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const light = Float64Array.from({ length: 256 }, (_, c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
-    const sum: Triple = [0, 0, 0];
-    data.forEach((v, i) => (sum[i % 3] += light[v]));
+    const sum: Triple = [0, 0, 0], told: Triple = [0, 0, 0];
+    data.forEach((v, i) => {
+      sum[i % 3] += (light[v] * 3) / data.length;
+      told[i % 3] += ((SCANNED[i % 3] / GRAINED.more) * (light[v] / SCANNED[i % 3]) ** GRAINED.power * 3) / data.length;
+    });
     const options = room({ passage: "slats" });
-    for (const stuff of ["slat", "seat"] as const) {
-      const drawn = madeOf(options)[stuff].tone.map((v, i) => (v * sum[i] * 3) / data.length);
-      tracedColours(options)[stuff]!.forEach((v, i) => expect(drawn[i] / v, `${stuff}, ${"red green blue".split(" ")[i]}`).toBeCloseTo(1, 1.5));
-    }
+    const drawn = madeOf(options).seat.tone.map((v, i) => v * sum[i]);
+    tracedColours(options).seat!.forEach((v, i) => expect(drawn[i] / v, `seat, ${"red green blue".split(" ")[i]}`).toBeCloseTo(1, 1.5));
+    // The slats are oiled, more golden and a little lighter: by less than a fifth. Their grain is told more strongly than the picture has it, and must not make them lighter still.
+    const oiled = madeOf(options).slat.tone.map((v, i) => v * told[i]), level = (v: readonly number[]) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    expect(level(oiled) / level(tracedColours(options).slat!)).toBeGreaterThan(1.05);
+    expect(level(oiled) / level(tracedColours(options).slat!)).toBeLessThan(1.2);
+    told.forEach((v, i) => expect(v / sum[i]).toBeCloseTo(1, 1.7));
   });
 
   it("is drawn for each of a bench's planks as one board, over its edges and all: every piece of it lies where the shader looks for that plank", () => {
