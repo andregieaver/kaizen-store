@@ -366,6 +366,8 @@ void main() {
       s.f0 += 0.08 * worn;
     }
     s.n = normalize(s.n + a * turns.x + b * turns.y);
+    // Seen past its brow, what is round still mirrors what lies beyond it: it never turns quite away.
+    s.n += V * max(0.05 - dot(V, s.n), 0.0);
     // A slat is touched most along its edges: rubbed smooth there, and paler.
     float rubbed = OF == ${id("slat")} ? max(off.x, off.y) : 0.0;
     s.tone *= 1.0 + 0.2 * rubbed;
