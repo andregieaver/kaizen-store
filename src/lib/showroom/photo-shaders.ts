@@ -1031,8 +1031,8 @@ void main() {
   if (uIn >= 0) {
     // As the mirror they are seen in lies there.
     vec3 n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), on = mix(uEye, vec3(p.x, 2.0 * high - p.y, p.z), (uEye.y - high) / (uEye.y + p.y - 2.0 * high));
-    // At rest they stray from picture to picture as all else does that is seen in it (0: on the move).
-    vec2 lean = slopeOf(uIn, on.xz) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, alike(uFrame));
+    // At rest they stray from picture to picture as all else does that is seen in it (0: on the move). One picture alone shows what bends them so finely as creases.
+    vec2 lean = slopeOf(uIn, on.xz, min(uFrame, 1.0)) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, alike(uFrame));
     vec3 leans = n + vec3(lean.x, 0.0, lean.y);
     p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans;
   }
