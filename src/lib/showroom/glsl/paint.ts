@@ -455,6 +455,9 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
     for (int i = 0; i < 4; i++) s.tone *= 1.0 - 0.7 * (1.0 - edge(abs(q.y + 0.0215 + 0.0045 * float(i)) - 0.0008, blur)) * step(abs(q.x), 0.026) * min(1.0, 0.0016 / max(wide, 0.0016));
   } else if (kind == 4.0) {
     // The sign over a door, drawn by us after ISO 7010 (E002): someone running to the right through a door, and an arrow down to it. White on green, and green where they are in the door.
+    // It has hung there for ten years: the plastic of its box has yellowed, and its picture was stuck on by eye.
+    if (q.x < -1.0) s.tone *= vec3(1.0, 0.975, 0.88);
+    q += vec2(0.0008, -0.0006) + 0.007 * vec2(-q.y, q.x);
     vec2 m = 100.0 * q + vec2(6.8, 0.0), a = 100.0 * q - vec2(7.2, 0.0);
     float soft = 100.0 * blur, one = length(m - vec2(1.5, 3.9)) - 1.0;
     one = min(one, limb(m, vec2(0.9, 2.0), vec2(-0.3, -0.7), 0.95));
