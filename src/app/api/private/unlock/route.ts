@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { connection, NextResponse } from "next/server";
 
+import { clientAddress } from "@/lib/client-address";
 import { privatePath, safeBack } from "@/lib/private-mode";
 import { sameSite } from "@/lib/same-site";
 import { storeHome } from "@/lib/paths";
@@ -19,7 +20,7 @@ const HEADERS = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-r
 const MARKET = /^[a-z0-9-]{2,24}$/;
 
 const visitorOf = (request: Request) => {
-  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const address = clientAddress(request.headers) || "unknown";
   return createHash("sha256").update(`${address}|${new Date().toISOString().slice(0, 10)}|kaizen-unlock`).digest("hex").slice(0, 32);
 };
 
