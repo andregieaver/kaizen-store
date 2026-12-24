@@ -21,7 +21,7 @@ const BREATH = 120;
 export const handsFor = (processors: number): number => Math.min(4, Math.max(2, processors - 2));
 
 /** Where one program cannot be asked after, all that the graphics card was given until now can. A card that was taken back answers nothing more, and is not waited for. */
-function fence(renderer: Maker): () => boolean {
+export function fence(renderer: Maker): () => boolean {
   const gl = renderer.getContext() as WebGL2RenderingContext;
   let sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
   gl.flush();
@@ -70,10 +70,10 @@ export function begun(renderer: Maker & Pick<THREE.WebGLRenderer, "getRenderTarg
 
 interface Job { material: THREE.Material; wanted: () => boolean; done: () => boolean; end: (made: boolean | Error) => void }
 
-/** Makes programs beside the page, in the order they are asked for. */
-export function programsOf(renderer: Maker, processors = navigator.hardwareConcurrency || 4) {
+/** Makes programs beside the page, in the order they are asked for. `hurries`: nobody sees the room yet, so no maker is kept free for it, and they get all there is to make at once. */
+export function programsOf(renderer: Maker, processors = navigator.hardwareConcurrency || 4, hurries = () => false) {
   const telling = tells(renderer);
-  const hands = telling ? handsFor(processors) : 1;
+  const hands = () => (!telling ? 1 : hurries() ? Infinity : handsFor(processors));
   const camera = new THREE.Camera();
   const shape = new THREE.BufferGeometry();
   const waiting: Job[] = [];
@@ -103,7 +103,7 @@ export function programsOf(renderer: Maker, processors = navigator.hardwareConcu
     making = making.filter((job) => !done.includes(job));
     done.forEach(finish);
     const breath = !telling && done.length > 0;
-    while (!breath && making.length < hands && waiting.length > 0) {
+    while (!breath && making.length < hands() && waiting.length > 0) {
       const job = waiting.shift()!;
       // What nobody wants any more is not begun. What is begun cannot be called back.
       if (job.wanted()) begin(job);
@@ -140,8 +140,9 @@ export type Programs = ReturnType<typeof programsOf>;
 /**
  * The programs a room is drawn with, by its kind (what it is made of) and in lots: those it needs at once, and those that can come later. Each
  * is made once, and of several kinds only the one wanted last is gone on with. `parts`: one of everything in a lot that has a program of its own.
+ * `use`: what is still done with each of them, one after the other, before its lot counts as made.
  */
-export function kitsOf<Kind extends object>(programs: Pick<Programs, "make">, parts: (kind: Kind, lot: number) => THREE.Material[]) {
+export function kitsOf<Kind extends object>(programs: Pick<Programs, "make">, parts: (kind: Kind, lot: number) => THREE.Material[], use: (material: THREE.Material, lot: number) => Promise<void> = async () => undefined) {
   const nameOf = (kind: Kind) => JSON.stringify(kind);
   const held = new Map<string, Promise<boolean>>();
   let wanted = "";
@@ -156,9 +157,13 @@ export function kitsOf<Kind extends object>(programs: Pick<Programs, "make">, pa
       const name = `${nameOf(kind)} ${lot}`;
       const there = held.get(name);
       if (there) return there;
-      const coming = programs.make(parts(kind, lot), () => wanted === nameOf(kind));
+      const all = parts(kind, lot);
+      const coming = programs.make(all, () => wanted === nameOf(kind)).then(async (made) => {
+        for (const one of made ? all : []) await use(one, lot);
+        return made;
+      });
       held.set(name, coming);
-      coming.then((all) => all || held.delete(name), (error) => console.error("The room cannot be drawn so:", error));
+      coming.then((made) => made || held.delete(name), (error) => console.error("The room cannot be drawn so:", error));
       return coming;
     },
   };

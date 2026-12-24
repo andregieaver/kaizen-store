@@ -31,7 +31,8 @@ export type Read2D = (u: number, v: number) => number;
 export interface Skylight { x0: number; x1: number; z0: number; z1: number; y: number }
 export interface WallSkylight { s0: number; s1: number; out0: number; out1: number }
 export interface ShadeRoom { cx: number; cz: number; x: number; z: number; h?: number }
-export interface ShadePassage { x: number; south: number; north: number }
+/** `strips`: whether LED strips run along the foot of its two walls. */
+export interface ShadePassage { x: number; south: number; north: number; strips: boolean }
 export interface Bench { x: number; z: number; turned: boolean }
 export interface LampedWork { s: number; y: number; w: number; h: number }
 export interface PlaqueEntry { title: string; lines: string[] }
@@ -213,7 +214,7 @@ export function slabShade(roomX: number, roomZ: number, edge = 0.58, reach = 1.5
  * @param benches {{x: number, z: number, turned: boolean}[]} the benches, each with an LED strip under its seat
  *
  * The green of the canvas is what the LED strips throw on the floor, as the square root of its strength (which
- * keeps the faint end smooth): a glow under every bench, and along the foot of both walls of the passage.
+ * keeps the faint end smooth): a glow under every bench, and along the foot of both walls of the passage where strips run there.
  * The blue is the daylight that falls straight from each room's skylight, more or less than the floor's
  * average (128 is the average): a soft pool under the glass that fades into the corners. The passage carries
  * on from what its two mouths have.
@@ -259,7 +260,8 @@ export function floorShade(rooms: readonly ShadeRoom[], passage: ShadePassage | 
         } else {
           inside = Math.min(passage.south - z, z - passage.north);
         }
-        light *= 1 - 0.55 * smooth(-0.9, 1.3, inside);
+        // Painted walls throw the rooms' light on: with no lamp of its own such a passage is not as dark as one lined with lacquer or slats.
+        light *= 1 - (passage.strips ? 0.55 : 0.4) * smooth(-0.9, 1.3, inside);
       }
       // The LED strips. Under a bench: brightest below the seat, gone half a metre out.
       let led = 0;
@@ -269,7 +271,7 @@ export function floorShade(rooms: readonly ShadeRoom[], passage: ShadePassage | 
         const out = Math.hypot(Math.max(ox, 0), Math.max(oz, 0));
         led += 1 / (1 + (out / 0.2) ** 2);
       }
-      if (passage) {
+      if (passage?.strips) {
         // Along the foot of the passage's walls. Beyond a mouth the light falls only on the floor in front of
         // the wall it comes from, so it spills out of the doorway and not along the room's own wall. Behind the
         // lining (never seen) it carries on as it is in front, so no dark edge is read in under the wall.

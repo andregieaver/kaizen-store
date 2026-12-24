@@ -64,6 +64,23 @@ describe("the graphics card's programs, made beside the page", () => {
     expect(waited).toEqual([]);
   });
 
+  it("are all begun at once while nobody sees the room yet, where the browser can say which is done", async () => {
+    const parts = ["room", "work", "dull", "letters"];
+    const { renderer, started, finish } = card();
+    let hurries = true;
+    const programs = programsOf(renderer, 4, () => hurries);
+    const all = programs.make(named(...parts));
+    expect(started).toEqual(parts);
+    await finish(...parts);
+    expect(await all).toBe(true);
+    hurries = false;
+    void programs.make(named("mirror", "glass", "floor"));
+    expect(started.slice(4)).toEqual(["mirror", "glass"]);
+    const other = card({ tells: false });
+    void programsOf(other.renderer, 4, () => true).make(named(...parts));
+    expect(other.started).toEqual(["room"]);
+  });
+
   it("come for the walk first, and for the pictures at rest after it", async () => {
     const { renderer, started, finish } = card();
     const kits = kitsOf(programsOf(renderer, 4), (kind: { LAID: number }, lot) => named(...[["room", "work", "dull"], ["room at rest", "work at rest"]][lot].map((part) => `${part} ${kind.LAID}`)));
@@ -80,6 +97,21 @@ describe("the graphics card's programs, made beside the page", () => {
     // Once made they are not made again.
     expect(await kits.made({ LAID: 0 }, 0)).toBe(true);
     expect(started).toHaveLength(5);
+  });
+
+  it("are each used once, one after the other, before their lot counts as made", async () => {
+    const { renderer, finish } = card();
+    const used: string[] = [];
+    const use = async (material: THREE.Material) => (await new Promise((go) => setTimeout(go, 1000)), void used.push(material.name));
+    const kits = kitsOf(programsOf(renderer, 4), (_: object, lot) => named(`room ${lot}`, `work ${lot}`), use);
+    kits.want({});
+    let made = false;
+    void kits.made({}, 0).then(() => (made = true));
+    await finish("room 0", "work 0");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([used, made]).toEqual([["room 0"], false]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([used, made]).toEqual([["room 0", "work 0"], true]);
   });
 
   it("are made for the last of several wishes alone", async () => {

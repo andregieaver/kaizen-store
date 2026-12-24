@@ -38,7 +38,7 @@ export const SHOWROOM_CANVAS_EDGES = ["picture", "white", "black"] as const;
  * Where the works' plaques hang (D1077): beside each work, or under it, which lets works that belong together hang close to one another.
  */
 export const SHOWROOM_PLAQUES = ["beside", "below"] as const;
-export const SHOWROOM_PASSAGES = ["black", "slats", "none"] as const;
+export const SHOWROOM_PASSAGES = ["black", "slats", "painted", "none"] as const;
 /** The glass in the roof (D1069): clear as it comes, or a grey glass that keeps most of the sun out. */
 export const SHOWROOM_SKYLIGHTS = ["clear", "tinted"] as const;
 /** The season in the garden outside (D1069): summer as it comes. */
@@ -116,8 +116,11 @@ export type ShowroomLook = {
   cornerBlindTurn?: number;
 };
 
-/** The walls a work can be hung on by hand (D1068), as a compass names them: north is the wall a visitor faces as they arrive. */
-export const SHOWROOM_WALL_NAMES = ["west", "north", "east", "south"] as const;
+/**
+ * The walls a work can be hung on by hand (D1068), as a compass names them: north is the wall a visitor faces as they arrive. `passage`:
+ * the wall the passage to the other room goes through, on either side of it.
+ */
+export const SHOWROOM_WALL_NAMES = ["west", "north", "east", "south", "passage"] as const;
 export type ShowroomWallName = (typeof SHOWROOM_WALL_NAMES)[number];
 /** The least and the most a work's size is multiplied by. */
 export const SHOWROOM_SCALE = { min: 0.25, max: 4 } as const;

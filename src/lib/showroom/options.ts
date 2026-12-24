@@ -179,6 +179,8 @@ export interface Room {
   workAtIndex(index: number): RoomWork | undefined;
   /** Another light for the room, by the address of its files, or none (D1080). `anyDevice`: from now on, the look is shown even if this device is too weak for it. */
   setLight(url: string | null, anyDevice?: boolean): void;
+  /** Whoever changes the room can come to need its ordinary look at any moment: it is made ready beside the photoreal one (D1080). */
+  prepare(): void;
   /** Which works are sold, by their keys: each gets the sticker over its plaque, and any other loses it. */
   setSold(keys: readonly string[]): void;
   redraw(): void;
@@ -248,6 +250,7 @@ export type OpeningKey = "mood" | "frames" | "passage";
 export const PASSAGES = {
   black: { label: "Piano black", rooms: 2 },
   slats: { label: "Oak slats", rooms: 2 },
+  painted: { label: "Painted like the walls", rooms: 2 },
   none: { label: "None", rooms: 1 },
 } satisfies Record<string, PassageChoice>;
 
@@ -399,7 +402,7 @@ export const GLASS_SHARE = [0.014, 0.4];
 // How much brighter the skylight and an LED strip are in a mirror than the screen shows them head on.
 export const SEEN_BRIGHT = { sky: 6, line: 3 };
 // Stepping into the passage the eye opens up by this much, by what lines it.
-export const EYE_LIFT: Partial<Record<PassageKey, number>> = { black: 0.32, slats: 0.16 };
+export const EYE_LIFT: Partial<Record<PassageKey, number>> = { black: 0.32, slats: 0.16, painted: 0.08 };
 
 // `tile` is the side of one repeat in metres, `turn` how far the pattern is turned on the floor. `gloss` is
 // how the floor mirrors the room: the share it mirrors when looked at from straight above, how polished it
@@ -502,9 +505,10 @@ export const MOUNT_COLOUR = "#f4f1e9";
 /**
  * A work's plaque, in metres: how wide, how far its middle is from the frame's right edge, and how high its middle hangs; `under`: the
  * wall between a work's lower edge and a plaque that hangs under it. That far down the lamp over a work throws the shadow of its frame: a
- * plaque nearer by hangs half in it, and the shadow's edge cuts through its title.
+ * plaque nearer by hangs half in it, and the shadow's edge cuts through its title. `close`: the same wall where works hang above one
+ * another, as little as leaves the title out of that shadow.
  */
-export const PLAQUE = { wide: 0.17, off: 0.2, y: 1.22, under: 0.15 };
+export const PLAQUE = { wide: 0.17, off: 0.2, y: 1.22, under: 0.15, close: 0.09 };
 /**
  * Where the works' plaques hang (D1077): beside each work on its right, at one height round the room, or under each work from its left
  * edge, which leaves the wall beside a work free so works that belong together can hang close (`HUNG_CLOSE`).
@@ -516,10 +520,14 @@ export const PLAQUES = {
 export type PlaqueKey = keyof typeof PLAQUES;
 /**
  * A plaque's middle from its work's own middle, in metres to the right and up. `w`, `h`: the work on the wall, its frame included; `y`:
- * how high the work's middle hangs; `high`: the plaque's own height.
+ * how high the work's middle hangs; `high`: the plaque's own height; `rows`: works hang above one another on its wall, so a plaque
+ * beside its work hangs no higher and no lower than the work does, and one under its work hangs `close` to it.
  */
-export const plaquePlace = (where: PlaqueKey, w: number, h: number, y: number, high: number): { x: number; y: number } =>
-  where === "below" ? { x: (PLAQUE.wide - w) / 2, y: -h / 2 - PLAQUE.under - high / 2 } : { x: w / 2 + PLAQUE.off, y: PLAQUE.y - y };
+export const plaquePlace = (where: PlaqueKey, w: number, h: number, y: number, high: number, rows = false): { x: number; y: number } => {
+  if (where === "below") return { x: (PLAQUE.wide - w) / 2, y: -h / 2 - (rows ? PLAQUE.close : PLAQUE.under) - high / 2 };
+  const most = rows ? Math.max(0, (h - high) / 2) : Infinity;
+  return { x: w / 2 + PLAQUE.off, y: Math.min(most, Math.max(-most, PLAQUE.y - y)) };
+};
 /** A sold work's sticker (D1052), over the plaque from its left edge: how high, at most how wide (longer words make it lower), the wall between the two, and how much of its height its picture leaves clear at each edge. */
 export const STICKER = { high: 0.042, wide: 0.26, gap: 0.02, clear: 1 / 32 };
 export const PANEL_WIDTH = 0.6; // one lacquer panel of the passage
@@ -576,7 +584,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
     found.hang = from.hang.slice(0, 60).map((one: RoomHang | null): RoomHang | null => {
       if (!one || typeof one !== "object") return null;
       const pin = one.pin;
-      const placed = pin && (pin.room === 0 || pin.room === 1) && ["west", "north", "east", "south"].includes(pin.wall) && number(pin.s) && number(pin.y);
+      const placed = pin && (pin.room === 0 || pin.room === 1) && ["west", "north", "east", "south", "passage"].includes(pin.wall) && number(pin.s) && number(pin.y);
       const scale = number(one.scale) ? clamp(one.scale, HANG_SCALE.min, HANG_SCALE.max) : 1;
       if (!placed && scale === 1) return null;
       return { ...(placed ? { pin: { room: pin.room, wall: pin.wall, s: pin.s, y: pin.y } } : {}), ...(scale !== 1 ? { scale } : {}) };

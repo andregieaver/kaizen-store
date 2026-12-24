@@ -1033,15 +1033,21 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 ## Showroom: works hung by hand (D1068, `showroom-arrange.tsx`, `src/lib/showroom-arrange.ts`, `src/lib/showroom/hanging.ts`, `docs/showroom.md`)
 
 - A showroom's works may hang where a person put them, at the size they pulled them to: `ShowroomBlock.hang` (`ShowroomHanging`),
-  by product id: `at` (room 0 or 1, the wall by name, centimetres from the wall's middle and of the work's middle above the floor)
+  by product id: `at` (room 0 or 1, the wall by name (`handWall()`), centimetres from the wall's middle and of the work's middle above the floor)
   and `scale` (`SHOWROOM_SCALE`, against the size the work would hang at), with the rooms' `width` when first hung. At most
   `SHOWROOM_HUNG_MAX` works, each id a uuid. Without `hang` the room hangs them (`planHanging()`).
 - The plan decides what fits, never the page or the tool: `roomHanging()` hands the room pins and scales in metres, and
-  `planByHand()` settles them. On one wall the work to the left keeps its place and the others move along; nothing crosses a
+  `planByHand()` settles them. On one wall the work to the left keeps its place and the others at its height move along; a work above
+  another, clear of it by `HANGING.over` (`HUNG_CLOSE.over` with the plaques under the works), moves none and stays where it was put, so
+  works hang in rows and blocks. A wall with such works says so (`HungWork.rows`): a plaque there hangs beside its own work or
+  close under it, and each lamp takes a free place on the rail (`freeOnRail()`). Nothing crosses a
   corner (`HANGING.edge` at the left, `HANGING.end` at the right, where the plaque hangs; `HUNG_CLOSE` with the plaques under the works), the floor or the ceiling; the rooms
   grow until every wall holds its works and are never narrower than when first hung (`atLeast`); a work without a pin, or with one
   on a wall the rooms no longer have, goes on wall left free. A new part of the room that takes wall (a window, a door) is taken
   out of the plan's runs there, so every door to the tool obeys it.
+- The two walls the passage goes through are the plan's last runs, with a `hole` where the opening is. Only a person hangs works on
+  either side of it, never the plan (`share()`, the free stretches), so a room nobody touched looks as it did. A page calls such a wall
+  `passage`, not `north` or `south`: a place kept from a single room's whole wall is not one beside the passage.
 - One tool, `ShowroomArrange`, behind both doors; it only says what the hanging is (`onHang`). The room is set first
   (`hangRoom()`) and the hanging is read back from the room's plan (`hangingOf()`): the first change pins every work shown where it
   hangs, and works pushed aside are kept where they went. What it computes is `src/lib/showroom-arrange.ts` (the point of a wall
@@ -1171,6 +1177,9 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - That picture is taken when asked for (`retakePassage()`), not every frame: a setting that changes how anything in a room
   looks asks for it in `Room.set()`. The corner blinds once did not, and the lacquer kept the bare window until a lamp was
   dimmed (the owner, 22 December 2026). A setting tried only as the room is made hides this: try it on a room already up.
+- A painted passage (`passage: "painted"`) has no lining at all: its sides are the rooms' `wall` and its ceiling their `ceiling` from mouth to mouth
+  (`paintedThrough()` in `solid.ts`, `paintedPassage()` in `shapes.ts`) over their skirting, with no lamp of its own and no picture to take. What asks for `"black"` or
+  `"slats"` by name must stay right for a passage that is neither.
 - With the switch off nothing may change: compare the engine's pictures with the released engine's before a release.
 
 ## Showroom: the sky and a frameless canvas (D1074, D1076, `src/lib/showroom/sky.ts`, `cloudForm()`, `SKY_CLOUDS`, `GLAZING`, `FRAMES`, `CANVAS_EDGES`, `docs/showroom.md` S13, S14)

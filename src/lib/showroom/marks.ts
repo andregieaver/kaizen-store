@@ -4,7 +4,7 @@
 import { allGlass } from "./glass-pieces";
 import { builtStretch, wallsOf } from "./hanging";
 import type { HangingPlan, PlanRoom, Wall } from "./hanging";
-import { PLAQUE, plaquePlace } from "./options";
+import { PLAQUE, plaquePlace, PROUD } from "./options";
 import type { Pair, PlaqueKey, Triple } from "./options";
 import { CARD, LEAF, leafOf } from "./solid";
 import type { Sheet } from "./solid";
@@ -24,6 +24,8 @@ export const MARK_KINDS: readonly { name: "rolled" | "brushed" | "filled" | "rub
 const EACH = 2.3;
 /** So far they keep from works and plaques, from each other and from the corners. */
 const CLEAR = { work: 0.07, next: 0.9, corner: 0.35 };
+/** Most of what is gone over is gone over when works are hung anew: so many of all marks lie beside a work, no further from it than this. */
+const BESIDE = { share: 0.6, far: 0.45 };
 
 /** One of them: its wall, how far along it and how high its middle is, which kind it is, and a chance number of its own from 0 to 1. */
 export interface Mark { wall: Wall; s: number; y: number; kind: number; lot: number }
@@ -35,7 +37,7 @@ function taken(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: PlaqueKey
     .filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz)
     .flatMap((p): Box[] => {
       const s = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
-      const label = plaquePlace(plaques, p.w, p.h, p.y, CARD.high);
+      const label = plaquePlace(plaques, p.w, p.h, p.y, CARD.high, p.rows);
       const [x, y] = [s + label.x, p.y + label.y];
       return [[s - p.w / 2, s + p.w / 2, p.y - p.h / 2, p.y + p.h / 2], [x - PLAQUE.wide / 2, x + PLAQUE.wide / 2, y - CARD.high / 2, y + CARD.high / 2]];
     });
@@ -55,11 +57,29 @@ const kindBy = (lot: number): number => {
 export const switchesAmong = (pieces: readonly Pick<Sheet, "stuff" | "at" | "o" | "u" | "v">[]): Triple[] =>
   pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === 2).map(({ o, u, v }) => o.map((x, i) => x + (u[i] + v[i]) / 2) as Triple);
 
-/** All of a showroom's. `own`: its own two numbers (`ownNumber`), so no two showrooms have the same and one that is opened again has its own. `switches`: where the light is switched on. */
-export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], switches: readonly Triple[] = []): Mark[] {
+/** A passage that is painted as the rooms are is rubbed at the height of an elbow, where two who meet in it keep to its sides: twice on one of them, once on the other. */
+function rubbedThrough({ passage }: HangingPlan, own: readonly [number, number]): Mark[] {
+  if (!passage) return [];
+  const { x, south, north, length } = passage;
+  const kind = MARK_KINDS.findIndex(({ name }) => name === "rubbed");
+  const side = own[0] % 2 ? 1 : -1;
+  return [0.27, 0.71, 0.45].map((share, k) => {
+    const lot = (0.618034 * (own[1] + 1) + 0.37 * k) % 1;
+    const s = k < 2 ? side : -side;
+    const wall: Wall = { name: s < 0 ? "west" : "east", ox: s * (x / 2 - PROUD), oz: s < 0 ? south : north, dx: 0, dz: s, nx: -s, nz: 0, length };
+    return { wall, s: length * (share + 0.12 * (lot - 0.5)), y: 0.98 + 0.17 * ((lot * 7) % 1), kind, lot: 0.02 + 0.96 * lot };
+  });
+}
+
+/**
+ * All of a showroom's. `own`: its own two numbers (`ownNumber`), so no two showrooms have the same and one that is opened again has its own. `switches`: where the light is switched on.
+ * `painted`: whether the passage between its rooms is painted as they are.
+ */
+export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], switches: readonly Triple[] = [], painted = false): Mark[] {
+  const through = painted ? rubbedThrough(plan, own) : [];
   const walls = plan.rooms.flatMap((room) => wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).map((wall) => ({ room, wall, stretch: builtStretch(plan, room, wall) })));
-  const each = Math.max(EACH, walls.reduce((sum, { stretch: [from, to] }) => sum + to - from, 0) / (MARKS - switches.length - walls.length / 2));
-  const made: Mark[] = [];
+  const each = Math.max(EACH, walls.reduce((sum, { stretch: [from, to] }) => sum + to - from, 0) / (MARKS - switches.length - through.length - walls.length / 2));
+  const made: Mark[] = [...through];
   walls.forEach(({ room, wall, stretch: [from, to] }, k) => {
     let last = Math.imul(1 + own[0] + 256 * own[1], 7919) + Math.imul(k + 1, 104729);
     const chance = () => {
@@ -71,14 +91,21 @@ export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [nu
       .filter(([x, , z]) => Math.abs((x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz) < 0.05)
       .map(([x, y, z]) => ({ wall, s: (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz, y, kind: MARK_KINDS.length - 1, lot: 0.02 + 0.96 * chance() }));
     const count = Math.max(1, Math.round((to - from) / each));
+    const works = plan.placements.filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz);
     for (let i = 0; i < count; i += 1) {
       const wanted = kindBy(chance());
+      const near = works.length > 0 && chance() < BESIDE.share;
       for (let tried = 0; tried < 60; tried += 1) {
-        // Where a wall is full there is no room for what was wanted, but for something smaller.
+        // Where a wall is full there is no room for what was wanted, but for something smaller, and somewhere else.
         const kind = tried < 30 ? wanted : kindBy(chance());
-        const s = from + ((i + chance()) * (to - from)) / count;
         const { half: [a, b], high: [low, high] } = MARK_KINDS[kind];
-        const y = low + (high - low) * chance();
+        let s = from + ((i + chance()) * (to - from)) / count;
+        let y = low + (high - low) * chance();
+        if (near && tried < 30) {
+          const work = works[Math.floor(chance() * works.length)];
+          s = (work.x - wall.ox) * wall.dx + (work.z - wall.oz) * wall.dz + (chance() < 0.5 ? -1 : 1) * (work.w / 2 + a + CLEAR.work + BESIDE.far * chance());
+          y = Math.min(high, Math.max(low, work.y + work.h * (chance() - 0.35)));
+        }
         const lot = 0.02 + 0.96 * chance();
         if (s - a < from + CLEAR.corner || s + a > to - CLEAR.corner || y + b > room.h - 0.5) continue;
         if (boxes.some(([left, right, under, over]) => s + a > left - CLEAR.work && s - a < right + CLEAR.work && y + b > under - CLEAR.work && y - b < over + CLEAR.work)) continue;
