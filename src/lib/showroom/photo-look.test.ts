@@ -190,12 +190,15 @@ describe("the photoreal look's camera", () => {
     expect(lines({ stripsColour: "#ff2080" })[1]).toBeLessThan(0.1 * lines({ stripsColour: "#ff2080" })[0]);
   });
 
-  it.each(MOOD_NAMES)("starts out with a dark ceiling after sunset and a lit one by day, and lets the owner turn the strips off, down and up from there (%s)", (mood) => {
+  it.each(MOOD_NAMES)("starts out with a lit ceiling by day, one lit at its edge in the evening and a dark one under spotlights, and lets the owner turn the strips off, down and up from there (%s)", (mood) => {
     const lit = (strips: number) => photoLook(room({ mood, strips })).lights.strips[1];
     const { level } = LAMPS.strips;
     expect(lit(0)).toBe(0);
     if (mood === "daylight") expect(lit(level)).toBeGreaterThan(0.75 * lit(1));
-    else expect(lit(1)).toBeGreaterThan(10 * lit(level));
+    else expect(lit(1)).toBeGreaterThan((mood === "evening" ? 2.5 : 10) * lit(level));
+    // Beside a lamp's light on a work: enough that what no lamp points at is not black, and the walls are still the lamps'.
+    const beside = lit(level) / photoLook(room({ mood })).lens[1];
+    if (mood === "evening") expect([beside > 0.05, beside < 0.15]).toEqual([true, true]);
     for (let at = 0.05; at < 1; at += 0.05) expect(lit(at + 0.05)).toBeGreaterThan(lit(at));
   });
 
@@ -225,8 +228,10 @@ describe("the photoreal look's camera", () => {
     expect(look(level).lights.strips[1]).toBeGreaterThan(0);
     for (let at = level; at < 1; at += 0.05) expect(look(at + 0.05).passage[1]).toBeGreaterThan(look(at).passage[1]);
     look(1).passage.forEach((part, i) => expect(part).toBeCloseTo(look(1).lights.strips[i], 9));
-    // Behind oak slats nobody has them on by day. In the evening a breath of it is there from the start, as on the ledges.
-    expect(look(level, "slats").passage).toEqual(mood === "daylight" ? [0, 0, 0] : look(level, "slats").lights.strips);
+    // Behind oak slats nobody has them on by day. After sunset a breath of it is there from the start, and never more than on the ledges.
+    const [through, ledge] = [look(level, "slats").passage[1], look(level, "slats").lights.strips[1]];
+    if (mood === "daylight") expect(through).toBe(0);
+    else expect([through > 0, through <= ledge, through < 0.02]).toEqual([true, true, true]);
     look(1, "slats").passage.forEach((part, i) => expect(part).toBeCloseTo(look(1, "slats").lights.strips[i], 9));
   });
 

@@ -37,6 +37,8 @@ interface Mood {
   seen: number | { up: Triple; low: Triple };
   /** How strong the lamps are beside it, as each starts out and turned all the way up: a spot gives the middle of its work 1 where a white wall in the sky's light gets about 0.1. */
   lamps: Record<LampKey, Pair>;
+  /** The strips in a passage share the dimmer of those on the ledges, but start out at this: those are hidden from whoever stands in the room, and into these one looks. */
+  passage: number;
   /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, how many times more so what is as bright as the sky, how much closer round it most of that lies, and how much darker its corners are. */
   white: number;
   bright: number;
@@ -52,9 +54,9 @@ interface Mood {
  * and a bench that stands in it throws a shadow. In the evening it is all the lamps'.
  */
 export const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.2, 0.24], halo: [0, 0.0095] }, white: 0.94, bright: 1.15, deep: 1.3, glow: 0.01, beyond: 9, close: 30, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0095, 0.011, 0.0136], low: [0.0199, 0.0169, 0.0179] }, lamps: { spots: [1, 1.56], strips: [0.015, 0.3], halo: [0, 0.028] }, white: 0.5, bright: 1.3, deep: 1, glow: 0.04, beyond: 0, close: 400, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, beyond: 0, close: 400, corners: 0.08 },
+  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.2, 0.24], halo: [0, 0.0095] }, passage: 0.2, white: 0.94, bright: 1.15, deep: 1.3, glow: 0.01, beyond: 9, close: 30, corners: 0.03 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0095, 0.011, 0.0136], low: [0.0199, 0.0169, 0.0179] }, lamps: { spots: [1, 1.56], strips: [0.1, 0.3], halo: [0, 0.028] }, passage: 0.015, white: 0.5, bright: 1.3, deep: 1, glow: 0.04, beyond: 0, close: 400, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, passage: 0.002, white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, beyond: 0, close: 400, corners: 0.08 },
 };
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
@@ -101,9 +103,10 @@ const LEDGE = 0.2;
 /**
  * How strong each light is just now: a dimmer is felt evenly when the light goes by its square, and past the place it starts out at once more so,
  * up to all its lamp can give. What is behind the frames starts out dark: a gallery's frames throw a shadow, and a breath of light in it only
- * made that pale. And in the evening the strips under the ceiling hardly shine: with a band of light all round it the ceiling is as bright as the
- * walls, and that is a shop's or a hotel's. A gallery's lies in the half dark, over walls that its lamps light. Both come as they are turned up. So do
- * the strips at the foot and the head of black lacquer, which start out dark: even a breath of light is a bright line there, and nobody sees where from.
+ * made that pale. In the evening the strips under the ceiling shine at a third of what they can: the ceiling is lightest at its edge then and lies in the
+ * half dark further in, over walls that the lamps light, and what no lamp points at is not black, as it is in no photograph of a gallery. Turned all the
+ * way up they make the ceiling as bright as the walls, and that is a shop's or a hotel's. In the spotlights' own mood they hardly shine.
+ * The strips at the foot and the head of black lacquer start out dark: even a breath of light is a bright line there, and nobody sees where from.
  * Those of oak slats do so by day alone, when nobody has them on.
  *
  * By day the strips under the ceiling are on. The sky lights a floor and what stands under the roof, and leaves the ceiling beside it and the tops of
@@ -119,7 +122,7 @@ export function photoLook(options: RoomOptions): PhotoLook {
     return by(key === "strips" && mood.sun[1] > 0 && own === colour ? DAY_WHITE : amounts(own), first * Math.min(1, options[key] / level) ** 2 + (most - first) * Math.max(0, (options[key] - level) / (1 - level)) ** 2);
   };
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
-  const passage = options.passage === "black" || (options.passage === "slats" && mood.sun[1] > 0) ? lamp("strips", [0, mood.lamps.strips[1]]) : strips;
+  const passage = lamp("strips", [options.passage === "black" || (options.passage === "slats" && mood.sun[1] > 0) ? 0 : mood.passage, mood.lamps.strips[1]]);
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
   return {
