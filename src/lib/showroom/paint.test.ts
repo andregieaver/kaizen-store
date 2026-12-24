@@ -104,6 +104,22 @@ describe("the opening in the roof, as matt paint shows it", () => {
   });
 });
 
+describe("the roller's grain, for whoever stands right before a wall", () => {
+  const all = run(/lean \+= (\([^;]+?\)) \* \(stipple/), less = run(/rise = ([^;]+?) \* \(stipple/), lamps = (near_: number) => all({ near_ }) - less({ near_ });
+
+  it("is a quarter as strong in the lamps' straight light as in all other, and from across the room the same in both", () => {
+    expect([lamps(1) / all({ near_: 1 }), lamps(0) / all({ near_: 0 })].map((part) => Number(part.toFixed(9)))).toEqual([0.25, 1]);
+    // On the way there it never turns about, and what is a hump by day is none that goes inwards by lamplight.
+    for (let near_ = 0; near_ <= 1; near_ += 0.05) expect(lamps(near_), `${near_.toFixed(2)} near`).toBeGreaterThan(0);
+  });
+
+  it("is told so to the lamps, for the wall itself and not for what it mirrors, and to nothing else", () => {
+    const code = PHOTO_FRAGMENT.replace(/\/\/.*/g, "");
+    expect(code.match(/spots = spotsAt\(q, first \? fn \+ rise : fn, /g)).toHaveLength(1);
+    expect(code.match(/(?<!float [^;]*)\brise\b/g)).toHaveLength(3);
+  });
+});
+
 describe("a power", () => {
   // Two ways that are the same have a product that is a hair over one, and a card may reckon a power by way of a logarithm: of less than nothing that is no number, and a glow spreads it over the picture.
   it.each([["the room", PHOTO_FRAGMENT], ["the lettering", LETTERS_FRAGMENT]])("is taken of nothing that can be below nought (%s)", (_, text) => {
