@@ -260,7 +260,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float hand = smoothstep(1.0, 2.0, grain), roll = min(grain, 1.0) * (1.0 - 0.7 * hand);
   // Whoever stands right before a wall sees all of its grain. From two or three metres off a photograph hardly shows any, and from across the room none at all where the roller was full: an even
   // one would be a pattern.
-  float near_ = smoothstep(3.1, 1.9, distance(uEye, p)), full = smoothstep(-0.06, 0.06, textureLod(uPlaster, q / 6.1 + 0.53 * side, 4.0).a - 0.5), grainy = mix(0.55 * mix(full, 1.0, near_), 1.0, smoothstep(0.0017, 0.0005, wide));
+  float near_ = smoothstep(3.7, 1.9, distance(uEye, p)), full = smoothstep(-0.06, 0.06, textureLod(uPlaster, q / 6.1 + 0.53 * side, 4.0).a - 0.5), grainy = mix(0.55 * mix(full, 1.0, near_), 1.0, smoothstep(0.0017, 0.0005, wide));
   // The roller goes up and down in lanes a hand's breadth or two wide, never quite upright. Only its grain begins anew in each. What one lane has more of paint than the next is told by nothing:
   // in a lamp's pool, on dark paint above all, a wall's sheen would be in stripes like brushed steel. It wanders in soft patches as wide as a step.
   float lane = floor((q.x + 0.05 * (fract(3.7 * side) - 0.5) * q.y) / 0.235 + 7.31 * side), laid = clamp(5.0 * cloud.y, -1.0, 1.0);
