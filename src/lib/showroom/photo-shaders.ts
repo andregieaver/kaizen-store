@@ -565,7 +565,7 @@ void main() {
   // still over all of them together. What is told of the thing looked at alone stands before the turns, and after them.
   vec3 sum = vec3(0.0), calm = vec3(0.0);  // what all of it comes to; and as much of it as is reckoned: at rest the rays only add how far they are from that
   vec3 dusted = vec3(0.0), bleached = vec3(0.0), veil = vec3(0.0), around = vec3(0.0), opposite = vec3(0.0);  // around: how light it is there; opposite: and where the look goes on to
-  float sunny = 0.0, lines = 0.0;
+  float sunny = 0.0, lines = 0.0, finds = 1e3;  // finds: the most that one ray may bring
   bool even = false, plain = false, found = false;
   bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
   int passed = 0;     // how many of them
@@ -601,6 +601,7 @@ void main() {
       most = uUsual * (glass ? 1.6 : mix(k == 1 || mirrored ? 60.0 * throws : 6.0, brightest, smoothstep(0.02, 0.3, soft)));
       // Hardly any light lies on dark matt paint, and a strip that one ray finds would stand out of it: no ray brings more than a few times what lies there.
       if (dark > 0.0) most = mix(most, min(most, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b))), dark);
+      most = min(most, finds);
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
 #ifdef MIRRORS
@@ -846,6 +847,9 @@ void main() {
         plain = !SENDS || lid || uRest < 0.5 && (rough > 0.3 || below);
         all = opposite;
         if (uRest < 0.5 && below) all = dullSeen(all);
+        // A lit label far down a dark room is found by one ray in a hundred, and what those few found lay on the floor beneath it like sand. The small picture that a walk has of all this is smooth, and was taken from
+        // here as the visitor stopped: no ray brings more than eight times what stands there. So what one in eight finds, or more, is seen in full, and what hardly any finds fades out.
+        if (uRest > 0.5 && below) { vec3 smooth_ = dullSeen(vec3(uUsual)); finds = 8.0 * max(smooth_.r, max(smooth_.g, smooth_.b)); }
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
         if (lined) all = rooms_;
 #endif
