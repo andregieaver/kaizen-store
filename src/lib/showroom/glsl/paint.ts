@@ -51,8 +51,8 @@ vec3 sunAlong(vec3 p, vec3 d) {
   d = mix(d, vec3(1e-6), lessThan(abs(d), vec3(1e-6)));
   bool door = uDoor.x > 0.0;
   int i = door && p.z < 0.5 * (uDoor.z + uDoor.w) ? 1 : 0;
-  if (door && p.z < uDoor.z && p.z > uDoor.w) {
-    // Out of the passage by one of its two ends.
+  if (door && p.z < uDoor.z - 0.001 && p.z > uDoor.w + 0.001) {
+    // Out of the passage by one of its two ends. The rooms' own walls lie right at them, and are not in it.
     i = d.z > 0.0 ? 0 : 1;
     p += d * (((i == 0 ? uDoor.z : uDoor.w) - p.z) / d.z);
     if (abs(p.x) > uDoor.x || p.y < 0.0 || p.y > uDoor.y) return vec3(0.0);

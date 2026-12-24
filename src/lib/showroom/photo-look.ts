@@ -52,7 +52,7 @@ interface Mood {
  * and a bench that stands in it throws a shadow. In the evening it is all the lamps'.
  */
 export const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.2, 0.24], halo: [0, 0.0095] }, white: 0.94, bright: 1, deep: 1.3, glow: 0.01, beyond: 9, close: 30, corners: 0.03 },
+  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.2, 0.24], halo: [0, 0.0095] }, white: 0.94, bright: 1.15, deep: 1.3, glow: 0.01, beyond: 9, close: 30, corners: 0.03 },
   evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0095, 0.011, 0.0136], low: [0.0199, 0.0169, 0.0179] }, lamps: { spots: [1, 1.56], strips: [0.015, 0.3], halo: [0, 0.028] }, white: 0.5, bright: 1.3, deep: 1, glow: 0.04, beyond: 0, close: 400, corners: 0.05 },
   spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, beyond: 0, close: 400, corners: 0.08 },
 };
@@ -92,6 +92,11 @@ export interface PhotoLook {
 
 /** The white of strips that go with the daylight: a little bluer than paper beside the warm spots. */
 const DAY_WHITE: Triple = [0.92, 1, 1.12];
+/**
+ * With them the ceiling is as bright as the walls, and the camera stands so many stops lower: by as much less as the owner turns them down, so white walls under a dark ledge stay white. With more than this
+ * an owner who dimmed every lamp would see the room get brighter.
+ */
+const LEDGE = 0.2;
 
 /**
  * How strong each light is just now: a dimmer is felt evenly when the light goes by its square, and past the place it starts out at once more so,
@@ -129,7 +134,7 @@ export function photoLook(options: RoomOptions): PhotoLook {
     lines: by(passage, options.glow ? 16 : 0),
     lens: spots,
     white: mood.white,
-    bright: mood.bright,
+    bright: mood.bright * 2 ** (mood.sun[1] > 0 ? -LEDGE * Math.min(1, options.strips / LAMPS.strips.level) ** 2 : 0),
     deep: mood.deep,
     glow: options.glow ? mood.glow : 0,
     beyond: mood.beyond,
