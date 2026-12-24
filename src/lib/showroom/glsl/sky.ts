@@ -200,8 +200,8 @@ vec4 leafLies(int k) {
   float long_ = k == 0 ? 0.044 + 0.014 * any.z : k == 1 ? 0.016 + 0.008 * any.z : 0.027 + 0.010 * any.z;
   // Seen from under it a pane's near end is behind its bar: most lie at the far one, as a visitor comes in.
   float pane = floor(0.8 * its.y * 2.0 * vHalf.y / vHalf.z), along = pane == 0.0 ? ${f(GLAZING.edge + 0.012)} : ${f(GLAZING.gasket / 2)};
-  along += k == 0 ? 0.75 * long_ : k == 1 ? 0.13 + 0.12 * any.w : (0.25 + 0.5 * any.w) * vHalf.z;
-  return vec4((its.x < 0.5 ? -1.0 : 1.0) * (vHalf.x - ${f(GLAZING.edge + 0.012)} - (0.55 + 0.4 * any.w) * long_), pane * vHalf.z - vHalf.y + along, long_, 6.283 * any.w);
+  along += k == 0 ? 1.05 * long_ : k == 1 ? 0.17 + 0.12 * any.w : (0.25 + 0.5 * any.w) * vHalf.z;
+  return vec4((its.x < 0.5 ? -1.0 : 1.0) * (vHalf.x - ${f(GLAZING.edge + 0.012)} - (0.9 + 0.3 * any.w) * long_), pane * vHalf.z - vHalf.y + along, long_, 6.283 * any.w);
 }
 // What weather leaves on a roof, as the share of the light it keeps back: x, a film over all of it, on each pane its own, with the tracks and the rings of dried drops, and y,
 // what gathers where water stands. It runs to both sides, from the bar down the middle, and at each pane's lower edge it dries: there lie silt and a little moss, most in the corners.
@@ -216,7 +216,7 @@ vec2 dirtAt(vec2 at, float wide) {
   float silt = (0.1 + 0.95 * blot) * (0.45 + 1.1 * fine) * smoothstep(ended + wide, 0.0, low + 0.025 * (fine - 0.5)) + 0.22 * exp(-rise * rise) * blot * 0.003 / line;
   silt = max(silt, 0.8 * blot * (0.3 + 1.2 * fine) * exp(-min(side, top) / 0.006));
   // Behind a leaf the water stood longest: dry silt lies round each.
-  for (int k = 0; k < 3; k++) { vec4 one = leafLies(k); silt += (0.2 + 0.9 * blot) * (0.3 + 1.2 * fine) * exp(-dot(at - one.xy, at - one.xy) / (4.0 * one.z * one.z + 0.0006)); }
+  for (int k = 0; k < 3; k++) { vec4 one = leafLies(k); silt += 0.4 * (0.2 + 0.9 * blot) * (0.3 + 1.2 * fine) * exp(-dot(at - one.xy, at - one.xy) / (2.6 * one.z * one.z + 0.0005)); }
   vec2 pane = floor((at + vHalf.xy) / vHalf.xz);
   float film = (0.03 + 0.07 * speck(vec3(pane, lot + 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, lot + 8.0)));
   film += 0.075 * tracks * smoothstep(0.5, 0.95, noise(vec3(at.y * 27.0, at.x * 1.9, lot + 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
