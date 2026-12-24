@@ -1,5 +1,5 @@
-// @ts-nocheck: a list tried in a browser by shaders.mjs; it goes with the trial, and is never in the store.
 /* eslint-disable */
+// @ts-nocheck: a list tried in a browser by shaders.mjs; it goes with the trial, and is never in the store.
 import * as S from "../../../src/lib/showroom/photo-shaders";
 const head = "#version 300 es\n";
 const all: [string, string, string, string][] = [
