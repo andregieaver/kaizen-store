@@ -88,6 +88,13 @@ designs come later.
   this look nor the room it takes over from has any (`SolidChoices.benches`, `benched` in `room.ts`), while the ordinary look keeps its own. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
+- **The photoreal look's walls** (D1080, `glsl/paint.ts`, `glsl/plaster.ts`). Paint is drawn from one small pattern made when the room opens: a roller's stipple up to the
+  middle of *Wall grain*, a wall laid on by hand at its end. What paint mirrors is taken off its own colour, so its mean stays the owner's, which is all the stored light knows. How
+  much a wall varies is measured on plain gallery walls in photographs: hardly at all from across the room, and within three metres a quarter to a third of a hundredth over two to four
+  centimetres, with a nib, a hair or a filled hole here and there. What else is on it is placed by `marks.ts` from the room's own numbers and never beneath a work or a label: a few
+  mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a painted duct or a black cable from a socket up to the ceiling. All of it is
+  drawn, not built, so none of it needs new light. The sides of the well under the roof's glass are drawn 28 % darker than the ceiling's paint (`wellNear`), as if dusty: in the
+  ceiling's own white a camera would press them flat by day. The stored light is not told of it.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone (blocks of 7 by 42 cm), marble, dark limestone and
   chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade, a
   shine, a wear and a slight lean of its own (one tile in eight lies askew), so what the floor mirrors breaks from piece to piece and nothing repeats in two rooms. No two

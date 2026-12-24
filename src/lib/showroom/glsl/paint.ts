@@ -206,15 +206,15 @@ void specked(inout Face s, vec2 q, float side, float much, float wide) {
 // one sees its flank, and the less of the wall behind it: that is told from how far aside the eye is for each metre in. on: along the wall from its middle, and up from where it begins.
 void loose(inout Face s, vec3 p, vec3 n, vec3 a, vec2 on, float which, float wide) {
   bool cable = which > 1.0;
-  float held = min(abs(on.y - 0.5), abs(on.y - 1.8)), half_ = cable ? 0.0028 : 0.0095, blur = max(0.0003, 0.6 * wide);
+  float held = min(abs(on.y - 0.5), abs(on.y - 1.8)), half_ = cable ? 0.0022 : 0.0095, blur = max(0.0003, 0.6 * wide);
   bool clip = cable && held < 0.005;
-  if (clip) half_ = 0.0065;
-  // It never hangs quite straight but where it is held.
-  if (cable) on.x += 0.35 * min(held, 0.3) * (textureLod(uPlaster, vec2(on.y / 4.3, which), 4.0).b - 0.5);
+  if (clip) half_ = 0.0055;
+  // It was pulled straight and yet never hangs so but where it is held.
+  if (cable) on.x += held * held / (held * held + 0.05) * (0.006 * sin(3.7 * on.y + 50.0 * which) + 0.002 * sin(11.0 * on.y));
   vec3 V = normalize(uEye - p);
-  float aside = (cable ? 0.006 : 0.011) * dot(V, a) / max(dot(V, n), 0.15), all = half_ + 0.5 * abs(aside), beyond = abs(on.x + 0.5 * aside) - all, much = (1.0 - edge(beyond, blur)) * min(1.0, 2.0 * all / max(wide, 0.001));
+  float aside = (cable ? 0.0045 : 0.011) * dot(V, a) / max(dot(V, n), 0.15), all = half_ + 0.5 * abs(aside), beyond = abs(on.x + 0.5 * aside) - all, much = (1.0 - edge(beyond, blur)) * min(1.0, 2.0 * all / max(wide, 0.001));
   // Little light comes in beside it.
-  s.tone = mix(s.tone * (1.0 - 0.25 * exp(-max(beyond, 0.0) / 0.007)), clip ? vec3(0.4) : cable ? vec3(0.017) : uTone[${id("wall")}].rgb, much);
+  s.tone = mix(s.tone * (1.0 - 0.25 * exp(-max(beyond, 0.0) / 0.007)), clip ? 0.8 * s.tone + 0.02 : cable ? vec3(0.017) : uTone[${id("wall")}].rgb, much);
   s.rough *= mix(1.0, cable ? 0.6 : 0.9, much);
   on.x += aside;
   s.n = mix(s.n, n + 1.5 * a * sign(on.x) * smoothstep(-0.0025, 0.0, abs(on.x) - half_), much);
