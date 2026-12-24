@@ -12,12 +12,14 @@ export const SHARED = [192, 256] as const;
 
 /** How the panes of the roof lean, for what they mirror at night. */
 export const ASKEW = /* glsl */ `
-// No pane lies quite level, and the air shut in between two bends both, the one in and the other out: what they mirror bows towards their edges.
+// The panes slope from the bar down the middle to both sides, or no rain would leave them, and none of them lies quite as the next one does: so the room they mirror breaks at every bar.
+// And the air shut in between two bends both, the one in and the other out: what they mirror bows towards their edges.
 vec3 askew(vec3 p, vec3 n, bool outer) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w ? 1 : 0;
   vec2 size = vec2(uRoof[i].z, uPanes[i]), q = (p.xz - uRoof[i].xy + uRoof[i].zw) / size, many = floor(q);
   q = 2.0 * (q - many) - 1.0;
-  q = (outer ? 0.008 : -0.006) * q * (1.0 - q * q) / size + 0.014 * specks(many, 20 + 2 * i + int(outer)) - 0.007;
+  q = (outer ? 0.008 : -0.006) * q * (1.0 - q * q) / size + 0.022 * specks(many, 20 + 2 * i) + 0.006 * specks(many, 30 + 2 * i + int(outer)) - 0.014;
+  q.x += many.x > 0.5 ? -0.03 : 0.03;
   return normalize(n + vec3(q.x, 0.0, q.y));
 }
 `;
@@ -28,7 +30,7 @@ const LATE = /* glsl */ `
 float toGlow(vec3 d) { float to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), vec2(-0.94, -0.34)); return to * to; }
 vec3 lateSky(vec3 d) {
   float low = 1.0 - d.y, to = toGlow(d);
-  return uSkyLit * (0.55 + 2.0 * low * low + 0.6 * low) * (0.5 + 0.5 * to) + uAfter * (0.02 + 1.7 * low * low) * (0.15 + 0.85 * to);
+  return uSkyLit * (0.55 + 2.0 * low * low + 0.6 * low) * (0.3 + 0.7 * to) + uAfter * (0.02 + 1.7 * low * low) * (0.08 + 0.92 * to);
 }
 `;
 
@@ -87,7 +89,7 @@ void heapsAt(vec2 at, float clearing, float soft, out vec2 much, out vec2 light,
   light = (vec2(one.g, two.g) - 0.5) * 3.2;
 }
 // How much of the light the roof's two panes give back, by how straight they are looked through: each of their four faces a little, and aslant far more than any one face would.
-float givesBack(float c) { float a = 1.0 - clamp(c, 0.0, 1.0); return 0.15 + 0.85 * a * a * a; }
+float givesBack(float c) { float a = 1.0 - clamp(c, 0.0, 1.0); return 0.19 + 0.81 * a * a * a; }
 
 // The sky with its clouds. After sunset they are the same ones in another light, and drawn out into soft banks as the air lies still. What is high still has the sun then, from
 // under the horizon: it is paler than the sky, and a little warm. The heaps are below that already, grey against the blue, and paler only where they are thin or turned to where the sun went.
@@ -121,7 +123,7 @@ vec3 cloudySky(vec3 d) {
     // Against the light a thin edge is brighter than the sky beside it, never a dark line.
     c = mix(c, max(cloud, c * (0.7 + 0.5 * near) * (1.0 - a * a)), a);
   }
-  if (late) return c * (1.0 - givesBack(d.y)) / 0.85;
+  if (late) return c * (1.0 - givesBack(d.y)) / 0.81;
   // The sun itself, and the haze it lights.
   float bare = (1.0 - much.x) * (1.0 - much.y);
   c += vec3(1.0, 0.96, 0.88) * (2.0 * exp((toSun - 1.0) * 260.0 / (0.28 + 6.0 * uHazy)) + 110.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);
@@ -251,6 +253,8 @@ ${ON_GLASS}void main() {
   // No opening is of one white: towards the sun the clouds are thinner and the dust on the glass lights up, and away from it there still is a little sky to be seen.
   // And no pane lets through quite what the next one does: one was cleaned last week, and one is newer than the others.
   if (day) c = daySeen(c, d, held) * exp2(1.3 * dot(vAside / vHalf.xy, normalize(uSunWay.xz))) * mix(vec3(1.0), vec3(0.80, 0.83, 0.855), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), 23.0)));
+  // Nor is any at dusk of one blue: the last light lies on one side of it, and the other is nearly night already.
+  else c *= exp2(0.9 * dot(vAside / vHalf.xy, vec2(-0.94, -0.34)));
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), leaf = leafAt(vAside, 0.5 * wide);
   // Lit from below they would be stripes across a dark sky.

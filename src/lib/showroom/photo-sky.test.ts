@@ -66,8 +66,8 @@ describe("the sky as the room's glass shows it", () => {
     expect(day.afterglow).toEqual([0, 0, 0]);
     expect([evening.bare, night.bare]).toEqual([1, 1]);
     // Blue overhead, though no bluer than a photograph has it, and warm where the sun went; and at night far darker than at dusk, though never quite black.
-    expect(evening.seenSky[2]).toBeGreaterThan(1.6 * evening.seenSky[0]);
-    expect(evening.seenSky[2]).toBeLessThan(2 * evening.seenSky[0]);
+    expect(evening.seenSky[2]).toBeGreaterThan(1.35 * evening.seenSky[0]);
+    expect(evening.seenSky[2]).toBeLessThan(1.6 * evening.seenSky[0]);
     expect(evening.afterglow[0]).toBeGreaterThan(evening.afterglow[2]);
     expect(brightness(evening.seenSky)).toBeGreaterThan(8 * brightness(night.seenSky));
     expect(brightness(night.seenSky)).toBeGreaterThan(0);
