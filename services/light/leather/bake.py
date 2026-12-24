@@ -32,8 +32,10 @@ y = at(P[..., 1], b, a)
 # The crown of a common square is where the bench's height is told. It is drawn a fifth less deep than it settled.
 y = 0.8 * gaussian_filter(y - np.percentile(y, 97), 0.8, mode="nearest")
 low = y.copy()
-# The foam is rounded along the edge, down to the cord that is sewn in there (TOP.under).
-DOWN, ROUND = 14.0, 36.0
+# The foam is rounded along the edge, down to the cord that is sewn in there (TOP.under): more softly here than there, as it was cut and has been leaned on.
+DOWN = 14.0
+rng = np.random.default_rng(8)
+ROUND = 37.0 * (1 + 0.42 * np.clip(gaussian_filter(rng.standard_normal((H, W)), 34, mode="nearest") * 34 * 3.2, -1, 1))
 near = np.clip(1 - np.minimum(np.minimum(X, X[0, -1] - X), np.minimum(Z, Z[-1, 0] - Z)) / ROUND, 0, 1)
 y = y - DOWN * (1 - np.sqrt(1 - 0.94 * near**2)) / (1 - np.sqrt(0.06))
 dx, dz = np.gradient(y, axis=1) / gx, np.gradient(y, axis=0) / gz
@@ -47,7 +49,7 @@ for k in range(WAYS):
         up = np.maximum(up, (at(low, jj + np.sin(t) * r, ii + np.cos(t) * r) - low) / (r * 0.5 * (gx + gz)))
     sky += 1 - up**2 / (1 + up**2)
 sky /= WAYS
-seam = np.minimum(np.abs((X / TX + 0.5) % 1 - 0.5) * TX, np.abs((Z / TZ + 0.5) % 1 - 0.5) * TZ)
+seam = np.minimum(np.abs((a / DOTS + 0.5) % 1 - 0.5) * TX, np.abs((b / DOTS + 0.5) % 1 - 0.5) * TZ)
 sky *= 1 - 0.75 * np.exp(-((seam / 3.2) ** 2))
 
 grey = np.concatenate([0.5 + 0.5 * dx / LEAN, 0.5 + 0.5 * dz / LEAN, (y + UNDER) / (OVER + UNDER), sky], 1)

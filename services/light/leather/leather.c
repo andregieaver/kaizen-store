@@ -39,8 +39,18 @@ static float hills(float x, float z, int what) {
 }
 static int within(float v, int many) { int i = (int)v; return i >= many ? many - 1 : i; }
 
-// One square has lost its spring: that is where somebody always sits.
-static int tired(int i, int j) { return i == 1 && j == 8; }
+// Some squares have lost their spring: that is where somebody always sits. One is sat quite flat.
+static float tired(int i, int j) {
+  static const float flat[6][3] = {{1, 8, 1.0f}, {2, 8, 0.55f}, {1, 4, 0.75f}, {2, 3, 0.6f}, {0, 11, 0.45f}, {3, 1, 0.4f}};
+  for (int k = 0; k < 6; k++) if (i == (int)flat[k][0] && j == (int)flat[k][1]) return flat[k][2];
+  return 0;
+}
+// Where people sit all of it has sunk, seams and all: by a finger's breadth at the one place, less at the other.
+static float sunk(float x, float z) {
+  float first = expf(-(powf((z - 0.30f * NZ * TZ) / 230, 2) + powf((x - 0.54f * NX * TX) / 190, 2)));
+  float second = expf(-(powf((z - 0.70f * NZ * TZ) / 210, 2) + powf((x - 0.42f * NX * TX) / 180, 2)));
+  return 9.0f * first + 6.5f * second;
+}
 static float longer(float x, float z) {
   int i = within(x / TX, NX), j = within(z / TZ, NZ);
   return LONGER * (0.3f + 1.5f * lot(i, j, 3) + 0.8f * tired(i, j)) + WANDER * 0.5f * (hills(x / 38, z / 38, 11) + 0.6f * hills(x / 17, z / 17, 12));
@@ -49,7 +59,7 @@ static float longer(float x, float z) {
 static float foam(float x, float z) {
   int i = within(x / TX, NX), j = within(z / TZ, NZ);
   float a = 2 * (x / TX - i) - 1, b = 2 * (z / TZ - j) - 1;
-  float own = 0.74f + 0.52f * lot(i, j, 5) - 0.36f * tired(i, j) + 0.62f * ((lot(i, j, 6) - 0.5f) * a + (lot(i, j, 7) - 0.5f) * b);
+  float own = 0.55f + 0.84f * lot(i, j, 5) - 0.42f * tired(i, j) + 0.62f * ((lot(i, j, 6) - 0.5f) * a + (lot(i, j, 7) - 0.5f) * b);
   float first = expf(-(powf((z - 0.30f * NZ * TZ) / 210, 2) + powf((x - 0.52f * NX * TX) / 150, 2)));
   float second = expf(-(powf((z - 0.71f * NZ * TZ) / 190, 2) + powf((x - 0.44f * NX * TX) / 150, 2)));
   return FOAM * (own - 0.30f * (first + 0.8f * second));
@@ -75,8 +85,11 @@ static void threads(V *p, const float *much, int w, int h, int i, int j, float g
     pull(&AT(p, i + 1, j), &AT(p, i, j + 1), gd * e, 0.25f);
   }
 }
-// How far off its place a seam's crossing was sewn.
-static float astray(int bi, int bj, int what) { return 2.2f * (lot(bi, bj, what) - 0.5f); }
+// How far off its place a seam's crossing was sewn, and one that has been pulled since.
+static float astray(int bi, int bj, int what) { return 5.5f * (lot(bi, bj, what) - 0.5f) + (what == 21 && bi == 2 && bj == 6 ? 6.0f : 0) + (what == 22 && bi == 1 && bj == 10 ? -5.0f : 0); }
+
+// Between two crossings a seam is drawn aside by the fuller of the squares it holds.
+static float bow(int bi, int bj, float t, int what) { return 18.0f * t * (1 - t) * (lot(bi, bj, what) - 0.5f); }
 
 int main(int argc, char **argv) {
   if (argc < 2) return 1;
@@ -103,9 +116,9 @@ int main(int argc, char **argv) {
     free(p);
     p = q; w = wide; h = high;
     float gx = TX / c, gz = TZ / c, gd = sqrtf(gx * gx + gz * gz), push = PUSH * 12.0f / c, bend = BEND * (net == 0 ? 0.4f : net == 1 ? 0.8f : 1.0f);
-    float *much = malloc(sizeof(float) * w * h), *full = malloc(sizeof(float) * w * h);
+    float *much = malloc(sizeof(float) * w * h), *full = malloc(sizeof(float) * w * h), *low = malloc(sizeof(float) * w * h);
     V *bent = malloc(sizeof(V) * w * h), *out = malloc(sizeof(V) * w * h);
-    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { AT(much, i, j) = 1 + longer(gx * i, gz * j); AT(full, i, j) = foam(gx * i, gz * j); }
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) { AT(much, i, j) = 1 + longer(gx * i, gz * j); AT(full, i, j) = foam(gx * i, gz * j); AT(low, i, j) = sunk(gx * i, gz * j); }
     for (int step = 0; step < steps[net]; step++) {
       // The foam presses it out, the more the further it is pressed down.
       for (int j = 1; j < h - 1; j++) for (int i = 1; i < w - 1; i++) {
@@ -116,7 +129,7 @@ int main(int argc, char **argv) {
       }
       for (int j = 1; j < h - 1; j++) for (int i = 1; i < w - 1; i++) {
         V *a = &AT(p, i, j);
-        float k = push * (AT(full, i, j) - LINE - a->y) / FOAM * 2.2f;
+        float k = push * (AT(full, i, j) - LINE - AT(low, i, j) - a->y) / FOAM * 2.2f;
         if (k < -push) k = -push;
         a->x += AT(out, i, j).x * k; a->y += AT(out, i, j).y * k; a->z += AT(out, i, j).z * k;
       }
@@ -139,23 +152,23 @@ int main(int argc, char **argv) {
         V *a = &AT(p, i, j);
         float x = gx * i, z = gz * j;
         int bi = (i + c / 2) / c, bj = (j + c / 2) / c;
-        float dx = x - bi * TX, dz = z - bj * TZ, knot = KNOT * (0.94f + 0.12f * lot(bi, bj, 23));
-        float deep = rim ? LINE + 1.5f : LINE + (knot - LINE) * expf(-sqrtf(dx * dx + dz * dz) / 9.0f) + 0.7f * hills(x / 60, z / 60, 24);
+        float dx = x - bi * TX, dz = z - bj * TZ, knot = KNOT * (0.88f + 0.24f * lot(bi, bj, 23));
+        float deep = rim ? LINE + 1.5f : LINE + (knot - LINE) * expf(-sqrtf(dx * dx + dz * dz) / 9.0f) + 0.7f * hills(x / 60, z / 60, 24) + AT(low, i, j);
         a->y += (along && across ? 1.0f : 0.55f) * (-deep - a->y);
         if (along) {
           int from = within((float)(j / c), NZ);
           float t = (float)(j - from * c) / c;
-          a->x += 0.8f * (x + (rim ? 0 : astray(bi, from, 21) * (1 - t) + astray(bi, from + 1, 21) * t) - a->x);
+          a->x += 0.8f * (x + (rim ? 0 : astray(bi, from, 21) * (1 - t) + astray(bi, from + 1, 21) * t + bow(bi, from, t, 25)) - a->x);
         }
         if (across) {
           int from = within((float)(i / c), NX);
           float t = (float)(i - from * c) / c;
-          a->z += 0.8f * (z + (rim ? 0 : astray(from, bj, 22) * (1 - t) + astray(from + 1, bj, 22) * t) - a->z);
+          a->z += 0.8f * (z + (rim ? 0 : astray(from, bj, 22) * (1 - t) + astray(from + 1, bj, 22) * t + bow(from, bj, t, 26)) - a->z);
         }
         if (along && across) { a->x = x + (rim ? 0 : astray(bi, bj, 21)); a->z = z + (rim ? 0 : astray(bi, bj, 22)); }
       }
     }
-    free(much); free(full); free(bent); free(out);
+    free(much); free(full); free(low); free(bent); free(out);
   }
   FILE *f = fopen(argv[1], "wb");
   if (!f) return 1;

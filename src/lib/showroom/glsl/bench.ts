@@ -1,6 +1,6 @@
 // What draws the bench a visitor sees (D1080): `bench.ts` makes its mesh. Part of `photo-shaders.ts`, and a program of its own: a room without a bench never makes it.
 
-import { FACE_DOTS, PARTS, RUBBED, SEAMS, TOP } from "../bench";
+import { BUTTON, FACE_DOTS, PARTS, RUBBED, SEAMS, TOP } from "../bench";
 import { BENCH } from "../solid";
 import { f, id } from "./words";
 
@@ -27,6 +27,17 @@ void main() {
   vec3 p = position;
   vPart = int(on.z + 0.5);
   if (vPart == ${PARTS.top}) p.y += textureLod(uLeather, on.xy, 0.0).b;
+  if (vPart == ${PARTS.button}) {
+    // A button sits where its thread has drawn the leather down: hardly ever quite where the squares were marked out, and lower where all of it has sunk.
+    vec2 crossing = floor((p.xz / ${SHEET} + 0.5) * vec2(${f(BENCH.squares[0])}, ${f(BENCH.squares[1])}) + 0.5) / vec2(${f(BENCH.squares[0])}, ${f(BENCH.squares[1])}), at = crossing;
+    float low = 1.0;
+    for (int i = 0; i < 49; i++) {
+      vec2 to_ = crossing + (vec2(i % 7, i / 7) - 3.0) * 0.0025 / ${SHEET};
+      float high = textureLod(uLeather, to_, 0.0).b;
+      if (high < low) { low = high; at = to_; }
+    }
+    p += vec3((at.x - crossing.x) * ${f(2 * TOP.half[0])}, low + ${f(BUTTON.under)}, (at.y - crossing.y) * ${f(2 * TOP.half[1])});
+  }
   vPlace = vec3(stand.x + p.x * to.y + p.z * to.x, p.y, stand.y - p.x * to.x + p.z * to.y);
   vFaces = normal;
   vOn = on.xy;
@@ -147,7 +158,12 @@ void main() {
     vec2 lot = top ? chance(uvec2(vOn * vec2(${f(BENCH.squares[0])}, ${f(BENCH.squares[1])})) + uint(vBench) * 31u + 5u) : vec2(0.3, 0.5), sat = (vOn.yy - vec2(0.3, 0.71)) / 0.12;
     float worn = top ? (0.35 + 0.65 * max(exp(-sat.x * sat.x), exp(-sat.y * sat.y)) * exp(-9.0 * (vOn.x - 0.5) * (vOn.x - 0.5))) * smoothstep(0.3, 0.6, cloudy.b) * smoothstep(0.7, 1.0, open) : 0.0;
     float close = (1.0 - smoothstep(0.0002, 0.0008, wide)) * (1.2 - 0.8 * smoothstep(-0.014, 0.0, high));
-    tone = uTone[${id("seat")}].rgb * (0.85 + 0.5 * worn);
+    tone = uTone[${id("seat")}].rgb * (0.75 + 0.45 * lot.y + 0.5 * worn);
+    // Dust lies on what faces up, in the folds most, and nowhere that somebody has just sat; close by there are a few hairs and crumbs in it.
+    float dust = top ? smoothstep(0.42, 0.62, textureLod(uPlaster, q * 0.55 + 0.13, 4.0).r + 0.12 * (1.0 - open) - 0.1 * worn) * (0.55 + 0.9 * fine.b) : 0.0;
+    vec2 crumb = q * 34.0, cell = chance(uvec2(ivec2(floor(crumb)) + 4096)), lies_ = fract(crumb) - 0.25 - 0.5 * cell, turned = vec2(cos(40.0 * cell.y), sin(40.0 * cell.y));
+    if (top && cell.x < 0.12) dust += 7.0 * smoothstep(1.0, 0.6, length(vec2(dot(lies_, turned) / (0.02 + 0.9 * cell.x), dot(lies_, vec2(-turned.y, turned.x)) / 0.013))) * min(1.0, 0.0008 / max(wide, 0.0008));
+    tone += vec3(0.0165, 0.0155, 0.014) * dust;
     rough = mix(0.32, 0.46, lot.x) - 0.08 * worn + 0.12 * close * (fine.b - 0.5) + 0.10 * (1.0 - open);
     vec2 lean = (top ? 0.14 : 0.05) * (cloudy.rg - 0.5) + 0.16 * close * (fine.rg - 0.5);
     if (vPart == ${PARTS.side}) {
@@ -158,6 +174,10 @@ void main() {
       // Its strips are sewn together upright: there both roll in to a line as thin as a thread, puckered by the stitches.
       vec4 off = vOn.x - vec4(${SEAMS.map(f).join(", ")}), beside = abs(off);
       float seam = min(min(beside.x, beside.y), min(beside.z, beside.w)), rolled = exp(-seam / 0.0035) * (1.0 - smoothstep(0.002, 0.006, wide));
+      // Shoes and heels have been along it: dull grey strokes, most of them low down.
+      float kicked = smoothstep(0.6, 0.72, texture(uPlaster, vec2(q.x * 0.7, vOn.y * 3.1 + 0.02 * sin(9.0 * q.x)) + 0.4).g) * smoothstep(0.17, 0.03, vOn.y) * smoothstep(0.45, 0.6, textureLod(uPlaster, vec2(q.x * 0.35, 0.6), 3.0).b);
+      tone += vec3(0.03, 0.028, 0.025) * kicked;
+      rough += 0.12 * kicked;
       lean += vec2(0.55 * sign(dot(off, step(beside, vec4(seam)))), 0.8 * (textureLod(uPlaster, vec2(0.13, vOn.y * 1.9 + 0.4), 0.0).g - 0.5)) * rolled;
       open *= 1.0 - 0.9 * (1.0 - smoothstep(0.0004, 0.0016 + wide, seam)) * min(1.0, 0.0024 / (0.0012 + wide));
     }

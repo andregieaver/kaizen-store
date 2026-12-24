@@ -135,11 +135,13 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   if (!near) s.f0 *= 1.0 - gap;
 }
 // What stands on the floor keeps light from it. The sheet of light has a sample every centimetre: it knows the shade of a bench and of its legs, but not the last millimetres beside a foot, nor
-// that under it there is no light at all. How much of the sheet's light is left there. Any more than that dark line looks drawn.
+// that under it there is no light at all. How much of the sheet's light is left there. By lamplight it comes from the walls and gets in under the seat from every side: true, and yet nobody
+// believes a bench that throws no shadow.
 float standing(vec3 p, float wide) {
   float which, soft = uRest > 0.5 ? 0.005 : max(0.005, 0.7 * wide);
   vec3 at = onBench(p, which);
   float far = length(abs(at.xz) - vec2(${f(BENCH.legs[0])}, ${f(BENCH.legs[1])})) - ${f(BENCH.leg)};
-  return (1.0 - 0.8 * exp(-max(far, 0.0) / soft) * 0.005 / soft) * exp(min(far, 0.0) / 0.003);
+  vec2 under = smoothstep(vec2(-0.12), vec2(0.1), vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}) - abs(at.xz));
+  return (1.0 - 0.8 * exp(-max(far, 0.0) / soft) * 0.005 / soft) * exp(min(far, 0.0) / 0.003) * (1.0 - 0.3 * exp(-max(far, 0.0) / 0.025)) * (uSunLit.g > 0.0 ? 1.0 : 1.0 - 0.62 * under.x * under.y);
 }
 `;
