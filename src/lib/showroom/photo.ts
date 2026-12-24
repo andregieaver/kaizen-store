@@ -771,8 +771,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
   const cloudy = pass(S.CLOUDS_FRAGMENT, { uFrom: { value: null } });
-  const { uRoof, uPanes, uRim, uBars, uGlazed, uHigh, uSunWay } = uniforms;
-  const lets = pass(S.LETS_FRAGMENT, { uRoof, uPanes, uRim, uBars, uGlazed });
+  const { uRoof, uPanes, uRim, uBars, uGlazed, uHigh, uSunWay, uOwn } = uniforms;
+  const lets = pass(S.LETS_FRAGMENT, { uRoof, uPanes, uRim, uBars, uGlazed, uOwn });
   const patch = pass(S.PATCH_FRAGMENT, { uRoof, uHigh, uSunWay, uDisc: { value: null }, uLets: { value: null }, uHaze: { value: MOODS.daylight.haze } });
   const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: nothing as THREE.Texture }, uShare: { value: 1 } });
   // Most cards add one picture to the sum of those before it by themselves: then that sum is held once, not twice.

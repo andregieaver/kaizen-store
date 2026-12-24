@@ -95,17 +95,18 @@ void lidded(inout Face s, vec3 p, float wide) {
   if (abs(off) < 0.03 + wide) s.tone *= 1.0 - 0.55 * (1.0 - smoothstep(0.0006, 0.0006 + blur, abs(off))) * min(1.0, 0.0013 / max(wide, 0.0013));
 }
 // The sides of the well under the roof's glass. Nobody has painted them since the glass was put in: they are greyer than the ceiling, dusty under the frame, and where a bar ends on them
-// water has run down from it, once and long ago. All in that light they would be nothing but white. By day it loses a third on its way down.
+// water has run down from it, once and long ago. All in that light they would be nothing but white. By day it loses a third on its way down. In the evening the room lights them from
+// below: they are darkest under the frame, and hardly anything of their stains is seen.
 void wellNear(inout Face s, vec3 p, vec3 n) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w + 0.01 ? 1 : 0;
   bool aside = abs(n.x) > 0.5;
   float along = aside ? p.z - uRoof[i].y : p.x - uRoof[i].x, half_ = aside ? uRoof[i].w : uRoof[i].z, under = uHigh.x - p.y, step_ = aside ? uPanes[i] : half_;
   float bar = floor((along + half_) / step_ + 0.5), off = along + half_ - bar * step_, some = fract(0.618 * bar + 0.27 * dot(n, vec3(1.0, 3.0, 5.0)) + 0.41 * float(i));
-  float cloud = texture(uPlaster, vec2(along / 1.9 + some, p.y / 1.1)).b - 0.5;
+  float day = uSunLit.g > 0.0 ? 1.0 : 0.25, cloud = day * (texture(uPlaster, vec2(along / 1.9 + some, p.y / 1.1)).b - 0.5);
   off += 0.03 * cloud + 0.02 * (some - 0.5);
-  float ran = exp(-off * off / 0.0006) * smoothstep(0.05 + 0.4 * some, 0.0, under - 0.04) * step(0.3, some);
+  float ran = day * exp(-off * off / 0.0006) * smoothstep(0.05 + 0.4 * some, 0.0, under - 0.04) * step(0.3, some);
   s.tone *= 0.72 * (1.0 + 0.6 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - 0.2 * ran * vec3(0.7, 1.0, 1.4));
-  if (uSunLit.g > 0.0) s.tone *= 1.0 - 0.34 * smoothstep(0.06, 0.3, under);
+  s.tone *= day > 0.5 ? 1.0 - 0.34 * smoothstep(0.06, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under);
 }
 // Where on its wall or ceiling a place lies, and which that is: none is painted quite like the next. cloud: how its paint is a little lighter here and darker there.
 vec2 onWall(vec3 p, vec3 n, out float side, out vec2 cloud) {
