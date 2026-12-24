@@ -452,8 +452,6 @@ float roofSun( vec3 p ) {
   vec2 on = at.xz + way.xz * up;
   float soft = 0.003 + up * run * 0.006;
   float lit = roofIn( on, uRoofGlass.xy - uRoofBars.w, soft );
-  // A taller house next door keeps the sun off half of the second room's glass (NEXT_LETS in glsl/patch.ts): with two patches alike the second was taken for a copy of the first.
-  if ( middle != 0.0 ) lit *= smoothstep( -0.04, 0.04, uRoofSunWay.x * on.y - uRoofSunWay.z * on.x );
   if ( lit < 0.002 ) return 0.0;
   float under = uRoofGlass.z - at.y;
   if ( under > 0.0 ) lit *= roofIn( at.xz + way.xz * under, uRoofGlass.xy, 0.003 + under * run * 0.006 );

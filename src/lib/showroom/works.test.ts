@@ -191,8 +191,6 @@ describe("the words on a plaque (D1080)", () => {
     const [title, line] = set("\u00abStille vann\u00bb", ["50 \u00d7 70 cm"]);
     expect(title.from).toBeCloseTo(line.from - 0.5 * size(title.font), 6);
     expect(title.from).toBeGreaterThan(8);
-    const [cloud, storm] = set("Cloud Study (Distant Storm)", [], 210);
-    expect([cloud.text, storm.text, storm.from]).toEqual(["Cloud Study", "(Distant Storm)", cloud.from]);
   });
 
   it("are in one plain grotesque where the store has no typeface of its own", () => {

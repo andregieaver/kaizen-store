@@ -35,7 +35,6 @@ import {
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
-  SHOWROOM_ROOFS,
   SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
   SHOWROOM_SKYLIGHTS,
@@ -483,7 +482,6 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             />
           )}
           <Choices legend={w.skylight} options={SHOWROOM_SKYLIGHTS.map((value) => ({ value, label: w.skylights[value] }))} value={look.skylight ?? "clear"} onChange={(value) => setLook({ skylight: value === "clear" ? undefined : value })} />
-          <Choices legend={w.roof} options={SHOWROOM_ROOFS.map((value) => ({ value, label: w.roofs[value] }))} value={look.roof ?? "large"} onChange={(value) => setLook({ roof: value === "large" ? undefined : value })} />
 
           <Choices
             legend={w.floor}

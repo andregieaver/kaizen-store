@@ -105,9 +105,6 @@ export const showroomSettingsEn = {
   // Glass on a garden outside (D1069): each piece is there only when switched on.
   skylight: "Glass in the roof",
   skylights: { clear: "Clear", tinted: "Tinted" },
-  // How that glass is divided (D1080).
-  roof: "Roof window",
-  roofs: { large: "Large panes", narrow: "Narrow panes" },
   windows: "Windows and garden",
   windowsHint: "Glass from floor to ceiling, with a garden outside. The works move to the walls that are left.",
   glass: {

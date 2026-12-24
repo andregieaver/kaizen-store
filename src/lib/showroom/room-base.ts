@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { fittingMaterials, windowMaterials } from "./materials";
-import { CEILING_COLOUR, CEILING_FINISH, FLOOR_GRAIN, FLOORS, HEAD_PROFILE, PANEL_WIDTH, ROOFS, RoomError, WALL_FINISH, WELL_DEEP, BLIND, BLIND_LOOK, WINDOW } from "./options";
+import { CEILING_COLOUR, GLAZING, CEILING_FINISH, FLOOR_GRAIN, FLOORS, HEAD_PROFILE, PANEL_WIDTH, RoomError, WALL_FINISH, WELL_DEEP, BLIND, BLIND_LOOK, WINDOW } from "./options";
 import type { FloorKey, RoomSetup, Shader, TextureOptions } from "./options";
 import { CEILING_PAINT, CEILING_PARS, DECAL_VERTEX, FLOOR_MIRROR, FLOOR_PAINT, FLOOR_PARS, GLARE_FRAGMENT, GLARE_VERTEX, GLASS_FRAGMENT, GLASS_VERTEX, LACQUER_FRAGMENT, LACQUER_VERTEX, LAMP_ON, LAMP_PARS, LAMP_PLACE, ROOF_PARS, ROOM_SEEN, SHADOW_FRAGMENT, SUN_ON, SUN_PLACE, WALL_PAINT, WINDOW_PARS } from "./shaders";
 import type { LampSurface } from "./shaders";
@@ -184,7 +184,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
     uRoofSunWay: { value: new THREE.Vector3(0.25, 0.85, 0.47) },
     uRoofSun: { value: new THREE.Color(0, 0, 0) },
     uRoofGlass: { value: new THREE.Vector4(1, 1, 3.6, WELL_DEEP) },
-    uRoofBars: { value: new THREE.Vector4(1.3, 0, 0, ROOFS.large.edge) },
+    uRoofBars: { value: new THREE.Vector4(1.3, GLAZING.flange / 2, GLAZING.flange / 2, GLAZING.edge) },
     uRoofRooms: { value: new THREE.Vector4(-1e5, 0, 1e5, 0) },
     uRoofDoor: { value: new THREE.Vector2(0, 0) },
     uRoofBench: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0, 0)) },

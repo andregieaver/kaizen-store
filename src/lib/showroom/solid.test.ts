@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { benchesOf, FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, type FrameKey } from "./hanging";
+import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, type FrameKey } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
 import { PLAQUE, PROUD, STICKER, type PassageKey, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { FAR_ROWS, farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, beam, BENCH, benchPlace, CARD, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, PIN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
+import { BACKING, beam, BENCH, benchesOf, benchPlace, CARD, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, PIN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -438,7 +438,7 @@ describe("the room as solid things", () => {
     }
   });
 
-  it("sets a bench down on four legs, a little askew, as somebody would", () => {
+  it("sets a bench of planks on loops of steel that felt holds off the floor, a little askew, as somebody would", () => {
     for (const count of [6, 20]) {
       const { plan, solid } = room(count);
       const lit = litRoom(solid);
@@ -446,25 +446,24 @@ describe("the room as solid things", () => {
         const { o, x, z } = benchPlace(bench, i);
         expect(Math.hypot(o[0] - bench.x, o[2] - bench.z)).toBeLessThan(0.03);
         const straight = Math.max(Math.abs(z[0]), Math.abs(z[2]));
-        // Some two degrees where it stands free, and less than one along a wall.
-        expect(straight).toBeGreaterThan(Math.cos(bench.inTheWay ? 0.04 : 0.0175));
-        expect(straight).toBeLessThan(bench.inTheWay ? Math.cos(0.025) : 1);
+        expect(straight).toBeGreaterThan(Math.cos(0.0175));
+        expect(straight).toBeLessThan(1);
         const on = (across: number, high: number, along: number): Triple => [0, 1, 2].map((k) => o[k] + across * x[k] + along * z[k] + (k === 1 ? high : 0)) as Triple;
-        // From above there is nothing but leather, as far as the bench reaches, and then the floor.
-        for (const [across, along] of [[0, 0], [0.23, 0.77], [-0.23, 0.3]]) expect(met(lit, on(across, 1.2, along), [0, -1, 0])?.piece.stuff).toBe("seat");
-        expect(met(lit, on(BENCH.half[0] + 0.01, 1.2, 0), [0, -1, 0])?.piece.stuff).toBe("floor");
-        for (const end of [-BENCH.legs[1], BENCH.legs[1]]) {
-          // Low over the floor there is air under the middle of an end, and steel where a leg stands, about as broad as it is.
-          const from = end - 0.2;
-          expect(met(lit, on(0, 0.05, from), z)!.far).toBeGreaterThan(0.25);
-          for (const side of [-BENCH.legs[0], BENCH.legs[0]]) for (const aside of [-0.7, 0, 0.7]) {
-            const leg = met(lit, on(side + aside * BENCH.leg, 0.05, from), z)!;
-            expect(leg.piece.stuff).toBe("steel");
-            expect(Math.abs(leg.far - 0.2 + BENCH.leg)).toBeLessThan(0.3 * BENCH.leg);
-          }
+        // From above: the planks, and between two of them the floor.
+        const wide = (2 * BENCH.half[0] - (BENCH.planks - 1) * BENCH.air) / BENCH.planks;
+        for (let k = 0; k < BENCH.planks; k += 1) {
+          const from = -BENCH.half[0] + k * (wide + BENCH.air);
+          expect(met(lit, on(from + wide / 2, 1.2, 0.1), [0, -1, 0])?.piece.stuff).toBe("seat");
+          if (k > 0) expect(met(lit, on(from - BENCH.air / 2, 1.2, 0.1), [0, -1, 0])?.piece.stuff).toBe("floor");
         }
-        // Between the floor and the cushion one sees through under it.
-        expect(met(lit, on(-0.3, (BENCH.high - BENCH.thick) / 2, 0), x)!.far).toBeGreaterThan(0.3 + BENCH.half[0]);
+        for (const end of [-BENCH.loops, BENCH.loops]) {
+          // Along the floor under the middle of a loop there is air, and none at its ends, where the felt is.
+          const [under, felt] = [0, BENCH.out - 0.02].map((across) => met(lit, on(across, BENCH.felt / 2, end - 0.2), z)!);
+          expect(under.far).toBeGreaterThan(0.25);
+          expect(felt.piece.stuff).toBe("steel");
+          expect(felt.far).toBeLessThan(0.2);
+          expect(met(lit, on(0, BENCH.felt + BENCH.tube / 2, end - 0.2), z)!.far).toBeCloseTo(0.2 - BENCH.broad / 2, 6);
+        }
         // Nothing of it is in a wall.
         for (const s of [-1, 1]) for (const e of [-1, 1]) expect(plan.rooms.some((one) => {
           const at = on(s * BENCH.half[0], 0, e * BENCH.half[1]);

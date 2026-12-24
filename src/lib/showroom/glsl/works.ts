@@ -197,22 +197,14 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   int part = 0;
   if (wood && run > 0.0 && left > 0.0) {
     if (past > 0.0) {
-      float lean = left * dot(V, aside) / max(dot(V, uFacing), 0.2), deep = 0.0;
-      past += lean;
+      past += left * dot(V, aside) / max(dot(V, uFacing), 0.2);
       part = past < 0.0 ? 1 : past < ends ? 2 : 3;
-#ifndef STILL
-      // Seen nearly straight on, the step's side and the dark at the lip's foot are a hair each. One look finds such a hair or not, and on a walk it flashed all along the bar: so the first is only
-      // told where it is as wide as a dot, and the second as far as it fills one.
-      part = past < 0.0 && -lean > wide ? 1 : 2;
-      deep = min(past + 0.5 * wide, ends + lean);
-      deep = max(deep - max(ends, past - 0.5 * wide), 0.0) / (deep - past + 0.5 * wide);
-#endif
-      run = max(past, 0.0);
+      run = past;
       bar = ends;
       front = part == 2;
       s.n = part == 1 ? -aside : uFacing;
       // The lamp hangs over the work: the upper bar's step takes it from the lip under it. And in the corner at its foot it is always darker.
-      foot = part == 1 ? 0.8 : part == 3 ? 0.12 : mix((lying && vAt.y > 0.0 ? 0.42 : 0.92) * (1.0 - 0.45 * exp(-run / 0.0016)), 0.12, deep);
+      foot = part == 1 ? 0.8 : part == 3 ? 0.12 : (lying && vAt.y > 0.0 ? 0.42 : 0.92) * (1.0 - 0.45 * exp(-run / 0.0016));
     } else bar -= ends;
   }
   // Its edges were taken off by hand, here more and there less, and what was sanded is never flat to its very edge. arris: how far off the next edge is, the outer one or the lip's.
@@ -327,9 +319,9 @@ float besideWorks(vec3 p, int works) {
     if (work < 0) break;
     vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0), own = texelFetch(uHung, ivec2(6, work), 0);
     vec2 q = vec2(dot(p.xz - at.xz, x.xy), p.y - at.y);
-    float far = length(max(abs(q) - vec2(at.w, x.z), 0.0)), card = length(max(abs(q - own.xy + vec2(0.0, 0.0035)) - own.zw + vec2(0.0015, 0.0), 0.0));
-    // And a label no thicker than its board: light comes mostly from above, so the wall is all but dark right under it, half so at its sides, and hardly so over it.
-    left *= (1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06))) * (1.0 - 0.8 * exp(-card / 0.0032));
+    float far = length(max(abs(q) - vec2(at.w, x.z), 0.0)), card = length(max(abs(q - own.xy + vec2(0.0, 0.003)) - own.zw, 0.0));
+    // A label is no thicker than its board, but as far from it as that the wall sees half as much of the room, and more so under it: most of the light comes from above.
+    left *= (1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06))) * (1.0 - 0.5 * exp(-card / 0.0032));
   }
   return left;
 }

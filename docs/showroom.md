@@ -29,7 +29,7 @@ designs come later.
 - **Windows and a garden** (D1069), under *Windows and garden* in *Customise*: the first room's right-hand wall as a window from
   floor to ceiling, a corner window by the door on the left and one on the right, each switched on by itself. Outside is a living
   garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider, and the corner windows blinds of their own (D1072). The roof's glass is clear, or
-  tinted, in large panes or in narrow ones between rafters (*Roof window*, D1080: taken for a photograph about 5 points of 100 more often by day, 85 of 100 in the evening; other bars throw other shadows, so a saved room keeps its own). A second room has the same three of its own (D1070): its right-hand wall, and a corner window at its far end on each
+  tinted. A second room has the same three of its own (D1070): its right-hand wall, and a corner window at its far end on each
   side. One garden lies along the whole house.
 - **Photoreal** (D1080), one switch under the light in *Customise* and in the builder, off as it comes. The room's light is worked out for
   that very room when it is saved (about three minutes; the room has its ordinary look until then and turns by itself), so shadows,
@@ -77,8 +77,7 @@ designs come later.
   By day they are on, in the daylight's own white until the owner chooses a colour, and the camera is a third of a stop further closed, less so where the owner turns them down: the sky leaves the ceiling and the tops of white walls grey, which judges took for a drawing. Those along the foot and the head of a black passage's lining start out dark: a bright, even line at its foot
   was the first thing judges held against it. Turned up they shine a little unevenly, as a real strip does (`uneven()` in `film.ts`): the lights are added up once, and then what lies in the passage (`within()`) gets its own strips' share. A spot's beam falls off as such lamps are measured to (`beam()` in
   `solid.ts`), so the pools on a wall run into each other; the lamps and lit strips a dull floor mirrors are worked out too (`gleam()`), for a
-  ray would find one of them so seldom that the floor sparkled. What else is small and bright, such as a lit label far down a dark room, is held to eight times what the walk's small, smooth
-  picture of the same place says (`dullSeen()`): one ray in a hundred found it, and lay on the floor beneath its image like sand. The camera sets itself: by the light the works hang in
+  ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
   (`cameraFor()`), further down for a picture full of sky or sun (`closesFor()`), and by up to 1.3 stops further open, over about a second, where
   the visitor stands in a dark room with nothing lit before them (`widensFor()`). Over it all lies a camera's noise, still and under one of a
   screen's 255 steps (`film.ts`). The rails, the lamps and the bars in the roof are white where walls and ceiling are both pale and without a colour of
@@ -92,17 +91,10 @@ designs come later.
   usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and a crack at the floor that comes and goes. In the angle before it, where no machine gets, lie the mop's dirt and crumbs of paint (`inAngle()` in `glsl/floor.ts`). It ends against the door's
   frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
   door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`). Before it the walls ended over a dark gap,
-  and people who looked but once named that black line first. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
+  and people who looked but once named that black line first. No benches yet: people who looked but once took ours for a model in a room they otherwise believed, so neither
+  this look nor the room it takes over from has any (`SolidChoices.benches`, `benched` in `room.ts`), while the ordinary look keeps its own. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
-- **The photoreal look's bench** (D1080, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`). A cushion of black leather sewn down in 4 by 13 squares, on a rounded edge of steel and
-  four round legs: a design of our own, no maker's. The light, the rays and every mirror know it as 27 flat pieces, so its shadow on the floor is the traced one, with nothing darkened by hand but the last
-  millimetres round each foot, and floors, lacquer and mirrors show it. What is looked at is a round mesh in their place, made when the room opens and drawn by a program of its own, which a room
-  without a bench never fetches. How the leather lies was found by letting a sheet of it settle over foam (`services/light/leather`, 20 kB as `bench.webp`): no two squares alike, one that has lost its spring. By day the camera is open for dark walls, and
-  there the leather is held back as the works are (`uBlack`), or the roof in it made silver of black.
-  It finds its own place (`benchesOf()` in `hanging.ts`), as in a museum: in the middle of each room and along it, some two degrees askew. Where a passage leads on it stands 1.1 m beside the way through, on the
-  side where it is less in the way of whoever looks at a work. It is never nearer than a metre and a half to a work, one hung by hand too, and a room too small for that has none. A walk goes round it. `PHOTO_BENCHES` in `options.ts` says whether there are any: they are pieces of the room, so all
-  stored light is made anew with it, and with a change of `BENCH`. The room this look takes over from has the same ones, simply drawn, and the ordinary look keeps its own of wood.
 - **The photoreal look's walls** (D1080, `glsl/paint.ts`, `glsl/plaster.ts`). Paint is drawn from one small pattern made when the room opens: a roller's stipple up to the
   middle of *Wall grain*, a wall laid on by hand at its end. What paint mirrors is taken off its own colour, so its mean stays the owner's, which is all the stored light knows. How
   much a wall varies is measured on plain gallery walls in photographs: hardly at all, near by as little as from across the room. Within three metres there is the roller's stipple, seen
@@ -118,30 +110,25 @@ designs come later.
   slider alone says and on polished stone a little less rough: a doorway or a work stands in it so that one can name it, and since no two pieces lie quite level, and boards are cupped, its edge is broken a hair at their joints.
   At rest all dots stray alike within a picture, but for a hair: each by its own chance they left the soft image like sandpaper, and shared out among sixteen neighbours like a weave. A floor seen flat is
   veiled by what it mirrors, so from three metres on boards and grain keep more of their contrast than close by; measured in photographs, theirs is twice what ours was.
-  The marble has eight pictures of slabs, and one is met five times in a look, so each slab bends the veins its own way and has them at a size of its own. They are soft and grey, for light goes into
-  marble and comes out again beside; one slab in three is all but plain, and a row begins with what was left over from the last, so its joints lie nowhere quite at the middle of the next row's slabs.
-  At rest the scan is looked at once a picture, as fine as a dot is wide (`seenAt()`), for the pictures lie a little beside each other and gather by themselves: the renderer of our test machines reckons
-  a slanted filter from neighbouring dots, whatever it is told, and smeared the colours along every joint. No two
+  The marble has eight pictures of slabs, and one is met five times in a look, so each slab bends the veins its own way and has them at a size of its own. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, a hue that wanders a little, a hairline
   crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls (how far off a wall is, `toWall()`, runs on across the opening in it: a step there drew a straight line over every floor; and on every floor the strip thins out without an edge, `dustBy()`: one that went in and out by a hand stood as a row of dark teeth in what a floor seen flat mirrors); close by the clouds fade and, while the visitor
   stands still, there are sand and gravel, thick where the slab dried last, a net of hairline cracks, a scratch or two, pores of one to four millimetres and somewhere a spot of paint. Whatever is dealt
-  out by cells (a stone, a heel's mark) ends within its own cell: cut off at the border it drew a straight edge. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
+  out by cells (a stone, an arc of the trowel) ends within its own cell: cut off at the border it drew a straight edge. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
   round, and its cuts share that room out. The walls, the dark panel of a passage and the works stand in every floor but the mirror as tall soft shapes: a finish lies
   in waves, so it strays what it mirrors about two times further up and down than aside (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts`) and the owner's colour stays what bounces.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
-  ordinary look. Chequered tiles are two stones, the one four or five times lighter than the other and only the pale one veined, while the dark ones are clouded, each a shade and a polish of its own; only the end of the grain slider makes a chessboard of them.
+  ordinary look. Chequered tiles are two stones, the one four or five times lighter than the other and only the pale one veined; only the end of the grain slider makes a chessboard of them.
 - **How light a photoreal floor is** (D1080, `THROWS` in `photo-look.ts`). The colours to choose from are those of floors in pictures, with the light already in them; lit once more by rays,
   concrete was as light as chalk walls by day and marble lighter. In photographs of galleries a floor has a fifth to three quarters of the light its walls have, so each floor throws back a share of its
   colour (0.52 to 0.7; the dark limestone all of it), an owner's own colour too, which keeps its hue. The tracer, the camera and the shader read it in one place (`madeOf()`), so a change gives every
   photoreal room a new key, and the pages job has them traced anew.
 - **A photoreal floor is an ordinary day old** (D1080): people walk before the works, through the opening and round a bench where there is one (`walked()`), so there the
   polish is duller and the grout darker, while along the walls it is left, with a little dust in the joints. On marble and tiles, clear enough to show it, lies
-  what a week leaves (`soilAt()`): the mop's strokes, dust and the marks of shoes, seen only in what the floor mirrors. A few tiles have lost a corner, and that was filled, and one stone in a dozen has cracked right through. Over wood something was dragged
-  here and there. Into the floor of each room two boxes are let for a lamp's plug, with lids of brushed steel a hand wide (`boxIn()`): on either side of the middle and a fifth of the room's length from one of its ends,
-  clear of wherever a bench may stand, and in no two showrooms at the same place. A mirror floor has none.
+  what a week leaves (`soilAt()`): the mop's strokes, dust and the marks of shoes, seen only in what the floor mirrors. A few tiles have lost a corner, and that was filled.
 - **Where the floors' pictures come from** (all CC0 or our own; a visitor fetches only the one of the floor that lies there, 270 to 385 kB):
   `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of `brushed_concrete`. `boards.webp` (eight oak boards, for both wooden floors) is
   Poly Haven's `wood_floor`. `limestone.webp` is our own, made by a script from noise. `marble.webp` (marble and tiles) is one photograph of a slab of Carrara,
@@ -156,8 +143,7 @@ designs come later.
   does it (`daySeen()` in `glsl/sky.ts`); the layer's fourth number tells the lens's glow how bright it really is. On the glass lie a film of dust, the
   tracks of dried rain, silt along its lower edges and a leaf or two (`ON_GLASS`). Reflections show a smooth average sky. The sun's patch is
   drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
-  looked up wherever the sun can fall. A taller house next door keeps half of it off the second room's roof (`NEXT_LETS`): with the same slanting patch in both,
-  judges took the second for a copy of the first. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or
+  looked up wherever the sun can fall. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or
   two it comes out for less than one (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40). A picture
   at rest keeps the sun it was begun with. Windows on the garden are traced like the rest of the room: panes, frames
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
@@ -167,8 +153,8 @@ designs come later.
   it is pale and yet there, and what the glass mirrors before it is as faint; its leaves are broken up into leaves of their true size, softer and paler the further off they stand.
 - **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from mirror to
   mirror, up to seven times, and only in rooms that have one. The ceiling is of cassettes of polished aluminium, 60 by 120 cm,
-  laid so that none at a wall is a sliver (`platesLaid()`), each a hair out of true, a little bent and a breath lighter or darker than the next, so that a work mirrored across a joint is broken there as in a lift. They are wiped, not clear, and end in a dark gap and a flat white
-  frame round the roof's opening, painted by the shader (`framed()`): judges took the clear glass it was first for a fault, the image cut off in the air. By day a white wall's image has hardly a line in it: the duct that runs up a wall goes on in it (`looseMet()`), or one took what hangs there for matt boards. The floor is dark stone poured in one go under a clear coat: people took one that threw back all it was shown for the room's own picture upside down, and
+  laid so that none at a wall is a sliver (`platesLaid()`), each a hair out of true and a little bent, so that a work mirrored across a joint is broken there as in a lift. They are wiped, not clear, and end in a flat white
+  frame round the roof's opening, painted by the shader (`framed()`): judges took the clear glass it was first for a fault, the image cut off in the air. The floor is dark stone poured in one go under a clear coat: people took one that threw back all it was shown for the room's own picture upside down, and
   one laid in slabs for a drawing, so it has no joints. It mirrors a third of the light at one's feet and nearly all of it far off (`coatOf()`, `COATED` in `photo-look.ts`), and under the coat lie the stone's own light,
   in soft clouds a step or two wide, and the shadows on it (`stoneOf()`). What stands on the floor is sharp and clear in it; all is softer and paler the further it is from it (`ROUGH`, `HAZE`), and what is straight swims a little (`WAVES`).
   At rest the dots of four rows and columns look aside sixteen ways, others in each picture, and each look takes in as much as lies between it and the next, so that softness shows neither as grain nor as strokes.
@@ -181,9 +167,8 @@ designs come later.
   blurred as the floor is rough and the thing in it far off, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
   each room, a blurred one and a sharper one for what lies near (`glsl/round.ts`), drawn when the room is hung or its light changes: so a dark wall is as dark
   on a walk as it is at rest. By lamplight matt walls, and always the satin ceiling of a passage lined with lacquer, have no more than that at rest either (`UNSOUGHT` in
-  `photo-shaders.ts`): of a dark room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. The opening in the roof
-  looks another from every place on a wall, and by day it is so bright that, blurred as it was in those pictures, it lay along the top of the walls as a haze: paint has a pair of its own without it, and what
-  it mirrors of the opening is reckoned for each place by itself (`skyward()`). By day walls send rays at rest (`sought`). A look from within the passage is followed to
+  `photo-shaders.ts`): of a dark room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. By day walls send rays at rest
+  (`sought`): the sky in the roof is so bright that, blurred as it is in those pictures, it would lie along the top of a dark wall as a haze. A look from within the passage is followed to
   the doorway it leaves by, and looked up in the room there (`outOf()`). Walls whose shine an owner turned up send rays at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
   a second a picture keeps the ordinary look for as long as the page is open: a few pictures are timed once, before anybody sees the look, and `data-light` says
   `weak`. *Customise* says why, and shows the look all the same to staff who ask for it: there whoever goes somewhere is there at once. A finished room draws
@@ -208,10 +193,13 @@ designs come later.
   more open a second through a passage, unless the owner chose.
 - **The lens** (D1080, `lensFor()` in `hanging.ts`) is one for both looks, or the room would jump as one turns into the other: 42 degrees high on every
   wide screen, higher on an upright one, up to 72 on a phone's. Judges took the same view of a white room for a photograph far more often at 42 degrees than at 50.
-- **What a visitor sees first** (D1080, `arrival.ts`) is a work near by with its wall running on, never the room square on from its middle. Places before every work are compared by what
-  fills the picture: works on both sides of it, or else a work and a corner of the room, floor before the visitor and, on a wide screen, the way to the second room are for a place, and so is
-  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has room for a strip of the doorway beside a work, not for all of it. The label counts by its real height (174 points at a phone's foot, 153 where its words fit on one line), and a work it covers
-  counts as cut. Beside an open panel the place is chosen for what is left of the screen. Whoever turns their phone before they have taken a step comes in anew.
+- **What a visitor sees first** (D1080, `arrival.ts`) is the room from across it, in both looks: never square on from its middle, and never one work from near by. Eight judges a picture
+  took the room for a photograph far more often (71 of 100 against 44 on a wide screen, 60 against 45 on an upright phone). Whatever hangs, a visitor is tried in every corner and along every
+  wall, looking into each far corner, and comes in where the picture is best: whole works, as many as the place allows, told from their four corners, clear of the picture's edge and of the
+  label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, the way to the second room and the service door. They look a
+  little up (`gaze()`): 4.6 degrees, on a wide screen up to 8, less where the strip of floor would be lost. Much ceiling and a passage's sides seen from near are against a place. The label counts
+  by its real height (174 points at a phone's foot, 153 where its words fit on one line). Beside an open panel the place is chosen for what is left of the screen. Whoever turns their phone
+  before they have taken a step comes in anew. `leaf.ts` says where the service door is: only the photoreal look draws it, and both looks have the same first view.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
@@ -294,11 +282,10 @@ designs come later.
 | `src/lib/showroom-choices.ts` | Pure: what a page keeps (`ShowroomLook`, the names its settings take, its limits) and `showroomList()` |
 | `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
 | `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `arrival.ts` (where a visitor comes in), `gait.ts` (how a visitor moves), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
-| `src/lib/showroom/solid.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
+| `src/lib/showroom/solid.ts`, `leaf.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, where its service door is, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
 | `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
 | `src/lib/showroom/photo-kinds.ts`, `programs.ts` | What the look's graphics programs are made for (a room without slats gets none that knows them), which of its pieces are drawn with which (`groupOf`, `paintsOf`), and their making beside the page: what the look needs first, what follows mirrors next, those of the pictures at rest last. `photo-kinds.test.ts` holds how long they may be, `programs.test.ts` their order |
 | `src/lib/showroom/photo-plan.ts`, `pace.ts` | How many dots, looks and pictures the look draws on a phone and a computer, what that takes of the graphics card's memory (`photo-plan.test.ts` holds it), and the pace of a walk |
-| `src/lib/showroom/bench.ts`, `services/light/leather/` | The photoreal look's bench as it is seen: its round mesh, the light it takes from the flat pieces that stand in for it, and how the picture of its leather is made (`bench.webp`) |
 | `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`, `glass-light.ts` | What is seen through the room's glass, live under the picture at rest: the clouds over the roof, the living garden behind the windows as a lens has it, and the sun the windows let in |
 | `src/lib/showroom/glass-pieces.ts`, `garden-site.ts`, `outside-pieces.ts` | The same room's glass on the garden as solid pieces: its panes, joints and blinds, where the garden lies, and what stands outside for the tracer |
 | `services/light/`, `.github/workflows/light.yml` | The light tracer: Blender's Cycles in a function on Modal, installed by CI, which also traces three of the rooms of `looks.json` with it. Run by hand on a branch, the workflow installs nothing: it traces the rooms it is told with that branch's tracer (artifact `light-sample`) and draws the views it is given with that branch's code, a machine for each (`page/`, artifacts `drawn-*`): how the look is held against photographs |

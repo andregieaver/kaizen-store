@@ -48,7 +48,6 @@ import {
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
-  SHOWROOM_ROOFS,
   SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
   SHOWROOM_SKYLIGHTS,
@@ -86,7 +85,6 @@ import {
   PLAQUE,
   plaquePlace,
   PLAQUES,
-  ROOFS,
   SEASONS,
   SKYLIGHTS,
   STICKER,
@@ -115,7 +113,6 @@ describe("a showroom's names are the room's own (D1047)", () => {
     expect(sorted(SHOWROOM_LAMPS)).toEqual(keys(LAMPS));
     // The glass on a garden (D1069): the roof's, the seasons outside, the blinds, and each switch as the room names it.
     expect(sorted(SHOWROOM_SKYLIGHTS)).toEqual(keys(SKYLIGHTS));
-    expect(sorted(SHOWROOM_ROOFS)).toEqual(keys(ROOFS));
     expect(sorted(SHOWROOM_SEASONS)).toEqual(keys(SEASONS));
     expect(sorted(SHOWROOM_BLINDS)).toEqual(keys(BLINDS));
     expect(sorted([...SHOWROOM_GLASS, "season"])).toEqual(sorted(GARDEN_KEYS));
@@ -212,7 +209,6 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     ceilingGrain: CEILING_FINISH.grain,
     ceilingTint: "clear",
     skylight: "clear",
-    roof: "large",
     floor: "concrete",
     floorColour: FLOORS.concrete.tone,
     floorShine: FLOORS.concrete.shine,
@@ -272,9 +268,6 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     { floor: "marble", strips: 0, stripsColour: "#ff0000", halo: 1, haloColour: "#00ff00", spots: 0.15, spotsColour: "#0000ff", glow: false, lens: false },
     { skylight: "tinted", garden: true, season: "winter", blinds: "vertical", blindTurn: 0.1, blindColour: "#334455", blindSheer: 0.9 },
     { cornerWest: true, cornerEast: true, season: "spring" },
-    // Narrow panes in the roof (D1080), alone and under a grey glass.
-    { roof: "narrow" },
-    { mood: "evening", roof: "narrow", skylight: "tinted" },
     { garden2: true, corner2West: true, blinds: "vertical", season: "autumn" },
     { garden: true, corner2East: true },
     { cornerWest: true, corner2East: true, cornerBlinds: "vertical", cornerBlindTurn: 0.35, blindColour: "#223344" },
@@ -482,11 +475,6 @@ describe("a showroom on a page", () => {
       expect(pageBlockSchema.safeParse({ ...block, look }).success).toBe(false);
     }
     expect(pageBlockSchema.safeParse({ ...block, look: { wallShine: 2 } }).success).toBe(false);
-    // How the roof's glass is divided (D1080) is kept only as one of its two names; a page saved before there were two says none, and has large panes.
-    const narrow = { ...block, look: { roof: "narrow" } };
-    expect(pageBlockSchema.parse(narrow)).toEqual(narrow);
-    expect(pageBlockSchema.safeParse({ ...block, look: { roof: "round" } }).success).toBe(false);
-    expect(roomSettings({ skylight: "tinted" }, 3)).toMatchObject({ roof: "large" });
     // A canvas's sides (D1076) are one of three names.
     const sided = pageBlockSchema.safeParse({ ...block, look: { frames: "canvas", canvasEdge: "black" } });
     expect(sided.success && sided.data.type === "showroom" && sided.data.look).toEqual({ frames: "canvas", canvasEdge: "black" });

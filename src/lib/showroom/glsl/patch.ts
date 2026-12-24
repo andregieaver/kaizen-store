@@ -14,13 +14,6 @@ export const LETS_SIDE = 512;
 /** How far the sun's light spreads on its way, for each metre of it: by its disc, half as large again as in the clearest air, and in the haze of a thin cloud. */
 export const SUN_DISC = 0.007;
 const HAZE = 0.032;
-/**
- * A house next door, taller than this one, keeps the sun off half of the second room's opening: the shade of its corner goes through the middle of it along the sun's own way, and so leaves just so
- * much of it lit whatever the room's size. With all of it lit the next room had the same slanting patch as the first, and was taken for a copy of it. A house with one room has no such neighbour.
- */
-export const NEXT_LETS = 0.5;
-/** at: a place on the glass, from the opening's middle. That corner is some thirteen metres off, and so its shade's edge as soft as a hand is wide. */
-const NEXT_DOOR = /* glsl */ `float nextDoor(vec2 at) { return smoothstep(-0.04, 0.04, uSunWay.x * at.y - uSunWay.z * at.x); }`;
 /** Through the roof's two panes, that bend it a little each their own way, its edge is so much softer than its disc alone would make it. */
 const BENT = 1.6;
 
@@ -37,20 +30,18 @@ uniform vec2 uPasses;
 const float BELOW = 0.4;
 // How wide the sun is where a ray looks for it: all else in the room throws softer shadows, too, while the sky is hazy.
 float sunWide() { return ${f(SUN_DISC)} + ${f(2.5 * SUN_DISC)} * uHazy; }
-${NEXT_DOOR}
 // Where only a part of it is seen its light is a little warmer.
 vec3 sunny(float much) { return pow(vec3(much), vec3(0.93, 1.0, 1.12)); }
 // How much of the sun the roof lets in to a place, whatever else stands in the room. far: how long the sun's way is from the glass to there. Near the glass its edges are twice as sharp as on
 // the floor, and what is thrown back by a mirror has come further than that. Up in the well itself a ray has to tell.
 float roofLets(vec3 p, float far, float wide) {
-  vec2 at = p.xz + uSunWay.xz * far;
-  int i = abs(at.y - uRoof[1].y) < uRoof[1].w + ${f(MARGIN)} ? 1 : 0;
-  at -= uRoof[i].xy;
-  if (p.y > uHigh.y - 0.0005) return i > 0 ? nextDoor(at) : 1.0;
+  vec2 q = p.xz + uSunWay.xz * far;
+  int i = abs(q.y - uRoof[1].y) < uRoof[1].w + ${f(MARGIN)} ? 1 : 0;
+  if (p.y > uHigh.y - 0.0005) return 1.0;
   // All round its rim the picture is black: so is everything further out.
-  vec3 lets = textureLod(uSkyLow, vec2(0.25 + 0.5 * float(i), ${f((0.5 * PATCH.long) / PATCH.high)}) + vec2(0.25, ${f((0.5 * PATCH.long) / PATCH.high)}) * clamp(at / (uRoof[i].zw + ${f(MARGIN)}), -0.99, 0.99), 0.0).rgb;
+  vec3 lets = textureLod(uSkyLow, vec2(0.25 + 0.5 * float(i), ${f((0.5 * PATCH.long) / PATCH.high)}) + vec2(0.25, ${f((0.5 * PATCH.long) / PATCH.high)}) * clamp((q - uRoof[i].xy) / (uRoof[i].zw + ${f(MARGIN)}), -0.99, 0.99), 0.0).rgb;
   float soft = min(1.0 - p.y / uHigh.x + 12.0 * wide, 1.0);
-  return mix(mix(lets.g, lets.r, soft), lets.b, uHazy * soft) * (1.0 + uPasses.x * sin(at.x - 0.6 * at.y + uPasses.y));
+  return mix(mix(lets.g, lets.r, soft), lets.b, uHazy * soft) * (1.0 + uPasses.x * sin(q.x - 0.6 * q.y + uPasses.y));
 }
 `;
 
@@ -62,10 +53,8 @@ in vec2 vUv;
 out vec4 outColor;
 uniform vec4 uRoof[2], uRim, uBars;
 uniform vec2 uPanes;
-uniform vec3 uGlazed, uSunWay;
 vec4 vHalf;
 ${CHANCE}${ON_GLASS}
-${NEXT_DOOR}
 float between(float v, vec2 at) { return smoothstep(-0.006, 0.006, v - at.x) * (1.0 - smoothstep(-0.006, 0.006, v - at.y)); }
 void main() {
   int i = vUv.x < 0.5 ? 0 : 1;
@@ -76,7 +65,6 @@ void main() {
   // The bar across that is nearest.
   float bar = floor((at.y + vHalf.y - 0.5 * (uBars.z + uBars.w)) / vHalf.z + 0.5);
   if (bar > 0.5 && bar < 2.0 * vHalf.y / vHalf.z - 0.5) lets *= 1.0 - between(at.y + vHalf.y - bar * vHalf.z, uBars.zw);
-  if (i > 0) lets *= nextDoor(at);
   if (lets > 0.0) {
     // Each pane is as clean as it is.
     vec2 dirt = dirtAt(at, 0.013);

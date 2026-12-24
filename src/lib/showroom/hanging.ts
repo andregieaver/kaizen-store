@@ -9,8 +9,6 @@
 // to right as a visitor faces it. The plan leaves the two walls the passage goes through bare: only a person hangs works beside it, and
 // the plan itself where the first room would else have no work at all (`noRoomBare()`).
 
-import type { RoomBench } from "./options";
-
 export const HANGING = {
   centre: 1.5, // the centre line of the works
   eyeHeight: 1.6, // the height of the visitor's eyes: a little over that line, or the horizon would run through the middle of every work
@@ -898,34 +896,4 @@ export function roundedPath(points: readonly Point[], radius = 0.9): RoundedPath
   }
 
   return { length, at, points: line };
-}
-
-/** How far a bench of the photoreal look keeps from every work, and how far its middle is beside the way through a passage. */
-export const BENCH_CLEAR = 1.5;
-export const BENCH_ASIDE = 1.1;
-/** By this screen it is told where people stand before a work: a bench is the same for every visitor. */
-const USUAL_VIEW: StandView = { focal: 1172, safeWidth: 1440, safeHeight: 800 };
-/**
- * Where the benches of the photoreal look stand: in the middle of a room and along it, as in a museum, and two in a long one. Where a passage leads on, one stands in each room beside the way
- * through, on the side where it is less in the way of whoever looks at a work. A room too small for one has none, and none stands within `BENCH_CLEAR` of a work: whoever looks
- * at that one would have it before their feet, and whoever sits on it the work at their shoulder.
- */
-export function benchesOf(plan: Pick<HangingPlan, "rooms" | "passage" | "placements">): RoomBench[] {
-  const [deep, long] = BENCH_HALF;
-  // From a bench at `x`, `z` to a place on the floor, or to all of a stretch of it.
-  const off = (x: number, z: number, p: Point, wide = 0, far = 0) => Math.hypot(Math.max(0, Math.abs(p.x - x) - deep - wide), Math.max(0, Math.abs(p.z - z) - long - far));
-  return plan.rooms.flatMap((room) => {
-    const works = plan.placements.filter((work) => work.room === room.index);
-    const fits = ({ x, z }: Point) => room.x / 2 - Math.abs(x - room.cx) - deep >= BENCH_CLEAR && room.z / 2 - Math.abs(z - room.cz) - long >= BENCH_CLEAR
-      && works.every((work) => off(x, z, work, (Math.abs(work.nz) * work.w) / 2, (Math.abs(work.nx) * work.w) / 2) >= BENCH_CLEAR);
-    let places: Point[] = (room.z > 13 ? [-room.z / 5, room.z / 5] : [0]).map((z) => ({ x: room.cx, z: room.cz + z }));
-    if (plan.passage) {
-      const stands = works.map((work) => standpoint(work, room, USUAL_VIEW));
-      const free = ({ x, z }: Point) => Math.min(9, ...stands.map((stand) => off(x, z, stand)));
-      // By itself to the right in the first room and to the left in the next, so that they do not stand in a row.
-      const [one, other] = (room.index % 2 === 0 ? [1, -1] : [-1, 1]).map((side) => ({ x: room.cx + side * BENCH_ASIDE, z: room.cz }));
-      places = [fits(other) && (!fits(one) || free(other) > free(one) + 0.05) ? other : one];
-    }
-    return places.filter(fits).map(({ x, z }) => ({ x, z, turned: false, inTheWay: true }));
-  });
 }
