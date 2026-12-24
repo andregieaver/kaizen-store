@@ -311,6 +311,7 @@ void main() {
   bool glass = false;  // it lies behind a pane of its own
   float outward = 0.0;  // and that so far before it
   float reached = 1.0;  // how much of the lamps' light comes past what stands close before it
+  float brightest = 2.0, varnish = 0.0;  // the most a ray may bring to what is dull, in well lit white walls; and how much varnish lies on a painting there
 #ifdef WORK
   bool picture = OF == ${id("work")} || OF == ${id("side")}, framed = OF == ${id("frame")}, mount = OF == ${id("mount")};
   glass = uGlassy > 0.5 && ${GLAZED};
@@ -329,16 +330,20 @@ void main() {
   } else if (picture) {
     vec2 q = (vAt - 0.5) * vSize, in_ = 0.5 * vSize - abs(q);
     // Behind glass a painting has its strokes, too: the lamp shines on them through the pane.
-    if (glass && uPainted < 0.5) paperSeen(s, X, vAt, vSize); else reached = paintSeen(s, mine, X, vAt, vSize, wide);
+    if (glass && uPainted < 0.5) paperSeen(s, X, vAt, vSize);
+    else {
+      vec2 much = paintSeen(s, mine, X, vAt, vSize, dot(V, X), wide);
+      reached = much.x;
+      if (!glass) { varnish = much.y; gloss = vec3(0.12 + 2.0 * varnish); brightest = 4.0; }
+    }
     if (uBar <= 0.0) {
-      // Cloth goes on round its stretcher, and bends there. Along that bend its paint is rubbed off in places.
-      vec2 turn = vec2(turnsAt(in_.x, roundOf(q.y), wide), turnsAt(in_.y, roundOf(q.x), wide)), rubbed = turn * smoothstep(0.55, 1.1, vec2(uneven(vec2(q.y * 34.0, q.x), 5.0), uneven(vec2(q.x * 34.0, q.y), 6.0)));
-      s.n = normalize(s.n + X * sign(q.x) * turn.x + vec3(0.0, sign(q.y) * turn.y, 0.0));
-      mine = mix(mine, vec3(0.45, 0.42, 0.36), 0.6 * max(rubbed.x, rubbed.y) * uPainted);
+      // Cloth goes on round its stretcher, and bends there.
+      s.n = normalize(s.n + X * sign(q.x) * turnsAt(in_.x, roundOf(q.y), wide) + vec3(0.0, sign(q.y) * turnsAt(in_.y, roundOf(q.x), wide), 0.0));
     } else {
       // Between a painting and its frame there is a gap of a few millimetres, and it is dark.
       vec2 lip = uHalf - uBar - abs(q);
       L *= shadeInside(lip) * (1.0 - 0.65 * uPainted * (1.0 - smoothstep(0.0012, 0.0028, min(lip.x, lip.y))));
+      if (!glass) L *= shadeUnder(q, sign(dot(X, uMiddle[vPlace.z < uDoor.w ? 1 : 0] - vPlace)), uSunLit.g > 0.0 ? 0.5 : 0.3);
     }
   } else if (mount) {
     // The card is white through and through, and whitest where its window is cut.
@@ -352,7 +357,7 @@ void main() {
     s.n = normalize(N + X * (0.08 * lot.x - 0.12 * sign(lot.x) * loose) + vec3(0.0, 0.06 * lot.y + 0.1 * loose, 0.0));
   }
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
-  L *= 1.0 + 0.45 * (s.n.y - N.y);
+  L *= 1.0 + (picture ? 0.8 : 0.45) * (s.n.y - N.y);
 #else
   if (${is("seat", "steel")} || ${is("plate")} && vHole < 0.0 || ${is("ceiling")} && min(vSize.x, vSize.y) < 0.15 || ${is("slat")} && wide < 0.006) {
     // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
@@ -455,7 +460,7 @@ void main() {
   // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on. At rest, when many pictures
   // add up, every other one has it narrower and brighter: so strokes that face lamp and eye gleam out of it. What is steep holds hardly any varnish: each crest would be a white dot.
   // What lies on a pane throws the lamp about more widely still.
-  float film = glass ? 1.5 * dusty / s.f0 : picture ? 6.3 * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0,
+  float film = glass ? 1.5 * dusty / s.f0 : picture ? 3.2 * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0,
     broad = glass ? 0.62 : uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5 ? 0.48 : 0.62;
 #else
   float film = dark, broad = s.rough;
@@ -521,7 +526,7 @@ void main() {
       reach += met.far;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
       // In a pane before a work a lit wall is seen, and a window, but no lamp much brighter than those: a strip of light opposite would lie across the picture like a scratch.
-      most = uUsual * (glass ? 1.6 : mix(k == 1 || mirrored ? 60.0 : 6.0, 2.0, smoothstep(0.02, 0.3, soft)));
+      most = uUsual * (glass ? 1.6 : mix(k == 1 || mirrored ? 60.0 : 6.0, brightest, smoothstep(0.02, 0.3, soft)));
       // Hardly any light lies on dark matt paint, and a strip that one ray finds would stand out of it: no ray brings more than a few times what lies there.
       if (dark > 0.0) most = mix(most, min(most, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b))), dark);
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
@@ -828,9 +833,9 @@ void main() {
     // middling light is left as it was.
     vec3 full = L * pow(max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.01) / 1.15, 0.176);
     itself = uRound ? mine * L : mix(ownColour(mine, full), mine * L, shared);
-    // What a pane or a varnish gives back of a light room lies over all of a work like a thin grey veil. Whoever looks at one sees through it: so what it comes to on the whole is taken off, and
-    // a work's darks stay as dark as in its file. All that differs from it, a lamp, a window, a dark door, is seen as it is.
-    if (rays) itself -= min(0.65 * itself, 0.8 * gloss * around * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0)));
+    // What a pane gives back of a light room lies over all of a work like a thin grey veil. Whoever looks at one sees through it: so what it comes to on the whole is taken off, and a work's
+    // darks stay as dark as in its file. All that differs from it, a lamp, a window, a dark door, is seen as it is.
+    if (rays && glass) itself -= min(0.65 * itself, 0.8 * gloss * around * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0)));
     itself += dusty * L;
   }
 #else
