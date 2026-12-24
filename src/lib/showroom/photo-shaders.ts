@@ -139,6 +139,7 @@ vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - 
 // How many times further than aside the surface a look is on just now strays it up and down.
 float upright = 1.0;
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
+float throws = 1.0;  // how much of its rays a surface throws at all: 1 is all, and less leaves out those that go far aside
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = 1.0;
   if (rough < 0.002) return n;
@@ -149,7 +150,7 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   t = l > 1e-3 ? t / l : normalize(cross(abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0), n));
   vec3 b = cross(n, t), w = vec3(dot(v, t), 0.0, max(dot(v, n), 1e-4)), h = normalize(vec3(a.x * w.x, 0.0, w.z)), T1 = vec3(0, 1, 0), T2 = vec3(-h.z, 0.0, h.x);
   // Lacquer and glass throw one ray in a thousand far aside. Where it finds a burnt-out strip it would stay as a white dot, so they throw none.
-  float q = sqrt(r.x * mix(0.93, 1.0, smoothstep(0.05, 0.1, rough))), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
+  float q = sqrt(r.x * min(throws, mix(0.93, 1.0, smoothstep(0.05, 0.1, rough)))), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
   t2 = (1.0 - s) * sqrt(1.0 - t1 * t1) + s * t2;
   vec3 nh = t1 * T1 + t2 * T2 + sqrt(max(0.0, 1.0 - t1 * t1 - t2 * t2)) * h;
   nh = normalize(vec3(a * nh.xy, max(0.0, nh.z)));
@@ -301,6 +302,7 @@ void main() {
   if (!SILVERY || silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, wide);
+    else if (${is("floor")}) inAngle(s, vPlace.xz, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
 #ifdef BENCHES
     else if (${is("seat")}) seatNear(s, vPlace, N, wide);
@@ -392,8 +394,12 @@ void main() {
       vec2 on = clamp(vDisc, -1.0, 1.0);
       turns = vAt.y > 1.5 ? vec2(0.2 * on.x, 0.8 * max(on.y, 0.0)) : vec2(0.41 * on.x, vSize.y < 0.0115 ? on.y * (50.0 * vSize.y - 0.4) : 0.0);
       float worn = vSize.y > 0.05 && vAt.x < ${f(10 * LEVER + 5)} ? smoothstep(1.0, 0.5, abs(vDisc.y)) : 0.0;
-      s.rough -= 0.07 * worn;
+      s.rough -= 0.04 * worn;
       s.f0 += 0.08 * worn;
+      // A bar a few dots thick shows half a room in each of them. Rays far aside would find a pane of the roof here and none beside it, and stand on the steel as sparkle. And on the move,
+      // when each dot has one look, a lamp's gleam is as broad as what a dot shows of the round: narrower, it would be a row of dots.
+      throws = 0.6;
+      if (uRest < 0.5) s.rough = min(sqrt(sqrt(pow(s.rough, 4.0) + 5000.0 * wide * wide)), 0.5);
     }
     s.n = normalize(s.n + a * turns.x + b * turns.y);
     // Seen past its brow, what is round still mirrors what lies beyond it: it never turns quite away.
