@@ -71,6 +71,10 @@ export const showroomSettingsEn = {
     weak: "This device is too slow for it, so here the room keeps its ordinary look. Visitors with a faster device see the room in its own light, about three minutes after you save.",
     anyway: "Show it here anyway",
   },
+  // The bench in it, offered while Photoreal is on.
+  bench: "Bench",
+  benches: { none: "None", leather: "Leather", oak: "Oak" },
+  benchHint: "Seen in the photoreal look.",
   walls: "Walls",
   wallKinds: { chalk: "Chalk", clay: "Clay", ink: "Ink" },
   ceiling: "Ceiling",

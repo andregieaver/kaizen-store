@@ -33,6 +33,7 @@ export type CeilingTable = Record<Exclude<CeilingKey, "mirror">, ColourChoice> &
 export type TintKey = keyof typeof TINTS;
 export type SkylightKey = keyof typeof SKYLIGHTS;
 export type RoofKey = keyof typeof ROOFS;
+export type BenchKey = keyof typeof BENCHES;
 export type SeasonKey = keyof typeof SEASONS;
 export type BlindKey = keyof typeof BLINDS;
 export type SurfaceKey = keyof typeof SURFACES;
@@ -56,6 +57,8 @@ export type RoomOptions = LampSettings & {
   skylight: SkylightKey;
   /** How the glass in the roof is divided (D1080). */
   roof: RoofKey;
+  /** The bench of the photoreal look (D1080). */
+  bench: BenchKey;
   floor: FloorKey;
   floorColour: string;
   floorShine: number;
@@ -326,8 +329,15 @@ export const ROOF_SKIES: Record<"day" | "dusk" | "night", RoofSky> = {
 };
 export const CLOUD_HIGH = 900; // metres: how high the clouds drift
 export const SEAT_HIGH = 0.425; // the middle of a bench's seat
-/** Whether the photoreal look has benches, and the room it takes over from. They are pieces of the room, so all stored light is made anew with this. */
-export const PHOTO_BENCHES: boolean = false;
+/**
+ * The bench of the photoreal look (D1080): none, as in every room that was saved before there was a choice, a cushion of black leather, or two boards of oak. It is a piece of the room,
+ * so another one is another light to trace. The ordinary look draws none of them.
+ */
+export const BENCHES = {
+  none: { label: "None" },
+  leather: { label: "Leather" },
+  oak: { label: "Oak" },
+} satisfies Record<string, Choice>;
 
 // The lamps, each with a dimmer (0 to 1) and a colour of its own: LED strips where the walls meet the
 // ceiling, along the four long edges of the passage and under the benches; a strip behind every frame; and
@@ -639,7 +649,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
 // The same for the colour and finish of the walls, the ceiling and the floor, the works' surface and the
 // glow: whatever is not a choice is left out. Choosing a paint again without a colour puts the wall (or the
 // ceiling) back to that paint's colour; choosing a floor puts its colour, shine and grain back to its own.
-export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "worn", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "skylight", "roof", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "canvasEdge", "glow", "lens"];
+export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "worn", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "skylight", "roof", "bench", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "canvasEdge", "glow", "lens"];
 export function finishChoices(from: RoomChoices): RoomChoices {
   const found: RoomChoices = {};
   const known = (key: keyof RoomOptions, table: Record<string, Choice>) => typeof from[key] === "string" && Object.hasOwn(table, from[key]);
@@ -666,6 +676,7 @@ export function finishChoices(from: RoomChoices): RoomChoices {
   for (const key of ["ceilingTint", "floorTint"] as const) if (known(key, TINTS)) found[key] = from[key];
   if (known("skylight", SKYLIGHTS)) found.skylight = from.skylight;
   if (known("roof", ROOFS)) found.roof = from.roof;
+  if (known("bench", BENCHES)) found.bench = from.bench;
   if (known("surface", SURFACES)) found.surface = from.surface;
   if (known("canvasEdge", CANVAS_EDGES)) found.canvasEdge = from.canvasEdge;
   for (const key of ["glow", "lens"] as const) if (typeof from[key] === "boolean") found[key] = from[key];

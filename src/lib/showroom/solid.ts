@@ -8,8 +8,8 @@
 
 import { BARE, BENCH_HALF, benchesOf, builtStretch, FRAMES, freeOnRail, matWidth, onRail, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
-import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, panesAlong, PASSAGES, PHOTO_BENCHES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP } from "./options";
-import type { CeilingKey, Pair, PassageKey, PlaqueKey, RoofKey, RoomBench, Triple } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, panesAlong, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP } from "./options";
+import type { BenchKey, CeilingKey, Pair, PassageKey, PlaqueKey, RoofKey, RoomBench, Triple } from "./options";
 import { allGlass, glassOf, glassSheets } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
 import { LEAF, leafOf } from "./leaf";
@@ -89,9 +89,7 @@ export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: 
 /** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
 export interface SolidWork { width: number; height: number; bare: boolean }
 export interface SolidChoices extends BlindsAsked {
-  frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey; roof?: RoofKey;
-  /** Whether benches stand in it: as in every room of this look (`PHOTO_BENCHES`), unless it is told. */
-  benches?: boolean;
+  frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey; roof?: RoofKey; bench?: BenchKey;
 }
 export interface Solid {
   sheets: Sheet[];
@@ -128,12 +126,17 @@ export const CARD = { thick: 0.003, high: PLAQUE.high };
 /** The passage's oak slats: so wide, so far apart and standing so far off the cloth behind them. */
 export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.022 };
 /**
- * A bench of this look: a cushion of black leather, stitched and buttoned into squares, in a flat edge of steel, on four round legs just within its corners. Half of what it measures across and along,
+ * The leather bench of this look: a cushion of black leather, stitched and buttoned into squares, in a flat edge of steel, on four round legs just within its corners. Half of what it measures across and along,
  * how high it is, how thick its cushion and how many squares that has each way; how high the steel edge is, how thick, and how far in from the cushion's side; where the
  * legs stand, and half as thick as one is. The bench one looks at is drawn round (`bench.ts`). What stands for it here, for the light, for mirrors and for its shadow, are flat pieces a little inside that:
  * `within` its sides, and `sunk` under the crowns of its squares, about where their seams lie.
  */
 export const BENCH = { half: BENCH_HALF, high: 0.4, thick: 0.2, squares: [4, 13] as Pair, edge: 0.018, bar: 0.008, inset: 0.012, legs: [0.205, 0.735] as Pair, leg: 0.0175, within: 0.004, sunk: 0.017 };
+/**
+ * The oak one: two thick boards side by side on two upright slabs of it, each glued from two staves. Half of what it measures, how high it is, how thick all its wood, how much air there is
+ * between the two boards, how far from the middle the slabs stand, how far they lie in under the boards' long edges, and how far all edges are rounded.
+ */
+export const OAK_BENCH = { half: [0.205, 0.8] as Pair, high: 0.45, thick: 0.052, air: 0.009, stand: 0.6, under: 0.012, round: 0.006 };
 /** Where the pattern of a bench's own steel starts, to tell it from the black profiles in a passage. */
 export const BRIGHT = -10;
 /**
@@ -256,7 +259,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     fittings(room);
   }
   if (passage) buildPassage();
-  if (choices.benches ?? PHOTO_BENCHES) benchesOf(plan).forEach(buildBench);
+  if (choices.bench === "leather") benchesOf(plan).forEach(buildBench);
+  if (choices.bench === "oak") benchesOf(plan).forEach(buildOakBench);
   plan.placements.forEach(hang);
   for (const second of seconds) second();
   rooms.forEach(spares);
@@ -565,6 +569,18 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         box(p, "steel", [x - deep, x + deep], [0, low], [z - deep, z + deep], FINE.small, ["x-", "x+", "z-", "z+"], bright);
         touches.push({ o: placeIn(p, x - deep, 0, z - deep), u: times(p.x, 2 * deep), v: times(p.z, 2 * deep) });
       }
+    }
+  }
+
+  // The oak one has its two boards and the two slabs they lie on.
+  function buildOakBench(bench: RoomBench, i: number) {
+    const p = benchPlace(bench, i);
+    const { half: [a, b], high, thick, air, stand, under } = OAK_BENCH;
+    for (const x of [[-a, -air / 2], [air / 2, a]] as const) box(p, "seat", [x[0], x[1]], [high - thick, high], [-b, b], FINE.seat);
+    for (const end of [-stand, stand]) {
+      const [x, z]: [Pair, Pair] = [[under - a, a - under], [end - thick / 2, end + thick / 2]];
+      box(p, "seat", x, [0, high - thick], z, FINE.seat, ["x-", "x+", "z-", "z+"]);
+      touches.push({ o: placeIn(p, x[0], 0, z[0]), u: times(p.x, x[1] - x[0]), v: times(p.z, thick) });
     }
   }
 

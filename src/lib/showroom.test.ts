@@ -44,6 +44,7 @@ import {
   workInHash,
 } from "./showroom";
 import {
+  SHOWROOM_BENCHES,
   SHOWROOM_BLINDS,
   SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
@@ -70,6 +71,7 @@ import {
 } from "./showroom-choices";
 import { SHOWROOM_CSS } from "./showroom-css";
 import {
+  BENCHES,
   BLIND_LOOK,
   blindChoices,
   BLINDS,
@@ -120,6 +122,7 @@ describe("a showroom's names are the room's own (D1047)", () => {
     // The glass on a garden (D1069): the roof's, the seasons outside, the blinds, and each switch as the room names it.
     expect(sorted(SHOWROOM_SKYLIGHTS)).toEqual(keys(SKYLIGHTS));
     expect(sorted(SHOWROOM_ROOFS)).toEqual(keys(ROOFS));
+    expect(sorted(SHOWROOM_BENCHES)).toEqual(keys(BENCHES));
     expect(sorted(SHOWROOM_SEASONS)).toEqual(keys(SEASONS));
     expect(sorted(SHOWROOM_BLINDS)).toEqual(keys(BLINDS));
     expect(sorted([...SHOWROOM_GLASS, "season"])).toEqual(sorted(GARDEN_KEYS));
@@ -218,6 +221,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     ceilingTint: "clear",
     skylight: "clear",
     roof: "large",
+    bench: "none",
     floor: "concrete",
     floorColour: FLOORS.concrete.tone,
     floorShine: FLOORS.concrete.shine,
@@ -280,6 +284,9 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     // Narrow panes in the roof (D1080), alone and under a grey glass.
     { roof: "narrow" },
     { mood: "evening", roof: "narrow", skylight: "tinted" },
+    // The bench of the photoreal look (D1080), either of the two there are.
+    { photo: true, bench: "leather" },
+    { photo: true, floor: "oak", bench: "oak" },
     { garden2: true, corner2West: true, blinds: "vertical", season: "autumn" },
     { garden: true, corner2East: true },
     { cornerWest: true, corner2East: true, cornerBlinds: "vertical", cornerBlindTurn: 0.35, blindColour: "#223344" },
@@ -503,6 +510,10 @@ describe("a showroom on a page", () => {
     expect(pageBlockSchema.parse(narrow)).toEqual(narrow);
     expect(pageBlockSchema.safeParse({ ...block, look: { roof: "round" } }).success).toBe(false);
     expect(roomSettings({ skylight: "tinted" }, 3)).toMatchObject({ roof: "large" });
+    // The bench of the photoreal look is one of three names; a page that says none, as all did before there was a choice, has none.
+    for (const bench of SHOWROOM_BENCHES) expect(pageBlockSchema.parse({ ...block, look: { photo: true, bench } })).toEqual({ ...block, look: { photo: true, bench } });
+    expect(pageBlockSchema.safeParse({ ...block, look: { bench: "marble" } }).success).toBe(false);
+    expect(roomSettings({ photo: true }, 3)).toMatchObject({ bench: "none" });
     // A canvas's sides (D1076) are one of three names.
     const sided = pageBlockSchema.safeParse({ ...block, look: { frames: "canvas", canvasEdge: "black" } });
     expect(sided.success && sided.data.type === "showroom" && sided.data.look).toEqual({ frames: "canvas", canvasEdge: "black" });
@@ -685,6 +696,13 @@ describe("the photoreal look (D1080)", () => {
     expect(startFrom("evening", { photo: true, wallShine: 0.4 })).toEqual({ ...SHOWROOM_ROOMS.evening, photo: true });
     expect(startFrom("gallery", { mood: "evening" })).toEqual({});
     expect(startFrom("dark", undefined)).toEqual(SHOWROOM_ROOMS.dark);
+  });
+
+  it("has a bench only where somebody chose one, and the bench is no part of which room it is: it goes along to another", () => {
+    expect(SHOWROOM_BENCHES).toEqual(["none", "leather", "oak"]);
+    expect(roomSettings({ photo: true }, 5)).toMatchObject({ bench: "none" });
+    expect(showroomRoomOf({ ...SHOWROOM_ROOMS.dark, photo: true, bench: "leather" })).toBe("dark");
+    expect(startFrom("evening", { photo: true, bench: "oak" })).toEqual({ ...SHOWROOM_ROOMS.evening, photo: true, bench: "oak" });
   });
 
   it("is kept by a page only when it is on", () => {

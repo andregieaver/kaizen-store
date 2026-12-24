@@ -311,6 +311,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     hung,
     /** Whether the photoreal look draws the room now. */
     on: () => on,
+    /** Whether it will not draw the room for now: its light is still being made, is another room's or did not come, or this device is too weak for it. */
+    aside: () => !on && state !== "off" && state !== "coming",
     /** Whether it is still not known if the light the room opened with is there. */
     due: () => due,
     /** Whether the door stays shut for it. */

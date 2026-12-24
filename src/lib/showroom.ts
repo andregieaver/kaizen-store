@@ -53,8 +53,8 @@ export type ShowroomRoomKey = keyof typeof SHOWROOM_ROOMS;
 
 /** The room a look is, when it is one of the three as they come; null for a look of the owner's own. */
 export function showroomRoomOf(look: ShowroomLook | undefined): ShowroomRoomKey | null {
-  // How the room is drawn (`photo`, D1080) is not which room it is.
-  const own = Object.entries(look ?? {}).filter(([name, value]) => name !== "photo" && value !== undefined);
+  // How the room is drawn, and the bench that is in it then (`photo`, `bench`, D1080), is not which room it is.
+  const own = Object.entries(look ?? {}).filter(([name, value]) => name !== "photo" && name !== "bench" && value !== undefined);
   for (const key of Object.keys(SHOWROOM_ROOMS) as ShowroomRoomKey[]) {
     const room = Object.entries(SHOWROOM_ROOMS[key]);
     if (room.length === own.length && room.every(([name, value]) => (look as Record<string, unknown>)[name] === value)) return key;
@@ -62,8 +62,12 @@ export function showroomRoomOf(look: ShowroomLook | undefined): ShowroomRoomKey 
   return null;
 }
 
-/** A room to start from as a whole look, drawn the way the look it takes the place of is drawn (`photo`, D1080). */
-export const startFrom = (room: ShowroomRoomKey, before: ShowroomLook | undefined): ShowroomLook => ({ ...SHOWROOM_ROOMS[room], ...(before?.photo ? { photo: true } : {}) });
+/** A room to start from as a whole look, drawn the way the look it takes the place of is drawn, and with the bench that has (`photo`, `bench`, D1080). */
+export const startFrom = (room: ShowroomRoomKey, before: ShowroomLook | undefined): ShowroomLook => ({
+  ...SHOWROOM_ROOMS[room],
+  ...(before?.photo ? { photo: true } : {}),
+  ...(before?.bench ? { bench: before.bench } : {}),
+});
 
 /** What lines the way to a second room for this many works: the owner's choice, else one room until it is full. */
 export const showroomPassage = (look: ShowroomLook | undefined, works: number): (typeof SHOWROOM_PASSAGES)[number] =>
@@ -143,6 +147,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     ceilingTint: "clear",
     skylight: "clear",
     roof: "large",
+    bench: "none",
     floor: "concrete",
     floorTint: "clear",
     frames: "black",

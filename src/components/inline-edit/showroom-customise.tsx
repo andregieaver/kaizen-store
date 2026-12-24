@@ -29,6 +29,7 @@ import {
   type ShowroomRoomKey,
 } from "@/lib/showroom";
 import {
+  SHOWROOM_BENCHES,
   SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
@@ -426,7 +427,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
    * One of the look's named choices as its pills take it: the room's own while it is unset, and unset again when the room's own is
    * chosen. `also` is what choosing takes away with it (a paint's own colour).
    */
-  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "roof" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "plaques" | "passage" | "season", U extends string>(
+  const named = <K extends "mood" | "bench" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "roof" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "plaques" | "passage" | "season", U extends string>(
     key: K,
     usualName: U,
     also: Partial<ShowroomLook> = {},
@@ -553,6 +554,13 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   <Check label={w.photo} name="photo" checked={look.photo === true} onChange={(on) => change({ photo: on ? true : undefined })} />
                   <PhotoNote key={photoSays} notes={w.photoNotes} says={photoSays} onAnyway={onLightAnyway} />
                 </div>
+                {/* Only the photoreal look draws it, so it is offered with that. */}
+                {look.photo && (
+                  <>
+                    <Choices legend={w.bench} name="bench" options={SHOWROOM_BENCHES.map((value) => ({ value, label: w.benches[value] }))} {...named("bench", "none")} />
+                    <p>{w.benchHint}</p>
+                  </>
+                )}
 
                 <Part name="walls" title={w.walls}>
                   {/* A paint is a colour to start from: choosing one takes the person's own colour away. */}

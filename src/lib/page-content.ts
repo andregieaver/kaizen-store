@@ -59,6 +59,7 @@ import { slugify } from "./slug";
 import type { ShopTiles } from "./shop-tiles";
 import { SHOP_PART_KEYS, type ShopPart } from "./store-parts";
 import {
+  SHOWROOM_BENCHES,
   SHOWROOM_BLINDS,
   SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
@@ -4573,6 +4574,7 @@ const showroomBlock = z
         lens: showroomOff,
         // The photoreal look (D1080), there only when set.
         photo: showroomOn,
+        bench: showroomName(SHOWROOM_BENCHES),
         // The glass on a garden (D1069), each there only when set.
         garden: showroomOn,
         cornerWest: showroomOn,

@@ -1,4 +1,4 @@
-// The bench as a visitor sees it (D1080): a long cushion of black leather, sewn down in squares and buttoned where the seams cross, in a flat
+// The leather bench as a visitor sees it (D1080; the oak one is in `bench-oak.ts`): a long cushion of black leather, sewn down in squares and buttoned where the seams cross, in a flat
 // edge of steel on four round legs. It is a bench of our own: no maker's has these measures, squares and feet. The light, the rays and every mirror know it as a few flat pieces (`buildBench` in `solid.ts`), and flat
 // pieces are what gave it away as a model. So in the picture itself it is drawn as round as it is, with a program of its own
 // (`glsl/bench.ts`), in the light those pieces have. How the leather lies between its seams is in a small picture (`bench.webp`): a sheet of
@@ -12,7 +12,7 @@ import type { DrawnPiece } from "./straight";
 /** The top of the cushion: half its sheet of leather, how round the corners are, and the cord that is sewn in along its edge: how thick that is, and how far under the crown. */
 export const TOP = { half: [0.24, 0.788], round: 0.042, cord: 0.004, under: 0.0305 } as const;
 /** A button: half its breadth, how high it is domed, and how far under the crown it sits. */
-export const BUTTON = { half: 0.0085, dome: 0.0045, under: 0.0195 } as const;
+export const BUTTON = { half: 0.0085, dome: 0.0045, under: 0.0265 } as const;
 /** What a corner of the mesh is part of. Each leg has a number of its own, and so has the glide under it. */
 export const PARTS = { top: 0, side: 1, cord: 2, button: 3, edge: 4, leg: 5, glide: 9 } as const;
 /** Where the picture of the leather is read: finest along the seams, where it turns. */
@@ -206,28 +206,30 @@ export function benchShape(): Shape {
   return shape;
 }
 
-/** How many flat pieces a bench is for the light: the cushion's six, five of the steel edge and four of each leg. */
-export const PIECES = 6 + 5 + 4 * 4;
 /** Dots each face takes in the table of a bench's light: two to tell where on it a place is, and one for where it lies on the sheet of light. */
 export const FACE_DOTS = 3;
-/** Which piece's light each thing has on its six sides, across, up and along: the cushion, the steel edge, and the legs. What a thing has no side for lies in the dark under the cushion. */
-const LIT = [[0, 1, 2, 3, 4, 5], [6, 7, 10, 2, 8, 9], ...[0, 1, 2, 3].map((leg) => [0, 1, -1, -1, 2, 3].map((side) => (side < 0 ? 10 : 11 + 4 * leg + side)))];
-export const LIT_WIDE = LIT.length * 6 * FACE_DOTS;
-/** For each bench a row: where on the sheet of light the light on each side of each part of it is found. */
-export function benchLight(drawn: readonly DrawnPiece[]): { values: Float32Array<ArrayBuffer>; rows: number } {
-  // A bench begins with its cushion, and all its pieces come one after the other. A door's handle is of steel too.
-  const starts = drawn.flatMap(({ stuff }, i) => (stuff === "seat" && drawn[i - 1]?.stuff !== "seat" ? [i] : []));
-  const rows = starts.length;
-  const values = new Float32Array(Math.max(1, rows) * LIT_WIDE * 4);
+/** What stands in for a bench in the light: how many of its pieces are its seat, which come first, and for each of its parts the piece whose light that has on its six sides, across, up and along. */
+export interface Stand { seats: number; lit: readonly (readonly number[])[] }
+/** The cushion, the steel edge, and the legs. What a part has no side for lies in the dark under the cushion. */
+export const LEATHER: Stand = { seats: 6, lit: [[0, 1, 2, 3, 4, 5], [6, 7, 10, 2, 8, 9], ...[0, 1, 2, 3].map((leg) => [0, 1, -1, -1, 2, 3].map((side) => (side < 0 ? 10 : 11 + 4 * leg + side)))] };
+/** For each bench a row: where on the sheet of light the light on each side of each part of it is found, and at its end that of the floor it stands on, which steel mirrors. */
+export function benchLight(drawn: readonly DrawnPiece[], { seats, lit }: Stand): { values: Float32Array<ArrayBuffer>; rows: number; wide: number } {
+  // The pieces of a bench come one after the other. A door's handle is of steel too, but no seat.
+  const starts = drawn.flatMap(({ stuff }, i) => (stuff === "seat" ? [i] : [])).filter((_, i) => i % seats === 0);
+  const [rows, wide] = [starts.length, (lit.length * 6 + 1) * FACE_DOTS];
+  const values = new Float32Array(Math.max(1, rows) * wide * 4);
+  const told = (piece: DrawnPiece) => measuring(piece).map((way) => [...way, -dot(way, piece.o)]);
   for (let row = 0; row < rows; row += 1) {
-    LIT.flat().forEach((k, i) => {
-      const piece = drawn[starts[row] + k];
-      const at = (row * LIT_WIDE + i * FACE_DOTS) * 4;
-      measuring(piece).forEach((way, j) => values.set([...way, -dot(way, piece.o)], at + 4 * j));
+    const place = drawn[starts[row]].o;
+    const under = drawn.find((piece) => piece.stuff === "floor" && told(piece).every(([x, y, z, off]) => Math.abs(x * place[0] + y * place[1] + z * place[2] + off - 0.5) <= 0.5));
+    [...lit.flat().map((k) => drawn[starts[row] + k]), under].forEach((piece, i) => {
+      if (!piece) return;
+      const at = (row * wide + i * FACE_DOTS) * 4;
+      told(piece).forEach((way, j) => values.set(way, at + 4 * j));
       values.set(piece.lit, at + 8);
     });
   }
-  return { values, rows };
+  return { values, rows, wide };
 }
 
 /** How the picture of the leather is written: the steepest it leans, and how high it reaches over its crown and how far under it, in metres. */

@@ -28,6 +28,7 @@ import {
   type ShowroomRoomKey,
 } from "@/lib/showroom";
 import {
+  SHOWROOM_BENCHES,
   SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
@@ -442,6 +443,10 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             checked={look.photo === true}
             onChange={(on) => setLook({ photo: on ? true : undefined })}
           />
+          {/* Only the photoreal look draws it, so it is offered with that. */}
+          {look.photo && (
+            <Choices legend={w.bench} hint={w.benchHint} options={SHOWROOM_BENCHES.map((value) => ({ value, label: w.benches[value] }))} value={look.bench ?? "none"} onChange={(value) => setLook({ bench: value === "none" ? undefined : value })} />
+          )}
 
           <Choices
             legend={w.walls}
