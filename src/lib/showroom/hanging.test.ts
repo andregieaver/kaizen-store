@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   BARE,
+  BENCH_BERTH,
+  BENCH_HALF,
   FRAMES,
   HANGING,
   HUNG_CLOSE,
+  aroundBenches,
+  besideBenches,
   builtStretch,
   clearWalk,
   floorAt,
@@ -222,6 +226,84 @@ describe("the hanging plan", () => {
     const [ten, thirty] = [sized(10), sized(30)];
     expect(thirty.x * thirty.z).toBeGreaterThan(ten.x * ten.z);
     expect(thirty.h).toBeGreaterThanOrEqual(ten.h);
+  });
+});
+
+describe("a walk and the benches in its way (D1080)", () => {
+  const works = (n: number) => Array.from({ length: n }, () => outerSize(0.6, 0.8, FRAMES.black));
+  const one = planHanging(works(8));
+  const two = planHanging(works(20), { rooms: 2 });
+  const bench = (x: number, z: number) => ({ x, z, inTheWay: true });
+  // How far a place is from a bench: from its outline, or less than nothing inside it.
+  const off = (p: { x: number; z: number }, stood: { x: number; z: number }) => {
+    const [x, z] = [Math.abs(p.x - stood.x) - BENCH_HALF[0], Math.abs(p.z - stood.z) - BENCH_HALF[1]];
+    return Math.max(x, z) < 0 ? Math.max(x, z) : Math.hypot(Math.max(0, x), Math.max(0, z));
+  };
+  const nearest = (way: { x: number; z: number }[], stood: { x: number; z: number }) => {
+    const path = roundedPath(way);
+    return Math.min(...Array.from({ length: 401 }, (_, i) => off(path.at((path.length * i) / 400), stood)));
+  };
+  const long = (way: { x: number; z: number }[]) => way.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - way[i].x, p.z - way[i].z), 0);
+
+  it("stays straight where none is in its way, and where one stands against a wall", () => {
+    const straight = [{ x: -2.1, z: -2 }, { x: 2.1, z: -2 }];
+    expect(aroundBenches(one, straight, [bench(0, 0)])).toEqual(straight);
+    expect(aroundBenches(one, [{ x: -2.1, z: 0 }, { x: 2.1, z: 0 }], [{ x: 0, z: 0, inTheWay: false }])).toHaveLength(2);
+    expect(aroundBenches(one, [{ x: -2.1, z: 0 }, { x: 2.1, z: 0 }], [])).toHaveLength(2);
+  });
+
+  it("goes round one from any place before a wall to any other, never far out of its way", () => {
+    const { x, z } = one.rooms[0];
+    const places = [-1, 1].flatMap((s) => [-0.3, -0.12, 0, 0.12, 0.3].flatMap((t) => [{ x: s * (x / 2 - 1.2), z: t * z }, { x: t * x, z: s * (z / 2 - 1.2) }]));
+    let round = 0;
+    for (const from of places) for (const to of places) {
+      if (from === to) continue;
+      const way = aroundBenches(one, [from, to], [bench(0, 0)]);
+      expect([way[0], way[way.length - 1]]).toEqual([from, to]);
+      expect(nearest(way, { x: 0, z: 0 })).toBeGreaterThan(0.25);
+      expect(long(way) - long([from, to])).toBeLessThan(1.2);
+      round += way.length > 2 ? 1 : 0;
+    }
+    expect(round).toBeGreaterThan(places.length);
+  });
+
+  it("goes by the nearer end", () => {
+    for (const s of [-1, 1]) {
+      const way = aroundBenches(one, [{ x: -2.1, z: 0.3 * s }, { x: 2.1, z: 0.3 * s }], [bench(0, 0)]);
+      expect(way).toHaveLength(4);
+      for (const p of way.slice(1, 3)) expect(p.z).toBeCloseTo(s * (BENCH_HALF[1] + BENCH_BERTH), 9);
+    }
+  });
+
+  it("goes round two in a long room, and round one beside the way to the next room", () => {
+    const hall = planHanging(works(60));
+    const pair = [bench(0, -hall.rooms[0].z / 5), bench(0, hall.rooms[0].z / 5)];
+    const end = hall.rooms[0].z / 2 - 1.2;
+    const way = aroundBenches(hall, [{ x: 0, z: end }, { x: 0.1, z: -end }], pair);
+    for (const stood of pair) expect(nearest(way, stood)).toBeGreaterThan(0.25);
+    expect(long(way) - 2 * end).toBeLessThan(1);
+    const [from, to] = [{ x: 2.1, z: 2 }, { x: 2, z: two.rooms[1].cz }];
+    const aside = [bench(1.1, 0), bench(-1.1, two.rooms[1].cz)];
+    const there = aroundBenches(two, [from, ...route(two, from, to), to], aside);
+    for (const stood of aside) expect(nearest(there, stood)).toBeGreaterThan(0.25);
+    // Every leg of it is on the floor a visitor may stand on.
+    there.slice(1).forEach((p, i) => expect(clearWalk(two, there[i], p)).toBe(true));
+  });
+
+  it("gets away from one that somebody stands close to, or in", () => {
+    const close = { x: -BENCH_HALF[0] - 0.2, z: 0 };
+    const way = aroundBenches(one, [close, { x: 2.1, z: 0 }], [bench(0, 0)]);
+    expect(way.length).toBeGreaterThan(2);
+    expect(Math.min(...way.map((p) => off(p, { x: 0, z: 0 })))).toBeGreaterThan(0.15);
+    expect(aroundBenches(one, [{ x: 0, z: 0 }, { x: 2.1, z: 0 }], [bench(0, 0)])).toHaveLength(2);
+  });
+
+  it("never ends in one: on the side of the work that is looked at, or on the nearer one", () => {
+    const stood = [bench(0, 0)];
+    expect(besideBenches(stood, 0.3, 0.2, 1, 0).x).toBeLessThan(-BENCH_HALF[0] - BENCH_BERTH);
+    expect(besideBenches(stood, 0.3, 0.2, 0, 1).z).toBeLessThan(-BENCH_HALF[1] - BENCH_BERTH);
+    expect(besideBenches(stood, 0.3, 0.2).x).toBeGreaterThan(BENCH_HALF[0] + BENCH_BERTH);
+    expect(besideBenches(stood, 1.4, 0.2)).toEqual({ x: 1.4, z: 0.2 });
   });
 });
 

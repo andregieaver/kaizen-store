@@ -40,7 +40,8 @@ designs come later.
   as an ordinary product list under it (or, where the owner switched the list off, a link on the door that shows it, D1077). In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
   the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
   work's sticker), *Add to cart* or *View product*, *Copy link*. Escape steps back from a work, then leaves. They walk at 2.3 metres a second at most, no walk takes
-  longer than six seconds, and the look goes on for a moment after the finger that turned it (`gait.ts`); whoever asked for less motion is there at once.
+  longer than six seconds, and the look goes on for a moment after the finger that turned it (`gait.ts`); whoever asked for less motion is there at once. No walk ends in a
+  bench, and one that a bench in the middle of a room stands in the way of goes round it, 45 cm off, while the look turns as on a straight one (`aroundBenches()` in `hanging.ts`).
 - **Kaizena Flow's own pages.** The same component with a store and a market chosen first; its labels link to the product in its store.
 
 ## 2. Rules
