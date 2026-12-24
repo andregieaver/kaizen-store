@@ -280,18 +280,15 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
 /** The wall beside a work: for the room's own programs. */
 export const BESIDE = /* glsl */ `
 // Close by a frame a wall sees half as much of the room, and the sheet of light is too coarse for all of that shade: so it is darkest right beside the frame, and less and less so for
-// a hand's breadth. By day the light comes down from the roof over the room's middle: then a work's shade lies under it and on its far side, broad and soft, and none of it over the work.
-// works: which stand close by, as spotsAt has them.
+// a hand's breadth. By day most of the light comes from the sky, and the sheet has more of it already. works: which stand close by, as spotsAt has them.
 float besideWorks(vec3 p, int works) {
-  float left = 1.0, day = uSunLit.g > 0.0 ? 1.0 : 0.0;
+  float left = 1.0, much = uSunLit.g > 0.0 ? 0.18 : 0.36;
   for (int j = 0; j < 3; j++) {
     int work = ((works >> (8 * j)) & 255) - 1;
     if (work < 0) break;
     vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0);
-    vec2 q = vec2(dot(p.xz - at.xz, x.xy), p.y - at.y), half_ = vec2(at.w, x.z), to = uMiddle[uDoor.x > 0.0 && p.z < uDoor.w ? 1 : 0].xz - at.xz;
-    float far = length(max(abs(q) - half_, 0.0));
-    vec2 under = smoothstep(0.085, -0.045, abs(q + 0.05 * vec2(clamp(dot(to, x.xy) / abs(dot(to, vec2(-x.y, x.x))), -1.0, 1.0), 1.0)) - half_);
-    left *= (1.0 - (0.36 - 0.24 * day) * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06) + 0.4 * exp(-far / 0.004))) * (1.0 - 0.3 * day * under.x * under.y);
+    float far = length(max(abs(vec2(dot(p.xz - at.xz, x.xy), p.y - at.y)) - vec2(at.w, x.z), 0.0));
+    left *= 1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06));
   }
   return left;
 }

@@ -313,8 +313,8 @@ void main() {
   bool glass = false;  // it lies behind a pane of its own
   float outward = 0.0;  // and that so far before it
   float reached = 1.0;  // how much of the lamps' light comes past what stands close before it
-  float brightest = 2.0, varnish = 0.0;  // the most a ray may bring to what is dull, in well lit white walls; and how much varnish lies on a painting there
 #ifdef WORK
+  float brightest = 2.0, varnish = 0.0;  // the most a ray may bring to what is dull, in well lit white walls; and how much varnish lies on a painting there
   bool picture = OF == ${id("work")} || OF == ${id("side")}, framed = OF == ${id("frame")}, mount = OF == ${id("mount")};
   glass = uGlassy > 0.5 && ${GLAZED};
   if (picture || framed || mount) own = uWork;
@@ -361,6 +361,7 @@ void main() {
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
   L *= 1.0 + (picture ? 0.8 : 0.45) * (s.n.y - N.y);
 #else
+#define brightest 2.0
   if (${is("seat", "steel")} || ${is("plate")} && vHole < 0.0 || ${is("ceiling")} && min(vSize.x, vSize.y) < 0.15 || ${is("slat")} && wide < 0.006) {
     // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
@@ -829,7 +830,7 @@ void main() {
     itself = uRound ? mine * L : mix(ownColour(mine, full), mine * L, shared);
     // What a pane gives back of a light room lies over all of a work like a thin grey veil. Whoever looks at one sees through it: so what it comes to on the whole is taken off, and a work's
     // darks stay as dark as in its file. All that differs from it, a lamp, a window, a dark door, is seen as it is.
-    if (rays && glass) itself -= min(0.65 * itself, 0.8 * gloss * around * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0)));
+    if (rays && glass && uSunLit.g > 0.0) itself -= min(0.65 * itself, 0.8 * gloss * around * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0)));
     itself += dusty * L;
   }
 #else
