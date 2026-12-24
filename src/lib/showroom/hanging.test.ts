@@ -213,6 +213,59 @@ describe("the hanging plan", () => {
   });
 });
 
+/** What is left, on either side of the passage, of the two walls it goes through: for works a person hangs there, never for the plan. */
+describe("the wall beside the passage", () => {
+  const works = (n: number) => Array.from({ length: n }, () => outerSize(0.6, 0.8, FRAMES.black));
+  const isBeside = (p: { room: number; run: string }) => (p.room === 0 && p.run === "north") || (p.room === 1 && p.run === "south");
+  const put = (room: number, s: number, y = 1.5) => ({ room, wall: "passage" as const, s, y });
+
+  it("is hung by nobody but a person, however many works there are", () => {
+    for (let n = 1; n <= 40; n += 1) {
+      const plan = planHanging(works(n), { rooms: 2 });
+      expect(plan.placements.some(isBeside)).toBe(false);
+      expect(plan.runs.map((run) => isBeside({ room: run.room, run: run.name }))).toEqual(plan.runs.map((run, k) => Boolean(run.hole) && k >= plan.runs.length - 2));
+    }
+    // Nor by the plan of a room where other works were hung by hand.
+    const some = planHanging(works(20).map((work, i) => (i < 3 ? { ...work, pin: put(0, 2) } : work)), { rooms: 2 });
+    expect(some.placements.filter(isBeside).map((p) => p.index)).toEqual([0, 1, 2]);
+    expect(planHanging(works(20)).runs.some((run) => run.hole)).toBe(false);
+  });
+
+  it("holds works on the side they were put on, clear of the passage and the corner, and lets the rooms grow for a wide one", () => {
+    const pins = [put(0, 2.2, 1.7), put(0, -0.4), put(0, 0.4, 1.4), put(1, -2.1), put(1, 99)];
+    const plan = planHanging(works(10).map((work, i) => ({ ...work, ...(pins[i] ? { pin: pins[i] } : {}) })), { rooms: 2 });
+    const [here, there] = plan.runs.filter((run) => run.hole);
+    const [from, to] = here.hole!;
+    expect(to - from).toBeCloseTo(HANGING.passageWidth, 9);
+    expect(here.length - to).toBeCloseTo(from, 9);
+    // In the first room: the one put before the passage's left edge moves clear of it, the one put in the opening to the right of it, and pushes nobody there further than it must.
+    const [a, b, c, d, e] = plan.placements;
+    expect(b.s).toBeCloseTo(from - HANGING.end - b.w / 2, 9);
+    expect(c.s).toBeCloseTo(to + HANGING.edge + c.w / 2, 9);
+    expect(a.s).toBeCloseTo(Math.max(here.length / 2 + 2.2, c.s + c.w / 2 + HANGING.between + a.w / 2), 9);
+    expect(a).toMatchObject({ y: 1.7, z: plan.passage!.south, nz: 1 });
+    // In the second room they face the other way, and a visitor reads that wall from the east.
+    expect(d).toMatchObject({ run: "south", z: plan.passage!.north, nz: -1 });
+    expect(d.x).toBeCloseTo(2.1, 9);
+    expect(e.s).toBeCloseTo(there.length - HANGING.end - e.w / 2, 9);
+    for (const p of [a, b, c, d, e]) expect(Math.abs(p.x) - p.w / 2).toBeGreaterThan(1.1 + HANGING.edge - 1e-9);
+    const one = (w: number) => planHanging([{ ...outerSize(w, 1, FRAMES.black), pin: put(0, 2) }, ...works(6)], { rooms: 2 });
+    expect(one(1.5).rooms[0].x).toBe(HANGING.minWidth);
+    const wide = one(2);
+    expect(wide.rooms[0].x).toBeGreaterThan(HANGING.minWidth);
+    expect(wide.placements[0].x - wide.placements[0].w / 2).toBeGreaterThan(1.1 + HANGING.edge - 1e-9);
+  });
+
+  it("does not take a work that was put on a single room's whole wall: it hangs by the plan there, as it did", () => {
+    const pinned = works(10).map((work, i) => (i === 0 ? { ...work, pin: { room: 0, wall: "west" as const, s: -1, y: 1.6 } } : work));
+    const moved = pinned.map((work, i) => (i === 4 ? { ...work, pin: { room: 0, wall: "north" as const, s: 0.8, y: 1.5 } } : i === 5 ? { ...work, pin: { room: 1, wall: "south" as const, s: 0.8, y: 1.5 } } : work));
+    expect(planHanging(moved, { rooms: 2 })).toEqual(planHanging(pinned, { rooms: 2 }));
+    // And one put beside the passage hangs by the plan when there is one room.
+    const back = pinned.map((work, i) => (i === 4 ? { ...work, pin: put(0, 2) } : work));
+    expect(planHanging(back)).toEqual(planHanging(pinned));
+  });
+});
+
 /**
  * Works hung by hand (D1068): a work stays on the wall, at the place and the height the owner put it, as near as the wall's ends, the
  * floor, the ceiling and its neighbours allow; the rooms never shrink under it; and a work that was not hung by hand takes the wall
@@ -491,7 +544,7 @@ describe("the first room's windows", () => {
       expect(plan.runs.some((run) => run.room === 0 && run.name === "south")).toBe(true);
     }
     expect(planHanging(works(6), { rooms: 1, garden: true }).runs.some((run) => run.name === "south")).toBe(false);
-    expect(plain.runs.some((run) => run.name === "south")).toBe(false);
+    expect(plain.runs.some((run) => run.room === 0 && run.name === "south")).toBe(false);
   });
 
   it("gives each corner its glass by itself, and keeps every work off it by a corner's distance", () => {

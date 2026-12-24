@@ -2,7 +2,7 @@
 
 import { MARKS } from "../marks";
 import { RAIL_OFFSET } from "../options";
-import { LEAF, LEDGE, LEVER } from "../solid";
+import { LEAF, LEDGE, LEVER, SKIRT } from "../solid";
 import { DOOR_NEAR } from "./door";
 import { SKIRTING } from "./skirt";
 import { f, id, is } from "./words";
@@ -18,6 +18,8 @@ vec4 wallsAt(vec3 p) { return uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] 
 // How far a place is from the four corners of its room, and the way the wall there faces: the nearest one.
 float cornerAt(vec3 p, vec3 n, out vec3 to) {
   vec4 w = wallsAt(p), off = vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z);
+  // In a passage that is painted as the rooms are: from its own two walls.
+  if (!LINED && abs(p.x) < uDoor.x - 0.001 && p.z < uDoor.z + ${f(SKIRT.thick / 2)} && p.z > uDoor.w - ${f(SKIRT.thick / 2)}) off = vec4(p.x + uDoor.x, uDoor.x - p.x, vec2(9.0));
   if (abs(n.x) > 0.5) off.xy = vec2(9.0);
   if (abs(n.z) > 0.5) off.zw = vec2(9.0);
   float d = min(min(off.x, off.y), min(off.z, off.w));
@@ -121,10 +123,12 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   s.f0 *= held;
   s.tone -= matt * held * mirrored;
   // No two walls took the paint alike, and none is one tone all over. But on the plain walls of real galleries, photographed, the tone wanders by half a hundredth over a hand's breadth to a metre,
-  // the light's own share of that included: all that is broad on a rolled wall is kept to a quarter of a hundredth, or it looks smeared by day.
-  s.tone *= 1.0 + 0.012 * (fract(0.377 * side) - 0.5) + (0.012 + 0.06 * smoothstep(1.0, 2.0, uFine[stuff].y)) * cloud.x;
+  // the light's own share of that included: all that is broad on a rolled wall is kept to a quarter of a hundredth, or it looks smeared by day. A blue one among them wandered half as far again:
+  // so the darker the paint, the more.
+  float deep = 1.0 - s.tone.g;
+  s.tone *= 1.0 + 0.012 * (fract(0.377 * side) - 0.5) + (0.012 + 0.035 * deep + 0.06 * smoothstep(1.0, 2.0, uFine[stuff].y)) * cloud.x;
   vec2 drift = textureLod(uPlaster, (abs(n.y) > 0.5 ? p.zx : vec2(p.y, p.x + p.z) + 0.3 * p.yy) / 11.0 + 0.17 * side, 5.0).ba - 0.5;
-  s.tone *= 1.0 + 0.035 * drift.x + 0.01 * drift.y * vec3(1.0, 0.0, -1.3);
+  s.tone *= 1.0 + (0.035 + 0.075 * deep) * drift.x + 0.01 * drift.y * vec3(1.0, 0.0, -1.3);
 }
 // A thin stroke in some of the cells a surface falls into, each its own way and a little bent: how much of a dot it fills. often: in how many of the cells; thin: how broad it is at least.
 float mark(vec2 q, vec2 cell, float often, int k, float thin, float wide) {
@@ -160,7 +164,7 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec2 on;
   float deep = atDoor(p, on), beside_ = besideDoor(on, deep);
-  // The plaster in the way through to the other room, which has no skirting.
+  // In the way through to the other room.
   bool jamb = p.z < uDoor.z - 0.002 && p.z > uDoor.w + 0.002;
   // At rest the looks fall all over a dot, and the mean of them is right by itself.
   vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : fwidth(on);
@@ -169,7 +173,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   if (beside_ < 0.0005 && deep > 0.0004) { doorNear(s, p, n, on, deep, thin, wide); return; }
   // And so with the skirting, which stands out from the wall: of a dot half of which is wall the middle can lie on either.
   vec3 to;
-  if (p.y < SKIRT_HIGH + 0.02 && !jamb && (n.y > 0.5 || cornerAt(p, vec3(0.0, 1.0, 0.0), to) > 0.5 * SKIRT_THICK)) { skirtNear(s, p, n, wide); return; }
+  if (p.y < SKIRT_HIGH + 0.02 && !(LINED && jamb) && (n.y > 0.5 || cornerAt(p, vec3(0.0, 1.0, 0.0), to) > 0.5 * SKIRT_THICK)) { skirtNear(s, p, n, wide); return; }
   bool over = abs(n.y) > 0.5;
   if (!over && p.y > uHigh.y + 0.0005) { wellNear(s, p, n); return; }
   float side, grain = uFine[stuff].y;
@@ -213,7 +217,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec2 done = over ? vec2(0.0) : mended(p, a, lot);
   float filled = done.x, other = filled * (lot > 0.3 ? 1.0 : -0.8);
   s.tone *= 1.0 + (0.042 + 0.045 * (1.0 - s.tone.g)) * other * vec3(0.96, 1.0, 1.06);
-  s.rough *= 1.0 - 0.10 * other;
+  // What was rubbed has a shine, too. Nobody sees that on white, but on dark paint it is most of what one sees of a wall's years.
+  s.rough *= 1.0 - 0.10 * other - 0.35 * done.y * (1.0 - s.tone.g);
   s.tone = mix(s.tone, min(vec3(0.30, 0.29, 0.275), 1.6 * s.tone), 0.13 * done.y);
   // Where the service door's frame meets the wall there is a bead of filler, a hair darker, and little light comes in beside it.
   s.tone *= 1.0 - (0.30 * line(beside_, 0.0022, abs(on.x) < ${f(LEAF.wide / 2 + LEAF.frame)} ? thin.y : thin.x) + 0.05 * exp(-beside_ / 0.02));
@@ -262,14 +267,18 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     // What shows there is plaster, but on a dark wall never much paler than the paint: in the sun it would be a row of white dashes.
     s.tone = mix(s.tone, min(vec3(0.42, 0.40, 0.37), 1.5 * s.tone), 0.4 * worn);
   }
-  // Hands leave a breath of grey beside an opening.
-  if (door < 9.0) s.tone *= 1.0 - 0.07 * exp(-door / 0.07 - 12.0 * (p.y - 1.1) * (p.y - 1.1)) * (0.5 + 5.0 * abs(cloud.x));
+  // Hands leave a breath of grey beside an opening, and dark paint shining.
+  if (door < 9.0) {
+    float hands = exp(-door / 0.07 - 12.0 * (p.y - 1.1) * (p.y - 1.1)) * (0.5 + 5.0 * abs(cloud.x));
+    s.rough *= 1.0 - 0.30 * hands * (1.0 - s.tone.g);
+    s.tone *= 1.0 - 0.07 * hands;
+  }
   // The foot of a wall is where mops and shoes come: a breath darker, with a few scuffs, most of them by the opening and the door, where what is carried through leaves some at the height of a hip.
   // Between the height of a shin and that of a knee they are what carts and hoovers left: as thick as a finger, and fainter.
   float foot = exp(-p.y / 0.09), busy = max(door < 9.0 ? exp(-door / 0.8) : 0.0, exp(-3.0 * beside_));
   s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * foot - (0.012 + 0.016 * full) * exp(-p.y / 0.5);
   // Over the skirting it is a little in the shade of the filler there.
-  if (!jamb) s.tone *= 1.0 - 0.25 * line(p.y - SKIRT_HIGH, 0.002, thin.y);
+  if (!(LINED && jamb)) s.tone *= 1.0 - 0.25 * line(p.y - SKIRT_HIGH, 0.002, thin.y);
   bool cart = p.y > 0.25 && p.y < 0.75;
   if (p.y < 0.75 + 0.35 * busy) s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), (cart ? 0.11 : 0.22) * mark(q, vec2(0.62, 0.25), (cart ? 0.17 : 0.10) + 0.3 * busy, 54 + int(side), cart ? 0.0045 : 0.0011, wide));
   s.n = normalize(s.n);

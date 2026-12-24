@@ -7,7 +7,7 @@ import { fillWords } from "@/lib/showroom";
 import { cornersOf, hangingOf, hangRoom, onPlane, onWall, quadMatrix, runOf, scaleLimits, scalesOf, wallAt, type ArrangeScene, type WallPlace } from "@/lib/showroom-arrange";
 import type { ShowroomHanging, ShowroomHung } from "@/lib/showroom-choices";
 import type { ShowroomLiveWords } from "@/lib/showroom-live-words";
-import { floorAt, HANGING, sees, workAt, type HangingRun } from "@/lib/showroom/hanging";
+import { floorAt, handWall, HANGING, sees, workAt, type HangingRun } from "@/lib/showroom/hanging";
 
 /**
  * Hanging a showroom's works by hand (D1068), in an open room: a work is dragged along its wall or onto another, and made larger or
@@ -105,7 +105,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
   const own = index >= 0 ? room.workAtIndex(index) : undefined;
   const limits = plan && run && own ? scaleLimits(own.width / scale, own.height / scale, run, plan.rooms[run.room]?.h ?? 3.6, plan.hand) : null;
 
-  const wallName = (wall: Pick<HangingRun, "room" | "name">) => (wall.room === 1 ? fillWords(words.second, { wall: words.walls[wall.name] }) : words.walls[wall.name]);
+  const wallName = (wall: HangingRun) => (wall.room === 1 ? fillWords(words.second, { wall: words.walls[handWall(wall)] }) : words.walls[handWall(wall)]);
 
   /**
    * Stands in the middle of a work's room, looking at it: far enough to see its wall and what hangs beside it, and a fixed place to
@@ -140,12 +140,13 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
     onHang(settled);
     const at = about !== null ? ids.indexOf(about) : -1;
     const now = at >= 0 ? made?.placements[at] : undefined;
-    if (!settled || !now || about === null) {
+    const wall = made && now && runOf(made, now);
+    if (!settled || !wall || about === null) {
       setSaid("");
       return;
     }
     const size = Math.round((Object.hasOwn(settled.works, about) ? (settled.works[about].scale ?? 1) : 1) * 100);
-    setSaid(fillWords(words.said, { title: works[at].title, wall: wallName({ room: now.room, name: now.run }), size }));
+    setSaid(fillWords(words.said, { title: works[at].title, wall: wallName(wall), size }));
   };
 
   /**
@@ -278,7 +279,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
     // A press that never moved chooses the work; one that was taken away by the browser changes nothing.
     if (event.type !== "pointerup" || !now.moved || !now.at) return;
     if (now.kind === "size") change(id, { scale: Math.round(now.scale * now.at.ratio * 1000) / 1000 });
-    else change(id, { at: { room: now.run.room === 1 ? 1 : 0, wall: now.run.name, x: tenth((now.at.s - now.run.length / 2) * 100), y: tenth(now.at.y * 100) } });
+    else change(id, { at: { room: now.run.room === 1 ? 1 : 0, wall: handWall(now.run), x: tenth((now.at.s - now.run.length / 2) * 100), y: tenth(now.at.y * 100) } });
   });
 
   /** Escape lets a work that is held go back where it was. */
@@ -477,7 +478,8 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
                   value={`${run.room}:${run.name}`}
                   onChange={(event) => {
                     const wall = walls.find((one) => `${one.room}:${one.name}` === event.target.value);
-                    if (wall) change(chosen, { at: { room: wall.room === 1 ? 1 : 0, wall: wall.name, x: 0, y: tenth(placed.y * 100) } }, true);
+                    // In the wall's middle, or in the middle of the wall at the right of the passage.
+                    if (wall) change(chosen, { at: { room: wall.room === 1 ? 1 : 0, wall: handWall(wall), x: tenth((wall.hole?.[1] ?? 0) * 50), y: tenth(placed.y * 100) } }, true);
                   }}
                 >
                   {walls.map((wall) => (
@@ -496,7 +498,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
                   inputMode="decimal"
                   step={1}
                   defaultValue={along}
-                  {...typed(tenth((placed.s - run.length / 2) * 100), (x) => change(chosen, { at: { room: run.room === 1 ? 1 : 0, wall: run.name, x: within(x, -3000, 3000), y: tenth(placed.y * 100) } }, true))}
+                  {...typed(tenth((placed.s - run.length / 2) * 100), (x) => change(chosen, { at: { room: run.room === 1 ? 1 : 0, wall: handWall(run), x: within(x, -3000, 3000), y: tenth(placed.y * 100) } }, true))}
                 />
               </div>
               <div className="kfsa-field" data-setting="height">
@@ -509,7 +511,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
                   min={0}
                   step={1}
                   defaultValue={high}
-                  {...typed(tenth(placed.y * 100), (y) => change(chosen, { at: { room: run.room === 1 ? 1 : 0, wall: run.name, x: tenth((placed.s - run.length / 2) * 100), y: within(y, 0, 1000) } }, true))}
+                  {...typed(tenth(placed.y * 100), (y) => change(chosen, { at: { room: run.room === 1 ? 1 : 0, wall: handWall(run), x: tenth((placed.s - run.length / 2) * 100), y: within(y, 0, 1000) } }, true))}
                 />
               </div>
             </div>

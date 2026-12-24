@@ -70,10 +70,10 @@ export function begun(renderer: Maker & Pick<THREE.WebGLRenderer, "getRenderTarg
 
 interface Job { material: THREE.Material; wanted: () => boolean; done: () => boolean; end: (made: boolean | Error) => void }
 
-/** Makes programs beside the page, in the order they are asked for. */
-export function programsOf(renderer: Maker, processors = navigator.hardwareConcurrency || 4) {
+/** Makes programs beside the page, in the order they are asked for. `hurries`: nobody sees the room yet, so no maker is kept free for it, and they get all there is to make at once. */
+export function programsOf(renderer: Maker, processors = navigator.hardwareConcurrency || 4, hurries = () => false) {
   const telling = tells(renderer);
-  const hands = telling ? handsFor(processors) : 1;
+  const hands = () => (!telling ? 1 : hurries() ? Infinity : handsFor(processors));
   const camera = new THREE.Camera();
   const shape = new THREE.BufferGeometry();
   const waiting: Job[] = [];
@@ -103,7 +103,7 @@ export function programsOf(renderer: Maker, processors = navigator.hardwareConcu
     making = making.filter((job) => !done.includes(job));
     done.forEach(finish);
     const breath = !telling && done.length > 0;
-    while (!breath && making.length < hands && waiting.length > 0) {
+    while (!breath && making.length < hands() && waiting.length > 0) {
       const job = waiting.shift()!;
       // What nobody wants any more is not begun. What is begun cannot be called back.
       if (job.wanted()) begin(job);
