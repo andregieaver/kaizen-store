@@ -84,9 +84,9 @@ designs come later.
   `src/server/showroom-light.ts`, or rooms keep the light they had.
 - **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`), with a round steel handle that turns back to the leaf (`HANDLE`), a lock
-  and two hinges (`PIN`): flat strips in its pieces, eight about a bar, which the shader makes round (`turns` in `photo-shaders.ts`); sockets, a
+  and two hinges (`PIN`): flat strips in its pieces, eight about a bar, which the shader makes round (`turns` in `photo-shaders.ts`); its paint is one even satin, worn by hands over the handle and by shoes low down, the same way in every room; sockets, a
   thermostat, a detector, a slot for the air. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
-  usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and an uneven crack at the floor. It ends against the door's
+  usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and a crack at the floor that comes and goes. In the angle before it, where no machine gets, lie the mop's dirt and crumbs of paint (`inAngle()` in `glsl/floor.ts`). It ends against the door's
   frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
   door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`). Before it the walls ended over a dark gap,
   and people who looked but once named that black line first. No benches yet: people who looked but once took ours for a model in a room they otherwise believed, so neither
@@ -157,9 +157,9 @@ designs come later.
   a dark wall, dull before a white one, bright in the sun. The marks of shoes, scuffs and dried drops (green) throw what is mirrored aside, so they show beside something bright and hardly elsewhere. The sun by way of the floor is worked out live
   (`sunHere()`); for all else the tracer puts mirrored copies of the lamps beyond the mirror (`Mirrored` in `services/light/trace.py`), because a ray never finds a lamp in a
   mirror by chance: against brute force the light agrees within about 2 %. It lays the same coated stone, whose numbers the job of a room with a mirror floor brings along (`coated`), and only such a room's key has them. The garden in a mirror is drawn once more from the eye behind it (`mirrored-eye.ts`), as sharp
-  as in the window; a phone draws it only at rest. A mirror floor changes no piece of the room; a mirror ceiling adds the LED strips' own light on the ledge, which only its mirror shows.
-- **On a walk** the photoreal room is drawn with at most one straight ray a dot, only where a visitor sees the room mirrored, and nothing left to chance: what a dull floor mirrors is drawn first at half the size,
-  blurred as the floor is rough, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
+  as in the window; a phone draws it only at rest, and the largest phones have no room for it. A mirror floor changes no piece of the room; a mirror ceiling adds the LED strips' own light on the ledge, which only its mirror shows.
+- **On a walk** the photoreal room is drawn with at most one straight ray a dot, only where a visitor sees the room mirrored, and nothing left to chance: what a floor mirrors, a dull one or the mirror floor, is drawn first at half the size,
+  blurred as the floor is rough and the thing in it far off, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
   each room, a blurred one and a sharper one for what lies near (`glsl/round.ts`), drawn when the room is hung or its light changes: so a dark wall is as dark
   on a walk as it is at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
   a second a picture keeps the ordinary look for as long as the page is open: a few pictures are timed once, before anybody sees the look, and `data-light` says
@@ -207,6 +207,9 @@ designs come later.
   is first seen, and each time the room opens. *Add to cart* is for a product that needs no choice; any other links to its page. The
   plaque painted on the wall names a price only where every shopper is shown the same. Where it hangs under its work, whoever steps up to the
   work has it in view as well (`standpoint()`).
+- **A plaque is set as a museum prints one** (`plaques()` in `textures.ts`, the same in both looks): the title heavy, a name close under it, then after a little
+  air what the work is, its year on a line of its own, and what it costs at the card's foot; ragged right, in the store's own typeface or, without one, the device's
+  Helvetica or its twin (`labelType()`). One size of type serves all the plaques of a room, the largest that breaks few of their titles (`plaqueShare()`).
 - **A work that is sold (D1052)** is one the store's stock calls sold out (`isSold()`). It keeps hanging, with a red sticker
   (`SHOWROOM_STICKER_RED`) under it on the still picture, over its plaque in the room (`Room.setSold()`, one draw for all of them) and
   on its label in place of the stock's sentence. The words are `stickerWords()`: the owner's (`ShowroomBlock.stickerText`, translated

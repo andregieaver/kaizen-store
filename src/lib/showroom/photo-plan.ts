@@ -14,7 +14,7 @@ const GARDEN = { phone: 0.69, computer: 1 } as const;
  * A mirror floor or ceiling shows the garden as sharp as the window beside it, for which the garden is drawn once more, from the eye behind the
  * mirror: on the move with this share of the window's dots each way (a phone has the garden's picture of itself in the mirror until the visitor
  * stands still), and once with all of them for the pictures at rest. `fine`: in numbers finer than a screen's, or a dusk sky would show steps on a
- * large one. `dull`: the most dots a page may have for that picture to be held beside those of a dull floor; under a mirror floor there are none.
+ * large one. `dull`: the most dots a page may have for that picture to be held beside the small ones that a dull floor and a mirror floor need on a walk (glsl/dull.ts).
  */
 const MIRRORED = { phone: { move: 0, fine: false, dull: 1.55e6 }, computer: { move: 0.5, fine: true, dull: Infinity } } as const;
 /** The sky over the roof is soft: half as many dots each way do, but for a computer's picture of fewer dots than this, whose own are large enough to tell. */

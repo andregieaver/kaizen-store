@@ -287,11 +287,12 @@ jobs:
       - run: pnpm install --frozen-lockfile > /dev/null
       - env:
           PART: ${{ matrix.part }}
+          NODE_OPTIONS: --max-old-space-size=12288
         run: |
           case "$PART" in
             types) pnpm typecheck ;;
             lint) pnpm exec eslint src/lib/showroom services/light src/components src/server ;;
             tests) pnpm exec vitest run --project unit src/lib/showroom src/lib/showroom src/server/showroom-light.test.ts src/server/ratchet.scan.test.ts src/lib/copies.scan.test.ts src/lib/docs-budget.scan.test.ts src/lib/page-content --testTimeout 60000 ;;
-            shaders) pnpm exec esbuild services/light/trial/shaders.ts --bundle --format=iife --outfile="$RUNNER_TEMP/shaders.js" --tsconfig=tsconfig.json --log-level=warning && node services/light/trial/shaders.mjs "$RUNNER_TEMP/shaders.js" ;;
+            shaders) "$(ls -d node_modules/.pnpm/esbuild@0.28*/node_modules/esbuild/bin/esbuild | tail -n 1)" services/light/trial/shaders.ts --bundle --format=iife --outfile="$RUNNER_TEMP/shaders.js" --tsconfig=tsconfig.json --log-level=warning && node services/light/trial/shaders.mjs "$RUNNER_TEMP/shaders.js" ;;
             *) pnpm exec vitest run --project unit "$PART" --testTimeout 60000 ;;
           esac

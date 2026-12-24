@@ -115,15 +115,16 @@ export interface Kind { words: Words; rays: Rays }
 type Paint = readonly string[];
 /**
  * What a group is drawn with: `walked` on a walk, `early` until that is made, `still` at rest. With all that is `early` the look comes on, so it
- * is another only where a much shorter program can show the group without what is mirrored in it. A mirror floor or ceiling has none: it is
- * half the room, and the look waits for it.
+ * is another only where a much shorter program can show the group without what is mirrored in it. A mirror ceiling has none: it is half the
+ * room, and the look waits for it. A mirror floor blurs what it shows by how far off that is, so on a walk it has it from the small picture
+ * that a dull floor has its own from, and follows no rays itself (`DULL`).
  */
 export function paintsOf(group: Group, { rays }: Kind): Record<"early" | "walked" | "still", Paint> {
   const own = OWN[group];
   const [matt, sent] = [[own, "MATT"], rays[group] === "mirror" && own !== "WORK" ? ["GLOSS"] : [own]];
   return {
-    early: rays[group] === "mirror" && (group === "floor" || group === "ceiling") ? sent : matt,
-    walked: rays[group] ? sent : matt,
+    early: rays[group] === "mirror" && group === "ceiling" ? sent : matt,
+    walked: rays[group] && !(rays[group] === "mirror" && group === "floor") ? sent : matt,
     still: own === "WORK" ? [own, "STILL"] : ["STILL"],
   };
 }
@@ -133,11 +134,11 @@ export const wordsOf = ({ words }: Kind, paint: readonly string[]): Words => ({ 
 
 /**
  * The programs a room takes, by what is there with them: first the look, then what the room mirrors, and last its pictures at rest. None is
- * made twice. Only a dull floor has a small picture of what it mirrors (`DULL`).
+ * made twice. A floor has a small picture of what it mirrors (`DULL`), unless it is polished until that is as sharp as the room.
  */
 export function lotsOf(kind: Kind, groups: readonly Group[]): Words[][] {
   const paints = groups.map((group) => paintsOf(group, kind));
-  const dull = kind.rays.floor ? [] : [["DULL"]];
+  const dull = kind.rays.floor === "shine" ? [] : [["DULL"]];
   const made = new Set<string>();
   const fresh = (paint: Paint) => !made.has(paint.join()) && Boolean(made.add(paint.join()));
   return [paints.map(({ early }) => early), [...dull, ...paints.map(({ walked }) => walked)], paints.map(({ still }) => still)].map((lot) => lot.filter(fresh).map((paint) => wordsOf(kind, paint)));

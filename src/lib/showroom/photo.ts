@@ -13,7 +13,7 @@
 
 import * as THREE from "three";
 
-import { byHand, stuckOn } from "./by-hand";
+import { asDrawn, byHand } from "./by-hand";
 import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
 import { glassOf } from "./glass-pieces";
@@ -445,7 +445,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
     // The strips on the ledges are seen in a mirror ceiling alone, and shine on nothing a visitor sees straight.
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
-    const told = hungNumbers(traced.spots, room.boxes.map((box, i) => ({ ...box, card: stuckOn(box, i) })), strips);
+    const told = hungNumbers(traced.spots, room.boxes.map(asDrawn), strips);
     room.works.forEach(({ cell }, i) => told.set([cell.u0, cell.v0], (i * HUNG_DOTS + 6) * 4 + 2));
     const lamps = Math.max(room.boxes.length, traced.spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
@@ -799,8 +799,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
   const cloudy = pass(S.CLOUDS_FRAGMENT, { uFrom: { value: null } });
-  const { uRoof, uPanes, uRim, uBars, uHigh, uSunWay } = uniforms;
-  const lets = pass(S.LETS_FRAGMENT, { uRoof, uPanes, uRim, uBars });
+  const { uRoof, uPanes, uRim, uBars, uHigh, uSunWay, uOwn } = uniforms;
+  const lets = pass(S.LETS_FRAGMENT, { uRoof, uPanes, uRim, uBars, uOwn });
   const patch = pass(S.PATCH_FRAGMENT, { uRoof, uHigh, uSunWay, uDisc: { value: null }, uLets: { value: null }, uHaze: { value: MOODS.daylight.haze } });
   const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: nothing as THREE.Texture }, uShare: { value: 1 } });
   // Most cards add one picture to the sum of those before it by themselves: then that sum is held once, not twice.
@@ -926,8 +926,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let dullShot: THREE.WebGLRenderTarget | null = null; // the same but for the lamps, as it can be read between its dots
   let dullSoft: THREE.WebGLRenderTarget | null = null; // the same, as blurred as such a mirror shows it
   /** Whether the floor is one of those glsl/dull.ts takes care of. */
-  const dullLies = () => laid !== "mirror" && uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
-  /** Before a picture on the move: what the dull floor in it mirrors. */
+  const dullLies = () => laid === "mirror" || uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
+  /** Before a picture on the move: what the dull floor in it mirrors, or a mirror floor. */
   function takeDull(camera: THREE.PerspectiveCamera, w: number, h: number) {
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
     if (!fits(dullShot, a, b)) {
@@ -1146,9 +1146,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       lined = null;
     }
     if (roundDue && performance.now() - rounded > ROUND_GAP) lookRound();
-    if (dullLies() && there > 0) takeDull(camera, w, h);
     if (silvered()) sky.drift(clock(), inMirror);
     mirrorGarden(camera, new THREE.Vector2(w, h), thrift ? 0 : plan.mirrored.move);
+    if (dullLies() && there > 0) takeDull(camera, w, h);
     render(camera, moving!, scene);
     count = 0;
     stale = false;
