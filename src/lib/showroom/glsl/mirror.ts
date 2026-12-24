@@ -41,11 +41,12 @@ const WALKED = 0.002;
 /** So much of what the floor mirrors goes far astray in its coat: where a thing stands on it that light still finds the thing, and further off, by so much a metre, all the room. */
 const HAZE = { most: 0.3, metre: 0.45 };
 /**
- * How thick the film lies that a mop leaves, and how thick a mark: as the share of a look straight down that ends in it. The flatter one looks, the more of it there is in the way.
- * Dust shows itself. The grease of a sole does not: it throws what it is shown a good way aside, by such a slope, so a mark is seen against the light and hardly elsewhere.
+ * How thick the film lies that a mop leaves: as the share of a look straight down that ends in it. The flatter one looks, the more of it there is in the way. Dust shows itself.
+ * The grease of a sole does not: it throws what it is shown a good way aside, by such a slope, so a mark is seen against the light and hardly elsewhere. How much of it a mark throws so is the
+ * same from near and from far: with as much more as the film has, the marks in the next room lay as dark dashes over the pool of light that is mirrored there.
  */
 const FILM = 0.06;
-const MARKED = 0.3;
+const MARKED = 0.4;
 const SMEARS = 0.05;
 /** By how much of the light one cassette at most throws back less than another. The mean of them all is the metal's. */
 const UNLIKE = 0.07;
@@ -220,7 +221,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
     made.dust = (0.32 * veil + stoneOf(p.xz, c)) * (1.0 - ${f(UNWIPED)} * exp(-max(off, 0.0) * 60.0));
     made.spreads = ROUGH_FLOOR + ${f(WALKED)} * worn.z;
     if (rest) {
-      float smeared = step(fract(13.0 * r.x) * max(c, 0.16), ${f(MARKED)} * worn.y * worn.z);
+      float smeared = step(fract(13.0 * r.x), ${f(MARKED)} * worn.y * worn.z);
       lean += strays(mix(made.spreads, ${f(SMEARS)}, smeared), r);
       // No lamp that a mark finds may stay as a white dot.
       made.soft = 0.3 * smeared;
