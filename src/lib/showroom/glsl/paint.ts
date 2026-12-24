@@ -221,14 +221,14 @@ void loose(inout Face s, vec3 p, vec3 n, vec3 a, vec2 on, float which, float wid
   s.n += 0.14 * sign(aside) * a * clamp((0.5 * (flank + dot_) - abs(on.x - sign(aside) * half_ + 0.5 * aside)) / dot_, 0.0, min(1.0, flank / dot_));
 }
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
-void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
+void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) {
   vec2 on, cloud;
   float side, before, deep = atDoor(p, on), beside_ = besideDoor(on, deep), grain = uFine[stuff].y, door = 9.0;
   vec3 to, out_ = vec3(0.0);
   // In the way through to the other room.
   bool jamb = p.z < uDoor.z - 0.002 && p.z > uDoor.w + 0.002, over = abs(n.y) > 0.5;
   // At rest the looks fall all over a dot, and the mean of them is right by itself.
-  vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : fwidth(on), q = onWall(p, n, side, cloud);
+  vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : vec2(steps.x + steps.z, steps.y), q = onWall(p, n, side, cloud);
   float corner = cornerAt(p, n, to, before);
   if (p.y < 0.03 && n.y < 0.5) s.tone *= 1.0 - crack(p.x + p.z, p.y, thin.y, wide);
   // The wall goes on behind the frame, and the middle of a dot half of which is wall can lie there: it is wall. And so with the skirting, which stands out from the wall.
@@ -254,7 +254,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     s.rough *= 1.0 + 0.15 * left.y;
   }
   if (leaf) { doorNear(s, p, n, on, deep, thin, wide); return; }
-  if (board) { skirtNear(s, p, n, to, corner, wide); return; }
+  if (board) { skirtNear(s, p, n, to, corner, thin); return; }
   // All of a side, with the hair by which it reaches under the ceiling, and a hand's breadth more: four dots are always reckoned together, those beside the piece too, and where only some of
   // them come by here the slope of what is looked up is no number for the others. The ledge lies lower.
   if (stuff == ${id("ceiling")} && !over && p.y > uHigh.y - 0.1) { wellNear(s, p, n); return; }

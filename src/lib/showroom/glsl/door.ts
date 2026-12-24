@@ -64,13 +64,13 @@ void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, floa
     // It hangs in its frame as doors do, with more air over it than beside it, and least at the lock. There a seal of black rubber shows, pressed flatter here than there, and the leaf's edge is round.
     float seal = (top ? 0.0046 : side > 0.0 ? 0.0027 : 0.0036) + 0.009 * max(textureLod(uPlaster, vec2(top ? on.x : on.y, 0.2 + 0.3 * side) / 2.3, 3.0).a - 0.5, -0.1);
     // Hands that take it by its edge, over the handle, have left a grey that comes and goes there, and rubbed it shiny.
-    vec2 dent = (on - vec2(0.12, 0.74)) / 0.021, bar = (on - vec2(${f(BAR)}, ${f(LEAF.lever - 0.042)})) / vec2(0.075, 0.034), plate = vec2(on.x - ${f(HALF - LEAF.in)}, abs(on.y - ${f(LEAF.lever - HANDLE.lock / 2 - 0.002)}) - ${f(HANDLE.lock / 2)});
+    vec2 bar = (on - vec2(${f(BAR)}, ${f(LEAF.lever - 0.042)})) / vec2(0.075, 0.034), plate = vec2(on.x - ${f(HALF - LEAF.in)}, abs(on.y - ${f(LEAF.lever - HANDLE.lock / 2 - 0.002)}) - ${f(HANDLE.lock / 2)});
     float rubs = step(0.0, side) * exp(-pow((on.y - 1.25) / 0.14, 2.0) - rim / 0.034) * smoothstep(0.30, 0.74, textureLod(uPlaster, on / vec2(0.31, 0.62), 2.0).b + 0.5 * (texture(uPlaster, on / vec2(0.7, 2.1)).g - 0.5));
     s.tone *= 1.0 - vec3(0.30, 0.31, 0.34) * rubs;
     s.rough -= 0.1 * rubs;
     // What the handle and its plates keep from the leaf of the light that comes from all over: the stored light knows it by two centimetres, and these are smaller.
     s.tone *= 1.0 - 0.14 * exp(-dot(bar * bar, bar * bar)) - 0.4 * exp(-max(length(plate) - ${f(HANDLE.plate)}, 0.0) / 0.004);
-    lean += 0.05 * dent * exp(-dot(dent, dent)) - 0.6 * way * line(rim - seal, 0.0018, blur);
+    lean -= 0.6 * way * line(rim - seal, 0.0018, blur);
     s.tone *= 1.0 - 0.94 * line(rim, seal, blur);
   } else {
     // The frame's face: folded round at both its edges, a little hollow between them, and welded on the slant in its corners: in one of them the paint has cracked. What was carried through has chipped it.

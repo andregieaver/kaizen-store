@@ -15,12 +15,13 @@ float crack(float along, float y, float blur, float wide) {
   return 0.85 * line(y, 0.0002 + 0.0026 * smoothstep(0.46, 0.58, near_) + 0.0016 * smoothstep(0.46, 0.56, far), blur);
 }
 // Painted with the wall, but with a harder paint, and with a brush along it: smoother than the wall, glossier and a shade off.
-// to, far: which way the nearest corner's wall faces and how far off it is; on the board's upper side that is the wall it stands at.
-void skirtNear(inout Face s, vec3 p, vec3 n, vec3 to, float far, float wide) {
+// to, far: which way the nearest corner's wall faces and how far off it is; on the board's upper side that is the wall it stands at. blur: how broad a dot is along the wall, and up it.
+void skirtNear(inout Face s, vec3 p, vec3 n, vec3 to, float far, vec2 blur) {
   bool top = n.y > 0.5;
   vec3 out_ = top ? to : n;
   float side = dot(out_, vec3(1.0, 3.0, 5.0)) + (p.z < uDoor.w ? 20.0 : 9.0);
-  vec2 q = vec2(dot(p, vec3(out_.z, 0.0, -out_.x)) + 1.7 * side, top ? SKIRT_HIGH + far : p.y), blur = uRest > 0.5 ? vec2(0.3 * wide) : fwidth(q);
+  vec2 q = vec2(dot(p, vec3(out_.z, 0.0, -out_.x)) + 1.7 * side, top ? SKIRT_HIGH + far : p.y);
+  if (top) blur.y = blur.x;
   // Boards of two metres and a half, each from another tin. Where two meet, and in a corner, the filler has shrunk: a thin line, plainer here than there.
   float board = q.x / ${f(BOARD.long)}, k = floor(board), beside = ${f(BOARD.long)} * (0.5 - abs(board - k - 0.5)), lot = speck(vec3(k, side, 5.0));
   if (!top) beside = min(beside, abs(far - SKIRT_THICK));
