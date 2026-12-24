@@ -101,7 +101,7 @@ def problem_of(job):
         return "not the store's own addresses"
     if room.get("size") not in (512, 1024, 2048) or not isinstance(room.get("stuffs"), list) or not all(isinstance(s, str) and len(s) < 20 for s in room["stuffs"]):
         return "not a room"
-    for name, least, most, count in (("pieces", 16, 20, 12000), ("shut", 9, 9, 400), ("touches", 9, 9, 800), ("spots", 13, 13, 60), ("strips", 13, 13, 400)):
+    for name, least, most, count in (("pieces", 16, 20, 12000), ("shut", 9, 9, 400), ("touches", 9, 9, 800), ("spots", 13, 15, 63), ("strips", 13, 13, 400)):
         rows = room.get(name)
         if not isinstance(rows, list) or len(rows) > count or not all(numbers(row, least, most) for row in rows):
             return f"{name} are not as they should be"
@@ -117,6 +117,9 @@ def problem_of(job):
     mirrors = job.get("mirrors", {})
     if not isinstance(mirrors, dict) or not all(k in ("floor", "ceiling") and numbers(v, 3, 3) and all(0 <= p <= 1 for p in v) for k, v in mirrors.items()):
         return "mirrors are not as they should be"
+    coated = job.get("coated", {"mirrors": 0, "stone": 0})
+    if not isinstance(coated, dict) or set(coated) != {"mirrors", "stone"} or not numbers(list(coated.values()), 2, 2) or not all(0 <= v <= 1 for v in coated.values()):
+        return "the floor's coat is not as it should be"
     return None
 
 
@@ -150,7 +153,7 @@ def door():
 
         if not await asyncio.to_thread(put, job["to"]["started.json"], b"{}", "application/json"):
             return JSONResponse({"problem": "the addresses are not good"}, 403)
-        return JSONResponse({"ok": True}, 202, background=BackgroundTask(trace_room.remote.aio, {part: job[part] for part in ("room", "colours", "outside", "through", "mirrors") if part in job}, job["to"]))
+        return JSONResponse({"ok": True}, 202, background=BackgroundTask(trace_room.remote.aio, {part: job[part] for part in ("room", "colours", "outside", "through", "mirrors", "coated") if part in job}, job["to"]))
 
     return api
 

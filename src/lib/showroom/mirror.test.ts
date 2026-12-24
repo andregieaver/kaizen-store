@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { BOUNCES, PLATES, platesLaid } from "./glsl/mirror";
+import { SHOWROOM_WORKS_MAX } from "../showroom-choices";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom } from "./light-map";
@@ -30,6 +32,22 @@ function room(choices: RoomChoices, works = WORKS) {
 }
 
 describe("the job of a room", () => {
+  it("is never more than the tracer takes, and in rows as long as it takes them, with as many large works as a showroom hangs", () => {
+    const door = [...readFileSync("services/light/app.py", "utf8").matchAll(/\("(\w+)", (\d+), (\d+), (\d+)\)/g)].map(([, name, ...n]) => ({ name, least: Number(n[0]), most: Number(n[1]), count: Number(n[2]) }));
+    expect(door.map(({ name }) => name)).toEqual(["pieces", "shut", "touches", "spots", "strips"]);
+    const large = Array.from({ length: SHOWROOM_WORKS_MAX }, () => ({ width: 1.2, height: 0.9 }));
+    for (const passage of ["none", "black"] as const) {
+      const room = jobOf(large, { frames: "black", passage }).room as unknown as Record<string, number[][]>;
+      for (const { name, least, most, count } of door) {
+        expect(room[name].length, name).toBeGreaterThan(0);
+        expect(room[name].length, name).toBeLessThanOrEqual(count);
+        const long = room[name].map((row) => row.length);
+        expect(Math.min(...long), name).toBeGreaterThanOrEqual(least);
+        expect(Math.max(...long), name).toBeLessThanOrEqual(most);
+      }
+    }
+  });
+
   it("says nothing of mirrors where the room has none", () => {
     // What it says of them is part of its light's key: a line more, and every room without one would be traced anew.
     for (const choices of [{ frames: "canvas", passage: "none" }, { frames: "white", passage: "slats", walls: "clay", floor: "oak", plaques: "below" }] as RoomChoices[]) {
