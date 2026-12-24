@@ -20,7 +20,7 @@ uniform vec3 uMiddle[2], uReach[2];  // each room's middle, and how far off its 
 uniform vec4 uRoundAt[2];            // where on the sheet of light its picture lies: the middle of that, and half its size
 // What a matt surface at p mirrors along d. beside: the light around it, for the passage between the rooms has no such picture.
 vec3 roundSeen(vec3 p, vec3 d, float soft, vec3 beside) {
-  int i = p.z < uDoor.w ? 1 : 0;
+  int i = p.z < uDoor.w + 0.001 ? 1 : 0;  // the further room's wall with the passage is in that room, however it is rounded
   vec3 q = p - uMiddle[i], ends = (uReach[i] - q * sign(d)) / abs(d);
   if (uRound || abs(q.z) > uReach[i].z + 0.01) return beside;
   // Where the look ends on the bare walls, as it is seen from the middle. What lies nearer to the place than to the middle is thrown about less, seen from there: beside a dark

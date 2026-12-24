@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+
+import { FRAMES, outerSize, planHanging } from "./hanging";
+import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
+import { LEDGE, SKIRT, solidRoom, STUFFS } from "./solid";
+import { doorNumbers } from "./straight";
+
+/**
+ * Where paint and what goes with it is told by a place alone (D1080): the walls the rooms share a line with, the painted passage's, and the joint under the ledge.
+ * A card knows a place to a few thousandths of a millimetre, and each dot is a little otherwise off: what is asked right on a line is answered anew for each.
+ */
+
+const works = Array.from({ length: 20 }, () => ({ width: 0.5, height: 0.75, bare: false }));
+const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 2 });
+const walls = (passage: "black" | "painted") => solidRoom(plan, works, { frames: "black", passage, plaques: "beside" }).sheets.filter(({ stuff }) => stuff === "wall");
+const [half, , south, north] = doorNumbers(plan.passage);
+const uDoor = { x: half, z: south, w: north };
+/** A shader's own words, run here. */
+const run = (words: RegExp, text = PHOTO_FRAGMENT) => {
+  const [, told] = words.exec(text)!;
+  return (given: object) => new Function(...Object.keys(given), `return ${told};`)(...Object.values(given)) as number;
+};
+
+describe("the wall of the further room with the passage in it", () => {
+  // From the finest steps a card has at such a distance to ten times those.
+  const lost = [-1e-5, -1e-6, 0, 1e-6, 1e-5];
+  const room = run(/side = dot\(n, vec3\(1\.0, 3\.0, 5\.0\)\) \+ \((uDoor[^;]+)\);/), further = run(/uMarks\[\d+ \+ int\(([^)]+)\)\]/), box = run(/int i = (p\.z[^;]+);/);
+
+  it("lies right where that room begins, and is taken for that room's by every dot of it", () => {
+    expect(walls("black").filter(({ o, u, v }) => [o[2], o[2] + u[2], o[2] + v[2]].every((z) => Math.abs(z - north) < 1e-9)).length).toBeGreaterThan(0);
+    for (const off of lost) {
+      const p = { z: north + off };
+      expect([room({ p, uDoor }), box({ p, uDoor })], `${1000 * off} mm off`).toEqual([20, 1]);
+      expect([room({ p: { z: south + off }, uDoor }), box({ p: { z: south + off }, uDoor })]).toEqual([9, 0]);
+    }
+    // Where there is one room alone, all is in it.
+    for (const z of [-3, 0, 3]) expect(room({ p: { z }, uDoor: { x: 0, z: 0, w: 0 } })).toBe(9);
+  });
+
+  it("has what was run up that room's wall, and none of the first room's", () => {
+    for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
+      const facing = x + 3 * y + 5 * z;
+      expect([further({ side: facing + 9 }), further({ side: facing + 20 })], `facing ${[x, y, z]}`).toEqual([false, true]);
+    }
+  });
+});
+
+describe("a passage painted as the rooms are", () => {
+  it("has its own two walls to count from on those walls themselves: over the skirting they are wall, and no strip of them is taken for the board", () => {
+    const within = run(/if \((!LINED && abs\(p\.x\)[^{;]+?)\) off = vec4/), told = (x: number, z: number, LINED = false) => within({ LINED, abs: Math.abs, p: { x, z }, uDoor });
+    const own = walls("painted").filter(({ o, u, v }) => u[0] === 0 && v[0] === 0 && [o[2], o[2] + u[2]].every((z) => z > north - 1e-9 && z < south + 1e-9));
+    expect(own.length).toBeGreaterThan(1);
+    for (const { o } of own) for (const off of [-1e-6, 0, 1e-6]) expect([told(o[0] + off, (south + north) / 2), told(o[0] + off, (south + north) / 2, true)]).toEqual([true, false]);
+    // The rooms' walls beside the opening are not in it, nor is the skirting before them.
+    for (const z of [south, north, south + SKIRT.thick, north - SKIRT.thick]) for (const side of [-1, 1]) expect(told(side * (half + 0.001), z)).toBe(false);
+  });
+});
+
+describe("the joint between a wall and the ledge", () => {
+  it("is a dark line on the wall alone: the ledge's own front begins as high, and would have it all along its lower edge", () => {
+    const line = /(if \(stuff == (\d+)\) )?s\.tone \*= 1\.0 - 0\.45 \* \(1\.0 - smoothstep\(0\.0, max\(0\.003, 0\.7 \* wide\), crease\)\)/.exec(PHOTO_FRAGMENT)!;
+    expect(line[2]).toBe(String(STUFFS.indexOf("wall")));
+    const [high, low] = [plan.rooms[0].h, Number(/crease = abs\(uHigh\.y - ([\d.]+) - p\.y\)/.exec(PHOTO_FRAGMENT)![1])];
+    expect(low).toBeCloseTo(LEDGE.under + LEDGE.thick, 9);
+    const fronts = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside" }).sheets.filter(({ o, u, v }) => Math.abs(o[1] - high + low) < 1e-6 && Math.abs(u[1] + v[1] - LEDGE.thick) < 1e-6);
+    expect(fronts.length).toBeGreaterThan(3);
+    expect(new Set(fronts.map(({ stuff }) => stuff))).toEqual(new Set(["ceiling"]));
+  });
+});
+
+describe("a power", () => {
+  // Two ways that are the same have a product that is a hair over one, and a card may reckon a power by way of a logarithm: of less than nothing that is no number, and a glow spreads it over the picture.
+  it.each([["the room", PHOTO_FRAGMENT], ["the lettering", LETTERS_FRAGMENT]])("is taken of nothing that can be below nought (%s)", (_, text) => {
+    for (const words of [/pow\(1\.0 - (\w+)\(/g, /\bsends\([^;{]*?(\w+)\(-?dot\(/g]) expect([...text.matchAll(words)].map(([, name]) => name).filter((name) => name !== "clamp")).toEqual([]);
+    expect(text).not.toMatch(/pow\(\(/);
+  });
+});

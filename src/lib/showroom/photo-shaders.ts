@@ -19,7 +19,7 @@ import { ROUND_FRAGMENT as ROUNDED, ROUND_SEEN } from "./glsl/round";
 import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, HELD, WINDOWS } from "./glsl/windows";
-import { WOOD } from "./glsl/wood";
+import { LID, WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
 import { STICKER } from "./options";
@@ -384,7 +384,7 @@ void main() {
       if (!glass) { varnish = much.y * mix(1.0, 0.33, beheld); gloss = vec3(mix(0.7, 0.12, beheld) + varnish); brightest = 4.0; }
     }
     // Nobody sets a painting in its frame quite true: the dark gap between the two is another on each side, from hardly any to three millimetres, and wider towards one end.
-    vec2 lip = uHalf - uBar - abs(q), free = uBar > 0.0 ? lip - 0.003 * fract(0.618034 * float(uWork) + sign(q) * vec2(0.21, 0.34) + 0.2 * vAt.yx) : in_;
+    vec2 lip = uHalf - uBar - abs(q), free = uBar > 0.0 ? lip - 0.003 * (0.8 * fract(0.618034 * float(uWork) + sign(q) * vec2(0.21, 0.34)) + 0.2 * vAt.yx) : in_;
     // Cloth goes on round its stretcher, and bends there: at its sides out of the light. In a frame one still sees that it does.
     vec2 bend = sign(q) * vec2(turnsAt(free.x, roundOf(q.y, hand), wide), turnsAt(free.y, roundOf(q.x, hand), wide)) * (uBar > 0.0 ? 0.35 * uPainted : 1.0);
     float turned = max(abs(bend.x), abs(bend.y));
@@ -514,7 +514,7 @@ void main() {
     s.n = window_ ? N : askew(vPlace, N, outer);
     // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts). By day a window's picture is
     // taken a stop darker than the room's (HELD in windows.ts), and so is what the glass gives back in it.
-    s.f0 = window_ ? (uSunLit.g > 0.0 ? ${f(0.075 * HELD.stop)} : 0.075) : 0.15 + 0.34 * pow(1.0 - dot(V, N), 2.0);
+    s.f0 = window_ ? (uSunLit.g > 0.0 ? ${f(0.075 * HELD.stop)} : 0.075) : 0.15 + 0.34 * pow(abs(1.0 - dot(V, N)), 2.0);
   }
   bool matt = plaster || afar || ${is("slat", "seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
@@ -588,7 +588,7 @@ void main() {
 #endif
   {
     bool first = k == 0, there = !pane && !APART;  // there: something that light falls on
-    vec3 q = vPlace, fn = faces, flat_ = ${is("slat")} ? faces : N, light = L, got = vec3(0.0);
+    vec3 q = vPlace, fn = faces, flat_ = ${is("slat")} ? n : N, light = L, got = vec3(0.0);
     int stuff = OF, work = own, next = -1;
     float cone = wide, most = 0.0, lost = 0.0;
 #ifdef BEADS
@@ -743,8 +743,8 @@ void main() {
             o.tone = textureLod(uSmall, vec3(on, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)) - (mirrored ? 0.5 : 0.0), 0.0)).rgb;
           }
 #ifdef MIRRORS
-          // Its lettering, the wrong way round as in any mirror.
-          if (mirrored && stuff == ${id("card")} && at.z > 0.0) o.tone = 0.9 * textureLod(uCard, on, log2(max(cone * uCardFine, 1.0))).rgb;
+          // Its lettering, the wrong way round as in any mirror, on the card its wall has (labelTone).
+          if (mirrored && stuff == ${id("card")} && at.z > 0.0) o.tone *= 1.05 * textureLod(uCard, on, log2(max(cone * uCardFine, 1.0))).rgb;
 #endif
           light += spots;
           if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
@@ -769,7 +769,7 @@ void main() {
 #ifdef MIRRORS
           // And matt paint has its faint bloom in a mirror as it has beside it.
           if (!laid) on_ = reflect(d, o.n) + 0.14 * o.n;
-          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(start_, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, max(-dot(o.n, d), 0.0));
+          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(start_, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, clamp(-dot(o.n, d), 0.0, 1.0));
 #else
           if (laid) rad += roundSeen(start_, on_, 0.0, 0.7 * light) * sends(o.f0, o.rough, -d.y);
 #endif
@@ -788,6 +788,10 @@ void main() {
             through *= 1.0 - lost;  // the light around stands for all that would follow, too
             if (o.f0 < 0.001 || stuff == ${id("blind")} || dull && !(mirrored && o.rough < 0.35) || uThrift && !mirrored) break;
             glass = glass || painted;  // a work in a mirror has its pane before it, too, and a strip of light is as faint in that
+#ifdef LACQUER
+            // Overhead the passage's lacquer is only satin, and gives back the less for it here as where it is looked at (gloss, above).
+            if (stuff == ${id("lacquer")} && o.rough > 0.1) through *= ${f(LID.sends)};
+#endif
             p = q; v = -d; n = fn; rough = o.rough; soft = max(soft, rough); f0 = o.f0; silver = -1;
           }
         }
@@ -949,7 +953,7 @@ void main() {
 #endif
 #endif
   // Matt paint mirrors so little, and so blurred, that it shows no more than how light it is there.
-  if (plaster && !uRound && s.rough >= 0.35) itself += opposite * sends(s.f0, s.rough, max(dot(V, s.n), 0.0));
+  if (plaster && !uRound && s.rough >= 0.35) itself += opposite * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0));
   itself += veil;
   itself += dusted;
   // The sun itself in a surface it falls on.
@@ -1060,8 +1064,8 @@ void main() {
 #endif
   if (own.a < 0.004) discard;
   Met met;
-  vec3 L = vec3(0.6 * uUsual), leaves = vec3(1.0);
-  float wide = distance(uEye, vPlace) * uDot;
+  vec3 L = vec3(0.6 * uUsual), leaves = vec3(1.0), stone = vec3(0.0);
+  float wide = distance(uEye, vPlace) * uDot, pale = 0.0;
 #ifdef MIRRORS
   if (uIn >= 0) {
     // In a mirror: from where it is met, the way on to the wall has to be free.
@@ -1071,6 +1075,9 @@ void main() {
     if (meets(on + n * 0.0006, d / far, far - 0.01, true, met)) discard;
     wide = (distance(uEye, on) + far) * uDot;
     leaves = leavesOf(uIn, on.xz, max(c, 0.03), max(fwidth(on.xz), vec2(wide)));
+    // As pale as the wall they lie on is there, and over a poured floor's own stone, as a ray finds it (PHOTO_FRAGMENT): with neither they stood in it as if cut out of it.
+    pale = MILKY;
+    if (SILVERED && uIn == 0) { pale = palesOf(far); stone = vec3(0.006) + stoneOf(on.xz, max(c, 0.03)); }
   }
 #endif
   if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {
@@ -1084,8 +1091,8 @@ void main() {
   // Letters cut from matt film and rubbed on by hand. Aslant they shine more than the paint round them, and nowhere quite evenly: a roller painted the wall they lie on, and here and there a little
   // air was left under them. Their upper edges, a tenth of a millimetre high, hold a hairline of the light that comes from above; but a dot of their picture is wider than that, and so has its share.
   vec2 q = vUv * vec2(3.6, 1.0);
-  float shine = (0.02 + 0.24 * pow(1.0 - max(dot(normalize(uEye - vPlace), vWay), 0.0), 4.0)) * (0.55 + 0.9 * field(q * 9.0, 5.0) + 0.7 * smoothstep(0.88, 0.95, field(q * 26.0, 6.0)));
+  float shine = (0.02 + 0.24 * pow(1.0 - clamp(dot(normalize(uEye - vPlace), vWay), 0.0, 1.0), 4.0)) * (0.55 + 0.9 * field(q * 9.0, 5.0) + 0.7 * smoothstep(0.88, 0.95, field(q * 26.0, 6.0)));
   own.rgb += shine + max(own.a - texture(uMap, vUv + vec2(0.0, 1.0 / float(textureSize(uMap, 0).y))).a, 0.0) * 0.0003 / max(wide, 0.0024);
 #endif
-  outColor = vec4(pressed(own.rgb * L * leaves * uHeld), own.a);
+  outColor = vec4(pressed(mix(own.rgb * L * uHeld, 0.62 * min(L, vec3(uUsual)), pale) * leaves + stone * L), own.a);
 }`;

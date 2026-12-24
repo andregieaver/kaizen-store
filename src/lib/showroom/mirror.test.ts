@@ -10,6 +10,7 @@ import { facing, litRoom } from "./light-map";
 import type { RoomChoices, Triple } from "./options";
 import { COATED, mirrorsOf, SUN_WAY } from "./photo-look";
 import { planFor } from "./photo-plan";
+import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { dot, LEDGE, solidRoom, STUFFS } from "./solid";
@@ -232,6 +233,20 @@ describe("the camera before a mirror", () => {
     const up: View = { ...down, eye: [one.cx + 1.2, 1.6, one.cz - 1], ahead: [-0.5, 0.86, 0], right: [0, 0, -1], up: [0.86, 0.5, 0] };
     expect(closesFor(up, roof, SUN_WAY, 0, [false, true])).toBeGreaterThanOrEqual(closesFor(up, roof, SUN_WAY));
   });
+});
+
+it("shows the store's name and the stickers as pale as the wall they are on, and with the floor's own stone over them", () => {
+  // The words of the room's own program for what a ray finds in a mirror, and what the lettering's has of them.
+  const [, poured, metal] = /lost = SILVERED && shown == 0 \? (\w+)\(met\.far\) : (\w+);/.exec(PHOTO_FRAGMENT)!, around = Number(/around = ([\d.]+) \* min\(/.exec(PHOTO_FRAGMENT)![1]);
+  expect(LETTERS_FRAGMENT).toContain(`pale = ${metal};`);
+  expect(LETTERS_FRAGMENT).toContain(`if (SILVERED && uIn == 0) { pale = ${poured}(far); stone = vec3(0.006) + stoneOf(`);
+  const end = new Function("own", "L", "uHeld", "uUsual", "pale", "leaves", "stone", "min", "mix", "vec3", `return ${/outColor = vec4\(pressed\((.+)\), own\.a\);/.exec(LETTERS_FRAGMENT)![1]};`);
+  const seen = (tone: number, pale: number, leaves: number, stone: number) => end({ rgb: tone }, 0.9, 1, 1, pale, leaves, stone, Math.min, (a: number, b: number, k: number) => a + (b - a) * k, Number) as number;
+  for (const tone of [0.02, 0.8]) {
+    expect(seen(tone, 0.2, 0.45, 0.12)).toBeCloseTo(0.45 * (0.8 * tone * 0.9 + 0.2 * around * 0.9) + 0.12 * 0.9, 9);
+    // On the wall itself there is nothing of either.
+    expect(seen(tone, 0, 1, 0)).toBeCloseTo(0.9 * tone, 9);
+  }
 });
 
 it("has a floor that mirrors little at one's feet and nearly all far off, and is sharp and clear where things stand on it alone", () => {
