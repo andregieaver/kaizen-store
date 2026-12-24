@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CURVED, STROKE } from "./glsl/works";
-import { labelType, plaqueWords, printed, signType, spread } from "./textures";
+import { costs, labelType, plaqueShare, plaqueWords, signType, spread } from "./textures";
 
 /** A few lines of the shader's language made into the browser's own, one number where the shader has two. */
 function run(words: string, names: string[], gives: string): (...values: number[]) => number[] {
@@ -51,65 +51,84 @@ describe("the words on a plaque (D1080)", () => {
     return g;
   };
   const size = (font: string) => Number(/([\d.]+)px/.exec(font)![1]);
-  const set = (title: string, lines: string[]) => plaqueWords(pen(), { title, lines }, printed(12), "sans-serif");
+  const set = (title: string, lines: string[], share?: number) => plaqueWords(pen(), { title, lines }, "sans-serif", share);
+  const words = (...entry: Parameters<typeof set>) => set(...entry).map(({ text }) => text);
 
-  it("stand as they are where they fit, and the year by itself", () => {
-    const words = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895"]);
-    expect(words.map(({ text }) => text)).toEqual(["Boats at Rest", "Arthur Wesley Dow", "Oil on canvas", "1895"]);
-    expect(words.map(({ font }) => size(font))).toEqual([24, 19, 19, 19]);
-    expect(words.map(({ font }) => font.split(" ")[0])).toEqual(["italic", "400", "400", "400"]);
+  it("are its title, heavy, and under it who made the work, what it is, and the year by itself, all lighter and smaller", () => {
+    const rows = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895"]);
+    expect(rows.map(({ text }) => text)).toEqual(["Boats at Rest", "Arthur Wesley Dow", "Oil on canvas", "1895"]);
+    expect(rows.map(({ font }) => font.split(" ")[0])).toEqual(["600", "400", "400", "400"]);
+    expect(rows.map(({ font }) => size(font))).toEqual([21, 16, 16, 16]);
+    // The name stands close under the title, and air parts the two of them from the rest.
+    const [name, facts, year] = rows.slice(1).map(({ at }, i) => at - rows[i].at);
+    expect(facts).toBeGreaterThan(name + 4);
+    expect(year).toBeLessThan(name);
+  });
+
+  it("have what a thing costs at the foot of the card, whatever stands between, and never on another line", () => {
+    const foot = (...entry: Parameters<typeof set>) => set(...entry).at(-1)!;
+    for (const lines of [["kr 790,00"], ["50 \u00d7 70 cm", "Fra 12\u00a0490,00\u00a0kr"]]) expect(foot("Pitcher", lines).at).toBeCloseTo(176, 1);
+    expect(foot("Pitcher", ["kr 790,00"]).text).toBe("kr 790,00");
+    expect(foot("Pitcher", ["50 \u00d7 70 cm"]).at).toBeLessThan(90);
+    // With a long title above it there is still air between it and the size.
+    const [size_, price] = set("A large dish painted by hand with a blue glaze and a rim of gold", ["\u00d8 32 \u00d7 4 cm", "\u20ac 240"]).slice(-2);
+    expect(price.at - size_.at).toBeGreaterThan(25);
+    for (const line of ["\u20ac 240", "240,00\u00a0\u20ac", "kr 790,00", "Fra kr 1\u00a0450,00", "1.450,00 kr.", "\u00a3240", "1 200 z\u0142", "Ft 12 000", "CHF 1200", "1200 RON"]) expect(costs(line)).toBe(true);
+    for (const line of ["50 \u00d7 70 cm", "Oil on canvas, 1895", "1892\u201393", "Sold only as a set", "NASA, Operation IceBridge", "c. 1918\u201320", "Kr\u00f8ller", "Free gift"]) expect(costs(line)).toBe(false);
   });
 
   it("part only a year from what stands before it, never a price or a size", () => {
-    const lines = (...given: string[]) => set("Boats", given).slice(1).map(({ text }) => text);
+    const lines = (...given: string[]) => words("Boats", given).slice(1);
     expect(lines("Color aquatint, 1890\u201391")).toEqual(["Color aquatint", "1890\u201391"]);
     expect(lines("Ink, colour, about 1831")).toEqual(["Ink, colour", "about 1831"]);
+    expect(lines("Oil on paper, probably 1850s")).toEqual(["Oil on paper", "probably 1850s"]);
     expect(lines("42 \u00d7 59,4 cm", "Fra 12\u00a0490,00\u00a0kr")).toEqual(["42 \u00d7 59,4 cm", "Fra 12 490,00 kr"]);
     expect(lines("Ink, wash and chalk")).toEqual(["Ink, wash and chalk"]);
   });
 
-  it("are set a little smaller rather than broken", () => {
-    const words = set("The Coiffure", ["Mary Cassatt", "Soft-ground etching on wove paper, 1890"]);
-    expect(words.map(({ text }) => text)).toEqual(["The Coiffure", "Mary Cassatt", "Soft-ground etching on wove paper", "1890"]);
-    expect(size(words[2].font)).toBeLessThan(19);
-    expect(size(words[2].font)).toBeGreaterThan(16.1);
-    expect(size(words[3].font)).toBe(19);
-  });
-
   it("are broken as a typesetter does: after a comma, into even lines, and with no small word left hanging", () => {
-    const title = (text: string) => set(text, []).map((row) => row.text);
-    expect(title("The Bay of Marseille, Seen from L\u2019Estaque")).toEqual(["The Bay of Marseille,", "Seen from L\u2019Estaque"]);
-    expect(title("Under the Great Wave off Kanagawa")).toEqual(["Under the Great Wave", "off Kanagawa"]);
-    const words = set("Skyline", ["Piet Mondrian", "Watercolor, ink and pencil on laid paper mounted on board, 1899"]);
-    expect(words.map(({ text }) => text).slice(2)).toEqual(["Watercolor, ink and pencil", "on laid paper mounted on board", "1899"]);
-    expect(size(words[2].font)).toBeCloseTo(size(words[3].font), 6);
+    expect(words("The Bay of Marseille, Seen from L\u2019Estaque", [])).toEqual(["The Bay of Marseille,", "Seen from L\u2019Estaque"]);
+    expect(words("Under the Great Wave off Kanagawa", [])).toEqual(["Under the Great Wave", "off Kanagawa"]);
+    expect(words("Skyline", ["Piet Mondrian", "Watercolor, ink and pencil on laid paper mounted on board, 1899"]).slice(2)).toEqual(["Watercolor, ink and pencil", "on laid paper mounted on board", "1899"]);
   });
 
-  it("slant the title in scripts that have italics, and make it heavier in the others", () => {
-    const first = (title: string) => set(title, [])[0].font;
-    for (const title of ["\u00c5rets f\u00f8rste sn\u00f8, nr. 3", "\u0420\u0430\u0441\u0441\u0432\u0435\u0442", "1917"]) expect(first(title)).toMatch(/^italic 400 /);
-    for (const title of ["\u795e\u5948\u5ddd\u6c96\u6d6a\u88cf", "\u05d1\u05d5\u05e7\u05e8"]) expect(first(title)).toMatch(/^600 /);
+  it("begin under each other, a mark that opens a line in the margin before it", () => {
+    const [title, line] = set("\u00abStille vann\u00bb", ["50 \u00d7 70 cm"]);
+    expect(title.from).toBeCloseTo(line.from - 0.5 * size(title.font), 6);
+    expect(title.from).toBeGreaterThan(8);
   });
 
-  it("take a printer's typeface where the store has none of its own", () => {
-    expect(labelType("sans-serif")).toBe('"Times New Roman", Times, serif');
-    expect(labelType("Arial, sans-serif")).toContain("Times");
+  it("are in one plain grotesque where the store has no typeface of its own", () => {
+    for (const none of ["sans-serif", "Arial, sans-serif", "ui-sans-serif, system-ui, sans-serif", "system-ui"]) expect(labelType(none)).toBe('"Helvetica Neue", Helvetica, Arial, sans-serif');
     expect(labelType('"Fraunces", serif')).toBe('"Fraunces", serif');
+    expect(labelType('"Arial Narrow", sans-serif')).toBe('"Arial Narrow", sans-serif');
   });
 
   it("go on in the next line where one is too long for the card, and lose nothing", () => {
-    const long = "Colour aquatint and drypoint on laid paper, 1890 to 1891";
-    const words = set("Woman Bathing", ["Mary Cassatt", long]);
-    expect(words.length).toBeGreaterThan(3);
-    expect(words.slice(2).map(({ text }) => text).join(" ")).toBe(long.replace(", 1890", " 1890"));
-    for (const { text, font } of words) expect(text.length * 0.5 * size(font)).toBeLessThanOrEqual(276);
+    const long = "Colour aquatint and drypoint on laid paper, 1890 to 1891", rows = set("Woman Bathing", ["Mary Cassatt", long]);
+    expect(rows.length).toBeGreaterThan(3);
+    expect(rows.slice(2).map(({ text }) => text).join(" ")).toBe(long);
+    for (const { text, font } of rows) expect(text.length * 0.5 * size(font)).toBeLessThanOrEqual(272);
   });
 
   it("are set smaller where a card would be too full, and stay on it", () => {
-    const words = set("The Wave off the Coast of Kanagawa, seen from the sea", ["Katsushika Hokusai, also known as Iitsu", "Woodblock print, ink and colour on paper, about 1831", "Demo store 2", "\u20ac 240"]);
-    expect(size(words[0].font)).toBeLessThan(24);
-    expect(size(words.at(-1)!.font)).toBeGreaterThan(11);
-    for (const { at } of words) expect(at).toBeLessThanOrEqual(186);
+    const rows = set("The Wave off the Coast of Kanagawa, seen from the sea in the early morning of a day in winter", ["Katsushika Hokusai, also known as Iitsu", "Woodblock print, ink and colour on paper, about 1831", "Demo store 2", "\u20ac 240"]);
+    expect(size(rows[0].font)).toBeLessThan(21);
+    expect(size(rows.at(-1)!.font)).toBeGreaterThan(9.5);
+    for (const { at } of rows) expect(at).toBeLessThanOrEqual(176.01);
+    // However long a title is, nothing of it lands on the next card.
+    for (const { at } of set("Handmade ".repeat(90), ["\u20ac 240"])) expect(at).toBeLessThan(200);
+  });
+
+  it("are of one size through a room: large where they are few, and no larger than their longest titles have room for", () => {
+    const share = (...titles: string[]) => plaqueShare(pen(), titles.map((title) => ({ title, lines: ["kr 790,00"] })), "sans-serif");
+    expect(share("Pitcher", "Moon jar")).toBeCloseTo(1.5, 6);
+    // One title of eight broken in two is worth larger type for the rest, one of two is not.
+    expect(share("Candle holders, set of three", ...Array<string>(7).fill("Cups"))).toBeCloseTo(1.5, 6);
+    const two = share("Candle holders, pair", "Cups");
+    expect(two).toBeLessThan(1.35);
+    expect(words("Candle holders, pair", ["kr 450,00"], two)).toEqual(["Candle holders, pair", "kr 450,00"]);
+    expect(share("Suite de Paysages: Landscape, Plate 1, remarque, A Fish")).toBeLessThan(1.3);
   });
 });
 

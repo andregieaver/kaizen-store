@@ -1031,65 +1031,87 @@ function setLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: string
   return from(0, length - 1).lines;
 }
 
-/**
- * How plaques are painted: so many dots across a card, its paper, the line round it, the ink of the title and of the lines, the size of the title's type, the
- * first line's and the others' on a card 320 wide, how heavy the title is, the space between lines, and whether it is set as a printer sets it: long lines made to fit, the title in italics.
- */
-export interface PlaqueStyle { wide: number; paper: string; rim: string | null; ink: string; second: string; type: [number, number, number]; weight: number; gaps: [number, number, number]; fits: boolean }
-const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", ink: "#1f1c18", second: "#4a433b", type: [31, 25, 25], weight: 500, gaps: [6, 6, 8], fits: false };
-/**
- * For the photoreal look (D1080), as a museum prints a label: the title in italics, and close under it, all in one size, the artist, what the work is made of, and when, each on a line of its
- * own. Finer the fewer there are; the light gives the card its edge. Its white is not the wall's, and a printer's black on it is a dark grey.
- */
-export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#f8f6f1", rim: null, ink: "#2f2b28", second: "#383431", type: [24, 19, 19], weight: 400, gaps: [3, 0, 3], fits: true });
-/** For a store whose theme has no typeface of its own: what a browser takes for "sans-serif" is a screen's type, and looks it on a wall. This one is print's, and every system has it. */
-export const labelType = (body: string) => (/^\s*["']?(sans-serif|system-ui|ui-sans-serif|arial|helvetica["']?\s*(,|$))/i.test(body) ? '"Times New Roman", Times, serif' : body);
-/** Italics are for the scripts that have them: a title in Japanese or in Hebrew only stands heavier. */
-const slants = (title: string) => /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\P{L}]*$/u.test(title);
+/** How a label is painted: so many dots across a card, its paper, a line round it, the ink of the title and of what stands under it, and how far that ink spreads. */
+export interface PlaqueStyle { wide: number; paper: string; rim: string | null; ink: string; second: string; spreads: number }
+const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", ink: "#1f1c18", second: "#4a433b", spreads: 0 };
+/** For the photoreal look (D1080). Finer the fewer there are; the light gives the card its edge. Its white is not the wall's, and a printer's black on it is a dark grey. */
+export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#f8f6f1", rim: null, ink: "#2b2826", second: "#383431", spreads: 0.35 });
+/** For a store whose theme has no typeface of its own: the plain grotesque that museums set their labels in, or its twin; every device has one of them. */
+export const labelType = (body: string) => (/^\s*["']?(sans-serif|system-ui|ui-sans-serif|-apple-system|arial|helvetica)["']?\s*(,|$)/i.test(body) ? '"Helvetica Neue", Helvetica, Arial, sans-serif' : body);
 
-const CARD = { w: 320, h: 200, edge: 22, first: 52 };
-/** A plaque's words line by line: how high each stands, and how large. Where they are made to fit, a line a little too long is set a little smaller, a longer one goes on in the next, and all are smaller where the card would be too full. */
-export function plaqueWords(g: Pick<CanvasRenderingContext2D, "measureText" | "font">, entry: PlaqueEntry, style: PlaqueStyle, body: string): { text: string; font: string; title: boolean; at: number }[] {
-  const most = CARD.w - 2 * CARD.edge;
-  const [title, second, rest] = style.type, [close, after, apart] = style.gaps;
-  const set = (share: number) => {
-    const rows: ReturnType<typeof plaqueWords> = [];
-    let at = style.fits ? CARD.edge + 0.7 * title : CARD.first, fits = true;
-    const put = (text: string, size: number, heading: boolean, gap: number) => {
-      rows.push({ text: text.replaceAll("\u00a0", " "), font: g.font, title: heading, at });
-      fits &&= g.measureText(text).width <= most && at <= CARD.h - 14;
-      at += (size + gap) * share;
-    };
-    /** The words in their lines, in a type a little smaller, but no less than so much of it, where that saves a break or a small word from hanging. */
-    const lay = (text: string, weight: number | string, size: number, least: number) => {
-      const broken = (part: number) => {
-        g.font = `${weight} ${size * share * part}px ${body}`;
-        return setLines(g, text, most);
-      };
-      const whole = broken(1), bad = whole.slice(0, -1).some(hangs);
-      const part = whole.length > 1 && [0.97, 0.94, 0.91, 0.88, 0.85].find((less) => {
-        const lines = broken(less);
-        return less >= least && (lines.length < whole.length || (bad && !lines.slice(0, -1).some(hangs)));
-      });
-      return broken(part || 1);
-    };
-    g.font = `${style.weight} ${title * share}px ${body}`;
-    for (const line of style.fits ? lay(entry.title, slants(entry.title) ? `italic ${style.weight}` : 600, title, 0.94) : wrapLines(g, entry.title, most).slice(0, 2)) put(line, title, true, close);
-    at += after;
-    // The year stands by itself, not behind what the work is made of.
-    const facts = style.fits ? entry.lines.flatMap((line) => line.split(/, (?=[^,]{0,12}\d{4}(?:[\u2013/-]\d{2,4})?$)/)) : entry.lines;
-    facts.forEach((line, i) => {
-      const size = i ? rest : second;
-      g.font = `400 ${size * share}px ${body}`;
-      if (!style.fits) return put(line, size, false, apart);
-      // A number, such as a price, stays with the word before it.
-      for (const part of lay(line.replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0"), 400, size, 0.85)) put(part, size, false, apart);
-    });
-    return { rows, fits };
+/** A label's card, in parts of which 320 make its width: how far in its words begin, and how low the last of them may stand. */
+const CARD = { w: 320, h: 200, edge: 24, foot: 24 };
+/**
+ * Its type, in the same parts: the title's, heavy, and that of all the rest, lighter and smaller; how far one line lies under the last, in sizes of its type; and in sizes of the smaller one, how
+ * far a name stands off the title, and one group of lines off another. All of it is `most` times as large where a room's words are few (a line or two in small type look forgotten on a card), no less
+ * than `least` where they are many; and `dear` is what a line broken in all of its labels costs, of that.
+ */
+const TYPE = { title: 21, line: 16, weights: [600, 400], leads: [1.16, 1.3], name: 0.12, air: 0.65, most: 1.5, least: 0.6, dear: 0.6 } as const;
+
+/** One line of a label: its words, its type, how far in it begins and how low it stands. */
+export interface PlaqueLine { text: string; font: string; title: boolean; from: number; at: number }
+type Pen = Pick<CanvasRenderingContext2D, "measureText" | "font">;
+
+const MONEY = /\p{Sc}|(^|[\s\d])([Kk][Rr]|z\u0142|K\u010d|Ft|lei|\u043b\u0432)\.?($|[\s\d])|(^|\s)[A-Z]{3}\s?\d|\d\s?[A-Z]{3}$/u;
+/** Whether a line says what a thing costs. */
+export const costs = (line: string) => /\d/.test(line) && MONEY.test(line);
+
+/** A label's words in the groups a gallery parts them in: who made the work, where a name comes first; what it is, the year by itself; and what it costs. */
+function plaqueGroups(lines: readonly string[]): [name: string[], facts: string[], price: string[]] {
+  const facts = lines.filter((line) => !costs(line)).flatMap((line) => line.split(/, (?=[^,]{0,12}\d{4}(?:s|[\u2013/-]\d{2,4})?$)/));
+  return [facts.length > 1 && !/\d/.test(facts[0]) ? facts.splice(0, 1) : [], facts, lines.filter(costs)];
+}
+
+/** A label set in type of one size, its price at the foot of its card: its lines, how many of them there are only because they were broken, and whether they all stand on the card. */
+function setPlaque(g: Pen, { title, lines }: PlaqueEntry, body: string, share: number): { rows: PlaqueLine[]; broken: number; fits: boolean } {
+  const rows: PlaqueLine[] = [], most = CARD.w - 2 * CARD.edge, low = CARD.h - CARD.foot, small = TYPE.line * share;
+  let at = CARD.edge, broken = 0, fits = true;
+  const write = (words: string[], kind: 0 | 1, foot = false) => {
+    const size = kind ? small : TYPE.title * share;
+    g.font = `${TYPE.weights[kind]} ${size.toFixed(2)}px ${body}`;
+    // A number, such as a price, stays with the word before it.
+    const parts = words.flatMap((line) => setLines(g, line.trim().replace(/\s+/g, " ").replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0"), most)).map((part) => part.replaceAll("\u00a0", " "));
+    broken += parts.length - words.length;
+    if (foot) at = Math.max(at, low - TYPE.leads[1] * small * parts.length);
+    for (const text of parts) {
+      // A mark that opens a line stands in the margin, and its letters under the others.
+      const mark = /^["'(\u00ab\u2018\u201c\u201e\u2039]+/.exec(text)?.[0];
+      at += size * (rows.length ? TYPE.leads[kind] : 0.72);
+      rows.push({ text, font: g.font, title: kind === 0, from: CARD.edge - (mark ? g.measureText(mark).width : 0), at });
+      fits &&= g.measureText(text).width <= most && at <= low + 0.01;
+    }
   };
-  let share = 1, made = set(share);
-  while (style.fits && !made.fits && share > 0.6) made = set((share -= 0.05));
-  return made.rows;
+  const [name, facts, price] = plaqueGroups(lines);
+  write([title], 0);
+  at += TYPE.name * small;
+  write(name, 1);
+  if (facts.length > 0) at += TYPE.air * small;
+  write(facts, 1);
+  if (price.length > 0) at += TYPE.air * small;
+  write(price, 1, true);
+  return { rows, broken, fits };
+}
+
+/**
+ * How large the type of a room's labels is: one size for them all, as one house prints them, and as large as fills their cards well, while few lines have to be broken for it. A label whose
+ * words are then too many for its card is set smaller by itself (`plaqueWords`), which costs as much as two lines broken.
+ */
+export function plaqueShare(g: Pen, entries: readonly PlaqueEntry[], body: string): number {
+  const cost = (share: number) => entries.map((entry) => ((set) => set.broken + (set.fits ? 0 : 2))(setPlaque(g, entry, body, share)));
+  const plain = cost(1);
+  let best = 1, worth = 1;
+  for (let share = 1.05; share < TYPE.most + 0.01; share += 0.05) {
+    const now = share - (TYPE.dear * cost(share).reduce((sum, more, i) => sum + Math.max(0, more - plain[i]), 0)) / entries.length;
+    if (now > worth) [best, worth] = [share, now];
+  }
+  return best;
+}
+
+/** A label's words line by line, set smaller than the room's others where they would be too many for its card. */
+export function plaqueWords(g: Pen, entry: PlaqueEntry, body: string, share = 1): PlaqueLine[] {
+  let set = setPlaque(g, entry, body, share);
+  while (!set.fits && share > TYPE.least) set = setPlaque(g, entry, body, (share -= 0.05));
+  return set.rows.filter(({ at }) => at < CARD.h - 6);
 }
 
 /**
@@ -1103,7 +1125,7 @@ export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "bod
   const columns = Math.min(4, Math.max(1, entries.length));
   const rows = Math.ceil(entries.length / columns);
   const canvas = canvasOf(columns * cellW * fine, rows * cellH * fine);
-  const g = canvas.getContext("2d")!, body = style.fits ? labelType(fonts.body) : fonts.body;
+  const g = canvas.getContext("2d")!, body = labelType(fonts.body), share = plaqueShare(g, entries, body);
   g.scale(fine, fine);
   const cells = entries.map((entry, i): PlaqueCell => {
     const x = (i % columns) * cellW;
@@ -1117,13 +1139,13 @@ export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "bod
     }
     g.textBaseline = "alphabetic";
     // Ink spreads in paper: print is a hair bolder than its type, and from across a room still told as writing.
-    g.lineWidth = 0.5;
+    g.lineWidth = style.spreads;
     g.lineJoin = "round";
-    for (const { text, font, title, at } of plaqueWords(g, entry, style, body)) {
+    for (const { text, font, title, from, at } of plaqueWords(g, entry, body, share)) {
       g.font = font;
       g.fillStyle = g.strokeStyle = title ? style.ink : style.second;
-      g.fillText(text, x + CARD.edge, y + at);
-      if (style.fits) g.strokeText(text, x + CARD.edge, y + at);
+      g.fillText(text, x + from, y + at);
+      if (style.spreads) g.strokeText(text, x + from, y + at);
     }
     return {
       u0: x / (columns * cellW),
