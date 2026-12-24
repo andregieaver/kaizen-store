@@ -24,8 +24,8 @@ vec3 askew(vec3 p, vec3 n, bool outer) {
 
 /** What stands in the roof between the ceiling and the glass: the plaster of the well, and the metal of the bars. By day the light comes from over it all. */
 export const ALOFT = /* glsl */ `
-// The well is brightest at the glass, and loses half of that on the way down.
-void wellFace(inout Face s, vec3 p) { if (uSunLit.g > 0.0) s.tone *= 1.0 - 0.5 * smoothstep(0.06, 0.3, uHigh.x - p.y); }
+// By day the well is brightest under the glass, and loses a third of that on the way down. How old its paint is and what has run down it is told where all paint is (wellNear in paint.ts).
+void wellFace(inout Face s, vec3 p) { if (uSunLit.g > 0.0) s.tone *= 1.0 - 0.34 * smoothstep(0.06, 0.3, uHigh.x - p.y); }
 // Bars bought black are of anthracite paint, a little brown, with dust on it: one as black as the lamps under it would stand against the sky like a hole. Their sides are lit as the well is,
 // most of all the edge right under the glass; what looks down has only the light of the room.
 void barFace(inout Face s, vec3 p, vec3 n) {
