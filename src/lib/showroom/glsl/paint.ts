@@ -177,7 +177,7 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
   float thin = 0.45 + 1.1 * texture(uPlaster, on / 2.9 + lot).g;
   on += vec2(0.07, 0.15) * frays;
   // Round a switch hands have left their grey, more of it beside the plate than over it.
-  if (kind > 4.5) return vec2(0.0, 0.6 * exp(-dot(on / vec2(0.095, 0.075), on / vec2(0.095, 0.075))) * (0.5 + thin * 0.6));
+  if (kind > 4.5) return vec2(0.0, 0.6 * exp(-dot(on, on) / 0.007) * (0.5 + thin * 0.6));
   if (kind > 3.5) return vec2(0.0, (1.0 - smoothstep(0.2, 1.0, length((on + vec2(0.0, 0.5 * (lot - 0.5) * on.x)) / vec2(0.14, 0.018)))) * smoothstep(0.42, 0.62, texture(uPlaster, on * vec2(0.25, 2.2) + lot).r));
   // With a roller, one soft patch as big as a folded newspaper and hardly told from the wall: strokes beside each other, each of its own length, look like letters from across the room. But two or
   // three in a room were done on another day with another roller, each as long as it happened to be, and those one sees.
@@ -214,7 +214,7 @@ void loose(inout Face s, vec3 V, vec3 n, vec3 a, vec2 on, float which, float wid
   float held = min(abs(on.y - 0.5), abs(on.y - 1.8)), half_ = cable ? 0.0022 : 0.0095, blur = max(0.0003, 0.6 * wide);
   if (cable && held < 0.005) half_ = 0.0055;
   // It was pulled straight and yet never hangs so but where it is held.
-  if (cable) on.x += held * held / (held * held + 0.05) * (0.006 * sin(3.7 * on.y + 50.0 * which) + 0.002 * sin(11.0 * on.y));
+  if (cable) on.x += held * held / (held * held + 0.05) * 0.007 * sin(3.7 * on.y + 50.0 * which);
   float aside = (cable ? 0.0045 : 0.011) * dot(V, a) / max(dot(V, n), 0.15), all = half_ + 0.5 * abs(aside), beyond = abs(on.x + 0.5 * aside) - all, much = (1.0 - edge(beyond, blur)) * min(1.0, 2.0 * all / max(wide, 0.001));
   // It has the wall's own tone, as that is seen: dark paint is told darker than its colour, for what it mirrors (paintFace). Little light comes in beside it.
   s.tone *= 1.0 - 0.08 * (1.0 - much) * exp(-max(beyond, 0.0) / 0.007) * min(1.0, 0.007 / max(wide, 0.007));
@@ -331,13 +331,15 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
   }
   // Under the ledge no light comes into the joint: in photographs a line as fine as a hair, and the moulding looks nailed on because of it. It is the wall's: the moulding's own front begins as high.
   if (stuff == ${id("wall")}) s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.003, 0.7 * wide), crease)) * min(1.0, 0.003 / max(wide, 0.003)) * (0.7 + 0.6 * laid);
-  // The edge of an opening is eased, and worn by hands and by what is carried through it.
+  // A metal bead lies under the filler at the edge of an opening: it is dead straight, eased by a millimetre or two, and a thin line of light lies on it. Knocks it has one to three in all, a hazelnut
+  // long, where cases and trolleys go by between ankle and hip. A row of small dabs all the way down was taken for a torn picture.
   if (door < 0.1) {
-    float chip = 0.5 + 1.6 * (texture(uPlaster, vec2(p.x + p.z, p.y) / 0.6).r - 0.5), edge_ = max(0.0028, 1.2 * wide);
-    s.n += (1.0 - smoothstep(0.0, edge_, door)) * min(1.0, 0.0028 / edge_) * out_;
-    float worn = (1.0 - smoothstep(0.0, max(0.0022, wide), door - 0.002 * chip)) * smoothstep(0.45, 0.8, chip) * min(1.0, 0.0022 / max(wide, 0.0022));
-    // What shows there is plaster, but on a dark wall never much paler than the paint: in the sun it would be a row of white dashes.
-    s.tone = mix(s.tone, min(vec3(0.42, 0.40, 0.37), 1.5 * s.tone), 0.4 * worn);
+    float far = max(0.0018, wide), eased = 0.0018 / far * smoothstep(far, 0.0, door), k = p.y / 0.3, luck = fract(0.618 * (floor(k) + 5.0 * floor(p.x + p.z)));
+    s.n += 0.6 * eased * out_;
+    s.tone *= 1.0 + 0.16 * eased;
+    // What shows there is the filler, but on a dark wall never much paler than the paint: in the sun it would be a white dash.
+    vec2 knock = vec2(330.0 * door, 60.0 * (fract(k) - luck - 0.1)) * (0.7 + luck);
+    if (luck < 0.7 && k < 3.0) s.tone = mix(s.tone, min(vec3(0.4), 1.5 * s.tone), 0.001 / far * smoothstep(1.2, 0.5, length(knock) + 0.2 * sin(5.0 * knock.y + knock.x)));
   }
   // Hands and bags leave a breath of grey beside an opening, up to where an elbow is, and dark paint shining.
   if (door < 9.0) {
