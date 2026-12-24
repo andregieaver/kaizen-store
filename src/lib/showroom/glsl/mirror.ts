@@ -23,6 +23,8 @@ const ROLLED = 0.0011;
 const HANGS = 0.0005;
 /** Round the opening in the roof the cassettes end in a flat frame so wide, in metres: without one what they show broke off in the air, and looked like a mistake in the picture. */
 export const FRAMED = 0.035;
+/** And how wide the gap is that is left between that frame and the last cassette. */
+const GAP = 0.009;
 /** How steep the waves are that a floor sets in when it is poured, an arm to a step long: what is straight in the room swims a little in it. */
 export const WAVES = 0.002;
 /**
@@ -230,7 +232,8 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
 #else
     vec2 line = onLine(to, ${f(JOINT)}, foot), bend = onLine(to, ${f(JOINT + BEND)}, foot) - line;
 #endif
-    float seam = max(line.x, line.y), bent = min(max(bend.x, bend.y), 1.0 - seam);
+    // Round the opening the last of them ends in a gap as wide as a finger, before the frame there: by that one sees where the mirror ends, and with it what stands in it.
+    float seam = max(max(line.x, line.y), onLine(vec2(toOpening(p.xz) - ${f(FRAMED)}), ${f(GAP)}, foot).x), bent = min(max(bend.x, bend.y), 1.0 - seam);
     if (rest) {
       // Where a sheet bends up into the joint it shows what lies across it. Of one that ends towards the eye that is hidden, and the next one's is seen.
       // It is round there, so a lamp glints along a stretch of it and not at one spot.
@@ -240,8 +243,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
       // No lamp that one finds may stay as a white dot there, nor the strips along the walls as a row of dashes.
       made.soft = 0.5 * bent;
     }
-    // The frame round the opening stands a finger's breadth proud: beside it the metal shows its flank, and that is dark.
-    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (1.0 - 0.6 * min(1.0, 0.006 / foot.x) * smoothstep(${f(FRAMED + 0.008)} + foot.x, ${f(FRAMED + 0.002)}, toOpening(p.xz)));
+    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam);
     made.dust = vec3(0.32 * veil);
 #ifndef STILL
     // On the move no ray looks for what a bend shows: walls, most of all.
