@@ -202,6 +202,9 @@ designs come later.
   is first seen, and each time the room opens. *Add to cart* is for a product that needs no choice; any other links to its page. The
   plaque painted on the wall names a price only where every shopper is shown the same. Where it hangs under its work, whoever steps up to the
   work has it in view as well (`standpoint()`).
+- **A plaque is set as a museum prints one** (`plaques()` in `textures.ts`, the same in both looks): the title heavy, a name close under it, then after a little
+  air what the work is, its year on a line of its own, and what it costs at the card's foot; ragged right, in the store's own typeface or, without one, the device's
+  Helvetica or its twin (`labelType()`). One size of type serves all the plaques of a room, the largest that breaks few of their titles (`plaqueShare()`).
 - **A work that is sold (D1052)** is one the store's stock calls sold out (`isSold()`). It keeps hanging, with a red sticker
   (`SHOWROOM_STICKER_RED`) under it on the still picture, over its plaque in the room (`Room.setSold()`, one draw for all of them) and
   on its label in place of the stock's sentence. The words are `stickerWords()`: the owner's (`ShowroomBlock.stickerText`, translated
