@@ -211,7 +211,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uRails: { value: new THREE.Vector4() },
     uHigh: { value: new THREE.Vector2() },
     uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
-    uLaid: { value: new THREE.Vector4() },
+    uLaid: { value: new THREE.Vector2() },
     uDoor: { value: new THREE.Vector4() },
     uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uLeaf: { value: new THREE.Vector4(...leafNumbers(null)) },
