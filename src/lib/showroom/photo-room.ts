@@ -38,8 +38,6 @@ export interface PhotoHost {
   first: Promise<unknown>;
   /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
   garden: GardenSeen;
-  /** What the ordinary look's black lacquer mirrors: this look's shows it, too, until the programs are there that look for it. */
-  passage: () => THREE.Texture | null;
   /** The photoreal look is about to take the room over. */
   turning: () => void;
   /** It has, or has given it back. */
@@ -148,7 +146,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, options: room.options, sharp: room.sharp, phone, calm: room.calm, changed: room.changed, first: room.first, garden: look.glazed(room.options) ? room.garden : null, passage: room.passage, again: on });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, options: room.options, sharp: room.sharp, phone, calm: room.calm, changed: room.changed, first: room.first, garden: look.glazed(room.options) ? room.garden : null, again: on });
     coming = photo;
     try {
       let seen = changes;

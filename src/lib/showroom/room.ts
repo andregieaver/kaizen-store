@@ -76,7 +76,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // The lining of the passage: oak slats, or black lacquer that mirrors a picture of what is around it.
   let slatMap: THREE.CanvasTexture | null = null;
   let passagePicture: THREE.WebGLCubeRenderTarget | null = null;
-  let pictureKept = false; // whether it holds what was seen last
   let passageStale = false; // the picture is to be taken again
   // The garden alone as the eye that takes the passage's picture sees it: the lacquer mirrors a corner window's
   // garden from it. Taken again when the garden has taken a new picture of itself, or the rooms are rebuilt.
@@ -482,7 +481,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     changed: () => invalidate(),
     first,
     garden: { made: () => (gardenShown ? garden : null), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
-    passage: () => (pictureKept ? passagePicture!.texture : null),
     turning: () => {
       // What is on show is kept, for the other look to come in softly over it. Who does not see the room yet, is on the move or asked for less motion has that at once.
       if (!entered || glide || pointer.held() || setup.reducedMotion || sizeDue || !drawable()) return;
@@ -499,8 +497,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
       tuneAsked = true;
       if (!photo.on()) retakePassage();
-      // Nor does the photoreal look need any of the mirrors' pictures: it has their memory meanwhile, but for the one its lacquer begins with.
-      if (photo.on()) outPicture?.dispose();
+      // Nor does the photoreal look need any of the mirrors' pictures: it has their memory meanwhile.
+      else for (const target of [passagePicture, outPicture]) target?.dispose();
       outStale = true;
       sizeMirror();
     },
@@ -1284,7 +1282,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     renderer.setClearAlpha(solid);
     lacquer.uPicture.value = passagePicture.texture;
     lacquer.uFlat.value = 0;
-    pictureKept = true;
     mirrorOn.value = mirrored;
     ringMesh.visible = ringShown;
     if (garden) garden.group.visible = gardenThere;
@@ -1458,15 +1455,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
 
     if (photo.on()) {
-      // The photoreal look follows its reflections through the room itself: once it does, this picture waits until the ordinary look is back. Until then it is kept up.
-      if (pictureKept && photo.state()!.mirrored >= 1) {
-        passagePicture?.dispose();
-        pictureKept = false;
-      } else if (pictureKept && passageStale && !lookFade) {
-        takePassagePicture();
-        passageStale = false;
-        photo.dirty();
-      }
+      // The photoreal look follows its reflections through the room itself: that picture waits until the ordinary look is back.
     } else if (passageStale && plan.passage && options.passage === "black") {
       // While a light is changing (a fade, or a dimmer being dragged) the picture is taken some twenty times a
       // second at most, and once more when the light has settled.

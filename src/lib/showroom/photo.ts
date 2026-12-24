@@ -151,7 +151,7 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; options: RoomOptions; sharp: number; phone: boolean; calm: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Where the room has windows. */ garden: GardenSeen | null; /** The rooms from the middle of the passage, as the ordinary look saw them last. */ passage: () => THREE.Texture | null; /** Another light is on show already, and this one takes its place. */ again: boolean }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; options: RoomOptions; sharp: number; phone: boolean; calm: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Where the room has windows. */ garden: GardenSeen | null; /** Another light is on show already, and this one takes its place. */ again: boolean }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
@@ -240,7 +240,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const seenDull = { uDull: { value: null as THREE.Texture | null }, uDullDot: { value: new THREE.Vector2(1, 1) } };
   // The clouds as a mirror shows them stand still with its picture: those behind the roof's panes go on.
   const inMirror = { uClouds: { value: null as THREE.Texture | null }, uDrift: { value: new THREE.Vector4() }, uAge: { value: 0 }, uBare: { value: 1 } };
-  const lining = { uSlats: { value: nothing as THREE.Texture }, uPassage: { value: null as THREE.Texture | null }, uPassageLit: { value: 0 } };
+  const lining = { uSlats: { value: nothing as THREE.Texture }, uPassage: { value: null as THREE.Texture | null }, uLined: { value: false } };
   const surface = (defines: Words, own: Record<string, THREE.IUniform> = {}) =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.PHOTO_FRAGMENT, uniforms: { ...uniforms, ...inMirror, ...lining, ...(defines.DULL ? null : seenDull), ...own }, defines, depthWrite: false });
   const sky = keep(roofSky(renderer, uniforms));
@@ -824,6 +824,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const laidOut = pass(S.ROUND_FRAGMENT, { uBox: { value: null }, uNear: { value: false }, uSunny: { value: false }, uTone: uniforms.uTone, uSkyLit: uniforms.uSkyLit, uUsual: uniforms.uUsual });
   let roundDue = true; // something in the room has another colour or another light than when it was last looked at from its middle
   let rounded = -Infinity;
+  let lined: THREE.WebGLCubeRenderTarget | null = null; // what black lacquer shows until its own programs look for it
   /** What each room looks like all round from its middle, for its matt walls to mirror on a walk (glsl/round.ts). */
   function lookRound() {
     if (!mixed || !roof) return;
@@ -831,12 +832,17 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     rounded = performance.now();
     const side = mixed.width, places = [mixed.viewport, mixed.scissor];
     const box = new THREE.WebGLCubeRenderTarget(ROUND_BOX, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-    const eye = new THREE.CubeCamera(0.05, 90, box);
+    const look = (into: THREE.WebGLCubeRenderTarget, x: number, y: number, z: number) => {
+      const eye = new THREE.CubeCamera(0.05, 90, into);
+      uniforms.uEye.value.copy(eye.position.set(x, y, z));
+      uniforms.uDot.value = 2 / into.width;
+      eye.update(renderer, scene);
+      return eye.position;
+    };
     // What shiny things show from there no wall sees in them. A mirror floor or ceiling is half the room.
     clothe(({ early, walked }) => (silvered() && there > 0 ? walked : early));
     uniforms.uRound.value = true;
     uniforms.uFrame.value = 0;
-    uniforms.uDot.value = 2 / ROUND_BOX;
     laidOut.uniforms.uBox.value = box.texture;
     laidOut.uniforms.uSunny.value = uniforms.uSunLit.value.y > 0 && !silvered();
     renderer.getClearColor(cleared);
@@ -845,12 +851,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const [one, other] = roof.walls, high = uniforms.uHigh.value.y / 2;
     // Where there is only one room both are that.
     [one, other[1] > other[0] ? other : one].forEach(([left, right, far, near], i) => {
-      eye.position.set((left + right) / 2, high, (far + near) / 2);
-      uniforms.uMiddle.value[i].copy(eye.position);
+      uniforms.uMiddle.value[i].copy(look(box, (left + right) / 2, high, (far + near) / 2));
       uniforms.uReach.value[i].set((right - left) / 2, high, (near - far) / 2);
       uniforms.uRoundAt.value[i].set(((i + 0.5) * ROUND) / side, (side + ROUND / 2) / mixed!.height, (ROUND / 2 - 1) / side, (ROUND / 2 - 1) / mixed!.height);
-      uniforms.uEye.value.copy(eye.position);
-      eye.update(renderer, scene);
       for (const near of [false, true]) {
         laidOut.uniforms.uNear.value = near;
         for (const place of places) place.set((near ? i + 2 : i) * ROUND, side, ROUND, ROUND);
@@ -859,6 +862,16 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     });
     for (const place of places) place.set(0, 0, side, side);
     uniforms.uRound.value = false;
+    // Black lacquer has the rooms as they are seen from the middle of the passage, lamps and all (glsl/passage.ts).
+    if (kind.words.LACQUER && uniforms.uMirrored.value < 1) {
+      lining.uLined.value = false;
+      lining.uPassage.value = null;
+      lined ??= new THREE.WebGLCubeRenderTarget(size.x * size.y > 600_000 ? 512 : 256, { type: THREE.HalfFloatType });
+      const { y: top, z: south, w: north } = uniforms.uDoor.value;
+      look(lined, 0, top / 2, (south + north) / 2);
+      lining.uPassage.value = lined.texture;
+      lining.uLined.value = true;
+    }
     renderer.setClearColor(cleared, alpha);
     renderer.setRenderTarget(null);
     box.dispose();
@@ -1080,9 +1093,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uThrift.value = thrift;
     uniforms.uFrame.value = 0;
     uniforms.uMirrored.value = mirrors();
-    // Until its own programs look for it, black lacquer shows what it did in the ordinary look.
-    lining.uPassage.value = uniforms.uMirrored.value < 1 ? setup.passage() : null;
-    lining.uPassageLit.value = lining.uPassage.value ? uniforms.uUsual.value : 0;
+    if (lined && uniforms.uMirrored.value >= 1) {
+      lining.uLined.value = false;
+      lining.uPassage.value = null;
+      lined.dispose();
+      lined = null;
+    }
     if (roundDue && performance.now() - rounded > ROUND_GAP) lookRound();
     if (dullLies() && there > 0) takeDull(camera, w, h);
     if (silvered()) sky.drift(clock(), inMirror);
