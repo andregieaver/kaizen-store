@@ -1104,7 +1104,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     film.uniforms.uLines.value.set(...look!.lines).multiplyScalar(2 ** -more);
   }
 
-  let [came, shone] = [0, -1]; // when the visitor came into this day, and how many seconds later it was last asked how the sun shines
+  // When the visitor came into this day, and how many seconds later it was last asked how the sun shines. A room by lamplight has a clock too: from 1970 on, each step cost seconds.
+  let [came, shone] = [performance.timeOrigin + performance.now(), -1];
   let [through, passed] = [1, 0]; // how much of it the clouds let by, and how far their rims have gone on
   /**
    * The clouds take some of the sun and give it back. The picture at rest keeps what it was begun with; who walks on after it sees the sun come to what it is by now,

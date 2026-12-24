@@ -54,6 +54,12 @@ describe("the sun behind the clouds", () => {
     expect([sunBy(95), sunBy(110), sunBy(135)]).toEqual([1, 1, 1]);
   });
 
+  it("is told at once, however long ago the clock says they came in", () => {
+    const began = performance.now();
+    expect(sunBy(1_798_108_000)).toBeGreaterThan(0.02);
+    expect(performance.now() - began).toBeLessThan(200);
+  });
+
   it("takes ten seconds and more over it", () => {
     for (let k = 1; k < visit.length; k += 1) if (Math.abs(visit[k] - visit[k - 1]) > 0.125) throw new Error(`${k}: from ${visit[k - 1]} to ${visit[k]} in a second`);
   });

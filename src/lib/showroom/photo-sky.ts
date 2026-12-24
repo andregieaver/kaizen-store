@@ -33,7 +33,8 @@ const VEILED = 0.04;
  * throw about stays as it is (`THROWN` in photo-look.ts).
  */
 export function sunBy(since: number): number {
-  let left = Math.max(0, since);
+  // Cloud by cloud from when they came in, so never more of them than pass in a day: a clock that is wrong by years may not hold up a picture.
+  let left = Math.max(0, since) % 86400;
   const eased = (t: number) => t * t * (3 - 2 * t);
   // No two clouds are of a length. The first one's times are fixed: a picture can be asked for with the sun out (services/light/page/draw.mjs).
   for (let k = 0; ; k += 1) {
