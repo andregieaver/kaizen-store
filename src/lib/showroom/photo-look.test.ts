@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { openingOptions } from "./opening";
 import { FRAME_LOOKS, LAMP_NAMES, LAMPS, whiteMetal } from "./options";
 import type { MoodKey, RoomOptions, Triple } from "./options";
-import { barsOf, cameraFor, glowOf, LIGHTS, madeOf, onSheet, photoLook, railsOf, tracedColours } from "./photo-look";
+import { barsOf, cameraFor, glowOf, labelTone, LIGHTS, madeOf, onSheet, photoLook, railsOf, tracedColours } from "./photo-look";
 import type { Felt } from "./photo-look";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
 
 /** The photoreal look's camera (D1080): what the owner's dimmers and hues do to a picture, and what they must leave alone. */
 
@@ -30,15 +31,18 @@ describe("the photoreal look's camera", () => {
   });
 
   it.each(MOOD_NAMES)("shows a dimmed room darker, but by less than its light went down (%s)", (mood) => {
-    const [first, dimmed] = [camera({ mood }), camera({ mood, ...all(0.3) })];
-    expect(dimmed.usual).toBeLessThan(first.usual);
-    expect(dimmed.open).toBeGreaterThan(first.open);
-    expect(dimmed.usual * 2 ** dimmed.open).toBeLessThan(first.usual * 2 ** first.open);
+    const first = camera({ mood });
+    for (const level of [0.5, 0.3, 0]) {
+      const dimmed = camera({ mood, ...all(level) });
+      expect(dimmed.usual).toBeLessThan(first.usual);
+      expect(dimmed.open).toBeGreaterThan(first.open);
+      expect(dimmed.usual * 2 ** dimmed.open).toBeLessThan(first.usual * 2 ** first.open);
+    }
   });
 
   it("shows the works in as good a light in every mood", () => {
     const shown = MOOD_NAMES.map((mood) => camera({ mood })).map(({ usual, open }) => usual * 2 ** open);
-    for (const one of shown) expect(one).toBeGreaterThan(1);
+    for (const one of shown) expect(one).toBeGreaterThan(0.95);
     expect(Math.max(...shown) / Math.min(...shown)).toBeLessThan(1.4);
   });
 
@@ -136,8 +140,9 @@ describe("the photoreal look's camera", () => {
     const [[red, blue], [plainRed, plainBlue]] = [wall(felt), wall(marble)];
     expect(red).toBeLessThan(1.1);
     expect(blue).toBeGreaterThan(0.93);
-    expect(red / plainRed).toBeGreaterThan(0.95);
-    expect(blue / plainBlue).toBeLessThan(1.06);
+    // Beside a white room, whose ledge gives its walls a breath of warmth that no green or clay wall leaves in it.
+    expect(red / plainRed).toBeGreaterThan(0.94);
+    expect(blue / plainBlue).toBeLessThan(1.075);
   });
 
   it.each(tinted)("takes back hue, not light, and only the daylight's (%s)", (_, felt) => {
@@ -185,13 +190,32 @@ describe("the photoreal look's camera", () => {
     expect(lines({ stripsColour: "#ff2080" })[1]).toBeLessThan(0.1 * lines({ stripsColour: "#ff2080" })[0]);
   });
 
-  it.each(MOOD_NAMES)("starts out with a dark ceiling, and gives the owner who turns the strips up all their light (%s)", (mood) => {
+  it.each(MOOD_NAMES)("starts out with a dark ceiling after sunset and a lit one by day, and lets the owner turn the strips off, down and up from there (%s)", (mood) => {
     const lit = (strips: number) => photoLook(room({ mood, strips })).lights.strips[1];
     const { level } = LAMPS.strips;
     expect(lit(0)).toBe(0);
-    expect(lit(level)).toBeGreaterThan(0);
-    expect(lit(1)).toBeGreaterThan(10 * lit(level));
+    if (mood === "daylight") expect(lit(level)).toBeGreaterThan(0.75 * lit(1));
+    else expect(lit(1)).toBeGreaterThan(10 * lit(level));
     for (let at = 0.05; at < 1; at += 0.05) expect(lit(at + 0.05)).toBeGreaterThan(lit(at));
+  });
+
+  it("stands the camera lower by day for a lit ledge, by as much less as the owner turns the strips down", () => {
+    const bright = (mood: MoodKey, strips: number) => photoLook(room({ mood, strips })).bright;
+    const { level } = LAMPS.strips;
+    expect(bright("daylight", level)).toBeCloseTo(1, 2);
+    expect(bright("daylight", 1)).toBe(bright("daylight", level));
+    expect(bright("daylight", 0)).toBeGreaterThan(1.1);
+    expect(bright("daylight", level / 2)).toBeGreaterThan(bright("daylight", level));
+    expect(bright("evening", 1)).toBe(bright("evening", 0));
+  });
+
+  it("lights the ledge in the white of the day by day, and in the owner's own colour as soon as they choose one", () => {
+    const strips = (change: Partial<RoomOptions>) => photoLook(room(change)).lights.strips;
+    const [day, evening] = [strips({ mood: "daylight" }), strips({ mood: "evening" })];
+    expect(day[2]).toBeGreaterThan(day[0]);
+    expect(evening[2]).toBeLessThan(0.7 * evening[0]);
+    const [dayPink, eveningPink] = [strips({ mood: "daylight", stripsColour: "#ff2080" }), strips({ mood: "evening", stripsColour: "#ff2080" })];
+    dayPink.forEach((part, i) => expect(part / dayPink[0]).toBeCloseTo(eveningPink[i] / eveningPink[0], 6));
   });
 
   it.each(MOOD_NAMES)("keeps the foot of black lacquer dark until the owner turns the strips up, and gives it all their light then (%s)", (mood) => {
@@ -210,6 +234,25 @@ describe("the photoreal look's camera", () => {
     const at = (spots: number) => photoLook(room({ mood: "evening", spots })).lens[1];
     expect(at(0)).toBe(0);
     expect(at(LAMPS.spots.level / 2) * 4).toBeCloseTo(at(LAMPS.spots.level), 6);
+  });
+});
+
+describe("a label's card", () => {
+  it("is as grey in a mirror as on its own wall, and told to the tracer as a white one either way: no room needs new light for it", () => {
+    // The shader's own numbers for the label itself.
+    const [r, g, b, from, to] = /s\.tone \*= mix\(vec3\(([\d.]+), ([\d.]+), ([\d.]+)\), vec3\(1\.0\), smoothstep\(([\d.]+), ([\d.]+), uTone\[\d+\]\.g\)\)/.exec(PHOTO_FRAGMENT)!.slice(1).map(Number);
+    const shares = ["#2f2d2b", "#b47d64", "#eeeae3"].map((wallColour) => {
+      const made = madeOf(room({ wallColour })), t = Math.min(1, Math.max(0, (made.wall.tone[1] - from) / (to - from))), pale = t * t * (3 - 2 * t);
+      labelTone(made).forEach((v, i) => expect(v / made.card.tone[i], wallColour).toBeCloseTo([r, g, b][i] + (1 - [r, g, b][i]) * pale, 9));
+      expect(tracedColours(room({ wallColour })).card).toEqual(tracedColours(room({})).card);
+      return pale;
+    });
+    expect([shares[0], shares[2]]).toEqual([0, 1]);
+    expect(shares[1]).toBeGreaterThan(0.05);
+    expect(shares[1]).toBeLessThan(0.95);
+    // And its lettering is laid over that card, not over a white one, as light as the label itself is where the wall is pale.
+    const over = Number(/o\.tone \*= ([\d.]+) \* textureLod\(uCard/.exec(PHOTO_FRAGMENT)![1]), itself = Number(/s\.tone = ([\d.]+) \* texture\(uCard/.exec(PHOTO_FRAGMENT)![1]);
+    madeOf(room({})).card.tone.forEach((v) => expect(Math.abs(over * v - itself)).toBeLessThan(0.02));
   });
 });
 

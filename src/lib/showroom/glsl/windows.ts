@@ -19,6 +19,20 @@ vec3 outdoors(vec3 c, vec4 lit) {
   return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, day ? 0.62 : 0.7) * lit.rgb + lit.w;
 }`;
 
+/**
+ * By day a camera set for the works shows all that is outside as one white. Who photographs rooms takes a second picture for the windows, a stop darker (`stop`), and lets what
+ * is still too bright in it run out softly, the more the brighter it is: from `knee` on, which is counted as the finished picture has it. So one sees that a garden is there, pale
+ * and in far too much light. The roof's sky is held back in the same way (`daySeen` in `sky.ts`).
+ */
+export const HELD = { stop: 0.5, knee: 2 };
+export const HELD_BACK = /* glsl */ `
+// shows: how bright light of one comes out in the picture. times: how many times as bright it was before it ran out: a lens still has that (film.ts).
+vec3 heldBack(vec3 c, float shows, out float times) {
+  float over = shows * c.g / ${f(HELD.knee)};
+  times = pow(1.0 + over * over, 0.3);
+  return c * ${f(HELD.stop)} / times;
+}`;
+
 export const WINDOWS = /* glsl */ `
 #ifdef GARDEN
 uniform vec4 uGlassAt[${SUNNY}], uGlassWay[${SUNNY}], uGlassBars[${SUNNY}], uGlassRow[${SUNNY}];  // the stretches the sun stands before (glass-light.ts)
@@ -90,15 +104,17 @@ float windowSun(vec3 p, float disc, float wide, out float up) { up = 0.0; return
 #endif
 `;
 
-/** The cloth of a slat: its weave, the hem sewn across its foot, and what it is worn by the light (`photo-shaders.ts`, surface). */
+/** The cloth of a slat: how it hangs, the hem sewn across its foot, and its weave, which only whoever looks straight at it sees (`photo-shaders.ts`). */
 export const CLOTH = /* glsl */ `
-void clothFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
+#ifdef BLINDS
+void clothFace(inout Face s, vec3 n, vec2 at) {
   float slat = floor(at.x / ${f(SLAT_STEP)}), across_ = at.x - (slat + 0.5) * ${f(SLAT_STEP)};
-  vec3 along = normalize(cross(vec3(0.0, 1.0, 0.0), n));
-  // Cloth hangs a little hollow across its width, and no two slats took the dye quite alike.
-  s.n = normalize(s.n + along * ${f((4 * BLIND.bow) / BLIND.wide)} * across_ * ${f(2 / BLIND.wide)});
-  s.tone *= 1.0 + 0.035 * (speck(vec3(slat, 7.0, 1.0)) - 0.5);
-  float seen = 1.0 - smoothstep(0.0006, 0.0022, wide);
+  // Cloth hangs a little hollow across its width, and no two slats took the dye quite alike. The hem is two layers of it over the weight.
+  s.n = normalize(s.n + normalize(cross(vec3(0.0, 1.0, 0.0), n)) * across_ * ${f((8 * BLIND.bow) / BLIND.wide ** 2)});
+  s.tone *= (1.0 + 0.035 * (speck(vec3(slat, 7.0, 1.0)) - 0.5)) * (at.y < ${f(BLIND.hem)} ? 0.93 : 1.0);
+}
+void clothNear(inout Face s, vec3 n, vec2 at, float wide) {
+  float slat = floor(at.x / ${f(SLAT_STEP)}), across_ = at.x - (slat + 0.5) * ${f(SLAT_STEP)}, seen = 1.0 - smoothstep(0.0006, 0.0022, wide);
   // Thicker threads run through it here and there, across it and down it; the fine ones are only seen close by.
   float slub = field(vec2(across_ * 60.0 + slat * 37.0, at.y * 420.0), 1.0) - 0.5, rib = field(vec2(across_ * 700.0, at.y * 22.0 + slat * 11.0), 4.0) - 0.5;
   s.tone *= 1.0 + (1.0 - smoothstep(0.002, 0.008, wide)) * (0.10 * slub + 0.07 * rib);
@@ -106,11 +122,10 @@ void clothFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
     vec2 thread = vec2(across_, at.y) / vec2(0.00062, 0.00074), over = fract(thread) - 0.5;
     float up = mod(floor(thread.x) + floor(thread.y), 2.0) < 0.5 ? 1.0 : -1.0;
     s.tone *= 1.0 - seen * 0.22 * smoothstep(0.18, 0.5, max(abs(over.x), abs(over.y)));
-    s.n = normalize(s.n + seen * 0.35 * (along * over.x + vec3(0.0, over.y * up, 0.0)));
+    s.n = normalize(s.n + seen * 0.35 * (normalize(cross(vec3(0.0, 1.0, 0.0), n)) * over.x + vec3(0.0, over.y * up, 0.0)));
   }
-  // The hem: two layers of it over the weight, with a seam along its top.
-  float hem = ${f(BLIND.hem)} - at.y;
-  if (hem > 0.0) s.tone *= 0.93;
-  s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.0011, wide), abs(hem))) * min(1.0, 0.0011 / max(wide, 0.0011));
+  // The seam along the top of its hem.
+  s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.0011, wide), abs(at.y - ${f(BLIND.hem)}))) * min(1.0, 0.0011 / max(wide, 0.0011));
 }
+#endif
 `;

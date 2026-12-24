@@ -8,6 +8,7 @@ import { COATED, LAID } from "../photo-look";
 import { LEDGE } from "../solid";
 import { SKY_IN_MIRROR } from "./sky";
 import { SUN_DISC } from "./patch";
+import { HELD_BACK } from "./windows";
 import { f, id } from "./words";
 
 /** How large the cassettes overhead are, in metres, across the room and along it. The floor has no joints at all: lines ruled over all that is seen in it were taken for a drawing. */
@@ -129,18 +130,21 @@ vec3 skySeen(vec3 d) {
 }
 
 #ifdef GARDEN
+${HELD_BACK}
+// By day as the window itself has it.
+vec3 gardenShown(vec3 c) { float times; return uGardenLit.w > 0.0 ? heldBack(c, uShows, times) : c; }
 #if defined(WORK) || defined(DULL) && LAID != ${LAID.indexOf("mirror")}
-vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenAt(p, d, uDot); }
+vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenShown(gardenAt(p, d, uDot)); }
 #else
 uniform sampler2D uGardenIn;         // the garden as an eye behind the mirror sees it, for the floor and for the ceiling (photo-garden.ts)
 uniform mat4 uGardenSees[2];         // where in it a place is
 uniform vec2 uGardenEnd;             // and how much of it is drawn: nothing on a phone, on the move
 // The garden along a ray that a mirror sent out of the room at p. by: the mirror, if it was one alone.
 vec3 gardenSeen(vec3 p, vec3 d, int by) {
-  if (by > 1 || uGardenEnd.x <= 0.0) return gardenAt(p, d, uDot);
+  if (by > 1 || uGardenEnd.x <= 0.0) return gardenShown(gardenAt(p, d, uDot));
   // What stands far off is seen where its direction is: so the plates' lean and waves show in it.
   vec4 at = uGardenSees[by] * vec4(p + 40.0 * d, 1.0);
-  return outdoors(textureLod(uGardenIn, clamp(at.xy / at.w, vec2(0.0), uGardenEnd), 0.0).rgb, uGardenLit);
+  return gardenShown(outdoors(textureLod(uGardenIn, clamp(at.xy / at.w, vec2(0.0), uGardenEnd), 0.0).rgb, uGardenLit));
 }
 #endif
 #endif

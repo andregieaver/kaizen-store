@@ -88,7 +88,7 @@ void heapsAt(vec2 at, float clearing, float soft, out vec2 much, out vec2 light,
   light = (vec2(one.g, two.g) - 0.5) * 3.2;
 }
 // How much of the light the roof's two panes give back, by how straight they are looked through: each of their four faces a little, and aslant far more than any one face would.
-float givesBack(float c) { float a = 1.0 - clamp(c, 0.0, 1.0); return 0.19 + 0.81 * a * a * a; }
+float givesBack(float c) { float a = 1.0 - clamp(c, 0.0, 1.0); return 0.15 + 0.85 * a * a * a; }
 
 // The sky with its clouds. After sunset they are the same ones in another light, and drawn out into soft banks as the air lies still. What is high still has the sun then, from
 // under the horizon: it is paler than the sky, and a little warm. The heaps are below that already, grey against the blue, and paler only where they are thin or turned to where the sun went.
@@ -122,7 +122,7 @@ vec3 cloudySky(vec3 d) {
     // Against the light a thin edge is brighter than the sky beside it, never a dark line.
     c = mix(c, max(cloud, c * (0.7 + 0.5 * near) * (1.0 - a * a)), a);
   }
-  if (late) return c * (1.0 - givesBack(d.y)) / 0.81;
+  if (late) return c * (1.0 - givesBack(d.y)) / 0.85;
   // The sun itself, and the haze it lights.
   float bare = (1.0 - much.x) * (1.0 - much.y);
   c += vec3(1.0, 0.96, 0.88) * (2.0 * exp((toSun - 1.0) * 260.0 / (0.28 + 6.0 * uHazy)) + 110.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);

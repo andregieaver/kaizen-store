@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import looks from "../../../services/light/looks.json";
 import { arrival, CEILING, filled, type Rooms, type Screen } from "./arrival";
-import { FRAMES, HANGING, lensFor, onFloor, outerSize, planHanging, workAt, type HangingPlan, type PlanRoom, type Work } from "./hanging";
+import { FRAMES, HANGING, lensFor, onFloor, outerSize, planHanging, workAt, type HangingPlan, type HungWork, type LookOut, type PlanRoom, type Work } from "./hanging";
 import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import { LEDGE, roofOf } from "./solid";
 
@@ -11,8 +11,12 @@ import { LEDGE, roofOf } from "./solid";
 const screen = (width: number, height: number): Screen => ({ width, height, focal: height / (2 * Math.tan((lensFor(width, height) * Math.PI) / 360)) });
 const WIDE = screen(1440, 810);
 const PHONE = screen(390, 844);
+/** A phone on its side, without and with its browser's bars. */
+const LYING = [screen(844, 390), screen(844, 340)];
 /** A laptop, a very wide window, a phone with its browser's bars and one on its side, a tablet. */
-const OTHERS = [screen(1280, 640), screen(1920, 820), screen(390, 664), screen(844, 390), screen(820, 1180)];
+const OTHERS = [screen(1280, 640), screen(1920, 820), screen(390, 664), ...LYING, screen(820, 1180)];
+/** What an open panel leaves of a tablet on its side and of a narrow window: the label stands at the left foot, where the whole page has it. */
+const BESIDE = [screen(1180, 820), screen(1024, 768), screen(1200, 700)].map((on) => ({ ...on, width: on.width - 364, corner: true }));
 
 function opened(works: readonly { width: number; height: number; unsized?: boolean }[], choices: object): HangingPlan {
   const options = openingOptions({ works, options: { count: works.length, ...choices } });
@@ -30,6 +34,22 @@ const ROOMS: Record<string, HangingPlan> = {
   "two works of no size in two rooms": opened([nameless, nameless], { passage: "slats" }),
 };
 
+/**
+ * How many points of the work's height the label covers, reckoned from the work's two lower corners and not as `filled()` does, in strips: so what is less than half a strip
+ * behind it does not count. The label as `showroom-css.ts` draws it: a card at the left foot of a wide screen, or along the whole foot, 153 points high and a line of 21 more
+ * where its words take two.
+ */
+function underLabel(work: HungWork, look: LookOut, { width, height, focal, corner = width >= 900 && width >= height }: Screen): number {
+  const label = corner ? { wide: 388 - width / 72, high: 235, down: 18 } : { wide: Infinity, high: width < 560 ? 174 : 153, down: width < 560 ? -62 : -51.5 };
+  const [sin, cos] = [Math.sin(look.yaw), Math.cos(look.yaw)];
+  const corners = [-0.5, 0.5].map((end) => {
+    const [x, z] = [work.x + end * work.w * work.nz - look.x, work.z - end * work.w * work.nx - look.z];
+    const off = -x * sin - z * cos;
+    return { across: width / 2 + (focal * (x * cos - z * sin)) / off, down: height / 2 + label.down + (focal * (HANGING.eyeHeight - work.y + work.h / 2)) / off };
+  });
+  return Math.max(0, ...corners.map(({ across, down }) => (across < label.wide ? down - (height - label.high) : 0)));
+}
+
 /** A visitor's first view: where they stand, the work before them, what fills the picture and, in words, what is wrong with it. */
 function first(plan: HangingPlan, on: Screen) {
   const out: string[] = [];
@@ -42,6 +62,8 @@ function first(plan: HangingPlan, on: Screen) {
   if (Math.hypot(floor.x - look.x, floor.z - look.z) > 1e-6) out.push("not on the floor");
   const hit = workAt(plan, { x: look.x, y: HANGING.eyeHeight, z: look.z }, { x: work.x - look.x, y: work.y - HANGING.eyeHeight, z: work.z - look.z });
   if (hit?.index !== work.index) out.push("the work is not in sight");
+  const covered = underLabel(work, look, on);
+  if (covered > 3) out.push(`the label covers ${covered.toFixed()} points of the work`);
   const seen = filled(plan, room, look, on, work);
   if (seen.cut) out.push("the work is cut");
   if (seen.first < 0.01) out.push(`the work takes ${seen.first.toFixed(3)} of the picture`);
@@ -118,6 +140,12 @@ describe("what a visitor sees first (D1080)", () => {
         for (const [name, options] of Object.entries(glass)) out.push(...wrong(`${count} in ${rooms}, ${name}`, planHanging(sized(count), { rooms, ...options }), count === 4 ? [WIDE, PHONE, ...OTHERS] : [WIDE, PHONE]));
       }
     }
+    expect(out).toEqual([]);
+  });
+
+  it("is clear of the label on a phone on its side, and where a panel takes a part of a wide screen", () => {
+    const out = Object.entries(ROOMS).flatMap(([name, plan]) => wrong(name, plan, [...LYING, ...BESIDE]));
+    for (const count of [1, 3, 7, 12, 20]) out.push(...wrong(String(count), planHanging(sized(count), { rooms: count > 8 ? 2 : 1 }), [...LYING, ...BESIDE]));
     expect(out).toEqual([]);
   });
 

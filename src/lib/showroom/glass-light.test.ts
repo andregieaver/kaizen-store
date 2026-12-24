@@ -4,6 +4,7 @@ import { glassBright, glassNumbers, NEAR_GLASS, seenPast, slatHides, SUNNY, sunS
 import type { GlassNumbers } from "./glass-light";
 import { glassOf, glassSheets, SILL_DEEP } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
+import { HELD, HELD_BACK } from "./glsl/windows";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
 import { BLIND, WINDOW } from "./options";
@@ -152,10 +153,24 @@ describe("the garden behind the glass, in the camera's light", () => {
     return (green * of + over) / cameraFor(options, photoLook(options), felt).usual;
   };
 
-  it("is far too bright by day: stone burns out, and the lawn is as pale as the walls", () => {
+  it("is far too bright by day: stone would burn out, and the lawn be as pale as the walls", () => {
     expect(Math.log2(beside("daylight", 0.9))).toBeGreaterThan(2.5);
     expect(beside("daylight", 0.05)).toBeGreaterThan(0.7);
     expect(beside("daylight", 0.05)).toBeLessThan(2);
+  });
+
+  it("is held back by day, so that one sees it: stone in the sun is not quite white, leaves in the shade are darker than the walls, and nothing changes places", () => {
+    // The shader's own sum. In the camera's measure, in which a well lit white wall is about 0.8, and all from 5 on is white alone.
+    const times = new Function("pow", "over", `return ${HELD_BACK.match(/times = (pow\(.*\));/)![1]};`) as (pow: typeof Math.pow, over: number) => number;
+    const seen = (light: number) => (light * HELD.stop) / times(Math.pow, light / HELD.knee);
+    for (let light = 0.05; light < 60; light *= 1.1) expect(seen(1.1 * light)).toBeGreaterThan(seen(light));
+    const wall = 0.8;
+    const [stone, lawn, shade] = [0.9, 0.05, 0.01].map((of) => seen(wall * beside("daylight", of)));
+    expect(stone).toBeGreaterThan(1);
+    expect(stone).toBeLessThan(2.5);
+    expect(lawn).toBeLessThan(wall);
+    expect(shade).toBeLessThan(lawn);
+    expect(shade).toBeGreaterThan(0.1);
   });
 
   it("keeps the shadows in snow and the colours of an autumn", () => {

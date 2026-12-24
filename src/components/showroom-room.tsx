@@ -461,14 +461,17 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
     return () => window.clearInterval(again);
   }, [lit, staff, open, lightAt]);
 
-  // The work in front stays clear of Customise's panel too, as it comes, goes and changes its size.
+  // The work in front stays clear of Customise's panel too, as it comes, goes and changes its size. The page builder's is there from the
+  // first look on: once it says where it stands, whoever comes in is stood where the picture is best beside it.
+  const arranging = tool !== undefined;
   useEffect(() => {
     report();
     if (!panel) return;
+    if (arranging) void room.current?.overview({ instant: true });
     const watch = new ResizeObserver(() => report());
     watch.observe(panel);
     return () => watch.disconnect();
-  }, [panel]);
+  }, [panel, arranging]);
 
   // The hint goes by itself.
   useEffect(() => {
