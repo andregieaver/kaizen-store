@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { SHOWROOM_WORKS_MAX } from "../showroom-choices";
-import { BOUNCES, FRAMED, GAP, LEAN, MIRROR, PLATES, platesLaid, ROUGH, WAVES } from "./glsl/mirror";
+import { BOUNCES, BUCKLED, FRAMED, GAP, LEAN, MIRROR, PLATES, platesLaid, ROUGH, WAVES } from "./glsl/mirror";
 import { FRAMES } from "./hanging";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
@@ -165,6 +165,9 @@ describe("polished metal overhead", () => {
     // It is a mirror all the same: clearer than the floor, and broken by more than it is soft.
     expect(ROUGH.ceiling).toBeLessThan(ROUGH.floor / 2);
     expect(most).toBeGreaterThan(2 * soft);
+    // What is straight shivers in it by some millimetres, and by no more than half a frame's breadth: with three times as much the strips along the walls were as wavy as a rope.
+    expect(2 * BUCKLED * UP).toBeGreaterThan(0.002);
+    expect(2 * 1.5 * BUCKLED * UP).toBeLessThan(0.01);
     // What hangs a hand's breadth under it is sharp.
     expect(2 * ROUGH.ceiling * 0.1).toBeLessThan(0.001);
   });

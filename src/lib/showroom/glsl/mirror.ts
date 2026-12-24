@@ -20,8 +20,10 @@ const BARE = [1, 0.973, 0.994];
 export const LEAN = { least: 0.0012, most: 0.0042 };
 /** How steep one that bellies is at its edge, how steep the long wave is that its sheet was rolled with, and those from hanging by its edges. */
 const BELLY = 0.004;
-const ROLLED = 0.0011;
-const HANGS = 0.0005;
+const ROLLED = 0.0017;
+const HANGS = 0.0009;
+/** And the buckles a hand's breadth wide that the folding of its edges left in it: judges took a mirrored picture whose frame was straight as a ruler for a computer's. */
+export const BUCKLED = 0.0006;
 /** Round the opening in the roof the cassettes end in a flat frame so wide, in metres: without one what they show broke off in the air, and looked like a mistake in the picture. */
 export const FRAMED = 0.035;
 /** And how wide the gap is that is left between that frame and the last cassette. */
@@ -89,9 +91,11 @@ vec2 slopeOf(int mirror, vec2 p) {
   vec2 q = p - uLaid, on = mod(q, PANE), mine = specks(q / PANE, 42), out_ = on / PANE - 0.5;
   // A sheet hangs here by its frame and there by nothing, the worst along its edges, and no two of them do so alike: so nothing straight is straight in it.
   vec2 hangs = (sin(on * vec2(11.0, 13.0) + 40.0 * mine) + sin(on.yx * vec2(17.0, 9.0) + 60.0 * mine.yx)) * (0.6 + 3.2 * out_ * out_);
+  // Nearest to its folded edges it is buckled, one sheet more than the next: what is straight in the room shivers there.
+  vec2 buckles = (0.5 + mine.y) * (0.1 + 3.6 * out_ * out_) * sin(on.yx * vec2(41.0, 37.0) + 2.2 * sin(on * vec2(13.0, 9.0) + 50.0 * mine) + 70.0 * mine.yx);
   // And it bellies a little, or is hollow, and the mill's rollers left a long wave in it.
   vec2 leans = mix(vec2(${f(LEAN.least)}), vec2(${f(LEAN.most)}), specks(q / PANE, 33));
-  return (mod(dot(floor(q / PANE), vec2(1.0)), 2.0) < 0.5 ? leans : -leans) + ${f(HANGS)} * hangs + ${f(4 * BELLY)} * (mine.x - 0.35) * out_ + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(8.0 * on.y + 40.0 * mine.x));
+  return (mod(dot(floor(q / PANE), vec2(1.0)), 2.0) < 0.5 ? leans : -leans) + ${f(HANGS)} * hangs + ${f(BUCKLED)} * buckles + ${f(4 * BELLY)} * (mine.x - 0.35) * out_ + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(8.0 * on.y + 40.0 * mine.x));
 }
 // At rest each picture looks by one of all the slopes that so small a place has: the further off what it finds, the further they lie apart, and at a flat look most of all up and
 // down. spreads: how rough it is there. r: two numbers of chance. The way it leans goes round once with the first: where it went round seven times the same looks came again and again,
