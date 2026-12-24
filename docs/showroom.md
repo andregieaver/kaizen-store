@@ -118,14 +118,16 @@ designs come later.
   The first room's duct or cable runs up a wall that a visitor faces as they come in (`frontOf()` in `marks.ts`), where one of those has a place for it.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone (blocks of 7 by 42 cm), marble, dark limestone and
   chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade of
-  its own, and nothing repeats in two rooms. One coat of finish lies over them all, on wood half as rough as its
+  its own, and nothing repeats in two rooms. One coat of finish lies over them all, on wood not half as rough as its
   slider alone says and on tiles a quarter less: a doorway or a work stands in it so that one can name it, and since no two pieces lie quite level, and boards are cupped, its edge is broken a hair at their joints.
-  At rest all dots stray alike within a picture, but for a hair: each by its own chance they left the soft image like sandpaper, and shared out among sixteen neighbours like a weave. A floor seen flat is
-  veiled by what it mirrors, so from three metres on boards and grain keep more of their contrast than close by; measured in photographs, theirs is twice what ours was.
+  At rest all dots stray alike within a picture, but for a hair: each by its own chance they left the soft image like sandpaper, and shared out among sixteen neighbours like a weave.
   The marble has eight pictures of slabs, and one is met five times in a look, so each slab bends the veins its own way and has them at a size of its own. They are soft and grey, for light goes into
   marble and comes out again beside. The slabs come from four unlike blocks: half of them are calm, others grey and clouded, veined, or warmer. They are honed, twice as rough as the slider alone says, with
   the strokes of a sealer's mop in their gloss, and the joints are a millimetre or two wide and mixed to the stone: polished slabs of one block between dark joints were taken for a picture laid again and again.
   A row begins with what was left over from the last, so its joints lie nowhere quite at the middle of the next row's slabs.
+  Wood has the same cure. Nearly half of the pieces were sawn across the rings: they show the scan's arches drawn out three times as long, which is what straight grain looks like. One in six is
+  browner, some joints are shut and some stand open with dirt in the wood beside them, and boards lie in three widths by turns (`ROWS`). A herringbone's blocks are sorted: its tone differs by the
+  block, half as much as a board's, and never in patches across them.
   At rest the scan is looked at once a picture, as fine as a dot is wide (`seenAt()`), for the pictures lie a little beside each other and gather by themselves: the renderer of our test machines reckons
   a slanted filter from neighbouring dots, whatever it is told, and smeared the colours along every joint. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
@@ -135,7 +137,7 @@ designs come later.
   stands still, there are sand and gravel, thick where the slab dried last, a net of hairline cracks, a scratch or two, pores of one to four millimetres and somewhere a spot of paint. Whatever is dealt
   out by cells (a stone, a heel's mark) ends within its own cell: cut off at the border it drew a straight edge. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
   round, and its cuts share that room out. The walls, the dark panel of a passage and the works stand in every floor but the mirror as tall soft shapes: a finish lies
-  in waves, so it strays what it mirrors about two times further up and down than aside (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
+  in waves, so it strays what it mirrors two times further up and down than aside, and lacquered wood three and a half times (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts` runs the shader's own lines over the pictures) and the owner's colour stays what bounces.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
   ordinary look. Chequered tiles are two stones, the one four or five times lighter than the other and only the pale one veined, while the dark ones are clouded, each a shade and a polish of its own; only the end of the grain slider makes a chessboard of them.
