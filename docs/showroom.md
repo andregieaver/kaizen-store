@@ -77,7 +77,8 @@ designs come later.
   By day they are on, in the daylight's own white until the owner chooses a colour, and the camera is a third of a stop further closed, less so where the owner turns them down: the sky leaves the ceiling and the tops of white walls grey, and judges gave the room 65 and 47 so where it had 28. Those along the foot and the head of a black passage's lining start out dark: a bright, even line at its foot
   was the first thing judges held against it. Turned up they shine a little unevenly, as a real strip does (`uneven()` in `film.ts`): the lights are added up once, and then what lies in the passage (`within()`) gets its own strips' share. A spot's beam falls off as such lamps are measured to (`beam()` in
   `solid.ts`), so the pools on a wall run into each other; the lamps and lit strips a dull floor mirrors are worked out too (`gleam()`), for a
-  ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
+  ray would find one of them so seldom that the floor sparkled. What else is small and bright, such as a lit label far down a dark room, is held to eight times what the walk's small, smooth
+  picture of the same place says (`dullSeen()`): one ray in a hundred found it, and lay on the floor beneath its image like sand. The camera sets itself: by the light the works hang in
   (`cameraFor()`), further down for a picture full of sky or sun (`closesFor()`), and by up to 1.3 stops further open, over about a second, where
   the visitor stands in a dark room with nothing lit before them (`widensFor()`). Over it all lies a camera's noise, still and under one of a
   screen's 255 steps (`film.ts`). The rails, the lamps and the bars in the roof are white where walls and ceiling are both pale and without a colour of
@@ -117,25 +118,30 @@ designs come later.
   slider alone says and on polished stone a little less rough: a doorway or a work stands in it so that one can name it, and since no two pieces lie quite level, and boards are cupped, its edge is broken a hair at their joints.
   At rest all dots stray alike within a picture, but for a hair: each by its own chance they left the soft image like sandpaper, and shared out among sixteen neighbours like a weave. A floor seen flat is
   veiled by what it mirrors, so from three metres on boards and grain keep more of their contrast than close by; measured in photographs, theirs is twice what ours was.
-  The marble has eight pictures of slabs, and one is met five times in a look, so each slab bends the veins its own way and has them at a size of its own. No two
+  The marble has eight pictures of slabs, and one is met five times in a look, so each slab bends the veins its own way and has them at a size of its own. They are soft and grey, for light goes into
+  marble and comes out again beside; one slab in three is all but plain, and a row begins with what was left over from the last, so its joints lie nowhere quite at the middle of the next row's slabs.
+  At rest the scan is looked at once a picture, as fine as a dot is wide (`seenAt()`), for the pictures lie a little beside each other and gather by themselves: the renderer of our test machines reckons
+  a slanted filter from neighbouring dots, whatever it is told, and smeared the colours along every joint. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, a hue that wanders a little, a hairline
   crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls (how far off a wall is, `toWall()`, runs on across the opening in it: a step there drew a straight line over every floor; and on every floor the strip thins out without an edge, `dustBy()`: one that went in and out by a hand stood as a row of dark teeth in what a floor seen flat mirrors); close by the clouds fade and, while the visitor
   stands still, there are sand and gravel, thick where the slab dried last, a net of hairline cracks, a scratch or two, pores of one to four millimetres and somewhere a spot of paint. Whatever is dealt
-  out by cells (a stone, an arc of the trowel) ends within its own cell: cut off at the border it drew a straight edge. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
+  out by cells (a stone, a heel's mark) ends within its own cell: cut off at the border it drew a straight edge. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
   round, and its cuts share that room out. The walls, the dark panel of a passage and the works stand in every floor but the mirror as tall soft shapes: a finish lies
   in waves, so it strays what it mirrors about two times further up and down than aside (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts`) and the owner's colour stays what bounces.
   *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
-  ordinary look. Chequered tiles are two stones, the one four or five times lighter than the other and only the pale one veined; only the end of the grain slider makes a chessboard of them.
+  ordinary look. Chequered tiles are two stones, the one four or five times lighter than the other and only the pale one veined, while the dark ones are clouded, each a shade and a polish of its own; only the end of the grain slider makes a chessboard of them.
 - **How light a photoreal floor is** (D1080, `THROWS` in `photo-look.ts`). The colours to choose from are those of floors in pictures, with the light already in them; lit once more by rays,
   concrete was as light as chalk walls by day and marble lighter. In photographs of galleries a floor has a fifth to three quarters of the light its walls have, so each floor throws back a share of its
   colour (0.52 to 0.7; the dark limestone all of it), an owner's own colour too, which keeps its hue. The tracer, the camera and the shader read it in one place (`madeOf()`), so a change gives every
   photoreal room a new key, and the pages job has them traced anew.
 - **A photoreal floor is an ordinary day old** (D1080): people walk before the works, through the opening and round a bench where there is one (`walked()`), so there the
   polish is duller and the grout darker, while along the walls it is left, with a little dust in the joints. On marble and tiles, clear enough to show it, lies
-  what a week leaves (`soilAt()`): the mop's strokes, dust and the marks of shoes, seen only in what the floor mirrors. A few tiles have lost a corner, and that was filled.
+  what a week leaves (`soilAt()`): the mop's strokes, dust and the marks of shoes, seen only in what the floor mirrors. A few tiles have lost a corner, and that was filled, and one stone in a dozen has cracked right through. Over wood something was dragged
+  here and there. Into the floor of each room two boxes are let for a lamp's plug, with lids of brushed steel a hand wide (`boxIn()`): on either side of the middle, off the way, and in no two showrooms at
+  the same place. A mirror floor has none.
 - **Where the floors' pictures come from** (all CC0 or our own; a visitor fetches only the one of the floor that lies there, 270 to 385 kB):
   `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of `brushed_concrete`. `boards.webp` (eight oak boards, for both wooden floors) is
   Poly Haven's `wood_floor`. `limestone.webp` is our own, made by a script from noise. `marble.webp` (marble and tiles) is one photograph of a slab of Carrara,
