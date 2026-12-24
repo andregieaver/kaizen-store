@@ -515,8 +515,8 @@ export const LEVELS = [
 export const RAIL_OFFSET = 1.25; // the lamp rail hangs this far out from each wall
 export const CEILING_COLOUR = "#e8e5df";
 export const MOUNT_COLOUR = "#f4f1e9";
-/** The store's name on the wall a visitor comes in by, the first room's south one, where no work hangs: its middle so high over the floor, and how wide it is. */
-export const NAME = { high: 1.82, wide: (room: { x: number }) => Math.min(room.x * 0.5, 3.6) };
+/** The store's name on the wall a visitor comes in by, the first room's south one, where no work hangs: its middle so high over the floor, how wide it is, and between what heights its letters stand. */
+export const NAME = { high: 1.82, wide: (room: { x: number }) => Math.min(room.x * 0.5, 3.6), reach: [1.5, 2.05] };
 /**
  * A work's plaque, in metres: how wide and high, how far its middle is from the frame's right edge, and how high its middle hangs; `under`: the
  * wall between a work's lower edge and a plaque that hangs under it. That far down the lamp over a work throws the shadow of its frame: a

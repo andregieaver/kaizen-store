@@ -210,9 +210,10 @@ describe("what a visitor sees first (D1080)", () => {
       const [room] = plan.rooms;
       if (plan.placements.some((p) => p.room === 0 && p.run === "south")) continue;
       bare += 1;
-      for (const on of [WIDE, screen(1200, 800), PHONE, ...OTHERS]) {
+      for (const on of [WIDE, screen(1200, 800), PHONE, screen(1280, 640), screen(1366, 650), ...OTHERS]) {
         const { look } = first(plan, on, name === "below" ? "below" : "beside");
-        expect([-0.5, -0.2, 0, 0.2, 0.5].some((end) => visible(look, on, room.cx + end * NAME.wide(room), NAME.high, room.cz + room.z / 2)), `${name}, ${on.width} by ${on.height}`).toBe(false);
+        const seen = [NAME.high, ...NAME.reach].some((up) => [-0.5, -0.2, 0, 0.2, 0.5].some((end) => visible(look, on, room.cx + end * NAME.wide(room), up, room.cz + room.z / 2)));
+        expect(seen, `${name}, ${on.width} by ${on.height}`).toBe(false);
       }
     }
     expect(bare).toBeGreaterThan(5);
