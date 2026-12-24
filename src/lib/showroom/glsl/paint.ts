@@ -252,7 +252,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   }
   if (leaf) { doorNear(s, p, n, on, deep, thin, wide); return; }
   if (board) { skirtNear(s, p, n, to, corner, wide); return; }
-  if (!over && p.y > uHigh.y + 0.0005) { wellNear(s, p, n); return; }
+  // All of a side, with the hair by which it reaches under the ceiling: of four dots that are drawn together none may stay behind, or the slope of what is looked up further down is no number for the others.
+  if (stuff == ${id("ceiling")} && !over && p.y > uHigh.y - 0.01) { wellNear(s, p, n); return; }
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   // Up to the middle of its slider the grain is a roller's; from there on the wall is more and more one laid on by hand.
   float hand = smoothstep(1.0, 2.0, grain), roll = min(grain, 1.0) * (1.0 - 0.7 * hand);
