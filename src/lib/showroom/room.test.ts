@@ -1,0 +1,156 @@
+import type * as THREE from "three";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { arrival } from "./arrival";
+import { HANGING, lensFor } from "./hanging";
+import type { Room, SafeArea } from "./options";
+
+// Where a visitor stands and looks is tested, not what is drawn: the graphics card, the browser's pens and the photoreal look, which has the room here, are stood in for.
+const { anything } = vi.hoisted(() => {
+  /** Something to draw with: whatever is asked of it, it gives more of the same, and a one where a number is wanted. */
+  const anything: object = new Proxy(function () {}, {
+    get: (_, key) => (key === Symbol.toPrimitive ? () => 1 : key === Symbol.iterator ? function* () {} : key === "then" ? undefined : anything),
+    set: () => true,
+    apply: () => anything,
+    construct: () => anything,
+  });
+  return { anything };
+});
+vi.mock("three", async (load) => ({ ...(await load<typeof THREE>()), WebGLRenderer: anything, PMREMGenerator: anything }));
+vi.mock("./photo-room", () => ({
+  PHOTO_WAIT: 0,
+  photoRoom: () => ({ ...Object.fromEntries(["leads", "led", "due", "awaited", "making", "untimed", "still", "rest", "move", "over", "enough", "lives", "wait", "hung", "light", "changed", "dirty", "state", "dispose"].map((name) => [name, () => 0])), on: () => true }),
+}));
+
+let now = 0;
+let frames: ((at: number) => void)[] = [];
+/** So many milliseconds go by, in pictures. */
+const wait = (ms: number) => {
+  for (const until = now + ms; now < until; ) {
+    now += 10;
+    for (const frame of frames.splice(0)) frame(now);
+  }
+};
+let page = { width: 0, height: 0 };
+const open: Room[] = [];
+/** A room with seven works on a page of that size. */
+async function opened(width: number, height: number) {
+  page = { width, height };
+  const { createRoom } = await import("./room");
+  const canvas = {
+    get clientWidth() { return page.width; },
+    get clientHeight() { return page.height; },
+    style: {}, addEventListener: () => undefined, removeEventListener: () => undefined, getBoundingClientRect: () => ({ left: 0, top: 0, ...page }),
+  };
+  const works = Array.from({ length: 7 }, (_, i) => ({ key: String(i), title: `Work ${i}`, width: 0.6, height: 0.8, sizes: [480], src: () => "", lines: [] }));
+  const room = createRoom(canvas as never, { works, name: "A shop", fonts: { display: "serif", body: "serif" }, options: { quality: "high" } });
+  open.push(room);
+  return room;
+}
+/** What the page leaves free of a wide screen beside the label, and beside an open panel as well; and of a phone, upright and on its side (`report()` in `showroom-room.tsx`). */
+const LABEL: SafeArea = { left: 416, right: 28, top: 65, bottom: 28 };
+const PANEL: SafeArea = { ...LABEL, right: 392 };
+const UPRIGHT: SafeArea = { left: 14, right: 14, top: 65, bottom: 188 };
+const LYING: SafeArea = { ...UPRIGHT, bottom: 167 };
+
+/** Where the visitor stands and how they look; and where on the page they see what is straight ahead of them, from its middle. */
+function seen(room: Room) {
+  const { x, z, yaw } = room.describe().eye;
+  const ahead = room.screenOf({ x: x - Math.sin(yaw), y: HANGING.eyeHeight, z: z - Math.cos(yaw) })!;
+  return { x, z, yaw, across: ahead.x - page.width / 2, down: ahead.y - page.height / 2 };
+}
+/** The place `arrival.ts` finds for that screen in the room as it hangs. */
+function best(room: Room, width: number, corner?: boolean) {
+  const { height } = page;
+  const { x, z, yaw } = arrival(room.plan()!, { width, height, focal: height / (2 * Math.tan((lensFor(page.width, height) * Math.PI) / 360)), corner });
+  return { x: expect.closeTo(x, 6), z: expect.closeTo(z, 6), yaw: expect.closeTo(yaw, 6) };
+}
+
+beforeEach(() => {
+  [now, frames] = [1000, []];
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.stubGlobal("requestAnimationFrame", (frame: (at: number) => void) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => undefined);
+  vi.stubGlobal("window", { setTimeout: () => 0, devicePixelRatio: 1 });
+  vi.stubGlobal("document", anything);
+  vi.stubGlobal("Image", class { decode = () => new Promise(() => undefined); }); // a picture that never comes
+});
+afterEach(() => {
+  for (const room of open.splice(0)) room.dispose();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("what an open panel leaves of the page", () => {
+  const beside = { across: expect.closeTo(-182, 1), down: expect.closeTo(18.5, 1) };
+
+  it("is what the room stands in the middle of, also where the panel opens while the room is moved clear of the label", async () => {
+    const room = await opened(1440, 900);
+    const came = seen(room);
+    room.setSafeArea(LABEL);
+    wait(20);
+    room.setSafeArea(PANEL);
+    wait(2000);
+    expect(seen(room)).toEqual({ ...came, ...beside });
+    room.setSafeArea(LABEL);
+    wait(2000);
+    expect(seen(room)).toEqual({ ...came, ...beside, across: expect.closeTo(0, 1) });
+  });
+
+  it("is so for somebody on their way over the floor, who still gets where they were going", async () => {
+    const room = await opened(1440, 900);
+    room.setSafeArea(LABEL);
+    wait(2000);
+    const there = { x: 1, z: -1, yaw: 2 };
+    void room.stand(there);
+    wait(600);
+    expect(seen(room).x).not.toBeCloseTo(there.x, 1);
+    room.setSafeArea(PANEL);
+    wait(8000);
+    expect(seen(room)).toEqual({ x: expect.closeTo(1, 6), z: expect.closeTo(-1, 6), yaw: expect.closeTo(2, 6), ...beside });
+  });
+
+  it("is so for whoever left with the panel open and comes back: a page that is not shown has no panel, and says so to a room that sleeps", async () => {
+    const room = await opened(1440, 900);
+    room.setSafeArea(PANEL);
+    wait(2000);
+    room.setActive(false);
+    room.setSafeArea({ left: 28, right: 28, top: 10, bottom: 28 });
+    wait(2000);
+    room.setActive(true);
+    room.setSafeArea(PANEL);
+    wait(2000);
+    expect(seen(room)).toMatchObject(beside);
+  });
+
+  it("is what the place a visitor comes in at is chosen by, with the label at the left foot, where the page has it", async () => {
+    const room = await opened(1200, 700);
+    room.setSafeArea(PANEL);
+    room.set({ frames: "oak" });
+    expect(seen(room)).toMatchObject(best(room, 836, true));
+    expect(seen(room)).not.toMatchObject(best(room, 836)); // the label along the whole foot of a phone as wide as that
+  });
+});
+
+describe("a phone that is turned", () => {
+  it("has its visitor come in anew who has not taken a step yet, and leaves any other where they are", async () => {
+    const room = await opened(390, 844);
+    room.setSafeArea(UPRIGHT);
+    wait(2000);
+    expect(seen(room)).toMatchObject(best(room, 390));
+    page = { width: 844, height: 390 };
+    room.resize();
+    room.setSafeArea(LYING);
+    wait(2000);
+    expect(seen(room)).toMatchObject(best(room, 844));
+    // The browser's bars come and go: nobody is moved for that.
+    const before = seen(room);
+    page = { width: 844, height: 340 };
+    room.resize();
+    expect(seen(room)).toMatchObject({ x: before.x, z: before.z, yaw: before.yaw });
+    void room.stand({ x: 0.5, z: 0, yaw: 1 }, { instant: true });
+    page = { width: 390, height: 844 };
+    room.resize();
+    expect(seen(room)).toMatchObject({ x: 0.5, z: 0, yaw: 1 });
+  });
+});
