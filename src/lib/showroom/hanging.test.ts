@@ -10,6 +10,7 @@ import {
   clearWalk,
   floorAt,
   freeOnRail,
+  onRail,
   lensFor,
   lookingOut,
   onFloor,
@@ -462,6 +463,21 @@ describe("works hung by hand", () => {
     expect(freeOnRail(0.4, [0.39, 0.5])).toBeCloseTo(0.23, 9);
     // At the rail's end it goes back along it.
     expect(freeOnRail(1, [0.95], 1)).toBeCloseTo(0.79, 9);
+    expect(freeOnRail(1.4, [], 1)).toBe(1);
+  });
+
+  it("keeps the lamps over a block of works by a corner on their rail, on every wall", () => {
+    for (const wall of ["west", "north", "east", "south"] as const) {
+      const block = [2.2, 1.6, 1].flatMap((y) => [0.3, 0.64, 0.98].map((s) => ({ w: 0.3, h: 0.3, pin: { room: 0, wall, s: s - (wall === "west" || wall === "east" ? 4.3875 : 3.25), y } })));
+      const { rooms, placements } = planHanging(block, HUNG_CLOSE);
+      expect(placements.every((p) => p.run === wall && p.rows)).toBe(true);
+      const railed: number[] = [];
+      for (const p of placements) {
+        const { along, reach } = onRail(p, rooms[p.room], 1.25);
+        railed.push(freeOnRail(along, railed, reach));
+        expect(Math.abs(railed.at(-1)!)).toBeLessThanOrEqual(reach);
+      }
+    }
   });
 
   it("lets a work whose wall is not there hang by the plan: a second room that is gone, a wall that is not hung", () => {

@@ -475,12 +475,18 @@ function settledOn(group: readonly number[], items: readonly Work[], run: Hangin
   return centres.some((centre, n) => centre - at[n].w / 2 < from + o.edge - 1e-9) ? null : centres;
 }
 
+/** How far along its wall a work hangs, from the wall's middle, and how far from there the rail over it reaches: it runs `out` from every wall. */
+export const onRail = (work: HungWork, room: PlanRoom, out: number) => ({
+  along: (work.x - room.cx) * work.nz - (work.z - room.cz) * work.nx,
+  reach: (Math.abs(work.nz) > 0.5 ? room.x : room.z) / 2 - out,
+});
+
 /**
  * Where a lamp hangs on its rail when `want` is taken, or the lamps of `taken` hang too near: the nearest place that is `apart` from
- * all of them, within `reach` of the rail's middle where there is one. All in metres along the rail.
+ * all of them, within `reach` of the rail's middle where there is one. A place past the rail's end is its end. All in metres along the rail.
  */
 export function freeOnRail(want: number, taken: readonly number[], reach = Infinity, apart = 0.16): number {
-  const free = [want, ...taken.flatMap((one) => [one - apart, one + apart])].filter((place) => taken.every((one) => Math.abs(place - one) > apart - 1e-6));
+  const free = [Math.min(reach, Math.max(-reach, want)), ...taken.flatMap((one) => [one - apart, one + apart])].filter((place) => taken.every((one) => Math.abs(place - one) > apart - 1e-6));
   const inReach = free.filter((place) => Math.abs(place) <= reach);
   return (inReach.length > 0 ? inReach : free).reduce((best, place) => (Math.abs(place - want) < Math.abs(best - want) ? place : best));
 }

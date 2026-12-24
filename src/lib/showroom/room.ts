@@ -508,6 +508,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     settled: () => readyIf(),
     walks: (picture) => {
       if (options.quality !== "auto" || (!photo.led() && !drawable())) return true;
+      if (!drawn) sizeDrawing();
       // With the fewest dots a walk has, which are a share of those at rest.
       const rest = ratioAt(LEVELS[photoRest()]) / renderer.getPixelRatio();
       const share = Math.min(1, paceFrom(0).share * rest);
@@ -1911,6 +1912,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   for (const work of setup.works) want(pictureOf(work), 0);
   gardenDue = glassAsked();
   wantGarden();
+  sizeDrawing(); // the photoreal look may go first: it is made ready and timed at the size it is drawn in
   photo.light(setup.light ?? null);
 
   return {

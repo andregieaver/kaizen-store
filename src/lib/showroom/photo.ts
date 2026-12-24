@@ -616,7 +616,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /**
    * Lays a floor, and hangs the mirrors. Its picture may have to come first, and programs that know such a room: until all of it is there the
    * room stays as it is, and then everything changes in the same picture. Of several wishes only the last counts. The paint and the polish of
-   * the floor that lies there are numbers, and follow the finger whatever is being made.
+   * the floor that lies there are numbers, and follow the finger whatever is being made, as long as it stays as dull or as shiny as its programs know it.
    */
   async function lay(options: RoomOptions, { tone, rough, mirrors: shine, grain }: Made, mirrors: Mirrors): Promise<void> {
     const mine = (laying += 1);
@@ -627,7 +627,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uFine.value[i].set(shine, grain);
       stale = roundDue = true;
     };
-    if (floor === laid) paints();
+    if (floor === laid && raysIn(options).floor === kind.rays.floor) paints();
     const wanted = kindFor(options);
     // A room that has lost its last mirror goes on with the programs it has.
     if (Object.entries(wanted.words).every(([word, value]) => kind.words[word] === value)) wanted.words = kind.words;
@@ -1375,6 +1375,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       moving?.dispose();
       layer?.dispose();
       shot?.dispose();
+      lined?.dispose();
       for (const target of [dullMet, dullShot, dullSoft]) target?.dispose();
       leaving?.picture.dispose();
     },

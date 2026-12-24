@@ -518,12 +518,12 @@ export type PlaqueKey = keyof typeof PLAQUES;
 /**
  * A plaque's middle from its work's own middle, in metres to the right and up. `w`, `h`: the work on the wall, its frame included; `y`:
  * how high the work's middle hangs; `high`: the plaque's own height; `rows`: works hang above one another on its wall, so a plaque
- * beside its work hangs no higher and no lower than the work does, and one under its work hangs `close` to it.
+ * beside its work hangs no higher and no lower than the work does, a sold work's sticker over it included, and one under its work hangs `close` to it.
  */
 export const plaquePlace = (where: PlaqueKey, w: number, h: number, y: number, high: number, rows = false): { x: number; y: number } => {
   if (where === "below") return { x: (PLAQUE.wide - w) / 2, y: -h / 2 - (rows ? PLAQUE.close : PLAQUE.under) - high / 2 };
   const most = rows ? Math.max(0, (h - high) / 2) : Infinity;
-  return { x: w / 2 + PLAQUE.off, y: Math.min(most, Math.max(-most, PLAQUE.y - y)) };
+  return { x: w / 2 + PLAQUE.off, y: Math.min(Math.max(-most, most - STICKER.gap - STICKER.high), Math.max(-most, PLAQUE.y - y)) };
 };
 /** A sold work's sticker (D1052), over the plaque from its left edge: how high, at most how wide (longer words make it lower), the wall between the two, and how much of its height its picture leaves clear at each edge. */
 export const STICKER = { high: 0.042, wide: 0.26, gap: 0.02, clear: 1 / 32 };

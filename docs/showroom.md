@@ -66,7 +66,9 @@ designs come later.
   starts a trace and never waits for one: saving from inside the room asks at once, and the every-minute pages job asks for every other way a
   page is published, for works that come, go or change their size, and again for one that failed; at most 25 a day for a store and 100 for
   all, about 5 US cents each. Mood, dimmers, lamp colours, shine and grain change on the light that is there, at once. A visitor
-  downloads about 1.8 MB for the room's own light, 0.4 MB for the materials all such rooms share and up to 0.4 MB for its floor; the ordinary look comes first and stays.
+  downloads about 1.8 MB for the room's own light, 0.4 MB for the materials all such rooms share and up to 0.4 MB for its floor. With a graphics
+  card the door waits 4 s for this look alone, and mostly the ordinary one is never drawn (`PHOTO_WAIT`); otherwise the ordinary one comes first
+  and this one is laid over it; without a card, or where it proves too slow, the ordinary one stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
   leaves out exactly that, and `straight.test.ts` holds the two together. The strips over the ledge start out at a twentieth of what their dimmer gives
