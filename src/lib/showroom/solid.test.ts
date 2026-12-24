@@ -6,7 +6,8 @@ import { PLAQUE, PROUD, RAIL_OFFSET, STICKER, type PassageKey, type Triple } fro
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { FAR_ROWS, farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, beam, BENCH, benchPlace, CARD, CLIMATE, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEDGE, LEVER, LIT, long, MOUNT, PIN, PLATES, roofOf, SIGN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
+import { PARTS } from "./slats";
+import { BACKING, beam, BENCH, benchPlace, CARD, CLIMATE, cross, dot, HANDLE, HEAD, HEADS, JAMB, joined, LEAF, leafOf, LEDGE, LEVER, long, MOUNT, PIN, PLATES, roofOf, SIGN, SKIRT, SLAT, SLOT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -161,8 +162,8 @@ describe("the room as solid things", () => {
     expect(up!.piece.stuff).toBe("pane");
   });
 
-  it.each(["black", "slats"] as const)("lights floor and ceiling from behind the edges of the passage's lining (%s), and nothing under a bench", (lining) => {
-    const { plan, solid } = room(20, "black", lining);
+  it("lights floor and ceiling from behind the edges of a passage of black lacquer, and nothing under a bench", () => {
+    const { plan, solid } = room(20, "black", "black");
     const lit = litRoom(solid);
     const { x, h, south, north } = plan.passage!;
     const strips = solid.strips.filter((strip) => strip.group === "strips" && strip.at[2] < south && strip.at[2] > north);
@@ -173,7 +174,7 @@ describe("the room as solid things", () => {
       expect(Math.sign(way[0])).toBe(-Math.sign(at[0]));
       expect(Math.abs(way[1])).toBeGreaterThan(0.95);
       const hit = met(lit, at, way)!;
-      expect(way[1] < 0 ? ["floor"] : lining === "black" ? ["lacquer"] : ["slat", "felt"]).toContain(hit.piece.stuff);
+      expect(hit.piece.stuff).toBe(way[1] < 0 ? "floor" : "lacquer");
       expect(hit.far).toBeLessThan(0.1);
       // Up the lining itself it sends nothing.
       expect(met(lit, at, [0, -Math.sign(way[1]), 0])!.far).toBeLessThan(0.02);
@@ -669,7 +670,7 @@ describe("the room as solid things", () => {
 
   it.each([[true, false], [false, true], [true, true]])("has a socket beside the last post of the entrance wall's glass (west %s, east %s)", (west, east) => {
     const hung = works(6), plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: 1, corners: { west, east } });
-    const { sheets } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside", benches: true });
+    const { sheets } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside", bench: "leather" });
     const sockets = sheets.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === 1).map(({ o, u, v }) => o.map((c, k) => c + (u[k] + v[k]) / 2));
     const beside = plan.corners.flatMap(({ x, z, wide }) => sockets.filter(([a, , b]) => Math.abs(b - z) < 0.05 && Math.abs(Math.abs(a - x) - wide - 0.46) < 0.01));
     expect(beside).toHaveLength(1);
@@ -744,10 +745,10 @@ describe("the room as solid things", () => {
   it("lets the grain of every slat run its length", () => {
     const { solid } = room(12, "black", "slats");
     const slats = litRoom(solid).pieces.filter((piece) => piece.stuff === "slat");
-    expect(slats.length).toBeGreaterThan(400);
-    // The pattern's first way is along the grain (`photo-shaders.ts`): it has to be the slat's long way.
+    expect(slats.length).toBeGreaterThan(300);
+    // The pattern's first way is along the grain (`photo-shaders.ts`): it has to be the slat's long way, and that of the broad boards at both ends.
     for (const { u, v, at } of slats) {
-      expect(long(u)).toBeGreaterThan(20 * long(v));
+      expect(long(u)).toBeGreaterThan(10 * long(v));
       expect(at[2]).toBeCloseTo(long(u), 6);
     }
   });
@@ -844,34 +845,39 @@ describe("what lies that way", () => {
 });
 
 describe("the passage's slats from afar", () => {
-  it("names where the light of each lies: its front and both flanks, on the left, on the right and overhead", () => {
+  const NEXT = SLAT.wide + SLAT.gap;
+
+  it("names where the light of each lies: its front and both flanks, on the left and on the right, and of the boards across the two mouths", () => {
     const { plan, solid } = room(12, "black", "slats");
     const lit = litRoom(solid);
     const far = farSlats(lit)!;
-    const { x, h } = plan.passage!;
-    expect([far.half, far.high]).toEqual([x / 2, h]);
+    const { x, h } = plan.passage!, outer = x / 2 - JAMB.out + JAMB.wide;
+    expect([far.half, far.high]).toEqual([x / 2, expect.closeTo(h, 9)]);
     expect(far.values).toHaveLength(far.count * FAR_ROWS * 4);
     // How far along a slat the shader takes a place to be.
-    const words = new Function("over", "p", "uLining", `const clamp = (v, a, b) => Math.min(Math.max(v, a), b); return ${/float along = (clamp\(over .+?);/.exec(PHOTO_FRAGMENT)![1]};`);
+    const words = new Function("lies", "p", "uLining", `const clamp = (v, a, b) => Math.min(Math.max(v, a), b); return ${/float alongSlat\(.+?\{ return (clamp\(.+?);/.exec(PHOTO_FRAGMENT)![1]};`);
     const ways: Triple[] = [[1, 0, 0], [-1, 0, 0], [0, -1, 0]];
     for (let row = 0; row < 9; row += 1) {
-      const lining = Math.floor(row / 3);
+      const lining = Math.floor(row / 3), across = lining === 2;
       const way: Triple = row % 3 === 0 ? ways[lining] : [0, 0, row % 3 === 1 ? -1 : 1];
-      for (const k of [0, 7, far.count - 1]) {
+      // The first and the last are the jambs, one board each, and are never drawn as slats seen from afar. Only they have a board across.
+      for (const k of across ? [0, far.count - 1] : [1, 7, far.count - 2]) {
         const [s, t, ds, dt] = far.values.slice((row * far.count + k) * 4);
         for (const along of [0, 0.3, 1]) {
           // The place told for a slat that far along is on the piece of it that faces that way, just there.
-          const place: Triple = lining === 2 ? [(2 * along - 1) * (far.half + LIT.deep), 0, 0] : [0, LIT.high + along * (h - 2 * LIT.high), 0];
-          expect(words(lining === 2, { x: place[0], y: place[1] }, { y: far.half, z: far.high })).toBeCloseTo(along, 3);
+          const place: Triple = across ? [(2 * along - 1) * outer, 0, 0] : [0, SLAT.clear + along * (h + SLOT.top - SLAT.clear), 0];
+          expect(words(lining, { x: place[0], y: place[1] }, { y: far.half, z: far.high })).toBeCloseTo(along, 3);
           const piece = lit.pieces.find((one) => {
             if (one.stuff !== "slat" || dot(facing(one), way) < 0.99) return false;
             const [x0, y0, w, high] = lightPlace(one.rect!, lit.size);
             const [a, b] = [(s + ds * along - x0) / w, (t + dt * along - y0) / high];
             if (Math.min(a, b) < -1e-4 || Math.max(a, b) > 1 + 1e-4) return false;
             const on = at(one, a, b);
-            const middle = far.first + k * (SLAT.wide + SLAT.gap);
+            if (across) return on[1] > h - 0.01 && Math.abs(on[0] - place[0]) < 1e-3 && on[2] < far.first + (far.count / 2) * NEXT === (k === 0);
             const beside = way[2] === 0 ? 0 : (way[2] * SLAT.wide) / 2;
-            return Math.abs(on[2] - middle - beside) < 1e-4 && (lining === 2 ? Math.abs(on[0] - place[0]) < 1e-3 : Math.abs(on[1] - place[1]) < 1e-3 && Math.sign(on[0]) === (lining === 0 ? -1 : 1));
+            // Of a flank it is the light near its front, where one sees it past the next slat.
+            const down = way[2] === 0 ? 0 : 0.2 * SLAT.deep;
+            return Math.abs(on[2] - far.first - k * NEXT - beside) < 1e-4 && Math.abs(on[1] - place[1]) < 1e-3 && Math.abs(on[0] - (lining === 0 ? -1 : 1) * (x / 2 + down)) < 1e-4;
           });
           expect(piece, `row ${row}, slat ${k}, ${along} along`).toBeDefined();
         }
@@ -884,11 +890,11 @@ describe("the passage's slats from afar", () => {
     for (const count of [12, 20, 31]) {
       const lit = litRoom(room(count, "black", "slats").solid);
       const far = farSlats(lit)!;
-      const slats = lit.pieces.filter((one) => one.stuff === "slat");
-      expect(slats).toHaveLength(9 * far.count);
+      const slats = lit.pieces.filter((one) => one.stuff === "slat").slice(0, PARTS * far.count);
       slats.forEach((one, i) => {
-        const ends = [at(one, 0, 0), at(one, 1, 1)].map(([, , z]) => Math.floor((z - far.first) / (SLAT.wide + SLAT.gap) + 0.5));
-        expect(ends).toEqual([Math.floor(i / 9), Math.floor(i / 9)]);
+        // As the shader does: whatever lies past the first or the last belongs to it, for the jambs are broader.
+        const numbers = [at(one, 0, 0), at(one, 1, 1)].map(([, , z]) => Math.min(far.count - 1, Math.max(0, Math.floor((z - far.first) / NEXT + 0.5))));
+        expect(numbers).toEqual([Math.floor(i / PARTS), Math.floor(i / PARTS)]);
       });
     }
   });

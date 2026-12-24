@@ -24,10 +24,13 @@ describe("the oak", () => {
       told[i % 3] += ((SCANNED[i % 3] / GRAINED.more) * (light[v] / SCANNED[i % 3]) ** GRAINED.power * 3) / data.length;
     });
     const options = room({ passage: "slats" });
-    // The slats are oiled, more golden and a little lighter: by less than a fifth. Their grain is told more strongly than the picture has it, and must not make them lighter still.
-    const oiled = madeOf(options).slat.tone.map((v, i) => v * told[i]), level = (v: readonly number[]) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
-    expect(level(oiled) / level(tracedColours(options).slat!)).toBeGreaterThan(1.05);
-    expect(level(oiled) / level(tracedColours(options).slat!)).toBeLessThan(1.2);
+    // The light is worked out with the oak as it is drawn. Its grain is told more strongly than the picture has it, and must not make it lighter or darker than that.
+    const slat = tracedColours(options).slat!;
+    madeOf(options).slat.tone.forEach((v, i) => expect((v * told[i]) / slat[i], "red green blue".split(" ")[i]).toBeCloseTo(1, 1.5));
+    // Oiled oak that nobody has sat on: a good deal lighter than what a room's light is asked for with where nothing in it is of that.
+    const level = (v: readonly number[]) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2], elsewhere = tracedColours(room({ passage: "black" })).slat!;
+    expect(level(slat) / level(elsewhere)).toBeGreaterThan(1.4);
+    expect(level(slat) / level(elsewhere)).toBeLessThan(1.7);
     told.forEach((v, i) => expect(v / sum[i]).toBeCloseTo(1, 1.7));
   });
 

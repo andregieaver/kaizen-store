@@ -37,8 +37,12 @@ interface Mood {
   seen: number | { up: Triple; low: Triple };
   /** How strong the lamps are beside it, as each starts out and turned all the way up: a spot gives the middle of its work 1 where a white wall in the sky's light gets about 0.1. */
   lamps: Record<LampKey, Pair>;
-  /** The strips in a passage share the dimmer of those on the ledges, but start out at this: those are hidden from whoever stands in the room, and into these one looks. */
-  passage: number;
+  /**
+   * The strips in the slots over a passage's slats, as they start out and full up: they share the dimmer of those on the ledges. After sunset their light is what one sees of the passage from the rooms: half of what a
+   * spot gives its work at the head of the wood, and next to nothing at its foot. By day it is as strong as the day itself a foot further down, and gone at the height of a door's handle: without it the wood was as
+   * flat as a picture of wood.
+   */
+  passage: Pair;
   /** The camera: how much of the light's own colour it takes for white, how bright a white wall in the light the works hang in comes out, how much deeper than they are it shows the shadows (1: as they are), how much what is bright glows, how many times more so what is as bright as the sky, how much closer round it most of that lies, and how much darker its corners are. */
   white: number;
   bright: number;
@@ -54,9 +58,9 @@ interface Mood {
  * and a bench that stands in it throws a shadow. In the evening it is all the lamps'.
  */
 export const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.2, 0.24], halo: [0, 0.0095] }, passage: 0.2, white: 0.94, bright: 1.15, deep: 1.3, glow: 0.01, beyond: 9, close: 30, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0095, 0.011, 0.0136], low: [0.0199, 0.0169, 0.0179] }, lamps: { spots: [1, 1.56], strips: [0.1, 0.3], halo: [0, 0.028] }, passage: 0.015, white: 0.5, bright: 1.3, deep: 1, glow: 0.04, beyond: 0, close: 400, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, passage: 0.002, white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, beyond: 0, close: 400, corners: 0.08 },
+  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.2, 0.24], halo: [0, 0.0095] }, passage: [0.009, 0.04], white: 0.94, bright: 1.15, deep: 1.3, glow: 0.01, beyond: 9, close: 30, corners: 0.03 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0095, 0.011, 0.0136], low: [0.0199, 0.0169, 0.0179] }, lamps: { spots: [1, 1.56], strips: [0.1, 0.3], halo: [0, 0.028] }, passage: [0.02, 0.055], white: 0.5, bright: 1.3, deep: 1, glow: 0.04, beyond: 0, close: 400, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, passage: [0.006, 0.02], white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, beyond: 0, close: 400, corners: 0.08 },
 };
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
@@ -71,6 +75,8 @@ export interface PhotoLook {
   /** What each kind of light on the sheets is multiplied by, and in place of the strips' what lies in the passage has from its own. */
   lights: Record<LightName, Triple>;
   passage: Triple;
+  /** On which sheet the passage's own strips are: with the ledges', or over slats with the lamps behind the frames. */
+  beside: LightName;
   /** What falls straight from the sun, on what faces it; the spots' own is as `lights` has it. */
   sun: Triple;
   /** What is seen of the sky through the roof's glass, and its haze. */
@@ -107,7 +113,7 @@ const LEDGE = 0.2;
  * half dark further in, over walls that the lamps light, and what no lamp points at is not black, as it is in no photograph of a gallery. Turned all the
  * way up they make the ceiling as bright as the walls, and that is a shop's or a hotel's. In the spotlights' own mood they hardly shine.
  * The strips at the foot and the head of black lacquer start out dark: even a breath of light is a bright line there, and nobody sees where from.
- * Those of oak slats do so by day alone, when nobody has them on.
+ * Those over oak slats are out of sight, and on from the start. A painted passage has none: what lies in it has as much of the ledges' light as reaches it.
  *
  * By day the strips under the ceiling are on. The sky lights a floor and what stands under the roof, and leaves the ceiling beside it and the tops of
  * the walls grey: museums light theirs from the ledge then, in the white of the day itself, unless the owner has chosen a colour for them.
@@ -122,12 +128,13 @@ export function photoLook(options: RoomOptions): PhotoLook {
     return by(key === "strips" && mood.sun[1] > 0 && own === colour ? DAY_WHITE : amounts(own), first * Math.min(1, options[key] / level) ** 2 + (most - first) * Math.max(0, (options[key] - level) / (1 - level)) ** 2);
   };
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
-  const passage = lamp("strips", [options.passage === "black" || (options.passage === "slats" && mood.sun[1] > 0) ? 0 : mood.passage, mood.lamps.strips[1]]);
+  const passage = options.passage === "slats" ? lamp("strips", mood.passage) : options.passage === "black" ? lamp("strips", [0, mood.lamps.strips[1]]) : strips;
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
   return {
     lights: { sky, sun: by(sun, THROWN), spots, strips, halo },
     passage,
+    beside: options.passage === "slats" ? "halo" : "strips",
     sun: by(sun, SUN),
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
     haze: mood.haze,
@@ -349,8 +356,8 @@ function floorTone(options: RoomOptions): Triple {
 const OAK: Triple = [0.42, 0.29, 0.17];
 /** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
 export const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
-/** The passage's slats are oiled and never sat on or washed: more golden than oak for a room's light is taken to be, and a sixth lighter. That is little enough for the light that lies on them. */
-const OILED = ([0.5, 0.335, 0.182] as const).map((v, i) => v / SCANNED[i]) as Triple;
+/** The passage's slats and jambs are of oak as it is when it was only planed and given a clear oil: half as light again as oak for a room's light was taken to be, and paler than honey. */
+const OILED: Triple = [0.64, 0.45, 0.275];
 
 /** The paint of rails, lamps and roof bars where they are white (`whiteMetal`), beside the black metal it takes the place of (`madeOf`). The tracer is told of black ones either way: so little paint is nothing to a room's light. */
 const LACQUERED: Triple = [63.3, 62.5, 60.8];
@@ -382,8 +389,8 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     floor: plain(floorTone(options), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
     gap: plain([0.01, 0.01, 0.01], 0.9, 0),
     lacquer: plain([0.004, 0.004, 0.004], 0.02, 0.0465),
-    slat: plain(OILED, 0.5),
-    felt: plain([0.012, 0.012, 0.012], 1, 0),
+    slat: plain(OILED.map((v, i) => v / SCANNED[i]) as Triple, 0.5),
+    felt: plain([0.115, 0.112, 0.108], 1, 0),
     metal: plain([0.012, 0.012, 0.012], 0.42),
     rubber: plain([0.01, 0.01, 0.01], 0.8),
     steel: plain([0.02, 0.019, 0.018], 0.38, 0.05),
@@ -416,13 +423,13 @@ export const tracedThrough = (options: RoomOptions): Partial<Record<Stuff, Tripl
 /** The colours the light is traced with: what every stuff throws back at the room. `blinds`: whether any hang in it. */
 export function tracedColours(options: RoomOptions, blinds = false): Partial<Record<Stuff, Triple>> {
   const made = madeOf(options);
-  // In a room without a bench its seat is told as the oak it once was: light is kept by all it was asked with, and nobody is to make it anew for what is not there.
-  const wooden = new Set<Stuff>(["slat", ...(options.bench === "none" ? (["seat"] as const) : []), ...(FRAME_LOOKS[options.frames].grain ? (["frame"] as const) : [])]);
+  // In a room without a bench its seat is told as the oak it once was, and slats where there are none: light is kept by all it was asked with, and nobody is to make it anew for what is not there.
+  const wooden: Partial<Record<Stuff, Triple>> = { slat: options.passage === "slats" ? OILED : OAK, ...(options.bench === "none" ? { seat: OAK } : {}), ...(FRAME_LOOKS[options.frames].grain ? { frame: OAK } : {}) };
   const unlit = new Set<Stuff>(["strip", "lens", "pane", "window", "joint", "blind"]);
   const lit = STUFFS.filter((stuff) => !unlit.has(stuff));
   // No paint throws back more than this, whatever its colour is written as.
   return {
-    ...Object.fromEntries(lit.map((stuff) => [stuff, (wooden.has(stuff) ? OAK : made[stuff].tone).map((v) => Math.round(Math.min(v, 0.86) * 1e4) / 1e4)])),
+    ...Object.fromEntries(lit.map((stuff) => [stuff, (wooden[stuff] ?? made[stuff].tone).map((v) => Math.round(Math.min(v, 0.86) * 1e4) / 1e4)])),
     ...(blinds ? { blind: whole(clothOf(options).back) } : {}),
   };
 }

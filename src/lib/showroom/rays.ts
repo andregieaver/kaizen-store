@@ -2,10 +2,10 @@
 // pictures of numbers that the photoreal look's shader reads (`photo-shaders.ts`). A ray opens only the boxes it goes through, so a
 // reflection asks after a dozen of the room's two thousand pieces. Pure arithmetic, no three.js.
 
-import { cross, dot, long, STUFFS, times } from "./solid";
+import { cross, dot, long, SLAT, SLOT, STUFFS, times } from "./solid";
 import type { LitRoom, Piece } from "./light-map";
 import type { Triple } from "./options";
-import { slatsIn } from "./slats";
+import { PARTS, slatsAmong, slatsIn } from "./slats";
 import { lightPlace } from "./straight";
 import type { DrawnPiece } from "./straight";
 
@@ -136,8 +136,9 @@ export function raysOf(pieces: readonly DrawnPiece[]): Rays {
 export const FAR_ROWS = 15;
 /** Where the light of each of the passage's slats lies, for when they are seen from so far that several meet in one dot, and what is each one's own. */
 export interface FarSlats {
-  /** A dot for each slat, in nine rows: its front and its two flanks, on the left, on the right and overhead. In each where its light starts, in its middle, and how far it is to its end.
-   *  Then three rows of each one's own tone and chance number, and three of its knot, its pale edge, how far its middle is off its place and half its breadth (slats.ts). */
+  /** A dot for each slat, in nine rows: its front and its two flanks, on the left and on the right, and of the boards across the two mouths, which are the first and the last. In each where its light starts,
+   *  in its middle, and how far it is to its end. Then three rows of each one's own tone and chance number, before whose point stands how high it is put together, in centimetres; and three of its pale edge,
+   *  how far its middle is off its place, half its breadth and that joint in metres (slats.ts). */
   values: Float32Array<ArrayBuffer>;
   count: number;
   /** The first slat's middle, half the passage's width between them, and its height. */
@@ -146,25 +147,31 @@ export interface FarSlats {
   high: number;
 }
 
+/** How far down a flank its light is read: one sees no more of it than the next slat lets one, and behind that it falls off fast. */
+const DOWN = 0.2;
+
 export function farSlats(room: Pick<LitRoom, "pieces" | "size">): FarSlats | null {
-  const slats = room.pieces.filter((piece) => piece.stuff === "slat");
-  if (slats.length === 0) return null;
-  const count = slats.length / 9;
+  const oak = room.pieces.filter((piece) => piece.stuff === "slat"), count = slatsAmong(oak);
+  if (count === 0) return null;
   const values = new Float32Array(count * FAR_ROWS * 4);
-  slats.forEach(({ rect, u, v }, i) => {
+  oak.forEach(({ rect, o, u, v }, i) => {
+    // After the slats comes the rest of the jambs: of that the boards across, for their edges' sake.
+    const [k, row] = i < count * PARTS ? [Math.floor(i / PARTS), i % PARTS] : [i < (count + 1) * PARTS ? 0 : count - 1, (i % PARTS) + 6];
+    if (row > 8) return;
     const [x, y, w, h] = lightPlace(rect!, room.size);
-    const lies = long(u) > long(v);
-    const way = lies ? u : v;
+    const lies = long(u) > long(v), [way, short] = lies ? [u, v] : [v, u];
     // From the floor up, and overhead from the left to the right.
     const [start, go] = way[0] + way[1] > 0 ? [0, 1] : [1, -1];
-    values.set(lies ? [x + start * w, y + h / 2, go * w, 0] : [x + w / 2, y + start * h, 0, go * h], ((i % 9) * count + Math.floor(i / 9)) * 4);
+    const down = row > 5 || Math.abs(short[0]) < 1e-6 ? 0.5 : Math.abs(o[0]) < Math.abs(o[0] + short[0]) ? DOWN : 1 - DOWN;
+    values.set(lies ? [x + start * w, y + down * h, go * w, 0] : [x + down * w, y + start * h, 0, go * h], (row * count + k) * 4);
   });
   slatsIn(room.pieces)!.forEach((side, lies) =>
-    side.forEach(({ tone, luck, knot, sapwood, edges: [a, b] }, k) => {
-      values.set([...tone, luck], ((9 + lies) * count + k) * 4);
-      values.set([knot, sapwood, (a + b) / 2, (b - a) / 2], ((12 + lies) * count + k) * 4);
+    side.forEach(({ tone, luck, joint, sapwood, edges: [a, b] }, k) => {
+      values.set([...tone, joint > 0 ? 100 * joint : luck], ((9 + lies) * count + k) * 4);
+      values.set([sapwood, (a + b) / 2, (b - a) / 2, joint], ((12 + lies) * count + k) * 4);
     }),
   );
-  const [left, over] = [slats[0], slats[6]];
-  return { values, count, first: left.o[2] + (left.u[2] + left.v[2]) / 2, half: -left.o[0], high: over.o[1] };
+  // The first of all is a jamb, broader than the slats, and stands before them: so what these have in common is told by the second.
+  const { o, u, v } = oak[PARTS];
+  return { values, count, first: o[2] + (u[2] + v[2]) / 2 - SLAT.wide - SLAT.gap, half: -o[0], high: Math.max(o[1], o[1] + u[1] + v[1]) - SLOT.top };
 }

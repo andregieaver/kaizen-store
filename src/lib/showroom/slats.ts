@@ -2,21 +2,24 @@
 // from boards of its own and oiled by itself: where two meet the tone jumps and the gap is a hair too wide or too narrow. Within a panel no slat is quite
 // like the one beside it. What is each slat's own is worked out here once, so that the same slat looks the same from near, from afar, in a mirror and to every visitor.
 
-import { REVEAL } from "./options";
 import type { Pair, Triple } from "./options";
-import { add, INSIDE, long, SLAT, times } from "./solid";
+import { add, SLAT, times } from "./solid";
 import type { Sheet } from "./solid";
 
 /** How many slats a panel has. */
 export const PANEL = 12;
-/** How many of the first panel's were sawn off, on the left, on the right and overhead: a fitter begins where he likes. */
+/** How many of the first panel's were sawn off, on the left and on the right: a fitter begins where he likes. The third is of the boards across the two mouths, which are no panel. */
 const BEGINS = [2, 4, 0];
-/** How far a panel is off its place at most, and a slat on it, to either side; how far a slat stands out or back, and one in fourteen that has come loose; and how far its top is aside of its foot. In metres. */
-export const OFF = { panel: 0.0012, own: 0.0005, out: 0.0003, loose: 0.0017, lean: 0.0009 };
-/** The strips of solid oak that hide where the panels end stand so far before the slats, with a joint so wide to the plaster, and those on the sides reach from so far over the floor to so far under the slats overhead. */
-export const STRIP = { out: 0.002, joint: 0.0025, foot: 0.002, head: 0.006 };
-/** The parts of a slat in the list of pieces: its face and its two flanks, on the left, on the right and overhead. */
-const PARTS = 9;
+/** How far a panel is off its place at most, and a slat on it, to either side; how far a slat stands out or back, and one in six that was glued badly or has come loose; how much further out than the other one of
+ * its edges is, for none was glued quite flat; how far its top is aside of its foot; and how much too long or too short a panel was sawn, and half as much askew. In metres. */
+export const OFF = { panel: 0.0012, own: 0.0008, out: 0.0004, loose: 0.0015, turn: 0.0009, lean: 0.0009, sawn: 0.0028 };
+/** One slat in so many was put together from two lengths, which meet between these two heights; the upper one is of another board, and so much darker or lighter at most (`ownOak` in wood.ts). */
+export const JOINT = { one: 5, from: 0.45, to: 2.15, off: 0.16 };
+/** The boards of the two jambs, at the second room's mouth and at the first's: how much lighter each is than the lining, on the left, on the right and across, and how much redder. No two are from one tree. */
+const BOARDS: Pair[][] = [[[1.06, 0.012], [0.97, -0.01], [1.02, 0]], [[0.96, -0.012], [1.08, 0.014], [1.01, 0.004]]];
+/** The parts of a slat in the list of pieces: its face and its two flanks, on the left and on the right. After the last slat comes what is left of the jambs at the two mouths, for each as many parts: the
+ * board across with its two edges, and all three boards' outer sides. */
+export const PARTS = 6;
 
 export interface OwnSlat {
   /** How much lighter, and how much redder or greyer, it is than the lining on the whole. */
@@ -24,13 +27,17 @@ export interface OwnSlat {
   /** A chance number for all else, and which of its panel's slats it is. */
   luck: number;
   inPanel: number;
-  /** How far up it has a knot (along from the left overhead), and how broad the pale wood from under the bark is along its edge; below nothing where it has none. In metres. */
-  knot: number;
+  /** How broad the pale wood from under the bark is along its edge, in metres; below nothing where it has none. */
   sapwood: number;
-  /** Where its two edges are, from the middle of its place; how far it stands out of the lining's face; and how far its top is aside of its foot. */
+  /** How high up it two lengths of wood meet; nothing where it is of one piece. In centimetres it ends in the slat's chance number, which so goes to the shader with it. */
+  joint: number;
+  /** Where its two edges are, from the middle of its place; how far it stands out from where its light was worked out, and its second edge further than its first; how far its top is aside of its foot; and how much
+   *  higher than there its foot and its top are. */
   edges: Pair;
   out: number;
+  turn: number;
   lean: number;
+  ends: Pair;
 }
 
 /** A chance number for the k-th slat of a side and for one use, the same on every device. */
@@ -42,29 +49,35 @@ function luck(side: number, k: number, use: number): number {
 }
 
 /**
- * Of so many slats a side: those on the left, on the right and overhead. On the whole a side is neither lighter nor darker than its light was worked out with.
- * spare: how much room is left between the last slat and the plaster at each end. The strip that hides it is one with that slat.
+ * Of so many slats a side: those on the left and on the right; and as many again, of which only the first and the last are there, the boards across the two mouths. On the whole a side is neither lighter nor darker than its light was worked out with.
+ * more: how much broader the first and the last are, which are the jambs at the two mouths.
  */
-export function ownSlats(count: number, spare: number): OwnSlat[][] {
+export function ownSlats(count: number, more: number): OwnSlat[][] {
   return BEGINS.map((off, side) => {
     const slats = Array.from({ length: count }, (_, k): OwnSlat => {
       const panel = 1000 + Math.floor((k + off) / PANEL);
       const [light, hue, moved] = [0, 1, 2].map((use) => 2 * luck(side, panel, use) - 1);
       const [own, other, aside, out, lean] = [0, 1, 7, 8, 9].map((use) => 2 * luck(side, k, use) - 1);
       const end = k === 0 ? -1 : k === count - 1 ? 1 : 0;
-      // Most differ by a little, one in ten by a lot: dark as heartwood, or pale. The strips at the ends are from another tree.
-      const level = (1 + 0.08 * light) * (1 + own * (0.1 + 0.14 * own ** 4)) * (end ? 1.14 : 1);
-      const warm = 0.03 * hue + 0.035 * other;
-      const by = OFF.panel * moved + OFF.own * aside, wide = SLAT.wide / 2, more = Math.max(spare - STRIP.joint, 0);
+      // The panels were oiled on different days. In one, most slats differ by a little and one in ten by a lot: dark and brown as heartwood, or pale. A few had to be replaced, and are new: paler than the others
+      // and greyer, for no light has tanned them yet.
+      const fresh = luck(side, k, 13) < 0.05 ? 1 : 0, board = BOARDS[k === 0 ? 0 : 1][side];
+      const level = end ? board[0] : (1 + 0.1 * light) * (1 + own * (0.05 + 0.15 * own ** 4)) * (1 + 0.15 * fresh);
+      const warm = end ? board[1] : 0.03 * hue + 0.015 * other - 0.05 * own ** 3 - 0.06 * fresh;
+      const by = OFF.panel * moved + OFF.own * aside, wide = SLAT.wide / 2;
+      const two = !end && luck(side, k, 3) < 1 / JOINT.one, chance = luck(side, k, 2), inPanel = (k + off) % PANEL;
+      const [foot, top] = [14, 15].map((use) => OFF.sawn * (2 * luck(side, panel, use) - 1 + (2 * luck(side, panel, use + 2) - 1) * (inPanel / (PANEL - 1) - 0.5)) + 0.6 * OFF.own * (2 * luck(side, k, use) - 1));
       return {
         tone: [level * (1 + warm), level, level * (1 - 1.7 * warm)],
-        luck: luck(side, k, 2),
-        inPanel: (k + off) % PANEL,
-        knot: luck(side, k, 3) < 0.055 ? 0.3 + 1.9 * luck(side, k, 4) : -9,
-        sapwood: luck(side, k, 5) < 0.13 ? 0.006 + 0.008 * luck(side, k, 6) : -1,
+        luck: end ? 0.4 + 0.2 * chance : chance,
+        inPanel,
+        sapwood: !end && !two && luck(side, k, 5) < 0.13 ? 0.006 + 0.008 * luck(side, k, 6) : -1,
+        joint: two ? (Math.floor(100 * (JOINT.from + (JOINT.to - JOINT.from) * luck(side, k, 4))) + chance) / 100 : 0,
         edges: end ? [-wide - (end < 0 ? more : 0), wide + (end > 0 ? more : 0)] : [by - wide, by + wide],
-        out: end ? STRIP.out : luck(side, k, 10) < 0.07 ? OFF.loose : OFF.out * out,
+        out: end ? 0 : luck(side, k, 10) < 1 / 6 ? OFF.loose * (luck(side, k, 12) < 0.6 ? 1 : -1) : OFF.out * out,
+        turn: end ? 0 : OFF.turn * (2 * luck(side, k, 18) - 1),
         lean: end ? 0 : OFF.lean * lean,
+        ends: end ? [0, 0] : [foot, top],
       };
     });
     const mean = [0, 1, 2].map((c) => slats.reduce((sum, { tone }) => sum + tone[c], 0) / count);
@@ -72,38 +85,33 @@ export function ownSlats(count: number, spare: number): OwnSlat[][] {
   });
 }
 
+/** How many slats a side has in a room of these pieces of oak, with the jambs at both ends. */
+export const slatsAmong = (oak: readonly unknown[]) => Math.max(oak.length / PARTS - 2, 0);
+
 /** What is each slat's own in a room of these pieces, or nothing where it has no slats. */
-export function slatsIn(pieces: readonly Pick<Sheet, "stuff" | "o" | "u" | "v">[]): OwnSlat[][] | null {
-  const slats = pieces.filter(({ stuff }) => stuff === "slat"), cloth = pieces.find(({ stuff }) => stuff === "felt");
-  if (!cloth || slats.length === 0) return null;
-  const middle = ({ o, u, v }: Pick<Sheet, "o" | "u" | "v">) => o[2] + (u[2] + v[2]) / 2;
-  // The cloth runs from doorway to doorway, and the slats stand in the middle of it.
-  const [first, all] = [middle(slats[0]), middle(cloth)];
-  return ownSlats(slats.length / PARTS, Math.abs(cloth.u[2] + cloth.v[2]) / 2 + INSIDE - REVEAL - Math.abs(first - all) - SLAT.wide / 2);
+export function slatsIn(pieces: readonly Pick<Sheet, "stuff" | "u" | "v">[]): OwnSlat[][] | null {
+  const oak = pieces.filter(({ stuff }) => stuff === "slat");
+  return oak.length === 0 ? null : ownSlats(slatsAmong(oak), Math.abs(oak[0].u[2] + oak[0].v[2]) - SLAT.wide);
 }
 
 /**
- * The pieces as the fitter left them. The room is reckoned, and its light traced, with every slat plumb, in line and as far from the next as all are; drawn, each has its own edges, stands out or back by a hair
- * and leans a little, and the last at each end is one with the strip that closes the lining. What its light misses by is a millimetre or two.
+ * The pieces as the fitter left them. The room is reckoned, and its light traced, with every slat plumb, in line, as long and as far from the next as all are; drawn, each has its own edges, stands out or back by a
+ * hair and leans a little, and no panel ends quite where the next one does. What its light misses by is a few millimetres. The jambs are joiner's work, and stay.
  */
-export function asHung<P extends Pick<Sheet, "stuff" | "o" | "u" | "v" | "at">>(pieces: readonly P[]): readonly P[] {
+export function asHung<P extends Pick<Sheet, "stuff" | "o" | "u" | "v">>(pieces: readonly P[]): readonly P[] {
   const own = slatsIn(pieces);
   if (!own) return pieces;
-  const slats = pieces.filter(({ stuff }) => stuff === "slat"), count = own[0].length, high = slats[6].o[1];
+  const oak = pieces.filter(({ stuff }) => stuff === "slat"), count = own[0].length;
   let i = -1;
   return pieces.map((piece) => {
     if (piece.stuff !== "slat") return piece;
     i += 1;
-    const [k, lies] = [Math.floor(i / PARTS), Math.floor((i % PARTS) / 3)];
-    const { edges, out, lean } = own[lies][k], up = lies === 2 ? 0 : 1, strip = (k === 0 || k === count - 1) && up === 1;
-    const face = slats[k * PARTS + lies * 3], [from, to] = [face.o, add(add(face.o, face.u), face.v)];
-    const [foot, top, middle] = [Math.min(from[up], to[up]), Math.max(from[up], to[up]), (from[2] + to[2]) / 2];
-    const placed = (p: Triple): Triple => {
-      const far = (p[up] - foot) / (top - foot), z = middle + edges[p[2] < middle ? 0 : 1] + lean * (far - 0.5);
-      if (lies === 2) return [p[0], p[1] - out, z];
-      return [p[0] + (lies === 0 ? out : -out), strip ? STRIP.foot + far * (high - STRIP.head - STRIP.foot) : p[1], z];
-    };
-    const o = placed(piece.o), [u, v] = [piece.u, piece.v].map((edge) => add(placed(add(piece.o, edge)), times(o, -1)));
-    return { ...piece, o, u, v, at: [piece.at[0], piece.at[1], (piece.at[2] * long(u)) / long(piece.u), (piece.at[3] * long(v)) / long(piece.v)] };
+    const k = Math.floor(i / PARTS), lies = Math.floor((i % PARTS) / 3);
+    if (k === 0 || k >= count - 1) return piece;
+    const { edges, out, turn, lean, ends } = own[lies][k], { o: from, u, v } = oak[k * PARTS + lies * 3], to = add(add(from, u), v);
+    const [foot, high, middle] = [Math.min(from[1], to[1]), Math.abs(to[1] - from[1]), (from[2] + to[2]) / 2];
+    const placed = ([x, y, z]: Triple): Triple => [x + (lies === 0 ? 1 : -1) * (out + (z < middle ? -0.5 : 0.5) * turn), y + ends[y < foot + high / 2 ? 0 : 1], middle + edges[z < middle ? 0 : 1] + lean * ((y - foot) / high - 0.5)];
+    const o = placed(piece.o), beside = (edge: Triple) => add(placed(add(piece.o, edge)), times(o, -1));
+    return { ...piece, o, u: beside(piece.u), v: beside(piece.v) };
   });
 }
