@@ -6,9 +6,9 @@
 // A sheet is a flat four-sided piece: a corner (`o`) and its two edges (`u` and `v`), seen from the side `u × v` points to. A place on it
 // is told as (s, t), each from 0 to 1 along those edges.
 
-import { BARE, builtStretch, FRAMES, freeOnRail, matWidth, onRail, wallsOf } from "./hanging";
+import { BARE, BENCH_HALF, benchesOf, builtStretch, FRAMES, freeOnRail, matWidth, onRail, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
-import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, panesAlong, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, SEAT_HIGH, WELL_DEEP } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, panesAlong, PASSAGES, PHOTO_BENCHES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP } from "./options";
 import type { CeilingKey, Pair, PassageKey, PlaqueKey, RoofKey, RoomBench, Triple } from "./options";
 import { allGlass, glassOf, glassSheets } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
@@ -24,8 +24,8 @@ export const STUFFS = [
   "felt", // and the black cloth behind them
   "metal", // rails, lamps and glazing bars: black anodised aluminium
   "rubber", // the gasket between a pane and its bar
-  "steel", // the legs of a bench
-  "seat", // and its oak seat
+  "steel", // the black profiles at a lined passage's edges, and what a bench stands on (BRIGHT)
+  "seat", // the cushion of a bench
   "frame", // a work's frame
   "mount", // the card round a work
   "work", // the work itself
@@ -86,7 +86,7 @@ export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: 
 export interface SolidWork { width: number; height: number; bare: boolean }
 export interface SolidChoices extends BlindsAsked {
   frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey; roof?: RoofKey;
-  /** Benches, which no room asks for yet: people who looked but once at one of ours took it for a model, in a room they otherwise believed (D1080). */
+  /** Whether benches stand in it: as in every room of this look (`PHOTO_BENCHES`), unless it is told. */
   benches?: boolean;
 }
 export interface Solid {
@@ -124,10 +124,14 @@ export const CARD = { thick: 0.003, high: PLAQUE.high };
 /** The passage's oak slats: so wide, so far apart and standing so far off the cloth behind them. */
 export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.022 };
 /**
- * A bench of this look: so many oak planks side by side, so much air between two of them and so thick, on two loops of flat steel tube under a plate. The loops stand
- * so far from the bench's middle and reach so far across it, so broad along it and so thick, on strips of felt that hold them so far off the floor.
+ * A bench of this look: a cushion of black leather, stitched and buttoned into squares, in a flat edge of steel, on four round legs just within its corners. Half of what it measures across and along,
+ * how high it is, how thick its cushion and how many squares that has each way; how high the steel edge is, how thick, and how far in from the cushion's side; where the
+ * legs stand, and half as thick as one is. The bench one looks at is drawn round (`bench.ts`). What stands for it here, for the light, for mirrors and for its shadow, are flat pieces a little inside that:
+ * `within` its sides, and `sunk` under the crowns of its squares, about where their seams lie.
  */
-export const BENCH = { half: [0.21, 0.8] as Pair, planks: 3, air: 0.021, thick: 0.048, loops: 0.6, out: 0.19, broad: 0.06, tube: 0.02, plate: 0.008, felt: 0.005 };
+export const BENCH = { half: BENCH_HALF, high: 0.4, thick: 0.2, squares: [4, 13] as Pair, edge: 0.018, bar: 0.008, inset: 0.012, legs: [0.205, 0.735] as Pair, leg: 0.0175, within: 0.004, sunk: 0.017 };
+/** Where the pattern of a bench's own steel starts, to tell it from the black profiles in a passage. */
+export const BRIGHT = -10;
 /**
  * A service door: its leaf so wide and so high, its lever so high over the floor and so far in from the leaf's edge. The leaf hangs so far behind the wall's face and so high over the
  * floor, in a frame of sheet steel whose face is so broad, stands so far before the wall, and hides so much of it round the opening.
@@ -198,24 +202,10 @@ const placeIn = (p: Place, x: number, y: number, z: number): Triple => add(add(p
 type Side = "x-" | "x+" | "y-" | "y+" | "z-" | "z+";
 const ALL: Side[] = ["x-", "x+", "y-", "y+", "z-", "z+"];
 
-/** Where the benches stand: down the middle of a single room, or against the wall on either side of a passage, clear of the walk. */
-export function benchesOf(plan: Pick<HangingPlan, "rooms" | "passage">): RoomBench[] {
-  const [first] = plan.rooms;
-  const benches: RoomBench[] = [];
-  if (plan.passage) {
-    const aside = (first.x + plan.passage.x) / 4;
-    for (const [z, out] of [[plan.passage.south, 1], [plan.passage.north, -1]]) {
-      for (const x of [-aside, aside]) benches.push({ x, z: z + out * 0.36, turned: true, inTheWay: false });
-    }
-  } else {
-    for (const z of first.z > 13 ? [-first.z / 5, first.z / 5] : [0]) benches.push({ x: first.cx, z: first.cz + z, turned: false, inTheWay: true });
-  }
-  return benches;
-}
-
-/** How a bench really stands, its first way across it and its third along it: nobody sets one down quite straight, or quite in the middle. */
+/** How a bench really stands, its first way across it and its third along it: nobody sets one down quite straight, or quite in the middle. In the middle of a room it is out by some two degrees, against a wall by less than one. */
 export function benchPlace(bench: RoomBench, i: number): Place {
-  const turn = 0.016 * lot(60 + i, 1);
+  const own = lot(60 + i, 1);
+  const turn = bench.inTheWay ? (own < 0 ? -1 : 1) * (0.026 + 0.012 * Math.abs(own)) : 0.012 * own;
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   const [x, z]: [Triple, Triple] = bench.turned ? [[0, 0, 1], [-1, 0, 0]] : [[1, 0, 0], [0, 0, 1]];
   return { o: [bench.x + 0.02 * lot(60 + i, 2), 0, bench.z + 0.02 * lot(60 + i, 3)], x: add(times(x, c), times(z, -s)), y: [0, 1, 0], z: add(times(z, c), times(x, s)) };
@@ -230,7 +220,7 @@ export interface Leaf { wall: Wall; at: number; hinge: 1 | -1 }
 export function leafOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
   const [room] = plan.rooms;
   const [west, north, east, south] = wallsOf(room);
-  // Beside a passage there stands a bench before the corner.
+  // In a room with a passage a bench once stood before that corner, and it has its place from then.
   const far = plan.passage ? 0.7 : 0.35;
   const corners: [Wall, 1 | -1, number][] = [[east, -1, far], [west, 1, far], ...(plan.passage ? [] : ([[north, 1, 0.35], [north, -1, 0.35]] as [Wall, 1 | -1, number][])), [west, -1, 0.3], [east, 1, 0.3], [south, 1, 0.35], [south, -1, 0.35]];
   for (const [wall, hinge, off] of corners) {
@@ -295,7 +285,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     fittings(room);
   }
   if (passage) buildPassage();
-  if (choices.benches) benchesOf(plan).forEach(buildBench);
+  if (choices.benches ?? PHOTO_BENCHES) benchesOf(plan).forEach(buildBench);
   plan.placements.forEach(hang);
   for (const second of seconds) second();
   rooms.forEach(spares);
@@ -589,31 +579,21 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     }
   }
 
-  // A bench: oak planks on two loops of steel. The strip of light the ordinary look has under it is left out: it filled the bench's own shadow.
+  // A bench as the light has it: the cushion, the steel edge it lies in with the board in that, and the legs. The strip of light the ordinary look has under its own is left out: it filled the bench's shadow.
   function buildBench(bench: RoomBench, i: number) {
     const p = benchPlace(bench, i);
-    const { half: [a, b], planks, air, thick, loops, out, broad, tube, plate, felt } = BENCH;
-    const top = SEAT_HIGH + 0.025;
-    const under = top - thick;
-    const wide = (2 * a - (planks - 1) * air) / planks;
-    for (let k = 0; k < planks; k += 1) {
-      // None is quite as long as the next, or lies quite as high.
-      const own = (n: number) => lot(80 + planks * i + k, n);
-      const from = -a + k * (wide + air) + 0.0015 * own(1);
-      box(p, "seat", [from, from + wide], [under, top + 0.0006 * own(2)], [-b + 0.003 * own(3), b + 0.003 * own(4)], FINE.seat);
-    }
-    for (const end of [-loops, loops]) {
-      const z: Pair = [end - broad / 2, end + broad / 2];
-      const steel = (x: Pair, y: Pair, sides: readonly Side[] = ALL) => box(p, "steel", x, y, z, FINE.small, sides);
-      steel([-out, out], [under - plate, under]);
-      for (const s of [-1, 1]) {
-        const across = (from: number, to: number): Pair => (s < 0 ? [-to, -from] : [from, to]);
-        steel(across(out - tube, out), [felt, under - plate], ["x-", "x+", "z-", "z+"]);
-        box(p, "steel", across(out - 0.045, out - 0.002), [0, felt], [z[0] + 0.002, z[1] - 0.002], FINE.small, ["x-", "x+", "z-", "z+"]);
+    const { half: [a, b], high, thick, edge, inset, legs: [across, along], leg, within, sunk } = BENCH;
+    const [under, low] = [high - thick, high - thick - edge];
+    const bright = { at: [BRIGHT, 0, 0, 0] as Sheet["at"] };
+    box(p, "seat", [within - a, a - within], [under, high - sunk], [within - b, b - within], FINE.seat);
+    box(p, "steel", [inset - a, a - inset], [low, under], [inset - b, b - inset], FINE.small, ["x-", "x+", "z-", "z+", "y-"], bright);
+    // Each leg is as thick as the square that fits into a round one, and a little more.
+    const deep = 0.8 * leg;
+    for (const x of [-across, across]) {
+      for (const z of [-along, along]) {
+        box(p, "steel", [x - deep, x + deep], [0, low], [z - deep, z + deep], FINE.small, ["x-", "x+", "z-", "z+"], bright);
+        touches.push({ o: placeIn(p, x - deep, 0, z - deep), u: times(p.x, 2 * deep), v: times(p.z, 2 * deep) });
       }
-      steel([tube - out, out - tube], [felt, felt + tube], ["y+", "z-", "z+"]);
-      sheet("steel", placeIn(p, -out, felt, z[0]), times(p.x, 2 * out), times(p.z, broad), FINE.small);
-      touches.push({ o: placeIn(p, -out, 0, z[0]), u: times(p.x, 2 * out), v: times(p.z, broad) });
     }
   }
 

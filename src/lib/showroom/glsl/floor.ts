@@ -63,7 +63,7 @@ const bool SMALL = true;
 const float TALL = ${(Object.keys(TALL) as FloorKey[]).filter((floor) => TALL[floor] > 1).map((floor) => `${laid(floor)} ? ${f(TALL[floor])} : `).join("")}1.0;
 const bool WAVY = !SILVERED;          // those of which TALL is more than 1
 const bool SOILED = MARBLE || TILED;  // polished so clear that it shows, in what it mirrors, all that lies on it
-uniform vec4 uStands[4]; // the benches: each one's middle, and the way from there to one of its two loops (standNumbers)
+uniform vec4 uStands[4]; // the benches: each one's middle, and the way from there to one of its ends (standNumbers)
 uniform vec2 uOwn;       // two whole numbers of this showroom's own (photo-look.ts, ownNumber): no other has the same boards, or the same stains. Added to a place, never to what tells one use of chance from another
 
 // One piece of a floor: where on it a place is, along it and across from its corner, its size, the way it lies, and a pair of numbers no other has.

@@ -449,5 +449,5 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   s.rough *= 0.8 + 0.4 * texture(uPlaster, 4.0 * at).b;
 }
 `;
-/** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or part of a bench has any to speak of. */
-export const RELIEF_STUFFS = is("wall", "ceiling", "plate", "seat", "steel");
+/** What the stored light is on a surface with relief, as code for the shader's main: only what is painted, screwed to a wall or a profile of steel has any to speak of. */
+export const RELIEF_STUFFS = is("wall", "ceiling", "plate", "steel");

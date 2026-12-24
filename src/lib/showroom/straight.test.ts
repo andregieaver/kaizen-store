@@ -8,15 +8,15 @@ import { PAINT } from "./glsl/paint";
 import { LETS_FRAGMENT, NEXT_LETS } from "./glsl/patch";
 import { SKIRTING } from "./glsl/skirt";
 import { STRAIGHT } from "./glsl/straight";
-import { FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
+import { benchesOf, FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, LIGHT_SIZE, litRoom, type Piece } from "./light-map";
 import type { RoofKey, Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, benchesOf, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, type View, widensFor, within } from "./straight";
+import { beam, BENCH, benchesOf, BRIGHT, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, widensFor, within, type View } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -475,20 +475,21 @@ describe("the paint", () => {
     expect(doorNumbers(room(6).plan.passage)).toEqual([0, 0, 0, 0]);
   });
 
-  it("knows where the benches stand on the floor: every runner lies where the shade beside it is reckoned from, and nothing else does", () => {
+  it("knows where the benches stand on the floor: every leg stands where the shade about it is reckoned from, and nothing else does", () => {
     for (const count of [6, 20]) {
       const { plan, lit } = room(count);
       const stands = standNumbers(benchesOf(plan));
       expect(stands).toHaveLength(4);
-      // As `onBench` and `standing` in `glsl/wood.ts` have it: how far a place on the floor is from the nearest runner.
+      // As `onBench` and `standing` in `glsl/wood.ts` have it: how far a place on the floor is from the nearest leg.
       const off = (x: number, z: number) =>
         Math.min(...stands.map(([cx, cz, a, b]) => {
-          const [dx, dz, tx, tz] = [x - cx, z - cz, a / BENCH.loops, b / BENCH.loops];
-          return Math.hypot(Math.max(Math.abs(dx * tz - dz * tx) - BENCH.out, 0), Math.max(Math.abs(Math.abs(dx * tx + dz * tz) - BENCH.loops) - BENCH.broad / 2, 0));
+          const [dx, dz, tx, tz] = [x - cx, z - cz, a / BENCH.legs[1], b / BENCH.legs[1]];
+          return Math.hypot(Math.abs(dx * tz - dz * tx) - BENCH.legs[0], Math.abs(dx * tx + dz * tz) - BENCH.legs[1]) - BENCH.leg;
         }));
-      const low = lit.pieces.filter((p) => p.stuff === "steel" && [0, 1].every((s) => [0, 1].every((t) => p.o[1] + s * p.u[1] + t * p.v[1] < 0.03)));
-      expect(low.length).toBeGreaterThan(0);
-      for (const p of low) for (const s of [0, 0.5, 1]) for (const t of [0, 1]) expect(off(p.o[0] + s * p.u[0] + t * p.v[0], p.o[2] + s * p.u[2] + t * p.v[2])).toBeLessThan(0.002);
+      const low = lit.pieces.filter((p) => p.stuff === "steel" && p.at[0] === BRIGHT && Math.min(...[0, 1].flatMap((s) => [0, 1].map((t) => p.o[1] + s * p.u[1] + t * p.v[1]))) < 0.001);
+      expect(low).toHaveLength(16 * benchesOf(plan).length);
+      // The ends of each side of the box that stands for a leg: hardly further off than the round one reaches.
+      for (const p of low) for (const s of [0, 1]) for (const t of [0, 1]) expect(off(p.o[0] + s * p.u[0] + t * p.v[0], p.o[2] + s * p.u[2] + t * p.v[2])).toBeLessThan(0.003);
       for (const { x, z } of benchesOf(plan)) expect(off(x, z)).toBeGreaterThan(0.5);
     }
   });
