@@ -6,8 +6,8 @@ import { ROUND } from "./glsl/round";
 import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
-import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
-import type { Pair, RoomBench, Triple } from "./options";
+import { PROUD, REVEAL, ROOFS, WELL_DEEP } from "./options";
+import type { Pair, RoofKey, RoomBench, Triple } from "./options";
 import { asHung } from "./slats";
 import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, Leaf, SpotLamp, Stuff } from "./solid";
@@ -204,26 +204,28 @@ export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): 
 }
 
 /** How the roof lets the sun in, for the shader: each opening's middle and half its size, how long a pane is, and what the well and the bars keep back. `walls`: the room under it, left, right, far and near. */
-export interface RoofNumbers { roof: [Four, Four]; panes: Pair; rim: Four; bars: Four; high: Pair; walls: [Four, Four] }
+export interface RoofNumbers { roof: [Four, Four]; panes: Pair; rim: Four; bars: Four; glazed: Triple; high: Pair; walls: [Four, Four] }
 /**
  * What is told of an opening is told where the glass lies: a ray that comes in there `s` metres from an edge, slanting, may still meet the
  * well under it or a bar's lower end. `way`: towards the sun, which stands to the right (+x) and in front (+z).
  */
-export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumbers {
+export function roofNumbers(rooms: readonly PlanRoom[], way: Triple, kind: RoofKey = "large"): RoofNumbers {
   const [sx, sz] = [way[0] / way[1], way[2] / way[1]];
   const deep = WELL_DEEP + 0.004;
-  const { stem, slim, gasket, edge, deep: hangs } = GLAZING;
-  const seal = edge + 0.012; // the rubber along an opening's edge, beside its bar
+  const { stem, slim, gasket, edge, lip, across, deep: hangs } = ROOFS[kind];
+  const seal = edge + lip; // the rubber along an opening's edge, beside its bar
   const four = (room?: PlanRoom): Four => (room ? [room.cx, room.cz, ...roofOf(room).half] : [1000, 1000, 0, 0]);
   const walls = (room?: PlanRoom): Four => (room ? [room.cx - room.x / 2, room.cx + room.x / 2, room.cz - room.z / 2, room.cz + room.z / 2] : [0, 0, 0, 0]);
-  const pane = (room?: PlanRoom) => (room ? (2 * roofOf(room).half[1]) / roofOf(room).panes : 1);
+  const pane = (room?: PlanRoom) => (room ? (2 * roofOf(room).half[1]) / roofOf(room, kind).panes : 1);
   // From where to where a bar keeps the sun back: from the edge of its rubber, under the glass, to its foot, which is further over for a ray that slants.
   const bar = (slope: number, hang: number): Pair => [-gasket / 2, Math.max(gasket / 2, stem / 2 + slope * hang)];
   return {
     roof: [four(rooms[0]), four(rooms[1])],
     panes: [pane(rooms[0]), pane(rooms[1])],
     rim: [Math.max(seal, sx * deep), seal, Math.max(seal, sz * deep), seal],
-    bars: [...bar(sx, slim), ...bar(sz, hangs)],
+    // Where there is none down the middle it is told of far outside.
+    bars: [...(across > 1 ? bar(sx, slim) : ([9, 9] as Pair)), ...bar(sz, hangs)],
+    glazed: [gasket / 2, seal, across],
     high: [rooms[0].h + deep, rooms[0].h],
     walls: [walls(rooms[0]), walls(rooms[1])],
   };
@@ -314,7 +316,9 @@ function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple,
     if (a === 0) return;
     const [left, right, far, near] = walls[i];
     const at = (y: number, [l, r, f, n]: Four): Triple[] => [[l, f], [r, f], [r, n], [l, n]].map(([p, q]): Triple => [x + p, y, z + q]);
-    const opening = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
+    const whole = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
+    // Over the second room a taller house keeps the sun off half of it (nextDoor in glsl/patch.ts).
+    const opening = i > 0 ? cut(whole, (p) => way[0] * (p[2] - z) - way[2] * (p[0] - x)) : whole;
     /** Where the sun's light lands on a surface `off` that way from each corner of the opening, as far as that surface goes. */
     const lands = (off: (p: Triple) => number, ...ends: [number, number, number][]): number => {
       const on = (from: readonly Triple[], to: Triple) => {
