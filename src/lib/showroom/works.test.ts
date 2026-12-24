@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CURVED, DULLED, STROKE, WORKS } from "./glsl/works";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { costs, labelType, plaqueWide, plaqueWords, signType, spread } from "./textures";
 
 /** A few lines of the shader's language made into the browser's own, one number where the shader has two. */
@@ -95,6 +96,32 @@ describe("the upper edge of a work, where its cloth goes round the stretcher und
     const seen = Array.from({ length: 40 }, (_, i) => roundOf(i * 0.021, nearBy(0.0006)));
     expect(Math.max(...seen) / Math.min(...seen)).toBeGreaterThan(1.6);
     expect(new Set(Array.from({ length: 40 }, (_, i) => roundOf(i * 0.021, nearBy(0.003)))).size).toBe(1);
+  });
+});
+
+describe("a painting that somebody walks past (D1080)", () => {
+  it("has its varnish shine from the side they are on, and gets on from one to the other without a step as they pass its middle", () => {
+    const told = new Function("aside", "clamp", "sign", `return ${/0\.3 \* \(0\.5 - (.+?) \* \(at\.x - 0\.5\)\)/.exec(PHOTO_FRAGMENT)![1]};`);
+    const side = (aside: number) => told(aside, (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), Math.sign) as number;
+    // A step of a millimetre, seen from two metres off.
+    expect(Math.abs(side(0.0005) - side(0))).toBeLessThan(0.01);
+    expect([side(-0.5), side(0), side(0.5)]).toEqual([-1, 0, 1].map((v) => expect.closeTo(v, 9)));
+  });
+});
+
+describe("a canvas in its frame (D1080)", () => {
+  it("lies a little askew in it, with a gap that is never more than three millimetres narrower and has no step in it, whichever work it is", () => {
+    const words = /free = uBar > 0\.0 \? lip - (.+?) : in_;/.exec(PHOTO_FRAGMENT)![1].replaceAll("vAt.yx", "at").replaceAll("float(uWork)", "work");
+    // What is left of each side's gap, across and upright each by itself.
+    const taken = [1, 2].map((k) => new Function("work", "side", "at", "fract", `return ${words.replace(/sign\(q\) \* vec2\(([\d.]+), ([\d.]+)\)/, `side * $${k}`)};`));
+    const fract = (v: number) => v - Math.floor(v);
+    for (let work = 0; work < 40; work += 1)
+      for (const one of taken) for (const side of [-1, 1]) {
+        const along = Array.from({ length: 101 }, (_, i) => one(work, side, i / 100, fract) as number), steps = along.slice(1).map((v, i) => Math.abs(v - along[i]));
+        expect(Math.max(...steps), `work ${work}`).toBeLessThan(1e-5);
+        expect(Math.min(...along)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...along)).toBeLessThanOrEqual(0.003);
+      }
   });
 });
 

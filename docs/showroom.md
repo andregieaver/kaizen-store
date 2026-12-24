@@ -72,8 +72,9 @@ designs come later.
   and this one is laid over it; without a card, or where it proves too slow, the ordinary one stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
-  leaves out exactly that, and `straight.test.ts` holds the two together. The strips over the ledge start out at a twentieth of what their dimmer gives
-  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls; with ours so, wide views in the evening got 85 to 91 of 100 from judges who gave real photographs 88 to 97. Those along the foot and the head of a black passage's lining start out dark: a bright, even line at its foot
+  leaves out exactly that, and `straight.test.ts` holds the two together. After sunset the strips over the ledge start out at a twentieth of what their dimmer gives
+  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls; with ours so, wide views in the evening got 85 to 91 of 100 from judges who gave real photographs 88 to 97.
+  By day they are on, in the daylight's own white until the owner chooses a colour, and the camera is a third of a stop further closed, less so where the owner turns them down: the sky leaves the ceiling and the tops of white walls grey, and judges gave the room 65 and 47 so where it had 28. Those along the foot and the head of a black passage's lining start out dark: a bright, even line at its foot
   was the first thing judges held against it. Turned up they shine a little unevenly, as a real strip does (`uneven()` in `film.ts`): the lights are added up once, and then what lies in the passage (`within()`) gets its own strips' share. A spot's beam falls off as such lamps are measured to (`beam()` in
   `solid.ts`), so the pools on a wall run into each other; the lamps and lit strips a dull floor mirrors are worked out too (`gleam()`), for a
   ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
@@ -148,7 +149,8 @@ designs come later.
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
-  look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
+  look's garden: by day two to three stops brighter than the room, and held back as the roof's sky is, a stop darker and its lights run out softly (`HELD` in `glsl/windows.ts`), so that
+  it is pale and yet there, and what the glass mirrors before it is as faint; its leaves are broken up into leaves of their true size, softer and paler the further off they stand.
 - **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from mirror to
   mirror, up to seven times, and only in rooms that have one. The ceiling is of cassettes of polished aluminium, 60 by 120 cm,
   laid so that none at a wall is a sliver (`platesLaid()`), each a hair out of true and a little bent, so that a work mirrored across a joint is broken there as in a lift. They are wiped, not clear, and end in a flat white
@@ -164,8 +166,9 @@ designs come later.
 - **On a walk** the photoreal room is drawn with at most one straight ray a dot, only where a visitor sees the room mirrored, and nothing left to chance: what a floor mirrors, a dull one or the mirror floor, is drawn first at half the size,
   blurred as the floor is rough and the thing in it far off, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
   each room, a blurred one and a sharper one for what lies near (`glsl/round.ts`), drawn when the room is hung or its light changes: so a dark wall is as dark
-  on a walk as it is at rest. Matt walls, and the satin ceiling of a passage lined with lacquer, have no more than that at rest either (`UNSOUGHT` in `photo-shaders.ts`): of a dark
-  room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. A look from within the passage is followed to
+  on a walk as it is at rest. By lamplight matt walls, and always the satin ceiling of a passage lined with lacquer, have no more than that at rest either (`UNSOUGHT` in
+  `photo-shaders.ts`): of a dark room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. By day walls send rays at rest
+  (`sought`): the sky in the roof is so bright that, blurred as it is in those pictures, it would lie along the top of a dark wall as a haze. A look from within the passage is followed to
   the doorway it leaves by, and looked up in the room there (`outOf()`). Walls whose shine an owner turned up send rays at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
   a second a picture keeps the ordinary look for as long as the page is open: a few pictures are timed once, before anybody sees the look, and `data-light` says
   `weak`. *Customise* says why, and shows the look all the same to staff who ask for it: there whoever goes somewhere is there at once. A finished room draws
@@ -174,7 +177,7 @@ designs come later.
   from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
   chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page
   (`programs.ts`) in three lots (`lotsOf`): with the first the look is on, with the second what the room mirrors comes in over a third of a second,
-  and the last are those of the pictures at rest: the walls have a short one of their own there, which follows no ray unless they shine. A room with a mirror floor or ceiling, or one polished till the room shows in it, waits for the first two. A visitor at the door waits no more
+  and the last are those of the pictures at rest: the walls have a short one of their own there, which follows no ray but by day, or where they shine. A room with a mirror floor or ceiling, or one polished till the room shows in it, waits for the first two. A visitor at the door waits no more
   than four seconds after the ordinary look can be seen; until the photoreal one is there the room has that. Then it comes in over half a second
   for whoever stands still, and at once for whoever is on the move or asked for less motion. A device without a graphics card makes the programs with
   the processors that draw the room, so until they are made its garden and clouds come at most four times a second, or twice (`restraint()`).
@@ -189,10 +192,11 @@ designs come later.
   shopper's market, so the works are prerendered with the page. Only products with a picture hang, at most 30. Up to 8 hang in one room;
   more open a second through a passage, unless the owner chose.
 - **The lens** (D1080, `lensFor()` in `hanging.ts`) is one for both looks, or the room would jump as one turns into the other: 42 degrees high on every
-  wide screen, higher on an upright one, up to 72 on a phone's. Judges gave the same view of a white room 50 of 100 at 50 degrees and 88 at 42.
+  wide screen, higher on an upright one, up to 72 on a phone's. Judges took the same view of a white room for a photograph far more often at 42 degrees than at 50.
 - **What a visitor sees first** (D1080, `arrival.ts`) is a work near by with its wall running on, never the room square on from its middle. Places before every work are compared by what
   fills the picture: works on both sides of it, or else a work and a corner of the room, floor before the visitor and, on a wide screen, the way to the second room are for a place, and so is
-  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has room for a strip of the doorway beside a work, not for all of it.
+  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has room for a strip of the doorway beside a work, not for all of it. The label counts by its real height (174 points at a phone's foot, 153 where its words fit on one line), and a work it covers
+  counts as cut. Beside an open panel the place is chosen for what is left of the screen. Whoever turns their phone before they have taken a step comes in anew.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched

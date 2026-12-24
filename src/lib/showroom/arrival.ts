@@ -9,8 +9,11 @@ import { HANGING, inRoom } from "./hanging";
 import type { HangingPlan, HungWork, LookOut, PlanRoom, Point } from "./hanging";
 
 export type Rooms = Pick<HangingPlan, "rooms" | "passage" | "placements" | "windows" | "corners">;
-/** The screen a visitor looks through: its size in points, and `focal`, the points for one unit of tangent (half the height over the tangent of half the lens). */
-export interface Screen { width: number; height: number; focal: number }
+/**
+ * The screen a visitor looks through: its size in points, and `focal`, the points for one unit of tangent (half the height over the tangent of half the lens). `corner`: whether
+ * the label stands at its left foot, which goes by the whole page where an open panel leaves less of it.
+ */
+export interface Screen { width: number; height: number; focal: number; corner?: boolean }
 /** What a visitor's picture is filled with, each as a share of all that the label leaves free. */
 export interface Filled {
   works: number; // in this room and, through the passage, in the other
@@ -35,9 +38,9 @@ export const CEILING = { x: 0.18, z: 0.31, edge: 0.23 };
  * What the label takes as a visitor comes in, in points, and how far down the room is moved to be in the middle of what is left: at the left foot of a wide screen, along the
  * whole foot of any other (`showroom-css.ts`).
  */
-function labelOn({ width, height }: Screen) {
-  if (width >= 900 && width >= height) return { wide: 390, high: 235, down: 18 };
-  const high = Math.min(174, height * 0.3);
+function labelOn({ width, height, corner = width >= 900 && width >= height }: Screen) {
+  if (corner) return { wide: 390, high: 235, down: 18 };
+  const high = width < 560 ? 174 : 153; // its words in two lines, or in one
   return { wide: width, high, down: 25 - high / 2 };
 }
 
@@ -72,7 +75,7 @@ export function filled(plan: Rooms, room: PlanRoom, at: Omit<LookOut, "pitch">, 
         const [top, foot] = [down(p.y + p.h / 2, wall.off), down(p.y - p.h / 2, wall.off)];
         const under = corner && (i / COLUMNS) * screen.width < label.wide ? Math.max(0, foot - Math.max(top, screen.height - label.high)) : 0;
         const work = seen.get(p) ?? { share: 0, from: i, to: i, whole: i > 0 };
-        seen.set(p, { share: work.share + (foot - top - under) * part, from: work.from, to: i, whole: work.whole && under === 0 && i < COLUMNS - 1 });
+        seen.set(p, { share: work.share + (foot - top - under) * part, from: work.from, to: i, whole: work.whole && under === 0 && (corner || foot < high) && i < COLUMNS - 1 });
       }
     };
 

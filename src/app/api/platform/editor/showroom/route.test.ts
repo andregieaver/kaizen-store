@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { ShowroomHanging } from "@/lib/showroom-choices";
+
 // What the server module answers is each test's to set; the route's own checks are the real ones.
 const asked = vi.hoisted(() => ({
   read: null as unknown,
@@ -120,6 +122,19 @@ describe("saving the look that was chosen", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(await response.json()).toEqual(asked.saved);
     expect(asked.saves).toEqual([body]);
+  });
+
+  it("hands on a hanging with all that it holds, or the works nobody gave a size shrink as they are saved", async () => {
+    asked.saved = { ok: true, draftKept: true, look: {}, rev: REV };
+    // Every key there is (`ShowroomHanging`), so one more has to be added here, and then to the route.
+    const hang: Required<ShowroomHanging> = {
+      width: 650,
+      side: 110,
+      works: { [PAGE]: { at: { room: 1, wall: "north", x: -120.5, y: 150 }, scale: 1.25 }, "44444444-4444-4444-8444-444444444444": { scale: 0.5 } },
+    };
+    expect((await post({ ...body, hang })).status).toBe(200);
+    expect((await post({ ...body, hang: null })).status).toBe(200);
+    expect(asked.saves).toEqual([{ ...body, hang }, { ...body, hang: null }]);
   });
 
   it("answers a refusal with its own status and words", async () => {

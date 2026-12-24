@@ -47,7 +47,7 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(longest(all, { GLOSS: 1 })).toBeLessThan(32_700);
     expect(longest(all, { WORK: 1 })).toBeLessThan(31_900);
     // The pictures at rest: made after all of the walk's, while the visitor looks round.
-    expect(longest(plain, { ...walls, STILL: 1 })).toBeLessThan(18_000);
+    expect(longest(plain, { ...walls, STILL: 1 })).toBeLessThan(16_800);
     expect(longest(plain, { WALLS: 1, STILL: 1 })).toBeLessThan(37_400);
     expect(longest(plain, { STILL: 1 })).toBeLessThan(39_700);
     expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(29_300);
@@ -109,9 +109,11 @@ describe("what of a room is drawn by itself", () => {
 
   it("follows rays on a walk only where a visitor sees the room in it", () => {
     const options: RoomOptions = { ...openingOptions({ works: [] }), mood: "daylight", frames: "black" };
-    for (const surface of ["suits", "glass"] as const) expect(raysIn({ ...options, surface })).toEqual({ shiny: "mirror", glazed: "mirror" });
-    expect(raysIn({ ...options, surface: "canvas" })).toEqual({ shiny: "mirror" });
-    expect(raysIn({ ...options, frames: "canvas" })).toEqual({ shiny: "mirror" });
+    const least = { shiny: "mirror", walls: "day", ceiling: "day" };
+    for (const surface of ["suits", "glass"] as const) expect(raysIn({ ...options, surface })).toEqual({ ...least, glazed: "mirror" });
+    expect(raysIn({ ...options, surface: "canvas" })).toEqual(least);
+    expect(raysIn({ ...options, frames: "canvas" })).toEqual(least);
+    expect(raysIn({ ...options, mood: "evening", surface: "canvas" })).toEqual({ shiny: "mirror", pane: "mirror" });
     expect(raysIn({ ...options, mood: "evening", ceiling: "mirror", wallShine: 1 })).toEqual({ shiny: "mirror", walls: "shine", ceiling: "mirror", pane: "mirror", glazed: "mirror" });
     // The ledge under a shining ceiling and the sides of the roof's wells are drawn with the walls, however matt those are.
     expect(raysIn({ ...options, ceilingShine: 1 })).toEqual({ shiny: "mirror", walls: "shine", ceiling: "shine", glazed: "mirror" });
@@ -120,14 +122,18 @@ describe("what of a room is drawn by itself", () => {
   });
 
   // One ray in dozens found the one lit wall of a dark room, and what those few found lay on the paint as grain, however long a visitor stood there.
-  it("follows no ray from matt paint at rest either, nor from the satin ceiling of a passage lined with lacquer", () => {
+  it("follows no ray by lamplight from matt paint at rest either, nor from the satin ceiling of a passage lined with lacquer", () => {
     for (const group of ["walls", "ceiling"] as const) {
       expect(paintsOf(group, { words: {}, rays: {} }).still).toEqual(["WALLS", "STILL", "MATT"]);
       expect(paintsOf(group, { words: {}, rays: { [group]: "shine" } }).still).toEqual(["WALLS", "STILL"]);
+      // By day it does, at rest alone.
+      const { walked, still } = paintsOf(group, { words: {}, rays: { [group]: "day" } });
+      expect({ walked, still }).toEqual({ walked: ["WALLS", "MATT"], still: ["WALLS", "STILL"] });
     }
     expect(paintsOf("ceiling", { words: {}, rays: { ceiling: "mirror" } }).still).toEqual(["STILL"]);
     // Nor where such a program knows rays, for paint that shines in one place and is matt in the next.
-    expect(/bool shiny = ([^;]+);/.exec(PHOTO_FRAGMENT)![1]).toContain("&& (!plaster || s.rough < 0.35) &&");
+    expect(/bool shiny = ([^;]+);/.exec(PHOTO_FRAGMENT)![1]).toContain("&& (!plaster || sought || s.rough < 0.35) &&");
+    expect(PHOTO_FRAGMENT).toContain("bool sought = SENDS && uRest > 0.5 && uSunLit.g > 0.0;");
     expect(PHOTO_FRAGMENT).toContain("plain = !SENDS || lid || ");
   });
   it("takes a look from the passage's paint to the doorway it leaves by, as much of it as gets there", () => {
