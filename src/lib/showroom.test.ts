@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_BREAKPOINTS } from "./breakpoints";
@@ -622,6 +625,14 @@ describe("a showroom on a page", () => {
     expect(lists[0]).not.toBe("");
     const columns = (width: number) => partStyleAt(css, lists[0].split(" "), width)["--grid-cols"];
     expect([columns(WIDTHS.xl), columns(WIDTHS.md), columns(WIDTHS.sm)]).toEqual(["3", "2", "2"]);
+  });
+});
+
+describe("the room over the page", () => {
+  it("has the camera's darker corners and nothing like a film's grain: the owner wants none one can see", () => {
+    const room = readFileSync(join(process.cwd(), "src/components/showroom-room.tsx"), "utf8");
+    expect(room).toContain('className="kfs-lens"');
+    expect(`${SHOWROOM_CSS}${room}`).not.toMatch(/grain|noise|createImageData/i);
   });
 });
 
