@@ -136,7 +136,7 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     // No two lamps are of quite the same white, and none is outside its beam what it is in the middle of it: most are a little warmer there, and some colder.
     float warm = apart.y + glass.w * (1.0 - min(beam, 1.0));
     sum += much * vec3(1.0 + warm, 1.0, 1.0 - 2.2 * warm);
-    if (f0 > 0.0) mirrored += much * far / facing * sheen(v, d, n, rough * rough, f0);
+    if (VEILED && f0 > 0.0) mirrored += much * far / facing * sheen(v, d, n, rough * rough, f0);
   }
   veil = PI * mirrored * uLensLit;
   return sum * uLensLit;
