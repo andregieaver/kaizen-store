@@ -133,6 +133,14 @@ async function pictureAt(url: string): Promise<HTMLImageElement> {
   return image;
 }
 
+function smaller(picture: HTMLImageElement, wide: number, high: number): HTMLCanvasElement {
+  const canvas = Object.assign(document.createElement("canvas"), { width: wide, height: high });
+  const g = canvas.getContext("2d")!;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(picture, 0, 0, wide, high);
+  return canvas;
+}
+
 /** Whether a room as it is hung now is the one a light was traced for: every piece in its place. */
 export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   if (now.version !== traced.version || now.pieces.length !== traced.pieces.length) return false;
@@ -597,18 +605,26 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let laying = 0;
   /**
    * Lays a floor, and hangs the mirrors. Its picture may have to come first, and programs that know such a room: until all of it is there the
-   * room stays as it is, and then everything changes in the same picture. Of several wishes only the last counts.
+   * room stays as it is, and then everything changes in the same picture. Of several wishes only the last counts. The paint and the polish of
+   * the floor that lies there are numbers, and follow the finger whatever is being made.
    */
   async function lay(options: RoomOptions, { tone, rough, mirrors: shine, grain }: Made, mirrors: Mirrors): Promise<void> {
     const mine = (laying += 1);
     const { floor } = options;
+    const i = STUFFS.indexOf("floor");
+    const paints = () => {
+      uniforms.uTone.value[i].set(...tone, rough);
+      uniforms.uFine.value[i].set(shine, grain);
+      stale = roundDue = true;
+    };
+    if (floor === laid) paints();
     const wanted = kindFor(options);
     // A room that has lost its last mirror goes on with the programs it has.
     if (Object.entries(wanted.words).every(([word, value]) => kind.words[word] === value)) wanted.words = kind.words;
     const next = JSON.stringify(wanted) === JSON.stringify(kind) ? kind : wanted;
     kits.want(next);
     const scan = FLOOR_SCANS[floor];
-    // What is all there is laid at once: the floor's sliders follow the finger.
+    // What is all there is laid at once.
     if (next !== kind || !scans.has(scan.file)) {
       const lots = next === kind ? [] : [0, 1].map((lot) => kits.made(next, lot));
       const all = await Promise.all([scanOf(floor), ...lots]).then(([, ...made]) => made.every(Boolean), (error) => console.error("The floor did not come:", error));
@@ -622,12 +638,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     }
     if (next !== kind) dress(next, 1);
     laid = floor;
-    const i = STUFFS.indexOf("floor");
     uniforms.uFloor.value = scans.get(scan.file)!;
-    uniforms.uTone.value[i].set(...tone, rough);
-    uniforms.uFine.value[i].set(shine, grain);
     [mirrors.floor, mirrors.ceiling].forEach((leaves, k) => uniforms.uMirror.value[k].set(...(leaves ?? [0, 0, 0]), leaves ? 1 : 0));
-    stale = roundDue = true;
+    paints();
   }
 
   /** The paints, the woods and the works' surface, which are numbers only. Done once the floor and the mirrors are there as well. */
@@ -1140,7 +1153,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // ---------------------------------------------------------------- fetching
 
   const material = async (name: string, colour: boolean) => {
-    const map = keep(new THREE.Texture(await pictureAt(`${setup.materials}${name}`)));
+    const picture = await pictureAt(`${setup.materials}${name}`);
+    const [wide, high] = plan.scan(picture.naturalWidth, picture.naturalHeight);
+    const map = keep(new THREE.Texture(wide < picture.naturalWidth ? smaller(picture, wide, high) : picture));
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     map.anisotropy = setup.sharp;

@@ -25,12 +25,12 @@ export function drawnBytes({ page, walk, edges, adds, garden = null, sky, dull =
     mirrored: garden ? garden.dots * (garden.mirrors ?? 0) : 0,
   };
 }
-/** The bytes of what is read: the light, the materials and the works' small pictures. The works' own come on top, as the ordinary look holds them too. */
-export function readBytes({ light, works, small, clouds }: { light: number; works: number; small: number; clouds: number }) {
+/** The bytes of what is read: the light, the materials (`floor`: how large the floor's picture is) and the works' small pictures. The works' own come on top, as the ordinary look holds them too. */
+export function readBytes({ light, works, small, clouds, floor }: { light: number; works: number; small: number; clouds: number; floor: [number, number] }) {
   const mips = 4 / 3;
   return {
     light: light * (light + ROUND) * 8,
-    floor: 2048 * 2048 * 4 * mips,
+    floor: floor[0] * floor[1] * 4 * mips,
     oak: 1024 * 1024 * 4 * mips,
     plaster: 1024 * 1024 * 4 * mips,
     clouds: clouds * clouds * 4 * mips,

@@ -37,6 +37,11 @@ export interface DevicePlan {
   sky: (dots: number) => 0.5 | 1;
   /** The side of the clouds' picture, less than half of it on a phone. */
   clouds: 576 | 1280;
+  /**
+   * How large a material's picture goes to the graphics card. The marble's eight slabs make it twice as wide as any other: a phone has it half as
+   * large, for a quarter of the memory, and in whole thirds, for it is a field of three by three (glsl/floor.ts).
+   */
+  scan: (wide: number, high: number) => [number, number];
   /** And between two of what is outside, in a finished room. */
   outside: (battery: boolean) => number;
 }
@@ -53,6 +58,7 @@ export function planFor(phone: boolean): DevicePlan {
     mirrored: { ...MIRRORED[kind], rest: (dots, dull) => (dull && dots > MIRRORED[kind].dull ? 0 : 1) },
     sky: (dots) => (phone || dots > SKY_WHOLE ? 0.5 : 1),
     clouds: phone ? 576 : 1280,
+    scan: (wide, high) => (phone && wide > 2048 ? [3 * Math.floor(wide / 6), 3 * Math.floor(high / 6)] : [wide, high]),
     outside: (battery) => (phone || battery ? OUTSIDE.battery : OUTSIDE.mains),
   };
 }
