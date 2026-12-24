@@ -1,8 +1,8 @@
 // Light that comes straight from the sun and from the spots (D1080), reckoned for every dot so that its shadows are as sharp as in a room.
 // Part of `photo-shaders.ts`; `straight.ts` makes its numbers.
 
-import { PLAQUE } from "../options";
-import { CARD, FALLS, SPILL, STUFFS } from "../solid";
+import { BOARD } from "../by-hand";
+import { FALLS, SPILL, STUFFS } from "../solid";
 import { LEAST, LIVE, RINGS } from "../straight";
 import { ROOF_LETS } from "./patch";
 import { f } from "./words";
@@ -81,10 +81,11 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
     float deep = deepest(p.xy, way, from, vec2(at.w, x.z)), soft = lamp * from.y + least;
     seen = 1.0 - mix(edge(deep, soft), edge(deep, 3.0 * soft + 0.002), 0.35) * (1.0 - min(1.5 * max(beyond, 0.0), 0.15));
   }
-  float up = ${f(CARD.thick)} - p.z;
+  float up = ${f(BOARD)} - p.z;
   if (up > 0.0001) {
-    vec2 card = texelFetch(uHung, ivec2(6, work), 0).xy, size = vec2(${f(PLAQUE.wide / 2)}, ${f(CARD.high / 2)});
-    seen *= 1.0 - edge(deepest(p.xy - card, way, vec2(0.0, up), size), lamp * up + least);
+    // A label is so thin that four of its outlines, one beside the other, are as good as its whole shadow.
+    vec4 card = texelFetch(uHung, ivec2(6, work), 0), deep = within(p.xy - card.xy, way, up * vec4(0.0, 0.33, 0.67, 1.0), card.zw);
+    seen *= 1.0 - edge(max(max(deep.x, deep.y), max(deep.z, deep.w)), lamp * up + least);
   }
   return seen;
 }

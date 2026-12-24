@@ -2,8 +2,10 @@
 // it hangs as somebody left it: turned by a hair, and its top a little further off the wall than its foot, and no label is stuck on at quite
 // the height of the next. The light on them stays that of the straight ones: what it misses by is a millimetre or two.
 
-import type { Pair, Triple } from "./options";
-import { dot } from "./solid";
+import type { Piece } from "./light-map";
+import { cardPlace } from "./options";
+import type { Pair, PlaqueKey, Triple } from "./options";
+import { CARD, dot } from "./solid";
 import type { HungBox, Stuff } from "./solid";
 
 /** A work is turned by up to this much either way, and a label, which is stuck on by eye, by a little more: in radians. */
@@ -21,6 +23,8 @@ export const OFF = 0.005;
 export const WIDER = 0.16;
 export const DEEPER = 0.007;
 export const GROWS = { from: 0.6, to: 1.6, wide: 0.03 };
+/** Labels are stuck on foam board so thick, in metres: thicker than the light was reckoned with (`CARD`), which is no less so for a millimetre and a half. */
+export const BOARD = 0.0045;
 /** And so far a label is off its place, up or down and to either side, at most. */
 export const BY_EYE = 0.004;
 
@@ -34,14 +38,39 @@ const lot = (i: number, k: number): number => {
 /** Where the label is stuck on, to its work's right and up: its own shadow has to go with it. */
 export const stuckOn = ({ card }: Pick<HungBox, "card">, index: number): Pair => [card[0] + BY_EYE * (2 * lot(index, 4) - 1), card[1] + BY_EYE * (2 * lot(index, 5) - 1)];
 
+/**
+ * The room is reckoned with the largest label beside every work, on thin card. Drawn, each is cut to its words (`sizes`), so a word more or less needs no new light: it takes a part of that place, the
+ * light of the whole card falls on what is left of it, and the wall that comes free has its own, for the tracer trusts no sample under a card and reads those from beside it (`grown` in `trace.py`).
+ */
+export function cutCards(pieces: readonly Piece[], works: readonly HungBox[], sizes: readonly Pair[], where: PlaqueKey): { pieces: Piece[]; works: HungBox[] } {
+  const cut = works.map((work, i): HungBox => {
+    const { x, y } = cardPlace(where, { x: work.card[0], y: work.card[1] }, sizes[i]);
+    return { ...work, card: [x, y], cut: [sizes[i][0] / 2, sizes[i][1] / 2] };
+  });
+  return {
+    works: cut,
+    pieces: pieces.map((piece) => {
+      if (piece.stuff !== "card") return piece;
+      const { at, x, card, cut: half } = works[piece.work], to = cut[piece.work];
+      // Its place, or the way along an edge, by how far that goes to the right, up and out from the wall.
+      const moved = (v: Triple, from: Pair, goal: Pair): Triple => {
+        const [right, up, out] = [goal[0] + ((dot(v, x) - from[0]) * to.cut[0]) / half[0], goal[1] + ((v[1] - from[1]) * to.cut[1]) / half[1], ((x[0] * v[2] - x[2] * v[0]) * BOARD) / CARD.thick];
+        return [x[0] * right - x[2] * out, up, x[2] * right + x[0] * out];
+      };
+      const o = moved([piece.o[0] - at[0], piece.o[1] - at[1], piece.o[2] - at[2]], card, to.card);
+      return { ...piece, o: [o[0] + at[0], o[1] + at[1], o[2] + at[2]], u: moved(piece.u, [0, 0], [0, 0]), v: moved(piece.v, [0, 0], [0, 0]) };
+    }),
+  };
+}
+
 /** What is wider about its frame than the light was reckoned with, how much further out the frame's face stands, how much further off the wall the work hangs, and its top once more. */
 function built({ half, open, sheet }: HungBox, index: number) {
-  // A frame with a mount in it is left as it is: beside so much white one sees every hair.
-  const planed = open !== null && open.half[0] - sheet[0] < 0.01;
+  // A frame with a mount in it is only wider: were its face further out, the mount and the glass would lie deeper in it.
+  const mounted = open !== null && open.half[0] - sheet[0] > 0.01;
   const large = Math.min(Math.max((2 * Math.max(...half) - GROWS.from) / (GROWS.to - GROWS.from), 0), 1), bar = open === null ? 0 : half[0] - open.half[0];
   return {
-    more: planed ? WIDER * bar * lot(index, 7) + Math.max(GROWS.wide - bar, 0) * large : 0,
-    face: planed ? DEEPER * lot(index, 8) : 0,
+    more: open ? WIDER * bar * lot(index, 7) + Math.max(GROWS.wide - bar, 0) * large : 0,
+    face: open && !mounted ? DEEPER * lot(index, 8) : 0,
     off: OFF * lot(index, 6),
     top: Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)),
   };

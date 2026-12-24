@@ -40,7 +40,8 @@ designs come later.
   as an ordinary product list under it (or, where the owner switched the list off, a link on the door that shows it, D1077). In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
   the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
   work's sticker), *Add to cart* or *View product*, *Copy link*. Escape steps back from a work, then leaves. They walk at 2.3 metres a second at most, no walk takes
-  longer than six seconds, and the look goes on for a moment after the finger that turned it (`gait.ts`); whoever asked for less motion is there at once.
+  longer than six seconds, and the look goes on for a moment after the finger that turned it (`gait.ts`); whoever asked for less motion is there at once. No walk ends in a
+  bench, and one that a bench in the middle of a room stands in the way of goes round it, 45 cm off, while the look turns as on a straight one (`aroundBenches()` in `hanging.ts`).
 - **Kaizena Flow's own pages.** The same component with a store and a market chosen first; its labels link to the product in its store.
 
 ## 2. Rules
@@ -95,8 +96,9 @@ designs come later.
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
 - **The photoreal look's walls** (D1080, `glsl/paint.ts`, `glsl/plaster.ts`). Paint is drawn from one small pattern made when the room opens: a roller's stipple up to the
   middle of *Wall grain*, a wall laid on by hand at its end. What paint mirrors is taken off its own colour, so its mean stays the owner's, which is all the stored light knows. How
-  much a wall varies is measured on plain gallery walls in photographs: hardly at all from across the room, and within three metres a quarter to a third of a hundredth over two to four
-  centimetres, with a nib, a hair or a filled hole here and there. What else is on it is placed by `marks.ts` from the room's own numbers and never beneath a work or a label: a few
+  much a wall varies is measured on plain gallery walls in photographs: hardly at all, near by as little as from across the room. Within three metres there is the roller's stipple, seen
+  by nothing but the light that falls along it, and a nib, a hair or a filled hole here and there; a soft pattern a hand wide, in the paint's tone or in its relief, was taken for a
+  picture laid over the wall. Where the wall meets the moulding there is a joint as fine as a hair. What else is on it is placed by `marks.ts` from the room's own numbers and never beneath a work or a label: a few
   mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a duct or a cable from a socket up to the ceiling, painted over with the wall (a black cable, seen from across a white room, was taken for a crack). All of it is
   drawn, not built, so none of it needs new light. The sides of the well under the roof's glass are drawn 28 % darker than the ceiling's paint (`wellNear`), as if dusty: in the
   ceiling's own white a camera would press them flat by day. The stored light is not told of it. A passage lined with lacquer mirrors with its sides alone: its ceiling is satin
@@ -111,7 +113,7 @@ designs come later.
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, a hue that wanders a little, a hairline
-  crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls (how far off a wall is, `toWall()`, runs on across the opening in it: a step there drew a straight line over every floor); close by the clouds fade and, while the visitor
+  crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls (how far off a wall is, `toWall()`, runs on across the opening in it: a step there drew a straight line over every floor; and on every floor the strip thins out without an edge, `dustBy()`: one that went in and out by a hand stood as a row of dark teeth in what a floor seen flat mirrors); close by the clouds fade and, while the visitor
   stands still, there are sand and gravel, thick where the slab dried last, a net of hairline cracks, a scratch or two, pores of one to four millimetres and somewhere a spot of paint. Whatever is dealt
   out by cells (a stone, an arc of the trowel) ends within its own cell: cut off at the border it drew a straight edge. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
   round, and its cuts share that room out. The walls, the dark panel of a passage and the works stand in every floor but the mirror as tall soft shapes: a finish lies
@@ -162,7 +164,9 @@ designs come later.
 - **On a walk** the photoreal room is drawn with at most one straight ray a dot, only where a visitor sees the room mirrored, and nothing left to chance: what a floor mirrors, a dull one or the mirror floor, is drawn first at half the size,
   blurred as the floor is rough and the thing in it far off, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
   each room, a blurred one and a sharper one for what lies near (`glsl/round.ts`), drawn when the room is hung or its light changes: so a dark wall is as dark
-  on a walk as it is at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
+  on a walk as it is at rest. Matt walls, and the satin ceiling of a passage lined with lacquer, have no more than that at rest either (`UNSOUGHT` in `photo-shaders.ts`): of a dark
+  room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. A look from within the passage is followed to
+  the doorway it leaves by, and looked up in the room there (`outOf()`). Walls whose shine an owner turned up send rays at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
   a second a picture keeps the ordinary look for as long as the page is open: a few pictures are timed once, before anybody sees the look, and `data-light` says
   `weak`. *Customise* says why, and shows the look all the same to staff who ask for it: there whoever goes somewhere is there at once. A finished room draws
   nothing more; with clouds or a garden in view only what is behind the glass is drawn anew.
@@ -170,7 +174,7 @@ designs come later.
   from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
   chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page
   (`programs.ts`) in three lots (`lotsOf`): with the first the look is on, with the second what the room mirrors comes in over a third of a second,
-  and the last are those of the pictures at rest. A room with a mirror floor or ceiling, or one polished till the room shows in it, waits for the first two. A visitor at the door waits no more
+  and the last are those of the pictures at rest: the walls have a short one of their own there, which follows no ray unless they shine. A room with a mirror floor or ceiling, or one polished till the room shows in it, waits for the first two. A visitor at the door waits no more
   than four seconds after the ordinary look can be seen; until the photoreal one is there the room has that. Then it comes in over half a second
   for whoever stands still, and at once for whoever is on the move or asked for less motion. A device without a graphics card makes the programs with
   the processors that draw the room, so until they are made its garden and clouds come at most four times a second, or twice (`restraint()`).
@@ -188,7 +192,7 @@ designs come later.
   wide screen, higher on an upright one, up to 72 on a phone's. Judges gave the same view of a white room 50 of 100 at 50 degrees and 88 at 42.
 - **What a visitor sees first** (D1080, `arrival.ts`) is a work near by with its wall running on, never the room square on from its middle. Places before every work are compared by what
   fills the picture: works on both sides of it, or else a work and a corner of the room, floor before the visitor and, on a wide screen, the way to the second room are for a place, and so is
-  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has no room for a doorway beside a work.
+  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has room for a strip of the doorway beside a work, not for all of it.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
@@ -211,7 +215,9 @@ designs come later.
   work has it in view as well (`standpoint()`).
 - **A plaque is set as a museum prints one** (`plaques()` in `textures.ts`, the same in both looks): the title heavy, a name close under it, then after a little
   air what the work is, its year on a line of its own, and what it costs at the card's foot; ragged right, in the store's own typeface or, without one, the device's
-  Helvetica or its twin (`labelType()`). One size of type serves all the plaques of a room, the largest that breaks few of their titles (`plaqueShare()`).
+  Helvetica or its twin (`labelType()`). A room's cards are of one width, 11 to 17 cm, no wider than most of their words need (`plaqueWide()`), and each is as high as its own words (`plaqueWords()`).
+  The photoreal look's light is traced with the largest card in every place; the browser draws the cut one in a part of that place, by its upper left corner, on foam board of 4.5 mm (`cutCards()` in
+  `by-hand.ts`, `cardPlace()`), so new words need no new light. Its shadow, what mirrors it and a sold work's sticker go by its own size.
 - **A work that is sold (D1052)** is one the store's stock calls sold out (`isSold()`). It keeps hanging, with a red sticker
   (`SHOWROOM_STICKER_RED`) under it on the still picture, over its plaque in the room (`Room.setSold()`, one draw for all of them) and
   on its label in place of the stock's sentence. The words are `stickerWords()`: the owner's (`ShowroomBlock.stickerText`, translated

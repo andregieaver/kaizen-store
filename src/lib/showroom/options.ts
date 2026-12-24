@@ -243,7 +243,7 @@ export interface RoomBench extends Bench { inTheWay: boolean }
 export interface Disposable { dispose(): void }
 export type Motion = Record<"x" | "y" | "z" | "yaw" | "pitch", number>;
 /** `pace`: the share of the way that is done after a share of the time. `kept`: the speed the visitor had as it began, a millisecond. */
-export interface Glide { from: Eye; to: Eye; path: RoundedPath | null; heading: number; pace: (t: number) => number; kept: Motion | null; start: number; length: number; resolve: () => void }
+export interface Glide { from: Eye; to: Eye; path: RoundedPath | null; /** What its headings are counted on from; null: the look does not follow the way. */ heading: number | null; pace: (t: number) => number; kept: Motion | null; start: number; length: number; resolve: () => void }
 export interface Drag { x: number; y: number; startX: number; startY: number; moved: boolean; time: number }
 export interface AimHit { work?: number; floor?: FloorHit }
 export type OpeningKey = "mood" | "frames" | "passage";
@@ -516,12 +516,12 @@ export const RAIL_OFFSET = 1.25; // the lamp rail hangs this far out from each w
 export const CEILING_COLOUR = "#e8e5df";
 export const MOUNT_COLOUR = "#f4f1e9";
 /**
- * A work's plaque, in metres: how wide, how far its middle is from the frame's right edge, and how high its middle hangs; `under`: the
+ * A work's plaque, in metres: how wide and high, how far its middle is from the frame's right edge, and how high its middle hangs; `under`: the
  * wall between a work's lower edge and a plaque that hangs under it. That far down the lamp over a work throws the shadow of its frame: a
  * plaque nearer by hangs half in it, and the shadow's edge cuts through its title. `close`: the same wall where works hang above one
- * another, as little as leaves the title out of that shadow.
+ * another, as little as leaves the title out of that shadow. That is the largest: each is cut to its words (`cardPlace`), and one beside its work hangs so much `nearer` to it.
  */
-export const PLAQUE = { wide: 0.17, off: 0.2, y: 1.22, under: 0.15, close: 0.09 };
+export const PLAQUE = { wide: 0.17, high: 0.17 / 1.6, off: 0.2, y: 1.22, under: 0.15, close: 0.09, nearer: 0.05 };
 /**
  * Where the works' plaques hang (D1077): beside each work on its right, at one height round the room, or under each work from its left
  * edge, which leaves the wall beside a work free so works that belong together can hang close (`HUNG_CLOSE`).
@@ -541,6 +541,14 @@ export const plaquePlace = (where: PlaqueKey, w: number, h: number, y: number, h
   const most = rows ? Math.max(0, (h - high) / 2) : Infinity;
   return { x: w / 2 + PLAQUE.off, y: Math.min(Math.max(-most, most - STICKER.gap - STICKER.high), Math.max(-most, PLAQUE.y - y)) };
 };
+/**
+ * The same for a card cut to its words (`size`: wide and high), given the place that is kept for the largest and that it takes a part of. It hangs by its upper left corner: so the tops of all cards
+ * are in line round a room, whatever each has to say.
+ */
+export const cardPlace = (where: PlaqueKey, { x, y }: { x: number; y: number }, [wide, high]: Pair): { x: number; y: number } => ({
+  x: x - (PLAQUE.wide - wide) / 2 - (where === "beside" ? PLAQUE.nearer : 0),
+  y: y + (PLAQUE.high - high) / 2,
+});
 /** A sold work's sticker (D1052), over the plaque from its left edge: how high, at most how wide (longer words make it lower), the wall between the two, and how much of its height its picture leaves clear at each edge. */
 export const STICKER = { high: 0.042, wide: 0.26, gap: 0.02, clear: 1 / 32 };
 export const PANEL_WIDTH = 0.6; // one lacquer panel of the passage

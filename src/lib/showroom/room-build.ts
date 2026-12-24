@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { BARE, builtStretch, freeOnRail, matWidth, onRail, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
-import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, whiteMetal, BLIND, CORNER_BLIND, WINDOW } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, cardPlace, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, whiteMetal, BLIND, CORNER_BLIND, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
@@ -457,7 +457,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   return { benches, blindRows, floorMesh: floor, overCeiling, slatMap, passagePicture, pictureCamera };
 }
 
-/** Hangs the works. Gives back the glare of the lamps' lenses, the stickers of the works that are sold (null where the room has no sticker), each work with its frame as it was hung, and how high a plaque's upper edge hangs. */
+/** Hangs the works. Gives back the glare of the lamps' lenses, the stickers of the works that are sold (null where the room has no sticker), each work with its frame as it was hung, and how wide and high its plaque is. */
 export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[], benches: RoomBench[], items: Work[], frame: Frame) {
   const { at, band, below, frameBars, frameMat, gathered, glareMat, hanging, headMat, headShape, instanced, keep, letterMat, local, mountMat, noTurn, options, pictureOf, placed, plaqueMat, quarterRound, setup, shadowMat, sharp, size, spot, stickerMat, stickerPicture, stretched, textureOf, trackMat, turn, unitBox, unitPlane } = kit;
 
@@ -583,9 +583,8 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
 
     // The plaque beside the work or under it (D1077), all plaques in one shape.
     const cell = plaqueSheet.cells[i];
-    const pw = PLAQUE.wide;
-    const ph = pw / plaqueSheet.aspect;
-    const { x: px, y: py } = plaquePlace(options.plaques, item.w, item.h, p.y, ph, p.rows);
+    const [pw, ph] = cell.size;
+    const { x: px, y: py } = cardPlace(options.plaques, plaquePlace(options.plaques, item.w, item.h, p.y, PLAQUE.high, p.rows), cell.size);
     [
       [px - pw / 2, py - ph / 2, cell.u0, cell.v0],
       [px + pw / 2, py - ph / 2, cell.u1, cell.v0],
@@ -680,5 +679,5 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     sign.renderOrder = 12;
     hanging.add(sign);
   }
-  return { glareMesh, stickers, outer: items, plaqueHigh: PLAQUE.wide / plaqueSheet.aspect, sign };
+  return { glareMesh, stickers, outer: items, cards: plaqueSheet.cells.map(({ size }) => size), sign };
 }

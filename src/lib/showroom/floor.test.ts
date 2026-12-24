@@ -71,6 +71,26 @@ describe("the angle between a floor and the skirting", () => {
   });
 });
 
+describe("the dust along the walls", () => {
+  it("goes by how far off the skirting it lies and by nothing else: seen flat, every bay in its edge was a dark tooth beside the passage", () => {
+    for (const face of ["concreteFace", "laidFace"]) {
+      const words = FLOOR.split(`void ${face}(`)[1].split("\n}\n")[0].replace(/\/\/.*/g, "");
+      expect(words.match(/\bdull = [^;]+?\)(?=[,;])/g), face).toEqual([expect.stringMatching(/^dull = dustBy\((foot|off)\)$/)]);
+      // And seen flat that strip shines as the rest of its floor does: it is told before that is.
+      expect(words.lastIndexOf("dull"), face).toBeLessThan(words.indexOf("normalize(uEye - p).y"));
+    }
+  });
+  it("thins out without an edge, and is gone two hands off", () => {
+    // The shader's own words.
+    const [, words] = /float dustBy\(float off\) \{ return (.+); \}/.exec(FLOOR)!;
+    const dust = new Function("exp", "max", "off", `return ${words};`).bind(null, Math.exp, Math.max) as (off: number) => number;
+    const [all, ...rest] = Array.from({ length: 31 }, (_, i) => dust(i / 100));
+    expect(all).toBe(1);
+    rest.forEach((much, i) => expect([much < dust(i / 100), dust(i / 100) - much < 0.14]).toEqual([true, true]));
+    expect([dust(0.06) > 0.3, dust(0.2) < 0.06, dust(-0.01)]).toEqual([true, true, 1]);
+  });
+});
+
 /** A few lines of the shader's language, made into the browser's own: plain numbers only. */
 function run(words: string, names: string[], gives: string): (...values: number[]) => number[] {
   const plain = words.replace(/\b(float|bool) /g, "let ");

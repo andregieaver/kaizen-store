@@ -771,6 +771,70 @@ export function route(plan: FloorPlan, a: Point, b: Point, options: HangingOptio
   return [near, far];
 }
 
+/** Half of what a bench takes up of the floor, across it and along it, in metres. */
+export const BENCH_HALF = [0.25, 0.8] as const;
+/** What a walk has to know of a bench. One in the middle of a room (`inTheWay`) stands along it, and one against a wall is out of a visitor's reach as it is. */
+type Stood = Point & { inTheWay: boolean };
+
+/** A visitor never comes to stand in a bench in the middle of a room: they stop half a metre from it, on the side of the work they came to see (`nx`, `nz`: the way its wall faces). */
+export function besideBenches(benches: readonly Stood[], x: number, z: number, nx = 0, nz = 0): Point {
+  const [reachX, reachZ] = BENCH_HALF.map((half) => half + 0.5);
+  for (const bench of benches) {
+    if (!bench.inTheWay || Math.abs(x - bench.x) >= reachX || Math.abs(z - bench.z) >= reachZ) continue;
+    if (nx !== 0) return { x: bench.x - nx * reachX, z };
+    if (nz !== 0) return { x, z: bench.z - nz * reachZ };
+    return { x: bench.x + (x < bench.x ? -1 : 1) * reachX, z };
+  }
+  return { x, z };
+}
+
+/** Whether the straight way from `a` to `b` leads over a rectangle of the floor. One along its edge does not. */
+function leadsOver(a: Point, b: Point, { x0, x1, z0, z1 }: Rect): boolean {
+  let [from, to] = [0, 1];
+  for (const [at, way, low, high] of [[a.x, b.x - a.x, x0, x1], [a.z, b.z - a.z, z0, z1]]) {
+    if (Math.abs(way) < 1e-9) {
+      if (at <= low || at >= high) return false;
+    } else {
+      from = Math.max(from, Math.min((low - at) / way, (high - at) / way));
+      to = Math.min(to, Math.max((low - at) / way, (high - at) / way));
+    }
+  }
+  return to - from > 1e-6;
+}
+
+/** How much berth a walk gives a bench on every side. Its corners are rounded (`roundedPath`), and there it comes nearer. */
+export const BENCH_BERTH = 0.45;
+/**
+ * The points of a walk, and between them those that lead it round the benches in its way: by the corners that make the shortest way. A leg that is clear stays as it is, and so
+ * does one that has no way round.
+ */
+export function aroundBenches(plan: FloorPlan, points: readonly Point[], benches: readonly Stood[], options: HangingOptions = {}): Point[] {
+  const [halfX, halfZ] = BENCH_HALF;
+  return points.flatMap((b, i) => {
+    if (i === 0) return [b];
+    const a = points[i - 1];
+    const rects = benches.flatMap(({ x, z, inTheWay }): Rect[] => {
+      // Whoever stands nearer to it already, or wants to, goes by it as near as that.
+      const off = (p: Point) => Math.max(Math.abs(p.x - x) - halfX, Math.abs(p.z - z) - halfZ);
+      const berth = Math.min(BENCH_BERTH, off(a), off(b));
+      return inTheWay && berth > 0 ? [{ x0: x - halfX - berth, x1: x + halfX + berth, z0: z - halfZ - berth, z1: z + halfZ + berth }] : [];
+    });
+    const clear = (p: Point, q: Point) => !rects.some((rect) => leadsOver(p, q, rect));
+    if (clear(a, b)) return [b];
+    const stops: Point[] = [a, ...rects.flatMap(({ x0, x1, z0, z1 }) => [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: x1, z: z1 }, { x: x0, z: z1 }]), b];
+    // The shortest way to each stop: every round finds those that are one leg further.
+    const ways = stops.map((_, k) => ({ length: k === 0 ? 0 : Infinity, by: [] as Point[] }));
+    for (let round = 1; round < stops.length; round += 1) {
+      stops.forEach((p, k) => stops.forEach((q, m) => {
+        const length = ways[k].length + Math.hypot(q.x - p.x, q.z - p.z);
+        if (length < ways[m].length - 1e-9 && clear(p, q) && clearWalk(plan, p, q, options)) ways[m] = { length, by: [...ways[k].by, q] };
+      }));
+    }
+    const { by } = ways[ways.length - 1];
+    return by.length > 0 ? by : [b];
+  });
+}
+
 /**
  * A walk through the given points with its corners rounded. Returns its length and `at(distance)`: the
  * place that far along it and the way the walk heads there (a turn about the upright axis, 0 is north),

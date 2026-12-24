@@ -21,10 +21,10 @@ import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
-import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
-import { PLAQUE, STICKER } from "./options";
+import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
+import { STICKER } from "./options";
 import { LAID } from "./photo-look";
-import { BACKING, CARD, LEVER, LIT, SLAT, STUFFS } from "./solid";
+import { BACKING, LEVER, LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
@@ -42,7 +42,7 @@ precision highp sampler2DArray;
 uniform sampler2D uBoxes, uPieces, uHung, uLight, uFloor, uOak, uSkyLow, uPlaster;
 uniform sampler2DArray uSmall;       // the works, small, for what mirrors them
 uniform sampler2D uCard;             // the sheet all the plaques are on
-uniform vec2 uCardWide;              // how much of it one of them takes; where each lies is told with its work (uHung)
+uniform float uCardFine;             // how many of its dots go to a metre of a plaque, for what mirrors them: a little fewer, or it would swarm
 uniform vec4 uTone[${STUFFS.length}];  // each stuff's colour, and how rough it is
 uniform vec2 uFine[${STUFFS.length}];  // how much of light it mirrors seen straight on, and its grain
 uniform vec3 uStripLit[2], uLensLit, uSkyLit, uAfter;
@@ -87,7 +87,8 @@ const bool PAINTED = false, UNDER = false, HOLLOW = false, THING = false, GLOSSY
 #elif defined(WORK)
 const bool PAINTED = false, UNDER = false, HOLLOW = false, THING = false, GLOSSY = false, SILVERY = false, HUNG = true;
 #else
-const bool PAINTED = true, UNDER = true, HOLLOW = true, THING = true, GLOSSY = true, SILVERY = true, HUNG = false;
+// At rest: all but the walls and the works, which have programs of their own.
+const bool PAINTED = false, UNDER = true, HOLLOW = true, THING = true, GLOSSY = true, SILVERY = true, HUNG = false;
 #endif
 const bool VEILED = PAINTED || SILVERY || HUNG;  // whether it draws what the lamps lay a soft veil over (spotsAt)
 uniform float uFrame, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
@@ -220,6 +221,9 @@ in vec2 vDisc;
 flat in float vHole;
 void main() { if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; } }`;
 
+/** What no ray looks for the room from, on a walk or at rest: paint, and the satin ceiling of a passage lined with lacquer. They show only how light it is where the look goes. */
+const UNSOUGHT = `(${is("wall", "ceiling")} || ${is("lacquer")} && lid)`;
+
 export const PHOTO_FRAGMENT = /* glsl */ `
 ${PHOTO_COMMON}
 ${CURVE}
@@ -348,6 +352,7 @@ void main() {
   glass = uGlassy > 0.5 && ${GLAZED};
   if (picture || framed || mount) own = uWork;
   // Whether somebody stands before the work, within reach of it: from no further off than a visitor is shown it whole (standpoint). Then it is all theirs, and its colours are those of its file.
+  float hand = nearBy(wide);
   vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), mine = vec3(0.0), to = uEye - texelFetch(uHung, ivec2(3, uWork), 0).xyz;
   float beheld = smoothstep(2.0, 1.0, length(to) / (0.6 + 3.4 * max(uHalf.x, uHalf.y))) * smoothstep(0.7, 0.92, dot(normalize(to), uFacing));
   if (picture) mine = fileAt(vAt, OF == ${id("side")} ? 2.0 * uHalf : vSize, wide);
@@ -360,7 +365,7 @@ void main() {
     if (uSides.a > 0.5) { s.tone = mine; picture = false; }
     vec2 q = (vAt - 0.5) * 2.0 * uHalf;
     // It is round where it comes from the front, and has the front's light there.
-    float bend = turnsAt(over ? in_.y : in_.x, roundOf(over ? q.x : q.y), wide);
+    float bend = turnsAt(over ? in_.y : in_.x, roundOf(over ? q.x : q.y, hand), wide);
     s.n = normalize(N + uFacing * bend);
     L *= 1.0 + bend;
   } else if (picture) {
@@ -377,8 +382,10 @@ void main() {
     // Nobody sets a painting in its frame quite true: the dark gap between the two is another on each side, from hardly any to three millimetres, and wider towards one end.
     vec2 lip = uHalf - uBar - abs(q), free = uBar > 0.0 ? lip - 0.003 * fract(0.618034 * float(uWork) + sign(q) * vec2(0.21, 0.34) + 0.2 * vAt.yx) : in_;
     // Cloth goes on round its stretcher, and bends there: at its sides out of the light. In a frame one still sees that it does.
-    vec2 bend = sign(q) * vec2(turnsAt(free.x, roundOf(q.y), wide), turnsAt(free.y, roundOf(q.x), wide)) * (uBar > 0.0 ? 0.35 * uPainted : 1.0);
+    vec2 bend = sign(q) * vec2(turnsAt(free.x, roundOf(q.y, hand), wide), turnsAt(free.y, roundOf(q.x, hand), wide)) * (uBar > 0.0 ? 0.35 * uPainted : 1.0);
+    float turned = max(abs(bend.x), abs(bend.y));
     s.n = normalize(s.n + X * bend.x + vec3(0.0, bend.y, 0.0));
+    ${DULLED}
     if (uBar <= 0.0) L *= 1.0 - 0.45 * abs(bend.x);
     else {
       L *= shadeInside(lip) * (1.0 - 0.7 * uPainted * (1.0 - smoothstep(-0.0005, 0.0007, min(free.x, free.y))));
@@ -390,10 +397,11 @@ void main() {
     else if (${AT_BACK}) reached = behindSheet(L, vAt - vec2(${f(BACKING)}, 0.0), wide);
     else L *= shadeInside(uHalf - uBar - abs(vAt));
   } else if (OF == ${id("card")} && dot(N, uFacing) > 0.9) {
-    // A label is never quite flat: each leans its own way, and one of its lower corners has come a little loose.
-    vec2 lot = specks(vec2(float(uWork), 3.0), 9) - 0.5;
+    // A label is never quite flat: each leans its own way and is bowed by a hair, so its light changes from side to side, and one of its lower corners has come a little loose.
+    vec2 lot = specks(vec2(float(uWork), 3.0), 9) - 0.5, bow = 0.08 * lot + 0.12 * (vAt - 0.5);
     float loose = smoothstep(0.8, 2.0, (lot.x > 0.0 ? vAt.x : 1.0 - vAt.x) + 1.0 - vAt.y);
-    s.n = normalize(N + X * (0.08 * lot.x - 0.12 * sign(lot.x) * loose) + vec3(0.0, 0.06 * lot.y + 0.1 * loose, 0.0));
+    s.n = normalize(N + X * (bow.x - 0.12 * sign(lot.x) * loose) + vec3(0.0, bow.y + 0.1 * loose, 0.0));
+    L *= 1.0 + bow.x;
   }
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
   L *= 1.0 + (picture ? 0.8 : 0.45) * (s.n.y - N.y);
@@ -519,8 +527,9 @@ void main() {
 #else
   float film = dark, broad = s.rough;
 #endif
-  // What sends a ray on: all that shines, and at rest matt paint, too.
-  bool shiny = afar || glass || silver >= 0 || OF != ${id("gap")} && OF != ${id("felt")} && OF != ${id("card")} && OF != ${id("back")} && OF != ${id("mount")} && OF != ${id("slot")} && OF != ${id("blind")} && (!plaster || uRest > 0.5 || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
+  // What sends a ray on: all that shines. Matt paint sends none, at rest neither. In a dark room it mirrors about as much as it throws back, one ray in dozens finds the one bright thing there is,
+  // and what those few found lay on it as grain for as long as anyone looked. So at rest, too, it shows how light it is where they would go (opposite).
+  bool shiny = afar || glass || silver >= 0 || OF != ${id("gap")} && OF != ${id("felt")} && OF != ${id("card")} && OF != ${id("back")} && OF != ${id("mount")} && OF != ${id("slot")} && OF != ${id("blind")} && (!plaster || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
   bool rays = shiny && dot(V, s.n) > 0.0;
 #ifdef DULL
   outPacked = uvec4(0u);
@@ -529,20 +538,26 @@ void main() {
 #endif
   vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
   float rough = max(s.rough, sqrt(plate.spreads)), f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
+  // The ceiling of a passage lined with lacquer is satin, and is drawn as matt paint is.
+#ifdef LACQUER
+  bool lid = ${is("lacquer")} && rough > 0.1;
+#else
+  const bool lid = false;
+#endif
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
-  // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it has a picture of the rooms. The passage's ceiling is satin, and never has one.
-  bool lid = ${is("lacquer")} && rough > 0.1, lined = uLined && ${is("lacquer")} && rough < 0.1;
+  // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it has a picture of the rooms.
+  bool lined = uLined && ${is("lacquer")} && !lid;
   vec3 rooms_ = vec3(0.0);
   if (lined) rooms_ = passageSeen(p, reflect(-V, n));
 #endif
-  // Oak and dark matt paint mirror the sun's patches all blurred, and too few of some dozen rays find one: the oak would look like sandpaper by day. So for the sun alone each
+  // Oak mirrors the sun's patches all blurred, and too few of some dozen rays find one: the oak would look like sandpaper by day. So for the sun alone each
   // ray has eight looks, along ways reckoned through the bare rooms. A dull floor has them too. But things stand between it and the walls, so there they only count when the ray itself finds the bare room.
   // Where a mirror throws the sun about there is no such reckoning, and its programs leave all of it out. No work is so.
 #if defined(MIRRORS) || defined(WORK)
   const bool lies = false, looked = false;
 #else
   bool lies = OF == ${id("floor")} && rough > 0.17;
-  bool looked = uRest > 0.5 && uSunLit.g > 0.0 && (lies || rough > 0.3 && (plaster ? dark > 0.0 : matt && (OF == ${id("seat")} || abs(n.z) < 0.5)));
+  bool looked = uRest > 0.5 && uSunLit.g > 0.0 && (lies || rough > 0.3 && matt && !plaster && (OF == ${id("seat")} || abs(n.z) < 0.5));
 #endif
 
   // The look goes on from thing to thing, turn by turn. In each turn stands first what is there, with the light that falls on it: in the first turn what is looked at itself, and
@@ -724,11 +739,8 @@ void main() {
             o.tone = textureLod(uSmall, vec3(on, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)) - (mirrored ? 0.5 : 0.0), 0.0)).rgb;
           }
 #ifdef MIRRORS
-          if (mirrored && stuff == ${id("card")} && at.z > 0.5) {
-            // Its lettering, the wrong way round as in any mirror.
-            vec2 cell = texelFetch(uHung, ivec2(6, work), 0).zw;
-            o.tone = 0.9 * textureLod(uCard, cell + on * uCardWide, max(log2(max(cone / ${PLAQUE.wide.toFixed(3)} * uCardWide.x * float(textureSize(uCard, 0).x), 1e-4)) - 0.5, 0.0)).rgb;
-          }
+          // Its lettering, the wrong way round as in any mirror.
+          if (mirrored && stuff == ${id("card")} && at.z > 0.0) o.tone = 0.9 * textureLod(uCard, on, log2(max(cone * uCardFine, 1.0))).rgb;
 #endif
           light += spots;
           if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
@@ -785,14 +797,11 @@ void main() {
       if (${is("plate")}) L *= uHeld;
 #endif
       around = 0.62 * min(swapped ? instead : L, vec3(uUsual));
-      // On a walk that is not all: what stands opposite is lighter or darker. A rough wall throws the look about, and a little steeper than it came.
+      // Where no ray looks for it that is not all: what stands opposite is lighter or darker. A rough wall throws the look about, and a little steeper than it came.
       vec3 at_ = p, to = reflect(-v, n) + (matt ? 0.14 : 0.0) * n;
-#if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
-      float part = lid ? outOf(at_, to) : 1.0;
-#else
-      const float part = 1.0;
-#endif
-      if (uRest < 0.5 && !APART) opposite = mix(around, roundSeen(at_, to, 1.0, around), part); else opposite = around;
+      float part = 1.0;
+      if (${UNSOUGHT}) part = outOf(at_, to);
+      if ((uRest < 0.5 || ${UNSOUGHT}) && !APART) opposite = mix(around, roundSeen(at_, to, 1.0, around), part); else opposite = around;
     }
     // And on from there: how much of what it mirrors is seen, and which way the ray goes.
 #ifdef MATT
@@ -834,7 +843,7 @@ void main() {
       vec3 all = vec3(0.0);
       if (!APART && first) {
         even = uRest > 0.5 && rough > 0.15;
-        plain = uRest < 0.5 && (!SENDS || rough > 0.3 || below);
+        plain = !SENDS || lid || uRest < 0.5 && (rough > 0.3 || below);
         all = opposite;
         if (uRest < 0.5 && below) all = dullSeen(all);
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
@@ -897,17 +906,17 @@ void main() {
   if (OF == ${id("card")}) {
     // Print is never sharper than the eye that looks at it.
     s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
-    // Nor is its ink laid down quite evenly.
-    s.tone += (0.9 - s.tone) * 0.2 * uneven(vAt * vec2(14.0, 9.0), float(uWork));
+    // And its paper has a tooth: from close by it is no even white, nor its ink an even black.
+    s.tone += 0.07 * (uneven(vAt * vSize * 700.0, float(uWork)) - 0.5) * (1.0 - smoothstep(0.0005, 0.0015, wide));
     // From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey lines still, and a dot of the card's own shade under it.
-    s.tone = max(s.tone - 0.6 * smoothstep(0.002, 0.006, wide) * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.28 * smoothstep(0.001, 0.003, wide) * (1.0 - smoothstep(0.5, 1.3, vAt.y * ${f(CARD.high)} / wide)));
+    s.tone = max(s.tone - 0.6 * smoothstep(0.002, 0.006, wide) * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.28 * smoothstep(0.001, 0.003, wide) * (1.0 - smoothstep(0.5, 1.3, vAt.y * vSize.y / wide)));
     // On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey.
     s.tone *= mix(vec3(0.66, 0.64, 0.61), vec3(1.0), smoothstep(0.12, 0.45, uTone[${id("wall")}].g));
-    // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
-    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73) * (0.75 + 0.35 * N.y);
+    // Cut from foam board with a knife: its core is white, but duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
+    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.84, 0.82, 0.78) * (0.75 + 0.35 * N.y);
     else {
-      vec2 to = turnsAt2(vAt * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide), back = turnsAt2((1.0 - vAt) * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide);
-      s.tone *= 1.0 + 0.2 * back.y - 0.35 * to.y - 0.15 * (to.x + back.x);
+      vec2 to = turnsAt2(vAt * vSize, 0.001, wide), back = turnsAt2((1.0 - vAt) * vSize, 0.001, wide);
+      s.tone *= 1.0 + 0.1 * back.y - 0.35 * to.y - 0.15 * (to.x + back.x);
     }
   }
   vec3 itself = s.tone * L;
@@ -934,8 +943,8 @@ void main() {
   if (much > 0.0) itself = mix(itself, whole, much);
 #endif
 #endif
-  // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then it shows how light it is where they would go.
-  if (plaster && uRest < 0.5 && !uRound && s.rough >= 0.35) itself += opposite * sends(s.f0, s.rough, max(dot(V, s.n), 0.0));
+  // Matt paint mirrors so little, and so blurred, that it shows no more than how light it is there.
+  if (plaster && !uRound && s.rough >= 0.35) itself += opposite * sends(s.f0, s.rough, max(dot(V, s.n), 0.0));
   itself += veil;
   itself += dusted;
   // The sun itself in a surface it falls on.
