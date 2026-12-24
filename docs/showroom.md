@@ -77,7 +77,9 @@ designs come later.
   ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
   (`cameraFor()`), further down for a picture full of sky or sun (`closesFor()`), and by up to 1.3 stops further open, over about a second, where
   the visitor stands in a dark room with nothing lit before them (`widensFor()`). Over it all lies a camera's noise, still and under one of a
-  screen's 255 steps (`film.ts`). A change to what the tracer does raises `TRACER` in
+  screen's 255 steps (`film.ts`). The rails, the lamps and the bars in the roof are white where walls and ceiling are both pale and without a colour of
+  their own, and black elsewhere and under a mirror (`whiteMetal()`): judges gave the same wide view 64 of 100 with white ones and 47 with black. No
+  option, and no new light: the tracer is told of black ones either way. A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
 - **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`), with a round steel handle that turns back to the leaf (`HANDLE`), a lock
@@ -138,13 +140,14 @@ designs come later.
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
   look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
-- **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from plate to
-  plate, up to seven times, and only in rooms that have one. The ceiling is clear silvered glass, 4 mm thick, whose upper face gives a second, faint image. The floor is
-  dark stone under a clear coat, for people took a floor that threw back all it was shown for the room's own picture upside down: it mirrors a third of the light at one's
-  feet and nearly all of it far off (`coatOf()`, `COATED` in `photo-look.ts`), and under the coat lie the stone's own light and the shadows on it (`stoneOf()`). Its slabs measure 1.2 m; each lies up to two fifths of a degree askew and waves a little,
-  so what is straight in the room breaks at their joints, which are filled and grey with dirt here and there; they are laid so that none at a wall is a sliver (`platesLaid()`). What stands on the floor is sharp in it, and all is softer the further it is
-  from it; at rest the dots of four rows and columns look aside sixteen ways, others in each picture, so that softness shows neither as grain nor as strokes. What lies on the floor a day after it was wiped (`wear.webp`, 22 kB,
-  made by a script: the film of the mop in red, the marks of shoes, scuffs and dried drops in green) takes a few hundredths from the mirror, more the flatter one looks, and shows itself there instead: pale before a dark wall, dull before a white one, bright in the sun. The sun by way of the floor is worked out live
+- **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from mirror to
+  mirror, up to seven times, and only in rooms that have one. The ceiling is clear silvered glass, 4 mm thick, whose upper face gives a second, faint image, in panes
+  laid so that none at a wall is a sliver (`platesLaid()`). The floor is dark stone poured in one go under a clear coat: people took one that threw back all it was shown for the room's own picture upside down, and
+  one laid in slabs for a drawing, so it has no joints. It mirrors a third of the light at one's feet and nearly all of it far off (`coatOf()`, `COATED` in `photo-look.ts`), and under the coat lie the stone's own light,
+  in soft clouds a step or two wide, and the shadows on it (`stoneOf()`). What stands on the floor is sharp and clear in it; all is softer and paler the further it is from it (`ROUGH`, `HAZE`), and what is straight swims a little (`WAVES`).
+  At rest the dots of four rows and columns look aside sixteen ways, others in each picture, and each look takes in as much as lies between it and the next, so that softness shows neither as grain nor as strokes.
+  What lies on the floor a day after it was wiped is one picture (`wear.webp`, 22 kB, made by a script). The mop's film (red) takes a few hundredths from the mirror, more the flatter one looks, and shows itself there instead: pale before
+  a dark wall, dull before a white one, bright in the sun. The marks of shoes, scuffs and dried drops (green) throw what is mirrored aside, so they show beside something bright and hardly elsewhere. The sun by way of the floor is worked out live
   (`sunHere()`); for all else the tracer puts mirrored copies of the lamps beyond the mirror (`Mirrored` in `services/light/trace.py`), because a ray never finds a lamp in a
   mirror by chance: against brute force the light agrees within about 2 %. It lays the same coated stone, whose numbers the job of a room with a mirror floor brings along (`coated`), and only such a room's key has them. The garden in a mirror is drawn once more from the eye behind it (`mirrored-eye.ts`), as sharp
   as in the window; a phone draws it only at rest. A mirror floor changes no piece of the room; a mirror ceiling adds the LED strips' own light on the ledge, which only its mirror shows.

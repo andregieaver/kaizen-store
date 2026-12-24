@@ -21,17 +21,23 @@ int headAt(vec3 p, vec2 at, out vec3 aim, out vec3 r, out float z, out float far
   r /= max(far, 1e-5);
   return far > 0.05 || abs(z) > 0.09 ? -1 : lamp;
 }
-// Black metal, told from other metal by its pattern (solid.ts, buildRails and buildSpot). wide: how much of it one look covers.
+// Lacquered metal, told from other metal by its pattern (solid.ts, buildRails and buildSpot). wide: how much of it one look covers.
 void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
-  // What hangs under the ceiling is lacquered, satin: all that is lit in the room lies along it as a sheen. The bars up in the roof are dull (barsOf in photo-look.ts).
-  s.tone *= 1.5;
+  // What hangs under the ceiling is black or white (whiteMetal in options.ts), and satin: all that is lit in the room lies along it as a sheen. The bars up in the roof are dull.
+  vec4 paint = uRails;
+#ifdef GARDEN
+  // The frame of a garden's window stands in the wall itself, and is black.
+  vec4 off = abs(p.xxzz - wallsAt(p));
+  if (min(min(off.x, off.y), min(off.z, off.w)) < 0.3) paint = vec4(1.5);
+#endif
+  s.tone *= paint.rgb;
   s.f0 *= 1.3;
   s.rough = 0.31;
   float across = at.x < ${f(TRACK)} || at.x > ${f(TRACK + RAIL_WIDE)} ? at.y - ${f(TRACK)} : at.x - ${f(TRACK)};
   if (n.y < -0.9 && across >= 0.0 && across <= ${f(RAIL_WIDE)}) {
     // The track from below: a lip on either side, and between them the slot the lamps hang in, out of which hardly any light comes back.
     float open = smoothstep(-0.5, 0.5, (min(across, ${f(RAIL_WIDE)} - across) - 0.0075) / max(wide, 0.0004));
-    s.tone *= mix(1.5, 0.2, open);
+    s.tone *= mix(paint.a, 0.2, open);
     s.f0 *= 1.0 - 0.9 * open;
     return;
   }
@@ -46,7 +52,8 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   }
   // Round, whatever the sixteen sides are that it is built of.
   s.n = dot(r, n) < 0.0 ? -r : r;
-  if (dot(r, n) < 0.0) return;
+  // Inside it is black whatever the lamp is painted, or its lit wall would be seen from across the room.
+  if (dot(r, n) < 0.0) { s.tone = vec3(0.018); return; }
   // On the back it has ribs, to let its warmth go, and in front the seam of the ring that holds the lens.
   float soft = wide / 0.0062, rib = (z + 0.0585) / 0.0062, in_ = fract(rib);
   float cut = rib < 0.0 || rib > 5.0 ? 0.0 : mix(smoothstep(0.58 - 0.5 * soft, 0.58 + 0.5 * soft, in_) * (1.0 - smoothstep(1.0 - soft, 1.0, in_)), 0.4, smoothstep(0.35, 0.8, soft));
