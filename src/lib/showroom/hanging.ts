@@ -2,8 +2,8 @@
 // way they walk from one place to another.
 // Pure arithmetic in metres: no three.js and no page, so it can be tested alone and carried into the platform.
 //
-// The floor is y = 0 and north is -z. The first room is centred on the origin, and a visitor arrives at its
-// south wall looking north. A second room, when there is one, lies north of the first and is the same size;
+// The floor is y = 0 and north is -z. The first room is centred on the origin (where a visitor comes in is
+// worked out in arrival.ts). A second room, when there is one, lies north of the first and is the same size;
 // a passage through the middle of the wall between them joins the two. Works hang in the order of a walk
 // round the walls: west, north and east (and the south wall when there are many), each wall read from left
 // to right as a visitor faces it. The plan leaves the two walls the passage goes through bare: only a person hangs works beside it, and
@@ -635,14 +635,6 @@ export function lookingOut(plan: Pick<HangingPlan, "rooms" | "windows" | "corner
   const corner = plan.corners.find((one) => one.room === room && one.side === side);
   // Three quarters of the way round from north to look out of a south corner, a quarter to look out of a north one.
   return corner ? { x: corner.x + corner.sign * 2.5, z: corner.z - corner.end * 2.5, yaw: corner.sign * Math.PI * (corner.end > 0 ? 0.75 : 0.25), pitch: 0 } : null;
-}
-
-/** Where a visitor arrives: by the south wall of the first room, looking north. */
-export function arrival(room: RoomBounds, options: HangingOptions = {}): Pose {
-  const o = { ...HANGING, ...options };
-  const cx = room.cx ?? 0;
-  const cz = room.cz ?? 0;
-  return { x: cx, y: o.eyeHeight, z: cz + room.z / 2 - 1.1, tx: cx, ty: o.eyeHeight - 0.05, tz: cz - room.z / 2 };
 }
 
 /**

@@ -90,6 +90,13 @@ designs come later.
   this look nor the room it takes over from has any (`SolidChoices.benches`, `benched` in `room.ts`), while the ordinary look keeps its own. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
+- **The photoreal look's walls** (D1080, `glsl/paint.ts`, `glsl/plaster.ts`). Paint is drawn from one small pattern made when the room opens: a roller's stipple up to the
+  middle of *Wall grain*, a wall laid on by hand at its end. What paint mirrors is taken off its own colour, so its mean stays the owner's, which is all the stored light knows. How
+  much a wall varies is measured on plain gallery walls in photographs: hardly at all from across the room, and within three metres a quarter to a third of a hundredth over two to four
+  centimetres, with a nib, a hair or a filled hole here and there. What else is on it is placed by `marks.ts` from the room's own numbers and never beneath a work or a label: a few
+  mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a painted duct or a black cable from a socket up to the ceiling. All of it is
+  drawn, not built, so none of it needs new light. The sides of the well under the roof's glass are drawn 28 % darker than the ceiling's paint (`wellNear`), as if dusty: in the
+  ceiling's own white a camera would press them flat by day. The stored light is not told of it.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone (blocks of 7 by 42 cm), marble, dark limestone and
   chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade of
   its own, and nothing repeats in two rooms. One coat of finish lies over them all: from piece to piece it hardly differs, so a wall, a doorway or a work stands whole in it. No two
@@ -168,6 +175,8 @@ designs come later.
   more open a second through a passage, unless the owner chose.
 - **The lens** (D1080, `lensFor()` in `hanging.ts`) is one for both looks, or the room would jump as one turns into the other: 42 degrees high on every
   wide screen, higher on an upright one, up to 72 on a phone's. Judges gave the same view of a white room 50 of 100 at 50 degrees and 88 at 42.
+- **What a visitor sees first** (D1080, `arrival.ts`) is a work near by with its wall running on, never the room square on from its middle. Places before every work are compared by what
+  fills the picture: works on both sides of it and the way to the second room are for a place; a roof window over a hundredth and a ceiling over a sixth rule it out.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
@@ -244,7 +253,7 @@ designs come later.
 |---|---|
 | `src/lib/showroom-choices.ts` | Pure: what a page keeps (`ShowroomLook`, the names its settings take, its limits) and `showroomList()` |
 | `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
-| `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `gait.ts` (how a visitor moves), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
+| `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `arrival.ts` (where a visitor comes in), `gait.ts` (how a visitor moves), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
 | `src/lib/showroom/solid.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
 | `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
 | `src/lib/showroom/photo-kinds.ts`, `programs.ts` | What the look's graphics programs are made for (a room without slats gets none that knows them), which of its pieces are drawn with which (`groupOf`, `paintsOf`), and their making beside the page: what the look needs first, what follows mirrors next, those of the pictures at rest last. `photo-kinds.test.ts` holds how long they may be, `programs.test.ts` their order |

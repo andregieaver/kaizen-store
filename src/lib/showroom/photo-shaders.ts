@@ -413,7 +413,7 @@ void main() {
   vec3 faces = s.n, others = vec3(0.0), instead = vec3(0.0);  // the way it faces for the light on it; what lamps add to that from close by; and what stands for it where it lies far off
   bool swapped = false;
 #ifdef WORK
-  float dusty = 0.0;  // how much of the light on its pane is thrown back by what lies there
+  float dusty = 0.0, wiped = 0.0;  // how much of the light on its pane is thrown back by what lies there; and of the lamp's by what a cloth left
   if (glass) {
     // The pane, a finger's breadth of air before print and card alike. No frame hangs quite straight: its top stands a little further out than its foot, each its own way. And no pane so thin
     // is flat: it bows by a millimetre or two, and so shows a little more of the room than a mirror would.
@@ -427,7 +427,7 @@ void main() {
     gloss = vec3(0.86, 1.0, 1.02);
     // Where print and pane fill the whole frame, what lies on the pane shows: on a white card it would not.
     vec2 room_ = uHalf - uBar;
-    if (picture && uRest > 0.5 && room_.x - 0.5 * vSize.x < 0.003) dusty = onPane((vAt - 0.5) * vSize, room_ - abs(vAt - 0.5) * vSize);
+    if (picture && uRest > 0.5 && room_.x - 0.5 * vSize.x < 0.003) { dusty = onPane((vAt - 0.5) * vSize, room_ - abs(vAt - 0.5) * vSize); wiped = wipedOn((vAt - 0.5) * vSize); }
   }
   const bool plaster = false, matt = false;
 #else
@@ -475,7 +475,7 @@ void main() {
   // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on. At rest, when many pictures
   // add up, every other one has it narrower and brighter: so strokes that face lamp and eye gleam out of it. What is steep holds hardly any varnish: each crest would be a white dot.
   // What lies on a pane throws the lamp about more widely still.
-  float film = glass ? 1.5 * dusty / s.f0 : picture ? 3.2 * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0,
+  float film = glass ? 1.5 * (dusty + wiped) / s.f0 : picture ? 3.2 * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0,
     broad = glass ? 0.62 : uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5 ? 0.48 : 0.62;
 #else
   float film = dark, broad = s.rough;
