@@ -47,9 +47,11 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(longest(all, { GLOSS: 1 })).toBeLessThan(32_700);
     expect(longest(all, { WORK: 1 })).toBeLessThan(31_900);
     // The pictures at rest: made after all of the walk's, while the visitor looks round.
-    expect(longest(plain, { STILL: 1 })).toBeLessThan(46_500);
+    expect(longest(plain, { ...walls, STILL: 1 })).toBeLessThan(18_000);
+    expect(longest(plain, { WALLS: 1, STILL: 1 })).toBeLessThan(37_400);
+    expect(longest(plain, { STILL: 1 })).toBeLessThan(39_700);
     expect(longest(plain, { WORK: 1, STILL: 1 })).toBeLessThan(29_300);
-    expect(longest(all, { STILL: 1 })).toBeLessThan(49_300);
+    expect(longest(all, { STILL: 1 })).toBeLessThan(41_400);
     expect(longest(all, { WORK: 1, STILL: 1 })).toBeLessThan(33_300);
     // Writing out some sixty programs takes a busy machine longer than a test usually has.
   }, 90_000);
@@ -115,6 +117,35 @@ describe("what of a room is drawn by itself", () => {
     expect(raysIn({ ...options, ceilingShine: 1 })).toEqual({ shiny: "mirror", walls: "shine", ceiling: "shine", glazed: "mirror" });
     expect(raysIn({ ...options, floor: "mirror" }).floor).toBe("mirror");
     expect([0, 0.6, 1].map((floorShine) => raysIn({ ...options, floor: "concrete", floorShine }).floor)).toEqual([undefined, undefined, "shine"]);
+  });
+
+  // One ray in dozens found the one lit wall of a dark room, and what those few found lay on the paint as grain, however long a visitor stood there.
+  it("follows no ray from matt paint at rest either, nor from the satin ceiling of a passage lined with lacquer", () => {
+    for (const group of ["walls", "ceiling"] as const) {
+      expect(paintsOf(group, { words: {}, rays: {} }).still).toEqual(["WALLS", "STILL", "MATT"]);
+      expect(paintsOf(group, { words: {}, rays: { [group]: "shine" } }).still).toEqual(["WALLS", "STILL"]);
+    }
+    expect(paintsOf("ceiling", { words: {}, rays: { ceiling: "mirror" } }).still).toEqual(["STILL"]);
+    // Nor where such a program knows rays, for paint that shines in one place and is matt in the next.
+    expect(/bool shiny = ([^;]+);/.exec(PHOTO_FRAGMENT)![1]).toContain("&& (!plaster || s.rough < 0.35) &&");
+    expect(PHOTO_FRAGMENT).toContain("plain = !SENDS || lid || ");
+  });
+  it("takes a look from the passage's paint to the doorway it leaves by, as much of it as gets there", () => {
+    // The shader's own words, for a passage two metres and a fifth wide and 2.6 high, from z = -4 to -7.
+    const words = /float outOf\(inout vec3 p, vec3 way\) \{([^]*?)\n\}/.exec(PHOTO_FRAGMENT)![1].replace(/p \+= way \* ([^;]+);/, "const far = $1; p.x += way.x * far; p.y += way.y * far; p.z += way.z * far;");
+    const smoothstep = (a: number, b: number, x: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (x - a) / (b - a))));
+    const outOf = new Function("uDoor", "abs", "max", "min", "smoothstep", "p", "way", words).bind(null, { x: 1.1, y: 2.6, z: -4, w: -7 }, Math.abs, Math.max, Math.min, smoothstep) as (p: Record<string, number>, way: Record<string, number>) => number;
+    const from = (x: number, y: number, z: number, way: [number, number, number]) => { const p = { x, y, z }, part = outOf(p, { x: way[0], y: way[1], z: way[2] }); return { part, p }; };
+    // From its right side, seen along it, all but straight on into the room beyond, and from its ceiling down into the same.
+    const along = from(1.1, 1.5, -5, [-0.3, 0, -0.95]), down = from(0, 2.6, -6, [0, -0.3, -0.95]);
+    expect([along.part, down.part]).toEqual([1, 1]);
+    for (const { p } of [along, down]) expect(p.z).toBeCloseTo(-7, 2);
+    expect(from(1.1, 1.5, -5, [-0.3, 0, 0.95]).p.z).toBeCloseTo(-4, 2);
+    // What is seen straight on shows the passage's other side, and from low down its floor: neither comes out.
+    expect(from(1.1, 1.5, -5, [-1, 0, -0.05]).part).toBe(0);
+    expect(from(1.1, 0.4, -5, [-0.2, -0.7, -0.7]).part).toBe(0);
+    // In a room there is nothing in its way.
+    expect(from(2, 1.5, -3, [0.1, 0.2, -1])).toEqual({ part: 1, p: { x: 2, y: 1.5, z: -3 } });
   });
 
   it("has all its programs in the end, and none of them twice: with the first the look is on", () => {
