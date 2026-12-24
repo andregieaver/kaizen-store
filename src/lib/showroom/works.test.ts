@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CURVED, DULLED, STROKE, WORKS } from "./glsl/works";
+import { CHIPPED, CURVED, DULLED, STROKE, WORKS } from "./glsl/works";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { costs, labelType, plaqueWide, plaqueWords, signType, spread } from "./textures";
 
@@ -245,5 +245,15 @@ describe("the store's name on the wall, cut from film (D1080)", () => {
     expect(spread("To 1920", true).replaceAll("\u200a", "")).toBe("TO 1920");
     expect(spread("To 1920", true).length).toBeGreaterThan(spread("To 1920", false).length);
     expect(spread("معرض الشتاء", true)).toBe("معرض الشتاء");
+  });
+});
+
+describe("a frame painted white (D1080)", () => {
+  it("has lost a chip of its paint in one or two of a room's dozen, never in two side by side", () => {
+    const told = new Function("batch", "fract", `return ${CHIPPED};`), fract = (v: number) => v - Math.floor(v);
+    const batch = /batch = fract\((0\.618034) \* float\(uWork\) \+ (0\.35)\)/.exec(WORKS)!.slice(1).map(Number);
+    const chipped = Array.from({ length: 24 }, (_, work) => told(fract(batch[0] * work + batch[1]), fract) as boolean);
+    for (let i = 0; i + 12 <= chipped.length; i += 1) expect(chipped.slice(i, i + 12).filter(Boolean).length).toBeOneOf([1, 2]);
+    expect(chipped.some((one, i) => one && chipped[i + 1])).toBe(false);
   });
 });
