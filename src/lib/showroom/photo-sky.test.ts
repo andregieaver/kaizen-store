@@ -74,9 +74,9 @@ describe("the sky as the room's glass shows it", () => {
   });
 
   it("is held back by day as a darker exposure laid into the picture would: the more the brighter it is, and never so far that a bright cloud comes out darker than a dull one", () => {
-    const held = new Function("pow", "bright", `return ${PANE_FRAGMENT.match(/held = (pow\(.*\));/)![1]};`) as (pow: typeof Math.pow, bright: number) => number;
+    const held = new Function("pow", "uShows", "c", `return ${PANE_FRAGMENT.match(/held = (pow\(.*\));/)![1]};`) as (pow: typeof Math.pow, uShows: number, c: { g: number }) => number;
     // In the camera's own measure, where 1.2 is a well lit white wall and all from 5 on is white alone.
-    const shown = (b: number) => b * held(Math.pow, b / 0.8);
+    const shown = (b: number) => b * held(Math.pow, 1, { g: b });
     for (let b = 0.1; b < 40; b *= 1.1) expect(shown(1.1 * b)).toBeGreaterThan(shown(b));
     expect(shown(0.3) / 0.3).toBeGreaterThan(0.95);
     expect(shown(5)).toBeLessThan(2);

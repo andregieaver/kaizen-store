@@ -39,8 +39,7 @@ float roofLets(vec3 p, float far, float wide) {
   int i = abs(q.y - uRoof[1].y) < uRoof[1].w + ${f(MARGIN)} ? 1 : 0;
   if (p.y > uHigh.y - 0.0005) return 1.0;
   // All round its rim the picture is black: so is everything further out.
-  vec2 at = clamp((q - uRoof[i].xy) / (uRoof[i].zw + ${f(MARGIN)}), -0.99, 0.99);
-  vec3 lets = textureLod(uSkyLow, vec2(0.5 * float(i), 0.0) + (at + 1.0) * vec2(0.25, ${f((0.5 * PATCH.long) / PATCH.high)}), 0.0).rgb;
+  vec3 lets = textureLod(uSkyLow, vec2(0.25 + 0.5 * float(i), ${f((0.5 * PATCH.long) / PATCH.high)}) + vec2(0.25, ${f((0.5 * PATCH.long) / PATCH.high)}) * clamp((q - uRoof[i].xy) / (uRoof[i].zw + ${f(MARGIN)}), -0.99, 0.99), 0.0).rgb;
   float soft = min(1.0 - p.y / uHigh.x + 12.0 * wide, 1.0);
   return mix(mix(lets.g, lets.r, soft), lets.b, uHazy * soft) * (1.0 + uPasses.x * sin(q.x - 0.6 * q.y + uPasses.y));
 }
@@ -83,14 +82,19 @@ uniform sampler2D uDisc, uLets;
 uniform vec4 uRoof[2];
 uniform vec2 uHigh;
 uniform vec3 uSunWay;
+uniform float uHaze;
 float letsAt(int i, vec2 at, float blurred) {
   at = 0.5 + 0.5 * clamp(at / (uRoof[i].zw + ${f(MARGIN)}), -0.97, 0.97);
   return textureLod(uLets, vec2(0.5 * (float(i) + at.x), at.y), blurred).r;
 }
 void main() {
   vec2 dot_ = vUv * vec2(${f(PATCH.wide)}, ${f(PATCH.high)});
+  outColor = vec4(0.0);
   if (dot_.y > ${f(PATCH.long)}) {
-    outColor = dot_.x < ${f(SKY_SIDE)} ? texelFetch(uDisc, ivec2(dot_.x, dot_.y - ${f(PATCH.long)}), 0) : vec4(0.0);
+    if (dot_.x >= ${f(SKY_SIDE)}) return;
+    // In stops. The haze leaves the blue between its clouds half of its colour.
+    vec3 sky = exp2(texelFetch(uDisc, ivec2(dot_.x, dot_.y - ${f(PATCH.long)}), 0).rgb);
+    outColor.rgb = log2(mix(sky, vec3(0.98, 1.0, 1.02) * dot(sky, vec3(0.2126, 0.7152, 0.0722)), uHaze));
     return;
   }
   dot_ /= vec2(${f(PATCH.wide / 2)}, ${f(PATCH.long)});

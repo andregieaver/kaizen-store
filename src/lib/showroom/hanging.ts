@@ -562,6 +562,12 @@ export function inRoom(x: number, z: number, room: RoomBounds, options: HangingO
 }
 
 /**
+ * How high a visitor sees, in degrees, on a screen of this shape (D1080): a photographer's lens for a room. A wider one draws out what lies at the sides of the
+ * picture and lets the roof fill it, and nobody takes that for a photograph. A tall phone screen sees higher, so the room does not feel like a slot.
+ */
+export const lensFor = (width: number, height: number): number => (width >= height ? 42 : Math.min(72, 42 + (height / width - 1) * 26));
+
+/**
  * Where a visitor stands to see one work whole. `room` is the room the work hangs in.
  * @param view {{focal: number, safeWidth: number, safeHeight: number, pad?: number}} `focal` is the screen's
  *   pixels for one unit of tangent (half the height over the tangent of half the upright field of view);

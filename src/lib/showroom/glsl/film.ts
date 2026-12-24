@@ -72,9 +72,19 @@ vec3 ownColour(vec3 own, vec3 L) {
 /** What two files of light say at a sample, put together (`services/light/pack.py`): the large one holds the brightness, and over it the colour at half the size. */
 const LIGHT_OF = /* glsl */ `
 float unfolded(float c) { float y = c * 2.0 - 1.0; return y / max(1.0 - abs(y), 0.004); }
+// The small file's own steps are a twentieth of a stop: the light lies between them, so it is put between them here. A card that filters a picture of eight bits may answer in eight bits,
+// and then the light would lie on the walls like stairs.
+float between(sampler2D map, vec2 at) {
+  ivec2 most = textureSize(map, 0) - 1;
+  vec2 q = at * vec2(most + 1) - 0.5, w = fract(q);
+  ivec2 a = clamp(ivec2(floor(q)), ivec2(0), most), b = clamp(ivec2(floor(q)) + 1, ivec2(0), most);
+  vec2 low = vec2(texelFetch(map, a, 0).r, texelFetch(map, ivec2(a.x, b.y), 0).r), high = vec2(texelFetch(map, ivec2(b.x, a.y), 0).r, texelFetch(map, b, 0).r);
+  low = mix(low, high, w.x);
+  return mix(low.x, low.y, w.y);
+}
 vec3 lightOf(sampler2D small, sampler2D large, vec2 at) {
   float side = float(textureSize(large, 0).x);
-  float grey = texture(small, at).r * 14.0 - 8.0 + unfolded(texture(large, vec2(at.x, at.y / 1.5)).r);
+  float grey = between(small, at) * 14.0 - 8.0 + unfolded(texture(large, vec2(at.x, at.y / 1.5)).r);
   vec2 q = clamp(at * 0.5, 0.5 / side, 0.5 - 0.5 / side);
   q.y = (1.0 + q.y) / 1.5;
   float red = unfolded(texture(large, q).r), blue = unfolded(texture(large, q + vec2(0.5, 0.0)).r), green = grey - (red + blue) / 3.0;
