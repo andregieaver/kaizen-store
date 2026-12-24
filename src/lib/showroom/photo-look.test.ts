@@ -31,10 +31,13 @@ describe("the photoreal look's camera", () => {
   });
 
   it.each(MOOD_NAMES)("shows a dimmed room darker, but by less than its light went down (%s)", (mood) => {
-    const [first, dimmed] = [camera({ mood }), camera({ mood, ...all(0.3) })];
-    expect(dimmed.usual).toBeLessThan(first.usual);
-    expect(dimmed.open).toBeGreaterThan(first.open);
-    expect(dimmed.usual * 2 ** dimmed.open).toBeLessThan(first.usual * 2 ** first.open);
+    const first = camera({ mood });
+    for (const level of [0.5, 0.3, 0]) {
+      const dimmed = camera({ mood, ...all(level) });
+      expect(dimmed.usual).toBeLessThan(first.usual);
+      expect(dimmed.open).toBeGreaterThan(first.open);
+      expect(dimmed.usual * 2 ** dimmed.open).toBeLessThan(first.usual * 2 ** first.open);
+    }
   });
 
   it("shows the works in as good a light in every mood", () => {
@@ -194,6 +197,16 @@ describe("the photoreal look's camera", () => {
     if (mood === "daylight") expect(lit(level)).toBeGreaterThan(0.75 * lit(1));
     else expect(lit(1)).toBeGreaterThan(10 * lit(level));
     for (let at = 0.05; at < 1; at += 0.05) expect(lit(at + 0.05)).toBeGreaterThan(lit(at));
+  });
+
+  it("stands the camera lower by day for a lit ledge, by as much less as the owner turns the strips down", () => {
+    const bright = (mood: MoodKey, strips: number) => photoLook(room({ mood, strips })).bright;
+    const { level } = LAMPS.strips;
+    expect(bright("daylight", level)).toBeCloseTo(1, 2);
+    expect(bright("daylight", 1)).toBe(bright("daylight", level));
+    expect(bright("daylight", 0)).toBeGreaterThan(1.1);
+    expect(bright("daylight", level / 2)).toBeGreaterThan(bright("daylight", level));
+    expect(bright("evening", 1)).toBe(bright("evening", 0));
   });
 
   it("lights the ledge in the white of the day by day, and in the owner's own colour as soon as they choose one", () => {

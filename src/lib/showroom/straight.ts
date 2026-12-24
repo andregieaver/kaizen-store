@@ -156,7 +156,7 @@ export function ringsOf(lens: (r: number) => number): Four[] {
 export const HUNG_DOTS = 7 + RINGS.all + 2;
 /**
  * The seven: where its lamp's light starts and its power; where it points, and its beam's width to the side; the way across it, and its
- * height; the work's middle on its wall, and half its width; its right (x and z) and half its height; where it starts and ends out from the
+ * height; the work's middle on its wall, and half its width; its right (x and z), half its height, and how far its picture came out with its frame (`moved`); where it starts and ends out from the
  * wall, and half its frame's opening (nothing where it has none); its plaque's middle, and half that card's size. The last two: where a flap ends the lamp's light, how warm it is, and how
  * far beside it on the rail the lamp is that a fifth of its light comes from; how far beside the middle its hottest place lies, how much the facets of its
  * reflector show, and how much warmer its light is at the rim. After the works a row for each lit strip: its middle and how wide it is, half its length
@@ -174,7 +174,7 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
     const [far, facets] = [0.1 + 0.12 * lot(14), (i * 2 + 1) % 5 < 2 ? 0.075 : 0.015];
     made.set([spot.cut, spot.warm + 0.03 * (lot(10) - 0.5), (lot(11) < 0.5 ? -1 : 1) * (0.9 + 0.7 * lot(12)), 0, far * Math.cos(round), far * Math.sin(round), facets, rim], (i * HUNG_DOTS + 7 + RINGS.all) * 4);
   });
-  works.forEach(({ at, x, half, deep, open, card, cut }, i) => made.set([...at, half[0], x[0], x[2], half[1], 0, ...deep, ...(open?.half ?? [0, 0]), ...card, ...cut], (i * HUNG_DOTS + 3) * 4));
+  works.forEach(({ at, x, half, deep, open, card, cut, moved }, i) => made.set([...at, half[0], x[0], x[2], half[1], moved ?? 0, ...deep, ...(open?.half ?? [0, 0]), ...card, ...cut], (i * HUNG_DOTS + 3) * 4));
   strips.forEach((strip, i) => {
     const [run, wide] = long(strip.u) > long(strip.v) ? [strip.u, strip.v] : [strip.v, strip.u];
     const n = facing(strip);

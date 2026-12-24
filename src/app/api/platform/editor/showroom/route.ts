@@ -29,12 +29,13 @@ const where = {
 };
 const readInput = z.object(where);
 // The look and the hanging are checked as the page builder's save checks them (`pageInput`, in `saveShowroomLook()`): here only their
-// shape. A hanging left out leaves the works as they hang; `null` hangs them by the plan again.
+// shape. A hanging left out leaves the works as they hang; `null` hangs them by the plan again. Whatever `ShowroomHanging` holds must be
+// named here, for a key that is not is dropped without a word: the works nobody gave a size would shrink as they are saved.
 const saveInput = z.object({
   ...where,
   rev: z.string().regex(/^[0-9a-f]{16}$/),
   look: z.record(z.string().max(40), z.union([z.string().max(40), z.number(), z.boolean()])),
-  hang: z.object({ width: z.number().optional(), works: z.record(z.string().max(40), z.record(z.string().max(8), z.unknown())) }).nullable().optional(),
+  hang: z.object({ width: z.number().optional(), side: z.number().optional(), works: z.record(z.string().max(40), z.record(z.string().max(8), z.unknown())) }).nullable().optional(),
 });
 
 export async function GET(request: Request) {

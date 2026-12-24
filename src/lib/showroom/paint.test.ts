@@ -37,6 +37,12 @@ describe("the wall of the further room with the passage in it", () => {
     for (const z of [-3, 0, 3]) expect(room({ p: { z }, uDoor: { x: 0, z: 0, w: 0 } })).toBe(9);
   });
 
+  it("lies not in the passage for what mirrors the sun, nor does the first room's: a ray from either looks into its own room, and not out by the passage's end", () => {
+    const passes = run(/if \((door && p\.z[^{]+)\) \{\n\s+\/\/ Out of the passage/);
+    for (const off of lost) for (const z of [south, north]) expect(passes({ door: true, p: { z: z + off }, uDoor }), `${1000 * off} mm off`).toBe(false);
+    for (const z of [south - 0.01, (south + north) / 2, north + 0.01]) expect(passes({ door: true, p: { z }, uDoor })).toBe(true);
+  });
+
   it("has what was run up that room's wall, and none of the first room's", () => {
     for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
       const facing = x + 3 * y + 5 * z;
