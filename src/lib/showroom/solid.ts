@@ -75,7 +75,7 @@ export interface Sheet {
  * its light has fallen to half, as the tangents of those angles (`beam`). `power`: what it gives where it points, such that the middle of any
  * work gets as much light as that of any other: 1, but for what sets each lamp a little apart from the next. `cut`: where a flap before the lens
  * ends its light to one side, as one over so many widths of the beam, and to which by its sign; 0 without one. `warm`: how much warmer than the
- * others it is. The tracer knows nothing of those two: hardly any of the light that is thrown about the room is theirs to change.
+ * others it is. `work`: -1 for one that lights a bare stretch of wall, or that is switched off. The tracer knows nothing of those two: hardly any of the light that is thrown about the room is theirs to change.
  */
 export interface SpotLamp { at: Triple; aim: Triple; side: Triple; wide: Pair; power: number; work: number; cut: number; warm: number }
 /** A strip of light: its middle, how far it runs (a half of it, as a vector), how wide it is, the way it shines and how widely (the whole angle, in radians), and how strong it is beside the others of its kind. */
@@ -186,6 +186,13 @@ const SORTS = ["plain", "flood", "knocked", "flap", "old"] as const;
 const HEADS_APART = 0.42;
 /** A work this long or high has two lamps. */
 const LARGE = 1.1;
+/** So has one with so much bare wall on all its sides, in metres: a lamp by itself would throw all of its shadow to one side. */
+const ALONE = 1.5;
+/**
+ * A wall that is bare over a stretch so long, so far from any work, has a lamp of its own, and a longer one has one for every so many metres. It has the widest lens there is, `wide` as a `SpotLamp` has it, and
+ * where it points, a little under the height of the eyes, it gives so much of what a work gets: nobody leaves a wall of a gallery in the dark, nor lights it like a work.
+ */
+export const WASHED = { least: 1.5, clear: 0.7, each: 5, wide: 0.69, much: 0.08 };
 /** How fast a spot's beam falls off, and what it spills all round, as a share of what it sends where it points. */
 export const FALLS = 1.45;
 export const SPILL = 0.006;
@@ -276,6 +283,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   if (choices.bench === "oak") benchesOf(plan).forEach(buildOakBench);
   plan.placements.forEach(hang);
   for (const second of seconds) second();
+  rooms.forEach(washers);
   rooms.forEach(spares);
   const glass = glassSheets(glassOf(plan, choices));
   for (const one of glass.sheets) sheet(one.stuff, one.o, one.u, one.v, one.fine, one);
@@ -610,6 +618,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high, placement.rows);
     const deep = canvas ? (frame.bar ? BARE.depth : frame.depth) : frame.depth;
     const apart = (q: HungWork) => Math.max(Math.abs(q.s - placement.s) - (q.w + placement.w) / 2, Math.abs(q.y - placement.y) - (q.h + placement.h) / 2);
+    const free = plan.placements.reduce((least, q, k) => (k !== i && q.room === placement.room && q.run === placement.run ? Math.min(least, Math.max(apart(q), 0)) : least), Infinity);
     hungBoxes.push({
       at: p.o,
       x: p.x,
@@ -619,7 +628,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       card: [label.x, label.y],
       cut: [PLAQUE.wide / 2, CARD.high / 2],
       sheet: [pw, ph],
-      free: plan.placements.reduce((least, q, k) => (k !== i && q.room === placement.room && q.run === placement.run ? Math.min(least, Math.max(apart(q), 0)) : least), Infinity),
+      free,
     });
     const picture = (z: number) => sheet("work", placeIn(p, -pw, -ph, z), times(p.x, 2 * pw), [0, 2 * ph, 0], FINE.work, { ...mine, at: [0, 0, 1, 1] });
     if (canvas) {
@@ -694,15 +703,17 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       glow(0, s * (h - inset), times(p.x, w - inset), [0, s, 0]);
     }
     const { along, reach } = onRail(placement, room, RAIL_OFFSET + 0.06);
-    const two = Math.max(placement.w, placement.h) > LARGE && Math.abs(along) < reach; // beyond the rail's end both would hang in one place
-    buildSpot(placement, room, i, i, p, two ? -1 : 0);
-    if (two) seconds.push(() => buildSpot(placement, room, i, spots.length, p, 1));
+    const large = Math.max(placement.w, placement.h) > LARGE && Math.abs(along) < reach; // beyond the rail's end both would hang in one place
+    // The other lamp of a work that hangs alone comes from where the rail has more room, an arm's length and more beside it: the two cross on it.
+    const roomy = along > 0 ? -1 : 1, crossed = !large && free > ALONE;
+    buildSpot(placement, room, i, i, p, large ? { side: -1, share: 0.55 } : crossed ? { side: -roomy, share: 0.55 } : { side: 0, share: 1 });
+    if (large || crossed) seconds.push(() => buildSpot(placement, room, i, spots.length, p, large ? { side: 1, share: 0.55 } : { side: roomy, share: 0.55, afar: true }));
   }
 
   // A lamp for a work: an adapter in the rail, a stem and a head turned to the work. They were set one by one from a ladder: each hangs where there
   // was room for it, up to an arm's length to one side, points a hand's breadth beside the middle, has one of several lenses, and burns stronger or
-  // weaker than the next. So no two pools of light are alike, nor two shadows under a frame. `side`: which of two lamps it is, the left (-1) or the right.
-  function buildSpot(placement: HungWork, room: PlanRoom, i: number, lamp: number, p: Place, side: -1 | 0 | 1) {
+  // weaker than the next. So no two pools of light are alike, nor two shadows under a frame. `side`: which of two lamps it is, the left (-1) or the right (1); `share`: how much of the work's light it gives; `afar`: it hangs well beside the work.
+  function buildSpot(placement: HungWork, room: PlanRoom, i: number, lamp: number, p: Place, { side, share, afar }: { side: number; share: number; afar?: true }) {
     const by = (k: number) => lot(lamp + hand, k);
     const sort = SORTS[(2 * lamp + hand) % SORTS.length];
     // Some way off to either side, but never by nothing.
@@ -712,7 +723,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     // At most as far as halfway to the next work's lamp.
     const next = plan.placements.reduce((least, q, k) => (k !== i && q.room === placement.room && q.nx === placement.nx && q.nz === placement.nz ? Math.min(least, Math.hypot(q.x - placement.x, q.z - placement.z)) : least), Infinity);
     const free = placement.rows ? 0.25 : Math.min(0.42, next / 2 - 0.08);
-    let beside = Math.min(reach, Math.max(-reach, along + free * (side === 0 ? by(1) : side * (0.8 + 0.2 * by(1))))) - along;
+    let beside = Math.min(reach, Math.max(-reach, along + (afar ? side * (1.1 + 0.25 * by(1)) : free * (side === 0 ? by(1) : side * (0.8 + 0.2 * by(1)))))) - along;
     // Over works that hang above one another the rail has one place: each lamp takes the nearest to it that is free.
     const railed = placement.rows ? (onRails[`${placement.room} ${placement.run}`] ??= []) : [];
     if (placement.rows) beside = freeOnRail(along + beside, railed, reach) - along;
@@ -746,12 +757,45 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const flapped = Math.sign(by(8)) || 1;
     const edge = add(to, times(p.x, (flapped * placement.w) / 2));
     const cut = sort === "flap" ? flapped / Math.min(1.35, Math.max(0.6, (flapped * dot(edge, a)) / dot(edge, aim) / wide[0] + 0.35)) : 0;
-    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * (side === 0 ? 1 : 0.55) * strong, work: i, cut, warm: sort === "old" ? 0.085 : 0 });
+    spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * share * strong, work: i, cut, warm: sort === "old" ? 0.085 : 0 });
   }
 
   // Whether a head may hang there: an arm's length from any on another rail, and clear of its neighbours on its own.
   function hangsFree(room: PlanRoom, at: Triple, way: Triple, least = 0.155) {
     return heads.every((head) => head.room !== room.index || Math.hypot(head.at[0] - at[0], head.at[2] - at[2]) > (dot(head.way, way) > 0.5 ? least : HEADS_APART));
+  }
+
+  // The lamps before bare stretches of wall. They were set by hand as well: one shines a little higher than the next, or more to one side.
+  function washers(room: PlanRoom) {
+    const over = room.h - 0.21;
+    for (const wall of wallsOf(room)) {
+      if (allGlass(plan, room, wall.name)) continue;
+      const p: Place = { o: [wall.ox, 0, wall.oz], x: [wall.dx, 0, wall.dz], y: [0, 1, 0], z: [wall.nx, 0, wall.nz] };
+      const middle = wall.length / 2, reach = middle - RAIL_OFFSET - 0.06, [from, to] = builtStretch(plan, room, wall);
+      // What hangs there, and the way through to the other room.
+      const full = plan.placements.filter((q) => q.room === room.index && q.nx === wall.nx && q.nz === wall.nz).map((q): Pair => [dot(add([q.x, 0, q.z], times(p.o, -1)), p.x), q.w / 2 + WASHED.clear]);
+      if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(wall.oz - z) < 1e-6)) full.push([middle, passage.x / 2 + 0.3]);
+      let start = from;
+      for (const [left, right] of [...full.map(([s, half]): Pair => [s - half, s + half]).sort(([a], [b]) => a - b), [to, to]]) {
+        const bare = left - start, many = bare < WASHED.least ? 0 : Math.ceil(bare / WASHED.each);
+        for (let k = 0; k < many; k += 1) {
+          const by = (n: number) => lot(spots.length + hand, n), s = start + (bare * (k + 0.5)) / many + Math.min(0.5, (0.12 * bare) / many) * by(1);
+          // On the rail, at the nearest place to it that is free.
+          const ends = (x: number) => Math.min(middle + reach, Math.max(middle - reach, x));
+          const at = Array.from({ length: 25 }, (_, n) => placeIn(p, ends(ends(s) + 0.1 * Math.ceil(n / 2) * (n % 2 ? 1 : -1)), over, RAIL_OFFSET)).find((place) => hangsFree(room, place, p.z));
+          if (!at) continue;
+          heads.push({ room: room.index, at, way: p.z });
+          const aim = unit(add(placeIn(p, s + 0.15 * by(2), 1.25 + 0.2 * by(3), 0), times(at, -1)));
+          const { a, up, from: light } = buildHead(room, p, at, aim, spots.length, -1);
+          const facing = -dot(aim, p.z), far = dot(add(light, times(p.o, -1)), p.z) / facing, turned = 0.25 * by(4);
+          spots.push({
+            at: light, aim, side: add(times(a, Math.cos(turned)), times(up, Math.sin(turned))), wide: [WASHED.wide * (1.15 + 0.1 * by(5)), WASHED.wide * (1 + 0.1 * by(6))],
+            power: (WASHED.much * (1 + 0.2 * by(7)) * far * far) / facing, work: -1, cut: 0, warm: 0.02 * by(8),
+          });
+        }
+        start = Math.max(start, right);
+      }
+    }
   }
 
   // A rail has more lamps than works: what the last show needed stays where it hung, switched off, and points at nothing much. Two in the first room and one in the next, where there is
@@ -774,7 +818,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     }
   }
 
-  // The lamp as a thing, where it hangs and as it points. `work`: which one it lights, null for one that is switched off: the glass in that is dark. Told back: the way across it, the
+  // The lamp as a thing, where it hangs and as it points. `work`: which one it lights, -1 for one that lights the wall alone, null for one that is switched off: the glass in that is dark. Told back: the way across it, the
   // way up it, and where its light starts.
   function buildHead(room: PlanRoom, p: Place, at: Triple, aim: Triple, lamp: number, work: number | null) {
     const over = at[1];

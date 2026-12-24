@@ -96,10 +96,12 @@ designs come later.
   frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
   door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`). Before it the walls ended over a dark gap,
   and people who looked but once named that black line first. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
-  alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
+  alike, and the middle of every work keeps 80 to 135 % of its light. A work that hangs alone has two as well, one of them from over a metre beside it, so that it throws two shadows. And where a wall is
+  bare for a stretch one more lamp hangs before it, with the widest lens there is (`WASHED`): in photographs of galleries in the evening a wall that nothing hangs on has about a tenth of the light
+  there is in a lamp's pool, and in our rooms, before, a fiftieth, which judges called an even dark that pools fade into: with these lamps two evening views got 54 and 62 of 100, and 44 and 54 without. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
-  Where the lamps' light falls, the browser moves once more, and no light is traced for that (`aimed.ts`): judges' first word on a lit wall was a smooth pool in just the right place. Every lamp lies 5 to 17 cm
-  beside what it was meant for and up to 20 cm too high, a little turned; a work that hangs alone has two that cross on it, one wider than the other and of another year's white; and each work
+  Where the lamps' light falls, the browser moves once more, and no light is traced for that (`aimed.ts`): judges' first word on a lit wall was a smooth pool in just the right place. Every lamp over a work lies 5 to 17 cm
+  beside what it was meant for and up to 20 cm too high, a little turned; of two on one work one lights it, and the other, of another year's white, takes the edge off its shadow; and each work
   gets as much light as before. Each lens has a hot place of its own beside the middle, rings, streaks, and a soft edge a good way out where its tube ends (`lensOf()` in `straight.ts`).
 - **The photoreal look's bench** (D1080, `ShowroomLook.bench`, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`). A cushion of black leather sewn down in 4 by 13 squares, on a rounded edge of steel and
   four round legs: a design of our own, no maker's. The light, the rays and every mirror know it as 27 flat pieces, so its shadow on the floor is the traced one, made as dark under it and round each foot as

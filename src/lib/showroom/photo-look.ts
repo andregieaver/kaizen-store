@@ -54,7 +54,7 @@ interface Mood {
  * and a bench that stands in it throws a shadow. In the evening it is all the lamps'.
  */
 export const MOODS: Record<MoodKey, Mood> = {
-  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.2, 0.24], halo: [0, 0.0095] }, passage: 0.2, white: 0.94, bright: 1.15, deep: 1.3, glow: 0.01, beyond: 9, close: 30, corners: 0.03 },
+  daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.08, 0.47], strips: [0.2, 0.24], halo: [0, 0.0095] }, passage: 0.2, white: 0.94, bright: 1.15, deep: 1.3, glow: 0.01, beyond: 9, close: 30, corners: 0.03 },
   evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0095, 0.011, 0.0136], low: [0.0199, 0.0169, 0.0179] }, lamps: { spots: [1, 1.56], strips: [0.1, 0.3], halo: [0, 0.028] }, passage: 0.015, white: 0.5, bright: 1.3, deep: 1, glow: 0.04, beyond: 0, close: 400, corners: 0.05 },
   spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, passage: 0.002, white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, beyond: 0, close: 400, corners: 0.08 },
 };

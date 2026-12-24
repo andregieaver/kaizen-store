@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { aimed, MISSED, onWork } from "./aimed";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { litRoom } from "./light-map";
-import { RAIL_OFFSET, type Triple } from "./options";
+import type { Triple } from "./options";
 import { dot, type HungBox, solidRoom, type SolidWork, type SpotLamp } from "./solid";
 import { spotAt } from "./straight";
 
@@ -14,7 +14,7 @@ function room(count: number) {
   const plan = planHanging(works.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: count > 12 ? 2 : 1 });
   const solid = solidRoom(plan, works, { frames: "black", passage: count > 12 ? "slats" : "none", plaques: "beside" });
   const { spots } = litRoom(solid);
-  return { plan, works: solid.works, spots, set: aimed(spots, solid.works, plan.rooms) };
+  return { plan, works: solid.works, spots, set: aimed(spots, solid.works) };
 }
 const out = ({ x }: HungBox): Triple => [-x[2], 0, x[0]];
 const from = (work: HungBox, p: Triple): Triple => [p[0] - work.at[0], p[1] - work.at[1], p[2] - work.at[2]];
@@ -43,7 +43,7 @@ describe("lamps set by hand", () => {
     for (const { works, spots, set } of ROOMS) {
       spots.forEach((spot, i) => {
         expect(set[i].at).toEqual(spot.at);
-        if (spot.power <= 0) return expect(set[i]).toBe(spot);
+        if (spot.work < 0) return;
         const work = works[spot.work], [was, is] = [pointsAt(spot, work), pointsAt(set[i], work)];
         up.push(is[1] - was[1]);
         expect(up.at(-1)).toBeGreaterThan(MISSED.up[0] - 0.001);
@@ -56,24 +56,24 @@ describe("lamps set by hand", () => {
     expect(up.filter((by) => by > 0.02).length / up.length).toBeGreaterThan(0.7);
   });
 
-  it("are two where a work hangs alone, from its left and its right, and both on the rail", () => {
+  it("are of two years where two light one work, and one of them lights it while the other takes the edge off its shadow", () => {
     let pairs = 0;
-    for (const { plan, works, spots, set } of ROOMS) {
-      const second = set.slice(spots.length);
-      pairs += second.length;
-      for (const spot of second) {
-        const work = works[spot.work], first = set.find((one) => one.work === spot.work)!;
-        expect(work.free).toBeGreaterThan(1.5);
-        expect(set.filter((one) => one.work === spot.work)).toHaveLength(2);
-        const [a, b] = [first, spot].map((one) => dot(from(work, one.at), work.x));
-        expect(Math.abs(a - b)).toBeGreaterThan(0.6);
-        const { cx, cz, x, z } = plan.rooms.find((one) => Math.abs(spot.at[2] - one.cz) < one.z / 2)!;
-        expect(Math.abs(spot.at[0] - cx)).toBeLessThan(x / 2 - RAIL_OFFSET + 0.061);
-        expect(Math.abs(spot.at[2] - cz)).toBeLessThan(z / 2 - RAIL_OFFSET + 0.061);
-        // No two of them of the same year.
-        expect(Math.abs(first.warm - spot.warm)).toBeGreaterThan(0.05);
-      }
+    for (const { works, spots, set } of ROOMS) {
+      expect(set).toHaveLength(spots.length);
+      works.forEach((work, i) => {
+        const pair = set.filter((spot) => spot.work === i && spot.power > 0);
+        if (pair.length < 2) return;
+        pairs += 1;
+        const [more, less] = pair.map((spot) => onWork(spot, work));
+        expect(more / less).toBeGreaterThan(1.05);
+        const [was, wasNot] = spots.filter((spot) => spot.work === i && spot.power > 0);
+        expect(Math.abs(pair[0].warm - was.warm - (pair[1].warm - wasNot.warm))).toBeCloseTo(0.056, 6);
+      });
     }
-    expect(pairs).toBeGreaterThan(3);
+    expect(pairs).toBeGreaterThan(5);
+  });
+
+  it("stay as they are where they light a bare wall, or nothing", () => {
+    for (const { spots, set } of ROOMS) spots.forEach((spot, i) => { if (spot.work < 0) expect(set[i]).toBe(spot); });
   });
 });

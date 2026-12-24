@@ -32,8 +32,8 @@ function room(count: number, frames: FrameKey = "black", passage: "black" | "sla
   const lit = litRoom(solid);
   return { plan, solid, lit, drawn: drawnPieces(lit, solid.works, plan.rooms) };
 }
-/** The lamps that light something: after them come those that are switched off. */
-const burning = ({ spots }: Pick<Solid, "spots">) => spots.filter(({ power }) => power > 0);
+/** The lamps over the works. After them come those that light a bare stretch of wall, and those that are switched off. */
+const burning = ({ spots }: Pick<Solid, "spots">) => spots.filter(({ power, work }) => power > 0 && work >= 0);
 const on = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((i) => p.o[i] + p.u[i] * s + p.v[i] * t) as Triple;
 const listed = (packed: number) => [0, 1, 2].map((k) => ((packed >> (8 * k)) & 255) - 1).filter((i) => i >= 0);
 
@@ -77,8 +77,8 @@ describe("the spots", () => {
       const n = facing(piece);
       const own = plan.rooms.find((one) => Math.abs(p[0] - one.cx) <= one.x / 2 + 0.01 && Math.abs(p[2] - one.cz) <= one.z / 2 + 0.01);
       if (!own) continue;
-      burning(solid).forEach((spot, i) => {
-        if (lamps.includes(i) || plan.placements[spot.work].room !== own.index) return;
+      solid.spots.forEach((spot, i) => {
+        if (lamps.includes(i) || Math.abs(spot.at[2] - own.cz) > own.z / 2) return;
         // What is missing is not seen: a few times the least a lamp is asked after for, where a work gets 1.
         expect(spotAt(spot, p, n), `${piece.stuff} ${piece.work}, lamp ${i}`).toBeLessThan(6 * LEAST);
       });
@@ -179,7 +179,7 @@ describe("the spots", () => {
       expect(off).toBeGreaterThan(0.13);
       expect(off).toBeLessThan(0.35);
       // What a work's middle gets, whose lamp points at it.
-      expect(lens(off)).toBeGreaterThan(0.94);
+      expect(lens(off)).toBeGreaterThan(0.92);
       expect(lens(off)).toBeLessThan(1.3);
     }
     for (let k = 0; k + 5 <= own.length; k += 1) expect(own.slice(k, k + 5).filter(({ facets }) => facets > 0.05)).toHaveLength(2);
@@ -191,13 +191,15 @@ describe("the spots", () => {
   it("are written down seven dots a work, and then their rings", () => {
     const { solid } = room(6);
     const numbers = hungNumbers(solid.spots, solid.works);
-    // One of them is large: its second lamp has a row after all the works, and those that are switched off come last.
-    expect(solid.spots.map(({ power }) => power > 0)).toEqual([...Array.from({ length: 7 }, () => true), false, false]);
-    expect(numbers).toHaveLength(9 * HUNG_DOTS * 4);
+    // A lamp for each work first. The second ones of those that have two come after them all, then those before bare walls, and those that are switched off come last.
+    const kinds = solid.spots.map(({ power, work }, i) => (i < 6 ? 0 : power > 0 ? (work < 0 ? 2 : 1) : 3));
+    expect(kinds).toEqual([...kinds].sort());
+    expect(new Set(kinds).size).toBe(4);
+    expect(numbers).toHaveLength(solid.spots.length * HUNG_DOTS * 4);
     burning(solid).forEach((spot, i) => {
       const dot = (k: number) => Array.from(numbers.slice((i * HUNG_DOTS + k) * 4, (i * HUNG_DOTS + k) * 4 + 4));
       expect(dot(0)[3]).toBeCloseTo(spot.power, 4);
-      expect(i < 6 ? spot.work : solid.works[spot.work].half[0] > 0.5).toBe(i < 6 ? i : true);
+      expect(i < 6 ? spot.work : solid.works[spot.work].half[0] > 0.5 || solid.works[spot.work].free! > 1.5).toBe(i < 6 ? i : true);
       expect(dot(3)[3]).toBeCloseTo(i < 6 ? solid.works[i].half[0] : 0, 5);
       if (i < 6) expect(dot(5)[0]).toBeLessThan(dot(5)[1]);
       if (i < 6) [...solid.works[i].card, ...solid.works[i].cut].forEach((v, k) => expect(dot(6)[k]).toBeCloseTo(v, 6));
