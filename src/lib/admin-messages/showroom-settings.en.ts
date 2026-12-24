@@ -92,7 +92,7 @@ export const showroomSettingsEn = {
   plaqueNames: { beside: "Beside the work", below: "Below the work" },
   passage: "A second room",
   passageHint: "The works are shared between two rooms, with a passage from one to the other.",
-  passages: { auto: "When one room is full", black: "Always, through piano black", slats: "Always, through oak slats", none: "Never" },
+  passages: { auto: "When one room is full", black: "Always, through piano black", slats: "Always, through oak slats", painted: "Always, painted like the walls", none: "Never" },
   lamps: "Lamps",
   lampNames: { strips: "LED strips", halo: "Behind the frames", spots: "Ceiling spots" },
   dimmer: "{lamp}: how bright",

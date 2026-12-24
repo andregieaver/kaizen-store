@@ -40,7 +40,8 @@ product, under its details, and shown on the label.
 **Customise** holds the rest: the light, the walls, the ceiling and the floor with their own colour, shine and grain, the frames (or
 none: every work as a stretched canvas, for paintings), what a canvas's sides show (the picture carried round them, white or
 black), whether a work is behind glass or on canvas, where the labels hang, the three lamps with their
-brightness and colour, and a second room joined by a passage when there are more works than one room holds.
+brightness and colour, and a second room when there are more works than one room holds. The passage between the two is black lacquer, oak slats, or
+painted like the walls.
 
 **Works that belong together.** A label hangs beside its work, which keeps two works a label apart. Under **Customise**,
 **Frames**, set **Labels hang** to **Below the work**: each label moves under its work, and works you place yourself (**Arrange on
