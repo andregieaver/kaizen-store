@@ -202,22 +202,23 @@ void specked(inout Face s, vec2 q, float side, float much, float wide) {
   at /= size;
   s.tone *= 1.0 + 0.00028 / size.y * much * at.y * exp(-dot(at, at));
 }
-// The one thing in a room that came after its painters (marks.ts): a duct up the wall, painted over with it, or a black cable that two clips hold. Either stands out from the wall. So from aside
-// one sees its flank, and the less of the wall behind it: that is told from how far aside the eye is for each metre in. on: along the wall from its middle, and up from where it begins.
+// The one thing in a room that came after its painters (marks.ts): a duct up the wall, or a cable that two clips hold, and somebody went over either with the wall's own paint. It stands out from the
+// wall. So from aside one sees its flank, and the less of the wall behind it: that is told from how far aside the eye is for each metre in. on: along the wall from its middle, and up from where it begins.
 void loose(inout Face s, vec3 p, vec3 n, vec3 a, vec2 on, float which, float wide) {
   bool cable = which > 1.0;
   float held = min(abs(on.y - 0.5), abs(on.y - 1.8)), half_ = cable ? 0.0022 : 0.0095, blur = max(0.0003, 0.6 * wide);
-  bool clip = cable && held < 0.005;
-  if (clip) half_ = 0.0055;
+  if (cable && held < 0.005) half_ = 0.0055;
   // It was pulled straight and yet never hangs so but where it is held.
   if (cable) on.x += held * held / (held * held + 0.05) * (0.006 * sin(3.7 * on.y + 50.0 * which) + 0.002 * sin(11.0 * on.y));
   vec3 V = normalize(uEye - p);
   float aside = (cable ? 0.0045 : 0.011) * dot(V, a) / max(dot(V, n), 0.15), all = half_ + 0.5 * abs(aside), beyond = abs(on.x + 0.5 * aside) - all, much = (1.0 - edge(beyond, blur)) * min(1.0, 2.0 * all / max(wide, 0.001));
   // Little light comes in beside it.
-  s.tone = mix(s.tone * (1.0 - 0.25 * exp(-max(beyond, 0.0) / 0.007)), clip ? 0.8 * s.tone + 0.02 : cable ? vec3(0.017) : uTone[${id("wall")}].rgb, much);
-  s.rough *= mix(1.0, cable ? 0.6 : 0.9, much);
-  on.x += aside;
-  s.n = mix(s.n, n + 1.5 * a * sign(on.x) * smoothstep(-0.0025, 0.0, abs(on.x) - half_), much);
+  s.tone = mix(s.tone * (1.0 - 0.08 * exp(-max(beyond, 0.0) / 0.007) * min(1.0, 0.007 / max(wide, 0.007))), uTone[${id("wall")}].rgb, much);
+  s.rough *= mix(1.0, 0.9, much);
+  // Its flank is a tenth darker than the wall or a breath lighter, no more: a line as dark as a shadow close by would be, seen from across the room, is taken for a crack.
+  // Where a dot is wider than all of the flank it has that much less of it.
+  float flank = abs(aside) + 0.002, dot_ = max(wide, 0.0006);
+  s.n += 0.14 * sign(aside) * a * clamp((0.5 * (flank + dot_) - abs(on.x - sign(aside) * half_ + 0.5 * aside)) / dot_, 0.0, min(1.0, flank / dot_));
 }
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
