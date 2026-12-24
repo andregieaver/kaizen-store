@@ -177,8 +177,9 @@ float onPane(vec2 q, vec2 lip) {
 void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   bool front = dot(N, uFacing) > 0.9, lying = front ? in_.y < in_.x : abs(N.y) > 0.5, black = uWood < 0.5 && s.tone.g < 0.1;
   float run = lying ? in_.y : in_.x, along = lying ? vAt.x : vAt.y;
-  // Each of the four bars is cut from another board, and the next frame's from another batch of wood: no two frames in the room are alike.
-  float board = speck(vec3(float(uWork), lying ? (vAt.y > 0.0 ? 1.0 : 2.0) : (vAt.x > 0.0 ? 3.0 : 4.0), 5.0)), batch = speck(vec3(float(uWork), 7.0, 5.0));
+  // Each of the four bars is cut from another board, and the next frame's from another batch of wood: no two frames in the room are alike, and those that hang side by side least of all (0.618).
+  // used: how much a frame has been through.
+  float board = speck(vec3(float(uWork), lying ? (vAt.y > 0.0 ? 1.0 : 2.0) : (vAt.x > 0.0 ? 3.0 : 4.0), 5.0)), batch = fract(0.618034 * float(uWork) + 0.35), used = fract(7.0 * batch);
   vec3 aside = lying ? vec3(0.0, sign(vAt.y), 0.0) : X * sign(vAt.x);
   // A real frame is no plain box: its face ends in a step, and inside that a lip lies deeper. Its pieces know nothing of it, so what one sees past the face's edge is reckoned here, from where one
   // stands. part: 0 the face, or an outer side; 1 the side of the step; 2 the lip; 3 the dark between that and the work. bar: how wide what is seen is, from run 0 on.
@@ -219,7 +220,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     : close * smoothstep(0.62, 0.86, uneven(vec2((run + 0.41 * board) * 2300.0, along * 95.0 + 9.0 * board), 4.0)) * smoothstep(0.35, 0.6, uneven(vec2(run * 260.0, along * 14.0), 7.0));
   if (uWood > 0.5) {
     // Hands have darkened it where they take hold of it: along its sides, half way up.
-    s.tone *= grain * (0.84 + 0.24 * board) * (0.8 + 0.38 * batch) * (1.0 - 0.6 * eye) * (lying ? 1.0 : 1.0 - 0.2 * exp(-abs(along) / 0.14 - abs(run) / 0.009)) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board)) * mix(vec3(1.06, 0.99, 0.9), vec3(0.95, 1.0, 1.07), fract(13.0 * batch)) * (1.0 - 0.42 * pore);
+    s.tone *= grain * (0.84 + 0.24 * board) * (0.88 + 0.24 * batch) * (1.0 - 0.6 * eye) * (lying ? 1.0 : 1.0 - 0.2 * exp(-abs(along) / 0.14 - abs(run) / 0.009)) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board)) * mix(vec3(1.06, 0.99, 0.9), vec3(0.95, 1.0, 1.07), fract(13.0 * batch)) * (1.0 - 0.42 * pore);
     s.rough = 0.36 + 0.14 * (1.0 - grain.r) + 0.2 * pore;
   } else if (black) {
     // Ash stained black and waxed: the stain went deeper into one stick than into the next, on one the grain still shows and on another hardly, and no two frames are of the same black.
@@ -247,11 +248,11 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     s.tone *= (0.88 + 0.24 * wave(along * 5.0 + 31.0 * board, 41.0)) * (0.84 + 0.32 * uneven(vec2((run + 0.41 * board) * 230.0, along * 2.6 + 9.0 * board), 9.0));
     s.n += (lying ? X : vec3(0.0, 1.0, 0.0)) * bends * 0.7 * fine * (uneven(vec2(along * 140.0, 50.0 * board), 7.0) - 0.5) * smoothstep(0.55, 0.95, uneven(vec2(along * 12.0, 9.0 * board), 1.0));
     // Where it was taken hold of and set down again its colour is rubbed through, up to a finger's breadth long here and there, and most near its lower corners.
-    float rubbed = uneven(vec2(along * 46.0, 31.0 * board), 2.0) + 0.8 * uneven(vec2(along * 7.0, 17.0 * board), 8.0) + 0.15 * uneven(vec2(along * 330.0, 5.0 * board), 9.0) - (vAt.y < 0.0 && max(in_.x, in_.y) < 0.1 ? 1.04 : 1.27);
+    float rubbed = uneven(vec2(along * 46.0, 31.0 * board), 2.0) + 0.8 * uneven(vec2(along * 7.0, 17.0 * board), 8.0) + 0.15 * uneven(vec2(along * 330.0, 5.0 * board), 9.0) - (vAt.y < 0.0 && max(in_.x, in_.y) < 0.1 ? 1.2 : 1.46) + 0.3 * used;
     if (!lip && part == 0 && rubbed > 0.0 && (black || uWood > 0.5)) worn = max(worn, 1.6 * (0.4 + 0.6 * fine) * (1.0 - smoothstep(0.6, 1.0, arris / (0.0005 + 0.0065 * rubbed))));
     s.rough = mix(s.rough, 0.43 - 0.05 * fine, 0.8 * bends);
-    // One of its lower corners was once set down too hard.
-    if (front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) worn = max(worn, 1.5 * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));
+    // One frame in three was once set down too hard on one of its lower corners.
+    if (used > 0.66 && front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) worn = max(worn, 1.5 * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));
   }
   s.n = normalize(s.n);
   s.tone = mix(s.tone, black ? vec3(0.16, 0.128, 0.1) : 1.3 * s.tone + 0.02, min(0.6 * worn, 0.9));
@@ -266,7 +267,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     float mitre = abs(in_.x - in_.y) * 0.7071, thin = max(0.00035, 0.8 * wide);
     if (max(in_.x, in_.y) < uBar) {
       // One of the four has opened by a hair, as wood does; what is sprayed white is filled first.
-      float open = black || uWood > 0.5 ? float(int(4.0 * fract(29.0 * batch)) == (vAt.x > 0.0 ? 1 : 0) + (vAt.y > 0.0 ? 2 : 0)) : 0.0, joint = (1.0 - smoothstep(0.0, thin + 0.001 * open, mitre)) * min(1.0, (0.0008 + 0.0014 * open) / thin);
+      float open = black || uWood > 0.5 ? float(int(4.0 * fract(29.0 * batch)) == (vAt.x > 0.0 ? 1 : 0) + (vAt.y > 0.0 ? 2 : 0)) * (0.3 + 0.7 * used) : 0.0, joint = (1.0 - smoothstep(0.0, thin + 0.001 * open, mitre)) * min(1.0, (0.0008 + 0.0014 * open) / thin);
       s.tone *= 1.0 - (uWood > 0.5 ? 0.75 : 0.5 + 0.4 * open) * joint;
       // On black lacquer no darker line is seen, but the lacquer sinks a little into the joint, and its sheen breaks there.
       if (uWood < 0.5) s.n = normalize(s.n + 0.2 * joint * sign(in_.x - in_.y) * (X * sign(vAt.x) - vec3(0.0, sign(vAt.y), 0.0)));

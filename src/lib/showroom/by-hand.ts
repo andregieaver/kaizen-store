@@ -7,11 +7,13 @@ import { dot } from "./solid";
 import type { HungBox, Stuff } from "./solid";
 
 /** A work is turned by up to this much either way, and a label, which is stuck on by eye, by a little more: in radians. */
-export const TURNED = { work: 0.0042, card: 0.0065 };
+export const TURNED = { work: 0.007, card: 0.0065 };
 /** But no corner of a work is further from its place than this, in metres: who hangs a large one uses two hooks and a level. */
-export const ASIDE = 0.0025;
-/** For each metre of its height a work's top stands so much further off the wall than its foot, at most. */
-export const LEANS = 0.0022;
+export const ASIDE = 0.0035;
+/** For each metre of its height a work's top stands so much further off the wall than its foot, at most, and a tall one's no more than `TOP`. And one hangs so much further off its wall than another. */
+export const LEANS = 0.0035;
+export const TOP = 0.004;
+export const OFF = 0.0015;
 /** And so far a label is off its place, up or down and to either side, at most. */
 export const BY_EYE = 0.004;
 
@@ -33,6 +35,6 @@ export function byHand(work: HungBox, index: number, stuff: Stuff, corner: Tripl
   const from: Triple = [corner[0] - at[0], corner[1] - at[1], corner[2] - at[2]];
   const [along, up] = [dot(from, x) - mx, from[1] - my];
   const turn = (2 * lot(index, label ? 2 : 1) - 1) * (label ? TURNED.card : Math.min(TURNED.work, ASIDE / Math.hypot(...half)));
-  const [aside, out] = [bx - mx - up * turn, label ? 0 : (up + half[1]) * LEANS * (0.3 + 0.7 * lot(index, 3))];
+  const [aside, out] = [bx - mx - up * turn, label ? 0 : ((up + half[1]) / (2 * half[1])) * Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)) + OFF * lot(index, 6)];
   return [x[0] * aside - x[2] * out, by - my + along * turn, x[2] * aside + x[0] * out];
 }
