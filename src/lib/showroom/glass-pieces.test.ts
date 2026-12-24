@@ -165,6 +165,11 @@ describe("the job of a room", () => {
       expect(made.room.stuffs).toEqual(STUFFS.slice(0, 22));
       expect(Object.keys(made.colours)).not.toContain("blind");
     }
+    // Narrow panes in the roof are other pieces of the same stuffs, and so another light; a room that never heard of them keeps its own.
+    const narrow = job({ passage: "none", roof: "narrow" });
+    expect(narrow.room.stuffs).toEqual(STUFFS.slice(0, 22));
+    expect(narrow.room.pieces.length).not.toBe(job({ passage: "none" }).room.pieces.length);
+    expect(job({ passage: "none", roof: "large" })).toEqual(job({ passage: "none" }));
     // The second room's glass counts only while there is a second room.
     expect(job({ passage: "none", garden2: true, corner2West: true })).toEqual(job({ passage: "none" }));
   });

@@ -138,6 +138,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     ceilingGrain: usual.ceiling.grain,
     ceilingTint: "clear",
     skylight: "clear",
+    roof: "large",
     floor: "concrete",
     floorTint: "clear",
     frames: "black",

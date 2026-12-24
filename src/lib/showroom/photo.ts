@@ -216,6 +216,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uPanes: { value: new THREE.Vector2(1, 1) },
     uRim: { value: new THREE.Vector4() },
     uBars: { value: new THREE.Vector4() },
+    uGlazed: { value: new THREE.Vector3(1, 1, 2) },
     uAloft: { value: new THREE.Vector4() },
     uRails: { value: new THREE.Vector4() },
     uHigh: { value: new THREE.Vector2() },
@@ -455,11 +456,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
     uniforms.uMany.value = [lamps, strips.length];
     glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(traced.spots.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
-    roof = roofNumbers(room.plan.rooms, SUN_WAY);
+    roof = roofNumbers(room.plan.rooms, SUN_WAY, options.roof);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));
     uniforms.uPanes.value.set(...roof.panes);
     uniforms.uRim.value.set(...roof.rim);
     uniforms.uBars.value.set(...roof.bars);
+    uniforms.uGlazed.value.set(...roof.glazed);
     uniforms.uHigh.value.set(...roof.high);
     // Where the walls stand and the opening in them is: paint is filled into their corners and worn on its edges.
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
@@ -805,8 +807,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
   const cloudy = pass(S.CLOUDS_FRAGMENT, { uFrom: { value: null } });
-  const { uRoof, uPanes, uRim, uBars, uHigh, uSunWay, uOwn } = uniforms;
-  const lets = pass(S.LETS_FRAGMENT, { uRoof, uPanes, uRim, uBars, uOwn });
+  const { uRoof, uPanes, uRim, uBars, uGlazed, uHigh, uSunWay, uOwn } = uniforms;
+  const lets = pass(S.LETS_FRAGMENT, { uRoof, uPanes, uRim, uBars, uGlazed, uOwn, uSunWay });
   const patch = pass(S.PATCH_FRAGMENT, { uRoof, uHigh, uSunWay, uDisc: { value: null }, uLets: { value: null }, uHaze: { value: MOODS.daylight.haze } });
   const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: nothing as THREE.Texture }, uShare: { value: 1 } });
   // Most cards add one picture to the sum of those before it by themselves: then that sum is held once, not twice.

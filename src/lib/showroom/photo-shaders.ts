@@ -51,6 +51,7 @@ uniform vec4 uRoof[2];               // the opening in each room's ceiling: its 
 uniform vec2 uPanes;                 // how long a pane of each is
 uniform vec4 uRim;                   // how much of each side of an opening the sun does not come past: left, right, far, near
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
+uniform vec3 uGlazed;                // half as wide as the rubber under a bar, how far in the frame's reaches, and how many panes lie side by side
 uniform vec4 uAloft, uRails;         // the paint of the bars and of what hangs under the ceiling, beside plain black metal; how much more light the bars' upper edge has, and the track's lips
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near

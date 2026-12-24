@@ -67,7 +67,7 @@ vec3 sunAlong(vec3 p, vec3 d) {
   if (facing <= 0.0 || door && !low && abs(q.x) < uDoor.x && q.y < uDoor.y && abs(q.z - (i == 0 ? uDoor.z : uDoor.w)) < 0.002) return vec3(0.0);
   vec2 at = q.xz + uSunWay.xz * (uHigh.x - q.y) / uSunWay.y - roof.xy, in_ = step(vec2(uRim.x - roof.z, uRim.z - roof.w), at) * step(at, vec2(roof.z - uRim.y, roof.w - uRim.w));
   // The bars are too thin for a blurred mirror to show: they only take their share.
-  return uSunLit * facing * in_.x * in_.y * (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes[i]) * (low ? uTone[${id("floor")}].rgb : uTone[${id("wall")}].rgb + bleach(uTone[${id("wall")}].rgb));
+  return uSunLit * facing * in_.x * in_.y * (i > 0 ? nextDoor(at) : 1.0) * (1.0 - (uBars.y - uBars.x) / (2.0 * roof.z)) * (1.0 - (uBars.w - uBars.z) / uPanes[i]) * (low ? uTone[${id("floor")}].rgb : uTone[${id("wall")}].rgb + bleach(uTone[${id("wall")}].rgb));
 }
 // What a matt surface mirrors of the light around it, all blurred into one: a wall's faint bloom, stronger along it than straight on.
 float bloom(float f0, float rough, float c) {
@@ -95,20 +95,20 @@ void lidded(inout Face s, vec3 p, float wide) {
   if (abs(off) < 0.03 + wide) s.tone *= 1.0 - 0.55 * (1.0 - smoothstep(0.0006, 0.0006 + blur, abs(off))) * min(1.0, 0.0013 / max(wide, 0.0013));
 }
 // The sides of the well under the roof's glass. Nobody has painted them since the glass was put in: they are greyer than the ceiling, dusty under the frame, and where a bar ends on them
-// water has run down from it, once and long ago. All in that light they would be nothing but white. By day it loses a third on its way down. In the evening the room lights them from
-// below: they are darkest under the frame, and hardly anything of their stains is seen.
+// water has run down from it, once and long ago. All in that light they would be nothing but white. By day it loses half on its way down. In the evening the room lights them from
+// below: they are darkest under the frame, and hardly anything of their stains is seen. Of the trowel's marks hardly more than a trace: in light this bright they were taken for marble, or
+// for a pattern laid over it.
 void wellNear(inout Face s, vec3 p, vec3 n, float wide) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w + 0.01 ? 1 : 0;
-  bool aside = abs(n.x) > 0.5;
-  float along = aside ? p.z - uRoof[i].y : p.x - uRoof[i].x, half_ = aside ? uRoof[i].w : uRoof[i].z, under = uHigh.x - p.y, step_ = aside ? uPanes[i] : half_;
-  float bar = floor((along + half_) / step_ + 0.5), off = along + half_ - bar * step_, some = fract(0.618 * bar + 0.27 * dot(n, vec3(1.0, 3.0, 5.0)) + 0.41 * float(i));
+  vec4 roof = uRoof[i];
+  // How far along this side of it from the corner, and how far it is from bar to bar.
+  vec2 at = abs(n.x) > 0.5 ? vec2(p.z - roof.y + roof.w, uPanes[i]) : vec2(p.x - roof.x + roof.z, 2.0 * roof.z / uGlazed.z);
+  float under = uHigh.x - p.y, bar = floor(at.x / at.y + 0.5), some = fract(0.618 * bar + 0.27 * n.x + 1.35 * n.z + roof.y);
   // How sharp it is looked up is told by how much a dot covers, never by the dots beside it. Seen from the middle of the room one of those lies half a step lower and does not come by here: then the
   // slope between them was no number, both long sides counted as burnt out, and a dark wall mirrored them on a walk as two pale patches.
-  float day = uSunLit.g > 0.0 ? 1.0 : 0.25, cloud = day * (textureLod(uPlaster, vec2(along / 1.9 + some, p.y / 1.1), log2(max(wide * 930.0, 1.0))).b - 0.5);
-  off += 0.03 * cloud + 0.02 * (some - 0.5);
-  float ran = day * exp(-off * off / 0.0006) * smoothstep(0.05 + 0.4 * some, 0.0, under - 0.04) * step(0.3, some);
-  s.tone *= 0.72 * (1.0 + 0.6 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - 0.2 * ran * vec3(0.7, 1.0, 1.4));
-  s.tone *= day > 0.5 ? 1.0 - 0.34 * smoothstep(0.06, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under);
+  float day = uSunLit.g > 0.0 ? 1.0 : 0.25, cloud = day * (textureLod(uPlaster, vec2(at.x / 1.9 + some, p.y / 1.1), log2(1.0 + 930.0 * wide)).b - 0.5);
+  float off = at.x - bar * at.y + 0.03 * cloud, ran = day * exp(-off * off / 0.0006) * max(1.0 - under / (0.5 * some), 0.0);
+  s.tone *= (day > 0.5 ? 1.0 - 0.5 * smoothstep(0.03, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under)) * (0.72 + 0.1 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - ran * vec3(0.14, 0.2, 0.28));
 }
 // Where on its wall or ceiling a place lies, and which that is: none is painted quite like the next. cloud: how its paint is a little lighter here and darker there.
 vec2 onWall(vec3 p, vec3 n, out float side, out vec2 cloud) {
