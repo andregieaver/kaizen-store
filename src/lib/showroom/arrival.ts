@@ -158,7 +158,8 @@ export function arrival(plan: Rooms, screen: Screen, clear = (spot: Point) => sp
               const turn = on * Math.min(on * middle + Math.atan((1 - 2 * middleAt) * half), on * edge + Math.atan(0.9 * half));
               const to = Math.atan2(p.nx, p.nz) - hand * turn;
               const look = { x, z, yaw: Math.atan2(Math.sin(to), Math.cos(to)), pitch: 0, lead: p.index };
-              const found = worth(filled(plan, room, look, screen, p), middle);
+              // The work its owner put first goes before one that makes as good a picture.
+              const found = worth(filled(plan, room, look, screen, p), middle) + (p.index === 0 ? 0.1 : 0);
               if (!best || found > best.worth) best = { worth: found, look };
             }
           }

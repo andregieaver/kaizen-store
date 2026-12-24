@@ -30,12 +30,11 @@ const ROOMS: Record<string, HangingPlan> = {
   "two works of no size in two rooms": opened([nameless, nameless], { passage: "slats" }),
 };
 
-/** What is wrong with a visitor's first view, in words. */
-function faults(plan: Rooms & HangingPlan, on: Screen): string[] {
+/** A visitor's first view: where they stand, the work before them, what fills the picture and, in words, what is wrong with it. */
+function first(plan: HangingPlan, on: Screen) {
   const out: string[] = [];
   const look = arrival(plan, on);
-  const work = plan.placements.find((p) => p.index === look.lead);
-  if (!work) return ["no work is seen first"];
+  const work = plan.placements.find((p) => p.index === look.lead)!;
   const room = plan.rooms[work.room];
   if (work.room !== Math.min(...plan.placements.map((p) => p.room))) out.push("a room with works is passed by");
   if (Math.abs(look.x - room.cx) > room.x / 2 - HANGING.wallClearance + 1e-6 || Math.abs(look.z - room.cz) > room.z / 2 - HANGING.wallClearance + 1e-6) out.push("too near a wall");
@@ -49,7 +48,7 @@ function faults(plan: Rooms & HangingPlan, on: Screen): string[] {
   if (seen.roof > 0.01) out.push(`the roof window takes ${seen.roof.toFixed(3)}`);
   if (seen.ceiling > 0.16) out.push(`the ceiling takes ${seen.ceiling.toFixed(3)}`);
   if (seen.glass > 1 / 3) out.push(`the garden takes ${seen.glass.toFixed(3)}`);
-  return out;
+  return { ...seen, lead: look.lead, faults: out };
 }
 
 describe("what fills a picture", () => {
@@ -76,30 +75,27 @@ describe("what fills a picture", () => {
 describe("what a visitor sees first (D1080)", () => {
   it.each(Object.entries(ROOMS))("is a work and not the roof, on a computer and on a phone: %s", (name, plan) => {
     for (const on of [WIDE, PHONE]) {
-      expect(faults(plan, on)).toEqual([]);
-      const look = arrival(plan, on);
-      const work = plan.placements.find((p) => p.index === look.lead)!;
+      const seen = first(plan, on);
+      expect(seen.faults).toEqual([]);
       // Works take a twelfth of the picture, or not much less; where there are only two, one in each room, half of that.
-      expect(filled(plan, plan.rooms[work.room], look, on, work).works).toBeGreaterThan(name.startsWith("two") ? 0.04 : 0.06);
+      expect(seen.works).toBeGreaterThan(name.startsWith("two") ? 0.04 : 0.06);
     }
   });
 
   it("is, where each of two rooms has one work, the first beside the passage and the other one through it", () => {
     const plan = planHanging([{ w: 0.773, h: 1.14 }, { w: 0.773, h: 1.14 }], { rooms: 2 });
-    const seen = [WIDE, PHONE].map((on) => ({ look: arrival(plan, on), on })).map(({ look, on }) => ({ lead: look.lead, ...filled(plan, plan.rooms[0], look, on, plan.placements[0]) }));
-    for (const one of seen) {
-      expect(one).toMatchObject({ lead: 0, cut: false });
-      expect(one.way).toBeGreaterThan(0.1);
-    }
-    expect(seen[0].sides).toBe(true); // both whole on a wide screen; a phone's picture is as wide as the first and the way
+    const [wide, upright] = [first(plan, WIDE), first(plan, PHONE)];
+    expect(wide).toMatchObject({ lead: 0, sides: true, faults: [] }); // both whole
+    expect(upright).toMatchObject({ lead: 0, faults: [] }); // the first, and the way to the other
+    for (const seen of [wide, upright]) expect(seen.way).toBeGreaterThan(0.1);
     // Two too wide for that wall: the first hangs on another, and is seen alone.
-    const wide = planHanging([{ w: 1.64, h: 1.24 }, { w: 1.64, h: 1.24 }], { rooms: 2 });
-    for (const on of [WIDE, PHONE]) expect([arrival(wide, on).lead, faults(wide, on)]).toEqual([0, []]);
+    const large = planHanging([{ w: 1.64, h: 1.24 }, { w: 1.64, h: 1.24 }], { rooms: 2 });
+    for (const on of [WIDE, PHONE]) expect(first(large, on)).toMatchObject({ lead: 0, faults: [] });
   });
 
   const CM: readonly [number, number][] = [[50, 75], [40, 60], [60, 90], [160, 90], [80, 120], [120, 90]];
   const sized = (count: number): Work[] => Array.from({ length: count }, (_, i) => outerSize(CM[i % 6][0] / 100, CM[i % 6][1] / 100, FRAMES.black));
-  const wrong = (name: string, plan: HangingPlan, screens: readonly Screen[]) => screens.flatMap((on) => faults(plan, on).map((fault) => `${name}, ${on.width} by ${on.height}: ${fault}`));
+  const wrong = (name: string, plan: HangingPlan, screens: readonly Screen[]) => screens.flatMap((on) => first(plan, on).faults.map((fault) => `${name}, ${on.width} by ${on.height}: ${fault}`));
 
   it("is a work wherever one hangs, or thirty, with and without windows on the garden, on any screen", () => {
     const glass = { "no windows": {}, "a garden": { garden: true }, "corner windows": { corners: { west: true, east: true } }, "all of them": { garden: true, corners: { west: true, east: true }, second: { garden: true } } };
