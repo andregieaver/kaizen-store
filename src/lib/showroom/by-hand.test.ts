@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ASIDE, BY_EYE, byHand, DEEPER, LEANS, OFF, stuckOn, TOP, TURNED, WIDER } from "./by-hand";
+import { asDrawn, ASIDE, BY_EYE, byHand, DEEPER, GROWS, LEANS, OFF, stuckOn, TOP, TURNED, WIDER } from "./by-hand";
 import { FRAMES, type Pair, type Triple } from "./options";
 import type { HungBox } from "./solid";
 
@@ -78,6 +78,23 @@ describe("a work as somebody hung it (D1080)", () => {
     expect(new Set(own).size).toBe(12);
     // With a mount in it, and without a frame, all is left as it is.
     for (const work of [{ ...framed, sheet: [0.29, 0.39] as Pair }]) expect(byHand(work, 3, "frame", place(work, 0.4, 0.1, 0.05))).toEqual(byHand(bare, 3, "frame", place(bare, 0.4, 0.1, 0.05)));
+  });
+
+  it("has wider bars the larger it is, and throws its shadow from where its frame is drawn", () => {
+    const framed = (half: Pair, bar: number): HungBox => ({ ...hung(half), open: { half: [half[0] - bar, half[1] - bar], sunk: 0.04 }, sheet: [half[0] - bar - 0.003, half[1] - bar - 0.003] });
+    const wide = (half: Pair, bar: number, i: number) => bar + asDrawn(framed(half, bar), i).half[0] - half[0];
+    for (let i = 0; i < 12; i += 1) {
+      expect(wide([0.25, 0.3], 0.02, i)).toBeLessThanOrEqual(0.02 * (1 + WIDER));
+      expect(wide([0.9, 0.6], 0.02, i)).toBeGreaterThanOrEqual(GROWS.wide);
+      expect(wide([0.9, 0.6], 0.034, i)).toBeLessThanOrEqual(0.034 * (1 + WIDER));
+      const work = framed([0.9, 0.6], 0.02), drawn = asDrawn(work, i), foot = place(work, 0, -0.6, work.deep[1]), top = place(work, 0, 0.6, work.deep[1]);
+      // Its face at its foot is no further out than its shadow is reckoned from, and at its top just as far.
+      expect(work.deep[1] + out(work, byHand(work, i, "frame", foot))).toBeLessThanOrEqual(drawn.deep[1] + 1e-9);
+      expect(work.deep[1] + out(work, byHand(work, i, "frame", top))).toBeCloseTo(drawn.deep[1], 3);
+      expect(drawn.card).toEqual(stuckOn(work, i));
+    }
+    const thrown = Array.from({ length: 12 }, (_, i) => asDrawn(framed([0.4, 0.5], 0.02), i).deep[1]);
+    expect(Math.max(...thrown) - Math.min(...thrown)).toBeGreaterThan(0.006);
   });
 
   it("leaves its lamp where it is", () => {

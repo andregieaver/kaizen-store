@@ -107,7 +107,7 @@ export const LEDGE = { under: 0.2, thick: 0.03, deep: 0.11 };
 export const SKIRT = { high: 0.07, thick: 0.012 };
 /**
  * The passage's lining ends so high over the floor and so far under the ceiling, before a dark recess so deep. Behind its edge there lies a lit strip so wide, and of such a strength that
- * the way between two rooms is a third as bright as their walls when the strips on the ledges are all but dark, as they start out in the evening.
+ * the way between two rooms is a third as bright as their walls when the strips on the ledges are all but dark, as they start out in the evening (black lacquer's start out dark: photoLook).
  */
 export const LIT = { high: 0.07, deep: 0.04, wide: 0.012, power: 6 };
 /**
@@ -141,7 +141,7 @@ export const PIN = { round: 0.0085, half: 0.055, out: 0.0075, before: 0.004, fro
 /** Where in the veneer each slat is cut from: so much further along it than the one before, and as much of that across it as `across`; to the right and overhead from elsewhere. */
 export const SAWN = { each: 0.377, right: 0.61, over: 0.29, across: 0.83 };
 /** How far inside a wall's face something behind it ends. */
-const INSIDE = 0.005;
+export const INSIDE = 0.005;
 /** How many samples of light a metre of each thing is given. */
 const FINE = { wall: 52, near: 210, ceiling: 52, well: 46, floor: 84, ledge: 40, lining: 60, frame: 110, work: 60, small: 40, seat: 90, slat: 60, card: 60, shade: 160 };
 /** How far round a work its wall is given more light samples: as far as the strip behind it glows. */
@@ -181,7 +181,7 @@ const lot = (i: number, k: number): number => {
   return 2 * (v - Math.floor(v)) - 1;
 };
 
-const add = (a: Triple, b: Triple): Triple => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+export const add = (a: Triple, b: Triple): Triple => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const times = (a: Triple, k: number): Triple => [a[0] * k, a[1] * k, a[2] * k];
 export const dot = (a: Triple, b: Triple) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a: Triple, b: Triple): Triple => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

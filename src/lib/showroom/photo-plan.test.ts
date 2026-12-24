@@ -21,10 +21,9 @@ describe("what the photoreal room takes of a device's memory", () => {
     const floor = sizes.reduce((most, size) => (size[0] * size[1] > most[0] * most[1] ? size : most));
     const walk = page * share * share;
     const dots = page * plan.garden ** 2;
-    // Over a mirror floor nothing of a dull one is held; under a mirror ceiling there may be one.
-    const dull = mirror !== "floor";
-    const mirrors = mirror && plan.mirrored.rest(page, dull) ? (plan.mirrored.fine ? 8 : 4) : 0;
-    return megabytes({ ...drawnBytes({ page, walk, dull, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots), mirrors } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works, mirror !== undefined), clouds: plan.clouds, floor }) });
+    // A mirror floor has its small picture on a walk as a dull one has, and under a mirror ceiling there may be either.
+    const mirrors = mirror && plan.mirrored.rest(page, true) ? (plan.mirrored.fine ? 8 : 4) : 0;
+    return megabytes({ ...drawnBytes({ page, walk, edges: plan.edges(walk), adds: true, garden: garden ? { dots, edges: plan.edges(dots), mirrors } : null, sky: plan.sky(page) }), ...readBytes({ light: 2048, works, small: plan.small(works, mirror !== undefined), clouds: plan.clouds, floor }) });
   };
 
   it("stays under two hundred megabytes on a phone, whatever the pace of its walk", () => {
@@ -57,7 +56,7 @@ describe("what the photoreal room takes of a device's memory", () => {
     const more = (phone: boolean, page: number) => taken(phone, page, 1, 12, true, "ceiling") - taken(phone, page, 1, 12, true);
     expect(more(true, 412 * 915 * 4)).toBeGreaterThan(2);
     expect(more(true, 412 * 915 * 4)).toBeLessThan(4);
-    // The largest phones have no room for it beside a dull floor's pictures; every phone has it in a mirror floor.
+    // The largest phones have no room for it beside the floor's small pictures; every phone has it over a floor polished until it needs none.
     expect(more(true, 448 * 998 * 4)).toBe(0);
     expect(planFor(true).mirrored.rest(448 * 998 * 4, false)).toBe(1);
     for (const page of [1200 * 800, 1920 * 1080, 3840 * 2160]) {

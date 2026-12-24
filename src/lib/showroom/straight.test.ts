@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { dice } from "./glsl/dice";
 import { DOOR, DOOR_NEAR } from "./glsl/door";
 import { FLOOR } from "./glsl/floor";
+import { PAINT } from "./glsl/paint";
 import { SKIRTING } from "./glsl/skirt";
 import { FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
@@ -11,7 +13,7 @@ import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { beam, BENCH, benchesOf, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, sizeTold, spotAt, standNumbers, type View, widensFor } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, sizeTold, spotAt, standNumbers, type View, widensFor, within } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -210,6 +212,26 @@ describe("the spots", () => {
       expect(long(n)).toBeCloseTo(1, 4);
       expect(run[0] * n[0] + run[1] * n[1] + run[2] * n[2]).toBeCloseTo(0, 4);
     });
+  });
+
+  it.each(["black", "slats"] as const)("tell the passage's own strips and what stands in their light from all the rest of the room (%s)", (passage) => {
+    const { plan, lit } = room(20, "black", passage);
+    const { run, cells } = within(lit);
+    const { south, north, x } = plan.passage!;
+    expect(run[0]).toBeCloseTo((south + north) / 2, 4);
+    expect(run[1]).toBeLessThan((south - north) / 2);
+    expect(run[2]).toBeCloseTo(x / 2, 1);
+    const told = new Map(cells.map(({ rect, place }) => [rect.join(), place]));
+    for (const piece of lit.pieces) {
+      if (!piece.rect) continue;
+      const [z, place] = [on(piece, 0.5, 0.5)[2], told.get(piece.rect.join())];
+      expect(place !== undefined).toBe(z < south - 0.001 && z > north + 0.001);
+      if (place) expect(place.map(([, along]) => along)).toEqual([piece.o[2], piece.u[2], piece.v[2]]);
+    }
+  });
+
+  it("are none where there is no such passage", () => {
+    expect(within(room(6).lit).cells).toHaveLength(0);
   });
 
   it("lie among strips that are as bright as the picture holds, every one of them", () => {
@@ -543,6 +565,19 @@ describe("the service door", () => {
     expect(bright).toBeGreaterThan(4000);
     expect(lit_ / dark).toBeLessThan(0.02);
     expect(shaded / bright).toBeLessThan(0.01);
+  });
+
+  it("shows low on its leaf that it is used, the same way in every room: two strokes of a shoe, and the edge of a trolley over them", () => {
+    const number = (what: RegExp) => Number(what.exec(PAINT)![1]);
+    const most = number(/leaf \? (\d\.\d+) \* smoothstep/), k = number(/often, leaf \? (\d+) :/), wide = number(/scuffed\(leaf \? on : q, leaf \? vec2\((.+?),/), high = number(/scuffed\(leaf \? on : q, leaf \? vec2\(.+?, (.+?)\)/);
+    const table = dice(), side = 256, marks = [-1, 0].flatMap((x) => [0, 1, 2, 3].map((y) => {
+      // As `drawn` and `scuffed` have it: whether there is a mark in this part of the leaf at all, how it is moved about in it, and of which of the three kinds it is.
+      const at = 4 * (((y + k * 17) & (side - 1)) * side + ((x + k * 37) & (side - 1))), [there, , kind] = [0, 1, 2].map((c) => table[at + c] / 256);
+      return { there: there < most, y: (y + 0.5) * high, kind: kind < 0.35 ? "long" : kind > 0.65 ? "spot" : "stroke" };
+    })).filter(({ there }) => there);
+    expect(2 * wide).toBeCloseTo(LEAF.wide, 1);
+    expect(marks.filter(({ kind, y }) => kind === "stroke" && y < 0.26)).toHaveLength(2);
+    expect(marks.filter(({ kind }) => kind === "long").map(({ y }) => y)).toEqual([expect.closeTo(3.5 * high, 6)]);
   });
 
   it("has a clean floor before it: there is no skirting to count from", () => {

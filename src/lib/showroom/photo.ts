@@ -13,7 +13,7 @@
 
 import * as THREE from "three";
 
-import { byHand, stuckOn } from "./by-hand";
+import { asDrawn, byHand } from "./by-hand";
 import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
 import { glassOf } from "./glass-pieces";
@@ -40,11 +40,11 @@ import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
 import { roofSky, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
-import { farSlats, RAY_WIDTH, raysOf } from "./rays";
+import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, sizeTold, standNumbers, widensFor } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, sizeTold, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -96,8 +96,8 @@ const ROUND_GAP = 250;
 const TURN = 40;
 const STANDS = 150;
 const WAITS = 1200;
-/** Whoever has the short programs of the look within so many milliseconds has its first long ones soon as well. An Apple device is hardly longer over those, any other many times as long. */
-const QUICK = { apple: 1500, others: 500 };
+/** Whoever has the short programs of the look within so many milliseconds has its first long ones soon as well. A Mac that was a second over them took nine to use the long ones for the first time. */
+const QUICK = 500;
 /** The small picture of what a dull floor mirrors is written in whole numbers (glsl/dull.ts). */
 const PACKED = { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
 
@@ -163,6 +163,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let gone = false;
   const plan = planFor(setup.phone);
   const programs = keep(programsOf(renderer, undefined, setup.leads));
+  const card = cardName(renderer);
+  const page = new THREE.Vector2();
+  /** Metal and Vulkan make their own code of a program for each number of looks that smooths the edges, and a walk would stand still for it. */
+  const coded = /Metal|Apple|Vulkan/.test(card);
+  /** With how many looks at each dot that is done in a picture of so many dots. There it goes by the page, of which the finest such picture has this share of the dots each way. */
+  const edges = (dots: number, share = 1) => plan.edges(coded ? renderer.getDrawingBufferSize(page).x * page.y * share ** 2 : dots);
 
   // ---------------------------------------------------------------- what every surface is drawn with
 
@@ -171,7 +177,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // Read dot for dot, and the same on every device: no smoothing, no smaller copies.
   const chances = keep(new THREE.DataTexture(dice(), DICE_SIDE, DICE_SIDE));
   chances.needsUpdate = true;
-  const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: plan.edges, fine: plan.mirrored.fine })) : null;
+  const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: (dots) => edges(dots, plan.garden), fine: plan.mirrored.fine })) : null;
   const four = () => Array.from({ length: SUNNY }, () => new THREE.Vector4());
   const uniforms = {
     ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenAt: setup.garden.at, uGardenLit: garden.lit, ...garden.mirrored } : {}),
@@ -195,7 +201,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uMirror: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uTone: { value: STUFFS.map(() => new THREE.Vector4()) },
     uFine: { value: STUFFS.map(() => new THREE.Vector2()) },
-    uStripLit: { value: new THREE.Vector3() },
+    uStripLit: { value: [new THREE.Vector3(), new THREE.Vector3()] },
     uLensLit: { value: new THREE.Vector3() },
     uSkyLit: { value: new THREE.Vector3() },
     uAfter: { value: new THREE.Vector3() },
@@ -293,7 +299,17 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let [boxes, door]: [readonly HungBox[], ReturnType<typeof doorNumbers>] = [[], [0, 0, 0, 0]]; // the works, and the opening between the two rooms
   let roof: RoofNumbers | null = null;
   let glasses: Glass[] = [];
-  const mix = adding(pass(S.MIX_FRAGMENT, { uLow: { value: null }, uFull: { value: null }, uWeight: { value: new THREE.Vector3() } }));
+  const mix = adding(
+    pass(S.MIX_FRAGMENT, {
+      uLow: { value: null },
+      uFull: { value: null },
+      uWeight: { value: new THREE.Vector3() },
+      uOwn: { value: new THREE.Vector3() },
+      uRun: { value: new THREE.Vector3() },
+      uCell: { value: new THREE.Vector4() },
+      uPlace: { value: [0, 1, 2].map(() => new THREE.Vector2()) },
+    }),
+  );
 
   const lightPicture = async (name: string) => {
     const map = new THREE.Texture(await pictureAt(`${setup.light}/${name}.webp`));
@@ -317,7 +333,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function mixLights(): Promise<void> {
     const asked = (mixing += 1);
     if (!look) return;
-    const { lights } = look;
+    const { lights, passage } = look;
     const on = LIGHTS.filter((name) => shows(lights[name]));
     // The sheets set out along with all the rest: only adding them up waits for the room's numbers.
     const [pairs] = await Promise.all([Promise.all(on.map(sheetsOf)), sized]);
@@ -334,6 +350,20 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       mix.uniforms.uFull.value = pairs[i][1];
       mix.uniforms.uWeight.value.set(...onSheet(name, lights[name], setup.felt[name]));
       run(mix, mixed);
+      if (name === "strips") {
+        // What lies in the passage has strips of its own: one after another its pieces' samples get their light, and lose that of the others.
+        const { run: along, cells } = within(traced!);
+        mix.uniforms.uOwn.value.set(...onSheet(name, passage, setup.felt[name]));
+        mix.uniforms.uRun.value.set(...along);
+        for (const { rect, place } of cells) {
+          mix.uniforms.uCell.value.set(...rect);
+          place.forEach((one, k) => mix.uniforms.uPlace.value[k].set(...one));
+          mixed!.scissor.set(...rect);
+          run(mix, mixed);
+        }
+        mix.uniforms.uRun.value.set(0, 0, 0);
+        mixed!.scissor.set(0, 0, mixed!.width, mixed!.width);
+      }
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
     });
     renderer.setRenderTarget(null);
@@ -416,7 +446,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
     // The strips on the ledges are seen in a mirror ceiling alone, and shine on nothing a visitor sees straight.
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
-    const told = hungNumbers(traced.spots, room.boxes.map((box, i) => ({ ...box, card: stuckOn(box, i) })), strips);
+    const told = hungNumbers(traced.spots, room.boxes.map(asDrawn), strips);
     room.works.forEach(({ cell }, i) => told.set([cell.u0, cell.v0], (i * HUNG_DOTS + 6) * 4 + 2));
     const lamps = Math.max(room.boxes.length, traced.spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
@@ -449,7 +479,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));
     garden?.glaze(traced.pieces.filter((p) => p.stuff === "window"));
     const slats = farSlats(traced);
-    lining.uSlats.value = slats ? numbers(slats.values, 9, slats.count) : nothing;
+    lining.uSlats.value = slats ? numbers(slats.values, FAR_ROWS, slats.count) : nothing;
     if (slats) uniforms.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
     castSun();
     const own = (words: (of: Kind) => readonly string[], material: THREE.RawShaderMaterial) => {
@@ -560,9 +590,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function use(material: THREE.Material, lot: number) {
     if (lot === 0) link();
     const { DULL, STILL, MIRRORS } = (material as THREE.RawShaderMaterial).defines;
-    const edges = moving?.samples ?? plan.edges(renderer.getDrawingBufferSize(size).x * size.y);
+    const walks = moving?.samples ?? edges(renderer.getDrawingBufferSize(page).x * page.y);
     // What the room looks like from its middle has no smoothed edges (lookRound).
-    for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [edges, 0] : [edges]) {
+    for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [walks, 0] : [walks]) {
       const since = performance.now();
       const stands = () => setup.leads() || performance.now() - walkedAt >= STANDS || performance.now() - since >= WAITS;
       do await later(setup.leads() ? 0 : TURN);
@@ -703,7 +733,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         sheets.clear();
       }
     }
-    uniforms.uStripLit.value.set(...look.strip);
+    look.strip.forEach((one, i) => uniforms.uStripLit.value[i].set(...one));
     uniforms.uLensLit.value.set(...look.lens);
     uniforms.uSkyLit.value.set(...look.seenSky);
     uniforms.uAfter.value.set(...look.afterglow);
@@ -898,8 +928,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let dullShot: THREE.WebGLRenderTarget | null = null; // the same but for the lamps, as it can be read between its dots
   let dullSoft: THREE.WebGLRenderTarget | null = null; // the same, as blurred as such a mirror shows it
   /** Whether the floor is one of those glsl/dull.ts takes care of. */
-  const dullLies = () => laid !== "mirror" && uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
-  /** Before a picture on the move: what the dull floor in it mirrors. */
+  const dullLies = () => laid === "mirror" || uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
+  /** Before a picture on the move: what the dull floor in it mirrors, or a mirror floor. */
   function takeDull(camera: THREE.PerspectiveCamera, w: number, h: number) {
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
     if (!fits(dullShot, a, b)) {
@@ -1100,7 +1130,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.getDrawingBufferSize(size);
     // By steps of eight dots: a new picture to draw in is made only where the change is worth one.
     const [w, h] = share > 0.995 ? [size.x, size.y] : [size.x, size.y].map((dots) => Math.max(8, 8 * Math.round((dots * share) / 8)));
-    const samples = thrift ? 2 : plan.edges(w * h);
+    const samples = thrift && !coded ? 2 : edges(w * h);
     if (!fits(moving, w, h) || moving!.samples !== samples) {
       moving?.dispose();
       moving = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
@@ -1118,9 +1148,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       lined = null;
     }
     if (roundDue && performance.now() - rounded > ROUND_GAP) lookRound();
-    if (dullLies() && there > 0) takeDull(camera, w, h);
     if (silvered()) sky.drift(clock(), inMirror);
     mirrorGarden(camera, new THREE.Vector2(w, h), thrift ? 0 : plan.mirrored.move);
+    if (dullLies() && there > 0) takeDull(camera, w, h);
     render(camera, moving!, scene);
     count = 0;
     stale = false;
@@ -1276,8 +1306,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const passes = begun.then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
-    const most = QUICK[/Metal|Apple/.test(cardName(renderer)) ? "apple" : "others"], since = performance.now();
-    return Promise.race([passes.then(() => performance.now() - since < most), later(most).then(() => false)]);
+    const since = performance.now();
+    return Promise.race([passes.then(() => performance.now() - since < QUICK), later(QUICK).then(() => false)]);
   });
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {

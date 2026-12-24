@@ -16,7 +16,7 @@ export function waysFrom(e: ArrayLike<number>, m: ArrayLike<number>): number[] {
   return [0, 1, 2].flatMap((row) => [m[row] * x, m[4 + row] * y, (m[row] * e[8]) * x + (m[4 + row] * e[9]) * y - m[8 + row]]);
 }
 
-/** A floor as rough as this, or rougher, is a dull mirror; a mirror floor (glsl/mirror.ts) never is. */
+/** A floor as rough as this, or rougher, is a dull mirror. So is a mirror floor (glsl/mirror.ts), however little it blurs: one straight ray a dot would give all that is seen in it a hard edge. */
 export const DULL_FROM = 0.05;
 /** How many places each dot gathers from. */
 const TAPS = 16;
@@ -44,15 +44,11 @@ vec3 dullSeen(vec3 around) { return around; }
 const bool APART = false;
 const int LOOKED_FOR = ${LOOKED_FOR[1]};
 out vec4 outColor;
-#if LAID == ${LAID.indexOf("mirror")}
-vec3 dullSeen(vec3 around) { return around; }  // a mirror floor is not dull, and its programs have no picture to spare
-#else
 uniform sampler2D uDull;             // what the dull mirrors in the picture show, already as blurred as they are, and where there is one
 uniform vec2 uDullDot;               // one dot of this picture, as a share of that one
-vec3 dullSeen(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 ? mix(around, there.rgb / there.a, uMirrored) : around; }
+vec3 dullSeen(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 && !uRound ? mix(around, there.rgb / there.a, uMirrored) : around; }
 #endif
-#endif
-bool dullFloor(int stuff) { return stuff == ${id("floor")} && !SILVERED && uTone[stuff].a >= ${f(DULL_FROM)}; }
+bool dullFloor(int stuff) { return stuff == ${id("floor")} && (SILVERED || uTone[stuff].a >= ${f(DULL_FROM)}); }
 // How much a surface as rough as this sends on of an even light all around it, seen from so far aside: all the rays of a picture at rest
 // together, as facet() deals them out (measured with a hundred thousand of them, and written down as the simplest curve that keeps to it).
 float sends(float f0, float rough, float c) {
@@ -107,7 +103,7 @@ vec3 gleams(vec3 p, vec3 v, vec3 n, float rough, float f0) {
     vec2 told = vec2(one.w, meets(p + n * 0.0006, one.xyz / off, off - 0.03, true, met) ? 0.0 : one.w);
     if (ofLamps) found.xy += told; else found.zw += told;
   }
-  return found.y * lamps / max(found.x, 1e-6) * uLensLit / max(uLensLit.g, 1e-6) + found.w * strips / max(found.z, 1e-6) * uStripLit / max(uStripLit.g, 1e-6);
+  return found.y * lamps / max(found.x, 1e-6) * uLensLit / max(uLensLit.g, 1e-6) + found.w * strips / max(found.z, 1e-6) * uStripLit[1] / max(uStripLit[1].g, 1e-6);
 }`;
 
 /** Sets out of that picture what the gathering reads between its dots and from smaller copies. Where there is no dull mirror nothing is rough. */

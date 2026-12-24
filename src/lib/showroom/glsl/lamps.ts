@@ -1,7 +1,7 @@
 // The lamps as they are seen, and as dull surfaces mirror them (D1080). Part of `photo-shaders.ts`.
 
 import { HEAD_RADIUS, RAIL_WIDE } from "../options";
-import { HEAD, HEADS, LEDGE, TRACK } from "../solid";
+import { HEAD, HEADS, TRACK } from "../solid";
 import { BEAM, LENS } from "./straight";
 import { f, id } from "./words";
 
@@ -117,8 +117,6 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     vec2 q = vec2(dot(w, two.xyz) / one.w, dot(w, up) / two.w) / z;
     much = PI * at.w * ${BEAM} / far2 * reckoned(rough, far);
   } else {
-    // Those on the ledge under the ceiling light that alone: from well below them the ledge is always in the way.
-    if (abs(at.y - uHigh.y + ${f(LEDGE.under)}) < 0.04 && p.y < at.y - 1.0) return 0.0;
     // Where along it: near the place the ray straight back from the surface passes it, and as far about that as the surface spreads its mirror.
     float reach = length(one.xyz);
     vec3 run = one.xyz / reach, w = p - at.xyz;
@@ -128,7 +126,7 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     vec3 q = at.xyz + t * run - p;
     float far = length(q), aside = length(q - back * max(dot(q, back), 0.0)), wide = sqrt(aside * aside + 4.0 * a * a * far * far) + 1e-4;
     float from = atan((-reach - t) / wide), to = atan((reach - t) / wide), x = wide * tan(mix(from, to, r.y));
-    lit = held(uStripLit, 60.0);
+    lit = held(uStripLit[1], 60.0);
     d = q + x * run + (spread ? (fract(5.3 * r.x + 0.41) - 0.5) * at.w * cross(run, two.xyz) : vec3(0.0));
     float far2 = dot(d, d);
     much = at.w * max(-dot(two.xyz, d), 0.0) / (far2 * sqrt(far2)) * (to - from) * (wide * wide + x * x) / wide * reckoned(rough, sqrt(far2));
@@ -154,7 +152,8 @@ vec3 gleam(vec3 p, vec3 v, vec3 n, float rough, float f0, vec2 r) {
 }
 // A lamp's own face, as it is seen from a direction d (towards it).
 vec3 lampSeen(int stuff, vec3 d, vec3 n) {
-  if (stuff == ${id("strip")}) return held(uStripLit, 60.0);
+  // Those on a ledge shine out into the room, and those in the passage up and down.
+  if (stuff == ${id("strip")}) return held(uStripLit[abs(n.y) > 0.6 ? 1 : 0], 60.0);
   // A spot's lens: as bright from inside its beam as nothing else in the room, and from beside it still far brighter than any wall.
   float straight = clamp(-dot(d, n), 0.0, 1.0);
   return held(uLensLit * (8.0 * straight + 90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), 120.0);

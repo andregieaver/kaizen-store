@@ -85,7 +85,7 @@ export const showroomSettingsEn = {
   frames: "Frames",
   frameKinds: { black: "Black", oak: "Oak", white: "White with a mount", canvas: "None: a stretched canvas" },
   surface: "A work is seen",
-  surfaceHint: "As it suits the work, Photoreal hangs a painting in oil, acrylic or tempera without glass, as framers do.",
+  surfaceHint: "As it suits the work, Photoreal hangs a painting in oil, acrylic or tempera without glass, as framers do, unless it has a mount.",
   surfaces: { suits: "As it suits the work", glass: "Behind glass", canvas: "On canvas" },
   canvasEdge: "A canvas's sides show",
   canvasEdgeHint: "a work that hangs without a frame",

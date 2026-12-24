@@ -8,6 +8,7 @@ import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
 import { PROUD, REVEAL, ROOFS, WELL_DEEP } from "./options";
 import type { Pair, RoofKey, RoomBench, Triple } from "./options";
+import { asHung } from "./slats";
 import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, Leaf, SpotLamp, Stuff } from "./solid";
 
@@ -88,7 +89,7 @@ export function drawnPieces(room: Pick<LitRoom, "pieces" | "size" | "spots">, wo
     if ((lamps.length > LAMPS || close.length > WORKS) && piece.hole < 0 && Math.max(long(piece.u), long(piece.v)) > 0.2) return halves(piece, lies).flatMap(listed);
     return [{ ...piece, near: [packed(lamps, 0), packed(lamps, 3), packed(lamps, 6), packed(close, 0)] }];
   };
-  return room.pieces.flatMap((piece) => {
+  return asHung(room.pieces).flatMap((piece) => {
     const whole: DrawnPiece = { ...piece, lit: piece.rect ? lightPlace(piece.rect, room.size) : [0, 0, 0, 0], near: [0, 0, 0, 0] };
     return live.has(piece.stuff) ? listed(whole) : [whole];
   });
@@ -180,6 +181,26 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
     made.set([...on(strip, 0.5, 0.5), long(wide), ...run.map((v) => v / 2), 0, ...n, 0], (lamps + i) * HUNG_DOTS * 4);
   });
   return made;
+}
+
+/** A place's x and z. */
+type Plan = [number, number];
+/**
+ * What of the room is lit by the passage's own strips, for `MIX_FRAGMENT`: each such piece's samples on the sheet, and where on the floor's plan the first of them is and how far it is to the last along
+ * both of its edges. `run`: where along the passage the strips lie, how far they reach from there, and how far off its middle.
+ */
+export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): { run: Triple; cells: { rect: Four; place: [Plan, Plan, Plan] }[] } {
+  // Those on a ledge shine out into the room, and these up and down.
+  const own = strips.find(({ group, way }) => group === "strips" && Math.abs(way[1]) > 0.6);
+  if (!own) return { run: [0, 0, 0], cells: [] };
+  const [middle, reach] = [own.at[2], long(own.half)];
+  // Their ends stop a little short of the lining's, which ends where the plaster of the doorways begins.
+  const inside = (piece: Piece) => Math.abs(on(piece, 0.5, 0.5)[2] - middle) < reach + REVEAL + 0.02;
+  const plan = (v: Triple): Plan => [v[0], v[2]];
+  return {
+    run: [middle, reach, Math.abs(own.at[0])],
+    cells: pieces.flatMap((piece) => (piece.rect && inside(piece) ? [{ rect: piece.rect, place: [plan(piece.o), plan(piece.u), plan(piece.v)] as [Plan, Plan, Plan] }] : [])),
+  };
 }
 
 /** How the roof lets the sun in, for the shader: each opening's middle and half its size, how long a pane is, and what the well and the bars keep back. `walls`: the room under it, left, right, far and near. */

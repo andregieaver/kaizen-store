@@ -128,9 +128,13 @@ describe("what of a room is drawn by itself", () => {
         const { early, walked, still } = paintsOf(group, kind);
         for (const [paint, there] of [[early, by(0)], [walked, by(0, 1)], [still, by(0, 1, 2)]] as const) expect(there).toContain(JSON.stringify(wordsOf(kind, paint)));
       }
-      // Only a dull floor has a small picture of what it mirrors.
-      expect(lots[1].includes(JSON.stringify(wordsOf(kind, ["DULL"])))).toBe(floor === "concrete");
+      // Both have a small picture of what they mirror, and follow no rays themselves. One polished until the room stands in it does.
+      expect(lots[1]).toContain(JSON.stringify(wordsOf(kind, ["DULL"])));
+      expect(paintsOf("floor", kind).walked).toEqual(["GROUND", "MATT"]);
     }
+    const kind: Kind = { words: kinds("concrete", []), rays: { floor: "shine" } };
+    expect(lotsOf(kind, groups).flat()).not.toContainEqual(wordsOf(kind, ["DULL"]));
+    expect(paintsOf("floor", kind).walked).toEqual(["GROUND"]);
   });
 });
 

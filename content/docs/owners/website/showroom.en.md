@@ -58,16 +58,15 @@ Under **Customise**, tick **Photoreal** and save. The light is then worked out f
 how each lamp falls on its work, and what the walls and the floor throw back. Shadows, reflections and colours are as in a photograph, and
 your works keep their own true colours.
 
-A painting in oil, acrylic or tempera hangs there without glass, as framers do it, and a print, a drawing or a photograph is behind
-it. The room goes by the work's title and the words on its label. For glass over every work, or over none, set **A work is seen**
+A painting in oil, acrylic or tempera hangs there without glass, as framers do it, unless its frame has a mount. A print, a drawing or a
+photograph is behind glass. The room goes by the work's title and the words on its label. For glass over every work, or over none, set **A work is seen**
 under **Customise**, **Frames**.
 
 It takes about three minutes after you save. Until then the room has its ordinary look, for you and for visitors; if you stand in the room
 it turns by itself. Dimmers, lamp colours, day or evening, shine and grain change at once. When works come or go, are moved or change their
 size, the light is worked out again by itself.
 
-For now it works with the polished concrete floor, a painted ceiling and no windows. With anything else the switch says what it waits for,
-and the room keeps its ordinary look.
+It works with every choice under **Customise**: every floor, mirrors, windows and blinds too.
 
 ## Windows and a garden
 
