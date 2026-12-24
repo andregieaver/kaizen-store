@@ -667,7 +667,8 @@ void main() {
 #ifdef MIRRORS
           // A work has its own colours in a mirror, too. They are made to be seen whole, though: a twentieth of them, in a pane or on a frame's inner edge, would be yellow where its paper is cream.
           // And they are made for the light that comes to the eye: a mirror takes a fifth of it, and pink in the sun, less a fifth, would come out orange.
-          if (painted && mirrored) rad = ownColour(o.tone, light * through.g) / max(through.g, 0.01);
+          // It is seen there from further off, and so in the light the wall has (below).
+          if (painted && mirrored) rad = ownColour(o.tone, 0.8 * light * through.g) / max(through.g, 0.01);
 #endif
           if (stuff == ${id("wall")} && !counted) rad += falls * bleach(o.tone);
           bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
@@ -837,9 +838,9 @@ void main() {
     vec3 full = L * pow(light, 0.176);
     if (!glass) {
       // One camera takes the work and the wall beside it: seen from the side or from across the room a painting stands in no more light than the wall does. For whoever goes up to it and stands before it
-      // it comes up to its file's own brightness, and evenly, as if the camera were set for the picture. Its hues are its own from everywhere.
+      // it comes up to its file's own brightness, and evenly, as if the camera were set for the picture: from as far off as the visitor is shown it whole (standpoint). Its hues are its own from everywhere.
       vec3 to = uEye - texelFetch(uHung, ivec2(3, uWork), 0).xyz;
-      full *= mix(0.68, (uSunLit.g > 0.0 ? 0.85 : 1.0) / sqrt(light), smoothstep(3.4, 1.6, length(to)) * smoothstep(0.7, 0.92, dot(normalize(to), uFacing)));
+      full *= mix(0.68, (uSunLit.g > 0.0 ? 0.85 : 1.0) / sqrt(light), smoothstep(2.0, 1.0, length(to) / (0.6 + 3.4 * max(uHalf.x, uHalf.y))) * smoothstep(0.7, 0.92, dot(normalize(to), uFacing)));
     }
     itself = uRound ? mine * L : mix(ownColour(mine, full), mine * (glass ? L : full), shared);
     // What a pane gives back of a light room lies over all of a work like a thin grey veil. Whoever looks at one sees through it: so what it comes to on the whole is taken off, and a work's
