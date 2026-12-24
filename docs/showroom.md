@@ -105,7 +105,7 @@ designs come later.
   chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade of
   its own, and nothing repeats in two rooms. One coat of finish lies over them all, on wood half as rough as its
   slider alone says: a doorway or a work stands in it so that one can name it, and since no two pieces lie quite level, and boards are cupped, its edge is broken a hair at their joints.
-  At rest sixteen neighbouring dots share the looks of that soft image out between them: all alike they drew its edges in steps, each by its own chance like sandpaper. A floor seen flat is
+  At rest all dots stray alike within a picture, but for a hair: each by its own chance they left the soft image like sandpaper, and shared out among sixteen neighbours like a weave. A floor seen flat is
   veiled by what it mirrors, so from three metres on boards and grain keep more of their contrast than close by; measured in photographs, theirs is twice what ours was.
   The marble has eight pictures of slabs, and one is met five times in a look, so each slab bends the veins its own way and has them at a size of its own. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
