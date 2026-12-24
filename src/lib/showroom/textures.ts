@@ -1006,8 +1006,8 @@ function wrapLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: strin
 /** A line that ends on "of", "on" or "og" leaves it hanging: a small word belongs to what follows. */
 const hangs = (line: string) => /(^|\s)\p{Ll}{1,3}$/u.test(line);
 /**
- * Lines as a typesetter breaks them, and no more of them than it takes: about as long as each other, ended after a comma or before a small word rather than within a phrase, and
- * with no small word left hanging. A line broken where the card ends, with a single word under it, is seen at once for a machine's.
+ * Lines as a typesetter breaks them, and no more of them than it takes: about as long as each other, but for the last, which may be shorter; ended after a comma or before a small word
+ * rather than within a phrase; and with no small word left hanging. A line broken where the card ends, with a single word under it, is seen at once for a machine's.
  */
 function setLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: string, most: number): string[] {
   const words = text.split(" "), { length } = wrapLines(g, text, most);
@@ -1021,8 +1021,8 @@ function setLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: string
     for (let end = left ? start + 1 : words.length; end <= words.length - left; end++) {
       const line = words.slice(start, end).join(" "), wide = g.measureText(line).width;
       if (wide > most && end > start + 1) break;
-      const rest = left ? from(end, left - 1) : { cost: 0, lines: [] }, ends = !left ? 0 : hangs(line) ? 0.2 : /[,;:)\u2013]$/.test(line) || hangs(words[end]) ? -0.06 : 0;
-      const cost = ((wide - even) / most) ** 2 + ends + rest.cost;
+      const rest = left ? from(end, left - 1) : { cost: 0, lines: [] }, ends = !left ? 0 : hangs(line) ? 0.2 : /[,;:)\u2013]$/.test(line) ? -0.1 : hangs(words[end]) ? -0.06 : 0;
+      const cost = ((wide - even) / most) ** 2 * (left || wide > even ? 1 : 0.4) + ends + rest.cost;
       if (cost < best.cost) best = { cost, lines: [line, ...rest.lines] };
     }
     found.set(key, best);

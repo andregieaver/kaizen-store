@@ -89,6 +89,8 @@ describe("the words on a plaque (D1080)", () => {
   it("are broken as a typesetter does: after a comma, into even lines, and with no small word left hanging", () => {
     expect(words("The Bay of Marseille, Seen from L\u2019Estaque", [])).toEqual(["The Bay of Marseille,", "Seen from L\u2019Estaque"]);
     expect(words("Under the Great Wave off Kanagawa", [])).toEqual(["Under the Great Wave", "off Kanagawa"]);
+    // A last line may be short: "dune / sea" would be parted for the sake of evenness.
+    expect(words("Issaouane dune sea, Algeria", [])).toEqual(["Issaouane dune sea,", "Algeria"]);
     expect(words("Skyline", ["Piet Mondrian", "Watercolor, ink and pencil on laid paper mounted on board, 1899"]).slice(2)).toEqual(["Watercolor, ink and pencil", "on laid paper mounted on board", "1899"]);
   });
 
