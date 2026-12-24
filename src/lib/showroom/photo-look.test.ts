@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { openingOptions } from "./opening";
-import { LAMP_NAMES, LAMPS } from "./options";
+import { FRAME_LOOKS, LAMP_NAMES, LAMPS, whiteMetal } from "./options";
 import type { MoodKey, RoomOptions, Triple } from "./options";
-import { cameraFor, glowOf, LIGHTS, onSheet, photoLook } from "./photo-look";
+import { barsOf, cameraFor, glowOf, LIGHTS, madeOf, onSheet, photoLook, railsOf, tracedColours } from "./photo-look";
 import type { Felt } from "./photo-look";
 
 /** The photoreal look's camera (D1080): what the owner's dimmers and hues do to a picture, and what they must leave alone. */
@@ -168,11 +168,12 @@ describe("the photoreal look's camera", () => {
 
   it("lays most of its glow close round what is bright, in a picture of any size, and next to none over what is black", () => {
     for (const height of [400, 800, 1600, 2400]) {
-      const shares = glowOf(height, 7);
+      const { glow, close } = photoLook(room({ mood: "daylight" }));
+      const shares = glowOf(height, 7, close);
       expect(shares.reduce((sum, one) => sum + one, 0)).toBeCloseTo(1, 9);
       // Wider than a fiftieth of the picture's height: what a black rail across a white ceiling would be veiled by.
       const wide = shares.reduce((sum, one, k) => sum + (2 ** (k + 1) >= height / 50 ? one : 0), 0);
-      expect(wide * photoLook(room({ mood: "daylight" })).glow).toBeLessThan(0.006);
+      expect(wide * glow).toBeLessThan(0.006);
       shares.slice(1).forEach((one, k) => expect(one).toBeLessThan(shares[k]));
     }
   });
@@ -197,5 +198,31 @@ describe("the photoreal look's camera", () => {
     const at = (spots: number) => photoLook(room({ mood: "evening", spots })).lens[1];
     expect(at(0)).toBe(0);
     expect(at(LAMPS.spots.level / 2) * 4).toBeCloseTo(at(LAMPS.spots.level), 6);
+  });
+});
+
+describe("the rails, the lamps and the bars in the roof", () => {
+  const dark: Partial<RoomOptions>[] = [{ wallColour: "#2f4a3c" }, { wallColour: "#b47d64" }, { wallColour: "#ffc0c0" }, { ceilingColour: "#2f2d2b" }, { ceilingColour: "#b47d64" }, { ceiling: "mirror" }];
+
+  it("are white in a pale room whatever its frames, and black where walls or ceiling are dark, have a colour of their own or are a mirror", () => {
+    for (const frames of Object.keys(FRAME_LOOKS) as RoomOptions["frames"][]) for (const wallColour of ["#eeeae3", "#ffffff", "#d9d7d2"]) expect(whiteMetal(room({ frames, wallColour }))).toBe(true);
+    for (const change of dark) expect(whiteMetal(room(change))).toBe(false);
+  });
+
+  it("are told to the tracer as black ones either way, so that no room needs new light for them", () => {
+    const { metal } = tracedColours(room({}));
+    expect(Math.max(...metal!)).toBeLessThan(0.02);
+    for (const change of dark) expect(tracedColours(room(change)).metal).toEqual(metal);
+  });
+
+  it("are as light as white lacquer is, and lighter than paper nowhere", () => {
+    const { tone } = madeOf(room({})).metal;
+    const seen = ([r, g, b]: readonly number[], more = 1) => [r, g, b].map((v, i) => v * tone[i] * more);
+    const rails = railsOf(true);
+    for (const parts of [seen(rails), seen(rails, rails[3]), seen(barsOf(true, true)), seen(barsOf(false, true))]) {
+      expect(Math.min(...parts)).toBeGreaterThan(0.7);
+      expect(Math.max(...parts)).toBeLessThan(0.86);
+    }
+    for (const parts of [seen(railsOf(false)), seen(barsOf(true, false)), seen(barsOf(false, false))]) expect(Math.max(...parts)).toBeLessThan(0.06);
   });
 });
