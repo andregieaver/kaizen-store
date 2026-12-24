@@ -803,6 +803,8 @@ void main() {
     s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
     // Nor is its ink laid down quite evenly.
     s.tone += (0.9 - s.tone) * 0.2 * uneven(vAt * vec2(14.0, 9.0), float(uWork));
+    // On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey.
+    s.tone *= mix(0.64, 1.0, smoothstep(0.12, 0.45, uTone[${id("wall")}].g));
     // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
     if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73);
     else {
