@@ -316,7 +316,9 @@ function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple,
     if (a === 0) return;
     const [left, right, far, near] = walls[i];
     const at = (y: number, [l, r, f, n]: Four): Triple[] => [[l, f], [r, f], [r, n], [l, n]].map(([p, q]): Triple => [x + p, y, z + q]);
-    const opening = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
+    const whole = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
+    // Over the second room a taller house keeps the sun off half of it (nextDoor in glsl/patch.ts).
+    const opening = i > 0 ? cut(whole, (p) => way[0] * (p[2] - z) - way[2] * (p[0] - x)) : whole;
     /** Where the sun's light lands on a surface `off` that way from each corner of the opening, as far as that surface goes. */
     const lands = (off: (p: Triple) => number, ...ends: [number, number, number][]): number => {
       const on = (from: readonly Triple[], to: Triple) => {

@@ -4,6 +4,7 @@ import { dice } from "./glsl/dice";
 import { DOOR, DOOR_NEAR } from "./glsl/door";
 import { FLOOR } from "./glsl/floor";
 import { PAINT } from "./glsl/paint";
+import { LETS_FRAGMENT, NEXT_LETS } from "./glsl/patch";
 import { SKIRTING } from "./glsl/skirt";
 import { FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
@@ -642,6 +643,30 @@ describe("the camera", () => {
     };
     expect(closesFor(into(-1, -1), roof, SUN_WAY)).toBeGreaterThan(0.3);
     expect(closesFor(into(1, 1), roof, SUN_WAY)).toBe(0);
+  });
+
+  it("finds half as much sun in the second room, where a taller house next door shades the roof", () => {
+    // What the shader says of that shade, read from its text and run here: over an opening of any shape it leaves just as much as the stored light is told of.
+    const [, words] = /float nextDoor\(vec2 at\) \{ return ([^;]*); \}/.exec(LETS_FRAGMENT)!;
+    const shade = new Function("smoothstep", "at", "uSunWay", `return ${words};`) as (step: typeof soft, at: { x: number; y: number }, way: { x: number; z: number }) => number;
+    const soft = (from: number, to: number, v: number) => {
+      const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+      return t * t * (3 - 2 * t);
+    };
+    const [x, , z] = SUN_WAY, places = Array.from({ length: 120 }, (_, i) => (i + 0.5) / 60 - 1);
+    for (const [wide, deep] of [[1.17, 2.32], [1.17, 3.4], [2.6, 1.9]]) {
+      const lit = places.flatMap((s) => places.map((t) => shade(soft, { x: s * wide, y: t * deep }, { x, z })));
+      expect(lit.reduce((sum, one) => sum + one) / lit.length).toBeCloseTo(NEXT_LETS, 3);
+      expect([Math.min(...lit), Math.max(...lit)]).toEqual([0, 1]);
+    }
+    // So the camera, held over the floor there, closes for the nearer end of the patch as it does in the first room, and for its further end not at all.
+    const { plan } = room(20), roof = roofNumbers(plan.rooms, SUN_WAY);
+    const over = (z: number) => plan.rooms.map(({ cx, cz }) => closesFor({ eye: [cx - 2.2, 1.6, cz + z], ahead: [0, -1, 0], right: [1, 0, 0], up: [0, 0, -1], half: [0.4, 0.4] }, roof, SUN_WAY));
+    const [[near, nearNext], [far, farNext]] = [over(-0.9), over(-3.4)];
+    expect(near).toBeGreaterThan(1);
+    expect(nearNext).toBeCloseTo(near, 6);
+    expect(far).toBeGreaterThan(1);
+    expect(farNext).toBe(0);
   });
 
   it("closes by about a stop for whoever looks into the sun's patch from near by, step by step, and hardly for a view of the whole room", () => {
