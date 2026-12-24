@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { addressPrefix, clientAddress } from "@/lib/client-address";
+import { addressPrefix } from "@/lib/client-address";
 
 import { log } from "./log";
 
@@ -148,7 +148,7 @@ export function budgetBuckets(endpoint: BudgetEndpoint, visitor: string): { stor
  */
 export function budgetVisitor(headers: Headers): string {
   // An IPv6 caller by its /64 (D439 review): every address of one network counts as one.
-  const address = addressPrefix(clientAddress(headers));
+  const address = addressPrefix(headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip")?.trim() || "");
   const day = new Date().toISOString().slice(0, 10);
   return createHash("sha256").update(`${address}|${day}|kaizen-budget`).digest("hex").slice(0, 32);
 }

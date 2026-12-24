@@ -1,6 +1,5 @@
 import { connection } from "next/server";
 
-import { clientAddress } from "@/lib/client-address";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
 import { formVisitor } from "@/server/forms";
@@ -21,7 +20,7 @@ export async function POST(request: Request) {
   } catch {
     return fail(400, "The request could not be read.");
   }
-  const address = clientAddress(request.headers) || "unknown";
+  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
   const path = typeof (body as { path?: unknown })?.path === "string" ? String((body as { path: string }).path).slice(0, 500) : "/";
   const { status, body: answer } = await requestQuote(body, formVisitor(address), path, request.headers.get("cookie"));
   return Response.json(answer, { status, headers: { "Cache-Control": "no-store" } });

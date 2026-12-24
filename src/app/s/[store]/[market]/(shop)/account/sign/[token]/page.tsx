@@ -6,7 +6,6 @@ import { Suspense } from "react";
 import { ContractSigningForm } from "@/components/contract-signing-form";
 import { CONTRACT_CSS, ContractDocumentView } from "@/components/documents/contract-document-view";
 import { PayRouteGuard } from "@/components/pay-route-guard";
-import { clientAddress } from "@/lib/client-address";
 import { signingText } from "@/lib/contract-signing-text";
 import { marketPath } from "@/lib/paths";
 import { markViewed, signerByToken } from "@/server/contract-signing";
@@ -44,7 +43,7 @@ async function Sign({ params }: Pick<Props, "params">) {
   if (!view || view.storeId !== shop.store.id || !view.snapshot) notFound();
   if (view.status === "sent" && !view.viewedAt) {
     const h = await headers();
-    await markViewed(token, { ip: clientAddress(h) || null, userAgent: h.get("user-agent") });
+    await markViewed(token, { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip")?.trim() || null, userAgent: h.get("user-agent") });
   }
   const t = signingText(view.language);
   const w = t.page;

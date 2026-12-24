@@ -1,13 +1,4 @@
 /**
- * Where a request came from, as the host reports it: the first address of `x-forwarded-for`, else `x-real-ip`, else "" (each caller names its
- * own stand-in). The one reader of those headers (code review step 3.16); `client-address.scan.test.ts` fails on
- * another and names the exceptions. For counting and for
- * a signature's record only: a caller outside Vercel could write the header itself.
- */
-export const clientAddress = (headers: Pick<Headers, "get">): string =>
-  headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip")?.trim() || "";
-
-/**
  * The part of a caller's address a budget counts (D439 review): an IPv4 address whole, an IPv6 address by its /64 (one household or
  * server is given a whole /64, so counting each address in it would let one caller be millions), an IPv4 address written as IPv6
  * (`::ffff:1.2.3.4`) as the IPv4 one. Brackets and a zone (`%eth0`) are dropped. What cannot be read is counted as it is written.

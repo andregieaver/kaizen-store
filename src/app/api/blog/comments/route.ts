@@ -2,7 +2,6 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { COMMENT_BODY_MAX, COMMENT_EMAIL_MAX, COMMENT_NAME_MAX } from "@/lib/blog-comments";
-import { clientAddress } from "@/lib/client-address";
 import { sameSite } from "@/lib/same-site";
 import { postComment } from "@/server/blog-comments";
 
@@ -40,7 +39,7 @@ export async function POST(request: Request) {
   }
   const parsed = commentRequest.safeParse(body);
   if (!parsed.success) return answer(400, { ok: false, error: "invalid" });
-  const address = clientAddress(request.headers) || "unknown";
+  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
   const { status, body: result } = await postComment(parsed.data, address);
   return answer(status, result);
 }

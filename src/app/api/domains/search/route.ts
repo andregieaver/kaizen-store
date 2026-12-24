@@ -1,4 +1,3 @@
-import { clientAddress } from "@/lib/client-address";
 import { DOMAIN_SEARCH_TLDS_MAX_PLAIN, SUGGESTED_TLDS } from "@/lib/domain-search";
 import { domainPricingRows } from "@/server/domain-prices";
 import { searchDomains, visitorKey } from "@/server/domain-search";
@@ -19,7 +18,7 @@ export async function GET(request: Request): Promise<Response> {
   const wanted = (url.searchParams.get("currency") ?? "").toUpperCase();
   const priced = (await domainPricingRows()).map((p) => p.currency);
   const currency = priced.includes(wanted) ? wanted : priced.includes("EUR") ? "EUR" : (priced[0] ?? null);
-  const address = clientAddress(request.headers) || "unknown";
+  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
   const answer = await searchDomains(q, { asker: { visitor: visitorKey(address) }, currency, tlds: tlds.length > 0 ? tlds : SUGGESTED_TLDS });
   return Response.json(answer, { headers: { "Cache-Control": "no-store" } });
 }
