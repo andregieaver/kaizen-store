@@ -348,6 +348,7 @@ void main() {
   int own = -1;
   bool glass = false;  // it lies behind a pane of its own
   float outward = 0.0;  // and that so far before it
+  bool outer = false;   // the look goes by way of the roof's upper pane
   float reached = 1.0;  // how much of the lamps' light comes past what stands close before it
 #ifdef WORK
   float brightest = 2.0, varnish = 0.0;  // the most a ray may bring to what is dull, in well lit white walls; and how much varnish lies on a painting there
@@ -508,13 +509,12 @@ void main() {
 #endif
   if (pane) {
     // Seen from a lit room at night, the glass in the roof is a mirror, and shows all twice: two panes with air between them, each a little askew.
-    bool outer = !window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
-    if (outer) outward = 0.02;
+    outer = !window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
     // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts). By day a window's picture is
     // taken a stop darker than the room's (HELD in windows.ts), and so is what the glass gives back in it.
-    s.f0 = window_ ? (uSunLit.g > 0.0 ? ${f(0.075 * HELD.stop)} : 0.075) : 0.19 + 0.34 * pow(1.0 - dot(V, N), 2.0);
+    s.f0 = window_ ? (uSunLit.g > 0.0 ? ${f(0.075 * HELD.stop)} : 0.075) : 0.15 + 0.34 * pow(1.0 - dot(V, N), 2.0);
   }
   bool matt = plaster || afar || ${is("slat", "seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
@@ -540,7 +540,7 @@ void main() {
   if (!rays) return;
   outGleam = vec3(0.0);
 #endif
-  vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
+  vec3 p = vPlace + s.n * outward, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
   float rough = max(s.rough, sqrt(plate.spreads)), f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
   // The ceiling of a passage lined with lacquer is satin, and is drawn as matt paint is.
 #ifdef LACQUER
@@ -890,8 +890,9 @@ void main() {
     if (max(through.x, max(through.y, through.z)) < 0.002) break;
     mirrored = clear && silver >= 0;
     if (!again) from = p + n * 0.0006;
-    // The two panes of a window lie apart: every other ray comes back from the further one, a little aside.
-    if (first && window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.5) < 0.5) from += (d - n * dot(d, n)) * 0.05 / max(dot(d, n), 0.1);
+    // The two panes of a window lie apart, and so do the roof's: every other ray comes back from the further one, a little aside. It starts on the nearer all the same: from between the two it
+    // would meet that one first, and go out by it.
+    if (first && (outer || window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.5) < 0.5)) from += (d - n * dot(d, n)) * 0.045 / max(dot(d, n), 0.1);
     if (!meets(from, d, 60.0, false, met)) break;
 #endif
   }
