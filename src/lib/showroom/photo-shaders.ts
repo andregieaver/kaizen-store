@@ -23,7 +23,7 @@ import { WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
-import { BACKING, LIT, SLAT, STUFFS } from "./solid";
+import { BACKING, CARD, LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
@@ -803,8 +803,11 @@ void main() {
     s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
     // Nor is its ink laid down quite evenly.
     s.tone += (0.9 - s.tone) * 0.2 * uneven(vAt * vec2(14.0, 9.0), float(uWork));
+    // From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey lines still, and a dot of the card's own shade under it.
+    float tiny = smoothstep(0.002, 0.006, wide);
+    s.tone = max(s.tone - 1.4 * tiny * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.4 * tiny * (1.0 - smoothstep(0.6, 1.4, vAt.y * ${f(CARD.high)} / wide)));
     // On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey.
-    s.tone *= mix(0.64, 1.0, smoothstep(0.12, 0.45, uTone[${id("wall")}].g));
+    s.tone *= mix(vec3(0.66, 0.64, 0.61), vec3(1.0), smoothstep(0.12, 0.45, uTone[${id("wall")}].g));
     // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
     if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73);
     else {
