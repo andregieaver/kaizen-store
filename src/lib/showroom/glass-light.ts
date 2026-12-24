@@ -56,9 +56,9 @@ export const seenPast = (glass: Glass, lean: number): number => (glass.row ? Mat
 /**
  * How much of the picture is garden, or floor and walls the sun falls on through the glass, as far as the camera closes for them (`closesFor`
  * in `straight.ts`). A room is photographed for the room: for the garden it closes little, so what is outside comes out pale, and its sky all
- * but white. `walls`: each room's left, right, far and near.
+ * but white. `walls`: each room's left, right, far and near. `shines`: how much of the sun the clouds let by.
  */
-export function glassBright(view: View, glasses: readonly Glass[], sun: Triple, walls: readonly Four[]): number {
+export function glassBright(view: View, glasses: readonly Glass[], sun: Triple, walls: readonly Four[], shines = 1): number {
   return glasses.reduce((sum, glass) => {
     const { o, along, out, long, high } = glass;
     const at = (s: number, y: number): Triple => [o[0] + along[0] * s, y, o[2] + along[2] * s];
@@ -68,7 +68,7 @@ export function glassBright(view: View, glasses: readonly Glass[], sun: Triple, 
     const off = Math.max(0.3, -(from[0] * out[0] + from[2] * out[2]));
     const lean = (long / 2 - (from[0] * along[0] + from[2] * along[2])) / off;
     const garden = COUNTS.garden * shareOf(opening, view) * seenPast(glass, lean);
-    const lit = sunShare(glass, sun);
+    const lit = shines * sunShare(glass, sun);
     if (lit <= 0) return sum + garden;
     /** Where the sun lands on a surface that far off from each corner of the glass, as far as that surface goes. */
     const lands = (far_: (p: Triple) => number, ...ends: [number, number, number][]): number => {

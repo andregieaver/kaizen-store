@@ -68,7 +68,8 @@ designs come later.
   downloads about 1.8 MB for the room's own light, 0.4 MB for the materials all such rooms share and up to 0.4 MB for its floor; the ordinary look comes first and stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
-  leaves out exactly that, and `straight.test.ts` holds the two together. A spot's beam falls off as such lamps are measured to (`beam()` in
+  leaves out exactly that, and `straight.test.ts` holds the two together. The strips over the ledge start out at a twentieth of what their dimmer gives
+  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls, and with ours so a wide view was taken for a photograph by 93 of 100. A spot's beam falls off as such lamps are measured to (`beam()` in
   `solid.ts`), so the pools on a wall run into each other; the lamps and lit strips a dull floor mirrors are worked out too (`gleam()`), for a
   ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
   (`cameraFor()`), further down for a picture full of sky or sun (`closesFor()`), and by up to 1.3 stops further open, over about a second, where
@@ -107,8 +108,8 @@ designs come later.
   and form again; at night the sky is still. By lamplight the glass mirrors the room twice, as two panes do. On it lie a film of dust, the tracks of
   dried rain, silt along its lower edges and a leaf or two (`ON_GLASS` in `glsl/sky.ts`). Reflections show a smooth average sky. The sun's patch is
   drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
-  looked up wherever the sun can fall. A visitor comes in while a thin cloud veils the sun, and it stays so for two thirds of the time: every minute or
-  two it comes out for less than one (`sunBy()`), because judges took the veiled room for a photograph far more often (53 of 100 against 33). A picture
+  looked up wherever the sun can fall. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or
+  two it comes out for less than one (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40). A picture
   at rest keeps the sun it was begun with. Windows on the garden are traced like the rest of the room: panes, frames
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
