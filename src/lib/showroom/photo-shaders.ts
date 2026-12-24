@@ -354,7 +354,7 @@ void main() {
   bool outer = false;   // the look goes by way of the roof's upper pane
   float reached = 1.0;  // how much of the lamps' light comes past what stands close before it
 #ifdef WORK
-  float brightest = 2.0, varnish = 0.0;  // the most a ray may bring to what is dull, in well lit white walls; and how much varnish lies on a painting there
+  float brightest = 2.0;  // the most a ray may bring to what is dull, in well lit white walls
   bool picture = OF == ${id("work")} || OF == ${id("side")}, framed = OF == ${id("frame")}, mount = OF == ${id("mount")};
   glass = uGlassy > 0.5 && ${GLAZED};
   if (picture || framed || mount) own = uWork;
@@ -363,6 +363,9 @@ void main() {
   vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), mine = vec3(0.0), to = uEye - texelFetch(uHung, ivec2(3, uWork), 0).xyz;
   float beheld = smoothstep(2.0, 1.0, length(to) / (0.6 + 3.4 * max(uHalf.x, uHalf.y))) * smoothstep(0.7, 0.92, dot(normalize(to), uFacing));
   if (picture) mine = fileAt(vAt, OF == ${id("side")} ? 2.0 * uHalf : vSize, wide);
+  // How high the frame's face stands over what hangs in it, as both are drawn; on which side the room's middle is; and how much of the light that is not told by itself comes from over there.
+  float high = max(texelFetch(uHung, ivec2(5, uWork), 0).y - texelFetch(uHung, ivec2(4, uWork), 0).w - dot(vPlace - uEye + to, uFacing), 0.001),
+    side = sign(dot(X, uMiddle[uDoor.x > 0.0 && vPlace.z < uDoor.w ? 1 : 0] - vPlace)), under = uSunLit.g > 0.0 ? 0.5 : 0.3;
   if (framed) barSeen(s, N, X, uHalf - abs(vAt), V, wide);
   else if (OF == ${id("side")}) {
     vec2 in_ = (1.0 - abs(2.0 * vAt - 1.0)) * uHalf;
@@ -380,11 +383,10 @@ void main() {
     // Behind glass a painting has its strokes, too: the lamp shines on them through the pane.
     if (glass && uPainted < 0.5) paperSeen(s, X, vAt, vSize);
     else {
-      vec2 much = paintSeen(s, mine, X, vAt, vSize, dot(V, X), wide);
-      reached = much.x;
-      // A varnish gives back what a room is lit by, as one soft veil over all of the picture, broken by its strokes: that lifts its darks for whoever sees it from the side or from across the room. To the
-      // one who stands before it, it shows a third of its shine, and a dark picture is as deep as its paint.
-      if (!glass) { varnish = much.y * mix(1.0, 0.33, beheld); gloss = vec3(mix(0.7, 0.12, beheld) + varnish); brightest = 4.0; }
+      reached = paintSeen(s, mine, X, vAt, vSize, wide);
+      // Varnish mirrors as glass does, only blurred and broken by its strokes: that lifts a picture's darks for whoever sees it from the side or from across the room. To the one who stands before it, it
+      // shows a third of that, and a dark picture is as deep as its paint.
+      if (!glass) { gloss = vec3(mix(1.0, 0.33, beheld)); brightest = 6.0; }
     }
     // Nobody sets a painting in its frame quite true: the dark gap between the two is another on each side, from hardly any to three millimetres, and wider towards one end.
     vec2 lip = uHalf - uBar - abs(q), free = uBar > 0.0 ? lip - 0.003 * (0.8 * fract(0.618034 * float(uWork) + sign(q) * vec2(0.21, 0.34)) + 0.2 * vAt.yx) : in_;
@@ -396,13 +398,18 @@ void main() {
     if (uBar <= 0.0) L *= 1.0 - 0.45 * abs(bend.x);
     else {
       L *= shadeInside(lip) * (1.0 - 0.7 * uPainted * (1.0 - smoothstep(-0.0005, 0.0007, min(free.x, free.y))));
-      if (!glass) L *= shadeUnder(q, sign(dot(X, uMiddle[uDoor.x > 0.0 && vPlace.z < uDoor.w ? 1 : 0] - vPlace)), uSunLit.g > 0.0 ? 0.55 : 0.3);
+      L *= shadeUnder(q, side, high, under);
     }
   } else if (mount) {
-    // The card is white through and through, and whitest where its window is cut.
-    if (dot(N, uFacing) < 0.9) s.tone *= 1.07;
+    // Museum board: a cold white in one frame, in the next as warm as its paper. A pane takes a twelfth of the light on its way in and again on its way out, so a mount is no more than three quarters as
+    // white as the wall beside it. Were it more, the film would burn it out, and nobody would see how the light falls over it. It is white through and through, and whitest where its window is cut.
+    s.tone *= mix(vec3(0.8, 0.765, 0.7), vec3(0.74, 0.75, 0.75), fract(0.618034 * float(uWork) + 0.6));
+    if (dot(N, uFacing) < 0.9) s.tone *= 1.1;
     else if (${AT_BACK}) reached = behindSheet(L, vAt - vec2(${f(BACKING)}, 0.0), wide);
-    else L *= shadeInside(uHalf - uBar - abs(vAt));
+    else {
+      L *= shadeInside(uHalf - uBar - abs(vAt)) * shadeUnder(vAt, side, high, under);
+      paperSeen(s, X, vAt, vec2(1.0));
+    }
   } else if (OF == ${id("card")} && dot(N, uFacing) > 0.9) {
     // A label is never quite flat: each leans its own way, and one corner of it bends out of its wall, so its light changes from side to side.
     float loose = looseAt(uWork);
@@ -465,11 +472,14 @@ void main() {
     // is flat: it bows by a millimetre or two, and so shows a little more of the room than a mirror would.
     outward = 0.0022;
     vec2 q = 0.024 * (picture ? (vAt - 0.5) * vSize : vAt - vec2(${AT_BACK} ? ${f(BACKING)} : 0.0, 0.0));
-    s.n = normalize(uFacing + X * (0.012 * (speck(vec3(float(uWork), 1.0, 6.0)) - 0.5) + q.x) + vec3(0.0, q.y - 0.003 - 0.009 * speck(vec3(float(uWork), 2.0, 6.0)), 0.0));
+    float lean = speck(vec3(float(uWork), 1.0, 6.0)) - 0.5;
+    s.n = normalize(uFacing + X * (0.012 * lean + q.x) + vec3(0.0, q.y - 0.0075 - 0.009 * lean, 0.0));
     s.rough = 0.0;
-    // Bare window glass gives back a twelfth of what is opposite, and would take the depth from every dark print. A gallery's is coated, and gives back far less but at a slant, a little bluer
-    // and greener than it is. By day the whole light room stands opposite: whoever stands before it then sees through it as if it were of the better kind.
-    s.f0 = uSunLit.g > 0.0 ? mix(0.045, 0.016, beheld) : 0.045;
+    // A pane gives back a twelfth of what is opposite, a little bluer and greener than it is. By lamplight that is the lit wall over there, and by it one sees that there is a pane: it lies over a
+    // print's darks for whoever stands aside, and half as strong for whoever stands before it. By day the whole light room stands opposite, and would take the depth from every dark print: so there the
+    // glass is a gallery's, which is coated, and whoever stands before a work sees right through it. From aside there is a pale veil on one side of the pane, strongest in its upper corner, and never over
+    // the middle of the picture.
+    s.f0 = uSunLit.g > 0.0 ? mix(0.045 + 0.09 * smoothstep(0.75, 1.7, length(42.0 * q / uHalf + vec2(1.6 * lean, 0.4))), 0.016, beheld) : mix(0.08, 0.045, beheld);
     gloss = vec3(0.86, 1.0, 1.02);
     // Where print and pane fill the whole frame, what lies on the pane shows: on a white card it would not.
     vec2 room_ = uHalf - uBar;
@@ -525,12 +535,11 @@ void main() {
   // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
 #ifdef WORK
-  // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top. At rest, when many pictures add up, every other one has it much
-  // narrower: so strokes and threads that face lamp and eye gleam out of it. What is steep holds hardly any varnish: each crest would be a white dot.
-  // What lies on a pane throws the lamp about more widely still. In a dark room a work is held back, and so is all of this.
-  bool fine_ = uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
-  float film = uHeld * (glass ? 1.5 * dusty / s.f0 : picture ? (fine_ ? 3.2 : 1.1) * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0),
-    broad = glass || !fine_ ? 0.62 : 0.44;
+  // What lies on a pane throws the lamp about widely. In a dark room a work is held back, and so is this.
+  // A bar's edge gleams where it leans halfway between a lamp and the eye. No ray finds a lens so small, so for who stands still it is reckoned. Paint gets none of it: its relief is told by the picture,
+  // and small glints on all of it make it look embossed.
+  bool ridged = framed && uRest > 0.5;
+  float film = ridged ? uHeld * gloss.g : glass ? uHeld * 1.5 * dusty / s.f0 : 0.0, broad = ridged ? max(s.rough, 0.36) : 0.62;
 #else
   float film = dark, broad = s.rough;
 #endif

@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { asDrawn, ASIDE, BOARD, BY_EYE, byHand, cutCards, DEEPER, GROWS, LEANS, OFF, stuckOn, TOP, TURNED, WIDER } from "./by-hand";
+import { asDrawn, ASIDE, BOARD, BOWS, BY_EYE, byHand, cutCards, cutsOf, DEEPER, FOLDED, GROWS, LEANS, OFF, stuckOn, TOP, TURNED, WIDER } from "./by-hand";
 import { HANGING, HUNG_CLOSE, outerSize, planHanging } from "./hanging";
 import { litRoom } from "./light-map";
 import { FRAMES, PLAQUE, PLAQUES, type Pair, type PlaqueKey, type Triple } from "./options";
+import { outerCorners, trianglesOf } from "./seams";
 import { dot, long, solidRoom, type HungBox } from "./solid";
 
 const hung = (half: Pair): HungBox => ({ at: [1, 1.5, -3], x: [0.6, 0, 0.8], half, deep: [0.02, 0.05], open: null, card: [0.7, -0.4], cut: [0.085, 0.053], sheet: half });
 /** A place on a work: so far to its right, up, and out from its wall. */
 const place = ({ at, x }: HungBox, right: number, up: number, out: number): Triple => [at[0] + x[0] * right - x[2] * out, at[1] + up, at[2] + x[2] * right + x[0] * out];
 const out = ({ x }: HungBox, [a, , c]: Triple) => -x[2] * a + x[0] * c;
+const along = ({ x }: HungBox, [a, , c]: Triple) => x[0] * a + x[2] * c;
 
 describe("a work as somebody hung it (D1080)", () => {
   it("is turned round its own middle, by no more than one sees at a second look, and never into its wall", () => {
@@ -67,10 +69,11 @@ describe("a work as somebody hung it (D1080)", () => {
         const [now, plain] = [framed, bare].map((work) => byHand(work, i, "frame", place(work, ...at)));
         return now.map((v, k) => v - plain[k]) as Triple;
       });
-      const [wide, deep] = [out(framed, right), Math.hypot(...inner)];
-      expect(Math.hypot(...left)).toBeCloseTo(Math.hypot(...right), 9);
-      const more = Math.sqrt(Math.hypot(...right) ** 2 - wide ** 2);
+      const [wide, deep, more] = [out(framed, right), Math.hypot(...inner), along(framed, right)];
+      // Outwards on either side, and as far as its shadow is reckoned from.
+      expect(along(framed, left)).toBeCloseTo(-more, 9);
       expect(more).toBeGreaterThanOrEqual(0);
+      expect(more).toBeCloseTo(asDrawn(framed, i).half[0] - framed.half[0], 9);
       expect(more).toBeLessThanOrEqual(WIDER * bar * 1.01);
       expect(wide).toBeCloseTo(deep, 9);
       expect(deep).toBeLessThanOrEqual(DEEPER);
@@ -78,13 +81,17 @@ describe("a work as somebody hung it (D1080)", () => {
       return `${(more * 1000).toFixed(1)} ${(deep * 1000).toFixed(1)}`;
     });
     expect(new Set(own).size).toBe(12);
-    // With a mount in it it is only wider: its face stays where it was, or the mount and the glass would lie deeper in it.
+    // With a mount in it no less: how deep that lies in it is told to the shader, which gives it the lip's shade.
     const mounted: HungBox = { ...framed, sheet: [0.29, 0.39] };
-    for (let i = 0; i < 12; i += 1) {
-      const [now, plain] = [mounted, bare].map((work) => byHand(work, i, "frame", place(work, 0.4, 0, 0.05)));
-      expect(out(mounted, now)).toBeCloseTo(out(mounted, plain), 9);
-      expect(Math.hypot(now[0] - plain[0], now[2] - plain[2])).toBeCloseTo(asDrawn(mounted, i).half[0] - mounted.half[0], 9);
-    }
+    const depths = Array.from({ length: 12 }, (_, i) => {
+      const [now, plain] = [mounted, bare].map((work) => byHand(work, i, "frame", place(work, 0.4, 0, 0.05))), drawn = asDrawn(mounted, i), deep = out(mounted, now) - out(mounted, plain);
+      expect(drawn.deep[1] - mounted.deep[1] - drawn.moved!).toBeCloseTo(deep, 9);
+      expect(along(mounted, now) - along(mounted, plain)).toBeCloseTo(drawn.half[0] - mounted.half[0], 9);
+      expect(drawn.half[0]).toBeGreaterThanOrEqual(mounted.half[0]);
+      return deep;
+    });
+    expect(Math.min(...depths)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...depths) - Math.min(...depths)).toBeGreaterThan(0.5 * DEEPER);
   });
 
   it("has wider bars the larger it is, and throws its shadow from where its frame is drawn", () => {
@@ -120,6 +127,32 @@ describe("a work as somebody hung it (D1080)", () => {
     // And a work with a wall to itself is as wide as it ever was.
     const [alone] = solidRoom(planHanging([{ w, h }], { rooms: 1 }), [size], { frames: "black", passage: "none", plaques: "beside" }).works;
     expect(asDrawn(alone, 0).half[0] - alone.half[0]).toBeGreaterThanOrEqual(GROWS.wide - FRAMES.black.bar);
+  });
+
+  it("is no perfect box where it is a canvas: its sides bow in between its corners, those are round, and the picture and what goes on round its edge still meet", () => {
+    const sizes = [{ width: 1.2, height: 0.9, bare: false }, { width: 0.3, height: 0.4, bare: false }], solid = solidRoom(planHanging(sizes.map(({ width, height }) => outerSize(width, height, FRAMES.canvas)), { rooms: 1 }), sizes, { frames: "canvas", passage: "none", plaques: "beside" });
+    const { works } = solid, { pieces } = litRoom(solid), outer = outerCorners(pieces);
+    works.forEach((work, i) => {
+      // Where a corner of a triangle is reckoned, and where it is drawn, both told by the work itself.
+      const drawn = (stuff: string) => pieces.flatMap((p, k) => (p.work !== i || p.stuff !== stuff ? [] : trianglesOf(p, outer[k], cutsOf(work, p)).corners.map(([s, t]) => {
+        const at = p.o.map((v, j) => v + p.u[j] * s + p.v[j] * t) as Triple, moved = byHand(work, i, p.stuff, at), straight = byHand(work, i, "frame", at);
+        const by = moved.map((v, j) => v - straight[j]) as Triple, from = at.map((v, j) => v - work.at[j]) as Triple;
+        return { share: [dot(from, work.x) / work.half[0], from[1] / work.half[1]], out: out(work, from), by: [dot(by, work.x), by[1]], at: at.map((v, j) => (v + moved[j]).toFixed(6)).join() };
+      })));
+      const picture = drawn("work"), round = new Set(drawn("side").filter(({ out: far }) => far > work.deep[1] - 1e-6).map(({ at }) => at));
+      const edge = picture.filter(({ share }) => Math.max(...share.map(Math.abs)) > 1 - 1e-6), middles = edge.filter(({ share }) => Math.min(...share.map(Math.abs)) < 1e-6), corners = edge.filter(({ share }) => Math.min(...share.map(Math.abs)) > 1 - 1e-6);
+      for (const { at } of edge) expect(round.has(at)).toBe(true);
+      expect([middles.length, corners.length]).toEqual([4, 4]);
+      for (const { share, by } of middles) {
+        const k = Math.abs(share[0]) > 0.5 ? 0 : 1, inward = -Math.sign(share[k]) * by[k];
+        expect(inward).toBeGreaterThan(0.2 * Math.min(BOWS, 0.008 * work.half[1 - k]));
+        expect(inward).toBeLessThanOrEqual(BOWS);
+      }
+      for (const { by } of corners) expect(Math.hypot(...by)).toBeCloseTo((Math.SQRT2 - 1) * FOLDED, 6);
+      for (const { share, by } of picture) if (Math.max(...share.map(Math.abs)) < 1 - 1e-6) expect(Math.hypot(...by)).toBeLessThan(1e-9);
+    });
+    // All else is drawn as the one sheet it is.
+    expect(pieces.filter((p) => cutsOf(works[p.work], p)).every(({ stuff }) => stuff === "work" || stuff === "side")).toBe(true);
   });
 
   it("shades its own picture from a lip as high as the one that is drawn: what came out from the wall with both of them is no part of it", () => {

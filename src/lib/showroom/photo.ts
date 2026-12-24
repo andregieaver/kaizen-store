@@ -16,7 +16,7 @@ import * as THREE from "three";
 import { aimed } from "./aimed";
 import { benchLight, benchShape, LEATHER, leatherOf } from "./bench";
 import { OAK, oakShape } from "./bench-oak";
-import { asDrawn, byHand, cutCards } from "./by-hand";
+import { asDrawn, byHand, cutCards, cutsOf } from "./by-hand";
 import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
 import { glassOf } from "./glass-pieces";
@@ -444,7 +444,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let small: { map: THREE.DataArrayTexture; side: number; pen: CanvasRenderingContext2D } | null = null;
 
   function shapeOf(pieces: readonly DrawnPiece[], outer: ReadonlyMap<DrawnPiece, readonly boolean[]>): THREE.BufferGeometry {
-    const cut = pieces.map((p) => trianglesOf(p, outer.get(p)!));
+    const cut = pieces.map((p) => trianglesOf(p, outer.get(p)!, cutsOf(boxes[p.work], p)));
     const count = cut.reduce((sum, { corners }) => sum + corners.length, 0);
     const [place, normal, at, light, disc, info, near, sides, beyond, askew] = [3, 3, 2, 2, 3, 1, 4, 2, 3, 3].map((n) => new Float32Array(count * n));
     const index: number[] = [];

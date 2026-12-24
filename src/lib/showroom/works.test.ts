@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { BOARD } from "./by-hand";
 import { STRAIGHT } from "./glsl/straight";
-import { BESIDE, CHIPPED, CURVED, DULLED, STROKE, WORKS } from "./glsl/works";
+import { BESIDE, CHIPPED, CURVED, DULLED, MOULDING, STROKE, WORKS } from "./glsl/works";
 import { LABEL_FACE } from "./label-type";
 import { PLAQUE } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
@@ -100,16 +100,6 @@ describe("the upper edge of a work, where its cloth goes round the stretcher und
     const seen = Array.from({ length: 40 }, (_, i) => roundOf(i * 0.021, nearBy(0.0006)));
     expect(Math.max(...seen) / Math.min(...seen)).toBeGreaterThan(1.6);
     expect(new Set(Array.from({ length: 40 }, (_, i) => roundOf(i * 0.021, nearBy(0.003)))).size).toBe(1);
-  });
-});
-
-describe("a painting that somebody walks past (D1080)", () => {
-  it("has its varnish shine from the side they are on, and gets on from one to the other without a step as they pass its middle", () => {
-    const told = new Function("aside", "clamp", "sign", `return ${/0\.3 \* \(0\.5 - (.+?) \* \(at\.x - 0\.5\)\)/.exec(PHOTO_FRAGMENT)![1]};`);
-    const side = (aside: number) => told(aside, (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), Math.sign) as number;
-    // A step of a millimetre, seen from two metres off.
-    expect(Math.abs(side(0.0005) - side(0))).toBeLessThan(0.01);
-    expect([side(-0.5), side(0), side(0.5)]).toEqual([-1, 0, 1].map((v) => expect.closeTo(v, 9)));
   });
 });
 
@@ -338,12 +328,92 @@ describe("the store's name on the wall, cut from film (D1080)", () => {
   });
 });
 
+const fract = (v: number) => v - Math.floor(v);
+/** The number a frame is made of, by which work hangs in it. */
+const batchOf = ((): ((work: number) => number) => {
+  const [step, first] = /batch = fract\((0\.618034) \* float\(uWork\) \+ (0\.35)\)/.exec(WORKS)!.slice(1).map(Number);
+  return (work) => fract(step * work + first);
+})();
+
+const clamped = (a: number, b: number, v: number) => Math.min(Math.max((v - a) / (b - a), 0), 1), smooth = (a: number, b: number, v: number) => clamped(a, b, v) ** 2 * (3 - 2 * clamped(a, b, v));
+
+describe("what shines on a work (D1080)", () => {
+  it("is by day a pale veil on one side of a pane, strongest in its upper corner, and never over the middle of the picture", () => {
+    const [, bowed] = /vec2 q = ([\d.]+) \* \(picture/.exec(PHOTO_FRAGMENT)!.map(Number);
+    const [, least, more, from, to, per, aside, up] = /mix\(([\d.]+) \+ ([\d.]+) \* smoothstep\(([\d.]+), ([\d.]+), length\(([\d.]+) \* q \/ uHalf \+ vec2\(([\d.]+) \* lean, ([\d.]+)\)\)\)/.exec(PHOTO_FRAGMENT)!.map(Number);
+    // across, high: how far from the middle, as a share of half the opening. lean: each pane's own.
+    const gives = (across: number, high: number, lean: number) => least + more * smooth(from, to, Math.hypot(per * bowed * across + aside * lean, per * bowed * high + up));
+    for (const lean of [-0.5, -0.2, 0, 0.3, 0.5]) {
+      expect(gives(0, 0, lean)).toBeLessThan(0.052);
+      expect(gives(Math.sign(lean) * 0.9, 0.9, lean)).toBeGreaterThan(0.1);
+      expect(gives(0, 0.9, lean)).toBeGreaterThan(1.4 * gives(0, -0.9, lean));
+      // Nowhere more than plain glass with two faces, and as much again for the windows, which no picture tells as bright as they are.
+      expect(gives(1, 1, lean)).toBeLessThanOrEqual(0.16);
+    }
+    for (const lean of [-0.5, 0.5]) expect(gives(2 * lean, 0, lean)).toBeGreaterThan(2 * gives(-2 * lean, 0, lean));
+  });
+
+  it("is a lamp along a bar's edge, where that leans halfway to the eye, for who stands still; and paint has no glints", () => {
+    const [, when] = /bool ridged = ([^;]+);/.exec(PHOTO_FRAGMENT)!, [, much, least] = /float film = (ridged [^;]+?), broad = ridged \? max\(s\.rough, ([\d.]+)\) : [\d.]+;/.exec(PHOTO_FRAGMENT)!;
+    const film = new Function("framed", "uRest", "glass", `const uHeld = 1, gloss = { g: 1 }, dusty = 0, s = { f0: 0.04 }, ridged = ${when}; return ${much};`) as (framed: boolean, rest: number, glass: boolean) => number;
+    expect(film(true, 1, false)).toBe(1);
+    expect(film(true, 0, false)).toBe(0);
+    for (const rest of [0, 1]) expect(film(false, rest, false)).toBe(0);
+    // How much of a lamp that shines from up in front, some fifty degrees off, comes to one who stands aside, in shares of white: off is how far a place leans away from halfway.
+    const gleam = (off: number) => { const a2 = Number(least) ** 4, c = Math.cos(off) ** 2 * (a2 - 1) + 1; return (0.04 * a2) / (4 * c * c); };
+    expect(gleam(0)).toBeGreaterThan(0.5);
+    expect(gleam(0.55)).toBeLessThan(0.0025);
+  });
+});
+
+describe("the frames of a room (D1080)", () => {
+  it("are cut from three mouldings, and no two side by side from the same", () => {
+    const told = new Function("batch", "fract", `return Math.floor(${MOULDING});`), kinds = Array.from({ length: 60 }, (_, work) => told(batchOf(work), fract) as number);
+    for (let i = 0; i + 8 <= kinds.length; i += 1) expect(new Set(kinds.slice(i, i + 8)).size).toBe(3);
+    expect(kinds.some((kind, i) => kind === kinds[i + 1])).toBe(false);
+  });
+
+  it("shade what hangs in them right under their upper bar, twice as far down where they are twice as deep, and never to black", () => {
+    const [, near, reach, wide, low, high] = /far = ([\d.]+) \* exp\(-([\d.]+) \* off\) \+ ([\d.]+) \* smoothstep\(vec2\([\d.]+, ([\d.]+)\), vec2\([\d.]+, ([\d.]+)\), off\)/.exec(WORKS)!.map(Number);
+    const shade = (down: number, lip: number, much = 0.5) => 1 - much * (near * Math.exp((-reach * down) / lip) + wide * smooth(low, high, down / lip));
+    expect(shade(0, 0.01)).toBeGreaterThan(0.35);
+    expect(shade(0, 0.01)).toBeLessThan(0.6);
+    for (let down = 0; down < 0.05; down += 0.001) {
+      expect(shade(down + 0.001, 0.01)).toBeGreaterThanOrEqual(shade(down, 0.01));
+      expect(shade(2 * down, 0.02)).toBeCloseTo(shade(down, 0.01), 9);
+    }
+    // From the roof's window, over a lip a centimetre high, all the light is there again three centimetres down.
+    expect(shade(0.03, 0.01)).toBeGreaterThan(0.98);
+  });
+});
+
+describe("a painted canvas (D1080)", () => {
+  it("has its paint dragged over the edge, here a quarter of the way to the wall and there all of it: no side is bare, and no two hands' breadths of it are alike", () => {
+    const [least, more] = /past_ = white \? .+? : whole \* \(([\d.]+) \+ ([\d.]+) \* past_\)/.exec(WORKS)!.slice(1).map(Number);
+    expect(least).toBeGreaterThanOrEqual(0.2);
+    expect(least + more).toBeGreaterThan(1);
+  });
+});
+
 describe("a frame painted white (D1080)", () => {
-  it("has lost a chip of its paint in one or two of a room's dozen, never in two side by side", () => {
-    const told = new Function("batch", "fract", `return ${CHIPPED};`), fract = (v: number) => v - Math.floor(v);
-    const batch = /batch = fract\((0\.618034) \* float\(uWork\) \+ (0\.35)\)/.exec(WORKS)!.slice(1).map(Number);
-    const chipped = Array.from({ length: 24 }, (_, work) => told(fract(batch[0] * work + batch[1]), fract) as boolean);
-    for (let i = 0; i + 12 <= chipped.length; i += 1) expect(chipped.slice(i, i + 12).filter(Boolean).length).toBeOneOf([1, 2]);
-    expect(chipped.some((one, i) => one && chipped[i + 1])).toBe(false);
+  it("has lost a chip of its paint in every room once or twice, also in one of three works, and never in two side by side", () => {
+    const told = new Function("uWork", "room", "int", `return ${CHIPPED};`), places = new Set<number>();
+    for (const room of [0, 0.2, 0.34, 0.5, 0.67, 0.99]) {
+      const chipped = Array.from({ length: 24 }, (_, work) => told(work, room, Math.floor) as boolean);
+      expect(chipped.slice(0, 3).filter(Boolean).length).toBe(1);
+      expect(chipped.slice(0, 12).filter(Boolean).length).toBeOneOf([1, 2]);
+      expect(chipped.some((one, i) => one && chipped[i + 1])).toBe(false);
+      places.add(chipped.indexOf(true));
+    }
+    expect(places.size).toBe(3);
+  });
+
+  it("shows it where a frame is painted, on its face and never on its lip, and only by a lower corner", () => {
+    const from = WORKS.indexOf(`if (${CHIPPED}`), rule = WORKS.slice(from, WORKS.indexOf("{", from)), drawn = WORKS.slice(from, WORKS.indexOf("}", from));
+    expect(from).toBeGreaterThan(0);
+    // The nearest branch before it is the one for frames that are not of wood.
+    expect(WORKS.slice(WORKS.lastIndexOf("if (wood) {", from), from)).toContain("} else {");
+    expect(rule).toContain("!lip && vAt.y < 0.0");
+    expect(drawn).toMatch(/s\.tone = mix\(.*off/);
   });
 });
