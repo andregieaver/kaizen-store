@@ -762,7 +762,7 @@ describe("what lies that way", () => {
   it.each([[6, "canvas", "none"], [20, "black", "black"], [30, "white", "slats"]] as const)("finds the same piece as going through all of them, with %i works", (count, frames, passage) => {
     const { plan, solid } = room(count, frames, passage);
     const lit = litRoom(solid);
-    const rays = raysOf(drawnPieces(lit, solid.works, plan.rooms));
+    const drawn = drawnPieces(lit, solid.works, plan.rooms), rays = raysOf(drawn);
     // The shader keeps this many boxes to come back to.
     expect(rays.deep).toBeLessThan(24);
     let seed = 11;
@@ -772,7 +772,7 @@ describe("what lies that way", () => {
       const [up, round] = [2 * chance() - 1, 2 * Math.PI * chance()];
       const flat = Math.sqrt(1 - up * up);
       const way: Triple = [flat * Math.cos(round), up, flat * Math.sin(round)];
-      const [slow, quick] = [met(lit, from, way), firstMet(rays, from, way)];
+      const [slow, quick] = [met({ ...lit, pieces: drawn }, from, way), firstMet(rays, from, way)];
       expect(quick?.far ?? null).toBeCloseTo(slow?.far ?? 0, 3);
       if (slow && quick) expect(STUFFS[quick.info % 64]).toBe(slow.piece.stuff);
     }
@@ -788,7 +788,7 @@ describe("the passage's slats from afar", () => {
     expect([far.half, far.high]).toEqual([x / 2, h]);
     expect(far.values).toHaveLength(far.count * FAR_ROWS * 4);
     // How far along a slat the shader takes a place to be.
-    const words = new Function("over", "p", "uLining", `return ${/float along = (over .+?);/.exec(PHOTO_FRAGMENT)![1]};`);
+    const words = new Function("over", "p", "uLining", `const clamp = (v, a, b) => Math.min(Math.max(v, a), b); return ${/float along = (clamp\(over .+?);/.exec(PHOTO_FRAGMENT)![1]};`);
     const ways: Triple[] = [[1, 0, 0], [-1, 0, 0], [0, -1, 0]];
     for (let row = 0; row < 9; row += 1) {
       const lining = Math.floor(row / 3);

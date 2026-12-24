@@ -2,7 +2,6 @@
 
 import { PANEL_WIDTH, REVEAL, SEAT_HIGH } from "../options";
 import { SCANNED } from "../photo-look";
-import { PANEL } from "../slats";
 import { BENCH, SAWN, SLAT } from "../solid";
 import { f } from "./words";
 
@@ -31,8 +30,8 @@ void frameFace(inout Face s, int stuff, vec2 at, float wide, bool near) {
 uniform vec4 uLining;                // the passage's slats: the first one's middle, half the passage's width, its height, and how many there are
 uniform sampler2D uSlats;            // where the light of each of them lies, and what is its own (rays.ts, farSlats; slats.ts)
 // Where on the lining a place is: on the left (0), on the right (1) or overhead (2); which slat it is on; and how far along it, from the floor or from the left.
-int lining(vec3 p) { return p.y > uDoor.y - 0.01 ? 2 : int(p.x > 0.0); }
-float slatOf(vec3 p) { return floor((p.z - uLining.x) / ${f(NEXT)} + 0.5); }
+int lining(vec3 p) { return p.y > uDoor.y - 0.001 ? 2 : int(p.x > 0.0); }
+float slatOf(vec3 p) { return clamp(floor((p.z - uLining.x) / ${f(NEXT)} + 0.5), 0.0, uLining.w - 1.0); }
 float upSlat(vec3 p, int lies) { return lies == 2 ? p.x + uLining.y : p.y; }
 // A slat's tone beside the others', and its chance number. Each panel is a shade off the next, and each slat in it off the one beside it.
 vec4 ownOak(float k, int lies) { return texelFetch(uSlats, ivec2(clamp(k, 0.0, uLining.w - 1.0), 9 + lies), 0); }
@@ -57,16 +56,14 @@ void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
 // What whoever walks through sees of a slat besides. Told where it is looked at, not where a ray meets it.
 void slatNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   int lies = lining(p);
-  float k = slatOf(p), luck = ownOak(k, lies).a, across = p.z - uLining.x - ${f(NEXT)} * k, along = upSlat(p, lies), side = step(0.0, across);
+  float k = slatOf(p), luck = ownOak(k, lies).a, along = upSlat(p, lies);
   s.tone *= pores(at, 40.0 * luck, wide);
   if (abs(n.z) > 0.5) return;
-  vec3 more = texelFetch(uSlats, ivec2(int(k), 12 + lies), 0).xyz;
-  float in_ = ${f(SLAT.wide / 2)} - abs(across), sway = sin(2.1 * along + 40.0 * luck + 3.14 * side);
-  // Nothing sawn from a tree stays straight: beside a slat the gap is a hair wider here and narrower there. And where two panels meet it is wider by a millimetre or two than any other.
-  float bare = 0.0008 * max(sway, 0.0) + (more.z + side == 0.0 || more.z + side == ${f(PANEL)} ? 0.0012 : 0.0);
-  s.tone *= mix(0.1, 1.0, smoothstep(bare - 0.5 * wide - 0.0002, bare + 0.5 * wide, in_));
+  // How far it is from the slat's own middle and from the nearer of its edges.
+  vec4 more = texelFetch(uSlats, ivec2(int(k), 12 + lies), 0);
+  float across = p.z - uLining.x - ${f(NEXT)} * k - more.z, in_ = more.w - abs(across), side = step(0.0, across);
   // Cut from under the bark, one in eight has a pale edge of sapwood; and one in eleven has a knot, small or large.
-  s.tone *= 1.0 + 0.28 * smoothstep(0.003, -0.001, abs(across + 0.017) - more.y - 0.003 * sway) * vec3(0.9, 1.0, 1.2);
+  s.tone *= 1.0 + 0.28 * smoothstep(0.003, -0.001, across + 0.017 - more.y - 0.003 * sin(2.1 * along + 40.0 * luck)) * vec3(0.9, 1.0, 1.2);
   float ring = length(vec2(across + 0.018 * (luck - 0.5), 0.62 * (along - more.x))) / (0.6 + 0.9 * fract(17.0 * luck));
   s.tone *= 1.0 - 0.6 * smoothstep(0.007, 0.0025, ring) - 0.2 * exp(-ring / 0.013);
   // Something hard has taken a chip off an edge here and there, more of them low down, where trolleys go by: raw wood is pale, and what was only pressed in is dark.

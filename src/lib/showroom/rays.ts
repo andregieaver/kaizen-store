@@ -5,7 +5,7 @@
 import { cross, dot, long, STUFFS, times } from "./solid";
 import type { LitRoom, Piece } from "./light-map";
 import type { Triple } from "./options";
-import { ownSlats } from "./slats";
+import { slatsIn } from "./slats";
 import { lightPlace } from "./straight";
 import type { DrawnPiece } from "./straight";
 
@@ -137,7 +137,7 @@ export const FAR_ROWS = 15;
 /** Where the light of each of the passage's slats lies, for when they are seen from so far that several meet in one dot, and what is each one's own. */
 export interface FarSlats {
   /** A dot for each slat, in nine rows: its front and its two flanks, on the left, on the right and overhead. In each where its light starts, in its middle, and how far it is to its end.
-   *  Then three rows of each one's own tone and chance number, and three of its knot, its pale edge and its place in its panel. */
+   *  Then three rows of each one's own tone and chance number, and three of its knot, its pale edge, how far its middle is off its place and half its breadth (slats.ts). */
   values: Float32Array<ArrayBuffer>;
   count: number;
   /** The first slat's middle, half the passage's width between them, and its height. */
@@ -159,10 +159,12 @@ export function farSlats(room: Pick<LitRoom, "pieces" | "size">): FarSlats | nul
     const [start, go] = way[0] + way[1] > 0 ? [0, 1] : [1, -1];
     values.set(lies ? [x + start * w, y + h / 2, go * w, 0] : [x + w / 2, y + start * h, 0, go * h], ((i % 9) * count + Math.floor(i / 9)) * 4);
   });
-  ownSlats(count).forEach((side, lies) => side.forEach(({ tone, luck, knot, sapwood, inPanel }, k) => {
-    values.set([...tone, luck], ((9 + lies) * count + k) * 4);
-    values.set([knot, sapwood, inPanel, 0], ((12 + lies) * count + k) * 4);
-  }));
+  slatsIn(room.pieces)!.forEach((side, lies) =>
+    side.forEach(({ tone, luck, knot, sapwood, edges: [a, b] }, k) => {
+      values.set([...tone, luck], ((9 + lies) * count + k) * 4);
+      values.set([knot, sapwood, (a + b) / 2, (b - a) / 2], ((12 + lies) * count + k) * 4);
+    }),
+  );
   const [left, over] = [slats[0], slats[6]];
   return { values, count, first: left.o[2] + (left.u[2] + left.v[2]) / 2, half: -left.o[0], high: over.o[1] };
 }

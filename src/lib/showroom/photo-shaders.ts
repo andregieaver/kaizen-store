@@ -245,13 +245,13 @@ float partOf(bool face, float much) { return (face ? 1.0 : much) * mix(1.0, SLAT
 // The passage's slats where several of them meet in one dot: what they come to together, or rings would run over them as the visitor walks.
 // How much of that is seen is returned; way: how the lining they make faces. L: the light on it.
 float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 way) {
-  bool over = p.y > uLining.z - 0.0005;
+  int lies = lining(p), k = int(slatOf(p)), side = 3 * lies;
+  bool over = lies == 2;
   way = over ? vec3(0.0, -1.0, 0.0) : vec3(p.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0);
   float slant = abs(V.z) / max(dot(V, way), 0.02), slats = wide * sqrt(1.0 + slant * slant) / SLAT_NEXT;
   float much = uRest > 0.5 ? smoothstep(0.42, 0.8, slats) : smoothstep(0.34, 0.52, slats);
   if (much <= 0.0) return 0.0;
-  int k = clamp(int(slatOf(p)), 0, int(uLining.w) - 1), lies = lining(p), side = 3 * lies;
-  float along = over ? 0.5 + 0.5 * p.x / (uLining.y + ${f(LIT.deep)}) : (p.y - ${f(LIT.high)}) / (uLining.z - ${f(2 * LIT.high)});
+  float along = clamp(over ? 0.5 + 0.5 * p.x / (uLining.y + ${f(LIT.deep)}) : (p.y - ${f(LIT.high)}) / (uLining.z - ${f(2 * LIT.high)}), 0.0, 1.0);
   vec4 front = texelFetch(uSlats, ivec2(k, side), 0), flank = texelFetch(uSlats, ivec2(k, side + (V.z > 0.0 ? 2 : 1)), 0);
   L = textureLod(uLight, front.xy + front.zw * along, 0.0).rgb;
   // The further round it is seen, the more of the slats' flanks and the less of the cloth between them.
