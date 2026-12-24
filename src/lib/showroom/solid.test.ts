@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
-import { PLAQUE, STICKER, type Triple } from "./options";
+import { PLAQUE, PROUD, STICKER, type PassageKey, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
@@ -17,7 +17,7 @@ import { drawnPieces, lightPlace } from "./straight";
 const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
 const works = (count: number, bare = false): SolidWork[] => Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare }));
 
-function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none", plaques: "beside" | "below" = "beside") {
+function room(count: number, frames: FrameKey = "black", passage: PassageKey = count > 12 ? "black" : "none", plaques: "beside" | "below" = "beside") {
   const hung = works(count);
   const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
   return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques, benches: true }) };
@@ -101,6 +101,7 @@ describe("the room as solid things", () => {
     [12, "white", "slats"],
     [20, "oak", "black"],
     [30, "canvas", "slats"],
+    [14, "black", "painted"],
   ] as const)("is shut and seen from its right side with %i works in %s frames (%s)", (count, frames, passage) => {
     const { plan, solid } = room(count, frames, passage);
     const lit = litRoom(solid);
@@ -156,6 +157,33 @@ describe("the room as solid things", () => {
     }
     // Under a bench there is its own shadow.
     for (const { at } of solid.strips) for (const bench of benchesOf(plan)) expect(Math.hypot(at[0] - bench.x, at[2] - bench.z)).toBeGreaterThan(0.3);
+  });
+
+  it("goes on through a painted passage as the rooms are: their plaster over the same joint, their ceiling, and no lamp of its own", () => {
+    const { plan, solid } = room(14, "black", "painted");
+    const lit = litRoom(solid);
+    const { x, h, south, north, length } = plan.passage!;
+    const middle = (south + north) / 2;
+    const inside = lit.pieces.filter(({ o, u, v }) => [0, 0.5, 1].every((s) => o[2] + u[2] * s + v[2] * s < south + 1e-6 && o[2] + u[2] * s + v[2] * s > north - 1e-6));
+    expect(new Set(inside.map(({ stuff }) => stuff))).toEqual(new Set(["floor", "wall", "gap", "ceiling"]));
+    expect(solid.strips.some(({ at }) => at[2] < south && at[2] > north)).toBe(false);
+    // One sheet from mouth to mouth on either side: no seam shows on it, and at each mouth it starts right where the room's own wall is cut.
+    for (const side of [-1, 1]) {
+      for (const y of [0.02, 1.3, h - 0.01]) {
+        const hit = met(lit, [0, y, middle], [side, 0, 0])!;
+        expect(hit.piece.stuff).toBe("wall");
+        expect(hit.far).toBeCloseTo(x / 2 - PROUD, 9);
+        expect(long(hit.piece.u)).toBeCloseTo(length, 9);
+      }
+      const joint = met(lit, [0, 0.008, middle], [side, 0, 0])!;
+      expect([joint.piece.stuff, joint.far > x / 2]).toEqual(["gap", true]);
+      for (const [z, way] of [[south + 0.4, -1], [north - 0.4, 1]]) {
+        expect(met(lit, [side * (x / 2 - PROUD + 0.001), 1.2, z], [0, 0, way])!.far).toBeCloseTo(0.4, 6);
+        expect(met(lit, [side * (x / 2 - PROUD - 0.001), 1.2, z], [0, 0, way])!.far).toBeGreaterThan(length);
+      }
+    }
+    const over = met(lit, [0.3, 1.5, middle], [0, 1, 0])!;
+    expect([over.piece.stuff, over.far]).toEqual(["ceiling", expect.closeTo(h - PROUD - 1.5, 9)]);
   });
 
   it("aims a spot at every work with nothing in its way, two at a large one, and lights the wall behind each", () => {

@@ -20,7 +20,8 @@ designs come later.
 - **Dates the works can be bought between** (D1053): *From* and *Until* under *Selling*, typed on the store's own clock, for a
   showroom of chosen categories or tags. The room stays open to look at. Outside the dates the door, each label and the work's own
   page say when in place of the button, and the cart and checkout refuse the work wherever it is found.
-- **Lisa's depth**, under *Customise*: the order and how many works, when a second room opens, how large a work hangs, the light, the
+- **Lisa's depth**, under *Customise*: the order and how many works, when a second room opens and what the passage to it is lined with
+  (piano black, oak slats, or painted like the walls: then the rooms' own plaster goes on through it, with no lamp in it), how large a work hangs, the light, the
   walls, the ceiling and the floor (material, own colour, shine and grain; a mirror its tint), the frames and what a work is seen
   through, each lamp's dimmer and colour, the glow, the camera's lens, and *Back to the room as it comes*. *Frames* has *None: a
   stretched canvas* (D1074) for paintings: every work hangs as a canvas on its stretcher, with no frame and no glass. *A canvas's

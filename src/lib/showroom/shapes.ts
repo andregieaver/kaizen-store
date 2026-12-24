@@ -337,5 +337,26 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
     return plasterShape;
   }
 
-  return { sheet, stretch, trimmed, placed, local, spot, turn, size, noTurn, quarterRound, at, instanced, gathered, stretched, frameBars, band, seatShape, doorway, ceilings, doorwayPlaster };
+  // A passage painted as the rooms are: their plaster goes on from mouth to mouth. All its light comes in by the two, so it is darkest in its middle, and a
+  // little darker along its four long edges. Its sides and its ceiling apart, for each has a colour of its own.
+  function paintedPassage(passage: NonNullable<HangingPlan["passage"]>) {
+    const [sides, lid] = [gathered({ color: 3 }), gathered({ color: 3 })];
+    const [jamb, head, middle] = [passage.x / 2 - PROUD, passage.h - PROUD, (passage.south + passage.north) / 2];
+    const near = [0, 0.15, 0.4, 0.8].map((deep) => passage.south - deep);
+    const along = [...near, middle, ...near.map((z) => 2 * middle - z).reverse()];
+    // One strip from mouth to mouth, between two of its long lines, each told as a place across it and how light it is there.
+    const strip = (into: Gatherer, hint: Triple, at: (across: number, z: number) => Triple, [a, one]: Pair, [b, other]: Pair) => {
+      const shade = (z: number, share: number) => [0, 0, 0].fill(share * (0.52 + 0.28 * Math.exp(-Math.min(passage.south - z, z - passage.north) / 0.6)));
+      for (let k = 1; k < along.length; k += 1) {
+        const [z0, z1] = [along[k - 1], along[k]];
+        into.face([at(a, z0), at(a, z1), at(b, z1), at(b, z0)], hint, unmoved, [[z0, a], [z1, a], [z1, b], [z0, b]], { color: [shade(z0, one), shade(z1, one), shade(z1, other), shade(z0, other)] });
+      }
+    };
+    const rows = (into: Gatherer, hint: Triple, at: (across: number, z: number) => Triple, lines: Pair[]) => lines.slice(1).forEach((line, k) => strip(into, hint, at, lines[k], line));
+    for (const side of [-1, 1]) rows(sides, [-side, 0, 0], (y, z) => [side * jamb, y, z], [[0, 0.86], [0.3, 1], [head - 0.3, 1], [head, 0.88]]);
+    rows(lid, [0, -1, 0], (x, z) => [x, head, z], [[-jamb, 0.86], [0.3 - jamb, 0.94], [jamb - 0.3, 0.94], [jamb, 0.86]]);
+    return { sides: sides.shape(), lid: lid.shape() };
+  }
+
+  return { sheet, stretch, trimmed, placed, local, spot, turn, size, noTurn, quarterRound, at, instanced, gathered, stretched, frameBars, band, seatShape, doorway, ceilings, doorwayPlaster, paintedPassage };
 }
