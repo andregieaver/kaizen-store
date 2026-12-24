@@ -321,10 +321,10 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
     lidded(s, p, wide);
     return;
   }
-  // The corner itself is filled, and round by a millimetre. Only from close by is that a line: from further off it is told by the light alone, which falls off towards it.
+  // The corner itself is filled, and round by a millimetre, more here and less there. Only from close by is that a line: from further off it is told by the light alone, which falls off towards it.
   if (corner < 0.004 + 1.2 * wide) {
     float reach = max(0.0014, 1.2 * wide), turned = (1.0 - smoothstep(0.35 * reach, reach, corner)) * min(1.0, 0.0014 / reach);
-    s.n += 0.5 * turned * to;
+    s.n += (0.28 + 0.22 * laid) * turned * to;
     s.rough *= 1.0 - 0.15 * turned;
   }
   // Under the ledge no light comes into the joint.
