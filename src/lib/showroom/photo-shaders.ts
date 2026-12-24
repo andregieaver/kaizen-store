@@ -1072,8 +1072,8 @@ void main() {
   if (uIn >= 0) {
     // As the mirror they are seen in lies there.
     vec3 n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), on = mix(uEye, vec3(p.x, 2.0 * high - p.y, p.z), (uEye.y - high) / (uEye.y + p.y - 2.0 * high));
-    // At rest they stray from picture to picture as all else does that is seen in it (0: on the move).
-    vec2 lean = slopeOf(uIn, on.xz) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, alike(uFrame));
+    // At rest they stray from picture to picture as all else does that is seen in it (0: on the move). One picture alone shows what bends them so finely as creases.
+    vec2 lean = slopeOf(uIn, on.xz, min(uFrame, 1.0)) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, alike(uFrame));
     vec3 leans = n + vec3(lean.x, 0.0, lean.y);
     p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans;
   }
@@ -1121,8 +1121,9 @@ void main() {
 #else
   float blurs = 0.0;
 #ifdef MIRRORS
-  // On a walk a mirror shows them in one look, blurred as far as all the looks at rest stray: the more, the larger the part of the way that lies beyond the mirror.
-  if (uIn >= 0 && uFrame <= 0.0) { vec2 way = abs(vec2(uEye.y, vPlace.y) - (uIn == 0 ? 0.0 : uHigh.y)); blurs = log2(1.0 + 4.0 * (uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING) / uDot * way.y / (way.x + way.y)); }
+  // On a walk a mirror shows them in one look, blurred as wide as most of the looks at rest stray (strays() is half as dense at 0.64 of its measure, and turned by twice as much): the more, the larger the
+  // part of the way that lies beyond the mirror.
+  if (uIn >= 0 && uFrame <= 0.0) { vec2 way = abs(vec2(uEye.y, vPlace.y) - (uIn == 0 ? 0.0 : uHigh.y)); blurs = log2(1.0 + 2.6 * (uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING) / uDot * way.y / (way.x + way.y)); }
 #endif
   vec4 own = texture(uMap, vUv, blurs);
 #endif

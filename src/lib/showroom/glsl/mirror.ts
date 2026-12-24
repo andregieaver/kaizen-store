@@ -20,19 +20,23 @@ const BARE = [1, 0.973, 0.994];
 export const LEAN = { least: 0.0012, most: 0.0042 };
 /** How steep one that bellies is at its edge, how steep the long wave is that its sheet was rolled with, and those from hanging by its edges. */
 const BELLY = 0.004;
-const ROLLED = 0.0011;
-const HANGS = 0.0005;
+const ROLLED = 0.0017;
+const HANGS = 0.0009;
+/** And the buckles a hand's breadth wide that the folding of its edges left in it: judges took a mirrored picture whose frame was straight as a ruler for a computer's. */
+export const BUCKLED = 0.0006;
 /** Round the opening in the roof the cassettes end in a flat frame so wide, in metres: without one what they show broke off in the air, and looked like a mistake in the picture. */
 export const FRAMED = 0.035;
 /** And how wide the gap is that is left between that frame and the last cassette. */
 export const GAP = 0.009;
 /** How steep the waves are that a floor sets in when it is poured, an arm to a step long: what is straight in the room swims a little in it. */
 export const WAVES = 0.002;
+/** And its ripples, an arm long and shorter: where all that a floor shows was soft alone, and evenly so, judges took it for a picture that had been blurred. Twice as steep, a frame in it was as wavy as in water. */
+export const RIPPLES = 0.0014;
 /**
  * How rough the mirror itself is, as the slope that half of its light goes by: too little to see near by, so what stands on it is sharp and what is far off is soft. The ceiling's metal is
  * the clearer one: whoever chooses it wants to see the room up there, works and all, only not so well that a label could be read.
  */
-export const ROUGH = { floor: 0.006, ceiling: 0.0013 };
+export const ROUGH = { floor: 0.005, ceiling: 0.0013 };
 /**
  * And by how much more where people walk along the works: there the polish is worn dull. It changes from step to step, never from one dot to the next, as no more than the edges of the
  * marks do: where the blur itself changed with those, all that is seen in the floor would have ragged edges.
@@ -43,10 +47,14 @@ const HAZE = { most: 0.3, metre: 0.45 };
 /**
  * How thick the film lies that a mop leaves: as the share of a look straight down that ends in it. The flatter one looks, the more of it there is in the way. Dust shows itself.
  * The grease of a sole does not: it throws what it is shown a good way aside, by such a slope, so a mark is seen against the light and hardly elsewhere. How much of it a mark throws so is the
- * same from near and from far: with as much more as the film has, the marks in the next room lay as dark dashes over the pool of light that is mirrored there.
+ * same from near and from far: with as much more as the film has, the marks in the next room lay as dark dashes over the pool of light that is mirrored there. And by so much it dulls the
+ * polish, so that it is seen before an even wall, too, if one looks for it.
  */
 const FILM = 0.06;
 const MARKED = 0.4;
+const DULLED = 0.3;
+/** Near the eye, where one looks down on it, a film that thin is hardly there. But it is what tells a floor from a blurred picture there: so it is thicker by this, and no thicker where it was seen before. */
+const NEAR_FILM = 2.5;
 const SMEARS = 0.05;
 /** By how much of the light one cassette at most throws back less than another. The mean of them all is the metal's. */
 const UNLIKE = 0.07;
@@ -82,16 +90,21 @@ export const PLATES_LIE = /* glsl */ `
 uniform vec2 uLaid;                  // where the joints overhead run (platesLaid)
 const float ROUGH_FLOOR = ${f(ROUGH.floor)}, ROUGH_CEILING = ${f(ROUGH.ceiling)};
 const vec2 PANE = vec2(${PLATES.map(f).join(", ")});
-// How far out of true a mirror is at p.
-vec2 slopeOf(int mirror, vec2 p) {
-  // The floor ran and set in slow waves, no two alike.
-  if (mirror == 0) return ${f(WAVES)} * sin(p * vec2(9.0, 7.6) + 2.0 * sin(p.yx * vec2(3.1, 3.7)));
+// How far out of true a mirror is at p. clear: how much shows of what is a hand's breadth wide in it.
+vec2 slopeOf(int mirror, vec2 p, float clear) {
+  // The floor ran and set in slow waves, no two alike, and in ripples, here more and there less.
+  if (mirror == 0) {
+    vec2 ripples = sin(p.yx * vec2(16.2, 13.8) + 2.2 * sin(p * vec2(6.6, 8.4) + 1.7 * sin(p.yx * vec2(3.0, 3.6))));
+    return ${f(WAVES)} * sin(p * vec2(9.0, 7.6) + 2.0 * sin(p.yx * vec2(3.1, 3.7))) + ${f(RIPPLES)} * clear * (1.0 + 0.7 * sin(2.3 * p.x + 1.3 * sin(1.9 * p.y))) * ripples;
+  }
   vec2 q = p - uLaid, on = mod(q, PANE), mine = specks(q / PANE, 42), out_ = on / PANE - 0.5;
   // A sheet hangs here by its frame and there by nothing, the worst along its edges, and no two of them do so alike: so nothing straight is straight in it.
   vec2 hangs = (sin(on * vec2(11.0, 13.0) + 40.0 * mine) + sin(on.yx * vec2(17.0, 9.0) + 60.0 * mine.yx)) * (0.6 + 3.2 * out_ * out_);
+  // Nearest to its folded edges it is buckled, one sheet more than the next: what is straight in the room shivers there.
+  vec2 buckles = (0.5 + mine.y) * (0.1 + 3.6 * out_ * out_) * sin(on.yx * vec2(41.0, 37.0) + 2.2 * sin(on * vec2(13.0, 9.0) + 50.0 * mine) + 70.0 * mine.yx);
   // And it bellies a little, or is hollow, and the mill's rollers left a long wave in it.
   vec2 leans = mix(vec2(${f(LEAN.least)}), vec2(${f(LEAN.most)}), specks(q / PANE, 33));
-  return (mod(dot(floor(q / PANE), vec2(1.0)), 2.0) < 0.5 ? leans : -leans) + ${f(HANGS)} * hangs + ${f(4 * BELLY)} * (mine.x - 0.35) * out_ + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(8.0 * on.y + 40.0 * mine.x));
+  return (mod(dot(floor(q / PANE), vec2(1.0)), 2.0) < 0.5 ? leans : -leans) + ${f(HANGS)} * hangs + ${f(BUCKLED)} * clear * buckles + ${f(4 * BELLY)} * (mine.x - 0.35) * out_ + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(8.0 * on.y + 40.0 * mine.x));
 }
 // At rest each picture looks by one of all the slopes that so small a place has: the further off what it finds, the further they lie apart, and at a flat look most of all up and
 // down. spreads: how rough it is there. r: two numbers of chance. The way it leans goes round once with the first: where it went round seven times the same looks came again and again,
@@ -203,9 +216,12 @@ vec3 stoneOf(vec2 p, float c) {
   float cloud = 0.7 * field(p * 0.65 + uOwn, 31.0) + 0.3 * field(p * 2.3, 32.0);
   return (1.0 - coatOf(c)) * ${f(COATED.stone)} * (0.55 + 0.9 * cloud) * uMirror[0].rgb * uTone[${id("floor")}].rgb;
 }
+// How much of a mirror's small ripples and buckles a dot shows that covers so much of it. On the move one ray stands for a dot: far off it would find now a ripple's one side and now its other, and the
+// mirror would crawl. There they only soften what is in it.
+float clearIn(vec2 foot) { return uRest > 0.5 ? 1.0 : 1.0 - smoothstep(0.05, 0.11, max(foot.x, foot.y)); }
 // A place on a mirror that a ray met. c: how straight. foot: how much of it a dot covers each way.
 Plate plateOf(int mirror, vec3 p, vec3 n, float c, vec2 foot) {
-  vec2 lean = slopeOf(mirror, p.xz);
+  vec2 lean = slopeOf(mirror, p.xz, clearIn(foot));
   c = clamp(c, 0.03, 1.0);
   return Plate(normalize(n + vec3(lean.x, 0.0, lean.y)), leavesOf(mirror, p.xz, c, foot), vec3(0.006) + (SILVERED && mirror == 0 ? stoneOf(p.xz, c) : vec3(0.0)), 0.0, 0.0);
 }
@@ -229,19 +245,20 @@ vec3 wornAt(vec2 p, float off) {
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   bool rest = uRest > 0.5;
   r = fract(alike(uFrame) + 0.25 * mod(floor(gl_FragCoord.xy), 4.0) + 0.04 * r);
-  float c = clamp(dot(v, n), 0.03, 1.0);
-  vec2 lean = slopeOf(mirror, p.xz);
+  float c = clamp(dot(v, n), 0.03, 1.0), clear = clearIn(foot);
+  vec2 lean = slopeOf(mirror, p.xz, clear);
   Plate made = Plate(n, vec3(1.0), vec3(0.0), 0.0, ROUGH_CEILING);
   if (SILVERED && UNDER && mirror == 0) {
     float off = toWall(p.xz);
     // What a mop left there takes from the mirror, the more the flatter one looks, and shows itself instead: pale before a dark wall, dull before a white one, and bright in the sun.
     vec3 worn = wornAt(p.xz, off);
-    float veil = 1.0 - exp(-(0.002 + ${f(FILM)} * worn.x) / max(c, 0.16));
-    made.leaves *= (1.0 - veil) * coatOf(c) * uMirror[0].rgb;
-    made.dust = (0.32 * veil + stoneOf(p.xz, c)) * (1.0 - ${f(UNWIPED)} * exp(-max(off, 0.0) * 60.0));
-    made.spreads = ROUGH_FLOOR + ${f(WALKED)} * worn.z;
+    float veil = 1.0 - exp(-(0.002 + ${f(FILM)} * worn.x) * (${f(NEAR_FILM)} + ${f(1 - 0.16 * NEAR_FILM)} / max(c, 0.16))), mark = min(worn.y * worn.z, 1.0);
+    made.leaves *= (1.0 - veil) * (1.0 - ${f(DULLED)} * mark) * coatOf(c) * uMirror[0].rgb;
+    made.dust = (0.32 * veil + 0.07 * mark + stoneOf(p.xz, c)) * (1.0 - ${f(UNWIPED)} * exp(-max(off, 0.0) * 60.0));
+    // Under the film's strokes it is softer, and between them clearer.
+    made.spreads = ROUGH_FLOOR * (0.5 + 1.45 * worn.x) + ${f(WALKED)} * worn.z + ${f(RIPPLES)} * (1.0 - clear);
     if (rest) {
-      float smeared = step(fract(13.0 * r.x), ${f(MARKED)} * worn.y * worn.z);
+      float smeared = step(fract(13.0 * r.x), ${f(MARKED)} * mark);
       lean += strays(mix(made.spreads, ${f(SMEARS)}, smeared), r);
       // No lamp that a mark finds may stay as a white dot.
       made.soft = 0.3 * smeared;
@@ -345,7 +362,7 @@ vec3 sunHere(vec3 p, vec3 n, float wide, vec2 r, bool roof, out float straight) 
     if (i == 1) {
       if (!SILVERED || p.y < 0.002) break;
       q = vec3(p.x + down.x * far, 0.0, p.z + down.z * far);
-      soft += ${f(2 * (SUN_DISC + ROUGH.floor))} * far;
+      soft += ${f(2 * (SUN_DISC + ROUGH.floor + RIPPLES / 2))} * far;
     }
     if (i < 2) {
       lets = max(dot(n, i == 0 ? uSunWay : down), 0.0);

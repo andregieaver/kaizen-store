@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { SHOWROOM_WORKS_MAX } from "../showroom-choices";
-import { BOUNCES, FRAMED, GAP, LEAN, MIRROR, PLATES, platesLaid, ROUGH, WAVES } from "./glsl/mirror";
+import { BOUNCES, BUCKLED, FRAMED, GAP, LEAN, MIRROR, PLATES, platesLaid, RIPPLES, ROUGH, WAVES } from "./glsl/mirror";
 import { FRAMES } from "./hanging";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
@@ -172,6 +172,9 @@ describe("polished metal overhead", () => {
     // It is a mirror all the same: clearer than the floor, and broken by more than it is soft.
     expect(ROUGH.ceiling).toBeLessThan(ROUGH.floor / 2);
     expect(most).toBeGreaterThan(2 * soft);
+    // What is straight shivers in it by some millimetres, and by no more than half a frame's breadth: with three times as much the strips along the walls were as wavy as a rope.
+    expect(2 * BUCKLED * UP).toBeGreaterThan(0.002);
+    expect(2 * 1.5 * BUCKLED * UP).toBeLessThan(0.01);
     // What hangs a hand's breadth under it is sharp.
     expect(2 * ROUGH.ceiling * 0.1).toBeLessThan(0.001);
   });
@@ -332,11 +335,14 @@ it("has a floor that mirrors little at one's feet and nearly all far off, and is
   // Half of the light from a thing so far off, there and back at twice the slope, lies within so many metres of where it would be in a floor without a flaw.
   const off = (far: number) => 2 * ROUGH.floor * far;
   expect(off(0.1)).toBeLessThan(0.002);
-  expect(off(3)).toBeGreaterThan(0.03);
+  expect(off(3)).toBeGreaterThan(0.02);
   expect(off(3)).toBeLessThan(0.05);
   // And a long straight line there swims by about a centimetre, less than it is soft.
   expect(2 * WAVES * 3).toBeGreaterThan(0.005);
   expect(2 * WAVES * 3).toBeLessThan(off(3) / 2);
+  // Its ripples bend that line by nearly as much again, and never by as much as it is soft.
+  expect(2 * RIPPLES * 3).toBeGreaterThan(0.005);
+  expect(2 * 1.7 * RIPPLES * 3).toBeLessThan(off(3));
   // How much of the light from there goes astray in the coat: next to none of what stands on it, and never as much as would hide the room.
   const pales = told("palesOf");
   expect(pales(0.1)).toBeLessThan(0.02);

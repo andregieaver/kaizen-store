@@ -664,7 +664,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         place.add(many);
       }
       for (const decal of room.decals) {
-        const mesh = new THREE.Mesh(decal.geometry, own(() => [], letter(decal.map, decal.tint, false, i - 1)));
+        // A mirror moves its corners alone: cut into small squares it is broken at the joints overhead, and bends, as the wall it is on does.
+        const { width, height } = (decal.geometry as THREE.PlaneGeometry).parameters;
+        const mesh = new THREE.Mesh(i ? once(new THREE.PlaneGeometry(width, height, 72, 12)) : decal.geometry, own(() => [], letter(decal.map, decal.tint, false, i - 1)));
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(decal.matrix);
         mesh.frustumCulled = i === 0;
