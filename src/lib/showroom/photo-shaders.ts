@@ -50,7 +50,7 @@ uniform vec4 uRoof[2];               // the opening in each room's ceiling: its 
 uniform vec2 uPanes;                 // how long a pane of each is
 uniform vec4 uRim;                   // how much of each side of an opening the sun does not come past: left, right, far, near
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
-uniform vec4 uAloft;                 // the bars' paint beside the lamps' metal, and how much more light their upper edge has
+uniform vec4 uAloft, uRails;         // the paint of the bars and of what hangs under the ceiling, beside plain black metal; how much more light the bars' upper edge has, and the track's lips
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
 // Whether this is one of the pictures at rest or the walk's. Each has programs of its own: what only the other needs is left out before they are made.
