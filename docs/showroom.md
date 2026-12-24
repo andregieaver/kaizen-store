@@ -261,7 +261,7 @@ designs come later.
   product's own page uses (`showroomFacts().tagIds`), and only in a store that has a tag.
 - **A drawing** (an SVG picture, as the demo catalogue's are) may say no size: the still picture gives it room, and the room reads its
   file, gives it a size and hangs it from a `blob:` address of the page's own (`sizedDrawing()`).
-- **Less motion.** A visitor who asked for less motion is moved from work to work at once, and the lens's grain stands still.
+- **Less motion.** A visitor who asked for less motion is moved from work to work at once.
 - **Words.** A visitor's: `src/lib/messages/{en,nb,sv,da}-showroom.ts` through `showroomText()`, apart from `t()` so only a page with a
   showroom loads them; a language translated by AI takes its `ui:showroom.*` texts. The settings': a catalogue of their own
   (`src/lib/admin-words/showroom-settings.ts`), answered by the editor's own words action when a showroom's settings first open

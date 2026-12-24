@@ -95,7 +95,7 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   dimmer: "{lamp}: hvor sterkt",
   lampColour: "{lamp}: farge",
   glow: "Et skjær rundt lampene og takvinduet",
-  lens: "Kameraets mørkere hjørner og fine korn",
+  lens: "Kameraets mørkere hjørner",
   skylight: "Glass i taket",
   skylights: { clear: "Klart", tinted: "Tonet" },
   windows: "Vinduer og hage",

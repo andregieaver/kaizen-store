@@ -86,7 +86,7 @@ export type ShowroomLook = {
   spotsColour?: string;
   /** The glow round the lamps and the skylight; on unless `false`. */
   glow?: false;
-  /** The camera's darker corners and fine grain over the room; on unless `false`. */
+  /** The camera's darker corners over the room; on unless `false`. No grain with them: the owner wants none one can see. */
   lens?: false;
   /**
    * The photoreal look (D1080): the room's light worked out beforehand for just this room (`src/server/showroom-light.ts`), and every

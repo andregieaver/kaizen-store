@@ -101,7 +101,7 @@ export const showroomSettingsEn = {
   dimmer: "{lamp}: how bright",
   lampColour: "{lamp}: colour",
   glow: "A glow round the lamps and the skylight",
-  lens: "The camera's darker corners and fine grain",
+  lens: "The camera's darker corners",
   // Glass on a garden outside (D1069): each piece is there only when switched on.
   skylight: "Glass in the roof",
   skylights: { clear: "Clear", tinted: "Tinted" },
