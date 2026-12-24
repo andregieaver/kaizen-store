@@ -165,10 +165,11 @@ describe("the job of a room", () => {
       expect(made.room.stuffs).toEqual(STUFFS.slice(0, 22));
       expect(Object.keys(made.colours)).not.toContain("blind");
     }
-    // Nor does it name the white bars a roof can have, where they are black.
-    const white = job({ passage: "none", bars: "white" });
-    expect(white.room.stuffs).toHaveLength(STUFFS.length);
-    expect(white.colours.sash).toEqual(white.colours.ceiling);
+    // Narrow panes in the roof are other pieces of the same stuffs, and so another light; a room that never heard of them keeps its own.
+    const narrow = job({ passage: "none", roof: "narrow" });
+    expect(narrow.room.stuffs).toEqual(STUFFS.slice(0, 22));
+    expect(narrow.room.pieces.length).not.toBe(job({ passage: "none" }).room.pieces.length);
+    expect(job({ passage: "none", roof: "large" })).toEqual(job({ passage: "none" }));
     // The second room's glass counts only while there is a second room.
     expect(job({ passage: "none", garden2: true, corner2West: true })).toEqual(job({ passage: "none" }));
   });
@@ -176,7 +177,7 @@ describe("the job of a room", () => {
   it("tells the tracer what lies outside, and what the blinds' cloth lets through", () => {
     const bare = job({ passage: "none", garden: true });
     expect(Object.keys(bare).sort()).toEqual(["colours", "outside", "room"]);
-    expect(bare.room.stuffs).toEqual(STUFFS.slice(0, STUFFS.indexOf("sash")));
+    expect(bare.room.stuffs).toHaveLength(STUFFS.length);
     const hung = job({ passage: "none", garden: true, blinds: "vertical", blindColour: "#ffffff", blindSheer: 1, season: "winter" });
     expect(Object.keys(hung).sort()).toEqual(["colours", "outside", "room", "through"]);
     // Whatever the cloth, it never gives more light than falls on it.

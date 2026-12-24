@@ -6,8 +6,8 @@ import { ROUND } from "./glsl/round";
 import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
-import { PROUD, REVEAL, ROOF_BARS, WELL_DEEP } from "./options";
-import type { BarsKey, Pair, RoomBench, Triple } from "./options";
+import { PROUD, REVEAL, ROOFS, WELL_DEEP } from "./options";
+import type { Pair, RoofKey, RoomBench, Triple } from "./options";
 import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, Leaf, SpotLamp, Stuff } from "./solid";
 
@@ -182,10 +182,10 @@ export interface RoofNumbers { roof: [Four, Four]; panes: Pair; rim: Four; bars:
  * What is told of an opening is told where the glass lies: a ray that comes in there `s` metres from an edge, slanting, may still meet the
  * well under it or a bar's lower end. `way`: towards the sun, which stands to the right (+x) and in front (+z).
  */
-export function roofNumbers(rooms: readonly PlanRoom[], way: Triple, kind: BarsKey = "black"): RoofNumbers {
+export function roofNumbers(rooms: readonly PlanRoom[], way: Triple, kind: RoofKey = "large"): RoofNumbers {
   const [sx, sz] = [way[0] / way[1], way[2] / way[1]];
   const deep = WELL_DEEP + 0.004;
-  const { stem, slim, gasket, edge, lip, across, deep: hangs } = ROOF_BARS[kind];
+  const { stem, slim, gasket, edge, lip, across, deep: hangs } = ROOFS[kind];
   const seal = edge + lip; // the rubber along an opening's edge, beside its bar
   const four = (room?: PlanRoom): Four => (room ? [room.cx, room.cz, ...roofOf(room).half] : [1000, 1000, 0, 0]);
   const walls = (room?: PlanRoom): Four => (room ? [room.cx - room.x / 2, room.cx + room.x / 2, room.cz - room.z / 2, room.cz + room.z / 2] : [0, 0, 0, 0]);

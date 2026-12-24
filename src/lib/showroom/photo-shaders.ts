@@ -115,7 +115,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) paintFace(s, stuff, p, n, wide);
   else if (MET && stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
   else if ((THING || MET) && stuff == ${id("plate")}) plateFace(s, at, wide);
-  else if ((THING || MET) && (stuff == ${id("metal")} || stuff == ${id("sash")})) {
+  else if ((THING || MET) && stuff == ${id("metal")}) {
     // The bars under the roof's glass: by day the light comes from over them, and their edge right under it is the lightest.
     if (p.y > uHigh.y) s.tone *= uAloft.rgb * (1.0 + uAloft.w * exp(30.0 * (p.y - uHigh.x)));
     else metalFace(s, p, n, at, wide);

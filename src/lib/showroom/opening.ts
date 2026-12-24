@@ -20,7 +20,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     ceilingGrain: CEILING_FINISH.grain,
     ceilingTint: "clear",
     skylight: "clear",
-    bars: "black",
+    roof: "large",
     floor: "concrete",
     floorColour: FLOORS.concrete.tone,
     floorShine: FLOORS.concrete.shine,

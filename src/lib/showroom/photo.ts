@@ -422,7 +422,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
     uniforms.uMany.value = [lamps, strips.length];
     glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(traced.spots.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
-    roof = roofNumbers(room.plan.rooms, SUN_WAY, options.bars);
+    roof = roofNumbers(room.plan.rooms, SUN_WAY, options.roof);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));
     uniforms.uPanes.value.set(...roof.panes);
     uniforms.uRim.value.set(...roof.rim);
@@ -710,7 +710,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // Whoever comes in by day, or makes the evening one, has the first of the clouds before the sun.
     if (look.sun[1] > 0 && uniforms.uSunLit.value.y <= 0) [came, shone] = [performance.timeOrigin + performance.now(), -1];
     uniforms.uSunLit.value.set(...look.sun);
-    uniforms.uAloft.value.set(...barsOf(look.sun[1] > 0, whiteMetal(options), options.bars));
+    uniforms.uAloft.value.set(...barsOf(look.sun[1] > 0, whiteMetal(options)));
     uniforms.uRails.value.set(...railsOf(whiteMetal(options)));
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood, options.season);
