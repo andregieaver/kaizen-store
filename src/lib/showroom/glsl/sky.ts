@@ -104,7 +104,7 @@ vec3 cloudySky(vec3 d) {
     c = lateSky(d) * (0.86 + 0.4 * smoothstep(0.1, 0.6, textureLod(uClouds, at * 0.13 - 0.5 * uDrift.zw, 5.5).b));
   } else {
     // What veils the sun lies before it, thin and wide, and lights up round it.
-    c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * max(highAt(at), (3.0 * uHazy - 0.36) * near));
+    c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * max(highAt(at), min((3.0 * uHazy - 0.36) * near, 1.4)));
   }
   heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), soft, much, light, deep);
   // How much was measured by its colour. By day a cloud is twice as bright as the blue behind it, so where it looks half white it hides no more than a third.
@@ -239,17 +239,23 @@ ${ON_GLASS}void main() {
   vec3 c = min(cloudySky(d), vec3(200.0));
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), leaf = leafAt(vAside, 0.5 * wide);
-  // Lit from below they would be stripes across a dark sky.
-  if (uSunLit.g <= 0.0) tracks = 0.12;
+  // Lit from below they would be stripes across a dark sky, and against a white one they are what shows that there is glass.
+  tracks = uSunLit.g <= 0.0 ? 0.12 : 2.0;
   vec2 dirt = dirtAt(vAside, 0.5 * wide);
   if (uSunLit.g > 0.0) {
     // Two panes, four faces: a look that slants meets more of the room in them and less of the sky. What it meets is the well, bright with day; a steep one meets the floor.
     float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
     c = c * uBare * past + max(1.5 - 1.2 * abs(d.y), 0.4) * (1.0 - past) * room * vec3(1.0, 0.99, 0.96);
+    // No opening in a roof is of one white. Towards the sun a cloud is thinner and the dust on the glass lights up, and away from it a photograph still shows a little sky.
+    // Nor does a pane let through quite what the next one does: one was cleaned last week, and one is newer than the others.
+    c *= exp2((0.3 + 1.2 * uHazy) * dot(vAside / vHalf.xy, normalize(uSunWay.xz))) * mix(vec3(1.0), vec3(0.62, 0.66, 0.69), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), 23.0)));
   }
   // Against the light dust is a grey veil, silt brown, and a leaf lets a little through. By lamplight they are paler than what is behind them, for they have the light of the room.
+  // It is laid on in pressed light, as a film takes it: reckoned in plain light a sky many times as bright as paper would shine through all of it.
+  c /= room + max(c.r, max(c.g, c.b));
   c *= (1.0 - 0.8 * dirt.x) * (1.0 - dirt.y * vec3(0.94, 0.97, 1.0));
   c = mix(c, dot(c, vec3(0.3333)) * vec3(0.17, 0.10, 0.035), leaf);
+  c *= room / (1.0 - max(c.r, max(c.g, c.b)));
   c += room * (0.09 * dirt.x * vec3(1.0, 0.97, 0.92) + 0.07 * dirt.y * vec3(1.0, 0.9, 0.72) + 0.05 * leaf * vec3(1.0, 0.62, 0.3));
   // The two panes are held apart by a strip of dull metal along their edges: a look that slants meets it above the rubber, and just inside it the green of the glass.
   vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);

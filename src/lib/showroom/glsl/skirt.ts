@@ -1,6 +1,6 @@
 // The skirting at the foot of every wall, and how what stands on the floor meets it (D1080). Part of `glsl/paint.ts`.
 
-import { SKIRT } from "../solid";
+import { LEAF, SKIRT } from "../solid";
 import { f } from "./words";
 
 /** Boards come so long, and their upper edge is rounded by so much. */
@@ -33,13 +33,25 @@ void skirtNear(inout Face s, vec3 p, vec3 n, float wide) {
   s.n += line(top ? SKIRT_THICK - far : SKIRT_HIGH - p.y, ${f(BOARD.round)}, blur.y) * (top ? out_ : vec3(0.0, 1.0, 0.0));
   s.n.y += 0.06 * (texture(uPlaster, q / vec2(2.7, 0.06) + 0.11 * side).r - 0.5);
   if (top) {
-    // Dust lies on it, grey on white paint and pale on dark, and against the wall is a bead of filler, thick here and thin there.
-    s.tone = mix(s.tone, sqrt(vec3(0.30, 0.29, 0.27) * s.tone), 0.08 + 0.32 * rubbed.g) * (1.0 - 0.4 * line(far, 0.0008 + 0.0025 * rubbed.a, blur.y));
+    // Dust lies on it, grey on white paint and hardly paler than the paint on dark: it gets the most light there is, and would glow. Against the wall is a bead of filler, thick here and thin there.
+    s.tone = mix(s.tone, min(sqrt(vec3(0.30, 0.29, 0.27) * s.tone), 1.5 * s.tone + 0.012), 0.08 + 0.32 * rubbed.g) * (1.0 - 0.4 * line(far, 0.0008 + 0.0025 * rubbed.a, blur.y));
   } else {
     // Mops leave a grey haze along the floor, and shoes and hoovers their marks.
     s.tone *= 1.0 - (0.05 + 0.16 * rubbed.g) * exp(-p.y / 0.011);
     s.tone = mix(s.tone, rubOff(s.tone), 0.3 * mark(q, vec2(0.47, 0.035), 0.16, 71 + int(side), 0.0013, wide));
   }
   s.n = normalize(s.n);
+}
+// What a ray needs to know of a wall beside its pieces, so that both stand in a floor that mirrors: the black seal round the service door's leaf and the edge of its frame, and of the
+// skirting the crack under it and the light on its upper edge.
+void wallMet(inout Face s, vec3 p, float wide) {
+  vec2 on;
+  float deep = atDoor(p, on), rim = min(${f(LEAF.wide / 2)} - abs(on.x), ${f(LEAF.high)} - on.y), under = SKIRT_HIGH - p.y;
+  // The nearest line: how far off it is, how broad, and how much of the light it takes, or gives.
+  vec3 edge_;
+  if (rim > ${f(-LEAF.frame)} && deep > 0.0004 && deep < ${f(LEAF.proud + 0.001)}) edge_ = rim > 0.0 ? vec3(rim, 0.0040, 0.94) : vec3(rim + ${f(LEAF.frame)}, 0.0022, 0.3);
+  else if (under > -0.0005) edge_ = p.y < under ? vec3(p.y, 0.0022, 0.8) : vec3(under, ${f(BOARD.round)}, -0.3);
+  else return;
+  s.tone *= 0.96 * (1.0 - edge_.z * line(edge_.x, edge_.y, wide));
 }
 `;

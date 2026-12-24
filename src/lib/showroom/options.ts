@@ -179,6 +179,8 @@ export interface Room {
   workAtIndex(index: number): RoomWork | undefined;
   /** Another light for the room, by the address of its files, or none (D1080). `anyDevice`: from now on, the look is shown even if this device is too weak for it. */
   setLight(url: string | null, anyDevice?: boolean): void;
+  /** Whoever changes the room can come to need its ordinary look at any moment: it is made ready beside the photoreal one (D1080). */
+  prepare(): void;
   /** Which works are sold, by their keys: each gets the sticker over its plaque, and any other loses it. */
   setSold(keys: readonly string[]): void;
   redraw(): void;
@@ -579,7 +581,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
     found.hang = from.hang.slice(0, 60).map((one: RoomHang | null): RoomHang | null => {
       if (!one || typeof one !== "object") return null;
       const pin = one.pin;
-      const placed = pin && (pin.room === 0 || pin.room === 1) && ["west", "north", "east", "south"].includes(pin.wall) && number(pin.s) && number(pin.y);
+      const placed = pin && (pin.room === 0 || pin.room === 1) && ["west", "north", "east", "south", "passage"].includes(pin.wall) && number(pin.s) && number(pin.y);
       const scale = number(one.scale) ? clamp(one.scale, HANG_SCALE.min, HANG_SCALE.max) : 1;
       if (!placed && scale === 1) return null;
       return { ...(placed ? { pin: { room: pin.room, wall: pin.wall, s: pin.s, y: pin.y } } : {}), ...(scale !== 1 ? { scale } : {}) };

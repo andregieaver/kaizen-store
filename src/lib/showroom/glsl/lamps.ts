@@ -161,12 +161,10 @@ vec3 overLamps(vec3 p) {
   }
   return 0.0035 * sum * uLensLit;
 }
-// How a lit strip's light lies over its opal cover, by where on it (a half either way of its middle): brightest along the middle and far less at its edges, a tenth less at its two ends, where the
-// last diodes have no neighbour, and with one joint where two lengths of the profile meet. wide: how much of its length one look covers.
+// How a lit strip's light lies over its milky cover, by where on it (a half either way of its middle): brightest along the middle and next to nothing at its edges, here a little more and there
+// less, with one joint where two lengths of the profile meet, and with an end piece at either end that stays dark. wide: how much of its length one look covers.
 float taped(vec2 q, float wide) {
-  float joint = abs(q.x - 0.1);
-  q *= q;
-  return (1.0 - 3.0 * q.y) * (1.0 - 0.4 * q.x) * min(1.0, 0.5 + joint / (wide + 0.002));
+  return (1.0 - 3.7 * q.y * q.y) * (0.92 + 0.08 * sin(29.0 * q.x + 2.0 * sin(11.0 * q.x))) * min(1.0, 0.5 + abs(q.x - 0.1) / (wide + 0.002)) * clamp(0.5 + (0.48 - abs(q.x)) / (wide + 0.003), 0.05, 1.0);
 }
 bool shines(int stuff) { return stuff == ${id("strip")} || stuff == ${id("lens")}; }
 `;
