@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { openingOptions } from "./opening";
 import { FRAME_LOOKS, LAMP_NAMES, LAMPS, whiteMetal } from "./options";
 import type { MoodKey, RoomOptions, Triple } from "./options";
-import { barsOf, cameraFor, glowOf, LIGHTS, madeOf, onSheet, photoLook, railsOf, tracedColours } from "./photo-look";
+import { barsOf, cameraFor, glowOf, labelTone, LIGHTS, madeOf, onSheet, photoLook, railsOf, tracedColours } from "./photo-look";
 import type { Felt } from "./photo-look";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
 
 /** The photoreal look's camera (D1080): what the owner's dimmers and hues do to a picture, and what they must leave alone. */
 
@@ -210,6 +211,25 @@ describe("the photoreal look's camera", () => {
     const at = (spots: number) => photoLook(room({ mood: "evening", spots })).lens[1];
     expect(at(0)).toBe(0);
     expect(at(LAMPS.spots.level / 2) * 4).toBeCloseTo(at(LAMPS.spots.level), 6);
+  });
+});
+
+describe("a label's card", () => {
+  it("is as grey in a mirror as on its own wall, and told to the tracer as a white one either way: no room needs new light for it", () => {
+    // The shader's own numbers for the label itself.
+    const [r, g, b, from, to] = /s\.tone \*= mix\(vec3\(([\d.]+), ([\d.]+), ([\d.]+)\), vec3\(1\.0\), smoothstep\(([\d.]+), ([\d.]+), uTone\[\d+\]\.g\)\)/.exec(PHOTO_FRAGMENT)!.slice(1).map(Number);
+    const shares = ["#2f2d2b", "#b47d64", "#eeeae3"].map((wallColour) => {
+      const made = madeOf(room({ wallColour })), t = Math.min(1, Math.max(0, (made.wall.tone[1] - from) / (to - from))), pale = t * t * (3 - 2 * t);
+      labelTone(made).forEach((v, i) => expect(v / made.card.tone[i], wallColour).toBeCloseTo([r, g, b][i] + (1 - [r, g, b][i]) * pale, 9));
+      expect(tracedColours(room({ wallColour })).card).toEqual(tracedColours(room({})).card);
+      return pale;
+    });
+    expect([shares[0], shares[2]]).toEqual([0, 1]);
+    expect(shares[1]).toBeGreaterThan(0.05);
+    expect(shares[1]).toBeLessThan(0.95);
+    // And its lettering is laid over that card, not over a white one, as light as the label itself is where the wall is pale.
+    const over = Number(/o\.tone \*= ([\d.]+) \* textureLod\(uCard/.exec(PHOTO_FRAGMENT)![1]), itself = Number(/s\.tone = ([\d.]+) \* texture\(uCard/.exec(PHOTO_FRAGMENT)![1]);
+    madeOf(room({})).card.tone.forEach((v) => expect(Math.abs(over * v - itself)).toBeLessThan(0.02));
   });
 });
 

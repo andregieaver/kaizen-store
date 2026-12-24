@@ -9,7 +9,7 @@ import { madeOf, SCANNED, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { GRAINED, LID, PLANK } from "./glsl/wood";
-import { BENCH, benchesOf, SLAT, solidRoom } from "./solid";
+import { BENCH, benchesOf, SLAT, solidRoom, STUFFS } from "./solid";
 import { standNumbers } from "./straight";
 
 /** The oak of the photoreal look (D1080): the passage's slats and the benches' seats. */
@@ -112,5 +112,10 @@ describe("the passage's black lacquer", () => {
     const body = /float sends\(float f0, float rough, float c\) \{\n([\s\S]+?)\n\}/.exec(PHOTO_FRAGMENT)![1].replace("float a", "const a");
     const sends = (roughness: number, c: number) => new Function("f0", "rough", "c", "pow", body)(mirrors, roughness, c, Math.pow) as number;
     for (const c of [0.05, 0.12, 0.2, 0.5, 1]) expect(LID.sends * sends(LID.rough, c), `seen ${c} straight on`).toBeLessThan(0.45 * sends(rough, c));
+    // Nor does it give back more of the room in a panel beside it or in a mirror floor, where a ray finds it.
+    const [, stuff, from, share] = /if \(stuff == (\d+) && o\.rough > ([\d.]+)\) through \*= ([\d.]+);/.exec(PHOTO_FRAGMENT)!;
+    expect([Number(stuff), Number(share)]).toEqual([STUFFS.indexOf("lacquer"), LID.sends]);
+    expect(Number(from)).toBeGreaterThan(rough);
+    expect(Number(from)).toBeLessThan(LID.rough);
   });
 });
