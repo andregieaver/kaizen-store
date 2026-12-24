@@ -12,6 +12,10 @@ import { FRAME_SINK, GLAZING, HEAD_BACK, HEAD_RADIUS, PASSAGES, PLAQUE, plaquePl
 import type { CeilingKey, Pair, PassageKey, PlaqueKey, RoomBench, Triple } from "./options";
 import { allGlass, glassOf, glassSheets } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
+import { LEAF, leafOf } from "./leaf";
+
+export { LEAF, leafOf } from "./leaf";
+export type { Leaf } from "./leaf";
 
 /** What a sheet is made of. The order is the number the shader and the stored room know each by: add at the end, never between. */
 export const STUFFS = [
@@ -129,11 +133,6 @@ export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.022 };
  */
 export const BENCH = { half: [0.21, 0.8] as Pair, planks: 3, air: 0.021, thick: 0.048, loops: 0.6, out: 0.19, broad: 0.06, tube: 0.02, plate: 0.008, felt: 0.005 };
 /**
- * A service door: its leaf so wide and so high, its lever so high over the floor and so far in from the leaf's edge. The leaf hangs so far behind the wall's face and so high over the
- * floor, in a frame of sheet steel whose face is so broad, stands so far before the wall, and hides so much of it round the opening.
- */
-export const LEAF = { wide: 0.9, high: 2.1, lever: 1.05, in: 0.07, back: 0.01, air: 0.007, frame: 0.055, proud: 0.014, hides: 0.025 };
-/**
  * Its handle, of round steel: half so thick, its bar so far before the leaf and so long from the middle of its neck to that of its return, both ends bent so far round, and the return ending so far
  * before the leaf, as they must where people walk by with sleeves and bags. It stands on a round plate half so wide and so thick; a second one, so much lower, holds the lock.
  */
@@ -219,34 +218,6 @@ export function benchPlace(bench: RoomBench, i: number): Place {
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
   const [x, z]: [Triple, Triple] = bench.turned ? [[0, 0, 1], [-1, 0, 0]] : [[1, 0, 0], [0, 0, 1]];
   return { o: [bench.x + 0.02 * lot(60 + i, 2), 0, bench.z + 0.02 * lot(60 + i, 3)], x: add(times(x, c), times(z, -s)), y: [0, 1, 0], z: add(times(z, c), times(x, s)) };
-}
-
-/** A service door: its wall, how far along that the middle of its leaf is, and to which side its hinges are, where the nearest corner is. */
-export interface Leaf { wall: Wall; at: number; hinge: 1 | -1 }
-/**
- * Where a room has its service door: beside a corner of the first room, on a stretch of wall that no work, plaque or glass comes near. A work that is hung there
- * later has its way: then the door is somewhere else, or there is none. The corners a visitor sees on coming in come first, those behind them last.
- */
-export function leafOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
-  const [room] = plan.rooms;
-  const [west, north, east, south] = wallsOf(room);
-  // Beside a passage there stands a bench before the corner.
-  const far = plan.passage ? 0.7 : 0.35;
-  const corners: [Wall, 1 | -1, number][] = [[east, -1, far], [west, 1, far], ...(plan.passage ? [] : ([[north, 1, 0.35], [north, -1, 0.35]] as [Wall, 1 | -1, number][])), [west, -1, 0.3], [east, 1, 0.3], [south, 1, 0.35], [south, -1, 0.35]];
-  for (const [wall, hinge, off] of corners) {
-    if (allGlass(plan, room, wall.name)) continue;
-    const at = hinge < 0 ? off + LEAF.wide / 2 : wall.length - off - LEAF.wide / 2;
-    const [from, to] = builtStretch(plan, room, wall);
-    if (at - LEAF.wide / 2 < from + 0.2 || at + LEAF.wide / 2 > to - 0.2) continue;
-    const free = plan.placements.every((p) => {
-      if (p.room !== room.index || p.nx !== wall.nx || p.nz !== wall.nz) return true;
-      const middle = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
-      const right = Math.max(p.w / 2, plaquePlace(plaques, p.w, p.h, p.y, CARD.high, p.rows).x + PLAQUE.wide / 2);
-      return middle + right < at - LEAF.wide / 2 - 0.3 || middle - p.w / 2 > at + LEAF.wide / 2 + 0.3;
-    });
-    if (free) return { wall, at, hinge };
-  }
-  return null;
 }
 
 /** The opening in a room's ceiling: half its size each way, and how many panes lie in it from end to end. */

@@ -7,6 +7,7 @@ import { arrival } from "./arrival";
 import { aroundBenches, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Vec3, Work } from "./hanging";
+import { leafOf } from "./leaf";
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
@@ -680,7 +681,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   function viewOfArrival(): Eye {
     // What an open panel leaves of the page; the label stands where the whole page has it.
     const left = { width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h };
-    const { x, z, yaw, pitch } = arrival(plan!, left, (spot) => awayFromBenches(spot.x, spot.z));
+    const { x, z, yaw, pitch } = arrival(plan!, left, (spot) => awayFromBenches(spot.x, spot.z), leafOf(plan!, options.plaques));
     return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 
@@ -1587,7 +1588,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       works: plan ? plan.placements.length : 0,
       rooms: plan ? plan.rooms.map((room) => ({ x: room.x, z: room.z, h: room.h })) : [],
       passage: plan && plan.passage ? { x: plan.passage.x, h: plan.passage.h, length: plan.passage.length } : null,
-      eye: { x: eye.x, z: eye.z, yaw: eye.yaw, open: eyeOpen },
+      eye: { x: eye.x, z: eye.z, yaw: eye.yaw, pitch: eye.pitch, open: eyeOpen },
       pictures: held,
       photo: photo.state(),
       blinds: blindsHung()

@@ -112,7 +112,7 @@ export interface RoomStats {
   works: number;
   rooms: { x: number; z: number; h: number }[];
   passage: { x: number; h: number; length: number } | null;
-  eye: { x: number; z: number; yaw: number; open: number };
+  eye: { x: number; z: number; yaw: number; pitch: number; open: number };
   pictures: Record<number, number>;
   /** Whether the picture on show is the one drawn at rest, as sharp as it comes; and the step "Auto" settled on, with how long a frame took there. */
   atRest: boolean;
