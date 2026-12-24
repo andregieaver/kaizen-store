@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { BARE, builtStretch, freeOnRail, matWidth, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
-import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, BLIND, CORNER_BLIND, WINDOW } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, whiteMetal, BLIND, CORNER_BLIND, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
@@ -37,6 +37,8 @@ export type Building = RoomBase & ReturnType<typeof shapeTools> & {
   /** Whether benches stand in it: not where the photoreal look is to take over, which has none (`SolidChoices` in `solid.ts`). */
   benched: boolean;
 };
+/** How light the rails, the lamps and the bars in the roof are beside black metal. Where the photoreal look is to take over they are white from the start if it paints them so: nothing changes its paint before a visitor's eyes. */
+const fittedShade = ({ benched, options }: Building): number => (!benched && whiteMetal(options) ? 8.4 : 1);
 /** What is made once and kept from one build to the next: the passage's slats, and the picture its lacquer mirrors with the eye that takes it. */
 export interface ShellKept { slatMap: THREE.CanvasTexture | null; passagePicture: THREE.WebGLCubeRenderTarget | null; pictureCamera: THREE.CubeCamera | null }
 
@@ -357,10 +359,11 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   const glazing = instanced(unitBox, barMat, barList.length);
   overCeiling.push(glazing);
   const barTone = new THREE.Color();
+  const fitted = fittedShade(kit);
   barList.forEach(([x, y, z, sx, sy, sz, shade], n) => {
     local.compose(spot.set(x, y, z), noTurn, size.set(sx, sy, sz));
     glazing.setMatrixAt(n, local);
-    glazing.setColorAt(n, barTone.setScalar(shade));
+    glazing.setColorAt(n, barTone.setScalar(shade < 1 ? shade : fitted)); // the rubber under the glass is black either way
   });
   shell.add(glazing);
 
@@ -479,9 +482,10 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
   const fixtures = instanced(unitBox, trackMat, lampsFirst + 3 * count);
   const heads = instanced(headShape, headMat, count);
   const tone = new THREE.Color();
+  const fitted = fittedShade(kit);
   const fixture = (n: number, matrix: THREE.Matrix4, shade: number) => {
     fixtures.setMatrixAt(n, matrix);
-    fixtures.setColorAt(n, tone.setScalar(shade));
+    fixtures.setColorAt(n, tone.setScalar(shade * fitted));
   };
 
   const shadowShape = keep(new THREE.PlaneGeometry(1, 1));
@@ -567,6 +571,7 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     turn.setFromUnitVectors(down, aim);
     local.compose(spot.set(hx, hy, hz), turn, size.set(1, 1, 1));
     heads.setMatrixAt(i, local);
+    heads.setColorAt(i, tone.setScalar(fitted));
     // The stem meets the head where the head is highest: on its side, or on its back when it hangs steeply.
     const steep = -aim.y;
     const joint = hy + Math.min(HEAD_RADIUS / Math.max(Math.sqrt(1 - steep * steep), 1e-3), HEAD_BACK / Math.max(steep, 1e-3));

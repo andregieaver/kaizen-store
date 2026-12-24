@@ -27,14 +27,14 @@ import { FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
-import { CANVAS_EDGES } from "./options";
+import { CANVAS_EDGES, whiteMetal } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { markNumbers, marksOf, switchesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, SUN_WAY, WIDE } from "./photo-look";
+import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, SUN_WAY, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -207,6 +207,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uRim: { value: new THREE.Vector4() },
     uBars: { value: new THREE.Vector4() },
     uAloft: { value: new THREE.Vector4() },
+    uRails: { value: new THREE.Vector4() },
     uHigh: { value: new THREE.Vector2() },
     uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uLaid: { value: new THREE.Vector4() },
@@ -703,7 +704,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // Whoever comes in by day, or makes the evening one, has the first of the clouds before the sun.
     if (look.sun[1] > 0 && uniforms.uSunLit.value.y <= 0) [came, shone] = [performance.timeOrigin + performance.now(), -1];
     uniforms.uSunLit.value.set(...look.sun);
-    uniforms.uAloft.value.set(...barsOf(look.sun[1] > 0));
+    uniforms.uAloft.value.set(...barsOf(look.sun[1] > 0, whiteMetal(options)));
+    uniforms.uRails.value.set(...railsOf(whiteMetal(options)));
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood, options.season);
     const { open, usual, deep, dim, works } = cameraFor(options, look, setup.felt);
