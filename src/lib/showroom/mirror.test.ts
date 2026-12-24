@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { BOUNCES, PLATES, platesLaid } from "./glsl/mirror";
+import { BOUNCES, PLATES, platesLaid, RESTS, ROUGH } from "./glsl/mirror";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom } from "./light-map";
 import type { RoomChoices, Triple } from "./options";
-import { mirrorsOf, SUN_WAY } from "./photo-look";
+import { COATED, mirrorsOf, SUN_WAY } from "./photo-look";
 import { planFor } from "./photo-plan";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
@@ -42,12 +42,17 @@ describe("the job of a room", () => {
     expect(jobOf(WORKS, plain)).not.toHaveProperty("mirrors");
     const both = lightJob(WORKS, { ...plain, floor: "mirror", ceiling: "mirror", ceilingTint: "gold" })!.mirrors!;
     expect(Object.keys(both)).toEqual(["floor", "ceiling"]);
-    // Silver behind glass keeps a tenth to a quarter, and least of the green; gold keeps the blue.
-    for (const share of both.floor!) expect(share).toBeGreaterThan(0.75);
-    for (const share of both.floor!) expect(share).toBeLessThan(0.9);
-    expect(both.floor![1]).toBe(Math.max(...both.floor!));
+    // A floor's coat has hardly a colour; behind glass gold keeps the blue, and plain silver a tenth to a quarter, least of the green.
+    for (const share of both.floor!) expect(share).toBeGreaterThan(0.85);
     expect(both.ceiling![2]).toBeLessThan(0.4);
-    expect(lightJob(WORKS, { ...plain, floor: "mirror" })!.mirrors).toEqual({ floor: both.floor });
+    const { ceiling } = lightJob(WORKS, { ...plain, ceiling: "mirror" })!.mirrors!;
+    for (const share of ceiling!) expect(share).toBeGreaterThan(0.75);
+    for (const share of ceiling!) expect(share).toBeLessThan(0.9);
+    expect(ceiling![1]).toBe(Math.max(...ceiling!));
+    // What the floor is under its coat is told for a mirror floor alone.
+    const { mirrors, coated } = lightJob(WORKS, { ...plain, floor: "mirror" })!;
+    expect([mirrors, coated]).toEqual([{ floor: both.floor }, COATED]);
+    expect(lightJob(WORKS, { ...plain, ceiling: "mirror" })).not.toHaveProperty("coated");
   });
 
   it("is the same room under a mirror floor, piece for piece, and has the ledge's strips to show under a mirror ceiling", () => {
@@ -170,8 +175,8 @@ describe("the camera before a mirror", () => {
     const { plan } = room({ frames: "black", passage: "none" });
     const [one] = plan.rooms;
     const roof = roofNumbers(plan.rooms, SUN_WAY);
-    // Down at the floor in the middle of the room, away from the sun's own patch.
-    const down: View = { eye: [one.cx + 1.2, 1.6, one.cz + 2.2], ahead: [0, -0.8, -0.6], right: [1, 0, 0], up: [0, 0.6, -0.8], half: [0.8, 0.5] };
+    // Down at the floor in the middle of the room, away from the sun's own patch, and close enough to see little but the roof's opening in it: under its coat it is stone, and shows half of it.
+    const down: View = { eye: [one.cx + 1.2, 1.6, one.cz + 2.2], ahead: [0, -0.8, -0.6], right: [1, 0, 0], up: [0, 0.6, -0.8], half: [0.35, 0.22] };
     const [plain, mirror] = [closesFor(down, roof, SUN_WAY), closesFor(down, roof, SUN_WAY, 0, [true, false])];
     expect(mirror).toBeGreaterThan(plain);
     // By a mirror ceiling, too, what lies on the floor counts twice for whoever looks up at it.
@@ -180,9 +185,25 @@ describe("the camera before a mirror", () => {
   });
 });
 
+it("has a floor that mirrors little at one's feet and nearly all far off, and is sharp where things stand on it", () => {
+  // How much its coat throws back of a look so many degrees from straight down, as any polish does (coatOf).
+  const coat = (degrees: number) => COATED.mirrors + (1 - COATED.mirrors) * (1 - Math.cos((degrees * Math.PI) / 180)) ** 5;
+  expect(coat(0)).toBeLessThan(0.4);
+  expect(coat(75)).toBeGreaterThan(0.45);
+  expect(coat(88)).toBeGreaterThan(0.85);
+  // Half of the light from a thing so far off, there and back at twice the slope, lies within so many metres of where it would be in a floor without a flaw.
+  const off = (far: number) => 2 * ROUGH.floor * far;
+  expect(off(0.1)).toBeLessThan(0.001);
+  expect(off(3)).toBeGreaterThan(0.01);
+  expect(off(3)).toBeLessThan(0.025);
+  // And a long straight line there swims by a few millimetres.
+  expect(2 * RESTS * 3).toBeGreaterThan(0.003);
+  expect(2 * RESTS * 3).toBeLessThan(0.01);
+});
+
 it("tints a mirror as its owner chose, and a floor that is none not at all", () => {
   const options = openingOptions({ works: WORKS, options: { floor: "mirror", floorTint: "smoke" } });
-  expect(mirrorsOf(options).floor![0]).toBeLessThan(0.35);
+  expect(mirrorsOf(options).floor![0]).toBeLessThan(0.4);
   expect(mirrorsOf(openingOptions({ works: WORKS, options: { floor: "oak", floorTint: "smoke" } }))).toEqual({});
 });
 

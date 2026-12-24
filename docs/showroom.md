@@ -119,6 +119,15 @@ designs come later.
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
   look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
+- **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from plate to
+  plate, up to seven times, and only in rooms that have one. The ceiling is clear silvered glass, 4 mm thick, whose upper face gives a second, faint image. The floor is
+  dark stone under a clear coat, for people took a floor that threw back all it was shown for the room's own picture upside down: it mirrors a third of the light at one's
+  feet and nearly all of it far off (`coatOf()`, `COATED` in `photo-look.ts`), and under the coat lie the stone's own light and the shadows on it (`stoneOf()`). Each plate leans by up to a fifth of a
+  degree and waves a little, and they are laid so that none at a wall is a sliver (`platesLaid()`). What stands on the floor is sharp in it, and all is softer the further it is
+  from it; at rest every dot of a picture looks aside alike by that softness, so it never shows as grain. A week's wear (`wear.webp`) blurs what is mirrored rather than lying over it. The sun by way of the floor is worked out live
+  (`sunHere()`); for all else the tracer puts mirrored copies of the lamps beyond the mirror (`Mirrored` in `services/light/trace.py`), because a ray never finds a lamp in a
+  mirror by chance: against brute force the light agrees within about 2 %. It lays the same coated stone, whose numbers the job of a room with a mirror floor brings along (`coated`), and only such a room's key has them. The garden in a mirror is drawn once more from the eye behind it (`mirrored-eye.ts`), as sharp
+  as in the window; a phone draws it only at rest. A mirror floor changes no piece of the room; a mirror ceiling adds the LED strips' own light on the ledge, which only its mirror shows.
 - **On a walk** the photoreal room is drawn with at most one straight ray a dot, only where a visitor sees the room mirrored, and nothing left to chance: what a dull floor mirrors is drawn first at half the size,
   blurred as the floor is rough, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
   each room, a blurred one and a sharper one for what lies near (`glsl/round.ts`), drawn when the room is hung or its light changes: so a dark wall is as dark

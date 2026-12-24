@@ -280,7 +280,7 @@ void main() {
   }
   bool window_ = ${is("window")}, pane = window_ || ${is("pane")};
   int silver = -1;
-  Plate plate = Plate(N, vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
+  Plate plate = Plate(N, vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 0.0);
   vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
   // What is looked at. Of a work its own parts tell what they are made of, below, and the small picture of dull mirrors is of the floor alone.
 #if defined(WORK) || defined(DULL)
@@ -301,7 +301,7 @@ void main() {
 #endif
   } else {
     // A mirror: what is seen of it itself is what lies on it.
-    plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
+    plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)));
     s.tone = plate.dust;
   }
 #endif
@@ -369,7 +369,7 @@ void main() {
 #ifndef WORK
 #ifndef DULL
 #ifdef BENCHES
-  if (${is("floor")} && silver < 0) L *= standing(vPlace, wide);
+  if (${is("floor")}) L *= standing(vPlace, wide);
 #endif
 #endif
   if (silver < 0 && (${RELIEF_STUFFS})) L *= turnedTo(vPlace, N, s.n, L);
@@ -447,7 +447,7 @@ void main() {
   outGleam = vec3(0.0);
 #endif
   vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
-  float rough = s.rough, f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
+  float rough = max(s.rough, sqrt(plate.spreads)), f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
   // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it goes on showing what it did in the ordinary look.
   bool lined = uPassageLit > 0.0 && ${is("lacquer")};
@@ -516,11 +516,11 @@ void main() {
         if (more >= 1.0 - takes) break;
       }
       // Black lacquer shows a room almost as sharp as a mirror does. Only another panel seen in it has edges nobody misses, and what that one mirrors would be lost there.
-      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, wide + reach * uDot, past) : 1.0;
+      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
+      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, mirrored ? cone : wide + reach * uDot, past) : 1.0;
       // What stands on a mirror ends in its own image: there is no going by between the two, nor back out from under it.
       if (met.far < 8.0 * (wide + reach * uDot) || abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
       by = takes < 1.0;
-      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
       there = stuff != ${id("pane")} && stuff != ${id("window")};
     }
 #endif
@@ -688,7 +688,7 @@ void main() {
 #ifdef MIRRORS
     else if (silver >= 0) {
       d = reflect(-v, n);
-      if (silver == 0 ? d.y <= 0.0 : d.y >= 0.0) break;
+      d.y = silver == 0 ? abs(d.y) : -abs(d.y);
       through *= plate.leaves;
       passed++;
       shown = first ? silver : 2;
@@ -825,6 +825,7 @@ uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
 uniform int uIn;                     // the mirror they are seen in: 0 the floor, 1 the ceiling; -1 for the letters themselves
 uniform vec2 uHigh;
 uniform vec3 uEye;
+uniform float uFrame;
 precision highp int;
 precision highp sampler2D;
 ${DICE}${PLATES_LIE}
@@ -851,7 +852,8 @@ void main() {
   if (uIn >= 0) {
     // As the plate they are seen in lies, and as much deeper as its glass is thick.
     vec3 n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), on = mix(uEye, vec3(p.x, 2.0 * high - p.y, p.z), (uEye.y - high) / (uEye.y + p.y - 2.0 * high));
-    vec2 lean = slopeOf(uIn, inPlates(uIn, on.xz));
+    // At rest they stray from picture to picture as all else does that is seen in it (0: on the move).
+    vec2 lean = slopeOf(uIn, inPlates(uIn, on.xz)) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, alike(uFrame));
     vec3 leans = n + vec3(lean.x, 0.0, lean.y);
     float c = abs(normalize(uEye - on).y);
     p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans + aside(uIn, c) * c * n;
@@ -912,7 +914,7 @@ void main() {
     float far = length(d), c = dot(d, n) / far;
     if (meets(on + n * 0.0006, d / far, far - 0.01, true, met)) discard;
     wide = (distance(uEye, on) + far) * uDot;
-    leaves = plateOf(uIn, on, n, c, max(fwidth(on.xz), vec2(wide))).leaves;
+    leaves = leavesOf(uIn, inPlates(uIn, on.xz), max(c, 0.03), max(fwidth(on.xz), vec2(wide)));
   }
 #endif
   if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {

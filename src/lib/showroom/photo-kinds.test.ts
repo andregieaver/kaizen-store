@@ -36,10 +36,10 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(longest(plain, ground)).toBeLessThan(10_400);
     expect(longest(plain, things)).toBeLessThan(21_200);
     expect(longest(plain, hung)).toBeLessThan(17_900);
-    expect(longest(all, walls)).toBeLessThan(19_700);
-    expect(longest(all, things)).toBeLessThan(25_500);
-    expect(longest(all, hung)).toBeLessThan(20_700);
-    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(11_200);
+    expect(longest(all, walls)).toBeLessThan(19_000);
+    expect(longest(all, things)).toBeLessThan(24_400);
+    expect(longest(all, hung)).toBeLessThan(19_600);
+    expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(10_000);
     // What a visitor sees the room in: it takes fifteen to twenty seconds, and comes in softly.
     expect(longest(plain, { GLOSS: 1 })).toBeLessThan(31_000);
     expect(longest(plain, { WORK: 1 })).toBeLessThan(29_800);
