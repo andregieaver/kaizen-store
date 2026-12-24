@@ -81,7 +81,7 @@ designs come later.
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`); sockets, a
   thermostat, a detector, a slot for the air. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
   usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and an uneven crack at the floor. It ends against the door's
-  frame, in the post of a window, and shows its end where the wall opens to the other room, whose plaster goes straight down to the floor. What a floor or lacquer mirrors of it, and of the
+  frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
   door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`). Before it the walls ended over a dark gap,
   and people who looked but once named that black line first. No benches yet: people who looked but once took ours for a model in a room they otherwise believed, so neither
   this look nor the room it takes over from has any (`SolidChoices.benches`, `benched` in `room.ts`), while the ordinary look keeps its own. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two

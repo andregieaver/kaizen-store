@@ -2,7 +2,7 @@
 
 import { MARKS } from "../marks";
 import { RAIL_OFFSET } from "../options";
-import { LEAF, LEDGE, LEVER } from "../solid";
+import { LEAF, LEDGE, LEVER, SKIRT } from "../solid";
 import { DOOR_NEAR } from "./door";
 import { SKIRTING } from "./skirt";
 import { f, id, is } from "./words";
@@ -18,6 +18,8 @@ vec4 wallsAt(vec3 p) { return uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] 
 // How far a place is from the four corners of its room, and the way the wall there faces: the nearest one.
 float cornerAt(vec3 p, vec3 n, out vec3 to) {
   vec4 w = wallsAt(p), off = vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z);
+  // In a passage that is painted as the rooms are: from its own two walls.
+  if (!LINED && abs(p.x) < uDoor.x - 0.001 && p.z < uDoor.z + ${f(SKIRT.thick / 2)} && p.z > uDoor.w - ${f(SKIRT.thick / 2)}) off = vec4(p.x + uDoor.x, uDoor.x - p.x, vec2(9.0));
   if (abs(n.x) > 0.5) off.xy = vec2(9.0);
   if (abs(n.z) > 0.5) off.zw = vec2(9.0);
   float d = min(min(off.x, off.y), min(off.z, off.w));
@@ -162,7 +164,7 @@ vec2 mended(vec3 p, vec3 a, out float lot) {
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   vec2 on;
   float deep = atDoor(p, on), beside_ = besideDoor(on, deep);
-  // The plaster in the way through to the other room, which has no skirting.
+  // In the way through to the other room.
   bool jamb = p.z < uDoor.z - 0.002 && p.z > uDoor.w + 0.002;
   // At rest the looks fall all over a dot, and the mean of them is right by itself.
   vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : fwidth(on);
@@ -171,7 +173,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   if (beside_ < 0.0005 && deep > 0.0004) { doorNear(s, p, n, on, deep, thin, wide); return; }
   // And so with the skirting, which stands out from the wall: of a dot half of which is wall the middle can lie on either.
   vec3 to;
-  if (p.y < SKIRT_HIGH + 0.02 && !jamb && (n.y > 0.5 || cornerAt(p, vec3(0.0, 1.0, 0.0), to) > 0.5 * SKIRT_THICK)) { skirtNear(s, p, n, wide); return; }
+  if (p.y < SKIRT_HIGH + 0.02 && !(LINED && jamb) && (n.y > 0.5 || cornerAt(p, vec3(0.0, 1.0, 0.0), to) > 0.5 * SKIRT_THICK)) { skirtNear(s, p, n, wide); return; }
   bool over = abs(n.y) > 0.5;
   if (!over && p.y > uHigh.y + 0.0005) { wellNear(s, p, n); return; }
   float side, grain = uFine[stuff].y;
@@ -276,7 +278,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float foot = exp(-p.y / 0.09), busy = max(door < 9.0 ? exp(-door / 0.8) : 0.0, exp(-3.0 * beside_));
   s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * foot - (0.012 + 0.016 * full) * exp(-p.y / 0.5);
   // Over the skirting it is a little in the shade of the filler there.
-  if (!jamb) s.tone *= 1.0 - 0.25 * line(p.y - SKIRT_HIGH, 0.002, thin.y);
+  if (!(LINED && jamb)) s.tone *= 1.0 - 0.25 * line(p.y - SKIRT_HIGH, 0.002, thin.y);
   bool cart = p.y > 0.25 && p.y < 0.75;
   if (p.y < 0.75 + 0.35 * busy) s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), (cart ? 0.11 : 0.22) * mark(q, vec2(0.62, 0.25), (cart ? 0.17 : 0.10) + 0.3 * busy, 54 + int(side), cart ? 0.0045 : 0.0011, wide));
   s.n = normalize(s.n);

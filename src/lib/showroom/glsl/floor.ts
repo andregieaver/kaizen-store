@@ -122,11 +122,18 @@ vec3 tileOf(vec3 whole, float grain, bool pale) {
   return pale ? 2.0 * whole - stone : stone;
 }
 
-// How far off the skirting of the nearest wall of its room is. Where the passage opens there is none, nor before the service door, where its leaf and all who come through it keep the floor clean.
+// A passage that is lined has no skirting. One that is painted as the rooms are has theirs, right through.
+#if defined(LACQUER) || defined(SLATS)
+const bool LINED = true;
+#else
+const bool LINED = false;
+#endif
+// How far off the skirting of the nearest wall of its room is. Where a lined passage opens there is none, nor before the service door, where its leaf and all who come through it keep the floor clean.
 float toWall(vec2 q) {
   bool pair = uWalls[1].y > uWalls[1].x, further = pair && q.y < uWalls[1].w, open = pair && abs(q.x) < 1.1;
   vec4 room = uWalls[further ? 1 : 0];
   float far = min(min(q.x - room.x, room.y - q.x), min(open && !further ? 9.0 : q.y - room.z, open && further ? 9.0 : room.w - q.y));
+  if (!LINED && open && q.y < uWalls[0].z && q.y > uWalls[1].w) far = 1.1 - abs(q.x);
   vec2 on;
   float deep = atDoor(vec3(q.x, 0.0, q.y), on);
   return far < -0.02 ? 9.0 : far - ${f(SKIRT.thick)} + max(0.3 - deep, 0.0) * smoothstep(${f(LEAF.wide / 2 + LEAF.frame)}, ${f(LEAF.wide / 2 - 0.1)}, abs(on.x));
