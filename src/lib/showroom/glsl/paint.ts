@@ -142,7 +142,7 @@ float mark(vec2 q, vec2 cell, float often, int k, float thin, float wide) {
 }
 // The grey that rubs off on paint. On dark paint it is paler than that, but not by much, or every scuff on it would be a white dash.
 vec3 rubOff(vec3 tone) { return min(vec3(0.16, 0.155, 0.15), 2.1 * tone); }
-// What shoes, carts and hoovers leave low on a wall and on its skirting: one is long and faint, the next short and bent, another a mere spot that shines less than the paint, and no two are
+// What shoes, carts and hoovers leave low on a wall, on its skirting and on a door: one is long and faint, the next short and bent, another a mere spot that shines less than the paint, and no two are
 // alike. cell: how large the places are where one can be; often: in how many of them there is one. x: how much of a dot has taken their colour; y: how much of it they rubbed.
 vec2 scuffed(vec2 q, vec2 cell, float often, int k, float wide) {
   vec2 at = q / cell;
@@ -231,8 +231,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   float corner = cornerAt(p, n, to, before);
   if (p.y < 0.03 && n.y < 0.5) s.tone *= 1.0 - crack(p.x + p.z, p.y, thin.y, wide);
   // The wall goes on behind the frame, and the middle of a dot half of which is wall can lie there: it is wall. And so with the skirting, which stands out from the wall.
-  if (beside_ < 0.0005 && deep > 0.0004) { doorNear(s, p, n, on, deep, thin, wide); return; }
-  bool board = p.y < SKIRT_HIGH + 0.02 && !(LINED && jamb) && (n.y > 0.5 || before > 0.5 * SKIRT_THICK);
+  bool leaf = beside_ < 0.0005 && deep > 0.0004, board = !leaf && p.y < SKIRT_HIGH + 0.02 && !(LINED && jamb) && (n.y > 0.5 || before > 0.5 * SKIRT_THICK);
   if (!over && uDoor.x > 0.0) {
     if (jamb) {
       bool south = p.z > 0.5 * (uDoor.z + uDoor.w);
@@ -244,13 +243,14 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
       out_ = off.x > off.y ? vec3(-sign(p.x), 0.0, 0.0) : vec3(0.0, -1.0, 0.0);
     }
   }
-  // Marks are where people pass, by the opening and by the door, and hardly one anywhere else.
+  // Marks are where people pass, by the opening and by the door, and most of all at that one's foot, which shoes and trolleys hold open; hardly one anywhere else.
   if (!over && p.y < 1.04) {
-    float often = board ? 0.16 : (0.03 + 0.5 * max(exp(-door / 0.4), exp(-4.0 * beside_))) * smoothstep(1.05, 0.3, p.y);
-    vec2 left = scuffed(q, board ? vec2(0.47, 0.035) : vec2(1.1, 0.26), often, 54 + int(side), wide);
+    float often = leaf ? 0.5 * smoothstep(0.6, 0.12, p.y) : board ? 0.16 : (0.03 + 0.5 * max(exp(-door / 0.4), exp(-4.0 * beside_))) * smoothstep(1.05, 0.3, p.y);
+    vec2 left = scuffed(q, leaf ? vec2(0.5, 0.16) : board ? vec2(0.47, 0.035) : vec2(1.1, 0.26), often, 54 + int(side), wide);
     s.tone = mix(s.tone, rubOff(s.tone), 0.28 * left.x);
     s.rough *= 1.0 + 0.15 * left.y;
   }
+  if (leaf) { doorNear(s, p, n, on, deep, thin, wide); return; }
   if (board) { skirtNear(s, p, n, to, corner, wide); return; }
   if (!over && p.y > uHigh.y + 0.0005) { wellNear(s, p, n); return; }
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
