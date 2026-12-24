@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   BARE,
+  BENCH_ASIDE,
   BENCH_BERTH,
+  BENCH_CLEAR,
   BENCH_HALF,
   FRAMES,
   HANGING,
   HUNG_CLOSE,
   aroundBenches,
+  benchesOf,
   besideBenches,
   builtStretch,
   clearWalk,
@@ -304,6 +307,61 @@ describe("a walk and the benches in its way (D1080)", () => {
     expect(besideBenches(stood, 0.3, 0.2, 0, 1).z).toBeLessThan(-BENCH_HALF[1] - BENCH_BERTH);
     expect(besideBenches(stood, 0.3, 0.2).x).toBeGreaterThan(BENCH_HALF[0] + BENCH_BERTH);
     expect(besideBenches(stood, 1.4, 0.2)).toEqual({ x: 1.4, z: 0.2 });
+  });
+});
+
+describe("where a bench stands by itself (D1080)", () => {
+  const works = (n: number, w = 0.6) => Array.from({ length: n }, () => outerSize(w, 0.8, FRAMES.black));
+  // From a bench to a place on the floor, or to a work's stretch of wall.
+  const from = (bench: { x: number; z: number }, p: { x: number; z: number }, wide = 0, far = 0) =>
+    Math.hypot(Math.max(0, Math.abs(p.x - bench.x) - BENCH_HALF[0] - wide), Math.max(0, Math.abs(p.z - bench.z) - BENCH_HALF[1] - far));
+  const nearest = (plan: ReturnType<typeof planHanging>) =>
+    Math.min(...benchesOf(plan).flatMap((bench) => plan.placements.map((work) => from(bench, work, (Math.abs(work.nz) * work.w) / 2, (Math.abs(work.nx) * work.w) / 2))));
+
+  it("stands in the middle of a single room, and two in a long one, away from every work and from where each is looked at", () => {
+    for (const n of [1, 6, 12, 20, 30, 40]) {
+      const plan = planHanging(works(n));
+      const [room] = plan.rooms;
+      const benches = benchesOf(plan);
+      expect(benches.map(({ x, z }) => [x, z])).toEqual((room.z > 13 ? [-room.z / 5, room.z / 5] : [0]).map((z) => [0, z]));
+      expect(nearest(plan)).toBeGreaterThan(2);
+      for (const work of plan.placements) for (const bench of benches) expect(from(bench, standpoint(work, room, VIEWS.desktop))).toBeGreaterThan(0.5);
+    }
+  });
+
+  it("stands beside the way through where there is a passage: one in each room, never nearer than a metre and a half to a work", () => {
+    for (const n of [2, 6, 12, 20, 30]) for (const w of [0.6, 1.4]) {
+      const plan = planHanging(works(n, w), { rooms: 2 });
+      const benches = benchesOf(plan);
+      expect(benches.map(({ z }) => z)).toEqual(plan.rooms.map(({ cz }) => cz));
+      for (const { x, inTheWay } of benches) {
+        expect(Math.abs(x)).toBe(BENCH_ASIDE);
+        expect(inTheWay).toBe(true);
+      }
+      // A visitor walks down the middle of the passage and on, past both of them.
+      expect(BENCH_ASIDE - BENCH_HALF[0]).toBeGreaterThan(BENCH_BERTH);
+      expect(nearest(plan)).toBeGreaterThanOrEqual(BENCH_CLEAR);
+    }
+  });
+
+  it("stands on the side where nobody has to stand to look at a work, and by itself on neither in particular", () => {
+    // A large work in the middle of one side wall is looked at from where a bench on that side would stand.
+    for (const wall of ["west", "east"] as const) {
+      const plan = planHanging([{ ...outerSize(2.2, 1.6, FRAMES.black), pin: { room: 0, wall, s: 0, y: 1.5 } }, { ...works(1)[0], pin: { room: 1, wall: "north", s: 0, y: 1.5 } }], { rooms: 2 });
+      expect(benchesOf(plan)[0].x).toBe(wall === "west" ? BENCH_ASIDE : -BENCH_ASIDE);
+      // Two empty side walls: one to the right, the other to the left.
+      expect(benchesOf(plan)[1].x).toBe(-BENCH_ASIDE);
+    }
+  });
+
+  it("is left out of a room too small for it", () => {
+    const small = (x: number, z: number) => ({ rooms: [{ ...planHanging([]).rooms[0], x, z }], passage: null, placements: [] });
+    expect(benchesOf(small(3.6, 4.7))).toHaveLength(1);
+    expect(benchesOf(small(3.4, 4.7))).toEqual([]);
+    expect(benchesOf(small(3.6, 4.5))).toEqual([]);
+    const two = planHanging([], { rooms: 2 });
+    expect(benchesOf(two)).toHaveLength(2);
+    expect(benchesOf({ ...two, rooms: two.rooms.map((room) => ({ ...room, x: 5.6 })) })).toEqual([]);
   });
 });
 

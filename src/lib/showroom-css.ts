@@ -9,9 +9,8 @@ import { SHOWROOM_STICKER_RED } from "./showroom-choices";
  * floor; under it the heading, the words and Enter, in the page's own fonts and the theme's button. The room over the page
  * (`dialog.kfs-room`): the 3D picture edge to edge, and over it dark glass that reads on any wall: Leave and the cart at the top, the
  * work's label at the foot of a phone and as a card beside the work on a wide screen. Inside the room the theme's accent is the glass's
- * light ink, so the store's own button (filled or outlined) reads on it. Nothing like a film's grain lies over the picture: the owner
- * wants none one can see. A visitor who asks for less motion gets no fades. A work that is sold has a red sticker with the owner's
- * words (D1052): under it on the still picture, in its label in the room.
+ * light ink, so the store's own button (filled or outlined) reads on it. A visitor who asks for less motion gets no moving grain and no
+ * fades. A work that is sold has a red sticker with the owner's words (D1052): under it on the still picture, in its label in the room.
  * A showroom with dates its works can be bought between says them under its words (`.kfs-dates`, D1053).
  */
 export const SHOWROOM_CSS = `
@@ -63,6 +62,8 @@ dialog.kfs-room::backdrop{background:#14120f}
 .kfs-lens{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;transition:opacity .5s ease,visibility .5s}
 .kfs-lens[data-gone]{opacity:0;visibility:hidden}
 .kfs-lens::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 78% 78% at 50% 50%,rgba(14,10,7,0) 52%,rgba(14,10,7,.08) 78%,rgba(14,10,7,.22) 100%)}
+.kfs-grain{position:absolute;inset:-128px;background-repeat:repeat;animation:kfs-grain .9s steps(1,end) infinite}
+@keyframes kfs-grain{0%{transform:translate(0,0)}12%{transform:translate(-61px,37px)}25%{transform:translate(43px,-89px)}37%{transform:translate(-17px,71px)}50%{transform:translate(97px,23px)}62%{transform:translate(-83px,-53px)}75%{transform:translate(29px,101px)}87%{transform:translate(-109px,-11px)}}
 .kfs-veil{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:2rem;text-align:center;background:#14120f;transition:opacity .7s ease}
 .kfs-veil p{margin:0;font-size:.74rem;letter-spacing:.24em;text-transform:uppercase;color:var(--kfs-soft)}
 .kfs-veil[data-gone]{opacity:0;pointer-events:none}
@@ -129,6 +130,7 @@ padding:.9rem calc(.4rem + env(safe-area-inset-right)) calc(.95rem + env(safe-ar
 .kfs-set form{align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){
+.kfs-grain{animation:none}
 .kfs-veil,.kfs-lens,.kfs-hint,.kfs-toast{transition:none}
 }
 `;

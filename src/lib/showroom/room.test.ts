@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { arrival } from "./arrival";
 import { HANGING, lensFor } from "./hanging";
-import { leafOf } from "./leaf";
 import type { Room, SafeArea } from "./options";
 
 // Where a visitor stands and looks is tested, not what is drawn: the graphics card, the browser's pens and the photoreal look, which has the room here, are stood in for.
@@ -54,18 +53,17 @@ const PANEL: SafeArea = { ...LABEL, right: 392 };
 const UPRIGHT: SafeArea = { left: 14, right: 14, top: 65, bottom: 188 };
 const LYING: SafeArea = { ...UPRIGHT, bottom: 167 };
 
-/** Where the visitor stands and how they look; and where on the page they see what is straight before their eyes, from its middle. */
+/** Where the visitor stands and how they look; and where on the page they see what is straight ahead of them, from its middle. */
 function seen(room: Room) {
-  const { x, z, yaw, pitch } = room.describe().eye;
-  const ahead = room.screenOf({ x: x - Math.sin(yaw) * Math.cos(pitch), y: HANGING.eyeHeight + Math.sin(pitch), z: z - Math.cos(yaw) * Math.cos(pitch) })!;
-  return { x, z, yaw, pitch, across: ahead.x - page.width / 2, down: ahead.y - page.height / 2 };
+  const { x, z, yaw } = room.describe().eye;
+  const ahead = room.screenOf({ x: x - Math.sin(yaw), y: HANGING.eyeHeight, z: z - Math.cos(yaw) })!;
+  return { x, z, yaw, across: ahead.x - page.width / 2, down: ahead.y - page.height / 2 };
 }
 /** The place `arrival.ts` finds for that screen in the room as it hangs. */
 function best(room: Room, width: number, corner?: boolean) {
   const { height } = page;
-  const on = { width, height, focal: height / (2 * Math.tan((lensFor(page.width, height) * Math.PI) / 360)), corner };
-  const { x, z, yaw, pitch } = arrival(room.plan()!, on, undefined, leafOf(room.plan()!, "beside"));
-  return { x: expect.closeTo(x, 6), z: expect.closeTo(z, 6), yaw: expect.closeTo(yaw, 6), pitch: expect.closeTo(pitch, 6) };
+  const { x, z, yaw } = arrival(room.plan()!, { width, height, focal: height / (2 * Math.tan((lensFor(page.width, height) * Math.PI) / 360)), corner });
+  return { x: expect.closeTo(x, 6), z: expect.closeTo(z, 6), yaw: expect.closeTo(yaw, 6) };
 }
 
 beforeEach(() => {
@@ -103,13 +101,13 @@ describe("what an open panel leaves of the page", () => {
     const room = await opened(1440, 900);
     room.setSafeArea(LABEL);
     wait(2000);
-    const there = { x: 1, z: -1, yaw: 2, pitch: 0 };
+    const there = { x: 1, z: -1, yaw: 2 };
     void room.stand(there);
     wait(600);
     expect(seen(room).x).not.toBeCloseTo(there.x, 1);
     room.setSafeArea(PANEL);
     wait(8000);
-    expect(seen(room)).toEqual({ x: expect.closeTo(1, 6), z: expect.closeTo(-1, 6), yaw: expect.closeTo(2, 6), pitch: expect.closeTo(0, 6), ...beside });
+    expect(seen(room)).toEqual({ x: expect.closeTo(1, 6), z: expect.closeTo(-1, 6), yaw: expect.closeTo(2, 6), ...beside });
   });
 
   it("is so for whoever left with the panel open and comes back: a page that is not shown has no panel, and says so to a room that sleeps", async () => {

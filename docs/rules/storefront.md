@@ -1145,7 +1145,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - **The plan decides what hangs** (`planHanging()` with `garden`, `corners` and `second`, the second room being the first in a
   mirror): nothing on glass, and `builtStretch()` says how much of a wall is built. A new kind of glass is added there first,
   with its test in `hanging.test.ts`, then drawn.
-- The roof's glass is clear as it comes and `tinted` by the look's `skylight`; the room's tables (`SKYLIGHTS`, `SEASONS`,
+- The roof's glass is clear as it comes and `tinted` by the look's `skylight`; the room's tables (`SKYLIGHTS`, `ROOFS`, `SEASONS`,
   `BLINDS`) are held to the look's names by `showroom.test.ts`.
 - The garden is drawn by the engine as the prototype drew it. Change how it looks in `garden.ts` and its shaders, and compare
   pictures before and after: it has no unit test of its look.
@@ -1180,7 +1180,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   `"slats"` by name must stay right for a passage that is neither.
 - With the switch off nothing may change: compare the engine's pictures with the released engine's before a release.
 
-## Showroom: the sky and a frameless canvas (D1074, D1076, `src/lib/showroom/sky.ts`, `cloudForm()`, `SKY_CLOUDS`, `GLAZING`, `FRAMES`, `CANVAS_EDGES`, `docs/showroom.md` S13, S14)
+## Showroom: the sky and a frameless canvas (D1074, D1076, `src/lib/showroom/sky.ts`, `cloudForm()`, `SKY_CLOUDS`, `ROOFS`, `FRAMES`, `CANVAS_EDGES`, `docs/showroom.md` S13, S14)
 
 - Where the clouds stand is told once, in `sky.ts`: `cloudForm()` and `cloudPass()` in code, and the same word for word for the
   shaders (`CLOUD_FORM`). The roof glass (`SKY_CLOUDS`), the garden's cloud shadows (`gCloud()`) and the sun through the garden's
@@ -1197,8 +1197,11 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   side beyond its base. At each height only `cloudForm()` is asked again; the smaller shapes (`skyLumps()`) are the base's.
   Asking everything again cost a third more for nothing seen. Straight up nothing more is asked. The small high clouds are
   separate puffs (`skyPuffs()`), each coming and going by itself.
-- The skylight's bars are one table (`GLAZING`): their shapes in `ceilings()` and their shadow on the floor (`uRoofBars`) are
-  both made from it. They are the rails' metal (`barMat`), lit by the sky on their sides (`BAR_LIT`).
+- How the skylight's glass is divided is the look's `roof` (D1080): `large` panes, two side by side, or `narrow` ones close together
+  between rafters. The bars of each are one row of one table (`ROOFS`), and `panesAlong()` counts the panes: the shapes in `ceilings()`
+  and `solidRoom()`, the shadows on the floor (`uRoofBars`, `roofNumbers()`) and what lies on the photoreal glass (`uGlazed`) are all made from it. A page that says no
+  `roof` has large panes: another division is another light to trace.
+  The bars are the rails' metal (`barMat`), lit by the sky on their sides (`BAR_LIT`).
 - `SHOWROOM_FRAMES` holds `canvas`, the engine's `FRAMES.canvas` with no bar: every work hangs at its own size as a canvas on
   its stretcher (`stretched()`), with the weave and no glass whatever the look's `surface` says. Both panels leave *A work is
   seen* out while it is chosen, and the still picture draws no frame (`stillOf()`, `frameless`). A single work sold without a

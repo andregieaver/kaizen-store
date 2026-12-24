@@ -45,6 +45,8 @@ export const SHOWROOM_LIVE_KEYS = [
   "lens",
   "skylight",
   "skylights",
+  "roof",
+  "roofs",
   "windows",
   "windowsHint",
   "glass",

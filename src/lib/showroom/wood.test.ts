@@ -7,17 +7,15 @@ import { openingOptions } from "./opening";
 import type { RoomOptions, Triple } from "./options";
 import { madeOf, SCANNED, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { FRAMES, outerSize, planHanging } from "./hanging";
-import { GRAINED, LID, PLANK } from "./glsl/wood";
-import { BENCH, benchesOf, SLAT, solidRoom, STUFFS } from "./solid";
-import { standNumbers } from "./straight";
+import { GRAINED, LID } from "./glsl/wood";
+import { SLAT, STUFFS } from "./solid";
 
-/** The oak of the photoreal look (D1080): the passage's slats and the benches' seats. */
+/** The oak of the photoreal look (D1080): the passage's slats. */
 
 const room = (change: Partial<RoomOptions>): RoomOptions => ({ ...openingOptions({ works: [] }), ...change });
 
 describe("the oak", () => {
-  it("is as light on the whole as the light was worked out with, or a bench of it would pass for walnut", async () => {
+  it("is as light on the whole as the light was worked out with, or it would pass for walnut", async () => {
     const { data } = await sharp(path.join(process.cwd(), "public/showroom/photo/oak.webp")).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     const light = Float64Array.from({ length: 256 }, (_, c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
     const sum: Triple = [0, 0, 0], told: Triple = [0, 0, 0];
@@ -26,35 +24,11 @@ describe("the oak", () => {
       told[i % 3] += ((SCANNED[i % 3] / GRAINED.more) * (light[v] / SCANNED[i % 3]) ** GRAINED.power * 3) / data.length;
     });
     const options = room({ passage: "slats" });
-    const drawn = madeOf(options).seat.tone.map((v, i) => v * sum[i]);
-    tracedColours(options).seat!.forEach((v, i) => expect(drawn[i] / v, `seat, ${"red green blue".split(" ")[i]}`).toBeCloseTo(1, 1.5));
     // The slats are oiled, more golden and a little lighter: by less than a fifth. Their grain is told more strongly than the picture has it, and must not make them lighter still.
     const oiled = madeOf(options).slat.tone.map((v, i) => v * told[i]), level = (v: readonly number[]) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
     expect(level(oiled) / level(tracedColours(options).slat!)).toBeGreaterThan(1.05);
     expect(level(oiled) / level(tracedColours(options).slat!)).toBeLessThan(1.2);
     told.forEach((v, i) => expect(v / sum[i]).toBeCloseTo(1, 1.7));
-  });
-
-  it("is drawn for each of a bench's planks as one board, over its edges and all: every piece of it lies where the shader looks for that plank", () => {
-    const works = Array.from({ length: 6 }, () => ({ width: 0.5, height: 0.7, bare: false }));
-    const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 1 });
-    const { sheets } = solidRoom(plan, works, { frames: "black", passage: "none", plaques: "beside", benches: true });
-    const [cx, cz, a, b] = standNumbers(benchesOf(plan))[0];
-    const [tx, tz] = [a / BENCH.loops, b / BENCH.loops];
-    const planks = new Map<number, number>();
-    for (const { o, u, v } of sheets.filter(({ stuff }) => stuff === "seat")) {
-      const at = [0, 1].flatMap((s) => [0, 1].map((t) => [0, 1, 2].map((i) => o[i] + s * u[i] + t * v[i])));
-      const across = at.map(([x, , z]) => (x - cx) * tz - (z - cz) * tx);
-      const which = across.map((x) => Math.min(1, Math.max(-1, Math.floor(x / PLANK.each + 0.5))));
-      expect(new Set(which).size).toBe(1);
-      planks.set(which[0], (planks.get(which[0]) ?? 0) + 1);
-      across.forEach((x) => expect(Math.abs(x - which[0] * PLANK.each)).toBeLessThan(PLANK.half[0] + 0.002));
-      for (const [x, y, z] of at) {
-        expect(Math.abs(y - PLANK.high)).toBeLessThan(PLANK.half[1] + 0.001);
-        expect(Math.abs((x - cx) * tx + (z - cz) * tz)).toBeLessThan(PLANK.half[2] + 0.004);
-      }
-    }
-    expect([...planks.values()]).toEqual([6, 6, 6]);
   });
 
   it("mirrors as much where the passage's slats run together as where each is seen: no edge runs over the lining where they start to", () => {

@@ -4,8 +4,8 @@
 import * as THREE from "three";
 
 import type { Frame, HangingPlan } from "./hanging";
-import { GASKET_SHADE, GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
-import type { BandSide, Box, Disposable, Gatherer, Pair, Triple } from "./options";
+import { GASKET_SHADE, panesAlong, PROUD, REVEAL, ROOFS, WELL_DEEP } from "./options";
+import type { BandSide, Box, Disposable, Gatherer, Pair, RoofKey, Triple } from "./options";
 
 /**
  * The makers of one room's shapes. `keep` is handed every shape made, so the next build can throw the last one's away. `placed` is the
@@ -245,11 +245,11 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
   // plastered sides of the well that goes up to the glass. Made as one they share their corners, so no
   // hairline shows where a side meets the slab. Each corner says where it lies on the ceiling's shading
   // picture and, on a side, how far up the well it is and how far from the well's two nearest corners.
-  function ceilings(rooms: HangingPlan["rooms"], first: HangingPlan["rooms"][number]) {
+  function ceilings(rooms: HangingPlan["rooms"], first: HangingPlan["rooms"][number], roof: RoofKey) {
     const slab = gathered({ uv1: 2, aWell: 3 });
     const panes = gathered();
     const barList: number[][] = []; // the glazing bars' parts, each a box: where its middle is, how big it is and how dark
-    const paneCount = Math.max(4, Math.round((first.z * 0.62) / 1.3));
+    const paneCount = panesAlong(first.z, roof);
     const onSlab: Triple[] = [[-1, 0, 0], [-1, 0, 0], [-1, 0, 0], [-1, 0, 0]];
     for (const room of rooms) {
       const a = room.x * 0.18;
@@ -278,24 +278,25 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
       }
       const lap = 0.03;
       panes.face([point(-a - lap, -b - lap, glassAt), point(a + lap, -b - lap, glassAt), point(a + lap, b + lap, glassAt), point(-a - lap, b + lap, glassAt)], [0, -1, 0], unmoved);
-      // The glazing (GLAZING): a frame in the corner between the well and the glass, a bar between every two
-      // panes and a slimmer one down the middle. A bar is a T: the gasket against the glass, the flange under
-      // it and the stem that hangs from that. `along` is 1 for a bar that runs the room's depth.
+      // The glazing (ROOFS): a frame in the corner between the well and the glass, a bar between every two
+      // panes and, where they lie two side by side, a slimmer one down the middle. A bar is a T, the gasket
+      // against the glass, the flange under it and the stem that hangs from that, or a plain one without a
+      // flange. `along` is 1 for a bar that runs the room's depth.
       const barTop = glassAt + 0.004;
-      const { stem, deep, slim, flange, plate, gasket, rubber, edge } = GLAZING;
+      const { stem, deep, slim, flange, plate, gasket, rubber, edge, lip: seen, across: beside } = ROOFS[roof];
       const bar = (x: number, z: number, long: number, along: number, hangs: number, wide = stem, lip = flange, seal = gasket) => {
         const part = (across: number, high: number, top: number, shade: number) =>
           barList.push([room.cx + x, top - high / 2, room.cz + z, along ? across : long, high, along ? long : across, shade]);
         part(seal, rubber, barTop, GASKET_SHADE);
-        part(lip, plate, barTop - rubber, 1);
+        if (plate > 0) part(lip, plate, barTop - rubber, 1);
         part(wide, hangs - rubber - plate, barTop - rubber - plate, 1);
       };
       // The frame's stem lies against the plaster; its gasket shows on the side of the glass only.
       for (const side of [-1, 1]) {
-        bar(side * (a - edge / 2), 0, 2 * b + 0.02, 1, deep, edge, edge + 0.006, edge + 0.024);
-        bar(0, side * (b - edge / 2), 2 * a + 0.02, 0, deep, edge, edge + 0.006, edge + 0.024);
+        bar(side * (a - edge / 2), 0, 2 * b + 0.02, 1, deep, edge, edge + 0.006, edge + 2 * seen);
+        bar(0, side * (b - edge / 2), 2 * a + 0.02, 0, deep, edge, edge + 0.006, edge + 2 * seen);
       }
-      bar(0, 0, 2 * b, 1, slim);
+      if (beside > 1) bar(0, 0, 2 * b, 1, slim);
       for (let k = 1; k < paneCount; k += 1) bar(0, -b + (k * 2 * b) / paneCount, 2 * a, 0, deep);
     }
     const slabShape = slab.shape();

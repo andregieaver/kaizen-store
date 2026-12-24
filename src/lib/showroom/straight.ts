@@ -2,12 +2,13 @@
 // reach each piece of the room and which works can stand in their way, so a dot on a wall asks after three lamps and not after thirty, and
 // what the roof's glazing lets past of the sun. Pure arithmetic, no three.js.
 
+import { NEXT_LETS } from "./glsl/patch";
 import { ROUND } from "./glsl/round";
 import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
-import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
-import type { Pair, RoomBench, Triple } from "./options";
+import { PROUD, REVEAL, ROOFS, WELL_DEEP } from "./options";
+import type { Pair, RoofKey, RoomBench, Triple } from "./options";
 import { asHung } from "./slats";
 import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, Leaf, SpotLamp, Stuff } from "./solid";
@@ -183,47 +184,76 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
   return made;
 }
 
-/** A place's x and z. */
-type Plan = [number, number];
 /**
- * What of the room is lit by the passage's own strips, for `MIX_FRAGMENT`: each such piece's samples on the sheet, and where on the floor's plan the first of them is and how far it is to the last along
- * both of its edges. `run`: where along the passage the strips lie, how far they reach from there, and how far off its middle.
+ * A piece whose samples are drawn on the sheet of light once more. `own`: those of them that no other such piece has. Pieces cut from one sheet share the samples on their seam, and what is added there twice
+ * is a line on the wall.
  */
-export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): { run: Triple; cells: { rect: Four; place: [Plan, Plan, Plan] }[] } {
+interface Cell { piece: Piece; own: Four }
+function cellsOf(pieces: readonly Piece[], some: (piece: Piece) => boolean): Cell[] {
+  const cells = pieces.flatMap((piece) => (piece.rect && some(piece) ? [{ piece, rect: piece.rect }] : []));
+  return cells.map(({ piece, rect: [x, y, w, h] }) => {
+    const left = Number(cells.some(({ rect: [a, b, c, d] }) => a + c - 1 === x && b < y + h - 1 && b + d - 1 > y));
+    const below = Number(cells.some(({ rect: [a, b, c, d] }) => b + d - 1 === y && a < x + w - 1 && a + c - 1 > x));
+    return { piece, own: [x + left, y + below, w - left, h - below] };
+  });
+}
+const TRIANGLES: readonly Pair[] = [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]];
+/** All of them as one drawing on a sheet `side` samples wide, for `MIX_VERTEX`: two triangles for each, and where in the room their corners lie. The outermost samples lie on a piece's edges, half a sample inside its square. */
+export function squaresOf(cells: readonly Cell[], side: number): { position: Float32Array; place: Float32Array } {
+  const corners = cells.flatMap(({ piece, own }) => TRIANGLES.map(([i, j]) => ({ piece, rect: piece.rect ?? own, x: own[0] + i * own[2], y: own[1] + j * own[3] })));
+  return {
+    position: new Float32Array(corners.flatMap(({ x, y }) => [(2 * x) / side - 1, (2 * y) / side - 1, 0])),
+    place: new Float32Array(corners.flatMap(({ piece, rect, x, y }) => on(piece, (x - rect[0] - 0.5) / (rect[2] - 1), (y - rect[1] - 0.5) / (rect[3] - 1)))),
+  };
+}
+/** What of the room is lit by the passage's own strips, for `MIX_FRAGMENT`. `run`: where along the passage they lie, how far they reach from there, and how far off its middle. */
+export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): { run: Triple; cells: Cell[] } {
   // Those on a ledge shine out into the room, and these up and down.
   const own = strips.find(({ group, way }) => group === "strips" && Math.abs(way[1]) > 0.6);
   if (!own) return { run: [0, 0, 0], cells: [] };
   const [middle, reach] = [own.at[2], long(own.half)];
   // Their ends stop a little short of the lining's, which ends where the plaster of the doorways begins.
   const inside = (piece: Piece) => Math.abs(on(piece, 0.5, 0.5)[2] - middle) < reach + REVEAL + 0.02;
-  const plan = (v: Triple): Plan => [v[0], v[2]];
-  return {
-    run: [middle, reach, Math.abs(own.at[0])],
-    cells: pieces.flatMap((piece) => (piece.rect && inside(piece) ? [{ rect: piece.rect, place: [plan(piece.o), plan(piece.u), plan(piece.v)] as [Plan, Plan, Plan] }] : [])),
-  };
+  return { run: [middle, reach, Math.abs(own.at[0])], cells: cellsOf(pieces, inside) };
+}
+/**
+ * What of the house the sun lights less than it was traced, for `MIX_FRAGMENT`: a taller house stands before half of the second room's opening (`NEXT_LETS`), and the passage goes from the one light to the
+ * other. `run`: where the first room ends and the next begins, and how much of the sun is gone from there on. The two rooms' ceilings lie at one height, and the passage's lower.
+ */
+export function shaded(pieces: readonly Piece[], high: number): { run: Triple; cells: Cell[] } {
+  const ends = (piece: Piece): Pair => [Math.min(on(piece, 0, 0)[2], on(piece, 1, 1)[2]), Math.max(on(piece, 0, 0)[2], on(piece, 1, 1)[2])];
+  const above = pieces.filter((piece) => piece.stuff === "ceiling" && Math.abs(on(piece, 0.5, 0.5)[1] - high) < 0.01).map(ends);
+  let end = Math.max(...above.map(([, near]) => near));
+  for (const [far, near] of above.sort((a, b) => b[1] - a[1])) {
+    if (near < end - 0.1) return { run: [end, near, 1 - NEXT_LETS], cells: cellsOf(pieces, (piece) => on(piece, 0.5, 0.5)[2] < end) };
+    end = Math.min(end, far);
+  }
+  return { run: [0, 0, 0], cells: [] };
 }
 
 /** How the roof lets the sun in, for the shader: each opening's middle and half its size, how long a pane is, and what the well and the bars keep back. `walls`: the room under it, left, right, far and near. */
-export interface RoofNumbers { roof: [Four, Four]; panes: Pair; rim: Four; bars: Four; high: Pair; walls: [Four, Four] }
+export interface RoofNumbers { roof: [Four, Four]; panes: Pair; rim: Four; bars: Four; glazed: Triple; high: Pair; walls: [Four, Four] }
 /**
  * What is told of an opening is told where the glass lies: a ray that comes in there `s` metres from an edge, slanting, may still meet the
  * well under it or a bar's lower end. `way`: towards the sun, which stands to the right (+x) and in front (+z).
  */
-export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumbers {
+export function roofNumbers(rooms: readonly PlanRoom[], way: Triple, kind: RoofKey = "large"): RoofNumbers {
   const [sx, sz] = [way[0] / way[1], way[2] / way[1]];
   const deep = WELL_DEEP + 0.004;
-  const { stem, slim, gasket, edge, deep: hangs } = GLAZING;
-  const seal = edge + 0.012; // the rubber along an opening's edge, beside its bar
+  const { stem, slim, gasket, edge, lip, across, deep: hangs } = ROOFS[kind];
+  const seal = edge + lip; // the rubber along an opening's edge, beside its bar
   const four = (room?: PlanRoom): Four => (room ? [room.cx, room.cz, ...roofOf(room).half] : [1000, 1000, 0, 0]);
   const walls = (room?: PlanRoom): Four => (room ? [room.cx - room.x / 2, room.cx + room.x / 2, room.cz - room.z / 2, room.cz + room.z / 2] : [0, 0, 0, 0]);
-  const pane = (room?: PlanRoom) => (room ? (2 * roofOf(room).half[1]) / roofOf(room).panes : 1);
+  const pane = (room?: PlanRoom) => (room ? (2 * roofOf(room).half[1]) / roofOf(room, kind).panes : 1);
   // From where to where a bar keeps the sun back: from the edge of its rubber, under the glass, to its foot, which is further over for a ray that slants.
   const bar = (slope: number, hang: number): Pair => [-gasket / 2, Math.max(gasket / 2, stem / 2 + slope * hang)];
   return {
     roof: [four(rooms[0]), four(rooms[1])],
     panes: [pane(rooms[0]), pane(rooms[1])],
     rim: [Math.max(seal, sx * deep), seal, Math.max(seal, sz * deep), seal],
-    bars: [...bar(sx, slim), ...bar(sz, hangs)],
+    // Where there is none down the middle it is told of far outside.
+    bars: [...(across > 1 ? bar(sx, slim) : ([9, 9] as Pair)), ...bar(sz, hangs)],
+    glazed: [gasket / 2, seal, across],
     high: [rooms[0].h + deep, rooms[0].h],
     walls: [walls(rooms[0]), walls(rooms[1])],
   };
@@ -232,14 +262,14 @@ export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumber
 /** The opening between the rooms as the paint knows it: half its width and its height, where the plaster ends, and the two walls it is in; nothing where there is none. */
 export const doorNumbers = (passage: HangingPlan["passage"]): Four => (passage ? [passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north] : [0, 0, 0, 0]);
 
-/** Where the benches stand (`benchPlace` in `solid.ts`): each one's middle on the floor, and which way from there one of its two loops is and how far, along x and along z.
+/** Where the benches stand (`benchPlace` in `solid.ts`): each one's middle on the floor, and which way from there one of its ends is and how far its legs stand that way, along x and along z.
  * There are four benches at most; one that is not there stands far off. */
 export function standNumbers(benches: readonly RoomBench[]): Four[] {
   const made = benches.slice(0, 4).map((bench, i): Four => {
     const { o, z } = benchPlace(bench, i);
-    return [o[0], o[2], BENCH.loops * z[0], BENCH.loops * z[2]];
+    return [o[0], o[2], BENCH.legs[1] * z[0], BENCH.legs[1] * z[2]];
   });
-  while (made.length < 4) made.push([1e5, 1e5, BENCH.loops, 0]);
+  while (made.length < 4) made.push([1e5, 1e5, BENCH.legs[1], 0]);
   return made;
 }
 
@@ -314,7 +344,9 @@ function burnt(view: View, { roof, rim, high, walls }: RoofNumbers, way: Triple,
     if (a === 0) return;
     const [left, right, far, near] = walls[i];
     const at = (y: number, [l, r, f, n]: Four): Triple[] => [[l, f], [r, f], [r, n], [l, n]].map(([p, q]): Triple => [x + p, y, z + q]);
-    const opening = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
+    const whole = at(high[0], [rim[0] - a, a - rim[1], rim[2] - b, b - rim[3]]);
+    // Over the second room a taller house keeps the sun off half of it (nextDoor in glsl/patch.ts).
+    const opening = i > 0 ? cut(whole, (p) => way[0] * (p[2] - z) - way[2] * (p[0] - x)) : whole;
     /** Where the sun's light lands on a surface `off` that way from each corner of the opening, as far as that surface goes. */
     const lands = (off: (p: Triple) => number, ...ends: [number, number, number][]): number => {
       const on = (from: readonly Triple[], to: Triple) => {
