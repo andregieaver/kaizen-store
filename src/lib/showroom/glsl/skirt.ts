@@ -15,9 +15,8 @@ float crack(float along, float y, float blur, float wide) {
   return 0.8 * line(y, 0.0005 + 0.0024 * smoothstep(0.42, 0.66, near_) + 0.0014 * smoothstep(0.40, 0.66, far), blur);
 }
 // Painted with the wall, but with a harder paint, and with a brush along it: smoother than the wall, glossier and a shade off.
-void skirtNear(inout Face s, vec3 p, vec3 n, float wide) {
-  vec3 to;
-  float far = cornerAt(p, n, to);  // on its upper side: how far from the wall, and the way that faces
+// to, far: which way the nearest corner's wall faces and how far off it is; on the board's upper side that is the wall it stands at.
+void skirtNear(inout Face s, vec3 p, vec3 n, vec3 to, float far, float wide) {
   bool top = n.y > 0.5;
   vec3 out_ = top ? to : n;
   float side = dot(out_, vec3(1.0, 3.0, 5.0)) + (p.z < uDoor.w ? 20.0 : 9.0);
@@ -43,9 +42,8 @@ void skirtNear(inout Face s, vec3 p, vec3 n, float wide) {
     // Dust lies on it, grey on white paint and hardly paler than the paint on dark: it gets the most light there is, and would glow. Against the wall is a bead of filler, thick here and thin there.
     s.tone = mix(s.tone, min(sqrt(vec3(0.30, 0.29, 0.27) * s.tone), 1.5 * s.tone + 0.012), 0.08 + 0.32 * rubbed.g) * (1.0 - 0.4 * line(far, 0.0008 + 0.0025 * rubbed.a, blur.y));
   } else {
-    // Mops leave a grey haze along the floor, and shoes and hoovers their marks.
+    // Mops leave a grey haze along the floor. The marks of shoes and hoovers are on it before this is asked (paintNear).
     s.tone *= 1.0 - (0.05 + 0.16 * rubbed.g) * exp(-p.y / 0.011);
-    s.tone = mix(s.tone, rubOff(s.tone), 0.3 * mark(q, vec2(0.47, 0.035), 0.16, 71 + int(side), 0.0013, wide));
   }
   s.n = normalize(s.n);
 }

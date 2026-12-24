@@ -1,18 +1,21 @@
 // What a gallery's walls have been through since they were painted (D1080): places gone over again with a small roller or a brush, holes filled where works hung before, a rub where a
-// frame was carried past. Rare and quiet, and never where a work, its plaque or a door is. Worked out from the plan by the room's own numbers. Pure arithmetic, no three.js.
+// frame was carried past; and the one thing in each room that somebody put there afterwards, a duct or a cable up the wall. Rare and quiet, and never where a work, its plaque or a door is.
+// Worked out from the plan by the room's own numbers. Pure arithmetic, no three.js.
 
 import { allGlass } from "./glass-pieces";
 import { builtStretch, wallsOf } from "./hanging";
 import type { HangingPlan, PlanRoom, Wall } from "./hanging";
 import { PLAQUE, plaquePlace, PROUD } from "./options";
 import type { Pair, PlaqueKey, Triple } from "./options";
-import { CARD, LEAF, leafOf } from "./solid";
+import { CARD, LEAF, leafOf, SKIRT } from "./solid";
 import type { Sheet } from "./solid";
 
 /** So many a showroom has at most: the shader asks each of them for every dot of a wall. */
 export const MARKS = 24;
 /** What each kind is, by its number in the shader (`mended` in `glsl/paint.ts`): how far it reaches from its middle, along the wall and up, how high its middle lies, and how many of so many are of it. */
-export const MARK_KINDS: readonly { name: "rolled" | "brushed" | "filled" | "rubbed" | "touched"; half: Pair; high: Pair; often: number }[] = [
+export const MARK_KINDS: readonly { name: "odd" | "rolled" | "brushed" | "filled" | "rubbed" | "touched"; half: Pair; high: Pair; often: number }[] = [
+  // Gone over on another day with another roller: the one place or two that whoever looks along the wall does see.
+  { name: "odd", half: [0.17, 0.4], high: [0.75, 2.1], often: 0 },
   { name: "rolled", half: [0.17, 0.24], high: [0.6, 2.5], often: 9 },
   { name: "brushed", half: [0.13, 0.12], high: [0.4, 2.4], often: 5 },
   { name: "filled", half: [0.32, 0.06], high: [1.5, 2.1], often: 4 },
@@ -26,6 +29,11 @@ const EACH = 2.3;
 const CLEAR = { work: 0.07, next: 0.9, corner: 0.35 };
 /** Most of what is gone over is gone over when works are hung anew: so many of all marks lie beside a work, no further from it than this. */
 const BESIDE = { share: 0.6, far: 0.45 };
+
+/** What runs up a wall keeps so far from works, plaques and the door beside it, lies so near a corner, and is this by its number in the shader (`loose` in `glsl/paint.ts`). */
+const RUNS = { clear: 0.12, near: 1, kinds: ["duct", "cable"] } as const;
+/** The plates by the number `fittings` in `solid.ts` gives them, and half the height of a socket's. */
+const PLATE = { socket: 1, switch: 2, half: 0.0405 } as const;
 
 /** One of them: its wall, how far along it and how high its middle is, which kind it is, and a chance number of its own from 0 to 1. */
 export interface Mark { wall: Wall; s: number; y: number; kind: number; lot: number }
@@ -48,20 +56,21 @@ function taken(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: PlaqueKey
   return boxes;
 }
 
+const numbered = (name: (typeof MARK_KINDS)[number]["name"]) => MARK_KINDS.findIndex((kind) => kind.name === name);
 const kindBy = (lot: number): number => {
   let left = lot * MARK_KINDS.reduce((sum, { often }) => sum + often, 0);
   return Math.max(0, MARK_KINDS.findIndex(({ often }) => (left -= often) < 0));
 };
 
-/** Where the light is switched on: the middles of the plates that are switches, by the number `fittings` in `solid.ts` gives them. */
-export const switchesAmong = (pieces: readonly Pick<Sheet, "stuff" | "at" | "o" | "u" | "v">[]): Triple[] =>
-  pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === 2).map(({ o, u, v }) => o.map((x, i) => x + (u[i] + v[i]) / 2) as Triple);
+/** Where the sockets are, or the light is switched on: the middles of those plates. */
+export const platesAmong = (pieces: readonly Pick<Sheet, "stuff" | "at" | "o" | "u" | "v">[], kind: "socket" | "switch"): Triple[] =>
+  pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === PLATE[kind]).map(({ o, u, v }) => o.map((x, i) => x + (u[i] + v[i]) / 2) as Triple);
 
 /** A passage that is painted as the rooms are is rubbed at the height of an elbow, where two who meet in it keep to its sides: twice on one of them, once on the other. */
 function rubbedThrough({ passage }: HangingPlan, own: readonly [number, number]): Mark[] {
   if (!passage) return [];
   const { x, south, north, length } = passage;
-  const kind = MARK_KINDS.findIndex(({ name }) => name === "rubbed");
+  const kind = numbered("rubbed");
   const side = own[0] % 2 ? 1 : -1;
   return [0.27, 0.71, 0.45].map((share, k) => {
     const lot = (0.618034 * (own[1] + 1) + 0.37 * k) % 1;
@@ -71,11 +80,35 @@ function rubbedThrough({ passage }: HangingPlan, own: readonly [number, number])
   });
 }
 
+const alongOf = (wall: Wall, x: number, z: number) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz;
+const isOn = (wall: Wall, x: number, z: number) => Math.abs((x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz) < 0.05;
+
+/**
+ * The one thing in each room that somebody put there after the painters: a duct painted with the wall, or a black cable that two clips hold. It runs from a socket up to the ledge, or, where no
+ * socket has its wall to itself so far, up beside a corner from the skirting. None where there is no such place. No floor that mirrors shows it: there it is always the duct, which nobody misses.
+ */
+export function looseOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], sockets: readonly Triple[] = [], mirrored = false): (Mark | null)[] {
+  return plan.rooms.map((room) => {
+    const lot = 0.02 + 0.96 * ((0.618034 * (own[0] + 1) + 0.414214 * (own[1] + 1) + 0.37 * room.index) % 1);
+    const walls = wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).map((wall) => ({ wall, stretch: builtStretch(plan, room, wall), boxes: taken(plan, room, wall, plaques) }));
+    const free = (places: (one: (typeof walls)[number]) => { s: number; y: number }[]) =>
+      walls.flatMap((one) =>
+        places(one)
+          .filter(({ s }) => s > one.stretch[0] + 0.05 && s < one.stretch[1] - 0.05 && Math.min(s, one.wall.length - s) < RUNS.near)
+          .filter(({ s }) => one.boxes.every(([left, right]) => s < left - RUNS.clear || s > right + RUNS.clear))
+          .map((place) => ({ wall: one.wall, ...place })),
+      );
+    const over = free(({ wall }) => sockets.filter(([x, , z]) => isOn(wall, x, z)).map(([x, y, z]) => ({ s: alongOf(wall, x, z), y: y + PLATE.half })));
+    const all = over.length ? over : free(({ wall }) => [0.13, wall.length - 0.13].map((s) => ({ s, y: SKIRT.high })));
+    return all.length ? { ...all[Math.floor(lot * all.length)], kind: !mirrored && (lot * 7) % 1 < 0.5 ? 1 : 0, lot } : null;
+  });
+}
+
 /**
  * All of a showroom's. `own`: its own two numbers (`ownNumber`), so no two showrooms have the same and one that is opened again has its own. `switches`: where the light is switched on.
- * `painted`: whether the passage between its rooms is painted as they are.
+ * `painted`: whether the passage between its rooms is painted as they are. `loose`: what runs up a wall, where nothing is mended.
  */
-export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], switches: readonly Triple[] = [], painted = false): Mark[] {
+export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number], switches: readonly Triple[] = [], painted = false, loose: readonly (Mark | null)[] = []): Mark[] {
   const through = painted ? rubbedThrough(plan, own) : [];
   const walls = plan.rooms.flatMap((room) => wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).map((wall) => ({ room, wall, stretch: builtStretch(plan, room, wall) })));
   const each = Math.max(EACH, walls.reduce((sum, { stretch: [from, to] }) => sum + to - from, 0) / (MARKS - switches.length - through.length - walls.length / 2));
@@ -86,14 +119,18 @@ export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [nu
       last = (Math.imul(last, 1664525) + 1013904223) >>> 0;
       return last / 2 ** 32;
     };
-    const boxes = taken(plan, room, wall, plaques);
+    const run = loose[room.index];
+    const boxes = [...taken(plan, room, wall, plaques), ...(run?.wall.name === wall.name ? [[run.s, run.s, run.y, room.h] as const] : [])];
     const here: Mark[] = switches
-      .filter(([x, , z]) => Math.abs((x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz) < 0.05)
-      .map(([x, y, z]) => ({ wall, s: (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz, y, kind: MARK_KINDS.length - 1, lot: 0.02 + 0.96 * chance() }));
+      .filter(([x, , z]) => isOn(wall, x, z))
+      .map(([x, y, z]) => ({ wall, s: alongOf(wall, x, z), y, kind: numbered("touched"), lot: 0.02 + 0.96 * chance() }));
+    // Two or three of a room's walls have one that is seen.
+    const place = walls.filter((one) => one.room === room).findIndex((one) => one.wall === wall);
+    const odd = (place + own[0] + room.index) % 4 < 2 + (own[1] % 2);
     const count = Math.max(1, Math.round((to - from) / each));
     const works = plan.placements.filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz);
     for (let i = 0; i < count; i += 1) {
-      const wanted = kindBy(chance());
+      const wanted = odd && i === 0 ? numbered("odd") : kindBy(chance());
       const near = works.length > 0 && chance() < BESIDE.share;
       for (let tried = 0; tried < 60; tried += 1) {
         // Where a wall is full there is no room for what was wanted, but for something smaller, and somewhere else.
@@ -103,7 +140,7 @@ export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [nu
         let y = low + (high - low) * chance();
         if (near && tried < 30) {
           const work = works[Math.floor(chance() * works.length)];
-          s = (work.x - wall.ox) * wall.dx + (work.z - wall.oz) * wall.dz + (chance() < 0.5 ? -1 : 1) * (work.w / 2 + a + CLEAR.work + BESIDE.far * chance());
+          s = alongOf(wall, work.x, work.z) + (chance() < 0.5 ? -1 : 1) * (work.w / 2 + a + CLEAR.work + BESIDE.far * chance());
           y = Math.min(high, Math.max(low, work.y + work.h * (chance() - 0.35)));
         }
         const lot = 0.02 + 0.96 * chance();
@@ -119,9 +156,8 @@ export function marksOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [nu
   return made.slice(0, MARKS);
 }
 
-/** The same as the shader is told them: where each one's middle is, and its kind with its chance number after the point. One that is not there lies far off. */
-export function markNumbers(marks: readonly Mark[]): [number, number, number, number][] {
-  const told = marks.map(({ wall, s, y, kind, lot }): [number, number, number, number] => [wall.ox + s * wall.dx, y, wall.oz + s * wall.dz, kind + lot]);
-  while (told.length < MARKS) told.push([1e5, 0, 1e5, 0]);
-  return told;
+/** The same as the shader is told them: where each one's middle is, and its kind with its chance number after the point. One that is not there lies far off. After all of them what runs up a wall in each of two rooms. */
+export function markNumbers(marks: readonly Mark[], loose: readonly (Mark | null)[] = []): [number, number, number, number][] {
+  const told = (one: Mark | null | undefined): [number, number, number, number] => (one ? [one.wall.ox + one.s * one.wall.dx, one.y, one.wall.oz + one.s * one.wall.dz, one.kind + one.lot] : [1e5, 0, 1e5, 0]);
+  return [...Array.from({ length: MARKS }, (_, i) => told(marks[i])), ...[0, 1].map((i) => told(loose[i]))];
 }

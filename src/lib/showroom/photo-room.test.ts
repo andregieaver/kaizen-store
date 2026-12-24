@@ -105,7 +105,7 @@ describe("which look a visitor sees first", () => {
     const { photo } = await opened();
     const look = await begun(1);
     look.known();
-    const now = performance.now();
+    const now = Math.ceil(performance.now()); // whole: added up in another order, a broken number differs in its last digit
     const clock = vi.spyOn(performance, "now").mockReturnValue(now + 3900);
     look.linked();
     await over(Promise.resolve());

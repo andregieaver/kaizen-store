@@ -24,14 +24,18 @@ float besideDoor(vec2 at, float deep) { return deep < ${f(LEAF.proud + 0.001)} ?
 float pastDoor(vec3 p, vec3 n, vec3 d, float wide) { return 1.0; }
 #else
 // How much light from the way d comes past the door's frame and past the bar of its handle, to the wall beside it and to the leaf: both faces are plain, so it is told by where that way leaves them.
-// The bar's shadow is a soft one: with several lamps over it, sharp ones would lie side by side on the leaf like bars of their own.
+// The handle's shadow is a soft one: with several lamps over it, sharp ones would lie side by side on the leaf like bars of their own. Its neck and its end, which come back to the leaf, are in it too:
+// without them the bar's would lie on the leaf like a second bar.
 float pastDoor(vec3 p, vec3 n, vec3 d, float wide) {
   vec2 on;
   float deep = atDoor(p, on), out_ = dot(d, n);
   if (max(abs(on.x) - ${f(BROAD + 0.1)}, on.y - ${f(OVER + 0.02)}) > 0.0 || deep > ${f(LEAF.back + 0.001)} || abs(dot(n.xz, uLeaf.zw)) + abs(n.y) > 0.5 || out_ < 0.02) return 1.0;
-  vec2 slant = vec2(dot(d.xz, uLeaf.zw), d.y) / out_, to = on + (deep + ${f(LEAF.proud)}) * slant, bar = on + (deep + ${f(HANDLE.off - LEAF.back)}) * slant - vec2(${f(BAR)}, ${f(LEAF.lever)});
+  vec2 slant = vec2(dot(d.xz, uLeaf.zw), d.y) / out_, to = on + (deep + ${f(LEAF.proud)}) * slant, far = ${f(HANDLE.off)} * slant, bar = on + (deep - ${f(LEAF.back)}) * slant + far - vec2(${f(BAR)}, ${f(LEAF.lever)});
+  // How far the way passes from the bar, and from the nearer of the two sticks that go from its ends to the leaf: its neck, and the other one, which stops short of it.
+  vec2 leg = bar - vec2(sign(bar.x) * ${f(HANDLE.long / 2)}, 0.0);
+  float back = clamp(dot(leg, far) / dot(far, far), 0.0, bar.x > 0.0 ? 1.0 : ${f(1 - HANDLE.ends / HANDLE.off)}), rod = min(length(vec2(max(abs(bar.x) - ${f(HANDLE.long / 2)}, 0.0), bar.y * inversesqrt(1.0 + slant.y * slant.y))), length(leg - far * back));
   float soft = 0.0015 + 0.5 * wide, hidden = (1.0 - smoothstep(-soft, soft, max(abs(to.x) - ${f(BROAD)}, to.y - ${f(OVER)}))) * smoothstep(-soft, soft, max(abs(to.x) - ${f(HALF)}, to.y - ${f(HIGH)}));
-  return 1.0 - max(0.94 * hidden, 0.75 * smoothstep(${f(HANDLE.round + 0.008)}, ${f(HANDLE.round - 0.008)}, length(vec2(max(abs(bar.x) - ${f(HANDLE.long / 2)}, 0.0), bar.y))));
+  return 1.0 - max(0.94 * hidden, 0.75 * (1.0 - smoothstep(${f(HANDLE.round - 0.003)} - soft, ${f(HANDLE.round + 0.003)} + soft, rod)));
 }
 #endif
 `;
@@ -56,28 +60,24 @@ void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, floa
   bool top = in_.y < in_.x, leaf = deep < ${f(LEAF.back + 0.001)};
   float rim = min(in_.x, in_.y), blur = top ? thin.y : thin.x;
   // The wall had a roller. The leaf was laid off up and down with a broad brush, and the frame along its length with a small one.
-  vec2 way = top ? vec2(0.0, 1.0) : vec2(side * toLever, 0.0), lean = 0.03 * cloud + 0.07 * (texture(uPlaster, leaf ? q * vec2(0.6, 0.02) : (top ? q.yx : q) * vec2(1.6, 0.03)).r - 0.5) * (leaf ? vec2(1.0, 0.0) : abs(way));
+  vec2 way = top ? vec2(0.0, 1.0) : vec2(side * toLever, 0.0), lean = 0.03 * cloud + 0.035 * (texture(uPlaster, leaf ? q * vec2(0.6, 0.02) : (top ? q.yx : q) * vec2(1.6, 0.03)).r - 0.5) * (leaf ? vec2(1.0, 0.0) : abs(way));
   if (leaf) {
     // It hangs in its frame as doors do, with more air over it than beside it, and least at the lock. There a seal of black rubber shows, pressed flatter here than there, and the leaf's edge is round.
     float seal = (top ? 0.0046 : side > 0.0 ? 0.0027 : 0.0036) + 0.009 * max(textureLod(uPlaster, vec2(top ? on.x : on.y, 0.2 + 0.3 * side) / 2.3, 3.0).a - 0.5, -0.1);
-    // Each mark on it has come from something: prints of the hands that push it by its handle, a line where the edge of a trolley ran along it, and the rubber of three shoes that held it open.
-    vec2 hand = (on - vec2(0.35, 1.14)) / vec2(0.055, 0.07), dent = (on - vec2(0.12, 0.74)) / 0.021;
-    float prints = smoothstep(0.015, 0.07, texture(uPlaster, on / 0.8).b - 0.5) * exp(-dot(hand, hand)), rubbed = min(min(limb(on, vec2(0.31, 0.068), vec2(0.345, 0.081), 0.002), limb(on, vec2(0.12, 0.121), vec2(0.045, 0.112), 0.0011)),
-      min(limb(on, vec2(-0.21, 0.09), vec2(-0.20, 0.139), 0.0014), limb(on, vec2(-0.27, 0.783), vec2(0.04, 0.806), 0.0012)));
-    s.tone *= 1.0 - 0.2 * prints;
-    s.rough -= 0.08 * prints;
-    s.tone = mix(s.tone, rubOff(s.tone), 0.7 * (1.0 - smoothstep(0.0, 0.0006 + 0.7 * wide, rubbed)) * min(1.0, 0.003 / max(wide, 0.003)) * smoothstep(-0.05, 0.02, texture(uPlaster, 1.7 * on).g - 0.5));
+    // Hands that push it by its handle leave grease, which shines, and the edge of a trolley ran along it, where it is dull now: both are seen against the light alone. Shoes mark it as they do a wall.
+    vec2 hand = (on - vec2(0.36, 1.15)) / vec2(0.05, 0.08), dent = (on - vec2(0.12, 0.74)) / 0.021;
+    s.rough += 0.2 * min(1.0, 0.003 / max(wide, 0.003)) * (1.0 - smoothstep(0.0, 0.0015 + 0.7 * wide, limb(on, vec2(-0.27, 0.783), vec2(0.04, 0.806), 0.001))) - 0.1 * exp(-dot(hand, hand));
     lean += 0.05 * dent * exp(-dot(dent, dent)) - 0.6 * way * line(rim - seal, 0.0018, blur);
     s.tone *= 1.0 - 0.94 * line(rim, seal, blur);
   } else {
     // The frame's face: folded round at both its edges, a little hollow between them, and welded on the slant in its corners, where paint has run together. What was carried through has chipped it.
-    vec2 pin = abs(vec2(-on.x - ${f(HALF + PIN.out)}, abs(on.y - ${f(HIGH / 2)}) - ${f(HIGH / 2 - PIN.from)})) - vec2(${f(PIN.round)}, ${f(PIN.half)});
-    float inner = line(-rim, 0.0022, blur), chips = texture(uPlaster, vec2(on.y / 0.7, 0.4 * side)).r - 0.5;
+    vec2 hinge = abs(vec2(-on.x - ${f(HALF + PIN.out)}, abs(on.y - ${f(HIGH / 2)}) - ${f(HIGH / 2 - PIN.from)})) - vec2(${f(PIN.round)}, ${f(PIN.half)});
+    float inner = line(-rim, 0.0022, blur);
     lean -= way * (0.6 * (line(${f(LEAF.frame)} + rim, 0.0022, blur) - inner) - 0.05 - ${f(0.1 / LEAF.frame)} * rim);
-    s.tone *= 1.0 - 0.3 * (1.0 - smoothstep(0.0002, 0.0005 + thin.x, abs(in_.x - in_.y) * 0.71)) * step(max(in_.x, in_.y), 0.0) * min(1.0, 0.0007 / max(thin.x, 0.0007)) * smoothstep(-0.05, 0.08, chips) - 0.22 * exp(-length(in_) / 0.011);
-    s.tone = mix(s.tone, rubOff(s.tone), 0.6 * inner * smoothstep(0.03, 0.06, chips) * smoothstep(1.3, 0.9, on.y));
-    // And its hinges stand close before it.
-    s.tone *= 1.0 - 0.16 * exp(-p.y / 0.02) - 0.45 * exp(-max(max(pin.x, pin.y), 0.0) / 0.005);
+    s.tone *= 1.0 - 0.2 * (1.0 - smoothstep(0.0002, 0.0005 + thin.x, abs(in_.x - in_.y) * 0.71)) * step(max(in_.x, in_.y), 0.0) * min(1.0, 0.0007 / max(thin.x, 0.0007)) - 0.22 * exp(-length(in_) / 0.011);
+    s.tone = mix(s.tone, rubOff(s.tone), 0.6 * inner * smoothstep(0.78, 0.88, texture(uPlaster, vec2(on.y / 8.0, 0.31 * side)).r) * smoothstep(1.3, 0.9, on.y));
+    // Its hinges are pieces of their own, of steel (PIN in solid.ts): here is only the shade they lay on the frame behind them.
+    s.tone *= 1.0 - 0.16 * exp(-p.y / 0.02) - 0.45 * exp(-max(max(hinge.x, hinge.y), 0.0) / 0.005);
   }
   s.n = normalize(n - lean.x * a - vec3(0.0, lean.y, 0.0));
 }

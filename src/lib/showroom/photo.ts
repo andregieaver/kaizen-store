@@ -31,7 +31,7 @@ import { CANVAS_EDGES, whiteMetal } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
-import { markNumbers, marksOf, switchesAmong } from "./marks";
+import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
 import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, SUN_WAY, WIDE } from "./photo-look";
@@ -44,7 +44,7 @@ import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, standNumbers, widensFor, within } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, sizeTold, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -211,7 +211,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uRails: { value: new THREE.Vector4() },
     uHigh: { value: new THREE.Vector2() },
     uWalls: { value: [new THREE.Vector4(), new THREE.Vector4()] },
-    uLaid: { value: new THREE.Vector4() },
+    uLaid: { value: new THREE.Vector2() },
     uDoor: { value: new THREE.Vector4() },
     uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uLeaf: { value: new THREE.Vector4(...leafNumbers(null)) },
@@ -407,7 +407,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         disc.set([2 * s - 1, 2 * t - 1, p.hole], v * 3);
         info[v] = STUFFS.indexOf(p.stuff) + 64 * (p.work + 1);
         near.set(p.near, v * 4);
-        sides.set([long(p.u), long(p.v)], v * 2);
+        sides.set(sizeTold(p), v * 2);
       });
       index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
     });
@@ -464,7 +464,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // The light may have been made before a room had a service door: there is none without its lever.
     const lever = traced.pieces.some(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
     uniforms.uLeaf.value.set(...leafNumbers(lever ? leafOf(room.plan, options.plaques) : null));
-    markNumbers(marksOf(room.plan, options.plaques, [uniforms.uOwn.value.x, uniforms.uOwn.value.y], switchesAmong(traced.pieces), options.passage === "painted")).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
+    const lots = [uniforms.uOwn.value.x, uniforms.uOwn.value.y] as const, loose = looseOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "socket"), options.floor === "mirror");
+    markNumbers(marksOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "switch"), options.passage === "painted", loose), loose).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));

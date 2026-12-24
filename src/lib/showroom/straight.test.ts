@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 import { DOOR, DOOR_NEAR } from "./glsl/door";
 import { FLOOR } from "./glsl/floor";
 import { SKIRTING } from "./glsl/skirt";
-import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
+import { FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
 import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, benchesOf, dot, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor, within } from "./straight";
+import { beam, BENCH, benchesOf, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, sizeTold, spotAt, standNumbers, type View, widensFor, within } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -239,6 +239,26 @@ describe("the spots", () => {
   });
 });
 
+describe("a large work among many lamps", () => {
+  it("is drawn in parts, each of which is told how large the whole of it is: its paint and its varnish go on from one to the next", () => {
+    // A landscape between two blocks of small pictures, each with a lamp of its own.
+    const places = [-2.4, -1.9, -1.4, 1.4, 1.9, 2.4].flatMap((s) => [1, 1.5, 2].map((y) => [s, y]));
+    const works: SolidWork[] = [[1.93, 1.4], ...places.map(() => [0.45, 0.32])].map(([width, height]) => ({ width, height, bare: true }));
+    const hung = works.map(({ width, height }, i) => ({ ...outerSize(width, height, FRAMES.canvas), pin: { room: 0, wall: "north" as const, s: i ? places[i - 1][0] : 0, y: i ? places[i - 1][1] : 1.6 } }));
+    const plan = planHanging(hung, { ...HUNG_CLOSE, rooms: 1 });
+    const solid = solidRoom(plan, works, { frames: "canvas", passage: "none", plaques: "beside" });
+    const drawn = drawnPieces(litRoom(solid), solid.works, plan.rooms);
+    const parts = works.map((_, i) => drawn.filter((piece) => piece.stuff === "work" && piece.work === i));
+    expect(parts[0].length).toBeGreaterThan(1);
+    parts.forEach((own, i) => {
+      for (const part of own) sizeTold(part).forEach((side, k) => expect(side).toBeCloseTo([works[i].width, works[i].height][k], 3));
+      expect(own.reduce((sum, { at }) => sum + at[2] * at[3], 0)).toBeCloseTo(1, 9);
+    });
+    // The side of a canvas is told how deep it is, which is never cut.
+    for (const side of drawn.filter((piece) => piece.stuff === "side")) expect(Math.min(...sizeTold(side))).toBeCloseTo(solid.works[side.work].deep[1] - solid.works[side.work].deep[0], 3);
+  });
+});
+
 describe("the sun", () => {
   /** How much of it the shader lets past the well and the bars at a place, its edges left sharp (`sunAt` in `photo-shaders.ts`). */
   const past = ({ roof, panes, rim, bars, high }: ReturnType<typeof roofNumbers>, p: Triple) =>
@@ -439,7 +459,7 @@ describe("the service door", () => {
     const smoothstep = (a: number, b: number, x: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (x - a) / (b - a))));
     const given = {
       uLeaf: { x: x0, y: z0, z: dx, w: dz }, uWalls: [0, 1].map((i) => (([x, y, z, w]) => ({ x, y, z, w }))(plan.rooms[i] ? [plan.rooms[i].cx - plan.rooms[i].x / 2, plan.rooms[i].cx + plan.rooms[i].x / 2, plan.rooms[i].cz - plan.rooms[i].z / 2, plan.rooms[i].cz + plan.rooms[i].z / 2] : [0, 0, 0, 0])),
-      LINED, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
+      LINED, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, length: ({ x, y }: { x: number; y: number }) => Math.hypot(x, y), smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
     };
     return new Function(...Object.keys(given), `${words}\nreturn { wallMet, toWall };`)(...Object.values(given)) as { wallMet: (s: { tone: number }, p: { x: number; y: number; z: number }, wide: number) => void; toWall: (q: { x: number; y: number }) => number };
   };
@@ -474,6 +494,77 @@ describe("the service door", () => {
     expect(left(half - 0.001, 1, -LEAF.back, 0.012)).toBeLessThan(0.8);
   });
 
+  it("has its handle's shadow where the handle is: under the bar, and from there back to the leaf along its neck and its bent end", () => {
+    const { plan, lit } = room(6), [x, z, dx, dz] = leafNumbers(leafOf(plan, "beside")), { wall } = leafOf(plan, "beside")!;
+    type Way = { x: number; y: number; z?: number };
+    const pairs = /\b(on|slant|to|far|bar|leg)\b(?!\.)/g;
+    // The shader's own words, run here: a pair of numbers is reckoned as two, each by itself.
+    const parted = (text: string) => {
+      const parts = [""];
+      let deep = 0;
+      for (const c of text) {
+        deep += c === "(" ? 1 : c === ")" ? -1 : 0;
+        if (c === "," && deep === 0) parts.push("");
+        else parts[parts.length - 1] += c;
+      }
+      return parts;
+    };
+    const inner = (text: string, at: number) => {
+      let [end, deep] = [at, 1];
+      for (; deep > 0; end += 1) deep += text[end] === "(" ? 1 : text[end] === ")" ? -1 : 0;
+      return text.slice(at, end - 1);
+    };
+    const number = (text: string, k: 0 | 1): string => {
+      const at = text.indexOf("vec2(");
+      if (at < 0) return text.replace(pairs, `$1.${"xy"[k]}`);
+      const held = inner(text, at + 5);
+      return `${number(text.slice(0, at), k)}(${parted(held)[k]})${number(text.slice(at + 6 + held.length), k)}`;
+    };
+    const lengths = (text: string): string => {
+      const at = text.indexOf("length(");
+      if (at < 0) return text;
+      const held = inner(text, at + 7);
+      return `${text.slice(0, at)}hypot(${number(held, 0)}, ${number(held, 1)})${lengths(text.slice(at + 8 + held.length))}`;
+    };
+    const body = DOOR.split("#else")[1].split("float pastDoor")[1].split("\n").slice(1, -3).filter((row) => !/^\s*(\/\/|vec2 on;)/.test(row)).join("\n")
+      .replace(/^\s*vec2 (.+);$/gm, (_, all: string) => parted(all).map((one) => one.split(/ = ([^]*)/)).map(([name, what]) => `const ${name.trim()} = { x: ${number(what, 0)}, y: ${number(what, 1)} };`).join("\n"))
+      .replace(/^\s*float (.+);$/gm, (_, all: string) => parted(all).map((one) => `const ${lengths(one.trim())};`).join("\n"));
+    const given = {
+      uLeaf: { zw: { x: dx, y: dz } }, sign: Math.sign, inversesqrt: (v: number) => 1 / Math.sqrt(v), abs: Math.abs, min: Math.min, max: Math.max, hypot: Math.hypot, dot: (a: Way, b: Way) => a.x * b.x + a.y * b.y + (a.z ?? 0) * (b.z ?? 0),
+      clamp: (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), smoothstep: (a: number, b: number, v: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (v - a) / (b - a)))),
+      atDoor: (p: { along: number; y: number }, out: { x: number; y: number }) => ((out.x = p.along), (out.y = p.y), LEAF.back),
+    };
+    const past = new Function(...Object.keys(given), "p", "n", "d", "wide", `const on = {};\n${body}`).bind(null, ...Object.values(given)) as (p: object, n: object, d: object, wide: number) => number;
+    // What stands in the way is told by the pieces themselves: the handle's strips, but for its two plates.
+    const strips = lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER && at[1] === 1);
+    expect(strips.length).toBeGreaterThan(80);
+    const hits = (from: Triple, way: Triple) => strips.some(({ o, u, v }) => {
+      const n: Triple = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], t = dot([o[0] - from[0], o[1] - from[1], o[2] - from[2]], n) / dot(way, n), at = [0, 1, 2].map((i) => from[i] + way[i] * t - o[i]) as Triple;
+      return t > 0 && [u, v].every((edge) => dot(at, edge) >= 0 && dot(at, edge) <= dot(edge, edge));
+    });
+    const whole = ([a, b, c]: Triple) => ({ x: a, y: b, z: c, xz: { x: a, y: c } });
+    let [dark, lit_, bright, shaded] = [0, 0, 0, 0];
+    for (const [aside, up, out] of [[0.2, 1.6, 1], [-0.7, 1.1, 1], [0, 0.5, 1]]) {
+      const d: Triple = [aside * dx + out * wall.nx, up, aside * dz + out * wall.nz];
+      for (let along = 0.2; along < 0.44; along += 0.004)
+        for (let y = LEAF.lever - 0.12; y < LEAF.lever + 0.03; y += 0.004) {
+          const at = (a: number, b: number): Triple => [x + (along + a) * dx - LEAF.back * wall.nx, y + b, z + (along + a) * dz - LEAF.back * wall.nz];
+          // Nobody sees the leaf under the plate the handle turns in. And only where all the light round a place agrees: at the shadow's soft edge both may be right.
+          if (Math.hypot(along - LEAF.wide / 2 + LEAF.in, y - LEAF.lever) < HANDLE.plate) continue;
+          const round = [[0, 0], [0.006, 0], [-0.006, 0], [0, 0.006], [0, -0.006]].map(([a, b]) => hits(at(a, b), d));
+          if (new Set(round).size > 1) continue;
+          const left = past({ along, y }, whole([wall.nx, 0, wall.nz]), whole(d), 0.001);
+          if (round[0]) [dark, lit_] = [dark + 1, lit_ + Number(left > 0.45)];
+          else [bright, shaded] = [bright + 1, shaded + Number(left < 0.85)];
+        }
+    }
+    // The shader's bar has no round bends, so that a few places beside those are shaded for nothing.
+    expect(dark).toBeGreaterThan(400);
+    expect(bright).toBeGreaterThan(4000);
+    expect(lit_ / dark).toBeLessThan(0.02);
+    expect(shaded / bright).toBeLessThan(0.01);
+  });
+
   it("has a clean floor before it: there is no skirting to count from", () => {
     for (const count of [6, 20]) {
       const { plan } = room(count), { toWall } = told(plan), { wall, at } = leafOf(plan, "beside")!;
@@ -489,6 +580,23 @@ describe("the service door", () => {
     const { plan } = room(20), { south, north, x } = plan.passage!, there = { x: x / 2 - 0.2, y: (south + north) / 2 };
     expect(told(plan, false).toWall(there)).toBeCloseTo(0.2 - SKIRT.thick, 9);
     expect(told(plan).toWall(there)).toBeGreaterThan(1);
+  });
+
+  it("goes on without a step from before a wall to before the opening in it and through the passage, or what is worn along the wall would end in a straight line", () => {
+    const { plan } = room(20), { south, north, x } = plan.passage!, tenth = 1e-4;
+    for (const lined of [true, false]) {
+      const { toWall } = told(plan, lined), [low, high] = [Math.min(south, north), Math.max(south, north)];
+      let most = 0;
+      // Three metres into either room and all through the passage; the edge of the opening itself, and both its ends, are among the places.
+      for (const along of [-1.7, -1.2, -x / 2, -0.6, 0.013, 0.6, x / 2, 1.2, 1.7]) for (let z = low - 3; z <= high + 3; z += 0.0317) {
+        if (Math.abs(along) >= x / 2 && z > low - 0.01 && z < high + 0.01) continue; // the wall itself
+        const at = (dx: number, dz: number) => toWall({ x: along + dx, y: z + dz });
+        if (Math.abs(along) > x / 2 || z < low || z > high) most = Math.max(most, Math.abs(at(-tenth, 0) - at(tenth, 0)));
+        most = Math.max(most, Math.abs(at(0, -tenth) - at(0, tenth)));
+      }
+      for (const z of [low, high]) for (const along of [-0.9, -0.3, 0.013, 0.7]) most = Math.max(most, Math.abs(toWall({ x: along, y: z - tenth }) - toWall({ x: along, y: z + tenth })));
+      expect(most).toBeLessThan(0.0015);
+    }
   });
 });
 
