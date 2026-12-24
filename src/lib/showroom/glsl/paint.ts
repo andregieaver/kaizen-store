@@ -221,6 +221,8 @@ void loose(inout Face s, vec3 V, vec3 n, vec3 a, vec2 on, float which, float wid
   float flank = abs(aside) + 0.002, dot_ = max(wide, 0.0006);
   s.n += 0.14 * sign(aside) * a * clamp((0.5 * (flank + dot_) - abs(on.x - sign(aside) * half_ + 0.5 * aside)) / dot_, 0.0, min(1.0, flank / dot_));
 }
+// How far a wall leans less for the lamps than for all other light (s.n).
+vec3 rise = vec3(0.0);
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) {
   vec2 on, q = onWall, cloud = clouded;
@@ -294,6 +296,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
   // In each lane its grain begins elsewhere: a wall shows no pattern that comes again.
   vec2 fine = textureGrad(uPlaster, q / 0.43 + vec2(0.37, 0.61) * lane, dFdx(q) / 0.43, dFdy(q) / 0.43).rg - 0.5;
   lean += (0.105 + 0.075 * near_) * (stipple + 0.12 * hand) * fine;
+  // From close by a lamp shows a quarter of it. With all of it a wall by lamplight, evenly bumpy beside a label, was taken for embossed paper; by day it is right as it is.
+  rise = 0.135 * near_ * (stipple + 0.12 * hand) * (fine.x * a + fine.y * b);
   // Laid on by hand: the trowel's swells and ridges, lighter where it pressed.
   if (hand > 0.0) {
     vec2 stroke = texture(uPlaster, q / 2.6 + 0.17 * side).ba - 0.5;

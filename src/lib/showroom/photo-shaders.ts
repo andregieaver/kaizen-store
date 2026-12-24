@@ -715,7 +715,7 @@ void main() {
       vec3 bright = back * pastDoor(q, fn, uSunWay, cone) * sunHere(q, fn, cone, first ? turn : fract(turn + 0.37), !counted, straight), spots = vec3(0.0);
       if ((PAINTED || THING || HUNG || SENDS) && live(stuff) && next < 0) {
         vec3 mirrored_;
-        spots = spotsAt(q, fn, near_, !first && (stuff == ${id("card")} || stuff == ${id("plate")}) ? -1 : work, cone, V, broad, first && film > 0.0 ? s.f0 : 0.0, mirrored_);
+        spots = spotsAt(q, first ? fn + rise : fn, near_, !first && (stuff == ${id("card")} || stuff == ${id("plate")}) ? -1 : work, cone, V, broad, first && film > 0.0 ? s.f0 : 0.0, mirrored_);
         if (first) veil = film * mirrored_;
       }
       if (first) {
