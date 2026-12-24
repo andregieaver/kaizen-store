@@ -303,7 +303,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // Timber is sorted: laid, the boards are of nearly one tone, so most of what makes the scan's own boards differ is taken out. One in fifteen stands out all the same, darker and browner.
     a /= mix(vec3(1.0), 2.0 * textureLod(uFloor, vec2((from.x + at.x) * per.x, (row + 0.5) / 8.0), 8.0).rgb, 0.75);
     float dark = smoothstep(0.93, 0.97, lot2.w);
-    tone = mix(vec3(0.99), a, (OAK ? 1.4 : 1.2) + 0.7 * afar - 0.3 * deep) * (1.0 + ((OAK ? 0.19 : 0.15) + 0.09 * afar) * shade - 0.13 * dark) / 0.985 * vec3(0.98 + 0.04 * some.x + 0.03 * dark, 1.0, 1.03 - 0.06 * some.x - 0.07 * dark);
+    tone = mix(vec3(0.99), a, (OAK ? 1.4 : 1.2) + 0.7 * afar - 0.3 * deep) * (1.0 + ((OAK ? 0.19 : 0.15) + 0.09 * afar) * shade - 0.13 * dark) / 0.998 * vec3(0.98 + 0.04 * some.x + 0.03 * dark, 1.0, 1.03 - 0.06 * some.x - 0.07 * dark);
     // No board is one tone from end to end: heartwood runs into paler sapwood, and the years' lines stand close here and wide there. The scan has
     // this only as fine grain, which is gone a few steps off.
     if (SMALL && near) tone *= 1.0 + (0.13 + 0.15 * afar) * (field(vec2(at.x * 1.6, at.y * 15.0) + 61.0 * some, 31.0) - 0.5) + (0.11 + 0.19 * afar) * (field(vec2(at.x * 2.3, at.y * 62.0) + 97.0 * some, 32.0) - 0.5);
@@ -335,7 +335,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       // They come from several blocks: one slab in five is all but empty, one in six has a single strong vein and little beside it, and of the tiles most are calm. They were sorted when they
       // were laid, so one is hardly whiter than the next.
       if (MARBLE && a_.x > 0.84) a = 0.616 + 0.4 * a - 1.3 * max(0.8 - a, 0.0);
-      tone = mix(vec3(1.0), a, TILED ? 0.15 + 0.6 * a_.y * a_.z : a_.y < 0.22 ? 0.35 : 0.65 + 0.65 * a_.z) * (1.0 + (TILED ? 0.20 : 0.07) * shade) * (1.0 - (TILED ? 0.08 : 0.03) * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / (TILED ? 0.992 : 0.997);
+      tone = mix(vec3(1.0), a, TILED ? 0.15 + 0.6 * a_.y * a_.z : a_.y < 0.22 ? 0.35 : 0.65 + 0.65 * a_.z) * (1.0 + (TILED ? 0.20 : 0.07) * shade) * (1.0 - (TILED ? 0.08 : 0.03) * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / (TILED ? 0.992 : 1.037);
       // Years of feet and mops have given them one polish, over the veins and from piece to piece: a wall's foot, a doorway and a dark panel stand in it whole.
       s.rough *= exp2(0.3 * shine);
       if (MARBLE) s.f0 *= 1.3;  // calcite bends light more than varnish does
