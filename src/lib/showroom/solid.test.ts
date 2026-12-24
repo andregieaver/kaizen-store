@@ -6,7 +6,7 @@ import { PLAQUE, PROUD, STICKER, type PassageKey, type Triple } from "./options"
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { FAR_ROWS, farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, beam, BENCH, benchPlace, CARD, CLIMATE, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEDGE, LEVER, LIT, long, MOUNT, PIN, PLATES, SIGN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
+import { BACKING, beam, BENCH, benchPlace, CARD, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, PIN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -409,49 +409,22 @@ describe("the room as solid things", () => {
     }
   });
 
-  /** The fronts of one kind of plate, which the shader knows by a pattern told from their middle, ten metres off for each kind. */
-  const fronts = <T extends Pick<Piece, "stuff" | "at" | "u">>(sheets: readonly T[], kind: keyof typeof PLATES) => sheets.filter(({ stuff, at: [x], u }) => stuff === "plate" && Math.abs(x + long(u) / 2 - 10 * PLATES[kind]) < 0.01);
-
-  it("hangs a sign over the service door, wherever that is, and over nothing else", () => {
-    const walls = new Set<string>();
-    for (const [count, passage, plaques] of [[2, "none", "beside"], [4, "none", "beside"], [6, "none", "below"], [9, "none", "beside"], [14, "black", "beside"], [20, "painted", "below"], [30, "slats", "beside"]] as const) {
-      const { plan, solid } = room(count, "black", passage, plaques), leaf = leafOf(plan, plaques), signs = fronts(solid.sheets, "wayOut");
-      expect(signs, `${count} works`).toHaveLength(leaf ? 1 : 0);
-      if (!leaf) continue;
-      const { wall, at: middle } = leaf, [{ o, u, v }] = signs;
-      walls.add(wall.name);
-      const along = ([x, , z]: Triple) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz, off = ([x, , z]: Triple) => (x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz;
-      expect(along(at({ o, u, v }, 0.5, 0.5))).toBeCloseTo(middle, 6);
-      expect(o[1]).toBeCloseTo(LEAF.high + LEAF.frame + SIGN.over, 6);
-      expect(off(o)).toBeCloseTo(SIGN.off + SIGN.thick, 6);
-      // Its box begins where the pane ends and stands out further than that, and over it there is room under the ledge.
-      const top = o[1] + v[1], [box] = solid.sheets.filter((one) => one.stuff === "plate" && Math.abs(one.o[1] - top) < 1e-6 && Math.abs(one.v[1] - SIGN.box.high) < 1e-6 && Math.abs(off(one.o) - SIGN.box.deep) < 1e-6 && Math.abs(along(at(one, 0.5, 0.5)) - middle) < 1e-6);
-      expect(long(box.u)).toBeCloseTo(2 * (SIGN.half[0] + SIGN.box.out), 6);
-      expect(top + SIGN.box.high).toBeLessThan(plan.rooms[0].h - LEDGE.under - LEDGE.thick);
-      // Whoever looks up at it from the middle of the room sees it.
-      const [one] = plan.rooms, eye: Triple = [one.cx, 1.6, one.cz], seen = at({ o, u, v }, 0.5, 0.5);
-      expect(fronts([met(litRoom(solid), eye, [seen[0] - eye[0], seen[1] - eye[1], seen[2] - eye[2]])!.piece], "wayOut"), `${count} works`).toHaveLength(1);
-    }
-    expect(walls.size).toBeGreaterThan(1);
-  });
-
-  it("gives a single room a climate box, at the height of an eye by a corner and clear of the door", () => {
-    for (const count of [4, 6]) {
-      const { plan, solid } = room(count), [only] = plan.rooms, boxes = fronts(solid.sheets, "climate");
-      expect(plan.rooms).toHaveLength(1);
-      expect(boxes).toHaveLength(1);
-      const [x, y, z] = at(boxes[0], 0.5, 0.5), sides = [only.x / 2 - Math.abs(x - only.cx), only.z / 2 - Math.abs(z - only.cz)];
-      expect(y).toBeCloseTo(CLIMATE.high, 3);
-      expect(Math.min(...sides)).toBeLessThan(0.05);
-      expect(Math.max(...sides)).toBeLessThan(0.45);
-      const { wall, at: middle } = leafOf(plan, "beside")!;
-      if ((x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz < 0.1) expect(Math.abs((x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz - middle)).toBeGreaterThan(LEAF.wide / 2 + LEAF.frame + CLIMATE.half[0]);
-    }
-  });
-
-  it("has a camera in every room that no lamp shines through", () => {
+  it("shows the way out over the opening of the second room, and a camera that no lamp shines through", () => {
     const { plan, solid } = room(20);
+    // The shader draws a plate by its kind, told ten metres off for each: the sign is the fourth.
+    const signs = <T extends Pick<Piece, "stuff" | "at">>(sheets: readonly T[]) => sheets.filter((sheet) => sheet.stuff === "plate" && Math.floor(sheet.at[0] / 10 + 0.5) === 4);
+    expect(signs(room(6).solid.sheets)).toHaveLength(0);
+    const [sign, ...more] = signs(solid.sheets);
+    expect(more).toHaveLength(0);
+    const [passage, second] = [plan.passage!, plan.rooms[1]];
     const lit = litRoom(solid);
+    // Whoever looks up at it from the second room sees it, over the opening and not in it.
+    const eye: Triple = [second.cx + 0.4, 1.6, second.cz];
+    const middle: Triple = [second.cx, passage.h + 0.13, passage.north];
+    const seen = met(lit, eye, [middle[0] - eye[0], middle[1] - eye[1], middle[2] - eye[2]])!;
+    expect(signs([seen.piece])).toHaveLength(1);
+    expect(sign.o[1]).toBeGreaterThan(passage.h);
+
     for (const one of plan.rooms) {
       const under: Triple = [one.cx + 0.62 - one.x / 2 + 0.01, 1.5, one.cz + 0.62 - one.z / 2 + 0.01];
       const over = met(lit, under, [0, 1, 0])!;

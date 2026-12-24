@@ -4,7 +4,7 @@ import { FRAMES, outerSize, planHanging } from "./hanging";
 import { looseOf, MARK_KINDS, MARKS, markNumbers, marksOf, platesAmong } from "./marks";
 import { PLAQUE, plaquePlace, PROUD } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { CARD, DOOR_TOP, LEAF, leafOf, SKIRT, solidRoom } from "./solid";
+import { CARD, LEAF, leafOf, SKIRT, solidRoom } from "./solid";
 
 /** What was mended on a gallery's walls (D1080): a place gone over again beside a work is a sign of life, one behind its plaque a fault. */
 
@@ -34,7 +34,7 @@ describe("what was mended on the walls", () => {
           expect(clear(along, p.y, p.w, p.h)).toBe(true);
           expect(clear(along + label.x, p.y + label.y, PLAQUE.wide, CARD.high)).toBe(true);
         }
-        if (leaf?.wall.ox === wall.ox && leaf.wall.oz === wall.oz && leaf.wall.name === wall.name) expect(clear(leaf.at, DOOR_TOP / 2, LEAF.wide + 2 * LEAF.frame, DOOR_TOP)).toBe(true);
+        if (leaf?.wall.ox === wall.ox && leaf.wall.oz === wall.oz && leaf.wall.name === wall.name) expect(clear(leaf.at, LEAF.high / 2, LEAF.wide + 2 * LEAF.frame, LEAF.high)).toBe(true);
         const { passage } = plan;
         if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(z - wall.oz) < 1e-6)) expect(clear(wall.length / 2, passage.h / 2, passage.x, passage.h)).toBe(true);
       }

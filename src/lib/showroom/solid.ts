@@ -150,20 +150,9 @@ export const SAWN = { each: 0.377, right: 0.61, over: 0.29, across: 0.83 };
 export const INSIDE = 0.005;
 /** How many samples of light a metre of each thing is given. */
 const FINE = { wall: 52, near: 210, ceiling: 52, well: 46, floor: 84, ledge: 40, lining: 60, frame: 110, work: 60, small: 40, seat: 90, slat: 60, card: 60, shade: 160 };
-/**
- * The sign over the service door, built as most of them are: a thin pane that is lit from its upper edge, under a white box with the lamp and its battery in it. Half the pane's size, how thick it is and
- * how far it hangs off the wall; how high and deep the box is and how far it goes beyond the pane on either side; and how far over the door's frame the pane ends.
- */
-export const SIGN = { half: [0.15, 0.075] as Pair, thick: 0.008, off: 0.016, box: { high: 0.06, deep: 0.044, out: 0.004 }, over: 0.06 };
-/** So high over the floor the door ends with all that hangs over it: there its sign's box does. */
-export const DOOR_TOP = LEAF.high + LEAF.frame + SIGN.over + 2 * SIGN.half[1] + SIGN.box.high;
-/** The small box that keeps an eye on how warm and how damp the air is: half its size, how deep it is, and how high its middle hangs. */
-export const CLIMATE = { half: [0.055, 0.043] as Pair, deep: 0.026, high: 1.5 };
-/** Which kind of plate each is (`fittings`), as the shader knows them by. */
-export const PLATES = { socket: 1, switch: 2, climate: 3, wayOut: 4 } as const;
 /** How far round a work its wall is given more light samples: as far as the strip behind it glows. */
 const NEAR = 0.15;
-/** Which kind of plate a door's handle is, beside the sockets (1), the switch (2), the climate box (3) and the sign over the door (4), and its hinges after it: each has its pattern ten metres further on. */
+/** Which kind of plate a door's handle is, beside the sockets (1), the switch (2), the climate box (3) and the way out (4), and its hinges after it: each has its pattern ten metres further on. */
 export const LEVER = 5;
 /** And of the lamps' parts, beside plain metal: the underside of the track (across it, then along it), and each lamp's head, so many numbers for every lamp. */
 export const TRACK = 10;
@@ -860,7 +849,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       sheet("plate", placeIn(at, -w, -h, deep), times(at.x, 2 * w), times(at.y, 2 * h), FINE.card, { at: [10 * kind - w, -h, 2 * w, 2 * h] });
       touches.push({ o: placeIn(at, -w, -h, 0), u: times(at.x, 2 * w), v: times(at.y, 2 * h) });
     };
-    const first = (wall: Wall, places: readonly number[], y: number) => {
+    const first = (wall: Wall, places: number[], y: number) => {
       const [from, to] = builtStretch(plan, room, wall);
       return places.find((s) => s > from + 0.2 && s < to - 0.2 && free(wall, s, y));
     };
@@ -868,41 +857,25 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       serviceDoor(on(leaf.wall, leaf.at, 0), leaf.hinge);
       const front = on(leaf.wall, leaf.at - leaf.hinge * (LEAF.wide / 2 - LEAF.in), LEAF.lever);
       doorHandle({ ...front, o: placeIn(front, 0, 0, -LEAF.back) }, leaf.hinge);
-      wayOut(on(leaf.wall, leaf.at, LEAF.high + LEAF.frame + SIGN.over + SIGN.half[1]));
     }
     walls.forEach((wall, k) => {
       if (allGlass(plan, room, wall.name)) return;
       const end = wall.length;
       if (opened(wall)) {
         const s = first(wall, [end / 2 + passage!.x / 2 + 0.17, end / 2 - passage!.x / 2 - 0.17], 1.05);
-        if (s !== undefined) plate(on(wall, s, 1.05), [0.0405, 0.0405], 0.009, PLATES.switch);
+        if (s !== undefined) plate(on(wall, s, 1.05), [0.0405, 0.0405], 0.009, 2);
+        // The way out, over the opening back to the first room: a plate that is not lit.
+        if (room.index === 1) plate(on(wall, end / 2, passage!.h + 0.13), [0.15, 0.075], 0.012, 4);
         return;
       }
       if (k % 2 === 1 || !passage) {
         const s = first(wall, k % 4 < 2 ? [end - 0.75, 0.75, end / 2] : [0.6, end - 0.6, end / 2], 0.3);
-        if (s !== undefined) plate(on(wall, s, 0.3), [0.076, 0.0405], 0.009, PLATES.socket);
-      } else climate(wall, [0.34, end - 0.34]);
+        if (s !== undefined) plate(on(wall, s, 0.3), [0.076, 0.0405], 0.009, 1);
+      } else {
+        const s = first(wall, [0.34, end - 0.34], 1.42);
+        if (s !== undefined) plate(on(wall, s, 1.42), [0.034, 0.05], 0.022, 3);
+      }
     });
-    // A single room has one of them, on the wall that whoever comes in looks at if there is a place near its corners, or else beside those.
-    if (!passage) {
-      const [west, north, east] = walls, off = 0.34;
-      for (const [wall, places] of [[north, [north.length - off, off]], [west, [west.length - off]], [east, [off]]] as const) if (!allGlass(plan, room, wall.name) && climate(wall, places)) break;
-    }
-    function climate(wall: Wall, places: readonly number[]): boolean {
-      const s = first(wall, places, CLIMATE.high);
-      if (s !== undefined) plate(on(wall, s, CLIMATE.high), CLIMATE.half, CLIMATE.deep, PLATES.climate);
-      return s !== undefined;
-    }
-  }
-
-  // The sign over the service door, from the middle of its pane on the wall. It hangs where there is a door, and nowhere else.
-  function wayOut(p: Place) {
-    const [w, h] = SIGN.half, { high, deep, out } = SIGN.box, front = SIGN.off + SIGN.thick, mine = 10 * PLATES.wayOut;
-    box(p, "plate", [-w - out, w + out], [h, h + high], [0, deep], FINE.small, ["x-", "x+", "y-", "y+", "z+"]);
-    touches.push({ o: placeIn(p, -w - out, h, 0), u: times(p.x, 2 * (w + out)), v: times(p.y, high) });
-    // The pane's own edges say that they are of it, but no part of its picture.
-    box(p, "plate", [-w, w], [-h, h], [SIGN.off, front], FINE.small, ["x-", "x+", "y-"], { at: [mine + 4, 0, 0, 0] });
-    sheet("plate", placeIn(p, -w, -h, front), times(p.x, 2 * w), times(p.y, 2 * h), FINE.card, { at: [mine - w, -h, 2 * w, 2 * h] });
   }
 
   // The door's own pieces, from the foot of its leaf's middle: all of them are painted with the wall, and drawn by where they stand (`doorNear` in `glsl/door.ts`).

@@ -354,7 +354,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
   if (abs(dot(off, n)) + 0.2 * abs(dot(off, a)) < 0.012 && off.y > 0.0 && p.y < uHigh.y - ${f(LEDGE.under + LEDGE.thick)}) loose(s, normalize(uEye - p), n, a, vec2(dot(off, a), off.y), run.w, wide);
   s.n = normalize(s.n);
 }
-// White plastic: sockets, a switch, a small box with a window, the sign over the service door, and the detector on the ceiling; and a door's handle and hinges, of satin steel. at: from the plate's middle,
+// White plastic: sockets, a switch, a small box with a window, the plate over the way out, and the detector on the ceiling; and a door's handle and hinges, of satin steel. at: from the plate's middle,
 // ten metres off for each kind (fittings in solid.ts). This is what a ray needs to know of them.
 void plateFace(inout Face s, vec2 at, float wide) {
   float kind = floor(at.x / 10.0 + 0.5);
@@ -413,22 +413,21 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
     s.tone *= 1.0 - 0.55 * between(rocker, vec2(-0.0008, 0.0), blur) * min(1.0, 0.0008 / max(wide, 0.0008));
     if (rocker > 0.0) s.n = normalize(n + vec3(0.0, 0.07 + 0.35 * (1.0 - edge(rocker - 0.001, blur)) * sign(q.y), 0.0));
   } else if (kind == 3.0) {
-    // A window of grey glass with dark figures, and slots under it for the air.
-    vec2 m = q - vec2(0.0, 0.0105);
-    float glass = within(m, vec2(0.040, 0.0205));
-    s.tone *= mix(vec3(1.0), vec3(0.47, 0.51, 0.45), edge(glass, blur)) * (1.0 - 0.5 * between(glass, vec2(-0.0009, 0.0), blur) * min(1.0, 0.0009 / max(wide, 0.0009)));
+    // A small window with dark figures, and a slot under it for the air.
+    float glass = within(q - vec2(0.0, 0.018), vec2(0.022, 0.013));
+    s.tone *= mix(1.0, 0.5, edge(glass, blur));
     s.rough = mix(s.rough, 0.08, edge(glass, blur));
     // Two figures for how warm it is, two for how damp, each of seven bars, some of them lit.
-    vec2 w = m / 0.0044;
+    vec2 w = (q - vec2(0.0, 0.018)) / 0.0024;
     w.x = sign(w.x) * max(abs(w.x) - 1.1, 0.0);
     float k = clamp(floor(w.x / 3.0 + 2.0), 0.0, 3.0);
     vec2 g = vec2(w.x - 3.0 * (k - 1.5) + 0.12 * w.y, w.y);
     int bars = k < 0.5 ? 79 : k < 1.5 ? 80 : k < 2.5 ? 114 : 127, lying = int(clamp(floor(g.y / 1.8 + 1.5), 0.0, 2.0)), standing = 3 + (g.x > 0.0 ? 1 : 0) + (g.y > 0.0 ? 2 : 0);
-    float thin = blur / 0.0044, flat_ = max(abs(g.x) - 0.75, abs(g.y - 1.8 * float(lying - 1)) - 0.2), tall = max(abs(abs(g.x) - 1.0) - 0.2, abs(abs(g.y) - 0.9) - 0.65);
+    float thin = blur / 0.0024, flat_ = max(abs(g.x) - 0.75, abs(g.y - 1.8 * float(lying - 1)) - 0.2), tall = max(abs(abs(g.x) - 1.0) - 0.2, abs(abs(g.y) - 0.9) - 0.65);
     s.tone *= 1.0 - 0.75 * max((1.0 - edge(flat_, thin)) * float((bars >> lying) & 1), (1.0 - edge(tall, thin)) * float((bars >> standing) & 1));
-    for (int i = 0; i < 4; i++) s.tone *= 1.0 - 0.7 * (1.0 - edge(abs(q.y + 0.0215 + 0.0045 * float(i)) - 0.0008, blur)) * step(abs(q.x), 0.026) * min(1.0, 0.0016 / max(wide, 0.0016));
+    for (int i = 0; i < 4; i++) s.tone *= 1.0 - 0.7 * (1.0 - edge(abs(q.y + 0.024 + 0.0045 * float(i)) - 0.0008, blur)) * step(abs(q.x), 0.018) * min(1.0, 0.0016 / max(wide, 0.0016));
   } else if (kind == 4.0) {
-    // The sign over a door, drawn by us after ISO 7010 (E002): someone running to the right through a door, and an arrow down to it. White on green, and green where they are in the door.
+    // The way out, drawn by us: someone running through a door, and an arrow down to it. White on green, and green where they are in the door.
     vec2 m = 100.0 * q + vec2(6.8, 0.0), a = 100.0 * q - vec2(7.2, 0.0);
     float soft = 100.0 * blur, one = length(m - vec2(1.5, 3.9)) - 1.0;
     one = min(one, limb(m, vec2(0.9, 2.0), vec2(-0.3, -0.7), 0.95));
@@ -437,9 +436,7 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
     one = min(one, min(limb(m, vec2(-0.1, -1.0), vec2(2.3, -1.9), 0.58), limb(m, vec2(2.3, -1.9), vec2(1.7, -5.0), 0.5)));
     one = min(one, min(limb(m, vec2(-0.4, -1.0), vec2(-1.6, -3.4), 0.58), limb(m, vec2(-1.6, -3.4), vec2(-4.5, -3.8), 0.5)));
     float man = 1.0 - edge(one, soft), door = edge(within(m - vec2(1.7, 0.1), vec2(3.0, 5.7)), soft);
-    // The arrow as the norm has it: its two wings swept up to half its height.
-    a.x = abs(a.x);
-    float arrow = min(max(a.x - 0.8, max(a.y - 4.6, -3.7 - a.y)), max(0.64 * abs(a.y + 3.7 - 1.2 * a.x) - 0.72, a.x - 3.5));
+    float arrow = min(max(abs(a.x) - 1.0, max(a.y - 4.4, -0.4 - a.y)), max(0.72 * (abs(a.x) - 0.95 * (a.y + 4.6)), a.y + 0.4));
     float white = max(man + door - 2.0 * man * door, 1.0 - edge(arrow, soft));
     s.tone = mix(s.tone, vec3(0.012, 0.19, 0.075), (1.0 - 0.94 * white) * edge(within(q, vec2(0.147, 0.072)), blur));
   } else if (p.y > uHigh.y - 0.05 && abs(n.y) < 0.5) {
