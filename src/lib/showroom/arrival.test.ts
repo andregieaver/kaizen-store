@@ -15,6 +15,8 @@ const PHONE = screen(390, 844);
 const LYING = [screen(844, 390), screen(844, 340)];
 /** A laptop, a very wide window, a phone with its browser's bars and one on its side, a tablet. */
 const OTHERS = [screen(1280, 640), screen(1920, 820), screen(390, 664), ...LYING, screen(820, 1180)];
+/** What an open panel leaves of a tablet on its side and of a narrow window: the label stands at the left foot, where the whole page has it. */
+const BESIDE = [screen(1180, 820), screen(1024, 768), screen(1200, 700)].map((on) => ({ ...on, width: on.width - 364, corner: true }));
 
 function opened(works: readonly { width: number; height: number; unsized?: boolean }[], choices: object): HangingPlan {
   const options = openingOptions({ works, options: { count: works.length, ...choices } });
@@ -37,8 +39,7 @@ const ROOMS: Record<string, HangingPlan> = {
  * behind it does not count. The label as `showroom-css.ts` draws it: a card at the left foot of a wide screen, or along the whole foot, 153 points high and a line of 21 more
  * where its words take two.
  */
-function underLabel(work: HungWork, look: LookOut, { width, height, focal }: Screen): number {
-  const corner = width >= 900 && width >= height;
+function underLabel(work: HungWork, look: LookOut, { width, height, focal, corner = width >= 900 && width >= height }: Screen): number {
   const label = corner ? { wide: 388 - width / 72, high: 235, down: 18 } : { wide: Infinity, high: width < 560 ? 174 : 153, down: width < 560 ? -62 : -51.5 };
   const [sin, cos] = [Math.sin(look.yaw), Math.cos(look.yaw)];
   const corners = [-0.5, 0.5].map((end) => {
@@ -140,9 +141,9 @@ describe("what a visitor sees first (D1080)", () => {
     expect(out).toEqual([]);
   });
 
-  it("is clear of the label on a phone on its side", () => {
-    const out = Object.entries(ROOMS).flatMap(([name, plan]) => wrong(name, plan, LYING));
-    for (const count of [1, 3, 7, 12, 20]) out.push(...wrong(String(count), planHanging(sized(count), { rooms: count > 8 ? 2 : 1 }), LYING));
+  it("is clear of the label on a phone on its side, and where a panel takes a part of a wide screen", () => {
+    const out = Object.entries(ROOMS).flatMap(([name, plan]) => wrong(name, plan, [...LYING, ...BESIDE]));
+    for (const count of [1, 3, 7, 12, 20]) out.push(...wrong(String(count), planHanging(sized(count), { rooms: count > 8 ? 2 : 1 }), [...LYING, ...BESIDE]));
     expect(out).toEqual([]);
   });
 

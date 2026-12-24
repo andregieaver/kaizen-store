@@ -9,8 +9,11 @@ import { HANGING, inRoom } from "./hanging";
 import type { HangingPlan, HungWork, LookOut, PlanRoom, Point } from "./hanging";
 
 export type Rooms = Pick<HangingPlan, "rooms" | "passage" | "placements" | "windows" | "corners">;
-/** The screen a visitor looks through: its size in points, and `focal`, the points for one unit of tangent (half the height over the tangent of half the lens). */
-export interface Screen { width: number; height: number; focal: number }
+/**
+ * The screen a visitor looks through: its size in points, and `focal`, the points for one unit of tangent (half the height over the tangent of half the lens). `corner`: whether
+ * the label stands at its left foot, which goes by the whole page where an open panel leaves less of it.
+ */
+export interface Screen { width: number; height: number; focal: number; corner?: boolean }
 /** What a visitor's picture is filled with, each as a share of all that the label leaves free. */
 export interface Filled {
   works: number; // in this room and, through the passage, in the other
@@ -34,8 +37,8 @@ export const CEILING = { x: 0.18, z: 0.31, edge: 0.23 };
  * What the label takes as a visitor comes in, in points, and how far down the room is moved to be in the middle of what is left: at the left foot of a wide screen, along the
  * whole foot of any other (`showroom-css.ts`).
  */
-function labelOn({ width, height }: Screen) {
-  if (width >= 900 && width >= height) return { wide: 390, high: 235, down: 18 };
+function labelOn({ width, height, corner = width >= 900 && width >= height }: Screen) {
+  if (corner) return { wide: 390, high: 235, down: 18 };
   const high = width < 560 ? 174 : 153; // its words in two lines, or in one
   return { wide: width, high, down: 25 - high / 2 };
 }

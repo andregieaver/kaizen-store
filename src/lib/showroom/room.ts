@@ -690,7 +690,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   let came = { ...eye }; // where the visitor stood and how they looked as they came in
   function viewOfArrival(): Eye {
-    const { x, z, yaw, pitch } = arrival(plan!, { width: view.w + 2 * centred().ox, height: view.h, focal: focal() }, (spot) => awayFromBenches(spot.x, spot.z));
+    // What an open panel leaves of the page; the label stands where the whole page has it.
+    const left = { width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h };
+    const { x, z, yaw, pitch } = arrival(plan!, left, (spot) => awayFromBenches(spot.x, spot.z));
     return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 

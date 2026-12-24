@@ -60,9 +60,9 @@ function seen(room: Room) {
   return { x, z, yaw, across: ahead.x - page.width / 2, down: ahead.y - page.height / 2 };
 }
 /** The place `arrival.ts` finds for that screen in the room as it hangs. */
-function best(room: Room, width: number) {
+function best(room: Room, width: number, corner?: boolean) {
   const { height } = page;
-  const { x, z, yaw } = arrival(room.plan()!, { width, height, focal: height / (2 * Math.tan((lensFor(page.width, height) * Math.PI) / 360)) });
+  const { x, z, yaw } = arrival(room.plan()!, { width, height, focal: height / (2 * Math.tan((lensFor(page.width, height) * Math.PI) / 360)), corner });
   return { x: expect.closeTo(x, 6), z: expect.closeTo(z, 6), yaw: expect.closeTo(yaw, 6) };
 }
 
@@ -123,6 +123,13 @@ describe("what an open panel leaves of the page", () => {
     expect(seen(room)).toMatchObject(beside);
   });
 
+  it("is what the place a visitor comes in at is chosen by, with the label at the left foot, where the page has it", async () => {
+    const room = await opened(1200, 700);
+    room.setSafeArea(PANEL);
+    room.set({ frames: "oak" });
+    expect(seen(room)).toMatchObject(best(room, 836, true));
+    expect(seen(room)).not.toMatchObject(best(room, 836)); // the label along the whole foot of a phone as wide as that
+  });
 });
 
 describe("a phone that is turned", () => {
