@@ -4,15 +4,17 @@ import { describe, expect, it } from "vitest";
 
 import { SHOWROOM_WORKS_MAX } from "../showroom-choices";
 import { BOUNCES, FRAMED, LEAN, MIRROR, PLATES, platesLaid, ROUGH, WAVES } from "./glsl/mirror";
+import { FRAMES } from "./hanging";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom } from "./light-map";
 import type { RoomChoices, Triple } from "./options";
 import { COATED, mirrorsOf, SUN_WAY } from "./photo-look";
 import { planFor } from "./photo-plan";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { dot, LEDGE, solidRoom, STUFFS } from "./solid";
+import { dot, LEDGE, solidRoom, STAND_OFF, STUFFS } from "./solid";
 import { closesFor, drawnPieces, roofNumbers, type View } from "./straight";
 
 /**
@@ -98,6 +100,22 @@ describe("a mirror ceiling", () => {
       expect(STUFFS[met.info % 64]).toBe("strip");
     }
   });
+});
+
+it("gives a frame no ghost in a mirror where a sheet of the wall ends just beside it", () => {
+  // The shader's own lines by which a look that goes past the end of one piece shares its dot with what lies there, run here: what the first has of the dot, all told, if it took so much of
+  // it by itself, its end is five metres off, and the next thing so far.
+  const words = /float beyond_ =[\s\S]*?break;/.exec(PHOTO_FRAGMENT)![0].replaceAll("float ", "let ").replace("break;", "return takes + sum;");
+  const run = new Function("met", "past", "takes", `const from = 0, wide = 0.0026, reach = 9, uDot = 0.00064, again = true, nearer = 1, { min, max } = Math, distance = (a, b) => Math.abs(a - b);
+    let sum = 0, through = 1; ${words} } return takes + sum;`);
+  const has = (far: number, takes: number) => run({ far }, 5, takes) as number;
+  // Where the wall's next sheet goes on, by where the middle of the dot lies.
+  expect(has(5, 0.7)).toBeCloseTo(1, 6);
+  expect(has(5, 0.2)).toBeCloseTo(0.7, 6);
+  // Past a true edge one sees what lies further off.
+  expect(has(6, 0.2)).toBeCloseTo(0.2, 6);
+  // And what stands out before the wall hides that end of the sheet, however little it does: there is no looking past it.
+  expect(has(5 - STAND_OFF - FRAMES.black.depth, 0.2)).toBeCloseTo(1, 6);
 });
 
 describe("the cassettes of a mirror ceiling", () => {

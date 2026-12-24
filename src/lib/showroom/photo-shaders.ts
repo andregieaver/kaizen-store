@@ -617,9 +617,11 @@ void main() {
       if (dot(fn, d) > 0.0) fn = -fn;
       flat_ = fn;
       next = mirrorOf(stuff, q, fn);
-      if (again && abs(met.far - distance(from, past)) < 3.0 * (wide + reach * uDot)) {
+      float beyond_ = met.far - distance(from, past), hair = 3.0 * (wide + reach * uDot);
+      if (again && beyond_ < hair) {
         // The next piece goes on where that one ends, so they share the dot by where its middle lies. Only against what is further off is an edge seen alone.
-        float more = min(0.5, 1.0 - takes);
+        // And what stands nearer hides where that one ends: then all of the dot is its own. (A wall is told in sheets, and one of them ends a hand's breadth beside each work: there its frame had a ghost.)
+        float more = min(beyond_ < -hair ? 1.0 : 0.5, 1.0 - takes);
         sum += nearer * more;
         through *= 1.0 - more / max(1.0 - takes, 1e-4);
         if (more >= 1.0 - takes) break;
