@@ -3,17 +3,19 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { SHOWROOM_WORKS_MAX } from "../showroom-choices";
-import { BOUNCES, FRAMED, LEAN, MIRROR, PLATES, platesLaid, ROUGH, WAVES } from "./glsl/mirror";
+import { BOUNCES, FRAMED, GAP, LEAN, MIRROR, PLATES, platesLaid, ROUGH, WAVES } from "./glsl/mirror";
 import { FRAMES } from "./hanging";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom } from "./light-map";
 import type { RoomChoices, Triple } from "./options";
+import { kindsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import { COATED, mirrorsOf, SUN_WAY } from "./photo-look";
 import { planFor } from "./photo-plan";
 import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
+import { wordsInPlace } from "./shader-size-test-support";
 import { dot, LEDGE, solidRoom, STAND_OFF, STUFFS } from "./solid";
 import { closesFor, drawnPieces, roofNumbers, type View } from "./straight";
 
@@ -167,6 +169,18 @@ describe("polished metal overhead", () => {
     expect(2 * ROUGH.ceiling * 0.1).toBeLessThan(0.001);
   });
 
+  it("goes on with what runs up a wall, on a walk and at rest alike", () => {
+    const choices: RoomChoices = { frames: "black", passage: "none", ceiling: "mirror" };
+    const kind = { words: kindsOf(room(choices).lit.pieces, { floor: "concrete", mirrors: true, garden: false }), rays: raysIn(openingOptions({ works: WORKS, options: choices })) };
+    const without = PHOTO_FRAGMENT.replace("looseMet(o, q, fn, d, cone);", ";");
+    expect(without).not.toBe(PHOTO_FRAGMENT);
+    // Each program that draws the ceiling is longer by it: the one at rest once lacked it, and the duct went out as soon as one stood still.
+    for (const paint of Object.values(paintsOf("ceiling", kind))) {
+      const [all, less] = [PHOTO_FRAGMENT, without].map((text) => wordsInPlace(text, wordsOf(kind, paint)));
+      expect(all - less, paint.join(" ")).toBeGreaterThan(100);
+    }
+  }, 30_000);
+
   it("ends in a frame round the opening that is as wide as the paint knows it, and lies clear of all else that hangs there", () => {
     const { plan } = room({ frames: "black", passage: "none", ceiling: "mirror" });
     const [one] = plan.rooms;
@@ -178,6 +192,19 @@ describe("polished metal overhead", () => {
     expect(roof[1]).toEqual([1000, 1000, 0, 0]);
     expect(one.cx + one.x).toBeLessThan(900);
   });
+});
+
+it("leaves a gap before that frame which is as wide however few dots see it, and wherever they lie", () => {
+  // The shader's own lines, run here for all the dots in a row across it: those on the frame's side and those on the cassettes'.
+  const [, body] = /float gapAt\(vec2 off, vec2 foot\) \{([^]*?)\n\}/.exec(MIRROR)!;
+  const takes = new Function("off", "foot", "{ min, max }", `const clamp = (x, a, b) => min(max(x, a), b); ${body.replaceAll("float ", "const ")}`);
+  for (const dot of [0.002, 0.011, 0.03]) {
+    for (const at of [0, 0.3, 0.8]) {
+      const across = Array.from({ length: 80 }, (_, i) => FRAMED + (i - 20 + at) * dot);
+      const sums = [across.map((x) => takes({ x, y: -1 }, { x: dot, y: 9 }, Math)), across.map((y) => takes({ x: -1, y }, { x: 9, y: dot }, Math))].map((row) => row.reduce((sum: number, one: number) => sum + one * dot, 0));
+      for (const sum of sums) expect(sum).toBeCloseTo(GAP, 6);
+    }
+  }
 });
 
 describe("a ray between a mirror floor and a mirror ceiling", () => {
@@ -270,6 +297,16 @@ it("shows the store's name and the stickers as pale as the wall they are on, and
     // On the wall itself there is nothing of either.
     expect(seen(tone, 0, 1, 0)).toBeCloseTo(0.9 * tone, 9);
   }
+});
+
+it("shows them overhead in the metal alone, and not in the sky where the ceiling is open", () => {
+  // The paint's own word for where a mirror hangs, run here for places so far past the opening's side.
+  const [, says] = /int mirrorOf\(int stuff, vec3 p, vec3 n\) \{([^]+?)\n\}/.exec(MIRROR)!;
+  const mirrorOf = new Function("stuff", "p", "n", "uMirror", "uHigh", "offOpening", "max", says.replace("vec2 off", "const off"));
+  const ceiling = STUFFS.indexOf("ceiling");
+  const past = (far: number) => mirrorOf(ceiling, { y: 4.2, xz: far }, { y: -1 }, [{ a: 1 }, { a: 1 }], { y: 4.2 }, (x: number) => ({ x, y: -1 }), Math.max) as number;
+  expect([-1, 0, 0.9 * FRAMED, FRAMED + 0.001, 1].map(past)).toEqual([-1, -1, -1, 1, 1]);
+  expect(LETTERS_FRAGMENT).toMatch(new RegExp(`if \\(uIn == 1 && mirrorOf\\(${ceiling}, on, n\\) < 0 \\|\\| [^;]+\\) discard;`));
 });
 
 it("has a floor that mirrors little at one's feet and nearly all far off, and is sharp and clear where things stand on it alone", () => {

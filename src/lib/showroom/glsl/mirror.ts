@@ -25,7 +25,7 @@ const HANGS = 0.0005;
 /** Round the opening in the roof the cassettes end in a flat frame so wide, in metres: without one what they show broke off in the air, and looked like a mistake in the picture. */
 export const FRAMED = 0.035;
 /** And how wide the gap is that is left between that frame and the last cassette. */
-const GAP = 0.009;
+export const GAP = 0.009;
 /** How steep the waves are that a floor sets in when it is poured, an arm to a step long: what is straight in the room swims a little in it. */
 export const WAVES = 0.002;
 /**
@@ -154,15 +154,20 @@ vec3 gardenSeen(vec3 p, vec3 d, int by) {
 }
 #endif
 #endif
-// How far a place on the ceiling is from the opening in it.
-float toOpening(vec2 p) {
-  vec2 a = abs(p - uRoof[0].xy) - uRoof[0].zw, b = abs(p - uRoof[1].xy) - uRoof[1].zw;
-  return min(max(a.x, a.y), max(b.x, b.y));
+// The opening in the ceiling that a place there belongs to, and how far off it is: past its sides across x, and past those across z.
+vec4 openingAt(vec2 p) { return abs(p.y - uRoof[1].y) < uRoof[1].w + 0.1 ? uRoof[1] : uRoof[0]; }
+vec2 offOpening(vec2 p) { vec4 roof = openingAt(p); return abs(p - roof.xy) - roof.zw; }
+// How much of a dot the gap takes in which the last cassettes end. off: as offOpening has it. foot: how much of the ceiling the dot covers each way. The frame asks for it as well as they do: where
+// they alone knew of it, a gap finer than a dot was a row of black dashes on a walk.
+float gapAt(vec2 off, vec2 foot) {
+  float to = max(off.x, off.y) - ${f(FRAMED)}, one = off.x > off.y ? foot.x : foot.y;
+  return clamp((min(to + 0.5 * one, ${f(GAP)}) - max(to - 0.5 * one, 0.0)) / one, 0.0, 1.0);
 }
 // Which mirror a piece is: 0 the floor, 1 the ceiling itself (not the wells in it, nor the frame round them, nor the ledge under it), or -1.
 int mirrorOf(int stuff, vec3 p, vec3 n) {
   if (stuff == ${id("floor")}) return uMirror[0].a > 0.5 ? 0 : -1;
-  return stuff == ${id("ceiling")} && uMirror[1].a > 0.5 && n.y < -0.5 && p.y > uHigh.y - 0.002 && toOpening(p.xz) > ${f(FRAMED)} ? 1 : -1;
+  vec2 off = offOpening(p.xz);
+  return stuff == ${id("ceiling")} && uMirror[1].a > 0.5 && n.y < -0.5 && p.y > uHigh.y - 0.002 && max(off.x, off.y) > ${f(FRAMED)} ? 1 : -1;
 }
 // How much of a dot that covers so much of a line's surroundings the line itself takes: to is how far off it is.
 vec2 onLine(vec2 to, float half_, vec2 foot) { return clamp((min(to + 0.5 * foot, vec2(half_)) - max(to - 0.5 * foot, vec2(-half_))) / foot, 0.0, 1.0); }
@@ -234,10 +239,11 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
 #ifdef STILL
     vec2 line = onLine(to, ${f(JOINT)}, 0.35 * foot), bend = step(${f(JOINT)}, to) * step(to, vec2(${f(JOINT + BEND)}));
 #else
-    vec2 line = onLine(to, ${f(JOINT)}, foot), bend = onLine(to, ${f(JOINT + BEND)}, foot) - line;
+    // On the move no ray looks for what the bends show by which two sheets go up into their joint: it is as much wider as those darken it.
+    vec2 line = onLine(to, ${f(JOINT + 0.3 * BEND)}, foot), bend = vec2(0.0);
 #endif
     // Round the opening the last of them ends in a gap as wide as a finger, before the frame there: by that one sees where the mirror ends, and with it what stands in it.
-    float seam = max(max(line.x, line.y), onLine(vec2(toOpening(p.xz) - ${f(FRAMED)}), ${f(GAP)}, foot).x), bent = min(max(bend.x, bend.y), 1.0 - seam);
+    float seam = max(max(line.x, line.y), gapAt(offOpening(p.xz), foot)), bent = min(max(bend.x, bend.y), 1.0 - seam);
     if (rest) {
       // Where a sheet bends up into the joint it shows what lies across it. Of one that ends towards the eye that is hidden, and the next one's is seen.
       // It is round there, so a lamp glints along a stretch of it and not at one spot.
@@ -249,14 +255,8 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
     }
     // And no two sheets came off the mill alike: each throws back a breath more or less than the next.
     made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (1.0 + ${f(UNLIKE)} * (0.5 - speck(vec3(q / PANE, 51.0))));
-    made.dust = vec3(0.32 * veil);
-#ifndef STILL
-    // On the move no ray looks for what a bend shows: walls, most of all.
-    made.leaves *= 1.0 - bent;
-    made.dust = mix(made.dust, 0.6 * uTone[${id("wall")}].rgb, bent);
-#endif
     // Between two sheets there is nothing.
-    made.dust = mix(made.dust, vec3(0.03), seam);
+    made.dust = mix(vec3(0.32 * veil), vec3(0.03), seam);
   }
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   return made;
@@ -291,13 +291,13 @@ vec3 stripsSeen(vec3 p, vec3 d, vec2 wide) {
 }
 #endif
 // The frame round the opening: metal, painted white, flat, with a rounded rim, and its four lengths meet in a mitre.
-void framed(inout Face s, vec2 p, vec3 n, float wide) {
-  int i = abs(p.y - uRoof[1].y) < uRoof[1].w + ${f(FRAMED + 0.001)} ? 1 : 0;
-  vec2 from = p - uRoof[i].xy, a = abs(from) - uRoof[i].zw, edge = vec2(max(a.x, a.y), 0.0);
+void framed(inout Face s, vec2 p, vec3 n, float wide, vec2 foot) {
+  vec2 from = p - openingAt(p).xy, a = offOpening(p), edge = vec2(max(a.x, a.y), 0.0);
   edge.y = ${f(FRAMED)} - edge.x;
   vec2 rim = (1.0 - smoothstep(vec2(0.0), vec2(max(0.004, 1.5 * wide)), edge)) * min(1.0, 0.004 / max(wide, 0.004));
   float mitre = min(a.x, a.y) > 0.0 ? 1.0 - smoothstep(0.0005, 0.0005 + wide, abs(a.x - a.y)) : 0.0;
   s = Face(vec3(0.74, 0.73, 0.71) * (1.0 - 0.3 * rim.y) * (1.0 - 0.5 * mitre * min(1.0, 0.001 / max(wide, 0.001))), 0.38, 0.04, n);
+  s.tone = mix(s.tone, vec3(0.03), gapAt(a, foot));
   s.n = normalize(n + 0.6 * (rim.y - rim.x) * (a.x > a.y ? vec3(sign(from.x), 0.0, 0.0) : vec3(0.0, 0.0, sign(from.y))));
 }
 #endif
