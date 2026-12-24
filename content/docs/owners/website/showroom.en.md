@@ -35,11 +35,12 @@ owner*. Every extension, and what it costs, is under **Account**, **Extensions**
 3. Choose a **Room**: Gallery, Evening or Dark. Press **Publish**.
 
 That is all a room needs. Each work hangs in its picture's own shape. A product's width, height and whether it is framed are set on the
-product, under its details, and shown on the label.
+product, under its details, and shown on the label. Works without a size all hang at one size that suits the walls: about a metre while
+they are few, smaller as the walls fill. Under **Customise**, **Works without a size**, you can choose that size yourself.
 
 **Customise** holds the rest: the light, the walls, the ceiling and the floor with their own colour, shine and grain, the frames (or
 none: every work as a stretched canvas, for paintings), what a canvas's sides show (the picture carried round them, white or
-black), whether a work is behind glass or on canvas, where the labels hang, the three lamps with their
+black), whether the works are behind glass, on canvas or as it suits each one, where the labels hang, the three lamps with their
 brightness and colour, and a second room when there are more works than one room holds. The passage between the two is black lacquer, oak slats, or
 painted like the walls.
 
@@ -56,6 +57,10 @@ gets the list by itself.
 Under **Customise**, tick **Photoreal** and save. The light is then worked out for your very room: how daylight comes down through the roof,
 how each lamp falls on its work, and what the walls and the floor throw back. Shadows, reflections and colours are as in a photograph, and
 your works keep their own true colours.
+
+A painting in oil, acrylic or tempera hangs there without glass, as framers do it, and a print, a drawing or a photograph is behind
+it. The room goes by the work's title and the words on its label. For glass over every work, or over none, set **A work is seen**
+under **Customise**, **Frames**.
 
 It takes about three minutes after you save. Until then the room has its ordinary look, for you and for visitors; if you stand in the room
 it turns by itself. Dimmers, lamp colours, day or evening, shine and grain change at once. When works come or go, are moved or change their

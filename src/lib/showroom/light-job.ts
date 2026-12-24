@@ -18,7 +18,7 @@ import { solidRoom } from "./solid";
  */
 export interface LightJob { room: WrittenRoom; colours: Partial<Record<Stuff, Triple>>; outside?: OutsideRow[]; through?: Partial<Record<Stuff, Triple>>; mirrors?: Mirrors; coated?: typeof COATED }
 
-type Shape = Pick<RoomWork, "width" | "height" | "bare">;
+type Shape = Pick<RoomWork, "width" | "height" | "bare" | "unsized">;
 
 /** What the tracer is asked for a room: its sheets and lamps, what colour each stuff throws back, and what lies outside its glass. */
 export function jobOf(works: readonly Shape[], choices: RoomChoices): LightJob {

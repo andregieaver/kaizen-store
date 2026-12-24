@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CURVED, STROKE } from "./glsl/works";
-import { labelType, plaqueWords, printed } from "./textures";
+import { labelType, plaqueWords, printed, signType, spread } from "./textures";
 
 /** A few lines of the shader's language made into the browser's own, one number where the shader has two. */
 function run(words: string, names: string[], gives: string): (...values: number[]) => number[] {
@@ -110,5 +110,19 @@ describe("the words on a plaque (D1080)", () => {
     expect(size(words[0].font)).toBeLessThan(24);
     expect(size(words.at(-1)!.font)).toBeGreaterThan(11);
     for (const { at } of words) expect(at).toBeLessThanOrEqual(186);
+  });
+});
+
+describe("the store's name on the wall, cut from film (D1080)", () => {
+  it("is set in the store's own typeface, and only without one in a sign-maker's", () => {
+    expect(signType('"Fraunces", serif')).toBe('"Fraunces", serif');
+    expect(signType("Arial Narrow, sans-serif")).toBe("Arial Narrow, sans-serif");
+    for (const font of ["serif", "sans-serif", "ui-sans-serif, system-ui, sans-serif", '"Times New Roman", Times, serif', "Arial"]) expect(signType(font)).toMatch(/^"Helvetica Neue"/);
+  });
+
+  it("has the small line's letters apart, but not those of a script that joins them", () => {
+    expect(spread("To 1920", true).replaceAll("\u200a", "")).toBe("TO 1920");
+    expect(spread("To 1920", true).length).toBeGreaterThan(spread("To 1920", false).length);
+    expect(spread("معرض الشتاء", true)).toBe("معرض الشتاء");
   });
 });

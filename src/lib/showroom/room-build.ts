@@ -4,7 +4,7 @@
 // `shapes.ts` cuts; `room.ts` calls these two each time the room is built again and keeps what they give back.
 
 import * as THREE from "three";
-import { BARE, builtStretch, freeOnRail, matWidth, wallSegments, wallsOf } from "./hanging";
+import { BARE, builtStretch, freeOnRail, matWidth, onRail, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
 import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, WELL_DEEP, BLIND, CORNER_BLIND, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
@@ -557,8 +557,9 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     // light is the wall's own.)
     // Over works that hang above one another the rail has one place: each lamp takes the nearest to it that is free.
     const railed = (onRails[`${p.room} ${p.run}`] ??= []);
-    const aside = p.rows ? freeOnRail(p.s, railed) - p.s : 0;
-    railed.push(p.s + aside);
+    const { along, reach } = onRail(p, rooms[p.room], RAIL_OFFSET);
+    const aside = p.rows ? freeOnRail(along, railed, reach) - along : 0;
+    railed.push(along + aside);
     const hx = p.x + p.nx * RAIL_OFFSET + p.nz * aside;
     const hz = p.z + p.nz * RAIL_OFFSET - p.nx * aside;
     aim.set(p.x - hx, p.y - hy, p.z - hz).normalize();

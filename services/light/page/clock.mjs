@@ -24,11 +24,19 @@ export async function listen(page) {
         return answer;
       };
     }
+    // What kind a shader is, is known from its making: asked for, the page would wait for the graphics card, and the clock would count itself.
+    const kinds = new WeakMap();
+    const { createShader } = gl;
+    gl.createShader = function (kind) {
+      const shader = createShader.call(this, kind);
+      if (shader) kinds.set(shader, kind);
+      return shader;
+    };
     const counted = gl.linkProgram;
     gl.linkProgram = function (program) {
       const text = getAttachedShaders.call(this, program).map((shader) => getShaderSource.call(this, shader)).sort((a, b) => b.length - a.length)[0] ?? "";
       const words = [...text.matchAll(/^#define (\w+)\s*$/gm)].map((found) => found[1]).filter((word) => !/^(varying|attribute|USE_|HIGH|SHADER)/.test(word));
-      const one = { texts: getAttachedShaders.call(this, program).map((shader) => [this.getShaderParameter(shader, 0x8b4f), getShaderSource.call(this, shader)]), name: `${/#define SHADER_NAME (.+)/.exec(text)?.[1] ?? ""} ${words.join(" ")}`.trim(), length: text.length, began: Math.round(performance.now()), done: 0 };
+      const one = { texts: getAttachedShaders.call(this, program).map((shader) => [kinds.get(shader), getShaderSource.call(this, shader)]), name: `${/#define SHADER_NAME (.+)/.exec(text)?.[1] ?? ""} ${words.join(" ")}`.trim(), length: text.length, began: Math.round(performance.now()), done: 0 };
       clock.programs.push(one);
       const answer = counted.call(this, program);
       const look = () => {

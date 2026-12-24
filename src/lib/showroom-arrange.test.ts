@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { roomHanging } from "./showroom";
-import { cornersOf, hangingOf, hangKey, onPlane, onWall, quadMatrix, runOf, scaleLimits, scalesOf, wallAt } from "./showroom-arrange";
+import { hungSize, roomChoices, roomHanging } from "./showroom";
+import { cornersOf, hangingOf, hangKey, onPlane, onWall, quadMatrix, runOf, scaleLimits, scalesOf, startOf, wallAt } from "./showroom-arrange";
 import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, type ShowroomHanging } from "./showroom-choices";
 import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging } from "./showroom/hanging";
+import { hangingOf as planOf, hungWorks, openingOptions } from "./showroom/opening";
 
 /**
  * Hanging by hand (D1068), between the screen, a wall and the page: what the room hangs is what the page keeps and what the room
@@ -51,6 +52,32 @@ describe("what the page keeps of a hanging", () => {
     expect(hangingOf(plain, IDS, [], { width: 640, works: {} }).width).toBe(640);
   });
 
+  it("keeps the size the works nobody gave one hang at as the first is moved, however many hang later (D1080)", () => {
+    const works = IDS.slice(0, 2).map(() => ({ ...hungSize(null, 2 / 3), key: "", title: "", sizes: [], src: () => "", lines: [] }));
+    const open = (hang: ShowroomHanging | undefined, all = works, ids = IDS.slice(0, 2)) => {
+      const options = openingOptions({ works: all, options: { ...roomChoices({ passage: "black" }, all.length), ...roomHanging(hang, ids) } });
+      const { shown, items } = hungWorks(all, options);
+      return { shown, plan: planOf(items, options) };
+    };
+    const { shown, plan } = open(undefined);
+    expect(shown[0].height).toBeCloseTo(1.1);
+    const kept = hangingOf(plan, IDS.slice(0, 2), [], startOf({ workAtIndex: (i) => shown[i] }, 2));
+    expect(kept.side).toBe(110);
+    const again = open(kept);
+    expect(again.shown).toEqual(shown);
+    again.plan.placements.forEach((p, i) => {
+      expect([p.room, p.run]).toEqual([plan.placements[i].room, plan.placements[i].run]);
+      expect(p.s).toBeCloseTo(plan.placements[i].s, 2);
+    });
+    // Twenty more: they come at that size too, and the two stay as they were.
+    const more = open(kept, Array.from({ length: 22 }, () => works[0]), [...IDS.slice(0, 2), ...Array.from({ length: 20 }, (_, i) => `more-${i}`)]);
+    expect(new Set(more.shown.map(({ height }) => height))).toEqual(new Set([shown[0].height]));
+    // A hanging saved before says no size: its works are as they come.
+    expect(open({ width: kept.width, works: kept.works }).shown[0].height).toBe(0.7);
+    // Works with a size have none to keep.
+    expect(startOf({ workAtIndex: () => ({ ...works[0], unsized: undefined }) }, 2)).toEqual({ works: {} });
+  });
+
   it("reads the same whatever order its works are named in, and as nothing while it hangs nothing by hand", () => {
     const one = { at: { room: 0 as const, wall: "north" as const, x: -120, y: 160 }, scale: 1.5 };
     expect(hangKey({ width: 700, works: { [IDS[1]]: one, [IDS[0]]: { scale: 2 } } })).toBe(hangKey({ width: 700, works: { [IDS[0]]: { scale: 2 }, [IDS[1]]: { scale: 1.5, at: { y: 160, x: -120, wall: "north", room: 0 } } } }));
@@ -65,7 +92,7 @@ describe("what the page keeps of a hanging", () => {
     const { hang, atLeast } = roomHanging({ width: 700, works: { [IDS[1]]: { at: { room: 0, wall: "north", x: -120, y: 160 }, scale: 1.5 }, [IDS[2]]: { scale: 0.5 } } }, IDS);
     expect(atLeast).toBe(7);
     expect(hang).toEqual([null, { pin: { room: 0, wall: "north", s: -1.2, y: 1.6 }, scale: 1.5 }, { scale: 0.5 }, null, null, null]);
-    expect(roomHanging(undefined, IDS)).toEqual({ hang: [null, null, null, null, null, null], atLeast: 0 });
+    expect(roomHanging(undefined, IDS)).toEqual({ hang: [null, null, null, null, null, null], atLeast: 0, side: 0 });
   });
 });
 
