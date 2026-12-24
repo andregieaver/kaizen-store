@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
+import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, type FrameKey } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
 import { PLAQUE, STICKER, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
@@ -189,6 +189,28 @@ describe("the room as solid things", () => {
       // Each plaque's box against every work and every other plaque.
       const boxes = works.flatMap(({ half, card }, i) => [{ x: at[i].s, y: at[i].y, w: half[0], h: half[1] }, { x: at[i].s + card[0], y: at[i].y + card[1], w: PLAQUE.wide / 2, h: CARD.high / 2 }]);
       boxes.forEach((a, i) => boxes.slice(0, i).forEach((b) => expect(Math.max(Math.abs(a.x - b.x) - a.w - b.w, Math.abs(a.y - b.y) - a.h - b.h)).toBeGreaterThan(0.01)));
+    }
+  });
+
+  it("lights a work beside the passage from its own room, and keeps its plaque and its lamp out of the opening", () => {
+    const pins = [[0, 2.2], [0, -2.2], [1, 2.2], [1, -2.2]].map(([room, s]) => ({ room, wall: "passage" as const, s, y: 1.5 }));
+    for (const plaques of ["beside", "below"] as const) {
+      const works = [...pins.map((pin) => ({ w: 0.7, h: 0.6, pin })), ...Array.from({ length: 6 }, () => ({ w: 0.7, h: 0.6 }))];
+      const plan = planHanging(works, { rooms: 2, ...(plaques === "below" ? HUNG_CLOSE : {}) });
+      const { spots, sheets } = solidRoom(plan, works.map(({ w, h }) => ({ width: w, height: h, bare: true })), { frames: "canvas", passage: "black", plaques });
+      const { south, north, x } = plan.passage!;
+      plan.placements.slice(0, 4).forEach((p, i) => {
+        expect([p.room, p.z]).toEqual(i < 2 ? [0, south] : [1, north]);
+        const { at: from, aim } = spots[i];
+        // Before the wall, over the floor of the room the work hangs in, and turned to the wall.
+        expect(Math.sign(from[2] - p.z)).toBe(p.nz);
+        expect(regionOf(plan, from[0], from[2])).toBe(p.room);
+        expect(aim[2] * p.nz).toBeLessThan(0);
+      });
+      // Nothing that hangs on those walls reaches into the opening: neither a work nor a card.
+      const cards = sheets.filter(({ stuff, o }) => (stuff === "card" || stuff === "work") && (Math.abs(o[2] - south) < 0.1 || Math.abs(o[2] - north) < 0.1));
+      expect(cards.length).toBeGreaterThanOrEqual(8);
+      for (const card of cards) for (const [s, t] of [[0, 0], [1, 0], [0, 1], [1, 1]]) expect(Math.abs(at(card, s, t)[0])).toBeGreaterThan(x / 2 + 0.02);
     }
   });
 

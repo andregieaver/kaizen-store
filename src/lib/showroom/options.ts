@@ -578,7 +578,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
     found.hang = from.hang.slice(0, 60).map((one: RoomHang | null): RoomHang | null => {
       if (!one || typeof one !== "object") return null;
       const pin = one.pin;
-      const placed = pin && (pin.room === 0 || pin.room === 1) && ["west", "north", "east", "south"].includes(pin.wall) && number(pin.s) && number(pin.y);
+      const placed = pin && (pin.room === 0 || pin.room === 1) && ["west", "north", "east", "south", "passage"].includes(pin.wall) && number(pin.s) && number(pin.y);
       const scale = number(one.scale) ? clamp(one.scale, HANG_SCALE.min, HANG_SCALE.max) : 1;
       if (!placed && scale === 1) return null;
       return { ...(placed ? { pin: { room: pin.room, wall: pin.wall, s: pin.s, y: pin.y } } : {}), ...(scale !== 1 ? { scale } : {}) };

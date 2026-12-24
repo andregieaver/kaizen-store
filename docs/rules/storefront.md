@@ -1033,7 +1033,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 ## Showroom: works hung by hand (D1068, `showroom-arrange.tsx`, `src/lib/showroom-arrange.ts`, `src/lib/showroom/hanging.ts`, `docs/showroom.md`)
 
 - A showroom's works may hang where a person put them, at the size they pulled them to: `ShowroomBlock.hang` (`ShowroomHanging`),
-  by product id: `at` (room 0 or 1, the wall by name, centimetres from the wall's middle and of the work's middle above the floor)
+  by product id: `at` (room 0 or 1, the wall by name (`handWall()`), centimetres from the wall's middle and of the work's middle above the floor)
   and `scale` (`SHOWROOM_SCALE`, against the size the work would hang at), with the rooms' `width` when first hung. At most
   `SHOWROOM_HUNG_MAX` works, each id a uuid. Without `hang` the room hangs them (`planHanging()`).
 - The plan decides what fits, never the page or the tool: `roomHanging()` hands the room pins and scales in metres, and
@@ -1045,6 +1045,9 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   grow until every wall holds its works and are never narrower than when first hung (`atLeast`); a work without a pin, or with one
   on a wall the rooms no longer have, goes on wall left free. A new part of the room that takes wall (a window, a door) is taken
   out of the plan's runs there, so every door to the tool obeys it.
+- The two walls the passage goes through are the plan's last runs, with a `hole` where the opening is. Only a person hangs works on
+  either side of it, never the plan (`share()`, the free stretches), so a room nobody touched looks as it did. A page calls such a wall
+  `passage`, not `north` or `south`: a place kept from a single room's whole wall is not one beside the passage.
 - One tool, `ShowroomArrange`, behind both doors; it only says what the hanging is (`onHang`). The room is set first
   (`hangRoom()`) and the hanging is read back from the room's plan (`hangingOf()`): the first change pins every work shown where it
   hangs, and works pushed aside are kept where they went. What it computes is `src/lib/showroom-arrange.ts` (the point of a wall

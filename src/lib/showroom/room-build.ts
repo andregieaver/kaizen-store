@@ -456,7 +456,7 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
   const { rooms, placements } = plan;
   const first = rooms[0];
   const count = placements.length;
-  const hungSouth = placements.some((p) => p.run === "south");
+  const hungSouth = placements.some((p) => p.room === first.index && p.run === "south");
   const lampsFirst = 8 * rooms.length; // each room's four rails and their slots come before what the lamps hang by
 
   const bars = gathered({ aMitre: 2, aLit: 1 });
