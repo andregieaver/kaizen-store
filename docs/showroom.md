@@ -108,7 +108,12 @@ designs come later.
   much a wall varies is measured on plain gallery walls in photographs: hardly at all, near by as little as from across the room. Within three metres there is the roller's stipple, seen
   by nothing but the light that falls along it, and a nib, a hair or a filled hole here and there; a soft pattern a hand wide, in the paint's tone or in its relief, was taken for a
   picture laid over the wall. Where the wall meets the moulding there is a joint as fine as a hair. What else is on it is placed by `marks.ts` from the room's own numbers and never beneath a work or a label: a few
-  mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a duct or a cable from a socket up to the ceiling, painted over with the wall (a black cable, seen from across a white room, was taken for a crack). All of it is
+  mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a duct or a cable from a socket up to the ceiling, painted over with the wall (a black cable, seen from across a white room, was taken for a crack). And what
+  the walls have been through since they were built is placed by `worn.ts`, one thing for about three metres of wall, never two of a kind in one picture, and each beside what left it there: a joint between
+  two boards, the two holes of a work that was wider or hung higher, a closed socket with the slot of its cable, a place by a work that was gone over with a small roller, a scuff beside a way in or under a
+  work's corner, the grey of hands beside an opening; and on dark paint the lanes of the roller. Each is a flat piece a hair before its wall that takes a share of whatever light is there, by one short program
+  (`glsl/worn.ts`), so the room's long programs know nothing of them. How much there is of all this, the mended places too, is the look's `worn`: 1 as it comes, 0 as if painted this morning. Judges took soft
+  clouds over every wall, a crack and dark scuffs for a picture made by a computer, and a smear by itself on a wall for something put there. All of it is
   drawn, not built, so none of it needs new light. The sides of the well under the roof's glass are drawn 28 % darker than the ceiling's paint (`wellNear`), as if dusty: in the
   ceiling's own white a camera would press them flat by day. The stored light is not told of it. A passage lined with lacquer mirrors with its sides alone: its ceiling is satin
   black (`LID` in `glsl/wood.ts`). As lacquer it showed whoever stood in a room the work on the far wall once more, upside down over itself, and looked like a house built wrong.
