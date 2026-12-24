@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BARE, FRAMES } from "./hanging";
-import { behindGlass, painted, saysFlat, saysPainted, sharpest } from "./pictures";
+import { behindGlass, glassInOrdinary, painted, saysFlat, saysPainted, sharpest } from "./pictures";
 
 const work = (key: string, sizes = [480, 800, 1600]) => ({ key, sizes });
 
@@ -62,6 +62,11 @@ describe("which works get the strokes of a brush (D1080)", () => {
         expect(behindGlass(surface, BARE, { ...work, bare: true })).toBe(false);
       }
     }
+  });
+
+  it("all have the ordinary look's one glass, also where nobody chose, but for a room without any and one without frames", () => {
+    for (const frame of [FRAMES.black, FRAMES.oak, FRAMES.white]) expect((["suits", "glass", "canvas"] as const).map((surface) => glassInOrdinary(surface, frame))).toEqual([true, true, false]);
+    expect(glassInOrdinary("suits", FRAMES.canvas)).toBe(false);
   });
 
   it("go by what has a hue: a picture all but black gets none", () => {

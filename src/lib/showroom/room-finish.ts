@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { FRAMES } from "./hanging";
 import { CANVAS_EDGES, CLOUD_SIZE, FLOOR_GRAIN, floorPolish, FLOORS, FRAME_LOOKS, GLASS_SHARE, TINTS } from "./options";
+import { glassInOrdinary } from "./pictures";
 import type { RoomBase } from "./room-base";
 import * as paint from "./textures";
 
@@ -33,7 +34,7 @@ export function roomFinish(base: RoomBase, room: { glare: () => THREE.Object3D |
     const frame = FRAMES[options.frames];
     // Without frames (D1074) every work is a canvas, whatever the room says a work is seen through: no glass
     // lies over a canvas.
-    const glass = options.surface !== "canvas" && frame.bar > 0;
+    const glass = glassInOrdinary(options.surface, frame);
     surface.uGlass.value.set(glass ? GLASS_SHARE[0] : 0, glass ? GLASS_SHARE[1] : 0);
     surface.uCanvas.value = options.surface === "canvas" || !frame.bar ? 1 : 0;
     // A canvas's sides: the picture carried round them, or a colour of their own.
