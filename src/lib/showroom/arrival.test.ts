@@ -94,8 +94,10 @@ describe("what a visitor sees first (D1080)", () => {
     const [wide, upright] = [first(plan, WIDE), first(plan, PHONE)];
     expect(wide).toMatchObject({ lead: 0, sides: true, corner: true, faults: [] }); // both whole, and the room they are in
     expect(wide.way).toBeGreaterThan(2 * wide.reveal); // the way through, and not the passage's sides
-    // An upright picture has no room for both: the first alone beside its corner, and nothing of the passage.
-    expect(upright).toMatchObject({ lead: 0, sides: false, corner: true, way: 0, reveal: 0, faults: [] });
+    // An upright picture has no room for both: the first between its corner and a strip of the doorway, and nothing of the passage's sides.
+    expect(upright).toMatchObject({ lead: 0, sides: false, corner: true, beyond: false, reveal: 0, faults: [] });
+    expect(upright.way).toBeGreaterThan(0.03);
+    expect(upright.way).toBeLessThan(0.1);
     for (const seen of [wide, upright]) expect(seen.floor).toBeGreaterThan(0.025);
     expect(wide.off).toBeGreaterThan(5);
     expect(upright.off).toBeGreaterThan(4);

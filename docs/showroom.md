@@ -188,7 +188,7 @@ designs come later.
   wide screen, higher on an upright one, up to 72 on a phone's. Judges gave the same view of a white room 50 of 100 at 50 degrees and 88 at 42.
 - **What a visitor sees first** (D1080, `arrival.ts`) is a work near by with its wall running on, never the room square on from its middle. Places before every work are compared by what
   fills the picture: works on both sides of it, or else a work and a corner of the room, floor before the visitor and, on a wide screen, the way to the second room are for a place, and so is
-  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has no room for a doorway beside a work.
+  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has room for a strip of the doorway beside a work, not for all of it.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
