@@ -316,10 +316,9 @@ function floorTone(options: RoomOptions): Triple {
 
 /** The oak's own colour taken as a whole, for the light it throws back: natural oak, as the ordinary look has it. */
 const OAK: Triple = [0.42, 0.29, 0.17];
-/** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
+/** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
 export const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
-const OAKEN = OAK.map((v, i) => v / SCANNED[i]) as Triple;
-/** The passage's slats are oiled and never sat on or washed: more golden than the benches and a sixth lighter. That is little enough for the light that lies on them, which was worked out with the same oak for both. */
+/** The passage's slats are oiled and never sat on or washed: more golden than oak for a room's light is taken to be, and a sixth lighter. That is little enough for the light that lies on them. */
 const OILED = ([0.5, 0.335, 0.182] as const).map((v, i) => v / SCANNED[i]) as Triple;
 
 /** The paint of rails, lamps and roof bars where they are white (`whiteMetal`), beside the black metal it takes the place of (`madeOf`). The tracer is told of black ones either way: so little paint is nothing to a room's light. */
@@ -348,7 +347,8 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     metal: plain([0.012, 0.012, 0.012], 0.42),
     rubber: plain([0.01, 0.01, 0.01], 0.8),
     steel: plain([0.02, 0.019, 0.018], 0.38, 0.05),
-    seat: plain(OAKEN, 0.42),
+    // A bench's leather as mirrors have it; its own program knows it better (glsl/bench.ts).
+    seat: plain([0.015, 0.013, 0.0112], 0.4, 0.05),
     frame: plain(frame.grain ? [1, 1, 1] : amounts(frame.colour), 0.8 * frame.rough),
     mount: plain(amounts(MOUNT_COLOUR), 0.9, 0),
     work: plain([0.4, 0.38, 0.35], 0, 0.0222),
@@ -376,7 +376,7 @@ export const tracedThrough = (options: RoomOptions): Partial<Record<Stuff, Tripl
 /** The colours the light is traced with: what every stuff throws back at the room. `blinds`: whether any hang in it. */
 export function tracedColours(options: RoomOptions, blinds = false): Partial<Record<Stuff, Triple>> {
   const made = madeOf(options);
-  const wooden = new Set<Stuff>(["slat", "seat", ...(FRAME_LOOKS[options.frames].grain ? (["frame"] as const) : [])]);
+  const wooden = new Set<Stuff>(["slat", ...(FRAME_LOOKS[options.frames].grain ? (["frame"] as const) : [])]);
   const unlit = new Set<Stuff>(["strip", "lens", "pane", "window", "joint", "blind"]);
   const lit = STUFFS.filter((stuff) => !unlit.has(stuff));
   // No paint throws back more than this, whatever its colour is written as.

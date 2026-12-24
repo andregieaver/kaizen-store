@@ -232,14 +232,14 @@ export function roofNumbers(rooms: readonly PlanRoom[], way: Triple): RoofNumber
 /** The opening between the rooms as the paint knows it: half its width and its height, where the plaster ends, and the two walls it is in; nothing where there is none. */
 export const doorNumbers = (passage: HangingPlan["passage"]): Four => (passage ? [passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north] : [0, 0, 0, 0]);
 
-/** Where the benches stand (`benchPlace` in `solid.ts`): each one's middle on the floor, and which way from there one of its two loops is and how far, along x and along z.
+/** Where the benches stand (`benchPlace` in `solid.ts`): each one's middle on the floor, and which way from there one of its ends is and how far its legs stand that way, along x and along z.
  * There are four benches at most; one that is not there stands far off. */
 export function standNumbers(benches: readonly RoomBench[]): Four[] {
   const made = benches.slice(0, 4).map((bench, i): Four => {
     const { o, z } = benchPlace(bench, i);
-    return [o[0], o[2], BENCH.loops * z[0], BENCH.loops * z[2]];
+    return [o[0], o[2], BENCH.legs[1] * z[0], BENCH.legs[1] * z[2]];
   });
-  while (made.length < 4) made.push([1e5, 1e5, BENCH.loops, 0]);
+  while (made.length < 4) made.push([1e5, 1e5, BENCH.legs[1], 0]);
   return made;
 }
 

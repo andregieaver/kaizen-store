@@ -23,7 +23,7 @@ import { pointerInput, STEEPEST } from "./pointer";
 import { GARDEN_GLASS } from "./shaders";
 import { shapeTools } from "./shapes";
 import { roomBase } from "./room-base";
-import { buildHanging, buildShell } from "./room-build";
+import { buildHanging, buildShell, seatsFor } from "./room-build";
 import { gardenSite } from "./garden-site";
 import { roomFinish } from "./room-finish";
 import { roomGlass } from "./room-glass";
@@ -390,7 +390,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let plan: HangingPlan | null = null;
   let shown: RoomWork[] = [];
   let benches: RoomBench[] = [];
-  let benched = !setup.light; // the photoreal look has none, nor has the room it takes over from (`Building`)
+  let seats = seatsFor(Boolean(setup.light));
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
@@ -456,7 +456,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
         roofBuilt = roofNow;
         skyOverhead();
       },
-      benched,
+      seats,
     };
     ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
     outStale = true;
@@ -1949,8 +1949,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     rooms: () => (plan ? plan.rooms.length : 0),
     workAtIndex: (index) => shown[index],
     setLight: (url, anyDevice) => {
-      if (benched !== !url) {
-        benched = !url;
+      if (seats !== seatsFor(Boolean(url))) {
+        seats = seatsFor(Boolean(url));
         buildAround();
         invalidate();
       }

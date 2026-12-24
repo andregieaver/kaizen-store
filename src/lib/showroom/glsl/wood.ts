@@ -1,6 +1,6 @@
-// Oak and lacquer: frames, the passage's slats and panels, the benches (D1080). Part of `photo-shaders.ts`.
+// Oak and lacquer: frames, the passage's slats and panels, and what a bench leaves in mirrors and on the floor (D1080). Part of `photo-shaders.ts`.
 
-import { PANEL_WIDTH, REVEAL, SEAT_HIGH } from "../options";
+import { PANEL_WIDTH, REVEAL } from "../options";
 import { SCANNED } from "../photo-look";
 import { BENCH, SAWN, SLAT } from "../solid";
 import { f } from "./words";
@@ -8,12 +8,6 @@ import { f } from "./words";
 /** How much more strongly a slat's grain is told than the picture of a quiet veneer has it, and what that adds to its mean. */
 export const GRAINED = { power: 1.5, more: 1.006 };
 const NEXT = SLAT.wide + SLAT.gap;
-
-/** Half of what one plank of a bench measures, across it, through it and along it; how far it is from one plank's middle to the next, and how high the middle of all of them lies. */
-export const PLANK = (() => {
-  const wide = (2 * BENCH.half[0] - (BENCH.planks - 1) * BENCH.air) / BENCH.planks;
-  return { half: [wide / 2, BENCH.thick / 2, BENCH.half[1]], each: wide + BENCH.air, high: SEAT_HIGH + 0.025 - BENCH.thick / 2 };
-})();
 
 /** The ceiling of a passage lined with lacquer: how rough its paint is, and how much of what a surface as rough as that would mirror it gives back. */
 export const LID = { rough: 0.36, sends: 0.35 };
@@ -99,84 +93,20 @@ vec3 onBench(vec3 p, out float which) {
   vec3 at = vec3(1e4);
   which = 0.0;
   for (int i = 0; i < 4; i++) {
-    vec2 off = p.xz - uStands[i].xy, to = uStands[i].zw / ${f(BENCH.loops)};
+    vec2 off = p.xz - uStands[i].xy, to = uStands[i].zw / ${f(BENCH.legs[1])};
     vec3 here = vec3(dot(off, vec2(to.y, -to.x)), p.y, dot(off, to));
     if (dot(here.xz, here.xz) < dot(at.xz, at.xz)) { at = here; which = float(i); }
   }
   return at;
 }
-// Which plank of a bench a place is on, all planks of a room counted through, and where on that: from its middle across it, up and along.
-vec3 onPlank(vec3 p, out float which) {
-  vec3 at = onBench(p, which);
-  float k = clamp(floor(at.x / ${f(PLANK.each)} + 0.5), -1.0, 1.0);
-  which = 3.0 * which + k + 1.0;
-  return at - vec3(k * ${f(PLANK.each)}, ${f(PLANK.high)}, 0.0);
-}
-// Whether what faces n there is one of its two ends.
-bool cutAcross(vec3 n, float which) { return abs(dot(n.xz, uStands[int(which / 3.0)].zw)) > ${f(BENCH.loops / 2)}; }
-// How far a place on a plank is from its knot, across it and along: every other one has one. own: its two chance numbers.
-vec2 knotBy(vec3 q, vec2 own) { return fract(own.x * 13.7) < 0.5 ? vec2(9.0) : q.xz - vec2(0.07 * (fract(own.y * 5.3) - 0.5), 0.9 * (own.y - 0.5)); }
-// A seat's planks, each sawn from a board of its own: its tone and its grain go on over its edges, and where it is cut across it is darker, as all wood is.
-void seatFace(inout Face s, vec3 p, vec3 n, float wide, bool near) {
+// A bench's cushion as a ray meets it, flat (bench.ts draws what is looked at itself): its seams are dark lines, and each square of it leans out to them.
+void seatFace(inout Face s, vec3 p, vec3 n) {
+  if (n.y < 0.5) return;
   float which;
-  vec3 q = onPlank(p, which);
-  vec2 own = specks(vec2(which, 3.0), 7), at = vec2(0.53 + 0.41 * which + (q.x + (n.y > 0.5 ? 0.0 : sign(q.x) * (${f(PLANK.half[1])} - q.y))) / 1.4, q.z / 1.65 + own.x), by = knotBy(q, own);
-  // The grain runs round a knot.
-  at.x -= 0.7 * by.x * exp(-dot(by * vec2(45.0, 14.0), by * vec2(45.0, 14.0))) / 1.4;
-  vec3 a = cutAcross(n, which) ? vec3(0.158, 0.103, 0.062) : near ? texture(uOak, at).rgb : textureLod(uOak, at, max(log2(max(wide / 1.4 * 1024.0, 1e-4)), 0.0)).rgb;
-  s.tone *= a * (0.77 + 0.44 * own.x) * mix(vec3(1.03, 1.0, 0.95), vec3(0.97, 1.0, 1.05), own.y);
-  s.rough *= mix(0.8, 1.25, 1.0 - a.r);
-}
-// What years have left on a bench. Told where it is looked at, not where a ray meets it. Its chance is the plaster's picture, laid wide or narrow: one look at it is a tenth of a field.
-void seatNear(inout Face s, vec3 p, vec3 n, float wide) {
-  float which;
-  vec3 q = onPlank(p, which), in_ = vec3(${f(PLANK.half[0])}, ${f(PLANK.half[1])}, ${f(PLANK.half[2])}) - abs(q);
-  vec2 own = specks(vec2(which, 3.0), 7), luck = specks(vec2(which, q.z > 0.0 ? 8.0 : 9.0), 7), to = uStands[int(which / 3.0)].zw / ${f(BENCH.loops)}, on = vec2(q.z + 1.7 * which, q.x + 0.7 * q.y);
-  vec3 across = vec3(to.y, 0.0, -to.x), along = vec3(to.x, 0.0, to.y);
-  // Where in the tree its heart lay: under the plank or over it, and a little aside.
-  float side = own.y > 0.5 ? 1.0 : -1.0, from = 0.08 * (luck.x - 0.5), runs = 1.0, aside = 1.0;
-  if (cutAcross(n, which)) {
-    // The years' rings: each begins with a row of open pores, dark, and ends dense and pale. Across them run the rays, paler still.
-    vec2 heart = vec2(0.1 * (own.x - 0.5), side * (0.045 + 0.05 * own.y)), c = q.xy - heart, w = normalize(vec2(from, ${f(PLANK.half[1])}) - heart);
-    float r = length(c), ring = fract(r / (0.0032 + 0.0024 * own.x) + 2.2 * textureLod(uPlaster, c / 2.4 + own, 2.0).b), fine = 1.0 - smoothstep(0.0010, 0.0030, wide);
-    s.tone *= 1.0 + fine * (0.17 - 0.62 * exp(-3.5 * ring) * smoothstep(0.0, 0.1, ring) + 0.9 * max(texture(uPlaster, vec2(atan(c.x, c.y) * 0.32, r * 0.4)).g - 0.55, 0.0));
-    s.rough = 0.6;
-    in_.z = 9.0;
-    aside = abs(w.x * c.y - w.y * c.x);
-    runs = in_.y / (0.006 + 0.016 * luck.y);
-  } else if (n.y > 0.5) {
-    // Where people sit the oil is worn off: greyer there, and dull.
-    float sat = smoothstep(0.78, 0.22, abs(q.z + 0.16 * (own.x - 0.5))) * clamp(0.75 + 2.2 * (texture(uPlaster, on * vec2(0.02, 0.22)).r - 0.5), 0.2, 1.2);
-    s.tone *= mix(vec3(1.0), vec3(0.85, 0.875, 0.915), sat);
-    s.rough *= 1.0 + 0.35 * sat;
-    // No plank stays flat or lies quite level: each is a little hollow or round, and leans its own way.
-    s.n += across * (0.17 * side * q.x + 0.008 * (own.x - 0.5)) + 0.005 * (luck.y - 0.5) * along;
-    s.tone *= 1.0 + 0.22 * mark(on, vec2(0.23, 0.11), 0.45, 30, 0.0006, wide);
-    // Its knot, and over each loop the two plugs of oak that close the holes of its screws: end grain of another board, with a dark line round it.
-    vec2 by = knotBy(q, own), plug = vec2(abs(q.x) - 0.032, abs(q.z) - ${f(BENCH.loops)});
-    float ring_ = length(by / vec2(0.8, 1.25)), round_ = length(plug) - 0.0065;
-    s.tone *= 1.0 - 0.62 * (1.0 - smoothstep(0.004, 0.011, ring_ + 0.006 * (texture(uPlaster, on * 0.9).r - 0.5))) - 0.22 * exp(-ring_ / 0.016) * (0.5 + 0.5 * sin(ring_ * 2100.0)) * (1.0 - smoothstep(0.001, 0.003, wide));
-    s.tone *= round_ < 0.0 ? 0.70 + 0.35 * fract(which * 0.37 + step(0.0, q.x) * 0.53 + step(0.0, q.z) * 0.29) : 1.0;
-    s.tone *= 1.0 - 0.6 * (1.0 - smoothstep(0.0002, 0.0005 + wide, abs(round_))) * min(1.0, 0.0008 / max(wide, 0.0008));
-    // Here and there something hard fell on it.
-    vec2 cell = on / vec2(0.19, 0.09), lot = specks(cell, 40), off = (fract(cell) - 0.2 - 0.6 * fract(lot * 57.0)) * vec2(0.19, 0.09) / (0.0022 + 0.003 * lot.y);
-    float hit = lot.x < 0.35 ? exp(-dot(off, off)) * (1.0 - smoothstep(0.002, 0.005, wide)) : 0.0;
-    s.n += 0.55 * hit * (off.y * across + off.x * along);
-    s.tone *= 1.0 - 0.16 * hit;
-    in_.y = 9.0;
-    aside = abs(q.x - from - 0.010 * (textureLod(uPlaster, on * vec2(0.09, 0.0), 2.0).r - 0.5));
-    runs = in_.z / (0.03 + 0.09 * luck.y);
-  } else in_.x = 9.0;
-  // Its pores are finer than the scan holds them: short strokes along the grain.
-  if (in_.z < 9.0) s.tone *= 1.0 + 0.55 * (texture(uPlaster, on * vec2(0.55, 7.0)).r - 0.5);
-  // Drying it has split from its ends, along the grain and towards the heart.
-  float thin = 0.0008 * (1.0 - runs);
-  if (thin > 0.0 && luck.y > 0.25) s.tone *= 1.0 - 0.8 * (1.0 - smoothstep(0.5 * thin, thin + wide, aside)) * min(1.0, thin / max(wide, thin));
-  // Hands, coats and shoes rub its edges pale, here more and there less, and chip them.
-  float rim = min(in_.x, min(in_.y, in_.z)), band = 0.0015 + 0.010 * smoothstep(0.35, 0.75, texture(uPlaster, on * vec2(0.055, 0.16)).r);
-  s.tone *= 1.0 + 0.30 * (1.0 - smoothstep(0.2 * band, max(band, wide), rim)) * min(1.0, band / max(wide, band));
-  s.tone *= 1.0 - 0.35 * smoothstep(0.72, 0.80, texture(uPlaster, on * vec2(0.35, 0.2)).g) * (1.0 - smoothstep(0.0012, 0.0026 + wide, rim)) * min(1.0, 0.003 / max(wide, 0.003));
-  s.n = normalize(s.n);
+  vec2 each = vec2(${f((2 * BENCH.half[0]) / BENCH.squares[0])}, ${f((2 * BENCH.half[1]) / BENCH.squares[1])}), q = 2.0 * fract((onBench(p, which).xz + vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])})) / each) - 1.0, to = uStands[int(which)].zw / ${f(BENCH.legs[1])};
+  vec2 lean = 0.35 * q * q * q;
+  s.tone *= 1.0 - 0.6 * smoothstep(0.8, 1.0, max(abs(q.x), abs(q.y)));
+  s.n = normalize(n + lean.x * vec3(to.y, 0.0, -to.x) + lean.y * vec3(to.x, 0.0, to.y));
 }
 // Black lacquer sprayed on panels, each hung by itself: it mirrors as sharply as a piano, and like one never quite straight. at: along the passage and up, or across it and along.
 void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
@@ -204,41 +134,12 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   s.tone *= 1.0 - gap;
   if (!near) s.f0 *= 1.0 - gap;
 }
-// The loops a bench stands on: flat steel tube, painted black with powder, on strips of felt.
-void steelFace(inout Face s, vec3 p) {
-  if (p.y < ${f(BENCH.felt - 0.0002)}) { s.tone = vec3(0.045, 0.04, 0.035); s.rough = 1.0; s.f0 = 0.0; }
-}
-void steelNear(inout Face s, vec3 p, vec3 n, float wide) {
-  if (p.y < ${f(BENCH.felt - 0.0002)}) return;
-  float which;
-  vec3 q = onBench(p, which);
-  vec2 to = uStands[int(which)].zw / ${f(BENCH.loops)}, on = vec2(q.z + q.x, q.y + 0.7 * q.x);
-  vec3 across = vec3(to.y, 0.0, -to.x), up = vec3(0.0, 1.0, 0.0);
-  bool top = n.y > 0.5;
-  // Such paint has a skin like an orange's.
-  vec2 skin = top ? vec2(0.0) : 0.07 * (texture(uPlaster, on / 0.33).rg - 0.5);
-  s.n += skin.x * vec3(to.x, 0.0, to.y) + skin.y * up;
-  // In the corners of a loop lies the seam it is welded with.
-  float in_ = ${f(BENCH.out - BENCH.tube)} - abs(q.x), low = q.y - ${f(BENCH.felt + BENCH.tube)}, far = top ? in_ : min(low, ${f(PLANK.high - PLANK.half[1] - BENCH.plate)} - q.y);
-  if (in_ > -0.001 && abs(dot(n.xz, to)) < 0.5) s.n += (0.5 + texture(uPlaster, q.zz * 1.4).r) * (1.0 - smoothstep(0.001, 0.0045, far)) * min(1.0, 0.004 / max(wide, 0.004)) * (top ? -sign(q.x) * across : low < 0.1 ? up : -up);
-  // Shoes and mops scuff it near the floor, and dust lies on what faces up.
-  float scuffed = smoothstep(0.62, 0.85, texture(uPlaster, vec2(q.z + q.x, top ? q.x - q.z : q.y) * vec2(0.45, 2.2)).r) * exp(-q.y / 0.05), dust = top ? 0.22 + 0.3 * (texture(uPlaster, q.xz * 0.15).g - 0.5) : 0.04;
-  s.tone = mix(s.tone, vec3(0.13, 0.122, 0.112), min(0.45 * scuffed + 0.5 * dust, 1.0));
-  s.rough = min(s.rough * (0.8 + 0.4 * texture(uPlaster, on * 0.05).r) + 0.3 * scuffed + 0.3 * dust, 0.9);
-  s.n = normalize(s.n);
-}
-// What stands on the floor keeps light from it. The sheet of light has a sample every centimetre: it knows the wide shade of a seat, but not the last finger's breadth beside the
-// steel, nor that under it, where strips of felt hold it a hair off the floor, there is all but no light. That dark line is what a bench stands on. How much of the sheet's light is left, as a
-// far finer one has it, and less than that by as much as dust and the camera take: in lamplight, which comes in under a seat from every wall, the eye would miss the bench's own shade.
+// What stands on the floor keeps light from it. The sheet of light has a sample every centimetre: it knows the shade of a bench and of its legs, but not the last millimetres beside a foot, nor
+// that under it there is no light at all. How much of the sheet's light is left there. Any more than that dark line looks drawn.
 float standing(vec3 p, float wide) {
-  float which, soft = uRest > 0.5 ? 0.012 : max(0.012, 0.7 * wide);
+  float which, soft = uRest > 0.5 ? 0.005 : max(0.005, 0.7 * wide);
   vec3 at = onBench(p, which);
-  vec2 off = vec2(abs(at.x) - ${f(BENCH.out)}, abs(abs(at.z) - ${f(BENCH.loops)}) - ${f(BENCH.broad / 2)});
-  float far = length(max(off, 0.0));
-  // How much of all that is overhead the seat takes from there.
-  vec4 rims = vec4(at.xz + vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}), at.xz - vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}));
-  rims /= sqrt(rims * rims + ${f((PLANK.high - PLANK.half[1]) ** 2)});
-  float over = 0.25 * (rims.x - rims.z) * (rims.y - rims.w);
-  return (1.0 - 0.50 * exp(-far / soft) * 0.012 / soft) * (1.0 - 0.38 * exp(-far / 0.050)) * exp(min(max(off.x, off.y), 0.0) / 0.0045) * (1.0 - (uSunLit.g > 0.0 ? 0.15 : 0.70) * over);
+  float far = length(abs(at.xz) - vec2(${f(BENCH.legs[0])}, ${f(BENCH.legs[1])})) - ${f(BENCH.leg)};
+  return (1.0 - 0.8 * exp(-max(far, 0.0) / soft) * 0.005 / soft) * exp(min(far, 0.0) / 0.003);
 }
 `;

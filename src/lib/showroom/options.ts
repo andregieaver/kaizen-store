@@ -321,6 +321,8 @@ export const ROOF_SKIES: Record<"day" | "dusk" | "night", RoofSky> = {
 };
 export const CLOUD_HIGH = 900; // metres: how high the clouds drift
 export const SEAT_HIGH = 0.425; // the middle of a bench's seat
+/** Whether the photoreal look has benches, and the room it takes over from. They are pieces of the room, so all stored light is made anew with this. */
+export const PHOTO_BENCHES: boolean = true;
 
 // The lamps, each with a dimmer (0 to 1) and a colour of its own: LED strips where the walls meet the
 // ceiling, along the four long edges of the passage and under the benches; a strip behind every frame; and
