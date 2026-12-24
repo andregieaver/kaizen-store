@@ -22,9 +22,9 @@ import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
-import { PLAQUE, STICKER } from "./options";
+import { STICKER } from "./options";
 import { LAID } from "./photo-look";
-import { BACKING, CARD, LEVER, LIT, SLAT, STUFFS } from "./solid";
+import { BACKING, LEVER, LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
@@ -42,7 +42,7 @@ precision highp sampler2DArray;
 uniform sampler2D uBoxes, uPieces, uHung, uLight, uFloor, uOak, uSkyLow, uPlaster;
 uniform sampler2DArray uSmall;       // the works, small, for what mirrors them
 uniform sampler2D uCard;             // the sheet all the plaques are on
-uniform vec2 uCardWide;              // how much of it one of them takes; where each lies is told with its work (uHung)
+uniform float uCardFine;             // how many of its dots go to a metre of a plaque, for what mirrors them: a little fewer, or it would swarm
 uniform vec4 uTone[${STUFFS.length}];  // each stuff's colour, and how rough it is
 uniform vec2 uFine[${STUFFS.length}];  // how much of light it mirrors seen straight on, and its grain
 uniform vec3 uStripLit[2], uLensLit, uSkyLit, uAfter;
@@ -390,10 +390,11 @@ void main() {
     else if (${AT_BACK}) reached = behindSheet(L, vAt - vec2(${f(BACKING)}, 0.0), wide);
     else L *= shadeInside(uHalf - uBar - abs(vAt));
   } else if (OF == ${id("card")} && dot(N, uFacing) > 0.9) {
-    // A label is never quite flat: each leans its own way, and one of its lower corners has come a little loose.
-    vec2 lot = specks(vec2(float(uWork), 3.0), 9) - 0.5;
+    // A label is never quite flat: each leans its own way and is bowed by a hair, so its light changes from side to side, and one of its lower corners has come a little loose.
+    vec2 lot = specks(vec2(float(uWork), 3.0), 9) - 0.5, bow = 0.08 * lot + 0.12 * (vAt - 0.5);
     float loose = smoothstep(0.8, 2.0, (lot.x > 0.0 ? vAt.x : 1.0 - vAt.x) + 1.0 - vAt.y);
-    s.n = normalize(N + X * (0.08 * lot.x - 0.12 * sign(lot.x) * loose) + vec3(0.0, 0.06 * lot.y + 0.1 * loose, 0.0));
+    s.n = normalize(N + X * (bow.x - 0.12 * sign(lot.x) * loose) + vec3(0.0, bow.y + 0.1 * loose, 0.0));
+    L *= 1.0 + bow.x;
   }
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
   L *= 1.0 + (picture ? 0.8 : 0.45) * (s.n.y - N.y);
@@ -724,11 +725,8 @@ void main() {
             o.tone = textureLod(uSmall, vec3(on, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)) - (mirrored ? 0.5 : 0.0), 0.0)).rgb;
           }
 #ifdef MIRRORS
-          if (mirrored && stuff == ${id("card")} && at.z > 0.5) {
-            // Its lettering, the wrong way round as in any mirror.
-            vec2 cell = texelFetch(uHung, ivec2(6, work), 0).zw;
-            o.tone = 0.9 * textureLod(uCard, cell + on * uCardWide, max(log2(max(cone / ${PLAQUE.wide.toFixed(3)} * uCardWide.x * float(textureSize(uCard, 0).x), 1e-4)) - 0.5, 0.0)).rgb;
-          }
+          // Its lettering, the wrong way round as in any mirror.
+          if (mirrored && stuff == ${id("card")} && at.z > 0.0) o.tone = 0.9 * textureLod(uCard, on, log2(max(cone * uCardFine, 1.0))).rgb;
 #endif
           light += spots;
           if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
@@ -897,17 +895,17 @@ void main() {
   if (OF == ${id("card")}) {
     // Print is never sharper than the eye that looks at it.
     s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
-    // Nor is its ink laid down quite evenly.
-    s.tone += (0.9 - s.tone) * 0.2 * uneven(vAt * vec2(14.0, 9.0), float(uWork));
+    // And its paper has a tooth: from close by it is no even white, nor its ink an even black.
+    s.tone += 0.07 * (uneven(vAt * vSize * 700.0, float(uWork)) - 0.5) * (1.0 - smoothstep(0.0005, 0.0015, wide));
     // From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey lines still, and a dot of the card's own shade under it.
-    s.tone = max(s.tone - 0.6 * smoothstep(0.002, 0.006, wide) * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.28 * smoothstep(0.001, 0.003, wide) * (1.0 - smoothstep(0.5, 1.3, vAt.y * ${f(CARD.high)} / wide)));
+    s.tone = max(s.tone - 0.6 * smoothstep(0.002, 0.006, wide) * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.28 * smoothstep(0.001, 0.003, wide) * (1.0 - smoothstep(0.5, 1.3, vAt.y * vSize.y / wide)));
     // On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey.
     s.tone *= mix(vec3(0.66, 0.64, 0.61), vec3(1.0), smoothstep(0.12, 0.45, uTone[${id("wall")}].g));
-    // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
-    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73) * (0.75 + 0.35 * N.y);
+    // Cut from foam board with a knife: its core is white, but duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
+    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.84, 0.82, 0.78) * (0.75 + 0.35 * N.y);
     else {
-      vec2 to = turnsAt2(vAt * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide), back = turnsAt2((1.0 - vAt) * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide);
-      s.tone *= 1.0 + 0.2 * back.y - 0.35 * to.y - 0.15 * (to.x + back.x);
+      vec2 to = turnsAt2(vAt * vSize, 0.001, wide), back = turnsAt2((1.0 - vAt) * vSize, 0.001, wide);
+      s.tone *= 1.0 + 0.1 * back.y - 0.35 * to.y - 0.15 * (to.x + back.x);
     }
   }
   vec3 itself = s.tone * L;
