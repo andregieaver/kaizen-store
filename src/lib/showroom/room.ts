@@ -2,7 +2,6 @@
 // It knows nothing of the store: it is handed a list of works (a key, a size in metres, picture addresses)
 // and tells the page which work the visitor stands before.
 
-
 import * as THREE from "three";
 import { arrival } from "./arrival";
 import { aroundBenches, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
@@ -677,9 +676,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // The room is centred in what is left of the screen: above a phone's label, and beside an open panel (without one 28 points are left free there).
   const centred = () => ({ ox: Math.min(0, 28 - safe.right) / 2, oy: (safe.top - safe.bottom) / 2 });
 
+  let came = { ...eye }; // where the visitor stood and how they looked as they came in
   function viewOfArrival(): Eye {
-    const { x, z, yaw, pitch } = arrival(plan!, { width: view.w + 2 * centred().ox, height: view.h, focal: focal() }, (spot) => awayFromBenches(spot.x, spot.z));
-    return { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() };
+    // What an open panel leaves of the page; the label stands where the whole page has it.
+    const left = { width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h };
+    const { x, z, yaw, pitch } = arrival(plan!, left, (spot) => awayFromBenches(spot.x, spot.z));
+    return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 
   // Takes the visitor to a place and a way of looking. In one room they go straight there, or round the bench that stands between; a walk that has
@@ -1673,9 +1675,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
     if (w === view.w && h === view.h) return;
-    view.w = w;
-    view.h = h;
-    view.fov = lensFor(w, h);
+    const turned = w < h !== view.w < view.h;
+    Object.assign(view, { w, h, fov: lensFor(w, h) });
     camera.fov = view.fov;
     camera.aspect = w / h;
     atRest = false;
@@ -1690,6 +1691,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     if (plan) {
       if (focused !== null) Object.assign(eye, viewOfWork(focused));
+      // Whoever turns their phone before they have taken a step comes in anew: another place is the best one now.
+      else if (turned && Math.hypot(eye.x - came.x, eye.z - came.z, shortTurn(eye.yaw - came.yaw), eye.pitch - came.pitch) < 1e-6) void overview({ instant: true });
       placeCamera();
     }
     invalidate();
@@ -1811,10 +1814,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (same) return;
     safe = { left: next.left ?? 0, right: next.right ?? 0, top: next.top ?? 0, bottom: next.bottom ?? 0 };
     if (!plan || measuring) return;
-    // On a phone the label takes another height as soon as somebody sets out for the next work: they go on as calmly as they were going.
+    // On a phone the label takes another height as soon as somebody sets out, and a panel can open while they are on the way: they go on as calmly as they were going.
     const left = glide ? glide.start + glide.length - performance.now() : 0;
-    if (focused !== null) moveTo(viewOfWork(focused), { length: Math.max(420, left) });
-    else if (!glide) moveTo({ ...eye, ...centred() }, { length: 420 });
+    moveTo(focused !== null ? viewOfWork(focused) : { ...(glide?.to ?? eye), ...centred() }, { length: Math.max(420, left) });
   }
 
   function setActive(on: boolean) {

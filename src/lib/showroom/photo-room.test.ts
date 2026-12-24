@@ -9,6 +9,8 @@ interface Look {
   leads: () => boolean;
   first: Promise<unknown>;
   state: { mirrored: number };
+  /** Whether the graphics card has the store's name back, which was cut for this look. */
+  freed: boolean;
   /** Its light has come, then its programs are made, and then all is there that it is drawn with. */
   known: () => void;
   linked: () => void;
@@ -19,14 +21,16 @@ vi.mock("./room-timed", () => ({ hasCard: () => device.card }));
 vi.mock("./solid", () => ({ solidRoom: () => ({ works: [] }) }));
 vi.mock("./light-map", () => ({ litRoom: (things: unknown) => things }));
 vi.mock("./photo-look", () => ({ glazed: () => false }));
-vi.mock("./textures", () => ({ plaques: () => ({ canvas: null, cells: [] }), printed: () => 1 }));
+vi.mock("./textures", () => ({ lettering: () => ({ canvas: {} }), plaques: () => ({ canvas: null, cells: [] }), printed: () => 1 }));
 vi.mock("./photo", () => ({
   createPhoto: (_: unknown, { leads, first }: Look) => {
     const state = { mirrored: 0 };
     let [known, linked, ready] = [() => {}, () => {}, () => {}];
     const look = { known: new Promise<void>((yes) => (known = yes)), quick: Promise.resolve(device.quick), linked: new Promise<void>((yes) => (linked = yes)), ready: new Promise<void>((yes) => (ready = yes)), fits: () => device.fits, waits: () => device.waits, state: () => state };
-    device.looks.push({ leads, first, state, known, linked, ready });
-    return { ...look, ...Object.fromEntries(["wear", "paint", "build", "dispose", "picture", "tried"].map((name) => [name, () => undefined])) };
+    const made: Look = { leads, first, state, freed: false, known, linked, ready };
+    device.looks.push(made);
+    const build = ({ decals }: { decals: { map: THREE.Texture }[] }) => decals.forEach(({ map }) => map.addEventListener("dispose", () => (made.freed = true)));
+    return { ...look, ...Object.fromEntries(["wear", "paint", "dispose", "picture", "tried"].map((name) => [name, () => undefined])), build };
   },
 }));
 
@@ -43,10 +47,10 @@ async function opened({ fresh = true, answers = true, walks = true, tells = true
   const settled = vi.fn();
   const walked = vi.fn<PhotoHost["walks"]>(() => walks);
   const room = {
-    ring: {}, options: { quality: "auto" }, first: new Promise(() => undefined), fresh: () => fresh, parts: () => ({ shown: [], ink: {} }), pictures: new Map(),
+    ring: {}, options: { quality: "auto" }, first: new Promise(() => undefined), fresh: () => fresh, parts: () => ({ shown: [], ink: {}, sign: { updateMatrixWorld: () => undefined } }), pictures: new Map(),
     changed: () => undefined, turning: () => undefined, turned: () => undefined, settled, walks: walked, told: (state: LightState) => told.push(state),
   } as unknown as PhotoHost;
-  const photo = photoRoom({ extensions: { has: () => tells } } as unknown as THREE.WebGLRenderer, room);
+  const photo = photoRoom({ extensions: { has: () => tells }, capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, room);
   open.push(photo);
   photo.light("/light/1");
   return { photo, told, settled, walked };
@@ -191,6 +195,36 @@ describe("which look a visitor sees first", () => {
       await vi.waitFor(() => expect(photo.on()).toBe(true));
       expect(walked).toHaveBeenCalledExactlyOnceWith(expect.anything(), true);
     }
+  });
+});
+
+describe("the store's name, cut for the photoreal look", () => {
+  it("is let go of with the look, on a device too weak for it and where staff switch it off, and is there again for the next", async () => {
+    const { told } = await opened({ walks: false });
+    const tried = await begun(1);
+    tried.ready();
+    await vi.waitFor(() => expect(told).toEqual(["coming", "weak"]));
+    expect(tried.freed).toBe(true);
+
+    device.looks = [];
+    const { photo } = await opened();
+    const one = await begun(1);
+    one.ready();
+    await vi.waitFor(() => expect(photo.on()).toBe(true));
+    // Another light for the same room: the look before it goes, and the name is in the next.
+    photo.light("/light/2");
+    const other = await begun(2);
+    other.ready();
+    await vi.waitFor(() => expect(photo.state()).toBe(other.state));
+    expect([one.freed, other.freed]).toEqual([false, false]);
+    photo.light(null);
+    expect(photo.on()).toBe(false);
+    expect([one.freed, other.freed]).toEqual([true, true]);
+    photo.light("/light/1");
+    const again = await begun(3);
+    again.ready();
+    await vi.waitFor(() => expect(photo.on()).toBe(true));
+    expect(again.freed).toBe(false);
   });
 });
 
