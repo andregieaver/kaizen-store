@@ -34,13 +34,19 @@ function room(choices: RoomChoices, works = WORKS) {
 }
 
 describe("the job of a room", () => {
-  it("is never more than the tracer takes, with as many large works as a showroom hangs", () => {
-    const most = [...readFileSync("services/light/app.py", "utf8").matchAll(/\("(\w+)", \d+, \d+, (\d+)\)/g)].map(([, name, count]) => [name, Number(count)] as const);
-    expect(most.map(([name]) => name)).toEqual(["pieces", "shut", "touches", "spots", "strips"]);
+  it("is never more than the tracer takes, and in rows as long as it takes them, with as many large works as a showroom hangs", () => {
+    const door = [...readFileSync("services/light/app.py", "utf8").matchAll(/\("(\w+)", (\d+), (\d+), (\d+)\)/g)].map(([, name, ...n]) => ({ name, least: Number(n[0]), most: Number(n[1]), count: Number(n[2]) }));
+    expect(door.map(({ name }) => name)).toEqual(["pieces", "shut", "touches", "spots", "strips"]);
     const large = Array.from({ length: SHOWROOM_WORKS_MAX }, () => ({ width: 1.2, height: 0.9 }));
     for (const passage of ["none", "black"] as const) {
-      const room = jobOf(large, { frames: "black", passage }).room as unknown as Record<string, unknown[]>;
-      for (const [name, count] of most) expect(room[name].length, name).toBeLessThanOrEqual(count);
+      const room = jobOf(large, { frames: "black", passage }).room as unknown as Record<string, number[][]>;
+      for (const { name, least, most, count } of door) {
+        expect(room[name].length, name).toBeGreaterThan(0);
+        expect(room[name].length, name).toBeLessThanOrEqual(count);
+        const long = room[name].map((row) => row.length);
+        expect(Math.min(...long), name).toBeGreaterThanOrEqual(least);
+        expect(Math.max(...long), name).toBeLessThanOrEqual(most);
+      }
     }
   });
 
