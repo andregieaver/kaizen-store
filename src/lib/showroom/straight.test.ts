@@ -7,7 +7,7 @@ import { SUN_WAY } from "./photo-look";
 import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, benchesOf, dot, LEAF, leafOf, LEVER, long, solidRoom, STUFFS, type SolidWork } from "./solid";
+import { beam, BENCH, benchesOf, dot, LEAF, leafOf, LEVER, long, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
 
 /**
@@ -24,6 +24,8 @@ function room(count: number, frames: FrameKey = "black", passage: "black" | "sla
   const lit = litRoom(solid);
   return { plan, solid, lit, drawn: drawnPieces(lit, solid.works, plan.rooms) };
 }
+/** The lamps that light something: after them come those that are switched off. */
+const burning = ({ spots }: Pick<Solid, "spots">) => spots.filter(({ power }) => power > 0);
 const on = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((i) => p.o[i] + p.u[i] * s + p.v[i] * t) as Triple;
 const listed = (packed: number) => [0, 1, 2].map((k) => ((packed >> (8 * k)) & 255) - 1).filter((i) => i >= 0);
 
@@ -67,7 +69,7 @@ describe("the spots", () => {
       const n = facing(piece);
       const own = plan.rooms.find((one) => Math.abs(p[0] - one.cx) <= one.x / 2 + 0.01 && Math.abs(p[2] - one.cz) <= one.z / 2 + 0.01);
       if (!own) continue;
-      solid.spots.forEach((spot, i) => {
+      burning(solid).forEach((spot, i) => {
         if (lamps.includes(i) || plan.placements[spot.work].room !== own.index) return;
         // What is missing is not seen: a few times the least a lamp is asked after for, where a work gets 1.
         expect(spotAt(spot, p, n), `${piece.stuff} ${piece.work}, lamp ${i}`).toBeLessThan(6 * LEAST);
@@ -135,7 +137,7 @@ describe("the spots", () => {
     const { solid } = room(20);
     const numbers = hungNumbers(solid.spots, solid.works);
     let flaps = 0;
-    solid.spots.forEach((spot, i) => {
+    burning(solid).forEach((spot, i) => {
       const [cut, warm, apart] = numbers.slice((i * HUNG_DOTS + 7 + RINGS.all) * 4);
       expect(cut).toBeCloseTo(spot.cut, 5);
       expect(Math.abs(warm - spot.warm)).toBeLessThan(0.016);
@@ -156,7 +158,7 @@ describe("the spots", () => {
   it("have their hottest place a little beside the middle, facets on two of any five and a rim of another white, and still light their works as before", () => {
     const { solid } = room(20);
     const numbers = hungNumbers(solid.spots, solid.works);
-    const own = solid.spots.map((spot, i) => {
+    const own = burning(solid).map((spot, i) => {
       const [x, y, facets, rim] = numbers.slice((i * HUNG_DOTS + 8 + RINGS.all) * 4);
       return { off: Math.hypot(x, y), facets, rim, lens: lensOf(spot, i) };
     });
@@ -176,10 +178,10 @@ describe("the spots", () => {
   it("are written down seven dots a work, and then their rings", () => {
     const { solid } = room(6);
     const numbers = hungNumbers(solid.spots, solid.works);
-    // Two of them are large: their second lamps have rows after all the works.
-    expect(solid.spots).toHaveLength(7);
-    expect(numbers).toHaveLength(7 * HUNG_DOTS * 4);
-    solid.spots.forEach((spot, i) => {
+    // One of them is large: its second lamp has a row after all the works, and those that are switched off come last.
+    expect(solid.spots.map(({ power }) => power > 0)).toEqual([...Array.from({ length: 7 }, () => true), false, false]);
+    expect(numbers).toHaveLength(9 * HUNG_DOTS * 4);
+    burning(solid).forEach((spot, i) => {
       const dot = (k: number) => Array.from(numbers.slice((i * HUNG_DOTS + k) * 4, (i * HUNG_DOTS + k) * 4 + 4));
       expect(dot(0)[3]).toBeCloseTo(spot.power, 4);
       expect(i < 6 ? spot.work : solid.works[spot.work].half[0] > 0.5).toBe(i < 6 ? i : true);
