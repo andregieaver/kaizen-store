@@ -337,8 +337,8 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       if (MARBLE && a_.x > 0.84) a = 0.616 + 0.4 * a - 1.3 * max(0.8 - a, 0.0);
       tone = mix(vec3(1.0), a, TILED ? 0.15 + 0.6 * a_.y * a_.z : a_.y < 0.22 ? 0.35 : 0.65 + 0.65 * a_.z) * (1.0 + (TILED ? 0.20 : 0.07) * shade) * (1.0 - (TILED ? 0.08 : 0.03) * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / (TILED ? 0.992 : 1.037);
       // Years of feet and mops have given them one polish, over the veins and from piece to piece: a wall's foot, a doorway and a dark panel stand in it whole.
-      s.rough *= exp2(0.3 * shine);
-      if (MARBLE) s.f0 *= 1.3;  // calcite bends light more than varnish does
+      s.rough *= (TILED ? 0.72 : 0.88) * exp2(0.3 * shine);
+      s.f0 *= 1.3;  // calcite bends light more than varnish does
       // An owner's black marble has white veins, as in the ordinary look (floors.ts): thin in one piece, thick in the next, and paler where they lie deeper in the stone. Nothing seeps out of
       // those, so they are only what stands out from the few centimetres round it. Of black tiles only such were taken as have none: a single one in a floor looks like a scratch.
       float black = TILED ? dark * min(grain * grain, 1.0) : 1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)));
