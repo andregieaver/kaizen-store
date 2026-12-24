@@ -307,6 +307,11 @@ export const FLOOR_SCANS: Record<FloorKey, { file: string; colour: boolean }> = 
   tiles: { file: "marble.webp", colour: true },
   mirror: { file: "wear.webp", colour: false },
 };
+/** A marble that throws back less than so much is a black one, white where it is veined (`glsl/floor.ts` goes by the same number). */
+export const BLACK = 0.1;
+/** The picture of a floor of this colour: a black marble has one of its own, for its veins are no white marble's turned round. */
+export const scanFor = (floor: FloorKey, tone: Triple): { file: string; colour: boolean } =>
+  floor === "marble" && 0.2126 * tone[0] + 0.7152 * tone[1] + 0.0722 * tone[2] < BLACK ? { file: "marquina.webp", colour: true } : FLOOR_SCANS[floor];
 /** How rough a floor of this shine is: chalky at 0, all but a mirror at 1, and everything a real floor may be in between. */
 export const floorRough = (shine: number): number => Math.max(0.02, 0.62 * (1 - shine) ** 1.63);
 /** How much of the light it mirrors, seen straight on: what any varnish or polished stone does, and only near the end a little more. */
