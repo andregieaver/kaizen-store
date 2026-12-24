@@ -221,20 +221,20 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
     float veil = 1.0 - exp(-(0.004 + 0.012 * field(p.xz * 1.1, 2.0)) / max(c, 0.16));
     vec2 q = p.xz - uLaid, on = mod(q, PANE), to = min(on, PANE - on);
     // At rest a dot is looked at in two hundred places: a joint thinner than the dot would still be a row of dashes, if each of them found all of it or nothing.
-    vec2 line = onLine(to, ${f(JOINT)}, rest ? 0.35 * foot : foot), bend = rest ? step(${f(JOINT)}, to) * step(to, vec2(${f(JOINT + BEND)})) : onLine(to, ${f(JOINT + BEND)}, foot) - line;
+#ifdef STILL
+    vec2 line = onLine(to, ${f(JOINT)}, 0.35 * foot), bend = step(${f(JOINT)}, to) * step(to, vec2(${f(JOINT + BEND)}));
+#else
+    vec2 line = onLine(to, ${f(JOINT)}, foot), bend = onLine(to, ${f(JOINT + BEND)}, foot) - line;
+#endif
     float seam = max(line.x, line.y), bent = min(max(bend.x, bend.y), 1.0 - seam);
     if (rest) {
       // Where a sheet bends up into the joint it shows what lies across it. Of one that ends towards the eye that is hidden, and the next one's is seen.
       // It is round there, so a lamp glints along a stretch of it and not at one spot.
       vec2 edge = 1.3 * r.y * sign(on - 0.5 * PANE) * bend;
       lean += dot(v, n + vec3(edge.x, 0.0, edge.y)) > 0.0 ? edge : -edge;
-      // Whoever pushed it up into its place left three fingers' marks on one in three, a hand's breadth from the joint. They throw aside what is seen there, as a sole's do.
-      vec2 luck = specks(q / PANE, 57), at = on - vec2(0.05 + 0.5 * step(0.5, luck.y), 0.2 + 0.8 * luck.y);
-      at -= clamp(floor(at.y / 0.023 + 0.5), -1.0, 1.0) * vec2(0.004, 0.023);
-      float smeared = step(fract(13.0 * r.x), 0.7 * step(luck.x, 0.34) * smoothstep(1.0, 0.7, length(at / vec2(0.012, 0.008))));
-      lean += strays(mix(ROUGH_CEILING, ${f(SMEARS)}, smeared), r);
-      // No lamp that either finds may stay as a white dot, nor the strips along the walls as a row of dashes in each bend.
-      made.soft = max(0.5 * bent, 0.3 * smeared);
+      lean += strays(ROUGH_CEILING, r);
+      // No lamp that one finds may stay as a white dot there, nor the strips along the walls as a row of dashes.
+      made.soft = 0.5 * bent;
     }
     // The frame round the opening stands a finger's breadth proud: beside it the metal shows its flank, and that is dark.
     made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (rest ? 1.0 : 1.0 - bent) * (1.0 - 0.6 * smoothstep(${f(FRAMED + 0.01)}, ${f(FRAMED + 0.002)}, toOpening(p.xz)));
