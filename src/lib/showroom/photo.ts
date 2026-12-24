@@ -44,7 +44,7 @@ import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, sizeTold, standNumbers, widensFor, within } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 import type { PlaqueCell } from "./textures";
 
@@ -272,16 +272,18 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // Drawn first, and only how near everything is: then each dot's rays are followed once, for what is seen there.
   const nearMaterial = keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.NEAR_FRAGMENT, uniforms: { uEye: uniforms.uEye, uDot: uniforms.uDot }, colorWrite: false }));
 
-  const plane = new THREE.Mesh(keep(new THREE.PlaneGeometry(2, 2)));
+  const whole: THREE.BufferGeometry = keep(new THREE.PlaneGeometry(2, 2));
+  const plane = new THREE.Mesh(whole);
   plane.frustumCulled = false;
   const sheet = new THREE.Scene();
   sheet.add(plane);
   const flatCamera = new THREE.Camera();
-  const pass = (fragmentShader: string, own: Record<string, THREE.IUniform>) => keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.FLAT_VERTEX, fragmentShader, uniforms: own, depthTest: false, depthWrite: false }));
+  const pass = (fragmentShader: string, own: Record<string, THREE.IUniform>, vertexShader = S.FLAT_VERTEX) => keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: own, depthTest: false, depthWrite: false }));
   /** What such a pass draws is added to what is there. */
   const adding = (material: THREE.RawShaderMaterial) => Object.assign(material, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true });
-  function run(material: THREE.RawShaderMaterial, target: THREE.WebGLRenderTarget | null, over = false) {
+  function run(material: THREE.RawShaderMaterial, target: THREE.WebGLRenderTarget | null, over = false, where = whole) {
     plane.material = material;
+    plane.geometry = where;
     const clears = renderer.autoClear;
     if (over) renderer.autoClear = false;
     renderer.setRenderTarget(target);
@@ -303,16 +305,32 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let roof: RoofNumbers | null = null;
   let glasses: Glass[] = [];
   const mix = adding(
-    pass(S.MIX_FRAGMENT, {
-      uLow: { value: null },
-      uFull: { value: null },
-      uWeight: { value: new THREE.Vector3() },
-      uOwn: { value: new THREE.Vector3() },
-      uRun: { value: new THREE.Vector3() },
-      uCell: { value: new THREE.Vector4() },
-      uPlace: { value: [0, 1, 2].map(() => new THREE.Vector2()) },
-    }),
+    pass(
+      S.MIX_FRAGMENT,
+      {
+        uLow: { value: null },
+        uFull: { value: null },
+        uWeight: { value: new THREE.Vector3() },
+        uOwn: { value: new THREE.Vector3() },
+        uRun: { value: new THREE.Vector3() },
+        uNext: { value: new THREE.Vector3() },
+      },
+      S.MIX_VERTEX,
+    ),
   );
+  const again = new Map<LightName, THREE.BufferGeometry>();
+  /** What of the room is drawn on a light's sheet once more, by itself: some of the light is taken back there, or other light put in its place. */
+  function correct(name: LightName, cells: Parameters<typeof squaresOf>[0]) {
+    let squares = again.get(name);
+    if (!squares) {
+      const { position, place } = squaresOf(cells, mixed!.width);
+      squares = keep(new THREE.BufferGeometry());
+      squares.setAttribute("position", new THREE.BufferAttribute(position, 3));
+      squares.setAttribute("place", new THREE.BufferAttribute(place, 3));
+      again.set(name, squares);
+    }
+    if (cells.length) run(mix, mixed, false, squares);
+  }
 
   const lightPicture = async (name: string) => {
     const map = new THREE.Texture(await pictureAt(`${setup.light}/${name}.webp`));
@@ -348,24 +366,24 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.setClearColor(0x000000, 1);
     renderer.setRenderTarget(mixed);
     renderer.clear(true, false, false);
+    const { uLow, uFull, uWeight, uOwn, uRun, uNext } = mix.uniforms;
     on.forEach((name, i) => {
-      mix.uniforms.uLow.value = pairs[i][0];
-      mix.uniforms.uFull.value = pairs[i][1];
-      mix.uniforms.uWeight.value.set(...onSheet(name, lights[name], setup.felt[name]));
+      [uLow.value, uFull.value] = pairs[i];
+      uWeight.value.set(...onSheet(name, lights[name], setup.felt[name]));
       run(mix, mixed);
+      if (name === "sun") {
+        const { run: along, cells } = shaded(traced!.pieces, ceilingOf(traced!.pieces));
+        uNext.value.set(...along);
+        correct(name, cells);
+        uNext.value.set(0, 0, 0);
+      }
       if (name === "strips") {
-        // What lies in the passage has strips of its own: one after another its pieces' samples get their light, and lose that of the others.
+        // What lies in the passage has strips of its own: its samples get their light, and lose that of the others.
         const { run: along, cells } = within(traced!);
-        mix.uniforms.uOwn.value.set(...onSheet(name, passage, setup.felt[name]));
-        mix.uniforms.uRun.value.set(...along);
-        for (const { rect, place } of cells) {
-          mix.uniforms.uCell.value.set(...rect);
-          place.forEach((one, k) => mix.uniforms.uPlace.value[k].set(...one));
-          mixed!.scissor.set(...rect);
-          run(mix, mixed);
-        }
-        mix.uniforms.uRun.value.set(0, 0, 0);
-        mixed!.scissor.set(0, 0, mixed!.width, mixed!.width);
+        uOwn.value.set(...onSheet(name, passage, setup.felt[name]));
+        uRun.value.set(...along);
+        correct(name, cells);
+        uRun.value.set(0, 0, 0);
       }
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
     });
@@ -828,7 +846,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   film.uniforms.uAround.value = halves[0].texture;
   const { uEye, uHung, uLensLit } = uniforms;
   const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen: { value: 0 }, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
-  const glares = new THREE.Mesh(plane.geometry as THREE.BufferGeometry, glare);
+  const glares = new THREE.Mesh(whole, glare);
   glares.frustumCulled = false;
   const dazzle = new THREE.Scene();
   dazzle.add(glares);

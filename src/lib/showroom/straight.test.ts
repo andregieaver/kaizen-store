@@ -7,14 +7,14 @@ import { PAINT } from "./glsl/paint";
 import { LETS_FRAGMENT, NEXT_LETS } from "./glsl/patch";
 import { SKIRTING } from "./glsl/skirt";
 import { FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
-import { facing, litRoom, type Piece } from "./light-map";
+import { facing, LIGHT_SIZE, litRoom, type Piece } from "./light-map";
 import type { RoofKey, Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { beam, BENCH, benchesOf, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, sizeTold, spotAt, standNumbers, type View, widensFor, within } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, type View, widensFor, within } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -23,7 +23,7 @@ import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumber
 
 const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
 
-function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "none" = count > 12 ? "black" : "none", roof: RoofKey = "large") {
+function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "painted" | "none" = count > 12 ? "black" : "none", roof: RoofKey = "large") {
   const works: SolidWork[] = Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare: false }));
   const plan = planHanging(works.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
   const solid = solidRoom(plan, works, { frames, passage, plaques: "beside", benches: true, roof });
@@ -223,12 +223,10 @@ describe("the spots", () => {
     expect(run[0]).toBeCloseTo((south + north) / 2, 4);
     expect(run[1]).toBeLessThan((south - north) / 2);
     expect(run[2]).toBeCloseTo(x / 2, 1);
-    const told = new Map(cells.map(({ rect, place }) => [rect.join(), place]));
+    const told = new Set(cells.map(({ piece }) => piece));
     for (const piece of lit.pieces) {
-      if (!piece.rect) continue;
-      const [z, place] = [on(piece, 0.5, 0.5)[2], told.get(piece.rect.join())];
-      expect(place !== undefined).toBe(z < south - 0.001 && z > north + 0.001);
-      if (place) expect(place.map(([, along]) => along)).toEqual([piece.o[2], piece.u[2], piece.v[2]]);
+      const z = on(piece, 0.5, 0.5)[2];
+      expect(told.has(piece)).toBe(piece.rect !== null && z < south - 0.001 && z > north + 0.001);
     }
   });
 
@@ -240,6 +238,62 @@ describe("the spots", () => {
     const { solid } = room(20, "black", "slats");
     // Five watts a metre (STRIP_WATTS in trace.py).
     for (const strip of solid.strips) expect((5 * strip.power) / (Math.PI * strip.wide)).toBeGreaterThan(60);
+  });
+});
+
+describe("the sun in the second room", () => {
+  it.each(["black", "slats", "painted"] as const)("is less than it was traced with from the end of the passage on, and falls off along it (%s)", (passage) => {
+    const { plan, lit } = room(20, "black", passage);
+    const { run, cells } = shaded(lit.pieces, plan.rooms[0].h);
+    const { south, north } = plan.passage!;
+    expect(run[0]).toBeCloseTo(south, 2);
+    expect(run[1]).toBeCloseTo(north, 2);
+    expect(run[2]).toBe(1 - NEXT_LETS);
+    const told = new Set(cells.map(({ piece }) => piece));
+    for (const piece of lit.pieces) expect(told.has(piece)).toBe(piece.rect !== null && on(piece, 0.5, 0.5)[2] < south - 0.001);
+  });
+
+  it("is a matter of houses with a second room alone", () => {
+    const { plan, lit } = room(6);
+    expect(shaded(lit.pieces, plan.rooms[0].h)).toEqual({ run: [0, 0, 0], cells: [] });
+  });
+});
+
+describe("what the sheet of light gets once more", () => {
+  const { plan, lit } = room(20, "black", "slats");
+  const kinds = [within(lit).cells, shaded(lit.pieces, plan.rooms[0].h).cells];
+
+  it("comes to every sample of its pieces, and only once where two of them share a seam", () => {
+    for (const cells of kinds) {
+      const [asked, given] = [new Uint8Array(LIGHT_SIZE ** 2), new Uint8Array(LIGHT_SIZE ** 2)];
+      const each = ([x, y, w, h]: readonly number[], what: (at: number) => void) => {
+        for (let j = y; j < y + h; j += 1) for (let i = x; i < x + w; i += 1) what(j * LIGHT_SIZE + i);
+      };
+      for (const { piece, own } of cells) {
+        each(piece.rect!, (at) => (asked[at] = 1));
+        each(own, (at) => (given[at] += 1));
+      }
+      expect(given.every((times, at) => Math.min(1, times) === asked[at])).toBe(true);
+      // Only at the two upper corners of a doorway two pieces have a sample to themselves.
+      expect(given.filter((times) => times > 1).length).toBeLessThan(5);
+    }
+  });
+
+  it("is told for each of them where in the room that is: the first and the last lie on a piece's edges", () => {
+    for (const cells of kinds) {
+      const { position, place } = squaresOf(cells, LIGHT_SIZE);
+      expect([position.length, place.length]).toEqual([cells.length * 18, cells.length * 18]);
+      cells.forEach(({ piece, own }, i) => {
+        // The first corner of a square, the ones beside and over it, and the last: how far the place goes for each sample, along and up.
+        const at = (k: number) => [0, 1].map((c) => ((position[(i * 6 + k) * 3 + c] + 1) / 2) * LIGHT_SIZE);
+        const there = (k: number) => Array.from(place.slice((i * 6 + k) * 3, (i * 6 + k + 1) * 3));
+        expect(at(0).map(Math.round)).toEqual([own[0], own[1]]);
+        expect(at(5).map(Math.round)).toEqual([own[0] + own[2], own[1] + own[3]]);
+        const told = (x: number, y: number) => there(0).map((c, k) => c + ((there(1)[k] - c) * (x - at(0)[0])) / own[2] + ((there(2)[k] - c) * (y - at(0)[1])) / own[3]);
+        const [x, y, w, h] = piece.rect!;
+        for (const [s, t] of [[0, 0], [1, 0], [0, 1], [1, 1]]) told(x + 0.5 + s * (w - 1), y + 0.5 + t * (h - 1)).forEach((c, k) => expect(Math.abs(c - on(piece, s, t)[k])).toBeLessThan(0.002));
+      });
+    }
   });
 });
 

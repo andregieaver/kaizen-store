@@ -5,7 +5,7 @@ const head = "#version 300 es\n";
 const all: [string, string, string, string][] = [
   ["room", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, ""], ["work", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define WORK 1\n"], ["dull", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define DULL 1\n"],
   ["near", S.PHOTO_VERTEX, S.NEAR_FRAGMENT, ""], ["letters", S.LETTERS_VERTEX, S.LETTERS_FRAGMENT, ""], ["stickers", S.LETTERS_VERTEX, S.LETTERS_FRAGMENT, "#define MANY 1\n"],
-  ["film", S.FLAT_VERTEX, S.FILM_FRAGMENT, ""], ["half", S.FLAT_VERTEX, S.HALF_FRAGMENT, ""], ["mix", S.FLAT_VERTEX, S.MIX_FRAGMENT, ""], ["average", S.FLAT_VERTEX, S.AVERAGE_FRAGMENT, ""], ["gather", S.FLAT_VERTEX, S.GATHER_FRAGMENT, ""],
+  ["film", S.FLAT_VERTEX, S.FILM_FRAGMENT, ""], ["half", S.FLAT_VERTEX, S.HALF_FRAGMENT, ""], ["mix", S.MIX_VERTEX, S.MIX_FRAGMENT, ""], ["average", S.FLAT_VERTEX, S.AVERAGE_FRAGMENT, ""], ["gather", S.FLAT_VERTEX, S.GATHER_FRAGMENT, ""],
   ["room, garden", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define GARDEN 1\n"], ["work, garden", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define GARDEN 1\n#define WORK 1\n"], ["dull, garden", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define GARDEN 1\n#define DULL 1\n"], ["letters, garden", S.LETTERS_VERTEX, S.LETTERS_FRAGMENT, "#define GARDEN 1\n"],
   ["room, both", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define GARDEN 1\n#define MIRRORS 1\n"], ["work, mirrors", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define MIRRORS 1\n#define WORK 1\n"], ["dull, both", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define GARDEN 1\n#define MIRRORS 1\n#define DULL 1\n"], ["stickers, mirrors", S.LETTERS_VERTEX, S.LETTERS_FRAGMENT, "#define MANY 1\n#define MIRRORS 1\n"],
   // A program for each floor (LAID), and for what only some rooms have.
