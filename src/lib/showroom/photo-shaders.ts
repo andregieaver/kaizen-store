@@ -302,6 +302,10 @@ void main() {
     s = surface(OF, vPlace, N, vAt, wide, true);
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
+#ifdef SLATS
+    else if (${is("slat")}) slatNear(s, vPlace, N, vAt, wide);
+    if (${is("wall")}) beaded(s, vPlace, wide);
+#endif
 #ifdef BENCHES
     else if (${is("seat")}) seatNear(s, vPlace, N, wide);
     else if (${is("steel")}) steelNear(s, vPlace, N, wide);

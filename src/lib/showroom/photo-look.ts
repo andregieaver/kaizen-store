@@ -96,6 +96,7 @@ export interface PhotoLook {
  * made that pale. And the strips under the ceiling hardly shine: with a band of light all round it the ceiling is as bright as the walls, and
  * that is a shop's or a hotel's. A gallery's lies in the half dark, over walls that its lamps light. Both come as they are turned up. So do the
  * strips at the foot and the head of black lacquer, which start out dark: even a breath of light is a bright line there, and nobody sees where from.
+ * Those of oak slats do so by day alone, when nobody has them on.
  */
 export function photoLook(options: RoomOptions): PhotoLook {
   const mood = MOODS[options.mood];
@@ -106,7 +107,7 @@ export function photoLook(options: RoomOptions): PhotoLook {
     return by(amounts(options[`${key}Colour`]), first * Math.min(1, options[key] / level) ** 2 + (most - first) * Math.max(0, (options[key] - level) / (1 - level)) ** 2);
   };
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
-  const passage = options.passage === "black" ? lamp("strips", [0, mood.lamps.strips[1]]) : strips;
+  const passage = options.passage === "black" || (options.passage === "slats" && mood.sun[1] > 0) ? lamp("strips", [0, mood.lamps.strips[1]]) : strips;
   const sky = by(by(mood.sky, tone), roof.pass);
   const sun = by(by(mood.sun, tone), roof.sun);
   return {
@@ -316,7 +317,7 @@ function floorTone(options: RoomOptions): Triple {
 /** The oak's own colour taken as a whole, for the light it throws back: natural oak, as the ordinary look has it. */
 const OAK: Triple = [0.42, 0.29, 0.17];
 /** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
-const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
+export const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
 const OAKEN = OAK.map((v, i) => v / SCANNED[i]) as Triple;
 
 /** The paint of rails, lamps and roof bars where they are white (`whiteMetal`), beside the black metal it takes the place of (`madeOf`). The tracer is told of black ones either way: so little paint is nothing to a room's light. */
