@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { SHOWROOM_WORKS_MAX } from "../showroom-choices";
-import { BOUNCES, LEAN, PLATES, platesLaid, RESTS, ROUGH } from "./glsl/mirror";
+import { BOUNCES, MIRROR, PLATES, platesLaid, ROUGH, WAVES } from "./glsl/mirror";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom } from "./light-map";
@@ -100,7 +100,7 @@ describe("a mirror ceiling", () => {
   });
 });
 
-describe("the plates of a mirror", () => {
+describe("the panes of a mirror ceiling", () => {
   it("are laid out so that none is cut to a sliver at a wall", () => {
     const choices: RoomChoices = { frames: "black", passage: "none", floor: "mirror", ceiling: "mirror" };
     for (const [works, rooms, least] of [[WORKS.slice(0, 1), 1, 0.6], [WORKS.slice(0, 3), 1, 0.6], [WORKS, 1, 0.6], [MANY, 2, 0.3]] as const) {
@@ -108,14 +108,14 @@ describe("the plates of a mirror", () => {
       expect(plan.rooms).toHaveLength(rooms);
       const { walls } = roofNumbers(plan.rooms, SUN_WAY);
       const laid = platesLaid(walls);
-      [PLATES.floor, PLATES.ceiling].forEach((size, mirror) => [0, 1].forEach((axis) => {
+      [0, 1].forEach((axis) => {
         for (const wall of walls.slice(0, rooms)) {
           for (const [at, way] of [[wall[2 * axis], 1], [wall[2 * axis + 1], -1]]) {
-            const joints = Array.from({ length: 200 }, (_, i) => laid[2 * mirror + axis] + (i - 100) * size[axis]);
+            const joints = Array.from({ length: 200 }, (_, i) => laid[axis] + (i - 100) * PLATES[axis]);
             expect(Math.min(...joints.map((one) => way * (one - at)).filter((off) => off > -1e-6))).toBeGreaterThan(least);
           }
         }
-      }));
+      });
     }
   });
 });
@@ -198,22 +198,32 @@ describe("the camera before a mirror", () => {
   });
 });
 
-it("has a floor that mirrors little at one's feet and nearly all far off, and is sharp where things stand on it", () => {
-  // How much its coat throws back of a look so many degrees from straight down, as any polish does (coatOf).
-  const coat = (degrees: number) => COATED.mirrors + (1 - COATED.mirrors) * (1 - Math.cos((degrees * Math.PI) / 180)) ** 5;
+it("has a floor that mirrors little at one's feet and nearly all far off, and is sharp and clear where things stand on it alone", () => {
+  // The shader's own formulas, run here.
+  const told = (name: string) => {
+    const [, given, gives] = new RegExp(`float ${name}\\(float (\\w+)\\) \\{ return (.+); \\}`).exec(MIRROR)!;
+    const run = new Function(given, "pow", "exp", `return ${gives};`);
+    return (x: number) => run(x, Math.pow, Math.exp) as number;
+  };
+  // How much its coat throws back of a look so many degrees from straight down, as any polish does.
+  const coat = (degrees: number) => told("coatOf")(Math.cos((degrees * Math.PI) / 180));
+  expect(coat(0)).toBeCloseTo(COATED.mirrors, 3);
   expect(coat(0)).toBeLessThan(0.4);
   expect(coat(75)).toBeGreaterThan(0.45);
   expect(coat(88)).toBeGreaterThan(0.85);
   // Half of the light from a thing so far off, there and back at twice the slope, lies within so many metres of where it would be in a floor without a flaw.
   const off = (far: number) => 2 * ROUGH.floor * far;
-  expect(off(0.1)).toBeLessThan(0.001);
-  expect(off(3)).toBeGreaterThan(0.01);
-  expect(off(3)).toBeLessThan(0.025);
-  // And a long straight line there swims by a few millimetres, and breaks at a joint by some centimetres: two slabs lie apart by two thirds of the most one may lie askew, on the whole.
-  expect(2 * RESTS * 3).toBeGreaterThan(0.003);
-  expect(2 * RESTS * 3).toBeLessThan(0.01);
-  expect(2 * (LEAN.floor * (2 / 3)) * 3).toBeGreaterThan(0.02);
-  expect(2 * LEAN.floor * 3).toBeLessThan(0.05);
+  expect(off(0.1)).toBeLessThan(0.002);
+  expect(off(3)).toBeGreaterThan(0.03);
+  expect(off(3)).toBeLessThan(0.05);
+  // And a long straight line there swims by about a centimetre, less than it is soft.
+  expect(2 * WAVES * 3).toBeGreaterThan(0.005);
+  expect(2 * WAVES * 3).toBeLessThan(off(3) / 2);
+  // How much of the light from there goes astray in the coat: next to none of what stands on it, and never as much as would hide the room.
+  const pales = told("palesOf");
+  expect(pales(0.1)).toBeLessThan(0.02);
+  expect(pales(1.5)).toBeGreaterThan(0.1);
+  expect(pales(20)).toBeLessThan(0.4);
 });
 
 it("tints a mirror as its owner chose, and a floor that is none not at all", () => {
