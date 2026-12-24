@@ -73,7 +73,7 @@ function scattered(light: number[], shares: number[]): number[] {
 }
 
 describe("the glow of a lens", () => {
-  const { glow, beyond } = photoLook({ ...openingOptions({ works: [] }), mood: "daylight" });
+  const { glow, beyond, close } = photoLook({ ...openingOptions({ works: [] }), mood: "daylight" });
   const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
   /** How many times its share of the glow something has that comes out so many times as bright as a white wall: the shader's own words. */
   const dazzling = new Function("b", "uBeyond", "smoothstep", "min", "max", `return ${DAZZLES.match(/return x \* (\(.*\));/)![1]};`);
@@ -81,23 +81,27 @@ describe("the glow of a lens", () => {
 
   it("is many times stronger from the sky than from a lit wall or a floor in the sun, and from a lamp no stronger than from the sky", () => {
     expect(more(1)).toBe(1);
-    expect(more(3)).toBeLessThan(1.6);
+    expect(more(3)).toBeLessThan(1.7);
     expect(more(12)).toBeGreaterThan(5);
     expect(400 * (more(400) - 1)).toBeLessThan(25 * beyond + 1);
     // After sunset the sky is darker than the walls, and each lamp has a glare of its own.
     for (const mood of ["evening", "spotlight"] as const) expect(photoLook({ ...openingOptions({ works: [] }), mood }).beyond).toBe(0);
   });
 
-  it.each([800, 1600])("eats into a bar before the sky and lays a faint veil beside it, but leaves a black rail a metre further black (a picture %s dots high)", (height) => {
-    const [sky, many, one] = [12, 2048, height / 800];
-    const lit = (dark: (i: number) => boolean) => scattered(Array.from({ length: many }, (_, i) => (dark(i - many / 2) ? 0 : sky * more(sky))), glowOf(height, 7)).map((v) => screen(glow * v));
+  it.each([800, 1600])("eats into a bar before the sky and lays a veil over the ceiling beside it, that thins out within a metre (a picture %s dots high)", (height) => {
+    const [sky, many, one] = [7, 2048, height / 800];
+    const lit = (dark: (i: number) => boolean) => scattered(Array.from({ length: many }, (_, i) => (dark(i - many / 2) ? 0 : sky * more(sky))), glowOf(height, 7, close)).map((v) => glow * v);
     // Black paint by daylight comes out at some 35 of 255. A bar twelve dots wide, seen against a bright cloud, is of a middle grey, and lighter towards its edges.
-    const bar = lit((i) => Math.abs(i) < 6 * one);
+    const bar = lit((i) => Math.abs(i) < 6 * one).map(screen);
     expect(bar[many / 2]).toBeGreaterThan(80);
     expect(bar[many / 2]).toBeLessThan(150);
-    expect(bar[many / 2 + 4 * one]).toBeGreaterThan(bar[many / 2] + 10);
+    expect(bar[many / 2 + 4 * one]).toBeGreaterThan(bar[many / 2] + 8);
+    // A ceiling at 174 of 255, from the opening's rim on: a hand's breadth is some twenty dots from the middle of the room, a metre some two hundred.
     const beside = lit((i) => i >= 0);
-    expect(beside[many / 2 + 4 * one]).toBeGreaterThan(80);
-    expect(beside[many / 2 + 100 * one]).toBeLessThan(screen(0.005));
+    const veil = [35, 100, 200].map((far) => screen(0.42 + beside[many / 2 + far * one]) - screen(0.42));
+    expect(veil[0]).toBeGreaterThan(3);
+    expect(veil[0]).toBeLessThan(8);
+    expect(veil[1]).toBeLessThan(1);
+    expect(screen(beside[many / 2 + 200 * one])).toBeLessThan(1);
   });
 });

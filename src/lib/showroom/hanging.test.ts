@@ -10,6 +10,7 @@ import {
   clearWalk,
   floorAt,
   freeOnRail,
+  lensFor,
   lookingOut,
   onFloor,
   outerSize,
@@ -52,9 +53,10 @@ const SIZES_CM: readonly [number, number][] = [
 ];
 
 /** A phone held upright and a desktop screen: the focal length in pixels and the part of the screen the wall label leaves free. */
+const focalOf = (width: number, height: number) => height / (2 * Math.tan((lensFor(width, height) * Math.PI) / 360));
 const VIEWS: Record<"phone" | "desktop", StandView> = {
-  phone: { focal: 844 / (2 * Math.tan((72 * Math.PI) / 360)), safeWidth: 390 - 28, safeHeight: 844 - 64 - 230 },
-  desktop: { focal: 800 / (2 * Math.tan((50 * Math.PI) / 360)), safeWidth: 1280 - 420, safeHeight: 800 - 120 },
+  phone: { focal: focalOf(390, 844), safeWidth: 390 - 28, safeHeight: 844 - 64 - 230 },
+  desktop: { focal: focalOf(1280, 800), safeWidth: 1280 - 420, safeHeight: 800 - 120 },
 };
 
 const inside = (rects: readonly Rect[], x: number, z: number, slack = 1e-6) =>
@@ -169,6 +171,17 @@ function faults(rooms: 1 | 2, count: number, style: FrameKey): string[] {
   }
   return out;
 }
+
+describe("the lens", () => {
+  it("is one for every wide screen, and sees higher on an upright one the taller that is, up to a phone's (D1080)", () => {
+    for (const [width, height] of [[1024, 768], [1280, 800], [1440, 810], [2560, 1080], [844, 390], [800, 800]]) expect(lensFor(width, height)).toBe(42);
+    const upright = [[800, 801], [820, 1180], [390, 664], [390, 760], [390, 844]].map(([width, height]) => lensFor(width, height));
+    expect(upright).toEqual([...upright].sort((a, b) => a - b));
+    expect(upright[0]).toBeCloseTo(42, 1);
+    expect(upright.at(-1)).toBe(72);
+    expect(lensFor(390, 1000)).toBe(72);
+  });
+});
 
 describe("the hanging plan", () => {
   for (const rooms of [1, 2] as const) {
