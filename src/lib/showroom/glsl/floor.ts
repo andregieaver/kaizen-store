@@ -153,6 +153,10 @@ void inAngle(inout Face s, vec2 q, float wide) {
   s.tone = mix(mix(s.tone, vec3(0.07, 0.065, 0.057), (0.35 + 0.4 * much) * lies), vec3(0.45), 0.7 * much * smoothstep(0.93, 0.98, grit.g));
   s.rough = mix(s.rough, 0.7, lies);
 }
+// How much of the dust along the walls lies so far off the skirting. It thins out over two hands, and as fast at one place of a wall as at the next: a floor seen flat shows the lit wall at its
+// other end, and where the edge of a duller strip went in and out by a hand, that was a row of dark teeth along the wall.
+float dustBy(float off) { return exp(-max(off, 0.0) / 0.07); }
+
 // Where people walk: before the works, a good step off the walls, straight on through the opening, and round the benches. There the polish goes first.
 float walked(vec2 q, float off) {
   float a = 1.8 * off - 2.4, way = exp(-a * a), far = max(max(q.y - uWalls[0].z, uWalls[1].w - q.y), 0.0);
@@ -160,7 +164,7 @@ float walked(vec2 q, float off) {
   for (int i = 0; i < 2; i++) { a = 3.0 * length(max(abs(q - uStands[i].xy) - abs(uStands[i].zw), 0.0)) - 1.7; way = max(way, exp(-a * a)); }
   return way;
 }
-// What a day leaves: here and there the streak of a heel, bent and broken, a scratch, a drop that dried dull or was paint, and the print of a sole, which is only seen in
+// What a day leaves: here and there the streak of a heel, bent and broken, a scratch, and a drop that was paint or dried dull, which is only seen in
 // what the floor mirrors. So are the strokes of the mop on stone, to and fro and nowhere alike, for which patch is any smooth chance there is
 // at the place. x: how dark, or under nought how much lighter, y: how dull.
 vec2 marks(vec2 q, float patch_) {
@@ -170,15 +174,13 @@ vec2 marks(vec2 q, float patch_) {
   float s = dot(c, way), t = dot(c, vec2(-way.y, way.x)) + (6.0 * b.x - 3.0) * s * s;
   float heel = step(b.x, 0.62) * (1.0 - smoothstep(0.0012, 0.0045, abs(t))) * (1.0 - smoothstep(0.02, 0.03 + 0.06 * b.y, abs(s))) * step(0.45, drawn(ivec2(vec2(s * 90.0, t * 500.0) + 900.0 * a.x), 65).x);
   float drop = 1.0 - smoothstep(0.8, 1.05, length(q - 1.3 * (cell + 0.03 + 0.94 * b.zw)) / (0.004 + 0.022 * a.x * b.y));
-  c = q - 1.3 * (cell + 0.2 + 0.6 * b.yx);
-  float sole = 1.0 - smoothstep(0.75, 1.0, length(vec2(abs(dot(c, way)) - 0.078, dot(c, vec2(-way.y, way.x))) / vec2(0.066, 0.041)));
   // A thing was dragged over it: a scratch, thin as a hair and a little lighter. In a varnish it is a wider arc, and all one sees of it is that it does not shine.
   c = q - 1.3 * (cell + 0.2 + 0.6 * b.zw);
   way = normalize(b.xy - 0.5);
   s = dot(c, way);
   t = step(a.w, 0.3) * (1.0 - smoothstep(0.0003, WOOD ? 0.0022 : 0.0014, abs(dot(c, vec2(-way.y, way.x)) + (WOOD ? 5.0 * a.z - 2.5 : 0.4) * s * s))) * (1.0 - smoothstep(0.1, 0.24, abs(s)));
   if (WOOD) return vec2(0.3 * heel, 1.5 * t);
-  return vec2(0.3 * heel - 0.15 * t - 0.8 * drop * step(b.w, 0.07), drop + 0.35 * sole + (0.45 * patch_ * (wave(24.0 * (q.y + 0.2 * sin(1.7 * q.x + 6.0 * patch_)), 66.0) - 0.5)));
+  return vec2(0.3 * heel - 0.15 * t - 0.8 * drop * step(b.w, 0.07), drop + (0.45 * patch_ * (wave(24.0 * (q.y + 0.2 * sin(1.7 * q.x + 6.0 * patch_)), 66.0) - 0.5)));
 }
 // How the ground under a floor leans: none is a plane, so what it mirrors bends slowly. It is how steeply a smooth patch of chance rises, both ways.
 vec3 bent(vec2 p) {
@@ -245,16 +247,13 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   }
   // No cement is one grey: in photographs of such floors the darker places are the warmer ones, and beside that the hue wanders a little.
   s.tone *= max(mix(1.0, cloud, grain), 0.0) * (1.0 - 0.75 * hole) * (1.0 + min(grain, 1.0) * vec3(1.0, 0.0, -1.0) * clamp(0.06 * sweep - 0.13 * (cloud - 1.0), -0.05, 0.05));
-  s.rough = min(s.rough * (1.47 + 0.6 * (a - 0.38)) * (1.0 + 0.35 * sweep + 0.45 * patch_), 1.0);
-  // Dust and the mop's edge leave it duller, and a little darker, along the walls.
-  float foot = atFoot = near ? toWall(p.xz) : 9.0;
+  s.rough = min(s.rough * (1.47 + 0.6 * (a - 0.38)) * (1.0 + 0.18 * sweep + 0.45 * patch_), 1.0);
+  // Dust and the mop's edge leave it duller, and a little darker, along the walls. It comes before the shine below, for seen flat that strip shines as the rest does.
+  float foot = atFoot = near ? toWall(p.xz) : 9.0, dull = dustBy(foot);
+  s.tone *= 1.0 - 0.13 * dull;
+  s.rough = mix(s.rough, max(s.rough, 0.42), dull);
   if (SMALL && near) {
-    // The rounds of the machine that smoothed it: here and there a piece of one, a few fine lines side by side which end as they came, and before the border of their cell.
-    vec2 cell = floor(r / 1.7), c = r - 1.7 * (cell + 0.36 + 0.28 * specks(cell, 45));
-    float ring = length(c) - 0.42, arc = (wave(ring * 75.0, cell.x + 7.0 * cell.y) - 0.45) * exp(-140.0 * ring * ring) * smoothstep(0.25, 0.75, dot(c, normalize(specks(cell, 46) - 0.5)) / 0.42);
-    s.rough *= 1.0 + 0.8 * arc;
-    s.tone *= 1.0 + 0.16 * arc;
-    // And here and there its skin has crazed, in a net of lines as fine as hair.
+    // Here and there its skin has crazed, in a net of lines as fine as hair.
     float net = abs(field(q * 19.0, 47.0) - 0.5) / (24.0 * dot_);
     s.tone *= 1.0 - 0.11 * clamp(1.0 - net, 0.0, 1.0) * min(0.0012 / dot_, 1.0) * smoothstep(0.62, 0.75, field(q * 1.4, 48.0));
     float way = walked(p.xz, foot) * (0.8 + 0.5 * patch_);
@@ -262,11 +261,6 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
     s.tone = mix(s.tone * (1.02 - 0.10 * way), vec3(0.17, 0.165, 0.16), 0.8 * max(left.x, 0.0)) * (1.0 - 0.05 * left.y - 1.2 * min(left.x, 0.0));
     // Its seal is whole in one place and worn in the next. And seen flat it shines, as every sealed floor does: a lit wall lies on it as a long soft glow.
     s.rough = min(s.rough * (1.0 + 0.4 * way + 0.7 * left.y) * (0.95 + 0.3 * patch_) * (1.0 - 0.55 * smoothstep(0.62, 0.16, normalize(uEye - p).y)), 1.0);
-  }
-  if (foot < 0.3) {
-    float dull = 1.0 - smoothstep(0.0, 0.10 + 0.12 * field(q * 6.0, 7.0), foot);
-    s.tone *= 1.0 - 0.13 * dull;
-    s.rough = mix(s.rough, max(s.rough, 0.42), dull);
   }
   // The saw's cuts share each room out, more or less evenly, and the passage was poured up to a joint at either end.
   vec4 room = uWalls[further ? 1 : 0];
@@ -385,7 +379,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   }
   // Feet, mops and years: nowhere does a floor shine quite as it does a step further on, and least of all along the walls, where dust lies: pale on
   // black stone, grey on white. Of wood each board has it its own way along its length: what it mirrors changes at a joint, and there is no patch with an outline that no board has.
-  float worn = WOOD ? wave(l.at.x * 1.3 + 90.0 * some.x, l.one.x + 3.0 * l.one.y) : field(p.xz * 1.9 + uOwn, 3.0), off = atFoot = near ? toWall(p.xz) : 9.0, dull = 1.0 - smoothstep(0.0, 0.06 + 0.2 * worn, off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
+  float worn = WOOD ? wave(l.at.x * 1.3 + 90.0 * some.x, l.one.x + 3.0 * l.one.y) : field(p.xz * 1.9 + uOwn, 3.0), off = atFoot = near ? toWall(p.xz) : 9.0, dull = dustBy(off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), vec3(0.57, 0.555, 0.51), pale);
   // A dot on the edge of a piece takes some of the next one, too: the one picture there is on the move would show steps there.
   vec2 e = min(lies, l.size - lies), over = clamp(0.5 - e / w, 0.0, 0.5);

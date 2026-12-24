@@ -192,6 +192,7 @@ describe("the spots", () => {
       expect(i < 6 ? spot.work : solid.works[spot.work].half[0] > 0.5).toBe(i < 6 ? i : true);
       expect(dot(3)[3]).toBeCloseTo(i < 6 ? solid.works[i].half[0] : 0, 5);
       if (i < 6) expect(dot(5)[0]).toBeLessThan(dot(5)[1]);
+      if (i < 6) [...solid.works[i].card, ...solid.works[i].cut].forEach((v, k) => expect(dot(6)[k]).toBeCloseTo(v, 6));
     });
   });
 

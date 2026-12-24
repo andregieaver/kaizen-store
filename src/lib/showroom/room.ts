@@ -5,12 +5,12 @@
 
 import * as THREE from "three";
 import { arrival } from "./arrival";
-import { FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
+import { aroundBenches, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
-import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
+import type { Glazing, HangingPlan, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
-import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
+import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, restraint, tooWeak } from "./pace";
 import { PHOTO_WAIT, photoRoom } from "./photo-room";
@@ -394,7 +394,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
-  let plaqueHigh = 0; // a plaque's own height
+  let cards: Pair[] = []; // how wide and how high each work's plaque is
   let labels: Pick<ReturnType<typeof buildHanging>, "sign"> | null = null; // the store's name, as it was hung
   const sold = new Set<string>(); // the works that are sold, by key (`setSold()`)
   let floorMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null; // the floor, which is not in the picture a mirror floor shows
@@ -428,9 +428,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     plan.placements.forEach((p, i) => {
       if (!sold.has(shown[i].key)) return;
       placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      const plaque = plaquePlace(options.plaques, outer[i].w, outer[i].h, p.y, plaqueHigh, p.rows);
-      const off = (plaqueHigh / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
-      mesh.setMatrixAt(hung, at(plaque.x - PLAQUE.wide / 2 + wide / 2, plaque.y + off, 0.006, wide, high, 1));
+      const plaque = cardPlace(options.plaques, plaquePlace(options.plaques, outer[i].w, outer[i].h, p.y, PLAQUE.high, p.rows), cards[i]);
+      const off = (cards[i][1] / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
+      mesh.setMatrixAt(hung, at(plaque.x + (wide - cards[i][0]) / 2, plaque.y + off, 0.006, wide, high, 1));
       hung += 1;
     });
     mesh.count = hung;
@@ -461,7 +461,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
     outStale = true;
     const hung = buildHanging(kit, plan, shown, benches, items, frame);
-    ({ glareMesh, stickers, outer, plaqueHigh } = hung);
+    ({ glareMesh, stickers, outer, cards } = hung);
     labels = hung;
     hangStickers();
     photo.hung();
@@ -657,19 +657,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     camera.updateProjectionMatrix();
   }
 
-  // A visitor never stands in a bench in the middle of a room: they stop at its edge, on the side of the work
-  // they came to see. (A bench against a wall is out of reach as it is.)
-  function awayFromBenches(x: number, z: number, nx = 0, nz = 0): Point {
-    const reachX = 0.21 + 0.5;
-    const reachZ = 0.8 + 0.5;
-    for (const bench of benches) {
-      if (!bench.inTheWay || Math.abs(x - bench.x) >= reachX || Math.abs(z - bench.z) >= reachZ) continue;
-      if (nx !== 0) return { x: bench.x - nx * reachX, z };
-      if (nz !== 0) return { x, z: bench.z - nz * reachZ };
-      return { x: bench.x + (x < bench.x ? -1 : 1) * reachX, z };
-    }
-    return { x, z };
-  }
+  const awayFromBenches = (x: number, z: number, nx = 0, nz = 0) => besideBenches(benches, x, z, nx, nz);
 
   const focal = () => view.h / (2 * Math.tan(degToRad(view.fov) / 2));
   function viewOfWork(index: number): Eye {
@@ -679,7 +667,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       safeWidth: Math.max(120, view.w - safe.left - safe.right),
       safeHeight: Math.max(120, view.h - safe.top - safe.bottom),
       // A plaque under the work is read with it, and so is the sticker under that.
-      foot: options.plaques === "below" ? PLAQUE.under + plaqueHigh + (sold.has(shown[index].key) ? STICKER.gap + STICKER.high : 0) + 0.02 : 0,
+      foot: options.plaques === "below" ? PLAQUE.under + cards[index][1] + (sold.has(shown[index].key) ? STICKER.gap + STICKER.high : 0) + 0.02 : 0,
     });
     const clear = awayFromBenches(stand.x, stand.z, p.nx, p.nz);
     const look = facing({ x: clear.x, y: stand.y, z: clear.z }, { x: stand.tx, y: stand.ty, z: stand.tz });
@@ -694,8 +682,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     return { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() };
   }
 
-  // Takes the visitor to a place and a way of looking. In one room they go straight there; a walk that has to go round by the passage looks
-  // where it is going on the way.
+  // Takes the visitor to a place and a way of looking. In one room they go straight there, or round the bench that stands between; a walk that has
+  // to go round by the passage looks where it is going on the way.
   function moveTo(target: Eye, { instant = false, length = null }: MoveOptions = {}): Promise<void> {
     return new Promise<void>((resolve) => {
       // Whoever is walking already goes on from that, and from the last picture on: they do not stop dead first.
@@ -714,12 +702,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
         return;
       }
       const via = route(plan!, from, to);
-      const path = via.length > 0 ? roundedPath([from, ...via, to]) : null;
+      const way = aroundBenches(plan!, [from, ...via, to], benches);
+      const path = way.length > 2 ? roundedPath(way) : null;
       const far = path ? path.length : Math.hypot(to.x - from.x, to.z - from.z);
       // Turn the short way round. With a walk to follow, its headings are counted on from the way the visitor
       // faces now, and the last turn is the short way from where the walk ends up heading.
-      let heading = 0;
-      if (path) {
+      let heading: number | null = null;
+      if (path && via.length > 0) {
         const first = path.at(0).yaw;
         heading = from.yaw + shortTurn(first - from.yaw) - first;
         const last = path.at(path.length).yaw + heading;
@@ -748,12 +737,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       eye.x = spot.x;
       eye.z = spot.z;
       // Through the middle of the walk the visitor looks level and a few steps ahead, so a turn is looked
-      // into before it is taken, as people do; at the walk's two ends, as asked.
+      // into before it is taken, as people do; at the walk's two ends, as asked. Round a bench they look as on a straight walk.
       const ahead = glide!.path.at(Math.min(glide!.path.length, along + LOOK_AHEAD));
       const far = Math.hypot(ahead.x - spot.x, ahead.z - spot.z);
       const way = far > 0.3 ? spot.yaw + shortTurn(Math.atan2(spot.x - ahead.x, spot.z - ahead.z) - spot.yaw) : spot.yaw;
-      const follow = smoothstep(k, 0, 0.3) * (1 - smoothstep(k, 0.62, 0.97));
-      eye.yaw = lerp(eye.yaw, way + glide!.heading, follow);
+      const follow = glide!.heading === null ? 0 : smoothstep(k, 0, 0.3) * (1 - smoothstep(k, 0.62, 0.97));
+      eye.yaw = lerp(eye.yaw, way + (glide!.heading ?? 0), follow);
       eye.pitch *= 1 - follow;
     }
     const gap = now - steppedAt;
@@ -784,7 +773,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (setup.reducedMotion || (leaps && photo.on()) || Math.hypot(yaw, pitch) * bit < 0.002) return settle();
     const to = { ...eye, yaw: eye.yaw + yaw * bit, pitch: clamp(eye.pitch + pitch * bit, -STEEPEST, STEEPEST) };
     // A glide's turn is done after five sixths of its time.
-    glide = { from: { ...eye }, to, path: null, heading: 0, pace: coasting, kept: null, start, length: COAST * 1.2, resolve: () => undefined };
+    glide = { from: { ...eye }, to, path: null, heading: null, pace: coasting, kept: null, start, length: COAST * 1.2, resolve: () => undefined };
     invalidate();
   }
 

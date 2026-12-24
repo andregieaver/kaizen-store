@@ -125,7 +125,7 @@ export function paintsOf(group: Group, { rays }: Kind): Record<"early" | "walked
   return {
     early: rays[group] === "mirror" && group === "ceiling" ? sent : matt,
     walked: rays[group] && !(rays[group] === "mirror" && group === "floor") ? sent : matt,
-    still: own === "WORK" ? [own, "STILL"] : ["STILL"],
+    still: own === "WORK" ? [own, "STILL"] : own === "WALLS" && rays[group] !== "mirror" ? [own, "STILL", ...(rays[group] ? [] : ["MATT"])] : ["STILL"],
   };
 }
 /** The word that says what of a room a program draws (`photo-shaders.ts`). */

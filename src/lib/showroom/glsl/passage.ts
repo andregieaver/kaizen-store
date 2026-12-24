@@ -29,11 +29,12 @@ vec3 passageSeen(vec3 p, vec3 way) {
   vec4 rooms = textureLod(uPassage, p - middle, 0.0);
   return share * (released(rooms.rgb) + max(rooms.a, 0.0) * uSkyLit);
 }
-// Its ceiling is only satin, and shows on a walk how light it is, all blurred, in the room the look comes out into. Takes p along to that room's doorway; and how much of the look gets there,
-// past the sides and the floor of the passage.
-float outOf(inout vec3 p, vec3 way) {
-  p += way * 1.001 * abs((way.z < 0.0 ? uDoor.w : uDoor.z) - p.z) / max(abs(way.z), 1e-3);
-  return smoothstep(-0.3, 0.3, min(uDoor.x - abs(p.x), p.y));
-}
 #endif
+// What is matt or satin in the passage shows how light it is, all blurred, in the room the look comes out into. Takes p along to that room's doorway; and how much of the look gets there, past
+// the sides, the floor and the ceiling of the passage. All of it, from a place in a room.
+float outOf(inout vec3 p, vec3 way) {
+  if (uDoor.x <= 0.0 || p.z > uDoor.z - 0.01 || p.z < uDoor.w + 0.01) return 1.0;
+  p += way * 1.001 * abs((way.z < 0.0 ? uDoor.w : uDoor.z) - p.z) / max(abs(way.z), 1e-3);
+  return smoothstep(-0.3, 0.3, min(uDoor.x - abs(p.x), min(p.y, uDoor.y + 0.3 - p.y)));
+}
 `;
