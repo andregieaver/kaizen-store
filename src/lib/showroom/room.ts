@@ -2,7 +2,6 @@
 // It knows nothing of the store: it is handed a list of works (a key, a size in metres, picture addresses)
 // and tells the page which work the visitor stands before.
 
-
 import * as THREE from "three";
 import { arrival } from "./arrival";
 import { FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
@@ -1822,10 +1821,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (same) return;
     safe = { left: next.left ?? 0, right: next.right ?? 0, top: next.top ?? 0, bottom: next.bottom ?? 0 };
     if (!plan || measuring) return;
-    // On a phone the label takes another height as soon as somebody sets out for the next work: they go on as calmly as they were going.
+    // On a phone the label takes another height as soon as somebody sets out, and a panel can open while they are on the way: they go on as calmly as they were going.
     const left = glide ? glide.start + glide.length - performance.now() : 0;
-    if (focused !== null) moveTo(viewOfWork(focused), { length: Math.max(420, left) });
-    else if (!glide) moveTo({ ...eye, ...centred() }, { length: 420 });
+    moveTo(focused !== null ? viewOfWork(focused) : { ...(glide?.to ?? eye), ...centred() }, { length: Math.max(420, left) });
   }
 
   function setActive(on: boolean) {
