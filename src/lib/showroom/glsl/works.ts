@@ -209,7 +209,8 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     sharp *= 1.0 - fine;
   }
   float bends = part == 1 ? 0.0 : turnsAt(arris, round_, sharp);
-  if (front) s.n += aside * ((lip ? -bends : bends) - 0.11 * over * over * over);
+  // A white one has no step: its face slopes, on one towards the wall and on the next towards the picture, so the bar on top of it is a little lighter or darker than the one below.
+  if (front) s.n += aside * ((lip ? -bends : bends) - 0.11 * over * over * over + (wood ? 0.0 : 0.34 * (figure - 0.5)));
   else if (part == 0) s.n += uFacing * bends;
   // One bar in twenty has a knot, and the grain goes round it.
   vec2 knot = vec2(run - 0.6 * bar, (along - 0.5 * fract(37.0 * board) + 0.25) * 0.6) / 0.0042;
@@ -237,26 +238,32 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
       s.rough = max(s.rough, 0.41 - 0.21 * fine);
     }
   } else {
-    // Sprayed lacquer over wood: a trace of its grain, and nowhere quite level.
+    // Sprayed lacquer over wood, nowhere quite level; or, on every second one, a duller paint laid on along the bar with a brush, whose hairs one sees from near by.
     vec2 wave = texture(uPlaster, vec2(run / 0.05, along / 1.9) + board).rg - 0.5;
-    s.n += 0.02 * (aside * wave.x + (lying ? X : vec3(0.0, 1.0, 0.0)) * wave.y);
-    s.rough *= 0.92 + 0.2 * wave.x;
-    // White lacquer is never as white as the paper within it, nor as the wall behind in the same light. One has yellowed a little, the next was mixed colder.
-    s.tone *= (0.985 + 0.03 * board) * mix(1.0, 0.86, smoothstep(0.2, 0.6, s.tone.g)) * mix(vec3(1.02, 1.0, 0.95), vec3(0.96, 0.975, 0.985), fract(9.0 * batch));
+    float brushed = step(0.5, fract(17.0 * batch));
+    s.n += (0.02 * wave.x + 0.24 * brushed * uRest * fine * (uneven(vec2((run + 0.41 * board) * 900.0, along * 8.0), 4.0) - 0.5)) * aside + 0.02 * wave.y * (lying ? X : vec3(0.0, 1.0, 0.0));
+    s.rough *= 0.82 + 0.4 * brushed + 0.2 * wave.x;
+    // White paint is never as white as the paper within it, nor as the wall behind in the same light. One has yellowed like ivory, the next was mixed colder; and where hands take hold it has greyed.
+    s.tone *= (0.97 + 0.05 * board) * mix(1.0, 0.77 + 0.17 * fract(12.0 * batch), smoothstep(0.2, 0.6, s.tone.g)) * mix(vec3(1.03, 0.99, 0.9), vec3(0.95, 0.975, 0.995), fract(9.0 * batch))
+      * (1.0 - vec3(0.09, 0.11, 0.14) * used * (lying ? 0.0 : exp(-abs(along) / 0.14 - abs(run) / 0.012)));
   }
   // Hands and years have rubbed its edges, here more and there less, and its corners most: paler there, and smoother. From under a stain the wood shows again.
   float corner = front ? 1.0 - smoothstep(0.002, 0.02, length(in_)) : 0.0;
   float worn = (1.0 - smoothstep(0.0003, max(0.0014, 1.3 * sharp), arris)) * min(1.0, 0.0011 / max(sharp, 0.0011)) * smoothstep(0.38, 0.72, 0.35 * corner + uneven(vec2(along * 17.0, 31.0 * board), 3.0));
   if (uRest > 0.5) {
-    // The light runs unevenly along the wood, and in pieces along its edges: no hand planes a bar as flat as a drawing. What is filled, sanded and sprayed white shows nothing of that.
-    if (wood) s.tone *= (0.86 + 0.28 * wave(along * 5.0 + 31.0 * board, 41.0)) * (1.0 + (0.6 - 0.45 * figure) * (uneven(vec2((run + 0.41 * board) * mix(230.0, 90.0, figure), along * 7.0 + 9.0 * board), 9.0) - 0.5));
+    // The light runs unevenly along the wood, and in pieces along its edges: no hand planes a bar as flat as a drawing. What is filled, sanded and painted white shows little of that.
+    s.tone *= mix(1.0, 0.86 + 0.28 * wave(along * 5.0 + 31.0 * board, 41.0), wood ? 1.0 : 0.3);
+    if (wood) s.tone *= 1.0 + (0.6 - 0.45 * figure) * (uneven(vec2((run + 0.41 * board) * mix(230.0, 90.0, figure), along * 7.0 + 9.0 * board), 9.0) - 0.5);
     s.n += (lying ? X : vec3(0.0, 1.0, 0.0)) * bends * 0.7 * fine * (uneven(vec2(along * 140.0, 50.0 * board), 7.0) - 0.5) * smoothstep(0.55, 0.95, uneven(vec2(along * 12.0, 9.0 * board), 1.0));
     // Where it was taken hold of and set down again its colour is rubbed through, up to a finger's breadth long here and there, and most near its lower corners: on a frame that has been about, not on a new one.
-    float rubbed = uneven(vec2(along * 46.0, 31.0 * board), 2.0) + 0.8 * uneven(vec2(along * 7.0, 17.0 * board), 8.0) + 0.15 * uneven(vec2(along * 330.0, 5.0 * board), 9.0) - (vAt.y < 0.0 && max(in_.x, in_.y) < 0.1 ? 1.2 : 1.46) + 0.7 * used - 0.32;
-    if (!lip && part == 0 && rubbed > 0.0 && wood) worn = max(worn, 1.6 * (0.4 + 0.6 * fine) * (1.0 - smoothstep(0.6, 1.0, arris / (0.0005 + 0.0065 * rubbed))));
+    float rubbed = uneven(vec2(along * 46.0, 31.0 * board), 2.0) + 0.8 * uneven(vec2(along * 7.0, 17.0 * board), 8.0) + 0.15 * uneven(vec2(along * 330.0, 5.0 * board), 9.0) - (vAt.y < 0.0 && max(in_.x, in_.y) < 0.1 ? 1.2 : 1.46) + 0.7 * used - (wood ? 0.32 : 0.46);
+    float gone = lip || part > 0 || rubbed <= 0.0 ? 0.0 : 1.6 * (0.4 + 0.6 * fine) * (1.0 - smoothstep(0.6, 1.0, arris / (0.0005 + 0.0065 * rubbed)));
     s.rough = mix(s.rough, 0.43 - 0.05 * fine, 0.8 * bends);
     // One frame in three was once set down too hard on one of its lower corners.
-    if (wood && used > 0.66 && front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) worn = max(worn, 1.5 * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));
+    if (used > 0.66 && front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) gone = max(gone, 1.5 * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));
+    // Under white paint one sees the wood where a piece has come off.
+    if (wood) worn = max(worn, gone);
+    else s.tone = mix(s.tone, vec3(0.4, 0.33, 0.25), 0.75 * min(gone, 1.0));
   }
   if (uRest > 0.5 && wood && part == 0 && !front) {
     // Its corners are pinned from the side, two pins each, and the holes are filled with a paste that never has quite the wood's colour.
@@ -275,9 +282,9 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     // The mitre: a hairline, and a little of its shade on either side where the two bars were filled and sanded.
     float mitre = abs(in_.x - in_.y) * 0.7071, thin = max(0.00035, 0.8 * wide);
     if (max(in_.x, in_.y) < uBar) {
-      // Each of the four has opened as it will, most by nothing one sees and one by a hair, as wood does; what is sprayed white is filled first.
-      float open = wood ? fract(29.0 * batch + (vAt.x > 0.0 ? 0.27 : 0.0) + (vAt.y > 0.0 ? 0.55 : 0.0)) : 0.0;
-      open *= open * (0.3 + 0.7 * used);
+      // Each of the four has opened as it will, most by nothing one sees and one by a hair, as wood does; what is painted white was filled first, and opens less.
+      float open = fract(29.0 * batch + (vAt.x > 0.0 ? 0.27 : 0.0) + (vAt.y > 0.0 ? 0.55 : 0.0));
+      open *= open * (0.3 + 0.7 * used) * (wood ? 1.0 : 0.6);
       float joint = (1.0 - smoothstep(0.0, thin + 0.001 * open, mitre)) * min(1.0, (0.0008 + 0.0014 * open) / thin);
       s.tone *= 1.0 - (uWood > 0.5 ? 0.75 : 0.5 + 0.4 * open) * joint;
       // On black lacquer no darker line is seen, but the lacquer sinks a little into the joint, and its sheen breaks there.

@@ -36,12 +36,12 @@ export const stuckOn = ({ card }: Pick<HungBox, "card">, index: number): Pair =>
 
 /** What is wider about its frame than the light was reckoned with, how much further out the frame's face stands, how much further off the wall the work hangs, and its top once more. */
 function built({ half, open, sheet }: HungBox, index: number) {
-  // A frame with a mount in it is left as it is: beside so much white one sees every hair.
-  const planed = open !== null && open.half[0] - sheet[0] < 0.01;
+  // A frame with a mount in it is only wider: were its face further out, the mount and the glass would lie deeper in it.
+  const mounted = open !== null && open.half[0] - sheet[0] > 0.01;
   const large = Math.min(Math.max((2 * Math.max(...half) - GROWS.from) / (GROWS.to - GROWS.from), 0), 1), bar = open === null ? 0 : half[0] - open.half[0];
   return {
-    more: planed ? WIDER * bar * lot(index, 7) + Math.max(GROWS.wide - bar, 0) * large : 0,
-    face: planed ? DEEPER * lot(index, 8) : 0,
+    more: open ? WIDER * bar * lot(index, 7) + Math.max(GROWS.wide - bar, 0) * large : 0,
+    face: open && !mounted ? DEEPER * lot(index, 8) : 0,
     off: OFF * lot(index, 6),
     top: Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)),
   };

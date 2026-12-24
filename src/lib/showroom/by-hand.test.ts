@@ -76,8 +76,13 @@ describe("a work as somebody hung it (D1080)", () => {
       return `${(more * 1000).toFixed(1)} ${(deep * 1000).toFixed(1)}`;
     });
     expect(new Set(own).size).toBe(12);
-    // With a mount in it, and without a frame, all is left as it is.
-    for (const work of [{ ...framed, sheet: [0.29, 0.39] as Pair }]) expect(byHand(work, 3, "frame", place(work, 0.4, 0.1, 0.05))).toEqual(byHand(bare, 3, "frame", place(bare, 0.4, 0.1, 0.05)));
+    // With a mount in it it is only wider: its face stays where it was, or the mount and the glass would lie deeper in it.
+    const mounted: HungBox = { ...framed, sheet: [0.29, 0.39] };
+    for (let i = 0; i < 12; i += 1) {
+      const [now, plain] = [mounted, bare].map((work) => byHand(work, i, "frame", place(work, 0.4, 0, 0.05)));
+      expect(out(mounted, now)).toBeCloseTo(out(mounted, plain), 9);
+      expect(Math.hypot(now[0] - plain[0], now[2] - plain[2])).toBeCloseTo(asDrawn(mounted, i).half[0] - mounted.half[0], 9);
+    }
   });
 
   it("has wider bars the larger it is, and throws its shadow from where its frame is drawn", () => {
