@@ -140,6 +140,7 @@ vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - 
 // How many times further than aside the surface a look is on just now strays it up and down.
 float upright = 1.0;
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
+float throws = 1.0;  // how much of its rays a surface throws at all: 1 is all, and less leaves out those that go far aside, and holds what the others bring
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = 1.0;
   if (rough < 0.002) return n;
@@ -150,7 +151,7 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   t = l > 1e-3 ? t / l : normalize(cross(abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0), n));
   vec3 b = cross(n, t), w = vec3(dot(v, t), 0.0, max(dot(v, n), 1e-4)), h = normalize(vec3(a.x * w.x, 0.0, w.z)), T1 = vec3(0, 1, 0), T2 = vec3(-h.z, 0.0, h.x);
   // Lacquer and glass throw one ray in a thousand far aside. Where it finds a burnt-out strip it would stay as a white dot, so they throw none.
-  float q = sqrt(r.x * mix(0.93, 1.0, smoothstep(0.05, 0.1, rough))), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
+  float q = sqrt(r.x * min(throws, mix(0.93, 1.0, smoothstep(0.05, 0.1, rough)))), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
   t2 = (1.0 - s) * sqrt(1.0 - t1 * t1) + s * t2;
   vec3 nh = t1 * T1 + t2 * T2 + sqrt(max(0.0, 1.0 - t1 * t1 - t2 * t2)) * h;
   nh = normalize(vec3(a * nh.xy, max(0.0, nh.z)));
@@ -180,6 +181,7 @@ uniform mat4 projectionMatrix, viewMatrix;
 uniform vec3 uEye;
 uniform float uDot;
 centroid out vec3 vPlace;
+out vec3 vSpan;
 out vec3 vNormal;
 centroid out vec2 vAt;
 centroid out vec2 vLight;
@@ -192,7 +194,7 @@ invariant gl_Position;
 void main() {
   // Where two pieces meet without sharing their corners each reaches a hair over the other. A card counts corners on a grid, the coarsest in sixteenths of a dot: so the hair is told
   // in dots, or here and there one would find nothing between the two and stay black.
-  vPlace = position + beyond * ${f(OVER)} * uDot * distance(uEye, position);
+  vPlace = vSpan = position + beyond * ${f(OVER)} * uDot * distance(uEye, position);
   vNormal = normal;
   vAt = at;
   vLight = light;
@@ -216,6 +218,7 @@ export const PHOTO_FRAGMENT = /* glsl */ `
 ${PHOTO_COMMON}
 ${CURVE}
 centroid in vec3 vPlace;
+in vec3 vSpan;                       // the same for the middle of a dot, though a piece may cover only a corner of it: how a place changes from dot to dot is told by this one, or it leaps along every edge
 in vec3 vNormal;
 centroid in vec2 vAt;
 centroid in vec2 vLight;
@@ -304,7 +307,8 @@ void main() {
   Face s = Face(vec3(0.0), 0.0, 0.0, N);
   if (!SILVERY || silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
-    if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, wide);
+    if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, fwidth(vSpan), wide);
+    else if (${is("floor")}) inAngle(s, vPlace.xz, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
 #ifdef BENCHES
     else if (${is("seat")}) seatNear(s, vPlace, N, wide);
@@ -388,7 +392,7 @@ void main() {
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
     float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
     // Which way the piece's first edge runs is told by how its place changes over the screen, and the other one stands across that.
-    vec3 a = normalize(dFdx(vPlace) * dFdy(vDisc.y) - dFdy(vPlace) * dFdx(vDisc.y)), b = cross(N, a);
+    vec3 a = normalize(dFdx(vSpan) * dFdy(vDisc.y) - dFdy(vSpan) * dFdx(vDisc.y)), b = cross(N, a);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
     vec2 turns = sign(vDisc) * off;
     if (${is("plate")} && vAt.x > ${f(10 * LEVER - 5)}) {
@@ -396,10 +400,14 @@ void main() {
       // are short, and the shorter the further inside of the bend they lie: so they tell how they lean from end to end. Hands have polished it where it is long.
       // The middle of a dot that shows a sliver of a strip can lie far beside it: it leans no further than the strip's own edge.
       vec2 on = clamp(vDisc, -1.0, 1.0);
-      turns = vAt.y > 1.5 ? vec2(0.2 * on.x, 0.8 * max(on.y, 0.0)) : vec2(0.41 * on.x + belt(vDisc * vSize), vSize.y < 0.0115 ? on.y * (50.0 * vSize.y - 0.4) : 0.0);
+      turns = vAt.y > 1.5 ? vec2(0.2 * on.x, 0.8 * max(on.y, 0.0)) : vec2(0.41 * on.x, vSize.y < 0.0115 ? on.y * (50.0 * vSize.y - 0.4) : 0.0);
       float worn = vSize.y > 0.05 && vAt.x < ${f(10 * LEVER + 5)} ? smoothstep(1.0, 0.5, abs(vDisc.y)) : 0.0;
-      s.rough -= 0.07 * worn;
+      s.rough -= 0.04 * worn;
       s.f0 += 0.08 * worn;
+      // A bar a few dots thick shows half a room in each of them. Rays far aside would find a pane of the roof here and none beside it, and stand on the steel as sparkle. And on the move,
+      // when each dot has one look, a lamp's gleam is as broad as what a dot shows of the round: narrower, it would be a row of dots.
+      throws = 0.6;
+      if (uRest < 0.5) s.rough = min(sqrt(sqrt(pow(s.rough, 4.0) + 5000.0 * wide * wide)), 0.5);
     }
     s.n = normalize(s.n + a * turns.x + b * turns.y);
     // Seen past its brow, what is round still mirrors what lies beyond it: it never turns quite away.
@@ -553,7 +561,7 @@ void main() {
       reach += met.far;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
       // In a pane before a work a lit wall is seen, and a window, but no lamp much brighter than those: a strip of light opposite would lie across the picture like a scratch.
-      most = uUsual * (glass ? 1.6 : mix(k == 1 || mirrored ? 60.0 : 6.0, brightest, smoothstep(0.02, 0.3, soft)));
+      most = uUsual * (glass ? 1.6 : mix(k == 1 || mirrored ? 60.0 * throws : 6.0, brightest, smoothstep(0.02, 0.3, soft)));
       // Hardly any light lies on dark matt paint, and a strip that one ray finds would stand out of it: no ray brings more than a few times what lies there.
       if (dark > 0.0) most = mix(most, min(most, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b))), dark);
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
@@ -821,6 +829,8 @@ void main() {
       if (uRest > 0.5) h = facet(v, n, rough, r, w);
       d = reflect(-v, h);
       if (dot(d, n) <= 0.0) break;
+      // What is told round is built of flat pieces: no ray starts out into the one it leaves, where it would find nothing but the dark inside.
+      d = normalize(d + flat_ * max(0.02 - dot(d, flat_), 0.0));
       if (!handed) through *= uRest > 0.5 ? fresnel(f0, max(dot(v, h), 0.0)) * w : vec3(sent);
 #endif
     }

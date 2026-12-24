@@ -156,7 +156,7 @@ vec2 scuffed(vec2 q, vec2 cell, float often, int k, float wide) {
   vec2 off = (fract(at) - 0.5) * cell - (2.0 * fract(luck.y * vec2(31.0, 47.0)) - 1.0) * (0.5 * cell - vec2(size.x + 0.02 * cell.x, 0.27 * cell.y)), way = vec2(cos(turn), sin(turn)), on = vec2(dot(off, way), dot(off, vec2(-way.y, way.x)));
   on.y += (luck.w - 0.5) * (long_ ? 0.15 : 5.0) * on.x * on.x;
   if (spot) return there * (1.0 - smoothstep(0.2, 1.0, length(on / size) + 1.5 * (texture(uPlaster, q / 0.9).a - 0.5))) * vec2(0.15, 1.0);
-  float fill = (1.0 - smoothstep(0.5 * size.y, size.y + wide, abs(on.y))) * min(1.0, size.y / max(wide, size.y)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / size.x)) * clamp(0.6 + 3.0 * (texture(uPlaster, vec2(on.x * 0.8, luck.y)).r - 0.5), 0.15, 1.0);
+  float fill = (1.0 - smoothstep(0.5 * size.y, size.y + wide, abs(on.y))) * min(1.0, size.y / max(wide, size.y)) * (1.0 - smoothstep(0.3, 1.0, abs(on.x) / size.x)) * clamp(0.6 + 3.0 * (texture(uPlaster, vec2(on.x * 0.8, luck.y + 4.0 * on.y)).r - 0.5), 0.15, 1.0);
   return there * fill * (long_ ? vec2(0.55) : vec2(1.0, 0.5));
 }
 // How far a place is from a stroke with round ends.
@@ -223,18 +223,19 @@ void loose(inout Face s, vec3 p, vec3 n, vec3 a, vec2 on, float which, float wid
   s.n += 0.14 * sign(aside) * a * clamp((0.5 * (flank + dot_) - abs(on.x - sign(aside) * half_ + 0.5 * aside)) / dot_, 0.0, min(1.0, flank / dot_));
 }
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
-void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
+void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) {
   vec2 on, cloud;
   float side, before, deep = atDoor(p, on), beside_ = besideDoor(on, deep), grain = uFine[stuff].y, door = 9.0;
   vec3 to, out_ = vec3(0.0);
   // In the way through to the other room.
   bool jamb = p.z < uDoor.z - 0.002 && p.z > uDoor.w + 0.002, over = abs(n.y) > 0.5;
   // At rest the looks fall all over a dot, and the mean of them is right by itself.
-  vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : fwidth(on), q = onWall(p, n, side, cloud);
+  vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : vec2(steps.x + steps.z, steps.y), q = onWall(p, n, side, cloud);
   float corner = cornerAt(p, n, to, before);
   if (p.y < 0.03 && n.y < 0.5) s.tone *= 1.0 - crack(p.x + p.z, p.y, thin.y, wide);
   // The wall goes on behind the frame, and the middle of a dot half of which is wall can lie there: it is wall. And so with the skirting, which stands out from the wall.
-  bool leaf = beside_ < 0.0005 && deep > 0.0004, board = !leaf && p.y < SKIRT_HIGH + 0.02 && !(LINED && jamb) && (n.y > 0.5 || before > 0.5 * SKIRT_THICK);
+  // But the sides of the frame pass through the wall's own plane, and there they are the frame's.
+  bool leaf = beside_ < 0.0005 && (deep > 0.0004 || abs(dot(n.xz, uLeaf.zw)) + abs(n.y) > 0.5), board = !leaf && p.y < SKIRT_HIGH + 0.02 && !(LINED && jamb) && (n.y > 0.5 || before > 0.5 * SKIRT_THICK);
   if (!over && uDoor.x > 0.0) {
     if (jamb) {
       bool south = p.z > 0.5 * (uDoor.z + uDoor.w);
@@ -249,12 +250,13 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // Marks are where people pass, by the opening and by the door, and most of all at that one's foot, which shoes and trolleys hold open. Anywhere else there are one or two on a wall, a hand or two over the floor.
   if (!over && p.y < 1.04) {
     float often = leaf ? 0.5 * smoothstep(0.6, 0.12, p.y) : board ? 0.16 : (0.03 + 0.12 * smoothstep(0.6, 0.15, p.y) + 0.5 * max(exp(-door / 0.4), exp(-4.0 * beside_))) * smoothstep(1.05, 0.3, p.y);
-    vec2 left = scuffed(q, leaf ? vec2(0.5, 0.16) : board ? vec2(0.47, 0.035) : vec2(1.1, 0.26), often, 54 + int(side), wide);
-    s.tone = mix(s.tone, rubOff(s.tone), 0.28 * left.x);
+    // The door's are the same in every room, and dark: two strokes of one sole, a spot, and over them the edge of a trolley.
+    vec2 left = scuffed(leaf ? on : q, leaf ? vec2(0.46, 0.13) : board ? vec2(0.47, 0.035) : vec2(1.1, 0.26), often, leaf ? 53 : 54 + int(side), wide);
+    s.tone = mix(s.tone, rubOff(s.tone), (leaf ? 0.75 : 0.28) * left.x);
     s.rough *= 1.0 + 0.15 * left.y;
   }
   if (leaf) { doorNear(s, p, n, on, deep, thin, wide); return; }
-  if (board) { skirtNear(s, p, n, to, corner, wide); return; }
+  if (board) { skirtNear(s, p, n, to, corner, thin); return; }
   // All of a side, with the hair by which it reaches under the ceiling, and a hand's breadth more: four dots are always reckoned together, those beside the piece too, and where only some of
   // them come by here the slope of what is looked up is no number for the others. The ledge lies lower.
   if (stuff == ${id("ceiling")} && !over && p.y > uHigh.y - 0.1) { wellNear(s, p, n); return; }
@@ -357,18 +359,15 @@ void plateFace(inout Face s, vec2 at, float wide) {
   vec2 q = at - vec2(10.0 * kind, 0.0);
   if (kind == 1.0) s.tone *= 0.65 + 0.35 * edge(length(vec2(abs(q.x) - 0.0355, q.y)) - 0.0195, wide);
   else if (kind == 4.0) s.tone = mix(s.tone, vec3(0.012, 0.19, 0.075), edge(within(q, vec2(0.147, 0.072)), wide) * (0.35 + 0.65 * edge(abs(abs(q.x) - 0.07) - 0.018, 0.012 + wide)));
-  // Of the two the hinges are the duller: nobody's hands polish them.
-  else if (kind >= ${f(LEVER)}) { s.tone = vec3(0.045, 0.043, 0.040); s.f0 = 0.54; s.rough = kind > ${f(LEVER)} ? 0.44 : 0.29; }
+  else if (kind >= ${f(LEVER)}) { s.tone = vec3(0.045, 0.043, 0.040); s.f0 = 0.54; s.rough = 0.26; }
 }
-// Such steel is drawn over a fine belt, and what it mirrors is spread out a little across the lines of that: at rest each look finds a line of its own, and all of them together an even satin.
-// q: across them, and along.
-float belt(vec2 q) { return uRest > 0.5 ? 0.25 * (textureLod(uPlaster, q * vec2(41.0, 0.4), 0.0).r - 0.5) : 0.0; }
 void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   float kind = floor(at.x / 10.0 + 0.5), blur = max(0.0004, 0.7 * wide);
   vec2 q = at - vec2(10.0 * kind, 0.0);
   if (kind >= ${f(LEVER)}) {
-    // Between the three rounds of a hinge there is a dark gap.
-    float dark = abs(abs(abs(p.y - ${f(LEAF.high / 2)}) - ${f(LEAF.high / 2 - PIN.from)}) - 0.0185) - 0.0006;
+    // Between the three rounds of a hinge there is a dark gap, and each has its two edges eased.
+    float to = p.y - ${f(LEAF.high / 2)}, on = abs(to) - ${f(LEAF.high / 2 - PIN.from)}, gap = abs(on) - 0.0185, dark = abs(gap) - 0.0009;
+    if (kind > ${f(LEVER)}) s.n.y -= 0.6 * sign(gap * on * to) * (1.0 - smoothstep(0.0009, 0.0026 + 0.5 * wide, abs(gap)));
     if (kind == ${f(LEVER)} && q.y < 0.5) {
       // One of the two round plates under the handle, its edge turned round. The lower one holds the lock: a round of steel over a slimmer foot, with a slit, and a dark line about it.
       bool lower = q.y < ${f(-HANDLE.lock / 2)};
@@ -376,9 +375,9 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
       float lock = min(length(q - vec2(0.0, 0.006)) - 0.0085, max(abs(q.x) - 0.005, abs(q.y + 0.0055) - 0.0115));
       dark = lower ? min(abs(lock) - 0.0003, max(abs(q.x) - 0.0008, abs(q.y - 0.0055) - 0.0042)) : 1.0;
       if (lower) s.f0 -= 0.14 * (1.0 - edge(lock, blur));
-      s.n = normalize(n + (vec3(n.z, 0.0, -n.x) * q.x + vec3(0.0, q.y, 0.0)) * smoothstep(${f(HANDLE.plate - 0.002)} - wide, ${f(HANDLE.plate)}, length(q)) * 38.0 + vec3(0.0, belt(q.yx), 0.0));
+      s.n = normalize(n + (vec3(n.z, 0.0, -n.x) * q.x + vec3(0.0, q.y, 0.0)) * smoothstep(${f(HANDLE.plate - 0.002)} - wide, ${f(HANDLE.plate)}, length(q)) * 38.0);
     }
-    s.f0 *= 1.0 - 0.9 * (1.0 - edge(dark, blur)) * min(1.0, 0.0012 / max(wide, 0.0012));
+    s.f0 *= 1.0 - 0.9 * (1.0 - edge(dark, blur)) * min(1.0, 0.0018 / max(wide, 0.0018));
     return;
   }
   s = Face(uTone[${id("plate")}].rgb, uTone[${id("plate")}].a, uFine[${id("plate")}].x, n);

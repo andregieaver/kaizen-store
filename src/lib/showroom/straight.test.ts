@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { dice } from "./glsl/dice";
 import { DOOR, DOOR_NEAR } from "./glsl/door";
 import { FLOOR } from "./glsl/floor";
+import { PAINT } from "./glsl/paint";
 import { SKIRTING } from "./glsl/skirt";
 import { FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
@@ -563,6 +565,19 @@ describe("the service door", () => {
     expect(bright).toBeGreaterThan(4000);
     expect(lit_ / dark).toBeLessThan(0.02);
     expect(shaded / bright).toBeLessThan(0.01);
+  });
+
+  it("shows low on its leaf that it is used, the same way in every room: two strokes of a shoe, and the edge of a trolley over them", () => {
+    const number = (what: RegExp) => Number(what.exec(PAINT)![1]);
+    const most = number(/leaf \? (\d\.\d+) \* smoothstep/), k = number(/often, leaf \? (\d+) :/), wide = number(/scuffed\(leaf \? on : q, leaf \? vec2\((.+?),/), high = number(/scuffed\(leaf \? on : q, leaf \? vec2\(.+?, (.+?)\)/);
+    const table = dice(), side = 256, marks = [-1, 0].flatMap((x) => [0, 1, 2, 3].map((y) => {
+      // As `drawn` and `scuffed` have it: whether there is a mark in this part of the leaf at all, how it is moved about in it, and of which of the three kinds it is.
+      const at = 4 * (((y + k * 17) & (side - 1)) * side + ((x + k * 37) & (side - 1))), [there, , kind] = [0, 1, 2].map((c) => table[at + c] / 256);
+      return { there: there < most, y: (y + 0.5) * high, kind: kind < 0.35 ? "long" : kind > 0.65 ? "spot" : "stroke" };
+    })).filter(({ there }) => there);
+    expect(2 * wide).toBeCloseTo(LEAF.wide, 1);
+    expect(marks.filter(({ kind, y }) => kind === "stroke" && y < 0.26)).toHaveLength(2);
+    expect(marks.filter(({ kind }) => kind === "long").map(({ y }) => y)).toEqual([expect.closeTo(3.5 * high, 6)]);
   });
 
   it("has a clean floor before it: there is no skirting to count from", () => {
