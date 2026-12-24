@@ -4,13 +4,12 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import { BLOCK, BLOCKS_LONG, BOARD, BOXES, CUTS, FLOOR, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
-import { benchesOf, FRAMES, outerSize, planHanging } from "./hanging";
+import { BENCH_ASIDE, BENCH_HALF, benchesOf, FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
 import type { RoomOptions, Triple } from "./options";
 import { amounts, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { BENCH } from "./solid";
 
 /**
  * The floors of the photoreal look (D1080). What lies on them is worked out in the shader, for every dot: its own words are run here without a
@@ -178,26 +177,27 @@ describe("a slab of marble", () => {
 });
 
 describe("the boxes in the floor", () => {
-  const where = new Function("room", "uOwn", "mix", "fract", `${BOXES.replace(/\bfloat /g, "const ")}\nreturn [aside, along];`) as (room: object, own: object, ...tools: unknown[]) => [number, number];
-  const boxes = (count: number) => {
-    const works = Array.from({ length: count }, (_, i) => ({ width: 0.4 + 0.013 * ((i * 7) % 40), height: 0.5 + 0.011 * ((i * 11) % 30), bare: false }));
-    const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: count > 14 ? 2 : 1 });
+  const where = new Function("room", "uOwn", "mix", "fract", "step", `${BOXES.replace(/\bfloat /g, "const ")}\nreturn [aside, along];`) as (room: object, own: object, ...tools: unknown[]) => [number, number];
+  const boxes = (count: number, rooms = count > 14 ? 2 : 1, size = 1) => {
+    const works = Array.from({ length: count }, (_, i) => outerSize(size * (0.4 + 0.013 * ((i * 7) % 40)), size * (0.5 + 0.011 * ((i * 11) % 30)), FRAMES.black));
+    const plan = planHanging(works, { rooms: rooms === 2 ? 2 : 1 });
     const [a, b] = ownNumber([...plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...plan.placements.flatMap(({ w, h }) => [w, h])]);
     return plan.rooms.map((room) => {
       const walls = { x: room.cx - room.x / 2, y: room.cx + room.x / 2, z: room.cz - room.z / 2, w: room.cz + room.z / 2 };
-      const [aside, along] = where(walls, { x: a, y: b }, (from: number, to: number, share: number) => from + (to - from) * share, (v: number) => v - Math.floor(v));
-      return { plan, walls, places: [room.cx - aside, room.cx + aside].map((x) => [x, along]) };
+      const [aside, along] = where(walls, { x: a, y: b }, (from: number, to: number, share: number) => from + (to - from) * share, (v: number) => v - Math.floor(v), (edge: number, v: number) => Number(v >= edge));
+      return { plan, room, walls, places: [room.cx - aside, room.cx + aside].map((x) => [x, along]) };
     });
   };
-  it("are off the way: a good step from every wall, beside the middle that leads to the next room, and under no bench", () => {
-    for (const count of [1, 2, 5, 9, 14, 15, 22, 40]) {
-      for (const { plan, walls, places } of boxes(count)) {
-        for (const [x, z] of places) {
-          expect(Math.min(x - walls.x, walls.y - x, z - walls.z, walls.w - z), `${count} works`).toBeGreaterThan(1.3);
-          expect(Math.abs(x - (walls.x + walls.y) / 2)).toBeGreaterThan(0.8);
-          for (const bench of benchesOf(plan)) {
-            const [across, by] = bench.turned ? [z - bench.z, x - bench.x] : [x - bench.x, z - bench.z];
-            expect(Math.hypot(Math.max(Math.abs(across) - BENCH.half[0], 0), Math.max(Math.abs(by) - BENCH.half[1], 0)), `${count} works`).toBeGreaterThan(0.4);
+  it("are off the way: a good step from every wall, beside the middle that leads to the next room, and clear of wherever a bench may stand", () => {
+    for (const rooms of [1, 2]) {
+      for (const [count, size] of [1, 2, 5, 9, 14, 15, 16, 22, 40].flatMap((many) => [0.5, 1, 2].map((share) => [many, share]))) {
+        for (const { plan, room, walls, places } of boxes(count, rooms, size)) {
+          // Where a passage leads on a bench stands on the one side of the way or on the other: a work moved by its owner may send it across.
+          const benches = [...benchesOf(plan), ...(plan.passage ? [-BENCH_ASIDE, BENCH_ASIDE].map((x) => ({ x: room.cx + x, z: room.cz })) : [])];
+          for (const [x, z] of places) {
+            expect(Math.min(x - walls.x, walls.y - x, z - walls.z, walls.w - z), `${count} works`).toBeGreaterThan(1.3);
+            expect(Math.abs(x - room.cx)).toBeGreaterThan(0.8);
+            for (const bench of benches) expect(Math.hypot(Math.max(Math.abs(x - bench.x) - BENCH_HALF[0], 0), Math.max(Math.abs(z - bench.z) - BENCH_HALF[1], 0)), `${count} works`).toBeGreaterThan(0.6);
           }
         }
       }

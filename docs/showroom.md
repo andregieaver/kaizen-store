@@ -140,8 +140,8 @@ designs come later.
 - **A photoreal floor is an ordinary day old** (D1080): people walk before the works, through the opening and round a bench where there is one (`walked()`), so there the
   polish is duller and the grout darker, while along the walls it is left, with a little dust in the joints. On marble and tiles, clear enough to show it, lies
   what a week leaves (`soilAt()`): the mop's strokes, dust and the marks of shoes, seen only in what the floor mirrors. A few tiles have lost a corner, and that was filled, and one stone in a dozen has cracked right through. Over wood something was dragged
-  here and there. Into the floor of each room two boxes are let for a lamp's plug, with lids of brushed steel a hand wide (`boxIn()`): on either side of the middle, off the way, and in no two showrooms at
-  the same place. A mirror floor has none.
+  here and there. Into the floor of each room two boxes are let for a lamp's plug, with lids of brushed steel a hand wide (`boxIn()`): on either side of the middle and a fifth of the room's length from one of its ends,
+  clear of wherever a bench may stand, and in no two showrooms at the same place. A mirror floor has none.
 - **Where the floors' pictures come from** (all CC0 or our own; a visitor fetches only the one of the floor that lies there, 270 to 385 kB):
   `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of `brushed_concrete`. `boards.webp` (eight oak boards, for both wooden floors) is
   Poly Haven's `wood_floor`. `limestone.webp` is our own, made by a script from noise. `marble.webp` (marble and tiles) is one photograph of a slab of Carrara,
