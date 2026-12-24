@@ -816,14 +816,14 @@ void main() {
     // Nor is its ink laid down quite evenly.
     s.tone += (0.9 - s.tone) * 0.2 * uneven(vAt * vec2(14.0, 9.0), float(uWork));
     // From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey lines still, and a dot of the card's own shade under it.
-    s.tone = max(s.tone - 1.4 * smoothstep(0.002, 0.006, wide) * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.45 * smoothstep(0.001, 0.003, wide) * (1.0 - smoothstep(0.5, 1.3, vAt.y * ${f(CARD.high)} / wide)));
+    s.tone = max(s.tone - 0.6 * smoothstep(0.002, 0.006, wide) * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.28 * smoothstep(0.001, 0.003, wide) * (1.0 - smoothstep(0.5, 1.3, vAt.y * ${f(CARD.high)} / wide)));
     // On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey.
     s.tone *= mix(vec3(0.66, 0.64, 0.61), vec3(1.0), smoothstep(0.12, 0.45, uTone[${id("wall")}].g));
     // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
     if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73) * (0.75 + 0.35 * N.y);
     else {
       vec2 to = turnsAt2(vAt * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide), back = turnsAt2((1.0 - vAt) * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide);
-      s.tone *= 1.0 + 0.2 * back.y - 0.45 * to.y - 0.15 * (to.x + back.x);
+      s.tone *= 1.0 + 0.2 * back.y - 0.35 * to.y - 0.15 * (to.x + back.x);
     }
   }
   vec3 itself = s.tone * L;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ASIDE, BY_EYE, byHand, DEEPER, LEANS, OFF, stuckOn, TOP, WIDER } from "./by-hand";
+import { ASIDE, BY_EYE, byHand, DEEPER, LEANS, OFF, stuckOn, TOP, TURNED, WIDER } from "./by-hand";
 import { FRAMES, type Pair, type Triple } from "./options";
 import type { HungBox } from "./solid";
 
@@ -40,6 +40,19 @@ describe("a work as somebody hung it (D1080)", () => {
       const [from, by] = [place(work, ...work.card, 0.003), byHand(work, i, "card", place(work, ...work.card, 0.003))];
       place(work, right, up, 0.003).forEach((v, k) => expect(from[k] + by[k]).toBeCloseTo(v, 9));
     });
+  });
+
+  it("has a label that was stuck on straight, but one in three in a hurry", () => {
+    const work = hung([0.4, 0.5]);
+    // How much higher one end of it is than the other.
+    const askew = Array.from({ length: 60 }, (_, i) => {
+      const [left, right] = [-0.085, 0.085].map((far) => byHand(work, i, "card", place(work, work.card[0] + far, work.card[1], 0.003))[1]);
+      return Math.abs(right - left);
+    });
+    expect(Math.max(...askew)).toBeLessThan(0.003);
+    const seen = askew.filter((high) => high > 0.17 * TURNED.card).length;
+    expect(seen).toBeGreaterThan(6);
+    expect(seen).toBeLessThan(24);
   });
 
   it("has a frame of its own size: a little wider and deeper than its light was reckoned with, and never less, or the wall behind would show", () => {
