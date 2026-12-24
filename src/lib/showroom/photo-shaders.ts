@@ -345,7 +345,7 @@ void main() {
       // Between a painting and its frame there is a gap of a few millimetres, and it is dark.
       vec2 lip = uHalf - uBar - abs(q);
       L *= shadeInside(lip) * (1.0 - 0.65 * uPainted * (1.0 - smoothstep(0.0012, 0.0028, min(lip.x, lip.y))));
-      if (!glass) L *= shadeUnder(q, sign(dot(X, uMiddle[vPlace.z < uDoor.w ? 1 : 0] - vPlace)), uSunLit.g > 0.0 ? 0.5 : 0.3);
+      if (!glass) L *= shadeUnder(q, sign(dot(X, uMiddle[uDoor.x > 0.0 && vPlace.z < uDoor.w ? 1 : 0] - vPlace)), uSunLit.g > 0.0 ? 0.55 : 0.3);
     }
   } else if (mount) {
     // The card is white through and through, and whitest where its window is cut.
@@ -818,6 +818,9 @@ void main() {
     // ownColour evens the light out a little. But a lamp's pool lies on a work as it lies on the wall, and by that one sees that it hangs there: so within it the light falls off in full, and only a
     // middling light is left as it was.
     vec3 full = L * pow(max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.01) / 1.15, 0.176);
+    // Paint gives back less than a wall does: seen in the whole room by day it stands a third of a stop under its file, as in any photograph of a gallery. For whoever goes up to a work it comes up
+    // to its own brightness, as if the camera were set for the picture. Its hues are its own from everywhere.
+    if (!glass && uSunLit.g > 0.0) full *= 1.0 - 0.24 * smoothstep(1.6, 3.4, distance(uEye, texelFetch(uHung, ivec2(3, uWork), 0).xyz));
     itself = uRound ? mine * L : mix(ownColour(mine, full), mine * L, shared);
     // What a pane gives back of a light room lies over all of a work like a thin grey veil. Whoever looks at one sees through it: so what it comes to on the whole is taken off, and a work's
     // darks stay as dark as in its file. All that differs from it, a lamp, a window, a dark door, is seen as it is.

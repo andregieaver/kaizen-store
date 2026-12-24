@@ -14,6 +14,12 @@ export const ASIDE = 0.0035;
 export const LEANS = 0.0035;
 export const TOP = 0.004;
 export const OFF = 0.0015;
+/**
+ * No two frames are planed to one size either: a bar is up to this share wider than the light was reckoned with, and its face stands up to so many metres further out. Never narrower: what lies behind
+ * a frame has no light of its own.
+ */
+export const WIDER = 0.16;
+export const DEEPER = 0.007;
 /** And so far a label is off its place, up or down and to either side, at most. */
 export const BY_EYE = 0.004;
 
@@ -30,11 +36,18 @@ export const stuckOn = ({ card }: Pick<HungBox, "card">, index: number): Pair =>
 /** How far a corner of a piece of a work is drawn from where the room was reckoned with it. */
 export function byHand(work: HungBox, index: number, stuff: Stuff, corner: Triple): Triple {
   if (!HANGS.includes(stuff)) return [0, 0, 0];
-  const { at, x, half, card } = work, label = stuff === "card";
+  const { at, x, half, card, deep, open, sheet } = work, label = stuff === "card";
   const [mx, my] = label ? card : [0, 0], [bx, by] = label ? stuckOn(work, index) : [0, 0];
   const from: Triple = [corner[0] - at[0], corner[1] - at[1], corner[2] - at[2]];
-  const [along, up] = [dot(from, x) - mx, from[1] - my];
+  const [right, high] = [dot(from, x), from[1]];
+  // A frame with a mount in it is left as it is: beside so much white one sees every hair.
+  const planed = stuff === "frame" && open !== null && open.half[0] - sheet[0] < 0.01;
+  const more = planed ? WIDER * (half[0] - open.half[0]) * lot(index, 7) : 0;
+  const [dx, dy] = [right, high].map((far, i) => (Math.abs(far) > half[i] - 1e-4 ? Math.sign(far) * more : 0));
+  const face = planed && x[0] * from[2] - x[2] * from[0] > deep[1] - 1e-4 ? DEEPER * lot(index, 8) : 0;
+  const [along, up] = [right + dx - mx, high + dy - my];
   const turn = (2 * lot(index, label ? 2 : 1) - 1) * (label ? TURNED.card : Math.min(TURNED.work, ASIDE / Math.hypot(...half)));
-  const [aside, out] = [bx - mx - up * turn, label ? 0 : ((up + half[1]) / (2 * half[1])) * Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)) + OFF * lot(index, 6)];
-  return [x[0] * aside - x[2] * out, by - my + along * turn, x[2] * aside + x[0] * out];
+  const lean = label ? 0 : ((up + half[1]) / (2 * half[1])) * Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)) + OFF * lot(index, 6);
+  const [aside, out] = [dx + bx - mx - up * turn, face + lean];
+  return [x[0] * aside - x[2] * out, dy + by - my + along * turn, x[2] * aside + x[0] * out];
 }

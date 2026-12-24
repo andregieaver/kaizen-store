@@ -98,7 +98,8 @@ vec2 paintSeen(inout Face s, vec3 own, vec3 X, vec2 at, vec2 size, float aside, 
   float thick = smoothstep(0.55, 1.05, uneven(q * 19.0, float(uWork) + 2.0) + 0.5 * sqrt(light));
   // Varnish went on with a wide brush, here more and there less, and has sunk in where the paint was lean: what lies matt shows nothing. It shines most near the top, where it looks up at the
   // roof and the lamps, and on the side further off, that one sees the most aslant; and fades out within the picture.
-  float shiny = uPainted * smoothstep(0.55, 1.15, 0.6 * at.y + 0.3 * (0.5 - sign(aside) * (at.x - 0.5)) + 0.65 * uneven(q * vec2(2.7, 4.1), float(uWork) + 5.0) + 0.3 * (uneven(q * vec2(11.0, 31.0), float(uWork) + 6.0) - 0.5));
+  // One painting was given more of it than the next.
+  float shiny = uPainted * (0.6 + 0.8 * fract(0.618034 * float(uWork) + 0.1)) * smoothstep(0.55, 1.15, 0.6 * at.y + 0.3 * (0.5 - sign(aside) * (at.x - 0.5)) + 0.65 * uneven(q * vec2(2.7, 4.1), float(uWork) + 5.0) + 0.3 * (uneven(q * vec2(11.0, 31.0), float(uWork) + 6.0) - 0.5));
   if (seen > 0.0) {
     float fine = max(0.9 / dots, wide), level = max(log2(fine * dots), 0.0);
     lean += seen * mix(0.16, 0.7, thick) * (strokesAt(at, size, fine, level) + 0.8 * strokesAt(at, size, 3.2 * fine, level + 1.4));
@@ -123,12 +124,12 @@ vec2 paintSeen(inout Face s, vec3 own, vec3 X, vec2 at, vec2 size, float aside, 
   // Where the paint is thin the cloth shows through it: threads over and under, softened by size and ground.
   if (close > 0.0 && thin > 0.0) lean += 0.19 * close * (1.0 - 0.6 * dark) * smoothstep(0.0, 0.3, thin) * (ridges(q, vec2(1.0, 0.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 31.0) + ridges(q, vec2(0.0, 1.0), vec2(${f(1 / THREAD)}, ${f(0.42 / THREAD)}), 32.0));
   // Some of its threads are thicker than the next, and press through all paint: long and faint, along it and across.
-  if (uRest > 0.5) lean += 0.07 * (1.0 - 0.6 * thick) * (ridges(q, vec2(1.0, 0.0), vec2(270.0, 13.0), 33.0) + ridges(q, vec2(0.0, 1.0), vec2(270.0, 13.0), 34.0));
+  if (uRest > 0.5) lean += 0.045 * (1.0 - 0.6 * thick) * (ridges(q, vec2(1.0, 0.0), vec2(270.0, 24.0), 33.0) + ridges(q, vec2(0.0, 1.0), vec2(270.0, 24.0), 34.0));
   // The cloth is no plane: the inner edges of its bars press through it, and at its corners, where it was pulled tight and folded, it lies in faint rays.
   vec2 bar = (in_ - ${f(BARS)}) / 0.01;
   float far = length(in_) + 1e-4;
   lean += sign(q) * (0.08 * bar * exp(-bar * bar) + 0.03 * exp(-far / 0.06) * sin(17.0 * atan(in_.y, in_.x) + float(uWork)) * vec2(in_.y, -in_.x) / far);
-  s.rough = mix(0.45, 0.27, shiny);
+  s.rough = mix(0.45, 0.27, min(shiny, 1.0));
   s.n = normalize(s.n + X * lean.x + vec3(0.0, lean.y, 0.0));
   // On the move there is one picture a moment: what glints would flicker, so its light is spread instead.
   if (uRest < 0.5) s.rough = min(0.45, s.rough + 0.25 * length(lean));
@@ -182,20 +183,20 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   float board = speck(vec3(float(uWork), lying ? (vAt.y > 0.0 ? 1.0 : 2.0) : (vAt.x > 0.0 ? 3.0 : 4.0), 5.0)), batch = fract(0.618034 * float(uWork) + 0.35), used = fract(7.0 * batch);
   vec3 aside = lying ? vec3(0.0, sign(vAt.y), 0.0) : X * sign(vAt.x);
   // A real frame is no plain box: its face ends in a step, and inside that a lip lies deeper. Its pieces know nothing of it, so what one sees past the face's edge is reckoned here, from where one
-  // stands. part: 0 the face, or an outer side; 1 the side of the step; 2 the lip; 3 the dark between that and the work. bar: how wide what is seen is, from run 0 on.
-  float bar = uBar, foot = 1.0, left = ${f(LIP.deep)} - (front ? 0.0 : run - uBar), past = min(run, uBar) - uBar + ${f(LIP.wide)};
+  // stands, and no two were planed alike. ends: how wide the lip is. part: 0 the face, or an outer side; 1 the side of the step; 2 the lip; 3 the dark between that and the work. bar: how wide what is seen is, from run 0 on.
+  float bar = uBar, foot = 1.0, ends = ${f(LIP.wide)} * (0.75 + 0.65 * used), left = ${f(LIP.deep)} * (0.8 + 0.6 * fract(3.0 * batch)) - (front ? 0.0 : run - uBar), past = min(run, uBar) - uBar + ends;
   int part = 0;
   if ((black || uWood > 0.5) && run > 0.0 && left > 0.0) {
     if (past > 0.0) {
       past += left * dot(V, aside) / max(dot(V, uFacing), 0.2);
-      part = past < 0.0 ? 1 : past < ${f(LIP.wide)} ? 2 : 3;
+      part = past < 0.0 ? 1 : past < ends ? 2 : 3;
       run = past;
-      bar = ${f(LIP.wide)};
+      bar = ends;
       front = part == 2;
       s.n = part == 1 ? -aside : uFacing;
       // The lamp hangs over the work: the upper bar's step takes it from the lip under it. And in the corner at its foot it is always darker.
       foot = part == 1 ? 0.8 : part == 3 ? 0.12 : (lying && vAt.y > 0.0 ? 0.42 : 0.92) * (1.0 - 0.45 * exp(-run / 0.0016));
-    } else bar -= ${f(LIP.wide)};
+    } else bar -= ends;
   }
   // Its edges were taken off by hand, here more and there less, and what was sanded is never flat to its very edge. arris: how far off the next edge is, the outer one or the lip's.
   bool lip = run > 0.5 * bar;
@@ -279,15 +280,18 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
 /** The wall beside a work: for the room's own programs. */
 export const BESIDE = /* glsl */ `
 // Close by a frame a wall sees half as much of the room, and the sheet of light is too coarse for all of that shade: so it is darkest right beside the frame, and less and less so for
-// a hand's breadth. By day most of the light comes from the sky, and the sheet has more of it already. works: which stand close by, as spotsAt has them.
+// a hand's breadth. By day the light comes down from the roof over the room's middle: then a work's shade lies under it and on its far side, broad and soft, and none of it over the work.
+// works: which stand close by, as spotsAt has them.
 float besideWorks(vec3 p, int works) {
-  float left = 1.0, much = uSunLit.g > 0.0 ? 0.18 : 0.36;
+  float left = 1.0, day = uSunLit.g > 0.0 ? 1.0 : 0.0;
   for (int j = 0; j < 3; j++) {
     int work = ((works >> (8 * j)) & 255) - 1;
     if (work < 0) break;
     vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0);
-    float far = length(max(abs(vec2(dot(p.xz - at.xz, x.xy), p.y - at.y)) - vec2(at.w, x.z), 0.0));
-    left *= 1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06) + 0.4 * exp(-far / 0.004));
+    vec2 q = vec2(dot(p.xz - at.xz, x.xy), p.y - at.y), half_ = vec2(at.w, x.z), to = uMiddle[uDoor.x > 0.0 && p.z < uDoor.w ? 1 : 0].xz - at.xz;
+    float far = length(max(abs(q) - half_, 0.0));
+    vec2 under = smoothstep(0.085, -0.045, abs(q + 0.05 * vec2(clamp(dot(to, x.xy) / abs(dot(to, vec2(-x.y, x.x))), -1.0, 1.0), 1.0)) - half_);
+    left *= (1.0 - (0.36 - 0.24 * day) * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06) + 0.4 * exp(-far / 0.004))) * (1.0 - 0.3 * day * under.x * under.y);
   }
   return left;
 }
