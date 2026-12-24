@@ -325,16 +325,18 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       const beside = opened ? half : LEAF.wide / 2 + LEAF.frame;
       const place = (s: number, y: number, off: number): Triple => [wall.ox + wall.dx * s + n[0] * off, y, wall.oz + wall.dz * s + n[2] * off];
       const board = (a: number, b: number, short: Pair) => {
-        const [c, e] = [a + short[0], b - short[1]], [s, t] = wall.dz === 0 ? [a, b] : [c, e];
+        const [c, e] = [a + short[0], b - short[1]], [s, t] = wall.dz === 0 ? [Math.min(a, c), Math.max(b, e)] : [c, e];
         sheet("wall", place(c, 0, SKIRT.thick), times(d, e - c), [0, SKIRT.high, 0], FINE.wall);
         sheet("wall", place(s, SKIRT.high, SKIRT.thick), times(d, t - s), times(n, -SKIRT.thick), FINE.wall);
-        touches.push({ o: place(a, 0, 0), u: times(d, b - a), v: times(n, SKIRT.thick) });
+        touches.push({ o: place(Math.min(a, c), 0, 0), u: times(d, Math.max(b, e) - Math.min(a, c)), v: times(n, SKIRT.thick) });
       };
       if (through) {
         const [a, b] = [through.at - beside, through.at + beside];
-        board(from, a, [cornered[0], 0]);
-        board(b, to, [0, cornered[1]]);
-        if (opened) {
+        // Where the way through is painted as the rooms are it goes on round the corner: it is as much longer as it is thick, and its face meets the one in there.
+        const round = opened && lining === "painted" ? -SKIRT.thick : 0;
+        board(from, a, [cornered[0], round]);
+        board(b, to, [round, cornered[1]]);
+        if (opened && !round) {
           sheet("wall", place(a, 0, SKIRT.thick), times(n, -SKIRT.thick), [0, SKIRT.high, 0], FINE.wall);
           sheet("wall", place(b, 0, 0), times(n, SKIRT.thick), [0, SKIRT.high, 0], FINE.wall);
         }
@@ -549,18 +551,19 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     }
   }
 
-  // A passage painted as the rooms are: their plaster goes on through the wall from mouth to mouth over the same dark joint, under a ceiling in the ceiling's paint. It has no lamp of
+  // A passage painted as the rooms are: their plaster and the skirting at its foot go on through the wall from mouth to mouth, under a ceiling in the ceiling's paint. It has no lamp of
   // its own, as such an opening has none: what light there is in it comes in from the two rooms.
   function paintedThrough() {
     const { x, h, south, north, length } = passage!;
-    const [inner, high, foot] = [x / 2 - PROUD, h - PROUD, JOINT.high];
+    const [inner, high, thick] = [x / 2 - PROUD, h - PROUD, SKIRT.thick];
     for (const [s, from, run] of [[-1, south, -length], [1, north, length]]) {
-      const back = s * (inner + JOINT.deep);
-      sheet("wall", [s * inner, foot, from], [0, 0, run], [0, high - foot, 0], FINE.wall);
-      sheet("gap", [back, 0, from], [0, 0, run], [0, foot, 0], 0);
-      sheet("gap", [back, foot, from], [0, 0, run], [-s * JOINT.deep, 0, 0], 0);
-      // The floor reaches in under the plaster, where nobody sees it.
-      touches.push({ o: [s < 0 ? -x / 2 - LIT.deep : back, 0, south], u: [x / 2 + LIT.deep - inner - JOINT.deep, 0, 0], v: [0, 0, -length] });
+      sheet("wall", [s * inner, SKIRT.high, from], [0, 0, run], [0, high - SKIRT.high, 0], FINE.wall);
+      // The board's face starts and ends where it meets those of the rooms, which stand as far off their walls; its upper side ends with the wall, for the corner is theirs.
+      const [face, out] = [s * (inner - thick), Math.sign(run) * thick];
+      sheet("wall", [face, 0, from - out], [0, 0, run + 2 * out], [0, SKIRT.high, 0], FINE.wall);
+      sheet("wall", [face, SKIRT.high, from], [0, 0, run], [s * thick, 0, 0], FINE.wall);
+      // The floor reaches in under the board and the plaster, where nobody sees it.
+      touches.push({ o: [s < 0 ? -x / 2 - LIT.deep : face, 0, south], u: [x / 2 + LIT.deep - inner + thick, 0, 0], v: [0, 0, -length] });
     }
     sheet("ceiling", [-inner, high, north], [2 * inner, 0, 0], [0, 0, length], FINE.ceiling);
   }
