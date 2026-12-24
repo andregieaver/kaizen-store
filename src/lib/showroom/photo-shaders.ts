@@ -328,7 +328,10 @@ void main() {
     // A primed side, or a black one, is no part of the picture: it stands in the room's light as the wall beside it does.
     if (uSides.a > 0.5) { s.tone = mine; picture = false; }
     vec2 q = (vAt - 0.5) * 2.0 * uHalf;
-    s.n = normalize(N + uFacing * turnsAt(over ? in_.y : in_.x, roundOf(over ? q.x : q.y), wide));
+    // It is round where it comes from the front, and has the front's light there.
+    float bend = turnsAt(over ? in_.y : in_.x, roundOf(over ? q.x : q.y), wide);
+    s.n = normalize(N + uFacing * bend);
+    L *= 1.0 + bend;
   } else if (picture) {
     vec2 q = (vAt - 0.5) * vSize, in_ = 0.5 * vSize - abs(q);
     // Behind glass a painting has its strokes, too: the lamp shines on them through the pane.
@@ -339,8 +342,10 @@ void main() {
       if (!glass) { varnish = much.y; gloss = vec3(0.12 + 2.0 * varnish); brightest = 4.0; }
     }
     if (uBar <= 0.0) {
-      // Cloth goes on round its stretcher, and bends there.
-      s.n = normalize(s.n + X * sign(q.x) * turnsAt(in_.x, roundOf(q.y), wide) + vec3(0.0, sign(q.y) * turnsAt(in_.y, roundOf(q.x), wide), 0.0));
+      // Cloth goes on round its stretcher, and bends there: at its sides out of the light.
+      vec2 bend = vec2(turnsAt(in_.x, roundOf(q.y), wide), turnsAt(in_.y, roundOf(q.x), wide));
+      s.n = normalize(s.n + X * sign(q.x) * bend.x + vec3(0.0, sign(q.y) * bend.y, 0.0));
+      L *= 1.0 - 0.45 * bend.x;
     } else {
       // Between a painting and its frame there is a gap of a few millimetres, and it is dark.
       vec2 lip = uHalf - uBar - abs(q);
@@ -805,15 +810,14 @@ void main() {
     // Nor is its ink laid down quite evenly.
     s.tone += (0.9 - s.tone) * 0.2 * uneven(vAt * vec2(14.0, 9.0), float(uWork));
     // From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey lines still, and a dot of the card's own shade under it.
-    float tiny = smoothstep(0.002, 0.006, wide);
-    s.tone = max(s.tone - 1.4 * tiny * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.4 * tiny * (1.0 - smoothstep(0.6, 1.4, vAt.y * ${f(CARD.high)} / wide)));
+    s.tone = max(s.tone - 1.4 * smoothstep(0.002, 0.006, wide) * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.45 * smoothstep(0.001, 0.003, wide) * (1.0 - smoothstep(0.5, 1.3, vAt.y * ${f(CARD.high)} / wide)));
     // On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey.
     s.tone *= mix(vec3(0.66, 0.64, 0.61), vec3(1.0), smoothstep(0.12, 0.45, uTone[${id("wall")}].g));
     // Cut from board with a knife: its core is duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
-    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73);
+    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.8, 0.78, 0.73) * (0.75 + 0.35 * N.y);
     else {
       vec2 to = turnsAt2(vAt * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide), back = turnsAt2((1.0 - vAt) * ${PLAQUE.wide.toFixed(3)} * vec2(1.0, 0.625), 0.001, wide);
-      s.tone *= 1.0 + 0.14 * back.y - 0.25 * to.y - 0.1 * (to.x + back.x);
+      s.tone *= 1.0 + 0.2 * back.y - 0.45 * to.y - 0.15 * (to.x + back.x);
     }
   }
   vec3 itself = s.tone * L;
@@ -823,11 +827,15 @@ void main() {
     float shared = OF == ${id("work")} ? 1.0 - smoothstep(0.4, 1.3, min(lip.x, lip.y) * max(dot(V, N), 0.2) / wide) : 0.0;
     // ownColour evens the light out a little. But a lamp's pool lies on a work as it lies on the wall, and by that one sees that it hangs there: so within it the light falls off in full, and only a
     // middling light is left as it was.
-    vec3 full = L * pow(max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.01) / 1.15, 0.176);
-    // Paint gives back less than a wall does: seen in the whole room by day it stands a third of a stop under its file, as in any photograph of a gallery. For whoever goes up to a work it comes up
-    // to its own brightness, as if the camera were set for the picture. Its hues are its own from everywhere.
-    if (!glass && uSunLit.g > 0.0) full *= 1.0 - 0.24 * smoothstep(1.6, 3.4, distance(uEye, texelFetch(uHung, ivec2(3, uWork), 0).xyz));
-    itself = uRound ? mine * L : mix(ownColour(mine, full), mine * L, shared);
+    float light = max(dot(uBalance * L, vec3(0.2126, 0.7152, 0.0722)) * exp2(uOpen), 0.01) / 1.15;
+    vec3 full = L * pow(light, 0.176);
+    if (!glass) {
+      // One camera takes the work and the wall beside it: seen from the side or from across the room a painting stands in no more light than the wall does. For whoever goes up to it and stands before it
+      // it comes up to its file's own brightness, and evenly, as if the camera were set for the picture. Its hues are its own from everywhere.
+      vec3 to = uEye - texelFetch(uHung, ivec2(3, uWork), 0).xyz;
+      full *= mix(0.68, (uSunLit.g > 0.0 ? 0.85 : 1.0) / sqrt(light), smoothstep(3.4, 1.6, length(to)) * smoothstep(0.7, 0.92, dot(normalize(to), uFacing)));
+    }
+    itself = uRound ? mine * L : mix(ownColour(mine, full), mine * (glass ? L : full), shared);
     // What a pane gives back of a light room lies over all of a work like a thin grey veil. Whoever looks at one sees through it: so what it comes to on the whole is taken off, and a work's
     // darks stay as dark as in its file. All that differs from it, a lamp, a window, a dark door, is seen as it is.
     if (rays && glass && uSunLit.g > 0.0) itself -= min(0.65 * itself, 0.8 * gloss * around * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0)));

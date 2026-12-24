@@ -155,14 +155,17 @@ vec3 clothSeen(inout Face s, vec3 own, vec2 at, vec2 size, float deep, float ove
     // Primed white, a little dirty, and the paint of the front ends a few millimetres past the edge, in one slow line that is ragged in two or three places. Or painted like the front, but in a hurry and by whoever thought
     // nobody looks there: duller, and dragged round the edge.
     vec3 round_ = textureLod(uPicture, lying ? vec2(at.x, step(0.5, at.y)) : vec2(step(0.5, at.x), at.y), white ? 2.0 : 3.0).rgb;
-    float past_ = 0.001 + 0.011 * uneven(vec2(along * 3.1, uWork), 2.0) + 0.009 * smoothstep(0.6, 0.85, uneven(vec2(along * 4.7, uWork), 3.0)) * (uneven(vec2(along * 61.0, uWork), 4.0) - 0.4);
-    own = white ? mix(own * mix(vec3(1.0), vec3(0.86, 0.84, 0.79), uneven(vec2(along * 9.0, deep * 40.0), 1.0)), round_, 0.85 * (1.0 - smoothstep(past_ - wide, past_ + wide, deep))) : mix(own, round_, 0.6) * (0.9 + 0.1 * uneven(vec2(along * 60.0, deep * 25.0), 1.0));
+    float past_ = 0.001 + 0.011 * uneven(vec2(along * 3.1, uWork), 2.0);
+    if (uRest > 0.5) past_ += 0.009 * smoothstep(0.6, 0.85, uneven(vec2(along * 4.7, uWork), 3.0)) * (uneven(vec2(along * 61.0, uWork), 4.0) - 0.4);
+    own = white ? mix(own * mix(vec3(1.0), vec3(0.86, 0.84, 0.79), uneven(vec2(along * 9.0, deep * 40.0), 1.0)), round_, 0.85 * (1.0 - smoothstep(past_ - wide, past_ + wide, deep))) : 0.95 * mix(own, round_, 0.6);
   }
-  // The light runs out along it, and in the crack between cloth and wall there is hardly any.
-  own *= (1.0 - 0.3 * smoothstep(0.0, 0.03, deep)) * (1.0 - 0.45 * exp(-back / 0.005));
-  // Where it lies double it stands out a little: dark along the fold, and a paler rim beside that.
-  float fold = (over - 0.004 - 0.55 * deep) / max(0.0009, wide), thin = min(1.0, 0.0009 / wide);
-  return own * (1.0 - 0.45 * thin * exp(-fold * fold) + 0.12 * thin * exp(-(fold - 2.0) * (fold - 2.0)));
+  // The light runs out along it, and in the crack between cloth and wall there is hardly any. It was pulled tight by hand, here more and there less, and its thick threads show.
+  float pulled = 0.0;
+  if (uRest > 0.5) pulled = uneven(vec2(along * 6.0, uWork), 5.0) + 0.25 * uneven(vec2(along * 30.0, deep * 330.0), 6.0) + 0.25 * uneven(vec2(along * 330.0, deep * 30.0), 7.0) - 0.75;
+  own *= (1.0 - 0.3 * smoothstep(0.0, 0.03, deep)) * (1.0 - 0.45 * exp(-back / 0.005)) * (1.0 + (white ? 0.16 : 0.5) * pulled);
+  // At its corners it is folded over: a dark crease runs from the corner to the back, what lies on top is a hair higher, and along its edge the paint is cracked.
+  float fold = (over - 0.003 - (0.75 + 0.3 * pulled) * deep) / max(0.0011, wide), thin = min(1.0, 0.0016 / wide);
+  return own * (1.0 - 0.7 * thin * exp(-fold * fold)) * (1.0 - 0.12 * step(fold, 0.0)) + (0.3 * own + 0.02) * thin * exp(-(fold - 1.8) * (fold - 1.8));
 }
 
 // What lies on a pane, and how much of the light on it that throws back: the arcs in which it was wiped, and dust along its foot and in its corners, where no cloth comes. q: metres from its middle,
@@ -221,7 +224,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     : close * smoothstep(0.62, 0.86, uneven(vec2((run + 0.41 * board) * 2300.0, along * 95.0 + 9.0 * board), 4.0)) * smoothstep(0.35, 0.6, uneven(vec2(run * 260.0, along * 14.0), 7.0));
   if (uWood > 0.5) {
     // Hands have darkened it where they take hold of it: along its sides, half way up.
-    s.tone *= grain * (0.84 + 0.24 * board) * (0.88 + 0.24 * batch) * (1.0 - 0.6 * eye) * (lying ? 1.0 : 1.0 - 0.2 * exp(-abs(along) / 0.14 - abs(run) / 0.009)) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board)) * mix(vec3(1.06, 0.99, 0.9), vec3(0.95, 1.0, 1.07), fract(13.0 * batch)) * (1.0 - 0.42 * pore);
+    s.tone *= grain * (0.8 + 0.32 * board) * (0.88 + 0.24 * batch) * (1.0 - 0.6 * eye) * (lying ? 1.0 : 1.0 - 0.2 * exp(-abs(along) / 0.14 - abs(run) / 0.009)) * mix(vec3(1.03, 1.0, 0.94), vec3(0.98, 1.0, 1.05), fract(13.0 * board)) * mix(vec3(1.06, 0.99, 0.9), vec3(0.95, 1.0, 1.07), fract(13.0 * batch)) * (1.0 - 0.42 * pore);
     s.rough = 0.36 + 0.14 * (1.0 - grain.r) + 0.2 * pore;
   } else if (black) {
     // Ash stained black and waxed: the stain went deeper into one stick than into the next, on one the grain still shows and on another hardly, and no two frames are of the same black.
@@ -246,7 +249,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   float worn = (1.0 - smoothstep(0.0003, max(0.0014, 1.3 * sharp), arris)) * min(1.0, 0.0011 / max(sharp, 0.0011)) * smoothstep(0.38, 0.72, 0.35 * corner + uneven(vec2(along * 17.0, 31.0 * board), 3.0));
   if (uRest > 0.5) {
     // The light runs unevenly along the wood, and in pieces along its edges: no hand planes a bar as flat as a drawing. What is filled, sanded and sprayed white shows nothing of that.
-    if (wood) s.tone *= (0.88 + 0.24 * wave(along * 5.0 + 31.0 * board, 41.0)) * (0.84 + 0.32 * uneven(vec2((run + 0.41 * board) * 230.0, along * 2.6 + 9.0 * board), 9.0));
+    if (wood) s.tone *= (0.86 + 0.28 * wave(along * 5.0 + 31.0 * board, 41.0)) * (1.0 + (0.32 + 0.23 * uWood) * (uneven(vec2((run + 0.41 * board) * 170.0, along * 7.0 + 9.0 * board), 9.0) - 0.5));
     s.n += (lying ? X : vec3(0.0, 1.0, 0.0)) * bends * 0.7 * fine * (uneven(vec2(along * 140.0, 50.0 * board), 7.0) - 0.5) * smoothstep(0.55, 0.95, uneven(vec2(along * 12.0, 9.0 * board), 1.0));
     // Where it was taken hold of and set down again its colour is rubbed through, up to a finger's breadth long here and there, and most near its lower corners.
     float rubbed = uneven(vec2(along * 46.0, 31.0 * board), 2.0) + 0.8 * uneven(vec2(along * 7.0, 17.0 * board), 8.0) + 0.15 * uneven(vec2(along * 330.0, 5.0 * board), 9.0) - (vAt.y < 0.0 && max(in_.x, in_.y) < 0.1 ? 1.2 : 1.46) + 0.3 * used;

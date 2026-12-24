@@ -46,7 +46,8 @@ export function byHand(work: HungBox, index: number, stuff: Stuff, corner: Tripl
   const [dx, dy] = [right, high].map((far, i) => (Math.abs(far) > half[i] - 1e-4 ? Math.sign(far) * more : 0));
   const face = planed && x[0] * from[2] - x[2] * from[0] > deep[1] - 1e-4 ? DEEPER * lot(index, 8) : 0;
   const [along, up] = [right + dx - mx, high + dy - my];
-  const turn = (2 * lot(index, label ? 2 : 1) - 1) * (label ? TURNED.card : Math.min(TURNED.work, ASIDE / Math.hypot(...half)));
+  // One label in three was stuck on in a hurry.
+  const turn = (2 * lot(index, label ? 2 : 1) - 1) * (label ? TURNED.card * (lot(index, 9) > 0.66 ? 2.5 : 1) : Math.min(TURNED.work, ASIDE / Math.hypot(...half)));
   const lean = label ? 0 : ((up + half[1]) / (2 * half[1])) * Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)) + OFF * lot(index, 6);
   const [aside, out] = [dx + bx - mx - up * turn, face + lean];
   return [x[0] * aside - x[2] * out, dy + by - my + along * turn, x[2] * aside + x[0] * out];
