@@ -14,6 +14,7 @@
 import * as THREE from "three";
 
 import { benchLight, benchShape, leatherOf, LIT_WIDE } from "./bench";
+import { aimed } from "./aimed";
 import { asDrawn, byHand, cutCards } from "./by-hand";
 import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
@@ -46,7 +47,7 @@ import { cardName } from "./room-timed";
 import { outerCorners, trianglesOf } from "./seams";
 import { BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, roundOf, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 import type { PlaqueCell } from "./textures";
 
@@ -233,7 +234,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uLining: { value: new THREE.Vector4() },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
-    uMany: { value: [0, 0] },
+    uMany: { value: [0, 0, 0] },
     uFrame: { value: 0 },
     uThrift: { value: false },
     uRound: { value: false },
@@ -322,22 +323,23 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         uOwn: { value: new THREE.Vector3() },
         uRun: { value: new THREE.Vector3() },
         uNext: { value: new THREE.Vector3() },
+        uRound: { value: false },
       },
       S.MIX_VERTEX,
     ),
   );
-  const again = new Map<LightName, THREE.BufferGeometry>();
+  const corrections = new Map<LightName | "round", THREE.BufferGeometry>();
   /** What of the room is drawn on a light's sheet once more, by itself: some of the light is taken back there, or other light put in its place. */
-  function correct(name: LightName, cells: Parameters<typeof squaresOf>[0]) {
-    let squares = again.get(name);
-    if (!squares) {
-      const { position, place } = squaresOf(cells, mixed!.width);
-      squares = keep(new THREE.BufferGeometry());
-      squares.setAttribute("position", new THREE.BufferAttribute(position, 3));
-      squares.setAttribute("place", new THREE.BufferAttribute(place, 3));
-      again.set(name, squares);
+  function correct(name: LightName | "round", drawing: () => ReturnType<typeof squaresOf>) {
+    let drawn = corrections.get(name);
+    if (!drawn) {
+      const { position, place } = drawing();
+      drawn = keep(new THREE.BufferGeometry());
+      drawn.setAttribute("position", new THREE.BufferAttribute(position, 3));
+      drawn.setAttribute("place", new THREE.BufferAttribute(place, 3));
+      corrections.set(name, drawn);
     }
-    if (cells.length) run(mix, mixed, false, squares);
+    if (drawn.attributes.position.count) run(mix, mixed, false, drawn);
   }
 
   const lightPicture = async (name: string) => {
@@ -374,15 +376,19 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.setClearColor(0x000000, 1);
     renderer.setRenderTarget(mixed);
     renderer.clear(true, false, false);
-    const { uLow, uFull, uWeight, uOwn, uRun, uNext } = mix.uniforms;
+    const { uLow, uFull, uWeight, uOwn, uRun, uNext, uRound } = mix.uniforms;
+    const side = mixed!.width;
     on.forEach((name, i) => {
       [uLow.value, uFull.value] = pairs[i];
       uWeight.value.set(...onSheet(name, lights[name], setup.felt[name]));
       run(mix, mixed);
+      uRound.value = true;
+      correct("round", () => roundOf(traced!.pieces, side));
+      uRound.value = false;
       if (name === "sun") {
         const { run: along, cells } = shaded(traced!.pieces, ceilingOf(traced!.pieces));
         uNext.value.set(...along);
-        correct(name, cells);
+        correct(name, () => squaresOf(cells, side));
         uNext.value.set(0, 0, 0);
       }
       if (name === "strips") {
@@ -390,7 +396,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         const { run: along, cells } = within(traced!);
         uOwn.value.set(...onSheet(name, passage, setup.felt[name]));
         uRun.value.set(...along);
-        correct(name, cells);
+        correct(name, () => squaresOf(cells, side));
         uRun.value.set(0, 0, 0);
       }
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
@@ -470,17 +476,18 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     drawn = [];
     dressed = [];
     const cut = cutCards(traced.pieces, room.boxes, room.works.map(({ cell }) => cell.size), options.plaques);
-    const pieces = drawnPieces({ ...traced, pieces: cut.pieces }, cut.works, room.plan.rooms);
+    const spots = aimed(traced.spots, cut.works, room.plan.rooms);
+    const pieces = drawnPieces({ ...traced, pieces: cut.pieces, spots }, cut.works, room.plan.rooms);
     // What stands on a label is looked up by the piece a mirror's ray meets: so that one says where on the sheet of labels its own lies.
     const rays = raysOf(pieces.map((piece) => (piece.stuff === "card" && piece.at[2] > 0 ? { ...piece, at: labelAt(room.works[piece.work].cell) } : piece)));
     uniforms.uBoxes.value = numbers(rays.boxes, rays.boxRows);
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
     // The strips on the ledges are seen in a mirror ceiling alone, and shine on nothing a visitor sees straight.
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
-    const told = hungNumbers(traced.spots, cut.works.map(asDrawn), strips);
-    const lamps = Math.max(room.boxes.length, traced.spots.length);
+    const told = hungNumbers(spots, cut.works.map(asDrawn), strips, traced.spots);
+    const lamps = Math.max(room.boxes.length, spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
-    uniforms.uMany.value = [lamps, strips.length];
+    uniforms.uMany.value = [lamps, strips.length, traced.spots.length];
     glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(traced.spots.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
     roof = roofNumbers(room.plan.rooms, SUN_WAY, options.roof);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));
