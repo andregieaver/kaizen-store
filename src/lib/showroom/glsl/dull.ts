@@ -4,7 +4,6 @@
 // found: far things blurred, and drawn out towards the visitor, what stands on the floor sharp where it touches it. Nothing in it is left to
 // chance, so nothing in it boils as the picture moves. Part of `photo-shaders.ts`; `photo.ts` runs it.
 
-import { LAID } from "../photo-look";
 import { f, id } from "./words";
 
 /**
@@ -18,6 +17,11 @@ export function waysFrom(e: ArrayLike<number>, m: ArrayLike<number>): number[] {
 
 /** A floor as rough as this, or rougher, is a dull mirror. So is a mirror floor (glsl/mirror.ts), however little it blurs: one straight ray a dot would give all that is seen in it a hard edge. */
 export const DULL_FROM = 0.05;
+/**
+ * At rest each look by way of a mirror floor is a picture of its own, pressed before it is added to the others (film.ts), so that what is bright does not eat what is dark beside it: a
+ * window's bars before a garden. So what is gathered for one is pressed too, by so much of its light as the coat throws back.
+ */
+export const PRESSES = 0.4;
 /** How many places each dot gathers from. */
 const TAPS = 16;
 /** On the move a strip's mirror picture is asked for at so many places, and so many get a ray each, half of them lamps and half strips: in the small picture, and in the large. */
@@ -46,7 +50,13 @@ const int LOOKED_FOR = ${LOOKED_FOR[1]};
 out vec4 outColor;
 uniform sampler2D uDull;             // what the dull mirrors in the picture show, already as blurred as they are, and where there is one
 uniform vec2 uDullDot;               // one dot of this picture, as a share of that one
-vec3 dullSeen(vec3 around) { vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot); return there.a > 0.02 && !uRound ? mix(around, there.rgb / there.a, uMirrored) : around; }
+vec3 dullSeen(vec3 around) {
+  vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot);
+  if (there.a < 0.02 || uRound) return around;
+  there.rgb /= there.a;
+  if (SILVERED) there.rgb /= max(1.0 - ${f(PRESSES)} * max(there.r, max(there.g, there.b)), 0.01);
+  return mix(around, there.rgb, uMirrored);
+}
 #endif
 bool dullFloor(int stuff) { return stuff == ${id("floor")} && (SILVERED || uTone[stuff].a >= ${f(DULL_FROM)}); }
 // How much a surface as rough as this sends on of an even light all around it, seen from so far aside: all the rays of a picture at rest
@@ -113,10 +123,12 @@ precision highp usampler2D;
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec2 outFar;
 uniform usampler2D uPacked;
+uniform float uPresses;              // how much of its light presses it: nothing but for a mirror floor (PRESSES)
 void main() {
   uvec4 all = texelFetch(uPacked, ivec2(gl_FragCoord.xy), 0);
   outFar = unpackHalf2x16(all.w);
   outColor = outFar.y > 0.0 ? vec4(unpackHalf2x16(all.x), unpackHalf2x16(all.y).x, 1.0) : vec4(0.0);
+  outColor.rgb /= 1.0 + uPresses * max(outColor.r, max(outColor.g, outColor.b));
 }`;
 
 /**
