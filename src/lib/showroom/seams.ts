@@ -49,11 +49,15 @@ const RIM = 16;
 /**
  * A piece in triangles: its corners, each by where it lies along the piece's two sides and by how much of a hair it reaches on along them; and three of those for each triangle. A disc used to be
  * cut out of a square, dot by dot. On a walk a dot half on its edge was left out whole then: round a lit lens single black dots jumped about, and light ones in the smoke detector.
+ * `across` and `up`: where a sheet is cut along its two sides, for one that is not drawn quite flat or straight (`cutsOf` in `by-hand.ts`).
  */
-export function trianglesOf({ u, v, hole }: Shape, outer: readonly boolean[]): { corners: [number, number, number, number][]; triangles: number[] } {
+export function trianglesOf({ u, v, hole }: Shape, outer: readonly boolean[], [across, up]: readonly [readonly number[], readonly number[]] = [[0, 1], [0, 1]]): { corners: [number, number, number, number][]; triangles: number[] } {
   if (hole < 0) {
-    const hair = (side: Triple, end: number, first: number) => (long(side) > 0.05 && !outer[first + end] ? 2 * end - 1 : 0);
-    return { corners: [[0, 0], [1, 0], [0, 1], [1, 1]].map(([s, t]) => [s, t, hair(u, s, 0), hair(v, t, 2)]), triangles: [0, 1, 3, 0, 3, 2] };
+    const hair = (side: Triple, end: number, first: number) => ((end === 0 || end === 1) && long(side) > 0.05 && !outer[first + end] ? 2 * end - 1 : 0), wide = across.length;
+    return {
+      corners: up.flatMap((t) => across.map((s): [number, number, number, number] => [s, t, hair(u, s, 0), hair(v, t, 2)])),
+      triangles: up.slice(1).flatMap((_, j) => across.slice(1).flatMap((__, i) => [0, 1, wide + 1, 0, wide + 1, wide].map((k) => j * wide + i + k))),
+    };
   }
   const turns = Array.from({ length: RIM }, (_, k) => (2 * Math.PI * k) / RIM);
   return {

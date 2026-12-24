@@ -2,7 +2,7 @@
 
 import { PANEL_WIDTH, REVEAL } from "../options";
 import { SCANNED } from "../photo-look";
-import { BENCH, SAWN, SLAT } from "../solid";
+import { BENCH, OAK_BENCH, SAWN, SLAT } from "../solid";
 import { f } from "./words";
 
 /** How much more strongly a slat's grain is told than the picture of a quiet veneer has it, and what that adds to its mean. */
@@ -99,14 +99,19 @@ vec3 onBench(vec3 p, out float which) {
   }
   return at;
 }
-// A bench's cushion as a ray meets it, flat (bench.ts draws what is looked at itself): its seams are dark lines, and each square of it leans out to them.
+// A bench as a ray meets it, flat (its own program draws what is looked at itself).
 void seatFace(inout Face s, vec3 p, vec3 n) {
-  if (n.y < 0.5) return;
   float which;
+#ifdef OAKEN
+  s.tone *= 0.8 + 0.4 * textureLod(uPlaster, onBench(p, which).zx * vec2(0.3, 2.6), 3.0).r;
+#else
+  // The seams of the cushion are dark lines, and each square of it leans out to them.
+  if (n.y < 0.5) return;
   vec2 each = vec2(${f((2 * BENCH.half[0]) / BENCH.squares[0])}, ${f((2 * BENCH.half[1]) / BENCH.squares[1])}), q = 2.0 * fract((onBench(p, which).xz + vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])})) / each) - 1.0, to = uStands[int(which)].zw / ${f(BENCH.legs[1])};
   vec2 lean = 0.35 * q * q * q;
   s.tone *= 1.0 - 0.6 * smoothstep(0.8, 1.0, max(abs(q.x), abs(q.y)));
   s.n = normalize(n + lean.x * vec3(to.y, 0.0, -to.x) + lean.y * vec3(to.x, 0.0, to.y));
+#endif
 }
 // Black lacquer sprayed on panels, each hung by itself: it mirrors as sharply as a piano, and like one never quite straight. at: along the passage and up, or across it and along.
 void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
@@ -135,13 +140,20 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   if (!near) s.f0 *= 1.0 - gap;
 }
 // What stands on the floor keeps light from it. The sheet of light has a sample every centimetre: it knows the shade of a bench and of its legs, but not the last millimetres beside a foot, nor
-// that under it there is no light at all. How much of the sheet's light is left there. By lamplight it comes from the walls and gets in under the seat from every side: true, and yet nobody
-// believes a bench that throws no shadow.
+// that under it there is no light at all. How much of the sheet's light is left there. A white room sends its light in under a seat from every side: true, and yet nobody believes a bench that
+// stands on so soft a shade. In photographs a camera leaves a twentieth of the light beside it under a bench, and less; so here, by lamplight most.
 float standing(vec3 p, float wide) {
   float which, soft = uRest > 0.5 ? 0.005 : max(0.005, 0.7 * wide);
-  vec3 at = onBench(p, which);
-  float far = length(abs(at.xz) - vec2(${f(BENCH.legs[0])}, ${f(BENCH.legs[1])})) - ${f(BENCH.leg)};
-  vec2 under = smoothstep(vec2(-0.12), vec2(0.1), vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])}) - abs(at.xz));
-  return (1.0 - 0.8 * exp(-max(far, 0.0) / soft) * 0.005 / soft) * exp(min(far, 0.0) / 0.003) * (1.0 - 0.3 * exp(-max(far, 0.0) / 0.025)) * (uSunLit.g > 0.0 ? 1.0 : 1.0 - 0.62 * under.x * under.y);
+  vec2 at = abs(onBench(p, which).xz);
+#ifdef OAKEN
+  // Two slabs of oak across it, and a wider dimness beside them than beside a thin leg.
+  vec2 under = at - vec2(${f(OAK_BENCH.half[0])}, ${f(OAK_BENCH.half[1])});
+  float far = max(under.x + ${f(OAK_BENCH.under)}, abs(at.y - ${f(OAK_BENCH.stand)}) - ${f(OAK_BENCH.thick / 2)}), out_ = max(far, 0.0), dim = 0.5 * exp(-out_ / 0.05);
+#else
+  vec2 under = at - vec2(${f(BENCH.half[0])}, ${f(BENCH.half[1])});
+  float far = length(at - vec2(${f(BENCH.legs[0])}, ${f(BENCH.legs[1])})) - ${f(BENCH.leg)}, out_ = max(far, 0.0), dim = 0.6 * exp(-out_ / 0.05);
+#endif
+  under = smoothstep(0.06, -0.05, under);
+  return (1.0 - dim) * (1.0 - 0.0045 * exp(-out_ / soft) / soft) * exp(min(far, 0.0) / 0.003) * (1.0 - (uSunLit.g > 0.0 ? 0.6 : 0.84) * under.x * under.y);
 }
 `;

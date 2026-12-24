@@ -3,13 +3,12 @@
 // and tells the page which work the visitor stands before.
 
 import * as THREE from "three";
-import { arrival } from "./arrival";
-import { aroundBenches, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
+import { arrival, leafOf, lookFrom } from "./arrival";
+import { aroundBenches, benchesOf, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
-import type { Glazing, HangingPlan, Vec3, Work } from "./hanging";
-import { leafOf } from "./leaf";
+import type { Beside, Glazing, HangingPlan, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, restraint, tooWeak } from "./pace";
@@ -55,7 +54,7 @@ type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What the room is made of (`room-base.ts`).
   const base = roomBase(canvas, setup);
-  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, inView, seenThrough, sharp, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
+  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, sharp, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
 
   // The garden outside the window wall, once its code and its pictures are here. Until then, and whenever
   // the owner has not asked for one, that wall is a wall.
@@ -390,11 +389,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let plan: HangingPlan | null = null;
   let shown: RoomWork[] = [];
   let benches: RoomBench[] = [];
+  let photoBenches: RoomBench[] = []; // the photoreal look's own, which the ordinary one does not draw
   let seats = seatsFor(Boolean(setup.light));
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
-  let cards: Pair[] = []; // how wide and how high each work's plaque is
+  let cards: readonly Pair[] = []; // how wide and how high each work's plaque is in the look that is on show
+  let ordinary: readonly Pair[] = []; // and in the ordinary one
   let labels: Pick<ReturnType<typeof buildHanging>, "sign"> | null = null; // the store's name, as it was hung
   const sold = new Set<string>(); // the works that are sold, by key (`setSold()`)
   let floorMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null; // the floor, which is not in the picture a mirror floor shows
@@ -418,6 +419,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   const tools = shapeTools(keep);
   const { placed, at } = tools;
 
+  /** Where a work's plaque hangs beside it, or under it, and its size. */
+  function plaqueOf(i: number): Beside {
+    const { y, rows } = plan!.placements[i], [w, h] = cards[i];
+    return { ...cardPlace(options.plaques, plaquePlace(options.plaques, outer[i].w, outer[i].h, y, PLAQUE.high, rows), cards[i]), w, h };
+  }
+
   // A sold work's sticker hangs on the wall over its plaque, from the plaque's left edge; under it where the plaque hangs under its work.
   function hangStickers() {
     const mesh = stickers;
@@ -428,9 +435,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     plan.placements.forEach((p, i) => {
       if (!sold.has(shown[i].key)) return;
       placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      const plaque = cardPlace(options.plaques, plaquePlace(options.plaques, outer[i].w, outer[i].h, p.y, PLAQUE.high, p.rows), cards[i]);
-      const off = (cards[i][1] / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
-      mesh.setMatrixAt(hung, at(plaque.x + (wide - cards[i][0]) / 2, plaque.y + off, 0.006, wide, high, 1));
+      const plaque = plaqueOf(i);
+      const off = (plaque.h / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
+      mesh.setMatrixAt(hung, at(plaque.x + (wide - plaque.w) / 2, plaque.y + off, 0.006, wide, high, 1));
       hung += 1;
     });
     mesh.count = hung;
@@ -442,6 +449,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     shown = hungNow;
     const frame = FRAMES[options.frames];
     plan = hangingOf(items, options, glazing());
+    photoBenches = options.bench === "none" ? [] : benchesOf(plan);
     clearBuild();
     // The walls and what hangs on them are built in `room-build.ts`, of what this room is made of.
     const kit: Building = {
@@ -462,6 +470,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     outStale = true;
     const hung = buildHanging(kit, plan, shown, benches, items, frame);
     ({ glareMesh, stickers, outer, cards } = hung);
+    ordinary = cards;
     labels = hung;
     hangStickers();
     photo.hung();
@@ -503,10 +512,17 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
       tuneAsked = true;
       if (!photo.on()) retakePassage();
-      // Nor does the photoreal look need any of the mirrors' pictures: it has their memory meanwhile.
-      else for (const target of [passagePicture, outPicture]) target?.dispose();
+      else {
+        // Nor does the photoreal look need any of the mirrors' pictures: it has their memory meanwhile.
+        for (const target of [passagePicture, outPicture]) target?.dispose();
+        if (!glide) clearOfBenches();
+      }
       outStale = true;
       sizeMirror();
+    },
+    labelled: (sizes) => {
+      cards = sizes ?? ordinary;
+      hangStickers();
     },
     settled: () => readyIf(),
     walks: (picture, carded) => {
@@ -526,7 +542,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // ---------------------------------------------------------------- the glass on the garden
 
   // The blinds before a window wall and which of the glass is in the picture (`room-glass.ts`).
-  const { applyBlinds, blindAngle, blindShares, blindsHung, blindsLetSee, cornerBlindAngle, cornerBlindsHung, cornerInView, gardenParts, windowInView } = roomGlass(base, {
+  const { applyBlinds, blindAngle, blindShares, blindsHung, blindsLetSee, cornerBlindAngle, cornerBlindsHung, cornerInView, gardenParts, roofInView, windowInView } = roomGlass(base, {
     plan: () => plan,
     rows: () => blindRows,
     garden: () => garden,
@@ -657,7 +673,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     camera.updateProjectionMatrix();
   }
 
-  const awayFromBenches = (x: number, z: number, nx = 0, nz = 0) => besideBenches(benches, x, z, nx, nz);
+  /** The benches of the look that is drawn: the photoreal look's from the start, until it is known that it does not come. */
+  const benchesHere = () => (seats === "none" && !photo.aside() ? photoBenches : benches);
+  const awayFromBenches = (x: number, z: number, nx = 0, nz = 0) => besideBenches(benchesHere(), x, z, nx, nz);
+  /** A bench may have come where the visitor stands: then they stand beside it. */
+  function clearOfBenches() {
+    Object.assign(eye, awayFromBenches(eye.x, eye.z));
+    placeCamera();
+  }
 
   const focal = () => view.h / (2 * Math.tan(degToRad(view.fov) / 2));
   function viewOfWork(index: number): Eye {
@@ -678,10 +701,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   const centred = () => ({ ox: Math.min(0, 28 - safe.right) / 2, oy: (safe.top - safe.bottom) / 2 });
 
   let came = { ...eye }; // where the visitor stood and how they looked as they came in
+  // What an open panel leaves of the page; the label stands where the whole page has it.
+  const pageLeft = () => ({ width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h });
   function viewOfArrival(): Eye {
-    // What an open panel leaves of the page; the label stands where the whole page has it.
-    const left = { width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h };
-    const { x, z, yaw, pitch } = arrival(plan!, left, (spot) => awayFromBenches(spot.x, spot.z), leafOf(plan!, options.plaques));
+    const { x, z, yaw, pitch } = arrival(plan!, pageLeft(), (spot) => awayFromBenches(spot.x, spot.z), leafOf(plan!, options.plaques));
     return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 
@@ -705,7 +728,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
         return;
       }
       const via = route(plan!, from, to);
-      const way = aroundBenches(plan!, [from, ...via, to], benches);
+      const way = aroundBenches(plan!, [from, ...via, to], benchesHere());
       const path = way.length > 2 ? roundedPath(way) : null;
       const far = path ? path.length : Math.hypot(to.x - from.x, to.z - from.z);
       // Turn the short way round. With a walk to follow, its headings are counted on from the way the visitor
@@ -799,7 +822,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     focused = null;
     setup.onFocus?.(null, null);
     ringFlash = { start: performance.now(), x: clear.x, z: clear.z };
-    return moveTo({ ...eye, x: clear.x, z: clear.z, y: HANGING.eyeHeight, pitch: eye.pitch * 0.3, zoom: 1, ...centred() });
+    const look = lookFrom(plan!, plan!.rooms[regionOf(plan!, clear.x, clear.z) ?? -1], { x: clear.x, z: clear.z, yaw: eye.yaw, pitch: eye.pitch * 0.3 }, pageLeft());
+    return moveTo({ ...eye, ...look, y: HANGING.eyeHeight, zoom: 1, ...centred() });
   }
 
   // Back from the work in front of the visitor, far enough to see its wall, still facing it.
@@ -849,6 +873,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     ringMesh,
     ringMat,
     plan: () => plan,
+    label: plaqueOf,
     gliding: () => glide !== null,
     flashing: () => ringFlash !== null,
     stopGlide,
@@ -885,7 +910,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let skyTicks = 0; // how many pictures were drawn for the clouds alone
   let restCost = 0; // milliseconds one picture of the room alone takes as it is drawn at rest, once "Auto" has timed it
   let walked = 0; // milliseconds from one frame to the next while the visitor last moved
-  const roofBox = new THREE.Box3();
   let tuneAsked = true; // "Auto" is to time this device before the next frame
   let tuneTimer = 0;
   let tunedAt: { level: string; ms: number } | null = null; // the step it settled on, and how long a frame took there
@@ -1199,26 +1223,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     return photo.rest(camera);
   }
-  // Whether any of the roof glass is in the picture: itself, or in a floor that mirrors.
-  function roofInView() {
-    const needed = mirrorsNow();
-    camera.updateMatrixWorld();
-    inView.setFromProjectionMatrix(seenThrough.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const room of plan!.rooms) {
-      const a = room.x * 0.18;
-      const b = room.z * 0.31;
-      roofBox.min.set(room.cx - a, room.h, room.cz - b);
-      roofBox.max.set(room.cx + a, room.h + WELL_DEEP, room.cz + b);
-      if (inView.intersectsBox(roofBox)) return true;
-      if (needed.floorCopy || needed.floorSharp) {
-        roofBox.min.y = -room.h - WELL_DEEP;
-        roofBox.max.y = -room.h;
-        if (inView.intersectsBox(roofBox)) return true;
-      }
-    }
-    return false;
-  }
-
   function sizeMirror() {
     renderer.getDrawingBufferSize(mirrorSize.value);
     const share = photo.on() ? 0 : 0.5;
@@ -1705,7 +1709,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     build();
     // The rooms may have grown or shrunk under them.
     Object.assign(eye, onFloor(eye.x, eye.z, plan!));
-    placeCamera();
+    clearOfBenches();
     applyLook(lookNow);
     aroundStale = true;
     settle();
@@ -1724,16 +1728,18 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     delete patch.atLeast;
     delete patch.side;
     delete patch.plaques;
+    delete patch.hanging;
     for (const key of [...BLIND_KEYS, ...GARDEN_KEYS]) delete patch[key];
-    Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices(asked), blindChoices(asked), gardenChoices(asked));
+    Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices({ hanging: options.hanging, ...asked }), blindChoices(asked), gardenChoices(asked));
     const changed = (key: keyof RoomOptions) => patch[key] !== undefined && patch[key] !== options[key];
     const regarden = GLASS_KEYS.some(changed);
     const reseason = changed("season");
     const remood = changed("mood");
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
-    const rebuild = changed("count") || changed("frames") || changed("passage") || (regarden && garden !== null);
-    // The works hung another way (D1068), the roof divided another way: the room is built again round a visitor who stays where they stand.
-    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques") || changed("roof"));
+    // Another way to hang the works (D1080) hangs them all anew: whoever stood before one stands before it again.
+    const rebuild = changed("count") || changed("frames") || changed("passage") || changed("hanging") || (regarden && garden !== null);
+    // The works hung another way (D1068), the roof divided another way, another bench: the room is built again round a visitor who stays where they stand.
+    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques") || changed("roof") || changed("bench"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");

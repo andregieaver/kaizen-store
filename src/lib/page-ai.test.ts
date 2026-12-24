@@ -339,6 +339,13 @@ describe("addresses and availability", () => {
     const built = buildPage(checked, [copy({ heading: "Verkene", text: "Malerier fra atelieret." })], can, { newId, takenSlugs: [], reservedSlugs: RESERVED_STORE_PAGE_SLUGS });
     const room = pageBlocks(built.content).find((block) => block.type === "showroom");
     expect(room).toMatchObject({ categories: [category.id], tags: [], sort: "newest", limit: 12, title: "Verkene", text: "Malerier fra atelieret." });
+    // One by one unless the plan says in groups (D1080); a name nobody knows is left out.
+    for (const [hanging, look] of [[undefined, undefined], ["groups", { hanging: "groups" }], ["even", undefined], ["clusters", undefined]] as const) {
+      const asked = checkPlan(plan([{ pattern: "showroom", name: "Galleri", hanging }]), can, "").plan;
+      const page = buildPage(asked, [copy({ heading: "Verkene" })], can, { newId, takenSlugs: [], reservedSlugs: RESERVED_STORE_PAGE_SLUGS });
+      const hung = pageBlocks(page.content).find((block) => block.type === "showroom");
+      expect(hung?.type === "showroom" && hung.look).toEqual(look);
+    }
     const none = checkPlan(plan([{ pattern: "showroom", name: "Galleri", category: "finnes-ikke" }]), can, "");
     expect(none.plan.sections[0].category).toBeUndefined();
     expect(none.notes.join(" ")).toContain("hangs all products");

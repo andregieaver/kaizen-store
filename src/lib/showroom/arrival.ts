@@ -6,11 +6,12 @@
 // others, and comes in where the picture is best.
 // Pure arithmetic in metres, as the hanging plan is.
 
-import { HANGING } from "./hanging";
+import { HANGING, lensFor } from "./hanging";
 import type { HangingPlan, HungWork, LookOut, PlanRoom, Point } from "./hanging";
-import { LEAF } from "./leaf";
+import { LEAF, leavesOf } from "./leaf";
 import type { Leaf } from "./leaf";
-import { NAME } from "./options";
+import { NAME, openingIn } from "./options";
+import type { PlaqueKey } from "./options";
 
 export type Rooms = Pick<HangingPlan, "rooms" | "passage" | "placements" | "windows" | "corners">;
 /**
@@ -34,8 +35,8 @@ export interface Filled {
 }
 
 const COLUMNS = 36; // a picture is reckoned in upright strips: a wall's edges run along each nearly straight
-/** The ceiling as `solid.ts` builds it: its opening is this part of the room each way from the middle, and the edge that runs round it hangs so far under it. */
-export const CEILING = { x: 0.18, z: 0.31, edge: 0.23 };
+/** The edge that runs round the ceiling hangs so far under it, as `solid.ts` builds it. */
+export const CEILING_EDGE = 0.23;
 
 /**
  * What the label takes as a visitor comes in, in points, and how far down the room is moved to be in the middle of what is left: at the left foot of a wide screen, along the
@@ -92,8 +93,8 @@ function doorway(at: LookOut, screen: Screen, { wall, at: along }: Leaf): number
 function named(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen): boolean {
   if (room.index !== 0 || plan.placements.some((p) => p.room === 0 && p.run === "south")) return false;
   const label = labelOn(screen);
-  return NAME.reach.some((up) =>
-    [-0.5, -0.25, 0, 0.25, 0.5].some((part) => {
+  return [NAME.high, ...NAME.reach].some((up) =>
+    [-0.5, -0.375, -0.25, -0.125, 0, 0.125, 0.25, 0.375, 0.5].some((part) => {
       const place = placeOf(at, screen, label.down, room.cx + part * NAME.wide(room), up, room.cz + room.z / 2);
       return place !== null && shown(place, screen, label, 0);
     }),
@@ -107,57 +108,63 @@ export function filled(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen)
   const high = corner ? screen.height : screen.height - label.high;
   const all: Filled = { works: 0, whole: [], first: 0, roof: 0, ceiling: 0, floor: 0, corner: false, way: 0, reveal: 0, glass: 0, near: Infinity };
   const seen = new Map<HungWork, number>();
-  const hung = new Map<string, HungWork[]>();
-  const part = 1 / (COLUMNS * high);
-  let before: string | null = null; // the wall seen in the strip before
-  for (let i = 0; i < COLUMNS; i += 1) {
-    const aside = Math.atan((((i + 0.5) / COLUMNS - 0.5) * screen.width) / screen.focal);
-    const [dx, dz] = [-Math.sin(at.yaw - aside), -Math.cos(at.yaw - aside)];
-    // How far down the picture something `up` metres high is, that stands `off` metres away in this strip.
-    const down = (up: number, off: number) => between(screen.height / 2 + label.down - screen.focal * Math.tan(Math.min(1.5, Math.atan((up - HANGING.eyeHeight) / (off * Math.cos(aside))) - at.pitch)), 0, high);
-    const wallOf = ({ cx, cz, x, z }: PlanRoom) => {
-      const [tx, tz] = [(cx + (Math.sign(dx) * x) / 2 - at.x) / dx, (cz + (Math.sign(dz) * z) / 2 - at.z) / dz];
-      const off = Math.min(tx, tz);
-      return { off, x: at.x + dx * off, z: at.z + dz * off, run: tx < tz ? (dx > 0 ? "east" : "west") : dz > 0 ? "south" : "north" };
-    };
-    const lookAt = (inside: PlanRoom) => {
-      const wall = wallOf(inside);
-      const key = wall.run + inside.index;
-      if (!hung.has(key)) hung.set(key, plan.placements.filter((p) => p.room === inside.index && p.run === wall.run));
-      for (const p of hung.get(key)!) {
-        if (Math.abs(p.nx === 0 ? wall.x - p.x : wall.z - p.z) > p.w / 2) continue;
-        const [top, foot] = [down(p.y + p.h / 2, wall.off), down(p.y - p.h / 2, wall.off)];
-        const under = corner && (i / COLUMNS) * screen.width < label.wide ? Math.max(0, foot - Math.max(top, screen.height - label.high)) : 0;
-        seen.set(p, (seen.get(p) ?? 0) + (foot - top - under) * part);
-      }
-    };
-
-    const wall = wallOf(room);
-    if (before !== null && wall.run !== before && high - down(0, wall.off) > 0.01 * high) all.corner = true;
-    before = wall.run;
-    all.near = Math.min(all.near, wall.off);
-    all.ceiling += down(room.h - CEILING.edge, wall.off) * part;
+  const part = 1 / (COLUMNS * high), middle = screen.height / 2 + label.down;
+  const sin = Math.sin(at.yaw), cos = Math.cos(at.yaw), lift = Math.sin(at.pitch), on = Math.cos(at.pitch);
+  // One strip after another, without a list or an object for each: a search looks at ten thousand of them before the page may draw.
+  let i = 0, dx = 0, dz = 0, ahead = 1; // the strip, which way it runs over the floor, and how far ahead a metre along it goes
+  let off = 0, x = 0, z = 0, run = ""; // the wall it ends at: how far off, where, and which
+  /** How far down the picture something `up` metres high is, that stands so many metres `away` in this strip. */
+  const down = (up: number, away: number) => {
+    const rise = up - HANGING.eyeHeight, before = away * ahead;
+    return between(middle - (screen.focal * (rise * on - before * lift)) / Math.max(0.01, before * on + rise * lift), 0, high);
+  };
+  const toWall = (inside: PlanRoom) => {
+    const tx = (inside.cx + (Math.sign(dx) * inside.x) / 2 - at.x) / dx, tz = (inside.cz + (Math.sign(dz) * inside.z) / 2 - at.z) / dz;
+    off = Math.min(tx, tz);
+    x = at.x + dx * off;
+    z = at.z + dz * off;
+    run = tx < tz ? (dx > 0 ? "east" : "west") : dz > 0 ? "south" : "north";
+  };
+  const works = (inside: PlanRoom) => {
+    for (const p of plan.placements) {
+      if (p.room !== inside.index || p.run !== run || Math.abs(p.nx === 0 ? x - p.x : z - p.z) > p.w / 2) continue;
+      const top = down(p.y + p.h / 2, off), foot = down(p.y - p.h / 2, off);
+      const under = corner && (i / COLUMNS) * screen.width < label.wide ? Math.max(0, foot - Math.max(top, screen.height - label.high)) : 0;
+      seen.set(p, (seen.get(p) ?? 0) + (foot - top - under) * part);
+    }
+  };
+  const gate = plan.passage, other = plan.rooms[1 - room.index], through = room.index === 0 ? "north" : "south";
+  let last = ""; // the wall seen in the strip before
+  const open = openingIn(room);
+  for (i = 0; i < COLUMNS; i += 1) {
+    const aside = (((i + 0.5) / COLUMNS - 0.5) * screen.width) / screen.focal;
+    ahead = 1 / Math.sqrt(1 + aside * aside);
+    dx = ahead * (aside * cos - sin);
+    dz = -ahead * (cos + aside * sin);
+    toWall(room);
+    const foot = down(0, off);
+    if (last !== "" && run !== last && high - foot > 0.01 * high) all.corner = true;
+    last = run;
+    all.near = Math.min(all.near, off);
+    all.ceiling += down(room.h - CEILING_EDGE, off) * part;
     // The strip runs under the opening from here to there.
-    const [ax, az] = [(room.cx - at.x) / dx, (room.cz - at.z) / dz];
-    const [rx, rz] = [Math.abs((room.x * CEILING.x) / dx), Math.abs((room.z * CEILING.z) / dz)];
-    const [near, far] = [Math.max(0.05, ax - rx, az - rz), Math.min(ax + rx, az + rz)];
+    const ax = (room.cx - at.x) / dx, az = (room.cz - at.z) / dz, rx = Math.abs(open[0] / dx), rz = Math.abs(open[1] / dz);
+    const near = Math.max(0.05, ax - rx, az - rz), far = Math.min(ax + rx, az + rz);
     if (far > near) all.roof += (down(room.h, far) - down(room.h, near)) * part;
 
-    const gate = plan.passage;
-    const other = gate && plan.rooms[1 - room.index];
-    if (gate && other && wall.run === (room.index === 0 ? "north" : "south") && Math.abs(wall.x) < gate.x / 2) {
+    if (gate && other && run === through && Math.abs(x) < gate.x / 2) {
       const end = ((room.index === 0 ? gate.north : gate.south) - at.z) / dz;
-      const opening = (down(0, wall.off) - down(gate.h, wall.off)) * part;
+      const opening = (foot - down(gate.h, off)) * part;
       if (Math.abs(at.x + dx * end) < gate.x / 2) {
         all.way += opening;
-        lookAt(other);
+        toWall(other);
+        works(other);
       } else all.reveal += opening;
       continue;
     }
-    all.floor += (high - down(0, wall.off)) * part;
-    const pane = plan.windows.some((one) => one.room === room.index && wall.run === "east") || plan.corners.some((one) => one.room === room.index && Math.hypot(wall.x - one.x, wall.z - one.z) < one.wide);
-    if (pane) all.glass += 1 / COLUMNS;
-    else lookAt(room);
+    all.floor += (high - foot) * part;
+    if (plan.windows.some((one) => one.room === room.index && run === "east") || plan.corners.some((one) => one.room === room.index && Math.hypot(x - one.x, z - one.z) < one.wide)) all.glass += 1 / COLUMNS;
+    else works(room);
   }
 
   for (const share of seen.values()) all.works += share;
@@ -178,29 +185,34 @@ export function gaze(far: number, screen: Screen): number {
   return Math.max(0, Math.min(between(Math.PI / 6 - top, 0.08, 0.14), foot - Math.atan(HANGING.eyeHeight / far)));
 }
 
+const full = (share: number, from: number) => between(share / from, 0, 1); // a thing counts in full from so much of it on
 /**
- * What a picture is worth: whole works in it, as many as the place allows, large where it can be and never like a stamp on a far wall; the roof window over them; a strip of floor, and a
- * corner of the room that stands on it; walls far enough off to be a room, and seen aslant (`aslant`: by how much, in radians); the way through to another room and the service door
- * (`door`: how much of the picture's width that takes). Against it are much glass or ceiling, and a passage's sides from near, which are boards and nothing else.
+ * What a picture is worth without the service door: whole works in it, as many as the place allows, large where it can be and never like a stamp on a far wall; the roof window over them; a
+ * strip of floor, and a corner of the room that stands on it; walls far enough off to be a room, and seen aslant (`aslant`: by how much, in radians); the way through to another room.
+ * Against it are much glass or ceiling, and a passage's sides from near, which are boards and nothing else.
  */
-function worth(f: Filled, aslant: number, door: number): number {
-  const full = (share: number, from: number) => between(share / from, 0, 1); // a thing counts in full from so much of it on
+function worth(f: Filled, aslant: number): number {
   return 3 * (1 - 0.6 ** f.whole.length) + 6 * full(f.first, 0.0025) + 0.8 * full(f.first, 0.025) + 1.2 * full(f.works, 0.08) +
-    2 * full(f.roof, 0.1) + 0.8 * full(f.floor, 0.025) + (f.corner ? 0.3 : 0) + full(f.near - 2, 3) + full(aslant, 0.35) + 0.5 * full(f.way - f.reveal, 0.06) + full(door, 0.045) -
+    2 * full(f.roof, 0.1) + 0.8 * full(f.floor, 0.025) + (f.corner ? 0.3 : 0) + full(f.near - 2, 3) + full(aslant, 0.35) + 0.5 * full(f.way - f.reveal, 0.06) -
     12 * Math.max(0, f.roof - 0.2) - 8 * Math.max(0, f.ceiling - 0.45) - 4 * Math.max(0, f.floor - 0.3) - 4 * f.reveal - 2 * f.glass;
 }
+/** What the service door adds, seen whole and at a twentieth of the picture's width: as much as the roof window. The more of a real room's plain things, the less a drawing. */
+const DOOR = 2;
 
-/** How far across the picture the corner a visitor looks into stands. */
+/** How far across the picture the corner a visitor looks into stands; every other one of these is enough to plan the door by. */
 const ACROSS = Array.from({ length: 17 }, (_, i) => 0.1 + i / 20);
+const FEWER = ACROSS.filter((_, i) => i % 2 === 0);
+/** So far aslant, in radians, whoever comes in sees every wall: fifteen degrees. */
+const ASLANT = Math.PI / 12;
 
 /**
- * Where a visitor comes in, and the work they see first (`lead`): in the first room that has works. `clear` moves a place off whatever stands on the floor there; `door` is where
- * the room has its service door, if it has one. A room without works is seen from its south wall.
+ * Where a visitor comes in, and the work they see first (`lead`): in the first room that has works. `clear` moves a place off whatever stands on the floor there. `doors` is where the
+ * room has its service door, or may have it: for each of them the best place to come in, and what the picture from there is worth. A room without works is seen from its south wall.
  */
-export function arrival(plan: Rooms, screen: Screen, clear = (spot: Point) => spot, door: Leaf | null = null): LookOut & { lead: number | null } {
+function comingIn(plan: Rooms, screen: Screen, clear: (spot: Point) => Point, doors: readonly (Leaf | null)[], turns = ACROSS): { worth: number; look: LookOut & { lead: number | null } }[] {
   const room = plan.rooms[plan.placements.length ? Math.min(...plan.placements.map((p) => p.room)) : 0];
   const here = plan.placements.filter((p) => p.room === room.index);
-  if (!here.length) return { x: room.cx, z: room.cz + room.z / 2 - 1.1, yaw: 0, pitch: 0, lead: null };
+  if (!here.length) return doors.map(() => ({ worth: 0, look: { x: room.cx, z: room.cz + room.z / 2 - 1.1, yaw: 0, pitch: 0, lead: null } }));
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => ({ x: room.cx + (x * room.x) / 2, z: room.cz + (z * room.z) / 2 }));
   // Four places along each wall, a metre from it: the last is where the next wall begins.
   const inside = (one: Point) => ({ x: one.x - Math.sign(one.x - room.cx), z: one.z - Math.sign(one.z - room.cz) });
@@ -216,20 +228,63 @@ export function arrival(plan: Rooms, screen: Screen, clear = (spot: Point) => sp
 
   // A very large work may be whole in no such picture on a narrow screen: then they see their owner's first from as far off as the room allows, straight before them.
   const lead = here.reduce((a, b) => (b.index < a.index ? b : a)), far = (spot: Point) => Math.hypot(spot.x - lead.x, spot.z - lead.z);
-  let best = { worth: -Infinity, look: { ...towards(spots.reduce((a, b) => (far(b) > far(a) ? b : a)), lead, 0.5), lead: lead.index } };
+  const last = { worth: -100, look: { ...towards(spots.reduce((a, b) => (far(b) > far(a) ? b : a)), lead, 0.5), lead: lead.index } };
+  const best = doors.map(() => last), indoors = room.index === 0; // the door is in the first room
+  let least = 3; // how many things rule out the best pictures so far
   for (const spot of spots) for (const into of corners) {
     if (Math.hypot(into.x - spot.x, into.z - spot.z) < Math.min(room.x, room.z) * 0.8) continue; // a corner beside them
-    for (const across of ACROSS) {
-      const look = towards(spot, into, across);
-      if (!here.some((p) => whole(plan, room, look, screen, p))) continue;
-      const full = filled(plan, room, look, screen);
-      const largest = full.whole.find((p) => p.room === room.index);
+    for (const across of turns) {
+      const look = towards(spot, into, across), aslant = Math.abs(Math.asin(Math.sin(2 * look.yaw))) / 2;
+      // Two things rule a picture out while there is one without them: a wall seen square on, and the store's name. A picture that cut its letters got 33 of 100, and all eight judges named them.
+      const against = Number(aslant < ASLANT) + Number(named(plan, room, look, screen));
+      if (against > least || !here.some((p) => whole(plan, room, look, screen, p))) continue;
+      const seen = filled(plan, room, look, screen);
+      const largest = seen.whole.find((p) => p.room === room.index);
       if (!largest) continue;
-      // The work its owner put first goes before one that makes as good a picture. The store's name stays behind them: where some of it was in the picture, judges named its letters first.
-      const base = (full.whole.some((p) => p.index === 0) ? 0.1 : 0) - (named(plan, room, look, screen) ? 2 : 0);
-      const found = base + worth(full, Math.abs(Math.asin(Math.sin(2 * look.yaw))) / 2, door ? doorway(look, screen, door) : 0);
-      if (found > best.worth) best = { worth: found, look: { ...look, lead: largest.index } };
+      if (against < least) best.fill(last);
+      least = against;
+      // The work its owner put first goes before one that makes as good a picture.
+      const found = worth(seen, aslant) + (seen.whole.some((p) => p.index === 0) ? 0.1 : 0);
+      doors.forEach((door, i) => {
+        const all = found + (door && indoors ? DOOR * full(doorway(look, screen, door), 0.045) : 0);
+        // Of two as good the first, whatever the last digits say: they differ from browser to browser, and the door is where the server had its light worked out.
+        if (all > best[i].worth + 1e-6) best[i] = { worth: all, look: { ...look, lead: largest.index } };
+      });
     }
   }
-  return best.look;
+  return best;
+}
+
+export const arrival = (plan: Rooms, screen: Screen, clear = (spot: Point) => spot, door: Leaf | null = null) => comingIn(plan, screen, clear, [door])[0].look;
+
+/**
+ * How somebody looks who walks over the floor to `at` in `room` (none: in the passage): as they did, unless that would end at bare walls. Then they turn as they go, to the nearest work
+ * that is whole in their picture from there, or else to the nearest. The garden and the way to the other room are something to see too.
+ */
+export function lookFrom(plan: Rooms, room: PlanRoom | undefined, at: LookOut, screen: Screen): LookOut {
+  const seen = room && filled(plan, room, at, screen);
+  if (!seen || seen.works + seen.way + seen.glass > 0.003) return at;
+  const off = (p: HungWork) => Math.hypot(p.x - at.x, p.z - at.z);
+  const looks = plan.placements.filter((p) => p.room === room.index).sort((a, b) => off(a) - off(b))
+    .map((p) => ({ p, look: { ...at, yaw: Math.atan2(at.x - p.x, at.z - p.z), pitch: Math.atan2(p.y - HANGING.eyeHeight, off(p)) } }));
+  return (looks.find(({ p, look }) => whole(plan, room, look, screen, p)) ?? looks[0])?.look ?? at;
+}
+
+/** The screens the door is planned for: a computer's as its browser leaves it, a narrower one, and a phone's held upright. */
+const SCREENS = [[1440, 810], [1200, 800], [390, 844]].map(([width, height]): Screen => ({ width, height, focal: height / 2 / Math.tan((lensFor(width, height) * Math.PI) / 360) }));
+const planned = new WeakMap<HangingPlan, Map<PlaqueKey, Leaf | null>>();
+/**
+ * Where the first room has its service door: of its places (`leavesOf()`) the one that makes the best first pictures on these screens together. It is one place for every screen, as the
+ * room's light is worked out with the door in it. A work that is hung there later has its way: then the door is somewhere else, or there is none.
+ */
+export function leafOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
+  const kept = planned.get(plan) ?? new Map<PlaqueKey, Leaf | null>();
+  planned.set(plan, kept);
+  if (!kept.has(plaques)) {
+    const doors = leavesOf(plan, plaques), found = doors.length ? SCREENS.map((screen) => comingIn(plan, screen, (spot) => spot, doors, FEWER)) : [];
+    const sums = doors.map((_, i) => found.reduce((sum, best) => sum + best[i].worth, 0));
+    // The first of those as good, as above.
+    kept.set(plaques, doors.find((_, i) => sums[i] > Math.max(...sums) - 1e-6) ?? null);
+  }
+  return kept.get(plaques)!;
 }

@@ -3,8 +3,8 @@
  * (`ShowroomBlock.hang`). Pure, in metres as the hanging plan is (`showroom/hanging.ts`), and fetched only with the tool that uses it
  * (`src/components/inline-edit/showroom-arrange.tsx`), never by a visitor's room.
  */
-import { roomHanging } from "./showroom";
-import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, SHOWROOM_SIDE_CM, type ShowroomHanging, type ShowroomHung } from "./showroom-choices";
+import { roomHanging, roomSettings } from "./showroom";
+import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, SHOWROOM_SIDE_CM, type ShowroomHanging, type ShowroomHung, type ShowroomLook } from "./showroom-choices";
 import { handWall, HANGING, sees, stretchAt, type HandLimits, type HangingPlan, type HangingRun, type HungWork, type Vec3 } from "./showroom/hanging";
 import type { Room } from "./showroom/options";
 
@@ -66,9 +66,12 @@ export function hangingOf(plan: HangingPlan, ids: readonly string[], scales: rea
 export const scalesOf = (hang: ShowroomHanging | null | undefined, ids: readonly string[]): number[] =>
   ids.map((id) => (hang && Object.hasOwn(hang.works, id) ? hang.works[id].scale : undefined) ?? 1);
 
-/** Hangs an open room as a hanging says, at once; none: the room hangs its works by the plan again. */
-export function hangRoom(scene: ArrangeScene, hang: ShowroomHanging | null): void {
-  scene.room.set(roomHanging(hang ?? undefined, scene.works.map((work) => work.id)));
+/**
+ * Hangs an open room as a hanging says, at once; none: the room hangs its works by the plan again. `look`: the look that changes with it, in the same breath, or
+ * the room would be built twice.
+ */
+export function hangRoom(scene: ArrangeScene, hang: ShowroomHanging | null, look?: ShowroomLook): void {
+  scene.room.set({ ...(look ? roomSettings(look, scene.works.length) : {}), ...roomHanging(hang ?? undefined, scene.works.map((work) => work.id)) });
 }
 
 /** A hanging read in one order, so two that hang the same works the same way read the same; empty for none. */

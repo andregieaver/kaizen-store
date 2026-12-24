@@ -1,7 +1,7 @@
 // Light that comes straight from the sun and from the spots (D1080), reckoned for every dot so that its shadows are as sharp as in a room.
 // Part of `photo-shaders.ts`; `straight.ts` makes its numbers.
 
-import { BOARD } from "../by-hand";
+import { BOARD, STANDS } from "../by-hand";
 import { FALLS, SPILL, STUFFS } from "../solid";
 import { LEAST, LIVE, RINGS } from "../straight";
 import { ROOF_LETS } from "./patch";
@@ -56,6 +56,11 @@ float deepest(vec2 p, vec2 way, vec2 from, vec2 size) {
   return max(max(g.x, g.y), max(g.z, g.w));
 }
 
+// Which end of a label is loose, the right one (1) or the left (-1), and how much more than the other.
+float looseAt(int work) { return cos(2.4 * float(work)); }
+// How far its face is from the wall so many metres to the right of its middle.
+float offWall(float right, int work) { return ${f(STANDS.off)} * exp(${f(STANDS.more)} * looseAt(work) * right); }
+
 // How much of a lamp at a is seen from p past a work: past its frame and its plaque, or, from inside its frame (own), past the edge of that.
 float past(vec3 p, vec3 a, int work, bool own, float wide) {
   vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0), z = texelFetch(uHung, ivec2(5, work), 0);
@@ -83,11 +88,11 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
     float deep = deepest(p.xy, way, from, vec2(at.w, x.z)), soft = lamp * from.y + least;
     seen = 1.0 - mix(edge(deep, soft), edge(deep, 3.0 * soft + 0.002), 0.35) * (1.0 - min(1.5 * max(beyond, 0.0), 0.15));
   }
-  float up = ${f(BOARD)} - p.z;
-  if (up > 0.0001) {
-    // A label is so thin that four of its outlines, one beside the other, are as good as its whole shadow.
-    vec4 card = texelFetch(uHung, ivec2(6, work), 0), deep = fourWithin(p.xy - card.xy, way, up * vec4(0.0, 0.33, 0.67, 1.0), card.zw);
-    seen *= 1.0 - edge(max(max(deep.x, deep.y), max(deep.z, deep.w)), lamp * up + least);
+  if (p.z < ${f(BOARD / 2)}) {
+    // A label is so thin that its outline, moved as far aside as light goes on its way past its face, is as good as its whole shadow: what the slant at two corners lacks is a millimetre or two.
+    vec4 card = texelFetch(uHung, ivec2(6, work), 0);
+    float up = offWall(p.x - card.x, work);
+    seen *= 1.0 - edge(within(p.xy - card.xy + way * up, card.zw), lamp * up + least);
   }
   return seen;
 }

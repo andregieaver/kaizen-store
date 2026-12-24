@@ -11,12 +11,14 @@ import { gridListStyle, partCss } from "./part-css";
 import { WIDTHS, partStyleAt } from "./part-css.testing";
 import {
   fillWords,
+  hungAnew,
   hungSize,
   SHOWROOM_HUNG_CM,
   isDrawing,
   isSold,
   mixColours,
   pictureSteps,
+  plaquePrice,
   roomChoices,
   resized,
   roomSettings,
@@ -28,6 +30,7 @@ import {
   SHOWROOM_ROOMS,
   showroomPassage,
   showroomRoomOf,
+  sideChosen,
   setsOf,
   sizeWords,
   startFrom,
@@ -43,11 +46,13 @@ import {
   workInHash,
 } from "./showroom";
 import {
+  SHOWROOM_BENCHES,
   SHOWROOM_BLINDS,
   SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
+  SHOWROOM_HANGINGS,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
@@ -69,6 +74,7 @@ import {
 } from "./showroom-choices";
 import { SHOWROOM_CSS } from "./showroom-css";
 import {
+  BENCHES,
   BLIND_LOOK,
   blindChoices,
   BLINDS,
@@ -82,6 +88,7 @@ import {
   FLOOR_GRAIN,
   FLOORS,
   FRAMES,
+  HANGINGS,
   lampChoices,
   LAMPS,
   MOODS,
@@ -114,11 +121,13 @@ describe("a showroom's names are the room's own (D1047)", () => {
     expect(sorted(SHOWROOM_SURFACES)).toEqual(keys(SURFACES));
     expect(sorted(SHOWROOM_CANVAS_EDGES)).toEqual(keys(CANVAS_EDGES));
     expect(sorted(SHOWROOM_PLAQUES)).toEqual(keys(PLAQUES));
+    expect(sorted(SHOWROOM_HANGINGS)).toEqual(keys(HANGINGS));
     expect(sorted(SHOWROOM_PASSAGES)).toEqual(keys(PASSAGES));
     expect(sorted(SHOWROOM_LAMPS)).toEqual(keys(LAMPS));
     // The glass on a garden (D1069): the roof's, the seasons outside, the blinds, and each switch as the room names it.
     expect(sorted(SHOWROOM_SKYLIGHTS)).toEqual(keys(SKYLIGHTS));
     expect(sorted(SHOWROOM_ROOFS)).toEqual(keys(ROOFS));
+    expect(sorted(SHOWROOM_BENCHES)).toEqual(keys(BENCHES));
     expect(sorted(SHOWROOM_SEASONS)).toEqual(keys(SEASONS));
     expect(sorted(SHOWROOM_BLINDS)).toEqual(keys(BLINDS));
     expect(sorted([...SHOWROOM_GLASS, "season"])).toEqual(sorted(GARDEN_KEYS));
@@ -217,6 +226,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     ceilingTint: "clear",
     skylight: "clear",
     roof: "large",
+    bench: "none",
     floor: "concrete",
     floorColour: FLOORS.concrete.tone,
     floorShine: FLOORS.concrete.shine,
@@ -226,6 +236,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     surface: "suits",
     canvasEdge: "picture",
     plaques: "beside",
+    hanging: "even",
     passage: "black",
     glow: true,
     lens: true,
@@ -252,8 +263,8 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     ...finishChoices(asked),
     ...gardenChoices(asked),
     ...blindChoices(asked),
-    // Where the plaques hang (D1077) is checked with the hanging.
-    ...hangChoices({ plaques: asked.plaques }),
+    // Where the plaques hang (D1077), and how the works do (D1080), is checked with the hanging.
+    ...hangChoices({ plaques: asked.plaques, hanging: asked.hanging }),
   });
   const openedWith = (look: ShowroomLook | undefined) => ({ ...AS_BUILT, ...taken(roomChoices(look, 12)) });
 
@@ -272,6 +283,9 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     // The plaques under the works (D1077), alone and in a room with a look of its own.
     { plaques: "below" },
     { mood: "evening", frames: "oak", plaques: "below", passage: "none" },
+    // The works in groups (D1080), whose plaques hang under them.
+    { hanging: "groups" },
+    { mood: "evening", hanging: "groups", plaques: "beside" },
     { ceiling: "ink", ceilingColour: "#102030", ceilingShine: 0.8, ceilingGrain: 1, floor: "oak", floorColour: "#aa8855", floorShine: 0.9, floorGrain: 0 },
     { floor: "marble", strips: 0, stripsColour: "#ff0000", halo: 1, haloColour: "#00ff00", spots: 0.15, spotsColour: "#0000ff", glow: false, lens: false },
     { skylight: "tinted", garden: true, season: "winter", blinds: "vertical", blindTurn: 0.1, blindColour: "#334455", blindSheer: 0.9 },
@@ -279,6 +293,9 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     // Narrow panes in the roof (D1080), alone and under a grey glass.
     { roof: "narrow" },
     { mood: "evening", roof: "narrow", skylight: "tinted" },
+    // The bench of the photoreal look (D1080), either of the two there are.
+    { photo: true, bench: "leather" },
+    { photo: true, floor: "oak", bench: "oak" },
     { garden2: true, corner2West: true, blinds: "vertical", season: "autumn" },
     { garden: true, corner2East: true },
     { cornerWest: true, corner2East: true, cornerBlinds: "vertical", cornerBlindTurn: 0.35, blindColour: "#223344" },
@@ -304,6 +321,15 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     // A paint's and a floor's own colour, and a floor's own shine and grain, come back with their name: said only where the look has its own.
     for (const key of ["wallColour", "ceilingColour", "floorColour", "floorShine", "floorGrain"]) expect(all).not.toHaveProperty(key);
     expect(roomSettings({ floorShine: 0.2 }, 3)).toMatchObject({ floor: "concrete", floorShine: 0.2 });
+  });
+
+  it("hangs the works one by one unless a look says in groups (D1080), where every plaque is under its work, and takes no other name", () => {
+    expect(roomSettings(undefined, 3)).toMatchObject({ hanging: "even", plaques: "beside" });
+    expect(roomChoices({ hanging: "groups" }, 3)).toMatchObject({ hanging: "groups" });
+    expect(hangChoices({ hanging: "groups" })).toEqual({ hanging: "groups", plaques: "below" });
+    expect(hangChoices({ hanging: "groups", plaques: "beside" })).toEqual({ hanging: "groups", plaques: "below" });
+    expect(hangChoices({ hanging: "even", plaques: "beside" })).toEqual({ hanging: "even", plaques: "beside" });
+    expect(hangChoices({ hanging: "clusters" } as unknown as RoomChoices)).toEqual({});
   });
 
   it("hangs the plaques beside the works unless a look says below (D1077), and takes no other name", () => {
@@ -356,8 +382,12 @@ describe("the three rooms and the passage", () => {
   });
 
   it("opens a second room once one is full, unless the owner chose", () => {
-    expect(showroomPassage(undefined, SHOWROOM_ONE_ROOM_MAX)).toBe("none");
-    expect(showroomPassage(undefined, SHOWROOM_ONE_ROOM_MAX + 1)).toBe("black");
+    expect(showroomPassage(undefined, SHOWROOM_ONE_ROOM_MAX.even)).toBe("none");
+    expect(showroomPassage(undefined, SHOWROOM_ONE_ROOM_MAX.even + 1)).toBe("black");
+    // In groups one room holds more (D1080).
+    expect(showroomPassage({ hanging: "groups" }, SHOWROOM_ONE_ROOM_MAX.groups)).toBe("none");
+    expect(showroomPassage({ hanging: "groups" }, SHOWROOM_ONE_ROOM_MAX.groups + 1)).toBe("black");
+    expect(showroomPassage({ hanging: "groups", passage: "slats" }, 2)).toBe("slats");
     expect(showroomPassage({ passage: "slats" }, 2)).toBe("slats");
     expect(showroomPassage({ passage: "none" }, 30)).toBe("none");
   });
@@ -414,6 +444,17 @@ describe("how a work hangs", () => {
     expect(sizeWords({ widthCm: 1200, heightCm: 2000 }, "nb-NO")).toBe("1200 × 2000 cm");
     expect(sizeWords({ widthCm: 29.7, heightCm: 42 }, "not a locale")).toBe("29.7 × 42 cm");
     expect(sizeWords(null, "en-GB")).toBe("");
+  });
+
+  it("says on its plaque what it costs as every price of the store is written: with the decimals of a whole amount, or without where the store leaves them off (D429)", () => {
+    const m = { fromPrice: "From", freeGift: "Free" }, plain = (text: string) => text.replace(/\s/g, " ");
+    const says = (amountMinor: number, decimals?: "always" | "hide_whole", from = false) => plain(plaquePrice({ amountMinor, currency: "NOK", decimals }, from, m, "nb-NO"));
+    for (const kept of [undefined, "always"] as const) expect(says(79000, kept)).toBe("790,00 kr");
+    expect(says(79000, "hide_whole")).toBe("790 kr");
+    expect(says(79050, "hide_whole")).toBe("790,50 kr");
+    expect(says(79000, "hide_whole", true)).toBe("From 790 kr");
+    expect([says(0), says(0, "hide_whole", true)]).toEqual(["Free", "From 0 kr"]);
+    expect(plain(plaquePrice({ amountMinor: 0, currency: "NOK", free: false }, false, m, "nb-NO"))).toBe("0,00 kr");
   });
 });
 
@@ -491,6 +532,10 @@ describe("a showroom on a page", () => {
     expect(pageBlockSchema.parse(narrow)).toEqual(narrow);
     expect(pageBlockSchema.safeParse({ ...block, look: { roof: "round" } }).success).toBe(false);
     expect(roomSettings({ skylight: "tinted" }, 3)).toMatchObject({ roof: "large" });
+    // The bench of the photoreal look is one of three names; a page that says none, as all did before there was a choice, has none.
+    for (const bench of SHOWROOM_BENCHES) expect(pageBlockSchema.parse({ ...block, look: { photo: true, bench } })).toEqual({ ...block, look: { photo: true, bench } });
+    expect(pageBlockSchema.safeParse({ ...block, look: { bench: "marble" } }).success).toBe(false);
+    expect(roomSettings({ photo: true }, 3)).toMatchObject({ bench: "none" });
     // A canvas's sides (D1076) are one of three names.
     const sided = pageBlockSchema.safeParse({ ...block, look: { frames: "canvas", canvasEdge: "black" } });
     expect(sided.success && sided.data.type === "showroom" && sided.data.look).toEqual({ frames: "canvas", canvasEdge: "black" });
@@ -502,6 +547,10 @@ describe("a showroom on a page", () => {
     const close = pageBlockSchema.safeParse({ ...block, look: { plaques: "below" }, list: false });
     expect(close.success && close.data.type === "showroom" && [close.data.look, close.data.list]).toEqual([{ plaques: "below" }, false]);
     expect(pageBlockSchema.safeParse({ ...block, look: { plaques: "above" } }).success).toBe(false);
+    // And how the works hang (D1080).
+    const groups = pageBlockSchema.safeParse({ ...block, look: { hanging: "groups" } });
+    expect(groups.success && groups.data.type === "showroom" && groups.data.look).toEqual({ hanging: "groups" });
+    expect(pageBlockSchema.safeParse({ ...block, look: { hanging: "clusters" } }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, list: true }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, look: { wallColour: "red" } }).success).toBe(false);
     expect(pageBlockSchema.safeParse({ ...block, limit: SHOWROOM_WORKS_MAX + 1 }).success).toBe(false);
@@ -510,7 +559,8 @@ describe("a showroom on a page", () => {
 
   it("keeps where its works were hung by hand, by product, and refuses a place or a size no room has (D1068)", () => {
     const id = "0b9f6a52-3f1c-4a8e-9d64-2f6f0c1e7a11";
-    const hang: ShowroomHanging = { width: 700, works: { [id]: { at: { room: 0, wall: "north", x: -120, y: 160 }, scale: 1.5 } } };
+    // Every key there is: the page's schema drops one it does not name without a word.
+    const hang: Required<ShowroomHanging> = { width: 700, side: 110, works: { [id]: { at: { room: 0, wall: "north", x: -120, y: 160 }, scale: 1.5 } } };
     const block = { ...newBlock("showroom", nextId), hang };
     const kept = pageBlockSchema.safeParse(block);
     expect(kept.success && kept.data.type === "showroom" ? kept.data.hang : null).toEqual(hang);
@@ -531,6 +581,32 @@ describe("a showroom on a page", () => {
     expect(resized({ works: { [id]: { at: hang.works[id].at, scale: 1 } } }, id)).toBe(false);
     expect(resized(hang, "constructor")).toBe(false);
     expect(resized(undefined, id)).toBe(false);
+  });
+
+  it("lets go of the places given by hand as another way to hang the works is chosen, and gives them back with the former way (D1080)", () => {
+    const hang: ShowroomHanging = { width: 700, works: { a: { at: { room: 0, wall: "north", x: -120, y: 160 } } } };
+    const groups = hungAnew({ mood: "evening", hanging: "groups" }, { look: { mood: "evening" }, hang }, null);
+    expect(groups).toEqual({ hang: null, letGo: { hanging: "even", hang } });
+    // Straight back: the works hang where the owner hung them. The same the other way round, and where the whole look changed with it.
+    expect(hungAnew({}, { look: { hanging: "groups" }, hang: null }, groups!.letGo)).toEqual({ hang, letGo: null });
+    expect(hungAnew({ hanging: "groups" }, { look: {}, hang: null }, { hanging: "groups", hang })).toEqual({ hang, letGo: null });
+    // A work was moved since (whoever moves one forgets what was let go of): those are the places to come back to now.
+    const moved: ShowroomHanging = { width: 500, works: { a: { at: { room: 0, wall: "west", x: 0, y: 150 } } } };
+    expect(hungAnew({}, { look: { hanging: "groups" }, hang: moved }, null)).toEqual({ hang: null, letGo: { hanging: "groups", hang: moved } });
+    // Nothing was hung by hand: there is nothing to keep, and nothing comes back.
+    expect(hungAnew({ hanging: "groups" }, { look: {}, hang: null }, null)).toEqual({ hang: null, letGo: null });
+    // Anything else that is changed leaves every work where it is.
+    expect(hungAnew({ frames: "oak", hanging: "groups" }, { look: { hanging: "groups" }, hang }, null)).toBeNull();
+    expect(hungAnew({ hanging: "even" }, { look: {}, hang }, null)).toBeNull();
+  });
+
+  it("keeps the size the works were hung by hand at as the owner lets the walls choose again (D1080)", () => {
+    const hang: ShowroomHanging = { width: 700, works: { a: { scale: 2 } } };
+    expect(sideChosen("auto", { sideCm: 120, hang })).toEqual({ sideCm: undefined, hang: { ...hang, side: 120 } });
+    expect(sideChosen("own", { hang: { ...hang, side: 120 } })).toEqual({ sideCm: 120 });
+    // With none hung by hand there is nothing to keep it for; and a size of one's own starts at the usual one.
+    expect(sideChosen("auto", { sideCm: 120 })).toEqual({ sideCm: undefined });
+    expect(sideChosen("own", {})).toEqual({ sideCm: SHOWROOM_SIDE_CM.usual });
   });
 
   it("hands the open room only places on a room's own walls and sizes within its limits", () => {
@@ -673,6 +749,16 @@ describe("the photoreal look (D1080)", () => {
     expect(startFrom("evening", { photo: true, wallShine: 0.4 })).toEqual({ ...SHOWROOM_ROOMS.evening, photo: true });
     expect(startFrom("gallery", { mood: "evening" })).toEqual({});
     expect(startFrom("dark", undefined)).toEqual(SHOWROOM_ROOMS.dark);
+    // How the works hang goes with the rest, but not from under works that were hung by hand in it.
+    expect(startFrom("evening", { hanging: "groups" })).toEqual(SHOWROOM_ROOMS.evening);
+    expect(startFrom("evening", { hanging: "groups" }, { works: { a: { scale: 2 } } })).toEqual({ ...SHOWROOM_ROOMS.evening, hanging: "groups" });
+  });
+
+  it("has a bench only where somebody chose one, and the bench is no part of which room it is: it goes along to another", () => {
+    expect(SHOWROOM_BENCHES).toEqual(["none", "leather", "oak"]);
+    expect(roomSettings({ photo: true }, 5)).toMatchObject({ bench: "none" });
+    expect(showroomRoomOf({ ...SHOWROOM_ROOMS.dark, photo: true, bench: "leather" })).toBe("dark");
+    expect(startFrom("evening", { photo: true, bench: "oak" })).toEqual({ ...SHOWROOM_ROOMS.evening, photo: true, bench: "oak" });
   });
 
   it("is kept by a page only when it is on", () => {

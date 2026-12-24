@@ -4,7 +4,7 @@ import { showroomSettingsEn } from "./admin-messages/showroom-settings.en";
 import { showroomSettingsNb } from "./admin-messages/showroom-settings.nb";
 import { SHOWROOM_LIVE_KEYS, showroomLiveWords } from "./showroom-live-words";
 import { SHOWROOM_GLASS, SHOWROOM_LAMPS, SHOWROOM_ROOMS } from "./showroom";
-import { SHOWROOM_CEILINGS, SHOWROOM_FLOORS, SHOWROOM_FRAMES, SHOWROOM_MOODS, SHOWROOM_PASSAGES, SHOWROOM_PLAQUES, SHOWROOM_ROOFS, SHOWROOM_SEASONS, SHOWROOM_SKYLIGHTS, SHOWROOM_CANVAS_EDGES, SHOWROOM_SURFACES, SHOWROOM_TINTS, SHOWROOM_WALLS } from "./showroom-choices";
+import { SHOWROOM_BENCHES, SHOWROOM_CEILINGS, SHOWROOM_FLOORS, SHOWROOM_FRAMES, SHOWROOM_HANGINGS, SHOWROOM_MOODS, SHOWROOM_PASSAGES, SHOWROOM_PLAQUES, SHOWROOM_ROOFS, SHOWROOM_SEASONS, SHOWROOM_SKYLIGHTS, SHOWROOM_CANVAS_EDGES, SHOWROOM_SURFACES, SHOWROOM_TINTS, SHOWROOM_WALLS } from "./showroom-choices";
 
 /**
  * The words *Customise* inside a showroom's room is handed on the live site (D1067): the room's look and nothing of the builder's other
@@ -33,10 +33,15 @@ describe("the words of Customise inside the room", () => {
       expect(named(words.canvasEdges, SHOWROOM_CANVAS_EDGES)).toBe(true);
       expect(named(words.plaqueNames, SHOWROOM_PLAQUES)).toBe(true);
       expect(words.plaques.length > 0 && words.plaquesHint.length > 0).toBe(true);
+      expect(named(words.hangingNames, SHOWROOM_HANGINGS)).toBe(true);
+      expect(named(words.hangingHints, SHOWROOM_HANGINGS)).toBe(true);
+      expect([words.hanging, words.hangingBack, words.hangingAsk, words.hangingAnew, words.hangingKeep].every((text) => text.length > 0)).toBe(true);
       expect(named(words.passages, ["auto", ...SHOWROOM_PASSAGES])).toBe(true);
       expect(named(words.lampNames, SHOWROOM_LAMPS)).toBe(true);
       expect(named(words.skylights, SHOWROOM_SKYLIGHTS)).toBe(true);
       expect(named(words.roofs, SHOWROOM_ROOFS)).toBe(true);
+      expect(named(words.benches, SHOWROOM_BENCHES)).toBe(true);
+      expect(words.bench.length > 0 && words.benchHint.length > 0).toBe(true);
       expect(named(words.glass, SHOWROOM_GLASS)).toBe(true);
       expect(named(words.seasons, SHOWROOM_SEASONS)).toBe(true);
       expect(named({ photo: words.photo, ...words.photoNotes }, ["photo", "off", "save", "publish", "working", "slow", "on", "other", "failed", "weak", "anyway"])).toBe(true);

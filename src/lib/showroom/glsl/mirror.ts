@@ -9,7 +9,7 @@ import { COATED, LAID } from "../photo-look";
 import { LEDGE } from "../solid";
 import { SKY_IN_MIRROR } from "./sky";
 import { SUN_DISC } from "./patch";
-import { HELD_BACK } from "./windows";
+import { BURNT_OUT } from "./windows";
 import { f, id } from "./words";
 
 /** How large the cassettes overhead are, in metres, across the room and along it. The floor has no joints at all: lines ruled over all that is seen in it were taken for a drawing. */
@@ -120,20 +120,35 @@ export const MIRROR = /* glsl */ `
 struct Plate { vec3 n; vec3 leaves; vec3 dust; float soft; float spreads; };
 // On the move a dot has one ray, and what a mirror shows has no other smoothing of its edges. So a ray that meets a piece less than a dot from
 // where that piece ends lets the rest of the dot go by. Told here: how far inside the piece it lies, in dots and 1 at most, and in past a place
-// half a dot beyond the edge. one: how wide a dot is there.
-float insideOf(Met met, vec3 q, vec3 d, float one, out vec3 past) {
+// half a dot beyond the edge. one: how wide a dot is there. shares: how much of the dot is the piece's besides, if the next one goes on where it
+// ends and if it stands alone, and how far off along the ray it ends.
+float insideOf(Met met, int stuff, int work, vec3 q, vec3 d, float one, out vec3 past, out vec3 shares) {
   vec4 u = pieceDot(met.piece, 1), v = pieceDot(met.piece, 2);
   past = q;
+  shares = vec3(0.0);
   if (u.w >= 0.0) return 1.0;
   float a = length(u.xyz), b = length(v.xyz);
   vec3 U = u.xyz / a, W = v.xyz / b, x = cross(d, W), y = cross(d, U);
-  // Both edges as far off as they are seen, for whoever looks along the piece.
-  vec2 in_ = min(met.st, 1.0 - met.st) / vec2(a, b), slant = max(abs(vec2(dot(U, x), dot(W, y))) / max(vec2(length(x), length(y)), vec2(1e-4)), vec2(0.1)), off = in_ * slant / one;
-  if (off.x < off.y) past += U * (met.st.x < 0.5 ? -1.0 : 1.0) * (in_.x + 0.5 * one / slant.x);
-  else past += W * (met.st.y < 0.5 ? -1.0 : 1.0) * (in_.y + 0.5 * one / slant.y);
-  // What is hardly wider than a dot would all but vanish: there it is reckoned as further in.
-  off /= min(0.35 * slant / (vec2(a, b) * one), vec2(1.0));
-  return min(min(off.x, off.y), 1.0);
+  // In dots both ways, as wide as it is seen by whoever looks along the piece.
+  vec2 slant = max(abs(vec2(dot(U, x), dot(W, y))) / max(vec2(length(x), length(y)), vec2(1e-4)), vec2(0.1)), wide = slant / (vec2(a, b) * one), in_ = min(met.st, 1.0 - met.st) * wide;
+  bool up = in_.y < in_.x, thin = false;
+  vec3 way = up ? W : U;
+  float at = up ? met.st.y : met.st.x, w = up ? wide.y : wide.x, side = at - 0.5;
+#ifndef STILL
+  // The cut edge of a work's card, or the lip of its frame, may be thinner than a dot. Those few rays that met it made a white dot each along the picture's edge, or a dark one. So its dot
+  // is shared with what lies further in, as the dots beside it are, and stands in the light of that.
+  thin = w < 1.0 && work >= 0;
+  if (thin) side = dot(way, texelFetch(uHung, ivec2(3, work), 0).xyz - q);
+#endif
+  float off = (side < 0.0 ? at : 1.0 - at) * w;
+  way *= sign(side) * one / (up ? slant.y : slant.x);
+  past += way * (off + 0.5);
+  shares.z = met.far + dot(way, d) * off;
+  if (thin) { shares.xy = vec2(min(0.5 + off, 0.95)); return 0.0; }
+  // What is hardly wider than a dot would all but vanish where it stands alone, and a light everywhere: there it is reckoned as further in.
+  float alone = min(off / min(0.35 * w, 1.0), 1.0), own = shines(stuff) ? alone : clamp(off, 1e-4, 1.0);
+  shares.xy = vec2(min(w - off, 0.5), alone - own);
+  return own;
 }
 #ifdef MIRRORS
 uniform vec4 uMirror[2];             // the mirror floor and the mirror ceiling: what each leaves of the light, and whether it is there
@@ -149,9 +164,9 @@ vec3 skySeen(vec3 d) {
 }
 
 #ifdef GARDEN
-${HELD_BACK}
+${BURNT_OUT}
 // By day as the window itself has it.
-vec3 gardenShown(vec3 c) { float times; return uGardenLit.w > 0.0 ? heldBack(c, uShows, times) : c; }
+vec3 gardenShown(vec3 c) { float times; return uGardenLit.w > 0.0 ? burntOut(c, uShows, 1.0, times) : c; }
 #if defined(WORK) || defined(DULL) && LAID != ${LAID.indexOf("mirror")}
 vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenShown(gardenAt(p, d, uDot)); }
 #else

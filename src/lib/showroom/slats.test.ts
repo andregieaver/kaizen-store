@@ -81,7 +81,7 @@ describe("the passage's oak slats", () => {
   it("end at the plaster of each doorway with a strip of solid oak from floor to ceiling, and none of it stands in another", () => {
     const works = Array.from({ length: 4 }, () => ({ width: 0.5, height: 0.7, bare: false }));
     const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 2 });
-    const { sheets } = solidRoom(plan, works, { frames: "black", passage: "slats", plaques: "beside", benches: false });
+    const { sheets } = solidRoom(plan, works, { frames: "black", passage: "slats", plaques: "beside" });
     const { x, h, south, north } = plan.passage!;
     const hung = asHung(sheets).filter(({ stuff }) => stuff === "slat"), straight = sheets.filter(({ stuff }) => stuff === "slat");
     expect(asHung(sheets)).toHaveLength(sheets.length);
@@ -114,7 +114,7 @@ describe("the passage's oak slats", () => {
   it("leave a room without them as it is", () => {
     const works = [{ width: 0.5, height: 0.7, bare: false }];
     const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 2 });
-    const { sheets } = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside", benches: false });
+    const { sheets } = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside" });
     expect(asHung(sheets)).toBe(sheets);
   });
 

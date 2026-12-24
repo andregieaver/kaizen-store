@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { paced, paceFrom, restraint, tooWeak } from "./pace";
+import { FADED, lingers, paced, paceFrom, restraint, tooWeak } from "./pace";
 import type { Pace } from "./pace";
 
 /** A walk on a device that takes `cost(share)` milliseconds over a picture and shows one every sixtieth of a second, or every second one. */
@@ -64,5 +64,25 @@ describe("how sharp a walk is drawn", () => {
     expect([8, 25].map(restraint)).toEqual([0, 0]);
     // More than half of the time is the compiler's, whatever a picture takes.
     for (const took of [30, 60, 100, 125, 200]) expect(took / restraint(took), `${took} ms`).toBeLessThanOrEqual(0.4);
+  });
+});
+
+describe("the change to the picture at rest", () => {
+  /** How much of the walk's picture is on show from one picture to the next, on a card that makes so many a second. */
+  const shown = (hz: number) => Array.from({ length: 3 * hz }, (_, count) => lingers(count, (1000 / hz) * count));
+
+  it.each([60, 90, 120, 240])("takes as long on a screen of %i pictures a second as on any other, and none of its steps can be seen", (hz) => {
+    const all = shown(hz);
+    expect(all.findIndex((much) => much === 0) / hz).toBeCloseTo(0.8, 1);
+    all.slice(1).forEach((much, i) => {
+      expect(all[i] - much).toBeGreaterThanOrEqual(0);
+      expect(all[i] - much).toBeLessThan(3 / hz);
+    });
+  });
+
+  it("waits on a slow card until the still picture is worth showing", () => {
+    expect(lingers(5, 5000)).toBe(1);
+    expect(lingers(FADED - 1, 5000)).toBeGreaterThan(0);
+    expect(lingers(FADED, 5000)).toBe(0);
   });
 });

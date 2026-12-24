@@ -2,7 +2,7 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, PHOTO_BENCHES, SKYLIGHTS, TINTS } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS, TINTS } from "./options";
 import type { FloorKey, LampKey, MoodKey, Pair, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
@@ -156,6 +156,17 @@ export function glowOf(height: number, most: number, close: number): number[] {
   const shares = Array.from({ length: count }, (_, k) => 1 / (1 + (2 ** (k + 1) * close) / height));
   const all = shares.reduce((sum, one) => sum + one, 0);
   return shares.map((one) => one / all);
+}
+
+/**
+ * By day before a window: there a lens has more light astray than one that looks up at a roof, for the garden stands before it and not over it, and what it does with that is no ring of glow round each bar but a veil
+ * over all of the picture, thinner with every step from the glass. Each wider glow has half as much again as the one before, down to a picture a few dots high; all of them are so much of what `glow` says.
+ */
+const VEIL = { wider: 1.6, all: 0.35 };
+export function veilOf(height: number, most: number): number[] {
+  const shares = Array.from({ length: Math.min(most, Math.max(4, Math.round(Math.log2(height / 5)))) }, (_, k) => VEIL.wider ** k);
+  const all = shares.reduce((sum, one) => sum + one, 0);
+  return shares.map((one) => (VEIL.all * one) / all);
 }
 
 /** How much of each kind of light falls on the middle of a work, taken over all of them (`felt` in the tracer's `done.json`); of a spot's, only what comes by way of the room. */
@@ -376,8 +387,8 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     metal: plain([0.012, 0.012, 0.012], 0.42),
     rubber: plain([0.01, 0.01, 0.01], 0.8),
     steel: plain([0.02, 0.019, 0.018], 0.38, 0.05),
-    // A bench's leather as mirrors have it; its own program knows it better (glsl/bench.ts).
-    seat: plain([0.015, 0.013, 0.0112], 0.4, 0.05),
+    // A bench as mirrors have it; its own program knows it better (glsl/bench.ts, glsl/bench-oak.ts).
+    seat: options.bench === "oak" ? plain([0.3, 0.188, 0.098], 0.45) : plain([0.015, 0.013, 0.0112], 0.4, 0.05),
     frame: plain(frame.grain ? [1, 1, 1] : amounts(frame.colour), 0.8 * frame.rough),
     mount: plain(amounts(MOUNT_COLOUR), 0.9, 0),
     work: plain([0.4, 0.38, 0.35], 0, 0.0222),
@@ -405,8 +416,8 @@ export const tracedThrough = (options: RoomOptions): Partial<Record<Stuff, Tripl
 /** The colours the light is traced with: what every stuff throws back at the room. `blinds`: whether any hang in it. */
 export function tracedColours(options: RoomOptions, blinds = false): Partial<Record<Stuff, Triple>> {
   const made = madeOf(options);
-  // As long as no room has a bench they are told as the oak they once were: light is kept by all it was asked with, and nobody is to make it anew for what is not there.
-  const wooden = new Set<Stuff>(["slat", ...(PHOTO_BENCHES ? [] : (["seat"] as const)), ...(FRAME_LOOKS[options.frames].grain ? (["frame"] as const) : [])]);
+  // In a room without a bench its seat is told as the oak it once was: light is kept by all it was asked with, and nobody is to make it anew for what is not there.
+  const wooden = new Set<Stuff>(["slat", ...(options.bench === "none" ? (["seat"] as const) : []), ...(FRAME_LOOKS[options.frames].grain ? (["frame"] as const) : [])]);
   const unlit = new Set<Stuff>(["strip", "lens", "pane", "window", "joint", "blind"]);
   const lit = STUFFS.filter((stuff) => !unlit.has(stuff));
   // No paint throws back more than this, whatever its colour is written as.

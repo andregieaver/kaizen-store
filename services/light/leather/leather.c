@@ -16,9 +16,9 @@ typedef struct { float x, y, z; } V;
 static const int NX = 4, NZ = 13;
 static const float TX = 121.0f, TZ = 121.5f;
 // How deep a seam lies, and a button; how thick the foam is over that, and how hard it presses.
-static const float LINE = 11.0f, KNOT = 19.0f, FOAM = 21.0f, PUSH = 0.032f;
+static const float LINE = 14.0f, KNOT = 25.0f, FOAM = 28.0f, PUSH = 0.032f;
 // How much longer the leather is than what it covers, how much that wanders from place to place, and how little it likes to bend.
-static const float LONGER = 0.06f, WANDER = 0.19f, BEND = 0.022f;
+static const float LONGER = 0.03f, WANDER = 0.13f, BEND = 0.022f;
 
 // Chance, told by two whole numbers and a third for what it is asked for: from 0 to 1.
 static unsigned mixed(unsigned v) {
@@ -39,11 +39,13 @@ static float hills(float x, float z, int what) {
 }
 static int within(float v, int many) { int i = (int)v; return i >= many ? many - 1 : i; }
 
-// Some squares have lost their spring: that is where somebody always sits. One is sat quite flat.
-static float tired(int i, int j) {
-  static const float flat[6][3] = {{1, 8, 1.0f}, {2, 8, 0.55f}, {1, 4, 0.75f}, {2, 3, 0.6f}, {0, 11, 0.45f}, {3, 1, 0.4f}};
-  for (int k = 0; k < 6; k++) if (i == (int)flat[k][0] && j == (int)flat[k][1]) return flat[k][2];
-  return 0;
+// Where somebody always sits the foam has lost its spring and the leather has grown too long: most in the middle of such a place, and less and less over the
+// squares about it, for nobody sits on one square alone. Each place: how many squares across and along, how much, and how many squares it reaches.
+static float tired(float x, float z) {
+  static const float seats[6][4] = {{1.9f, 8.5f, 0.8f, 1.3f}, {1.7f, 4.0f, 0.68f, 1.25f}, {2.7f, 3.0f, 0.32f, 0.9f}, {0.7f, 11.3f, 0.4f, 0.9f}, {3.3f, 1.4f, 0.36f, 0.9f}, {3.1f, 9.9f, 0.28f, 0.8f}};
+  float much = 0;
+  for (int k = 0; k < 6; k++) much += seats[k][2] * expf(-(powf((x / TX - seats[k][0]) / seats[k][3], 2) + powf((z / TZ - seats[k][1]) / seats[k][3], 2)));
+  return much > 0.8f ? 0.8f : much;
 }
 // Where people sit all of it has sunk, seams and all: by a finger's breadth at the one place, less at the other.
 static float sunk(float x, float z) {
@@ -51,15 +53,19 @@ static float sunk(float x, float z) {
   float second = expf(-(powf((z - 0.70f * NZ * TZ) / 210, 2) + powf((x - 0.42f * NX * TX) / 180, 2)));
   return 9.0f * first + 6.5f * second;
 }
+// How far a place is from the nearest seam that way.
+static float beside(float v, float each) { return each * fabsf(v / each - floorf(v / each + 0.5f)); }
 static float longer(float x, float z) {
   int i = within(x / TX, NX), j = within(z / TZ, NZ);
-  return LONGER * (0.3f + 1.5f * lot(i, j, 3) + 0.8f * tired(i, j)) + WANDER * 0.5f * (hills(x / 38, z / 38, 11) + 0.6f * hills(x / 17, z / 17, 12));
+  // The thread of a seam gathers the leather on both its sides alike.
+  float gathered = (expf(-beside(x, TX) / 12) + expf(-beside(z, TZ) / 12)) * 0.6f * (1 + hills(x / 60, z / 60, 13));
+  return LONGER * (0.8f + 0.45f * hills(x / 170, z / 170, 3) + 0.5f * (lot(i, j, 3) - 0.5f) + 1.1f * tired(x, z)) + 0.02f * gathered + WANDER * 0.5f * (hills(x / 38, z / 38, 11) + 0.6f * hills(x / 17, z / 17, 12));
 }
-// No two squares are stuffed alike, nor quite evenly, and where people sit the foam has given way.
+// No two squares are stuffed alike, nor quite evenly, but one is much like its neighbour; and where people sit the foam has given way.
 static float foam(float x, float z) {
   int i = within(x / TX, NX), j = within(z / TZ, NZ);
   float a = 2 * (x / TX - i) - 1, b = 2 * (z / TZ - j) - 1;
-  float own = 0.55f + 0.84f * lot(i, j, 5) - 0.42f * tired(i, j) + 0.62f * ((lot(i, j, 6) - 0.5f) * a + (lot(i, j, 7) - 0.5f) * b);
+  float own = 0.97f + 0.22f * hills(x / 190, z / 190, 5) + 0.4f * (lot(i, j, 5) - 0.5f) - 0.36f * tired(x, z) + 0.62f * ((lot(i, j, 6) - 0.5f) * a + (lot(i, j, 7) - 0.5f) * b);
   float first = expf(-(powf((z - 0.30f * NZ * TZ) / 210, 2) + powf((x - 0.52f * NX * TX) / 150, 2)));
   float second = expf(-(powf((z - 0.71f * NZ * TZ) / 190, 2) + powf((x - 0.44f * NX * TX) / 150, 2)));
   return FOAM * (own - 0.30f * (first + 0.8f * second));

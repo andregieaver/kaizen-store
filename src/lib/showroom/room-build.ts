@@ -4,9 +4,9 @@
 // `shapes.ts` cuts; `room.ts` calls these two each time the room is built again and keeps what they give back.
 
 import * as THREE from "three";
-import { BARE, benchesOf, builtStretch, freeOnRail, matWidth, onRail, wallSegments, wallsOf } from "./hanging";
+import { BARE, builtStretch, lampBeside, matWidth, planksOf, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
-import { BLIND, cardPlace, CORNER_BLIND, FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, NAME, panesAlong, PASSAGE_PICTURE, PHOTO_BENCHES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP, whiteMetal, WINDOW } from "./options";
+import { BLIND, cardPlace, CORNER_BLIND, FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, NAME, openingIn, panesAlong, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP, whiteMetal, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
@@ -34,10 +34,10 @@ export type Building = RoomBase & ReturnType<typeof shapeTools> & {
   pictureOf: (work: RoomWork) => Picture;
   roofIs: (built: RoofBuilt) => void;
   retakePassage: () => void;
-  /** Which benches stand in it. Where the photoreal look is to take over they are that look's own (`bench.ts`), or none (`PHOTO_BENCHES`): nobody is to see one change into another. */
-  seats: "planks" | "cushions" | "none";
+  /** Which benches stand in it. Where the photoreal look is to take over there are none: it has its own (`bench.ts`), and nobody is to see one change into another. */
+  seats: "planks" | "none";
 };
-export const seatsFor = (light: boolean): Building["seats"] => (!light ? "planks" : PHOTO_BENCHES ? "cushions" : "none");
+export const seatsFor = (light: boolean): Building["seats"] => (light ? "none" : "planks");
 /** How light the rails, the lamps and the bars in the roof are beside black metal. Where the photoreal look is to take over they are white from the start if it paints them so: nothing changes its paint before a visitor's eyes. */
 const fittedShade = ({ seats, options }: Building): number => (seats !== "planks" && whiteMetal(options) ? 8.4 : 1);
 /** What is made once and kept from one build to the next: the passage's slats, and the picture its lacquer mirrors with the eye that takes it. */
@@ -63,27 +63,16 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   if (passage) lamp.uPassage.value.set(passage.x / 2, passage.h);
   seen.uRooms.value.set(passage ? (passage.south + passage.north) / 2 : -1e5, rooms[1] ? rooms[1].cz : 0);
   // The glass in the roof, for the sun it lets in (ROOF_PARS): the same over every room.
-  roof.uRoofGlass.value.set(first.x * 0.18, first.z * 0.31, first.h, WELL_DEEP);
-  roof.uRoofBars.value.x = (first.z * 0.62) / panesAlong(first.z, options.roof);
+  const [glassX, glassZ] = openingIn(first);
+  roof.uRoofGlass.value.set(glassX, glassZ, first.h, WELL_DEEP);
+  roof.uRoofBars.value.x = (2 * glassZ) / panesAlong(first.z, options.roof);
   roof.uRoofBars.value.w = ROOFS[options.roof].edge;
   roof.uRoofRooms.value.set(-1e5, rooms[1] ? rooms[1].cz : 0, first.z / 2, 0);
   roof.uRoofDoor.value.set(passage ? passage.x / 2 : 0, passage ? passage.h : 0);
 
   // Benches, for a sense of the rooms' size: a wooden seat on two thin steel frames, with an LED strip
-  // under the seat. A single room has them down its middle. With a passage they stand against the wall on
-  // either side of it, clear of the walk from room to room. The photoreal look has its own, in places of its own.
-  const cushioned = kit.seats === "cushions";
-  const benches: RoomBench[] = cushioned ? benchesOf(plan) : [];
-  if (kit.seats !== "planks") {
-    // Nothing else stands in the way.
-  } else if (passage) {
-    const aside = (first.x + passage.x) / 4;
-    for (const [z, out] of [[passage.south, 1], [passage.north, -1]]) {
-      for (const x of [-aside, aside]) benches.push({ x, z: z + out * 0.36, turned: true, inTheWay: false });
-    }
-  } else {
-    for (const z of first.z > 13 ? [-first.z / 5, first.z / 5] : [0]) benches.push({ x: first.cx, z: first.cz + z, turned: false, inTheWay: true });
-  }
+  // under the seat. The photoreal look has its own, in places of its own.
+  const benches: RoomBench[] = kit.seats === "planks" ? planksOf(plan) : [];
   // A seat is 0.42 m by 1.6 m: it throws a shadow where the sun through the roof finds it.
   roofIs({
     glazed: plan.windows.length > 0 || plan.corners.length > 0,
@@ -93,15 +82,16 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   });
 
   // How the room's light falls on a wall: one picture for the two walls that run across the room and one
-  // for the two that run its depth, since the skylight (0.36 of the room across, 0.62 of its depth, in the
+  // for the two that run its depth, since the skylight (0.36 of the room across, most often 0.62 of its depth, in the
   // middle of the ceiling) lies differently to each.
   const shadeOf = (length: number, glass: WallSkylight) => {
     const made = keep(textureOf(() => paint.wallShade(length, first.h, glass), { colour: false }));
     made.channel = 1;
     return made;
   };
-  const shadeAcross = shadeOf(first.x, { s0: 0.32 * first.x, s1: 0.68 * first.x, out0: 0.19 * first.z, out1: 0.81 * first.z });
-  const shadeDeep = shadeOf(first.z, { s0: 0.19 * first.z, s1: 0.81 * first.z, out0: 0.32 * first.x, out1: 0.68 * first.x });
+  const [x0, x1, z0, z1] = [first.x / 2 - glassX, first.x / 2 + glassX, first.z / 2 - glassZ, first.z / 2 + glassZ];
+  const shadeAcross = shadeOf(first.x, { s0: x0, s1: x1, out0: z0, out1: z1 });
+  const shadeDeep = shadeOf(first.z, { s0: z0, s1: z1, out0: x0, out1: x1 });
   let walled = 0;
   const { windows, corners } = plan;
   for (const room of rooms) {
@@ -112,7 +102,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
       const along = (x: number, z: number) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz;
       const out = (x: number, z: number) => (x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz;
       const hung = placements.filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz).map((p) => ({ s: along(p.x, p.z), y: p.y, w: p.w, h: p.h }));
-      const seated = (cushioned ? [] : benches)
+      const seated = benches
         .filter((bench) => bench.turned === (wall.dz === 0) && out(bench.x, bench.z) > 0 && out(bench.x, bench.z) < 0.6 && along(bench.x, bench.z) > 0 && along(bench.x, bench.z) < wall.length)
         .map((bench) => along(bench.x, bench.z));
       const material = wallMaterial(walled);
@@ -337,7 +327,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   // No wall stands where a window is, so none darkens the floor along its foot.
   const standing = wallSegments(plan).filter((wall) => !windows.some((glazed) => wall.x0 === glazed.x && wall.x1 === glazed.x && Math.min(wall.z0, wall.z1) >= glazed.z0 - 1e-6 && Math.max(wall.z0, wall.z1) <= glazed.z1 + 1e-6));
   const painted = options.passage === "painted";
-  const floorShade = keep(textureOf(() => paint.floorShade(rooms, passage && { ...passage, strips: !painted }, standing, 0.56, 1.6, cushioned ? [] : benches), { colour: false }));
+  const floorShade = keep(textureOf(() => paint.floorShade(rooms, passage && { ...passage, strips: !painted }, standing, 0.56, 1.6, benches), { colour: false }));
   floorShade.channel = 1;
   floorMat.aoMap = floorShade;
   floorMat.needsUpdate = true;
@@ -371,7 +361,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
 
   aroundBox.scale.set(first.x, first.h, first.z);
   aroundBox.position.set(first.cx, first.h / 2, first.cz);
-  aroundGlass.scale.set(first.x * 0.36, first.z * 0.62, 1);
+  aroundGlass.scale.set(2 * glassX, 2 * glassZ, 1);
   aroundGlass.position.set(first.cx, first.h - 0.05, first.cz);
 
   // The floor blurs its mirror picture, and beside a wall the blur reaches up into the wall itself: the passage's walls are drawn into that
@@ -437,20 +427,11 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     });
   }
 
-  // The benches themselves. The strip under each seat is hidden from above; the polished floor shows it. A cushion of black leather on four steel legs has none: it is as large as the photoreal look's (`BENCH` in `solid.ts`), and drawn simply.
-  const seat = cushioned ? seatShape(0.5, 0.19, 1.6, 0.03) : seatShape(0.42, 0.05, 1.6, 0.006);
+  // The benches themselves. The strip under each seat is hidden from above; the polished floor shows it.
+  const seat = seatShape(0.42, 0.05, 1.6, 0.006);
   for (const group of benches.length > 0 ? [shell, below] : []) {
-    const seats = instanced(seat, cushioned ? benchLegMat : benchTopMat, benches.length);
-    const legs = instanced(unitBox, cushioned ? trackMat : benchLegMat, benches.length * (cushioned ? 4 : 6));
-    group.add(seats, legs);
-    if (cushioned) {
-      benches.forEach((bench, n) => {
-        placed.compose(spot.set(bench.x, 0, bench.z), bench.turned ? quarterRound : noTurn, size.set(1, 1, 1));
-        seats.setMatrixAt(n, at(0, 0.295, 0, 1, 1, 1));
-        [-1, 1].forEach((side, i) => [-1, 1].forEach((end, j) => legs.setMatrixAt(n * 4 + i * 2 + j, at(side * 0.205, 0.1, end * 0.735, 0.031, 0.2, 0.031))));
-      });
-      continue;
-    }
+    const seats = instanced(seat, benchTopMat, benches.length);
+    const legs = instanced(unitBox, benchLegMat, benches.length * 6);
     const strips = instanced(unitBox, stripMat, benches.length);
     benches.forEach((bench, n) => {
       placed.compose(spot.set(bench.x, 0, bench.z), bench.turned ? quarterRound : noTurn, size.set(1, 1, 1));
@@ -463,7 +444,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
         legs.setMatrixAt(leg + 2, at(0, 0.013, end, 0.376, 0.026, 0.026));
       });
     });
-    group.add(strips);
+    group.add(seats, legs, strips);
   }
   return { benches, blindRows, floorMesh: floor, overCeiling, slatMap, passagePicture, pictureCamera };
 }
@@ -570,11 +551,7 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
 
     // The lamp: an adapter in the rail, a stem down from it and a head turned to the work. (Its pool of
     // light is the wall's own.)
-    // Over works that hang above one another the rail has one place: each lamp takes the nearest to it that is free.
-    const railed = (onRails[`${p.room} ${p.run}`] ??= []);
-    const { along, reach } = onRail(p, rooms[p.room], RAIL_OFFSET);
-    const aside = p.rows ? freeOnRail(along, railed, reach) - along : 0;
-    railed.push(along + aside);
+    const aside = lampBeside(p, rooms[p.room], RAIL_OFFSET, (onRails[`${p.room} ${p.run}`] ??= []));
     const hx = p.x + p.nx * RAIL_OFFSET + p.nz * aside;
     const hz = p.z + p.nz * RAIL_OFFSET - p.nx * aside;
     aim.set(p.x - hx, p.y - hy, p.z - hz).normalize();

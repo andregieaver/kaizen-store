@@ -144,8 +144,8 @@ void main() {
  * `photo.ts`) and laid under the room's picture only here. That picture's fourth number says how much of a dot looks out: all of it in a pane,
  * and as much as there is beside a bar. In a pane its colour is what the glass mirrors, and that is added in light, not in pressed light.
  *
- * By day sky and garden are shown held back, as a second picture, taken darker, has them, and what the glass mirrors before them with them. What they threw about in the lens is of
- * the first: the fourth number of the layer says how many times as bright they were in that, and `lens` is 1 where that much is asked for.
+ * By day the sky is shown held back, as a second picture, taken darker, has it, and what the glass mirrors before it with it. What it threw about in the lens is of the first, and so
+ * is what the garden threw about, which runs out of the film: the fourth number of the layer says how many times as bright they were, and `lens` is 1 where that much is asked for.
  */
 export const OUTSIDE = /* glsl */ `
 uniform sampler2D uOuter;
@@ -190,15 +190,21 @@ precision highp float;
 precision highp sampler2D;
 in vec2 vUv;
 out vec4 outColor;
-uniform sampler2D uFrom;
+uniform sampler2D uFrom, uMoving;
 uniform vec2 uStep;
 uniform vec4 uShare;
-uniform bool uPressed;
+uniform bool uPressed;               // it is the picture itself
+uniform float uMoves;                // and so much of the moving one is shown over it
 ${PRESSED}${OUTSIDE}${DAZZLES}
 void main() {
   lens = 1.0;
   vec4 s = vec4(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? vec4(dazzling(whole(c, at)), max(-c.a, 0.0)) : c) * float((2 - abs(x)) * (2 - abs(y))); }
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 at = vUv + vec2(x, y) * uStep;
+    vec4 c = texture(uFrom, at);
+    if (uPressed && uMoves > 0.0 && uMoves < 1.0) c = mix(c, texture(uMoving, at), uMoves);
+    s += (uPressed ? vec4(dazzling(whole(c, at)), max(-c.a, 0.0)) : c) * float((2 - abs(x)) * (2 - abs(y)));
+  }
   outColor = s / 16.0 * uShare;
 }`;
 /**

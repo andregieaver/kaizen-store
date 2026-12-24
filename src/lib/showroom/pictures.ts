@@ -58,6 +58,8 @@ export const saysPainted = (words: readonly string[]): boolean => !saysFlat(word
  */
 export const behindGlass = (surface: SurfaceKey, frame: Pick<Frame, "bar" | "mat">, work: { bare: boolean; oil?: boolean }): boolean =>
   surface !== "canvas" && frame.bar > 0 && !work.bare && (surface === "glass" || frame.mat > 0 || !work.oil);
+/** The ordinary look has one glass for a whole room: it lies over framed works unless the owner has none behind glass. A room that says nothing about it has one. */
+export const glassInOrdinary = (surface: SurfaceKey, frame: Pick<Frame, "bar">): boolean => surface !== "canvas" && frame.bar > 0;
 
 export function pictureLoader({
   pictures,

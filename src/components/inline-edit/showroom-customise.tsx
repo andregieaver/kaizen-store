@@ -12,6 +12,7 @@ import {
   blindsHang,
   hasCornerWindow,
   hasWindowWall,
+  hungAnew,
   withBlinds,
   SHOWROOM_AS_IT_COMES,
   SHOWROOM_GLASS,
@@ -25,14 +26,17 @@ import {
   STILL_WALLS,
   stillOf,
   withGlass,
+  type LetGo,
   type ShowroomEditAt,
   type ShowroomRoomKey,
 } from "@/lib/showroom";
 import {
+  SHOWROOM_BENCHES,
   SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
+  SHOWROOM_HANGINGS,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
@@ -43,6 +47,7 @@ import {
   SHOWROOM_TINTS,
   SHOWROOM_WALLS,
   type ShowroomHanging,
+  type ShowroomHangingName,
   type ShowroomLook,
 } from "@/lib/showroom-choices";
 import type { ShowroomLiveWords } from "@/lib/showroom-live-words";
@@ -292,13 +297,17 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   // The same for the works hung by hand (D1068), and which of the panel's two views is shown.
   const [savedHang, setSavedHang] = useState<ShowroomHanging | null>(null);
   const [hang, setHangState] = useState<ShowroomHanging | null>(null);
+  // The places given by hand that the last choice of a hanging let go of (`hungAnew()`), until a work is moved or the room is saved.
+  const [letGo, setLetGo] = useState<LetGo | null>(null);
+  // Another way to hang the works, chosen while places given by hand would be lost by it: it waits for an answer.
+  const [asked, setAsked] = useState<ShowroomHangingName | null>(null);
   const [view, setView] = useState<"room" | "works">("room");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "done" | "problem"; text: string } | null>(null);
   const { store, page, block } = at;
-  /** The room hung as a hanging says, and that hanging kept as the one being chosen. */
-  const rehang = (next: ShowroomHanging | null) => {
-    if (scene) hangRoom(scene, next);
+  /** The room hung as a hanging says (and in the look that changes with it), and that hanging kept as the one being chosen. */
+  const rehang = (next: ShowroomHanging | null, worn?: ShowroomLook) => {
+    if (scene) hangRoom(scene, next, worn);
     setHangState(next);
     onHang(next);
   };
@@ -385,6 +394,13 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   const dirty = answer?.ok === true && (!sameLook(look, saved) || hangKey(hang) !== hangKey(savedHang));
   const setLook = (next: ShowroomLook) => {
     const clean = kept(next);
+    // Another way to hang the works hangs them all anew.
+    const anew = hungAnew(clean, { look, hang }, letGo);
+    if (anew) {
+      rehang(anew.hang, clean);
+      setLetGo(anew.letGo);
+    }
+    setAsked(null);
     setLookState(clean);
     setNotice(null);
     onLook(clean);
@@ -409,6 +425,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
         onLook(body.look);
         setSavedHang(body.hang);
         rehang(body.hang);
+        setLetGo(null);
         setNotice({ kind: "done", text: body.draftKept ? w.live.savedDraftKept : w.live.saved });
         // The page under the room is drawn again, so its still picture is the room as it now is.
         router.refresh();
@@ -426,7 +443,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
    * One of the look's named choices as its pills take it: the room's own while it is unset, and unset again when the room's own is
    * chosen. `also` is what choosing takes away with it (a paint's own colour).
    */
-  const named = <K extends "mood" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "roof" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "plaques" | "passage" | "season", U extends string>(
+  const named = <K extends "mood" | "bench" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "roof" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "plaques" | "hanging" | "passage" | "season", U extends string>(
     key: K,
     usualName: U,
     also: Partial<ShowroomLook> = {},
@@ -438,6 +455,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
     };
   };
   const tints = SHOWROOM_TINTS.map((value) => ({ value, label: w.tints[value] }));
+  const hanging = named("hanging", "even");
   const room = showroomRoomOf(look);
   const walls = look.walls ?? "chalk";
   const wallPaint = STILL_WALLS[walls];
@@ -525,9 +543,12 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   <ShowroomArrange
                     scene={scene}
                     hang={hang}
+                    inGroups={look.hanging === "groups"}
                     words={w.hang}
                     onHang={(next) => {
                       setHangState(next);
+                      if (next) setLetGo(null);
+                      setAsked(null);
                       setNotice(null);
                       onHang(next);
                     }}
@@ -545,7 +566,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   ]}
                   value={room ?? "own"}
                   onChange={(key) => {
-                    if (key !== "own") setLook(startFrom(key, look));
+                    if (key !== "own") setLook(startFrom(key, look, hang));
                   }}
                 />
                 <Choices legend={w.light} name="mood" options={SHOWROOM_MOODS.map((value) => ({ value, label: w.moods[value] }))} {...named("mood", "daylight")} />
@@ -553,6 +574,13 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   <Check label={w.photo} name="photo" checked={look.photo === true} onChange={(on) => change({ photo: on ? true : undefined })} />
                   <PhotoNote key={photoSays} notes={w.photoNotes} says={photoSays} onAnyway={onLightAnyway} />
                 </div>
+                {/* Only the photoreal look draws it, so it is offered with that. */}
+                {look.photo && (
+                  <>
+                    <Choices legend={w.bench} name="bench" options={SHOWROOM_BENCHES.map((value) => ({ value, label: w.benches[value] }))} {...named("bench", "none")} />
+                    <p>{w.benchHint}</p>
+                  </>
+                )}
 
                 <Part name="walls" title={w.walls}>
                   {/* A paint is a colour to start from: choosing one takes the person's own colour away. */}
@@ -605,9 +633,41 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   {canvasHangs && (
                     <Choices legend={w.canvasEdge} name="canvasEdge" options={SHOWROOM_CANVAS_EDGES.map((value) => ({ value, label: w.canvasEdges[value] }))} {...named("canvasEdge", "picture")} />
                   )}
+                  {/* How the room hangs them (D1080). In groups every plaque hangs under its work, so there is no place left to choose for it. */}
+                  <Choices
+                    legend={w.hanging}
+                    name="hanging"
+                    options={SHOWROOM_HANGINGS.map((value) => ({ value, label: w.hangingNames[value] }))}
+                    value={asked ?? hanging.value}
+                    onChange={(value) => (value === hanging.value ? setAsked(null) : hang ? setAsked(value) : hanging.onChange(value))}
+                  />
+                  {asked ? (
+                    <>
+                      <p role="alert" style={{ color: "var(--kfs-ink)" }}>
+                        {w.hangingAsk}
+                      </p>
+                      <div className="kfsc-row">
+                        <button type="button" className="kfsc-btn" data-main="" data-setting="hangingAnew" onClick={() => hanging.onChange(asked)}>
+                          {w.hangingAnew}
+                        </button>
+                        <button type="button" className="kfsc-text" data-setting="hangingKeep" onClick={() => setAsked(null)}>
+                          {w.hangingKeep}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <p>
+                      {w.hangingHints[hanging.value]}
+                      {letGo && ` ${w.hangingBack}`}
+                    </p>
+                  )}
                   {/* Where the plaques hang (D1077): under the works, those that belong together can hang close. */}
-                  <Choices legend={w.plaques} name="plaques" options={SHOWROOM_PLAQUES.map((value) => ({ value, label: w.plaqueNames[value] }))} {...named("plaques", "beside")} />
-                  <p>{w.plaquesHint}</p>
+                  {look.hanging !== "groups" && (
+                    <>
+                      <Choices legend={w.plaques} name="plaques" options={SHOWROOM_PLAQUES.map((value) => ({ value, label: w.plaqueNames[value] }))} {...named("plaques", "beside")} />
+                      <p>{w.plaquesHint}</p>
+                    </>
+                  )}
                 </Part>
 
                 <Part name="lamps" title={w.lamps}>
@@ -665,7 +725,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
 
                 {room !== "gallery" && (
                   <div>
-                    <button type="button" className="kfsc-text" data-setting="asItComes" onClick={() => setLook(startFrom("gallery", look))}>
+                    <button type="button" className="kfsc-text" data-setting="asItComes" onClick={() => setLook(startFrom("gallery", look, hang))}>
                       {w.asItComes}
                     </button>
                   </div>
@@ -685,6 +745,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   onClick={() => {
                     setLook(saved);
                     rehang(savedHang);
+                    setLetGo(null);
                   }}
                 >
                   {w.live.undo}

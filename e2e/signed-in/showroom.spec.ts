@@ -133,6 +133,16 @@ test.describe("in a store's builder", () => {
     await labels.scrollIntoViewIfNeeded();
     await shot(page, "showroom-builder-labels");
     await labels.getByText("Beside the work", { exact: true }).click();
+    // How the room hangs them (D1080): one by one as it comes. In groups every label hangs under its work, so there is no place left to choose for it.
+    const hanging = panel.locator("fieldset").filter({ has: page.locator("legend", { hasText: /^Hanging / }) });
+    await expect(hanging.getByRole("radio", { name: "One by one", exact: true })).toBeChecked();
+    await hanging.getByText("In groups", { exact: true }).click();
+    await expect(hanging.getByRole("radio", { name: "In groups", exact: true })).toBeChecked();
+    await expect(labels).toHaveCount(0);
+    await hanging.scrollIntoViewIfNeeded();
+    await shot(page, "showroom-builder-groups");
+    await hanging.getByText("One by one", { exact: true }).click();
+    await expect(labels.getByRole("radio", { name: "Beside the work", exact: true })).toBeChecked();
     await expect(seen).toBeVisible();
     await expect(still.locator(".kfs-spot:not([data-bare])").first()).toBeVisible();
     // Glass on a garden outside (D1069): each piece a switch of its own, off until it is pressed; the season comes with the first, and

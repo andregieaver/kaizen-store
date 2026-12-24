@@ -1,11 +1,11 @@
-// Finger, mouse and wheel on the room's canvas: a drag looks around, a pinch or the wheel zooms, a tap on a work steps up to it, a tap on
-// the floor walks there, a tap on bare wall steps back, and a mouse over the floor shows where a press would lead.
+// Finger, mouse and wheel on the room's canvas: a drag looks around, a pinch or the wheel zooms, a tap on a work or its label steps up to it, a
+// tap on the floor walks there, a tap on bare wall steps back, and a mouse over the floor shows where a press would lead.
 
 import * as THREE from "three";
 
 import { closer, STEEPEST } from "./gait";
 import { floorAt, onFloor, workAt } from "./hanging";
-import type { HangingPlan } from "./hanging";
+import type { Beside, HangingPlan } from "./hanging";
 import type { AimHit, Drag, Eye } from "./options";
 
 const { clamp, degToRad } = THREE.MathUtils;
@@ -30,6 +30,8 @@ export function pointerInput(
     ringMat: THREE.Material;
     /** The rooms as they are hung; null before the first hanging. */
     plan: () => HangingPlan | null;
+    /** Where a work's label hangs beside it. */
+    label: (index: number) => Beside;
     /** The visitor is being moved. */
     gliding: () => boolean;
     /** The ring is showing where a walk leads. */
@@ -63,7 +65,7 @@ export function pointerInput(
     const box = canvas.getBoundingClientRect();
     camera.updateMatrixWorld();
     ray.set(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1, 0.5).unproject(camera).sub(camera.position).normalize();
-    const work = workAt(plan!, camera.position, ray);
+    const work = workAt(plan!, camera.position, ray, undefined, room.label);
     const floor = floorAt(plan!, camera.position, ray);
     if (work && (!floor || work.t < floor.t)) return { work: work.index };
     if (floor) return { floor };

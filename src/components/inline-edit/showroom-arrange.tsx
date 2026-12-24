@@ -14,7 +14,7 @@ import { floorAt, handWall, HANGING, sees, workAt, type HangingRun } from "@/lib
  * smaller by a corner, directly on the wall; under it the same as fields (the work, its size, its wall and its exact place), which is
  * how a keyboard does it. While it is drawn, a press on a work moves that work; a press anywhere else is the room's own (looking
  * around, walking). The first change hangs every work shown where it hangs now (`hangingOf`), so what is seen is what is kept, and
- * *Hang them all evenly again* gives the hanging back to the room.
+ * *Hang them all evenly again* (*in groups again*, D1080) gives the hanging back to the room.
  *
  * It only says what the hanging is (`onHang`); who keeps it (the live site's Customise, the page builder) is its owner's to say. The
  * room is set before `onHang` is called, and the hanging handed over is read back from the room, so works that made room for the one
@@ -26,6 +26,8 @@ export type ShowroomArrangeProps = {
   /** The works as they hang by hand now; null while the room hangs them. */
   hang: ShowroomHanging | null;
   onHang: (hang: ShowroomHanging | null) => void;
+  /** The room hangs works in groups (D1080), so that is how it hangs them all again. */
+  inGroups?: boolean;
   words: ShowroomLiveWords["hang"];
 };
 
@@ -75,7 +77,7 @@ const CSS = `
 const tenth = (value: number) => Math.round(value * 10) / 10;
 const within = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
-export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeProps) {
+export function ShowroomArrange({ scene, hang, onHang, inGroups, words }: ShowroomArrangeProps) {
   const { room, stage, works } = scene;
   const fieldId = useId();
   // The work the visitor stood before as the tool opened is the one it starts with.
@@ -462,7 +464,7 @@ export function ShowroomArrange({ scene, hang, onHang, words }: ShowroomArrangeP
         <div data-hung-by-hand="">
           <p>{words.byHand}</p>
           <button type="button" className="kfsc-text" data-setting="even" onClick={() => put(null, null)}>
-            {words.even}
+            {inGroups ? words.groups : words.even}
           </button>
         </div>
       )}

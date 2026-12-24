@@ -5,13 +5,12 @@ import { audienceClass } from "@/lib/b2b";
 import type { GridData, GridItem } from "@/lib/content-grid";
 import { toolCategories } from "@/lib/cookie-consent";
 import { t, type Messages } from "@/lib/i18n";
-import { formatMoney } from "@/lib/money";
 import type { ShowroomBlock } from "@/lib/page-content";
 import { LARGEST_PICTURE_WIDTH, MEDIUM_COPY_WIDTH, SMALL_COPY_WIDTH } from "@/lib/picture-sizes";
 import { isPlatformLang, PLATFORM_LANG_FACTS, type PlatformLang } from "@/lib/platform-lang";
 import { majorAmount } from "@/lib/shop-events";
 import { marketPath } from "@/lib/paths";
-import { resized, sizeWords, type ShowroomSet, type ShowroomWork } from "@/lib/showroom";
+import { plaquePrice, resized, sizeWords, type ShowroomSet, type ShowroomWork } from "@/lib/showroom";
 import { borrowedWorks, showroomList } from "@/lib/showroom-choices";
 import { showroomText } from "@/lib/showroom-text";
 import { featureOn } from "@/lib/store-features";
@@ -62,11 +61,7 @@ function workOf(item: GridItem, facts: ShowroomFacts, tagged: boolean, m: Messag
   // A work sold only together with others (D1078) says so where its price would stand.
   const together = facts.sets.some((set) => set.only && set.works.includes(item.id));
   if (together) plaque.push(s.setOnly);
-  else if (item.price && item.price.view.vat.shown === "incl") {
-    const { view, from } = item.price;
-    const free = !from && view.free !== false && view.amountMinor === 0;
-    plaque.push(free ? m.freeGift : `${from ? `${m.fromPrice} ` : ""}${formatMoney(view.amountMinor, view.currency, locale, { decimals: view.decimals })}`);
-  }
+  else if (item.price?.view.vat.shown === "incl") plaque.push(plaquePrice(item.price.view, item.price.from, m, locale));
   const only = item.audience ? audienceClass(item.audience) : "";
   return {
     id: item.id,

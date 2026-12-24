@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { benchesOf, FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, type FrameKey } from "./hanging";
+import { benchesOf, FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, type FrameKey, type HangingPlan } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
-import { PLAQUE, PROUD, STICKER, type PassageKey, type Triple } from "./options";
+import { PLAQUE, PROUD, RAIL_OFFSET, STICKER, type PassageKey, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { FAR_ROWS, farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, beam, BENCH, benchPlace, CARD, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, PIN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
+import { BACKING, beam, BENCH, benchPlace, CARD, CLIMATE, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEDGE, LEVER, LIT, long, MOUNT, PIN, PLATES, roofOf, SIGN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -20,7 +20,7 @@ const works = (count: number, bare = false): SolidWork[] => Array.from({ length:
 function room(count: number, frames: FrameKey = "black", passage: PassageKey = count > 12 ? "black" : "none", plaques: "beside" | "below" = "beside") {
   const hung = works(count);
   const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
-  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques, benches: true }) };
+  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques, bench: "leather" }) };
 }
 
 /** The lamps that light something: after them come those that are switched off. */
@@ -368,19 +368,39 @@ describe("the room as solid things", () => {
     }
   });
 
-  it("lights a block of small works no more than a large one that hangs beside it", () => {
-    const small = Array.from({ length: 8 }, (_, i) => ({ w: 0.36, h: 0.3, pin: { room: 0, wall: "north" as const, s: -2.4 + (i % 4) * 0.44, y: i < 4 ? 1.2 : 1.8 } }));
-    const plan = planHanging([...small, { w: 1.6, h: 1.1, pin: { room: 0, wall: "north", s: 0.9, y: 1.5 } }], HUNG_CLOSE);
-    const { spots } = solidRoom(plan, plan.placements.map(({ w, h }) => ({ width: w, height: h, bare: true })), { frames: "canvas", passage: "none", plaques: "below" });
-    // What all lamps together throw on the middle of a work: 1 is what the lamps over a work that hangs alone do.
-    const lit = plan.placements.map((p) =>
+  /** What all lamps together throw on the middle of each work: 1 is what the lamps over a work that hangs alone do. */
+  const thrownOn = (plan: HangingPlan, { spots }: Solid) =>
+    plan.placements.map((p) =>
       spots.reduce((sum, { at: from, aim, side, wide, power }) => {
         const to: Triple = [p.x - from[0], p.y - from[1], p.z - from[2]], far = long(to), z = dot(to, aim) / far;
         return sum + (power * beam(dot(to, side) / far / z / wide[0], dot(to, cross(aim, side)) / far / z / wide[1], z) * -(to[0] * p.nx + to[2] * p.nz)) / far ** 3;
       }, 0));
+
+  it("lights a block of small works no more than a large one that hangs beside it", () => {
+    const small = Array.from({ length: 8 }, (_, i) => ({ w: 0.36, h: 0.3, pin: { room: 0, wall: "north" as const, s: -2.4 + (i % 4) * 0.44, y: i < 4 ? 1.2 : 1.8 } }));
+    const plan = planHanging([...small, { w: 1.6, h: 1.1, pin: { room: 0, wall: "north", s: 0.9, y: 1.5 } }], HUNG_CLOSE);
+    const lit = thrownOn(plan, solidRoom(plan, plan.placements.map(({ w, h }) => ({ width: w, height: h, bare: true })), { frames: "canvas", passage: "none", plaques: "below" }));
     for (const light of lit) expect(light).toBeGreaterThan(0.7);
     for (const light of lit) expect(light).toBeLessThan(1.6);
     expect(Math.max(...lit) / lit[8]).toBeLessThan(1.35);
+  });
+
+  it("lights works that hang close in groups as much as one that hangs alone", () => {
+    const items = [...Array.from({ length: 9 }, () => ({ w: 0.45, h: 0.6 })), { w: 1.6, h: 1.1 }];
+    const plan = planHanging(items, { inGroups: true });
+    const lit = thrownOn(plan, solidRoom(plan, items.map(({ w, h }) => ({ width: w, height: h, bare: true })), { frames: "canvas", passage: "none", plaques: "below" }));
+    for (const light of lit) expect(light).toBeGreaterThan(0.65);
+    for (const light of lit) expect(light).toBeLessThan(1.3);
+  });
+
+  it("keeps the opening in the ceiling clear of the rails, in the smallest room too, and as large as ever in any other", () => {
+    for (const plan of [planHanging([{ w: 0.6, h: 0.8 }], { inGroups: true }), room(6).plan, room(20).plan])
+      for (const one of plan.rooms) {
+        const [across, deep] = roofOf(one).half;
+        expect(one.x / 2 - RAIL_OFFSET - across).toBeGreaterThan(0.1 - 1e-9);
+        expect(one.z / 2 - RAIL_OFFSET - deep).toBeGreaterThan(0.1 - 1e-9);
+        if (one.x >= HANGING.minWidth) expect([across, deep]).toEqual([one.x * 0.18, one.z * 0.31]);
+      }
   });
 
   it("lays the strips on the ledges in lengths, with a dark joint between two and more dark in a corner, none much weaker than the next", () => {
@@ -409,22 +429,57 @@ describe("the room as solid things", () => {
     }
   });
 
-  it("shows the way out over the opening of the second room, and a camera that no lamp shines through", () => {
-    const { plan, solid } = room(20);
-    // The shader draws a plate by its kind, told ten metres off for each: the sign is the fourth.
-    const signs = <T extends Pick<Piece, "stuff" | "at">>(sheets: readonly T[]) => sheets.filter((sheet) => sheet.stuff === "plate" && Math.floor(sheet.at[0] / 10 + 0.5) === 4);
-    expect(signs(room(6).solid.sheets)).toHaveLength(0);
-    const [sign, ...more] = signs(solid.sheets);
-    expect(more).toHaveLength(0);
-    const [passage, second] = [plan.passage!, plan.rooms[1]];
-    const lit = litRoom(solid);
-    // Whoever looks up at it from the second room sees it, over the opening and not in it.
-    const eye: Triple = [second.cx + 0.4, 1.6, second.cz];
-    const middle: Triple = [second.cx, passage.h + 0.13, passage.north];
-    const seen = met(lit, eye, [middle[0] - eye[0], middle[1] - eye[1], middle[2] - eye[2]])!;
-    expect(signs([seen.piece])).toHaveLength(1);
-    expect(sign.o[1]).toBeGreaterThan(passage.h);
+  /** The fronts of one kind of plate, which the shader knows by a pattern told from their middle, ten metres off for each kind. */
+  const fronts = <T extends Pick<Piece, "stuff" | "at" | "u">>(sheets: readonly T[], kind: keyof typeof PLATES) => sheets.filter(({ stuff, at: [x], u }) => stuff === "plate" && Math.abs(x + long(u) / 2 - 10 * PLATES[kind]) < 0.01);
 
+  it("hangs a sign over the service door, wherever that is, and over nothing else", () => {
+    const walls = new Set<string>();
+    for (const [count, passage, plaques] of [[2, "none", "beside"], [4, "none", "beside"], [6, "none", "below"], [9, "none", "beside"], [14, "black", "beside"], [20, "painted", "below"], [30, "slats", "beside"]] as const) {
+      const { plan, solid } = room(count, "black", passage, plaques), leaf = leafOf(plan, plaques), signs = fronts(solid.sheets, "wayOut");
+      expect(signs, `${count} works`).toHaveLength(leaf ? 1 : 0);
+      if (!leaf) continue;
+      const { wall, at: middle } = leaf, [{ o, u, v }] = signs;
+      walls.add(wall.name);
+      const along = ([x, , z]: Triple) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz, off = ([x, , z]: Triple) => (x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz;
+      expect(along(at({ o, u, v }, 0.5, 0.5))).toBeCloseTo(middle, 6);
+      expect(o[1]).toBeCloseTo(LEAF.high + LEAF.frame + SIGN.over, 6);
+      expect(off(o)).toBeCloseTo(SIGN.off + SIGN.thick, 6);
+      // Its box begins where the pane ends and stands out further than that, and over it there is room under the ledge.
+      const top = o[1] + v[1], [box] = solid.sheets.filter((one) => one.stuff === "plate" && Math.abs(one.o[1] - top) < 1e-6 && Math.abs(one.v[1] - SIGN.box.high) < 1e-6 && Math.abs(off(one.o) - SIGN.box.deep) < 1e-6 && Math.abs(along(at(one, 0.5, 0.5)) - middle) < 1e-6);
+      expect(long(box.u)).toBeCloseTo(2 * (SIGN.half[0] + SIGN.box.out), 6);
+      expect(top + SIGN.box.high).toBeLessThan(plan.rooms[0].h - LEDGE.under - LEDGE.thick);
+      // Whoever looks up at it from the middle of the room sees it.
+      const [one] = plan.rooms, eye: Triple = [one.cx, 1.6, one.cz], seen = at({ o, u, v }, 0.5, 0.5);
+      expect(fronts([met(litRoom(solid), eye, [seen[0] - eye[0], seen[1] - eye[1], seen[2] - eye[2]])!.piece], "wayOut"), `${count} works`).toHaveLength(1);
+    }
+    expect(walls.size).toBeGreaterThan(1);
+  });
+
+  it("gives a single room a climate box, at the height of an eye by a corner and clear of the door", () => {
+    for (const count of [4, 6]) {
+      const { plan, solid } = room(count), [only] = plan.rooms, boxes = fronts(solid.sheets, "climate");
+      expect(plan.rooms).toHaveLength(1);
+      expect(boxes).toHaveLength(1);
+      const [x, y, z] = at(boxes[0], 0.5, 0.5), sides = [only.x / 2 - Math.abs(x - only.cx), only.z / 2 - Math.abs(z - only.cz)];
+      expect(y).toBeCloseTo(CLIMATE.high, 3);
+      expect(Math.min(...sides)).toBeLessThan(0.05);
+      expect(Math.max(...sides)).toBeLessThan(0.45);
+      const { wall, at: middle } = leafOf(plan, "beside")!;
+      if ((x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz < 0.1) expect(Math.abs((x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz - middle)).toBeGreaterThan(LEAF.wide / 2 + LEAF.frame + CLIMATE.half[0]);
+    }
+  });
+
+  it("puts no sockets on both sides of a corner", () => {
+    for (const [count, plaques] of [[1, "beside"], [2, "beside"], [4, "beside"], [6, "below"], [9, "beside"], [16, "below"]] as const) {
+      const middles = fronts(room(count, "black", "none", plaques).solid.sheets, "socket").map((one) => at(one, 0.5, 0.5));
+      expect(middles.length, `${count} works`).toBeGreaterThan(1);
+      middles.forEach((one, i) => middles.slice(i + 1).forEach((other) => expect(Math.hypot(one[0] - other[0], one[2] - other[2]), `${count} works`).toBeGreaterThan(2)));
+    }
+  });
+
+  it("has a camera in every room that no lamp shines through", () => {
+    const { plan, solid } = room(20);
+    const lit = litRoom(solid);
     for (const one of plan.rooms) {
       const under: Triple = [one.cx + 0.62 - one.x / 2 + 0.01, 1.5, one.cz + 0.62 - one.z / 2 + 0.01];
       const over = met(lit, under, [0, 1, 0])!;
@@ -610,6 +665,14 @@ describe("the room as solid things", () => {
       const middle = o.map((c, k) => c + (u[k] + v[k]) / 2);
       if (Math.abs((middle[0] - wall.ox) * wall.nx + (middle[2] - wall.oz) * wall.nz) < 0.1) expect(Math.abs((middle[0] - wall.ox) * wall.dx + (middle[2] - wall.oz) * wall.dz - at)).toBeGreaterThan(LEAF.wide / 2 + LEAF.frame + 0.05);
     }
+  });
+
+  it.each([[true, false], [false, true], [true, true]])("has a socket beside the last post of the entrance wall's glass (west %s, east %s)", (west, east) => {
+    const hung = works(6), plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: 1, corners: { west, east } });
+    const { sheets } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside", benches: true });
+    const sockets = sheets.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === 1).map(({ o, u, v }) => o.map((c, k) => c + (u[k] + v[k]) / 2));
+    const beside = plan.corners.flatMap(({ x, z, wide }) => sockets.filter(([a, , b]) => Math.abs(b - z) < 0.05 && Math.abs(Math.abs(a - x) - wide - 0.46) < 0.01));
+    expect(beside).toHaveLength(1);
   });
 
   it("turns every lamp's lens to its work, and closes its head behind", () => {

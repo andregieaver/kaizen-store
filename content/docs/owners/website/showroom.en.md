@@ -48,6 +48,11 @@ painted like the walls.
 **Frames**, set **Labels hang** to **Below the work**: each label moves under its work, and works you place yourself (**Arrange on
 the walls**, or **The works** inside the room) can hang 2 cm apart, as a pair or a series does.
 
+**Works in groups.** Under **Customise**, **Frames**, set **Hanging** to **In groups**, and the room hangs your works as a gallery
+does: two to four neighbours in your list close together, each with its label below, a large work by itself, and bare wall between the
+groups. With few works the room is smaller. **One by one** spreads them evenly along the walls again. Either choice hangs all works anew.
+If you placed any yourself, it asks first: those places are lost, unless you switch back before you save.
+
 **The list under the door.** The same products are listed under the room. Untick **List the works under the door** to show the
 door alone: a small link, *See the works as a list*, opens the list for whoever prefers it, and a browser that cannot show the room
 gets the list by itself.
@@ -70,6 +75,9 @@ it turns by itself. Dimmers, lamp colours, day or evening, shine and grain chang
 size, the light is worked out again by itself.
 
 It works with every choice under **Customise**: every floor, mirrors, windows and blinds too.
+
+Right under the switch you can put a **bench** in the room, as many galleries have one: of black leather, or of oak. It stands where there is space for
+it, away from the works, and a small room has none. The ordinary look does not show it.
 
 ## Windows and a garden
 

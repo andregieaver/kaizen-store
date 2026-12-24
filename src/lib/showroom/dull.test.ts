@@ -1,27 +1,31 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
-import { DULL, PRESSES, waysFrom } from "./glsl/dull";
+import { DULL, GATHER_FRAGMENT, PRESSES, waysFrom } from "./glsl/dull";
 import { TALL } from "./glsl/floor";
 import { COATED } from "./photo-look";
 
-/** The shader's own words for how much a rough surface sends on, as a sum that can be done here: it is written in plain numbers only. */
-const sends = (() => {
-  const body = DULL.slice(DULL.indexOf("float sends("));
-  const words = body.slice(body.indexOf("{") + 1, body.indexOf("\n}")).replaceAll("float ", "let ").replaceAll("pow(", "Math.pow(");
-  return new Function("f0", "rough", "c", words) as (f0: number, rough: number, c: number) => number;
-})();
+/** A sum of the shaders in their own words, as it can be done here: these are written in plain numbers only. */
+function sum(all: string, name: string, ...takes: string[]) {
+  const body = all.slice(all.indexOf(`float ${name}(`));
+  const words = body.slice(body.indexOf("{") + 1, body.indexOf("\n}")).replaceAll("float ", "let ").replace(/\b(pow|sqrt|max)\(/g, "Math.$1(");
+  return new Function(...takes, words) as (...of: number[]) => number;
+}
+/** How much a rough surface sends on. */
+const sends = sum(DULL, "sends", "f0", "rough", "c");
+/** And how often a look that is gathered on a walk leans down by so much. */
+const often = sum(GATHER_FRAGMENT, "often", "c", "leans", "a");
 
 /**
  * What the rays of a picture at rest bring home of an even light all round, one by one as `facet()` in `photo-shaders.ts` deals them out.
- * tall: how many times further than aside they stray up and down (`TALL` in `glsl/floor.ts`).
+ * tall: how many times further than aside they stray up and down (`TALL` in `glsl/floor.ts`). And by how many degrees they lean up, all together, from the way straight back.
  */
-function found(f0: number, rough: number, c: number, tall: number): number {
+function found(f0: number, rough: number, c: number, tall: number): { much: number; up: number } {
   const a = rough * rough;
   const up_ = a * tall;
   const long = Math.hypot(up_ * Math.sqrt(1 - c * c), c);
   const [hx, hz] = [(up_ * Math.sqrt(1 - c * c)) / long, c / long];
-  let sum = 0;
+  let [much, leans] = [0, 0];
   const many = 20000;
   for (let i = 0; i < many; i += 1) {
     const [q, turn] = [Math.sqrt((i + 0.5) / many), 2 * Math.PI * ((i * 0.6180339887) % 1)];
@@ -36,9 +40,11 @@ function found(f0: number, rough: number, c: number, tall: number): number {
     const out = (2 * met * n[2]) / size - c;
     if (out <= 0) continue;
     const [along, across] = [(2 * met * n[0]) / size - Math.sqrt(1 - c * c), (2 * met * n[1]) / size];
-    sum += ((f0 + (1 - f0) * (1 - met) ** 5) * 2 * out) / (out + Math.sqrt(out * out + (up_ * along) ** 2 + (a * across) ** 2));
+    const one = ((f0 + (1 - f0) * (1 - met) ** 5) * 2 * out) / (out + Math.sqrt(out * out + (up_ * along) ** 2 + (a * across) ** 2));
+    much += one;
+    leans += one * (Math.atan2(out, -along) - Math.asin(c));
   }
-  return sum / many;
+  return { much: much / many, up: THREE.MathUtils.radToDeg(leans / much) };
 }
 
 describe("a dull mirror on the move", () => {
@@ -46,8 +52,28 @@ describe("a dull mirror on the move", () => {
     for (const tall of new Set(Object.values(TALL))) {
       for (const rough of [0.05, 0.1, 0.2, 0.3, 0.42, 0.55, 0.62, 0.9]) {
         for (const c of [0.08, 0.15, 0.25, 0.4, 0.6, 0.9]) {
-          const [quick, true_] = [sends(0.04, rough * Math.sqrt(tall), c), found(0.04, rough, c, tall)];
+          const [quick, true_] = [sends(0.04, rough * Math.sqrt(tall), c), found(0.04, rough, c, tall).much];
           expect(Math.abs(quick - true_), `rough ${rough}, ${tall} times upright, seen at ${c}: ${quick.toFixed(3)} for ${true_.toFixed(3)}`).toBeLessThan(0.012 + 0.09 * true_);
+        }
+      }
+    }
+  });
+
+  it("lifts what it mirrors as far as its rays do at rest: seen flat, most of its little mirrors that one sees lean towards one", () => {
+    const [taps, share, start] = [/i < (\d+); i\+\+\) \{\n    float u = /, /\* (0\.\d+), r2 = u/, /turn = 2\.39996 \* float\(i\) \+ ([\d.]+);/].map((words) => Number(words.exec(GATHER_FRAGMENT)![1]));
+    for (const tall of new Set(Object.values(TALL).filter((one) => one > 1))) {
+      for (const rough of [0.1, 0.14, 0.2]) {
+        for (const c of [0.12, 0.2, 0.35]) {
+          let [much, leans] = [0, 0];
+          for (let i = 0; i < taps; i += 1) {
+            const u = ((i + 0.5) / taps) * share;
+            const down = Math.sqrt(u / (1 - u)) * Math.cos(2.39996 * i + start) * rough * rough * tall;
+            const one = often(c, down, rough * rough * tall);
+            much += one;
+            leans -= one * Math.atan(2 * down);
+          }
+          const [quick, true_] = [THREE.MathUtils.radToDeg(leans / much), found(0.04, rough, c, tall).up];
+          expect(Math.abs(quick - true_), `rough ${rough}, ${tall} times upright, seen at ${c}: ${quick.toFixed(2)} for ${true_.toFixed(2)}`).toBeLessThan(0.1 * THREE.MathUtils.radToDeg(2 * rough * rough * tall) + 0.3 * Math.abs(true_));
         }
       }
     }

@@ -59,6 +59,7 @@ import { slugify } from "./slug";
 import type { ShopTiles } from "./shop-tiles";
 import { SHOP_PART_KEYS, type ShopPart } from "./store-parts";
 import {
+  SHOWROOM_BENCHES,
   SHOWROOM_BLINDS,
   SHOWROOM_CANVAS_EDGES,
   SHOWROOM_CEILINGS,
@@ -67,6 +68,7 @@ import {
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
+  SHOWROOM_HANGINGS,
   SHOWROOM_HUNG_MAX,
   SHOWROOM_SCALE,
   SHOWROOM_ROOFS,
@@ -4562,6 +4564,7 @@ const showroomBlock = z
         surface: showroomName(SHOWROOM_SURFACES),
         canvasEdge: showroomName(SHOWROOM_CANVAS_EDGES),
         plaques: showroomName(SHOWROOM_PLAQUES),
+        hanging: showroomName(SHOWROOM_HANGINGS),
         passage: showroomName(SHOWROOM_PASSAGES),
         strips: showroomShare,
         stripsColour: showroomColour,
@@ -4573,6 +4576,7 @@ const showroomBlock = z
         lens: showroomOff,
         // The photoreal look (D1080), there only when set.
         photo: showroomOn,
+        bench: showroomName(SHOWROOM_BENCHES),
         // The glass on a garden (D1069), each there only when set.
         garden: showroomOn,
         cornerWest: showroomOn,

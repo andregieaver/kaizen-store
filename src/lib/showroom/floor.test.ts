@@ -66,9 +66,16 @@ describe("the angle between a floor and the skirting", () => {
   });
   it("is dirty by the board and clean a hand's breadth off, on whichever floor", () => {
     // The numbers are the shader's own.
-    const [, least, more] = /\(([\d.]+) \+ ([\d.]+) \* much\) \* lies/.exec(FLOOR)!.map(Number), [, near, far] = /exp\(-max\(atFoot, 0\.0\) \/ \(([\d.]+) \+ ([\d.]+) \* much/.exec(FLOOR)!.map(Number);
-    const share = (off: number, much: number) => (least + more * much) * Math.exp(-off / (near + far * much));
-    for (const much of [0, 0.5, 1]) expect([share(0, much) > 0.3, share(0, much) < 0.8, share(0.08, much) < 0.02]).toEqual([true, true, true]);
+    const words = FLOOR.split("void inAngle(")[1].split("\n}\n")[0];
+    const [, least, more] = /\(([\d.]+) \+ ([\d.]+) \* much\) \* lies/.exec(words)!.map(Number), [, most, near, far, goes] = /lies = ([\d.]+) \* exp\(-max\(atFoot, 0\.0\) \/ \(\(([\d.]+) \+ ([\d.]+) \* much\) \* exp2\(([\d.]+) \* grit\.b\)/.exec(words)!.map(Number);
+    const share = (off: number, much: number, swell: number) => (least + more * much) * most * Math.exp(-off / ((near + far * much) * 2 ** (goes * swell)));
+    for (const much of [0, 0.5, 1]) {
+      expect([share(0, much, 0) > 0.25, share(0, much, 0) < 0.8, share(0.08, much, 0) < 0.02]).toEqual([true, true, true]);
+      // Its edge goes in and out with the plaster's swells, which come to a fifth either way, and it never reaches back under the board.
+      expect(share(0.02, much, 0.2)).toBeGreaterThan(1.5 * share(0.02, much, -0.2));
+    }
+    // Nothing in it goes by how steep the roller's bumps are: that was a net of lines, like worms.
+    expect(words).not.toContain("length(");
   });
 });
 
@@ -359,7 +366,10 @@ describe("the pictures floors are drawn from", () => {
     for (let y = 0; y < info.height; y += 1) for (let x = 0; x < info.width; x += 1) {
       const which = Math.floor(y / high) * 3 + Math.floor(x / wide), v = lights[data[(y * info.width + x) * info.channels]];
       if (which === 2) wear += Math.abs(v - lights[white.data[(y * info.width + x) * white.info.channels + 1]]) / (wide * high);
-      else if (v < VEINED.from) (bare[0] += v), (bare[1] += 1);
+      else if (v < VEINED.from) {
+        bare[0] += v;
+        bare[1] += 1;
+      }
       else veins[which] += (v - VEINED.from) / (VEINED.to - VEINED.from) / (wide * high);
     }
     expect(bare[0] / bare[1] / VEINED.stone).toBeCloseTo(1, 1);

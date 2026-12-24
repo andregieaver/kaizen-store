@@ -356,9 +356,11 @@ describe("where a bench stands by itself (D1080)", () => {
 
   it("is left out of a room too small for it", () => {
     const small = (x: number, z: number) => ({ rooms: [{ ...planHanging([]).rooms[0], x, z }], passage: null, placements: [] });
-    expect(benchesOf(small(3.6, 4.7))).toHaveLength(1);
-    expect(benchesOf(small(3.4, 4.7))).toEqual([]);
-    expect(benchesOf(small(3.6, 4.5))).toEqual([]);
+    expect(benchesOf(small(HANGING.minWidth, 4.7))).toHaveLength(1);
+    expect(benchesOf(small(HANGING.minWidth - 0.25, 4.7))).toEqual([]);
+    expect(benchesOf(small(HANGING.minWidth, 4.5))).toEqual([]);
+    // One would go into this room, and leave nothing of it.
+    expect(benchesOf(small(4.9, 4.9))).toEqual([]);
     const two = planHanging([], { rooms: 2 });
     expect(benchesOf(two)).toHaveLength(2);
     expect(benchesOf({ ...two, rooms: two.rooms.map((room) => ({ ...room, x: 5.6 })) })).toEqual([]);
@@ -673,6 +675,21 @@ describe("works hung by hand", () => {
       const aim = { x: p.x - stand.x, y: p.y - stand.y, z: p.z - stand.z };
       expect(workAt(hung, stand, aim)?.index).toBe(p.index);
     }
+  });
+
+  it("is picked by its label as well, by whoever points at that; but where works hang close the next work goes before it", () => {
+    const hung = planHanging([outerSize(0.5, 0.7, FRAMES.black), outerSize(0.4, 0.5, FRAMES.black)].map((item, i) => ({ ...item, pin: { room: 0, wall: "north" as const, s: i ? 0.6 : -0.6, y: 1.5 } })));
+    const [one, other] = hung.placements, from = { x: one.x, y: 1.6, z: one.z + 2 };
+    const pick = (right: number, up: number, label?: (index: number) => { x: number; y: number; w: number; h: number }) => workAt(hung, from, { x: one.x + right - from.x, y: one.y + up - from.y, z: one.z - from.z }, undefined, label);
+    const beside = one.w / 2 + 0.15, label = (index: number) => ({ x: hung.placements[index].w / 2 + 0.15, y: -0.28, w: 0.13, h: 0.07 });
+    expect(pick(beside, -0.28)).toBeNull();
+    expect(pick(beside, -0.28, label)?.index).toBe(one.index);
+    expect(pick(beside + 0.09, -0.29, label)?.index).toBe(one.index);
+    for (const [right, up] of [[beside + 0.12, -0.28], [beside, -0.15], [beside, 0.28]]) expect(pick(right, up, label)).toBeNull();
+    expect(pick(other.x - one.x + other.w / 2 + 0.15, -0.28, label)?.index).toBe(other.index);
+    // A label so large that it reaches over the next work: the work is what one points at.
+    expect(pick(other.x - one.x, 0, () => ({ x: 1, y: 0, w: 1.4, h: 0.4 }))?.index).toBe(other.index);
+    expect(pick(0, 0, label)?.index).toBe(one.index);
   });
 
   it("is seen from a person's own height, a little from above, and one hung high or low nearly from its own", () => {

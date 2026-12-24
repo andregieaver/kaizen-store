@@ -38,11 +38,19 @@ export const SHOWROOM_CANVAS_EDGES = ["picture", "white", "black"] as const;
  * Where the works' plaques hang (D1077): beside each work, or under it, which lets works that belong together hang close to one another.
  */
 export const SHOWROOM_PLAQUES = ["beside", "below"] as const;
+/**
+ * How the room hangs the works nobody hung by hand (D1080): one by one, evenly along the walls, or in groups as a gallery does, those that
+ * belong together close and the wall between the groups bare. In groups every plaque hangs under its work, whatever `plaques` says.
+ */
+export const SHOWROOM_HANGINGS = ["even", "groups"] as const;
+export type ShowroomHangingName = (typeof SHOWROOM_HANGINGS)[number];
 export const SHOWROOM_PASSAGES = ["black", "slats", "painted", "none"] as const;
 /** The glass in the roof (D1069): clear as it comes, or a grey glass that keeps most of the sun out. */
 export const SHOWROOM_SKYLIGHTS = ["clear", "tinted"] as const;
 /** How that glass is divided (D1080): large panes as it comes, two side by side, or narrow ones close together between rafters. */
 export const SHOWROOM_ROOFS = ["large", "narrow"] as const;
+/** The bench in the middle of a room (D1080): none as it comes, one of black leather, or one of oak. Only the photoreal look draws it. */
+export const SHOWROOM_BENCHES = ["none", "leather", "oak"] as const;
 /** The season in the garden outside (D1069): summer as it comes. */
 export const SHOWROOM_SEASONS = ["spring", "summer", "autumn", "winter"] as const;
 /** What hangs before a window wall (D1069): nothing as it comes. */
@@ -81,7 +89,9 @@ export type ShowroomLook = {
   canvasEdge?: (typeof SHOWROOM_CANVAS_EDGES)[number];
   /** Where each work's plaque hangs (D1077); left out: beside it. */
   plaques?: (typeof SHOWROOM_PLAQUES)[number];
-  /** What lines the way to a second room, or `none` for one room; left out, a second room opens once one is full (`SHOWROOM_ONE_ROOM_MAX`). */
+  /** How the room hangs the works (D1080); left out: one by one, evenly. */
+  hanging?: ShowroomHangingName;
+  /** What lines the way to a second room, or `none` for one room; left out, a second room opens once one is full (`SHOWROOM_ONE_ROOM_MAX`), later where the works hang in groups. */
   passage?: (typeof SHOWROOM_PASSAGES)[number];
   strips?: number;
   stripsColour?: string;
@@ -98,6 +108,8 @@ export type ShowroomLook = {
    * reflection followed as light goes. Off unless set; until its light is there, the room has its ordinary look.
    */
   photo?: true;
+  /** The bench in it; kept only with `photo`. */
+  bench?: (typeof SHOWROOM_BENCHES)[number];
   /**
    * A garden outside (D1069), seen through glass that is there only when set: `garden`, the first room's right-hand wall as a window from
    * floor to ceiling; `cornerWest` and `cornerEast`, a corner window by the entrance on a visitor's left and on their right, each by itself.

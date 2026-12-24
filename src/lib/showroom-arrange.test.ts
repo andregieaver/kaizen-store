@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { hungSize, roomChoices, roomHanging } from "./showroom";
-import { cornersOf, hangingOf, hangKey, onPlane, onWall, quadMatrix, runOf, scaleLimits, scalesOf, startOf, wallAt } from "./showroom-arrange";
-import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, type ShowroomHanging } from "./showroom-choices";
+import { hungAnew, hungSize, roomChoices, roomHanging } from "./showroom";
+import { cornersOf, hangingOf, hangKey, hangRoom, onPlane, onWall, quadMatrix, runOf, scaleLimits, scalesOf, startOf, wallAt, type ArrangeScene } from "./showroom-arrange";
+import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, type ShowroomHanging, type ShowroomLook } from "./showroom-choices";
 import { FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging } from "./showroom/hanging";
 import { hangingOf as planOf, hungWorks, openingOptions } from "./showroom/opening";
 
@@ -37,6 +37,62 @@ describe("what the page keeps of a hanging", () => {
     });
     // And kept again it reads the same: saving twice changes nothing.
     expect(hangingOf(again, IDS, [])).toEqual(kept);
+  });
+
+  it("keeps a room hung in groups as it hangs, as small as it is, once a work in it is moved by hand (D1080)", () => {
+    const sizes = [[0.4, 0.5], [0.4, 0.5], [1.5, 1.1], [0.3, 0.4], [0.35, 0.3], [0.9, 0.7]];
+    for (const n of [2, 6, 14, 30]) {
+      const ids = Array.from({ length: n }, (_, i) => `0000${String(i).padStart(4, "0")}-0000-4000-8000-000000000000`);
+      const works = ids.map((_, i) => outerSize(sizes[i % 6][0], sizes[i % 6][1], FRAMES.black));
+      const rooms = n > 12 ? 2 : 1;
+      const plan = planHanging(works, { rooms, inGroups: true });
+      const { hang, atLeast } = roomHanging(hangingOf(plan, ids, []), ids);
+      const again = planHanging(works.map((work, i) => ({ ...work, pin: hang[i]?.pin })), { rooms, atLeast, inGroups: true });
+      expect(again.rooms[0].x).toBeCloseTo(plan.rooms[0].x, 3);
+      expect(again.rooms[0].z).toBeCloseTo(plan.rooms[0].z, 3);
+      again.placements.forEach((p, i) => {
+        expect([p.room, p.run, p.byHand]).toEqual([plan.placements[i].room, plan.placements[i].run, true]);
+        expect(p.s).toBeCloseTo(plan.placements[i].s, 2);
+        expect(p.y).toBeCloseTo(plan.placements[i].y, 2);
+      });
+    }
+  });
+
+  it("hangs every work anew as another hanging is chosen, and the same works at the same places in the same rooms as the former one is chosen again (D1080)", () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `0000000${i}-0000-4000-8000-000000000000`);
+    const open = (look: ShowroomLook, hang: ShowroomHanging | null, n: number, [width, height]: readonly [number, number]) => {
+      const works = Array.from({ length: n }, () => ({ width, height, key: "", title: "", sizes: [], src: () => "", lines: [] }));
+      const options = openingOptions({ works, options: { ...roomChoices(look, n), ...roomHanging(hang ?? undefined, ids(n)) } });
+      return planOf(hungWorks(works, options).items, options);
+    };
+    // Nine works, one of them lifted by hand: one by one they fill two rooms, in groups one. And two rows of three with less wall between them than the labels of groups need.
+    const nine = hangingOf(open({}, null, 9, [0.5, 0.7]), ids(9), []);
+    nine.works[ids(9)[2]].at!.y += 5;
+    const rows: ShowroomHanging = { width: 650, works: Object.fromEntries(ids(6).map((id, i) => [id, { at: { room: 0, wall: "north", x: [-90, 0, 90][i % 3], y: i < 3 ? 182 : 118 } }])) };
+    for (const [n, size, hang] of [[9, [0.5, 0.7], nine], [6, [0.4, 0.5], rows]] as const) {
+      const before = open({}, hang, n, size);
+      expect(before.placements.every(({ byHand }) => byHand)).toBe(true);
+      expect(before.rooms).toHaveLength(n > 8 ? 2 : 1);
+      if (n === 6) before.placements.forEach((p, i) => expect([p.x, p.y]).toEqual([expect.closeTo([-0.9, 0, 0.9][i % 3], 6), expect.closeTo(i < 3 ? 1.82 : 1.18, 6)]));
+      const groups = hungAnew({ hanging: "groups" }, { look: {}, hang }, null)!;
+      const hung = open({ hanging: "groups" }, groups.hang, n, size);
+      expect(hung).toEqual(open({ hanging: "groups" }, null, n, size));
+      expect(hung.rooms).toHaveLength(1);
+      expect(hung.placements.some(({ byHand }) => byHand)).toBe(false);
+      const back = hungAnew({}, { look: { hanging: "groups" }, hang: groups.hang }, groups.letGo)!;
+      expect(open({}, back.hang, n, size)).toEqual(before);
+    }
+  });
+
+  it("hands an open room a look and the places that change with it in one breath, so it is built once", () => {
+    const set = vi.fn();
+    const scene = { room: { set }, works: IDS.map((id) => ({ id })) } as unknown as ArrangeScene;
+    hangRoom(scene, null, { mood: "evening", hanging: "groups" });
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(set.mock.lastCall![0]).toMatchObject({ mood: "evening", hanging: "groups", hang: IDS.map(() => null), atLeast: 0, side: 0 });
+    // The places alone say nothing of the look.
+    hangRoom(scene, { width: 700, works: { [IDS[0]]: { scale: 2 } } });
+    expect(set.mock.lastCall![0]).toEqual({ hang: [{ scale: 2 }, null, null, null, null, null], atLeast: 7, side: 0 });
   });
 
   it("keeps a size only where it is not the work's own, and the places of works that are not shown now while there is room", () => {

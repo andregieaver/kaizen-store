@@ -1,5 +1,6 @@
 // The lamps as they are seen, and as dull surfaces mirror them (D1080). Part of `photo-shaders.ts`.
 
+import { FRAME_AT } from "../glass-pieces";
 import { HEAD_RADIUS, RAIL_WIDE } from "../options";
 import { HEAD, HEADS, TRACK } from "../solid";
 import { RINGS } from "../straight";
@@ -25,12 +26,11 @@ int headAt(vec3 p, vec2 at, out vec3 aim, out vec3 r, out float z, out float far
 // Lacquered metal, told from other metal by its pattern (solid.ts, buildRails and buildSpot). wide: how much of it one look covers.
 void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   // What hangs under the ceiling is black or white (whiteMetal in options.ts), and satin: all that is lit in the room lies along it as a sheen. The bars up in the roof are dull.
-  vec4 paint = uRails;
 #ifdef GARDEN
-  // The frame of a garden's window stands in the wall itself, and is black.
-  vec4 off = abs(p.xxzz - wallsAt(p));
-  if (min(min(off.x, off.y), min(off.z, off.w)) < 0.3) paint = vec4(1.5);
+  // The frame of a window is black whatever hangs there: aluminium in a coat of powder, which is duller.
+  if (at.x < ${f(FRAME_AT / 2)}) { s = Face(vec3(0.052, 0.053, 0.055), 0.4, 0.05, n); return; }
 #endif
+  vec4 paint = uRails;
   vec3 black = 1.5 * s.tone;
   s.tone *= paint.rgb;
   s.f0 *= 1.3;

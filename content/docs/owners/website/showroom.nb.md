@@ -47,6 +47,11 @@ det er flere verk enn ett rom rommer. Passasjen mellom de to er svart lakk, eike
 **Tilpass**, **Rammer**, setter du **Etikettene henger** til **Under verket**: hver etikett flytter seg under verket, og verk du
 plasserer selv (**Plasser på veggene**, eller **Verkene** inne i rommet) kan henge 2 cm fra hverandre, slik et par eller en serie gjør.
 
+**Verk i grupper.** Under **Tilpass**, **Rammer**, setter du **Opphenging** til **I grupper**. Da henger rommet verkene slik et galleri
+gjør: to til fire naboer i listen din tett sammen, hvert med etiketten under, et stort verk for seg selv, og tom vegg mellom gruppene.
+Med få verk er rommet mindre. **Ett og ett** fordeler dem jevnt langs veggene igjen. Begge valgene henger alle verkene på nytt. Har du
+plassert noen selv, blir du spurt først: de plassene går tapt hvis du ikke bytter tilbake før du lagrer.
+
 **Listen under døren.** De samme produktene står i en liste under rommet. Fjern haken ved **Vis verkene i en liste under døren**
 for å vise bare døren: en liten lenke, *Se verkene som liste*, åpner listen for den som foretrekker det, og en nettleser som ikke
 kan vise rommet, får listen av seg selv.
@@ -69,6 +74,9 @@ skifter det av seg selv. Lysstyrke, lampefarger, dag eller kveld, glans og struk
 borte, flyttes eller endrer størrelse, regnes lyset ut på nytt av seg selv.
 
 Det virker med alle valgene under **Tilpass**: alle gulv, og speil, vinduer og lamellgardiner også.
+
+Rett under bryteren kan du sette en **benk** i rommet, slik mange gallerier har: i svart skinn, eller i eik. Den står der det er plass til
+den, unna verkene, og et lite rom får ingen. Det vanlige utseendet viser den ikke.
 
 ## Vinduer og hage
 

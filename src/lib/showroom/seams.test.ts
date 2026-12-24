@@ -10,7 +10,7 @@ import { cross, dot, solidRoom, unit, type SolidWork } from "./solid";
 
 const works: SolidWork[] = Array.from({ length: 20 }, (_, i) => ({ width: 0.4 + 0.1 * (i % 5), height: 0.6, bare: false }));
 const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 2 });
-const { pieces } = litRoom(solidRoom(plan, works, { frames: "black", passage: "slats", plaques: "beside", benches: true, roof: "large" }));
+const { pieces } = litRoom(solidRoom(plan, works, { frames: "black", passage: "slats", plaques: "beside", bench: "leather", roof: "large" }));
 const outer = outerCorners(pieces);
 const on = ({ o, u, v }: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((k) => o[k] + u[k] * s + v[k] * t) as Triple;
 /** The ends of each side of a piece, and which way it goes on beyond it. */
@@ -64,6 +64,23 @@ describe("an edge where a piece ends and another goes on", () => {
         if (b !== 0) expect(Math.sign(b)).toBe(t === 0 ? -1 : 1);
       });
     });
+  });
+});
+
+describe("a sheet that is cut to be bent", () => {
+  it("is still all of itself, faces the same way, and has its hair at its ends alone", () => {
+    const [p] = pieces.filter(({ hole, u, v }) => hole < 0 && Math.min(Math.hypot(...u), Math.hypot(...v)) > 0.2), n = unit(cross(p.u, p.v));
+    const { corners, triangles } = trianglesOf(p, [], [[0, 0.1, 0.5, 1], [0, 0.7, 1]]);
+    expect([corners.length, triangles.length]).toEqual([12, 36]);
+    for (const [s, t, a, b] of corners) expect([Math.abs(a), Math.abs(b)]).toEqual([s === 0 || s === 1 ? 1 : 0, t === 0 || t === 1 ? 1 : 0]);
+    let area = 0;
+    for (let k = 0; k < triangles.length; k += 3) {
+      const [a, b, c] = triangles.slice(k, k + 3).map((i) => on(p, corners[i][0], corners[i][1]));
+      const turned = cross(b.map((v, i) => v - a[i]) as Triple, c.map((v, i) => v - a[i]) as Triple);
+      expect(dot(turned, n)).toBeGreaterThan(0);
+      area += Math.hypot(...turned) / 2;
+    }
+    expect(area).toBeCloseTo(Math.hypot(...cross(p.u, p.v)), 9);
   });
 });
 

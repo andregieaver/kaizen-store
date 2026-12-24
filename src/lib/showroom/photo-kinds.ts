@@ -9,7 +9,7 @@ import type { Piece } from "./light-map";
 import { LAID, madeOf, photoLook } from "./photo-look";
 import { FLOORS } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
-import { LEDGE } from "./solid";
+import { BRIGHT, LEDGE } from "./solid";
 import type { Stuff } from "./solid";
 import type { DrawnPiece } from "./straight";
 
@@ -17,13 +17,16 @@ import type { DrawnPiece } from "./straight";
 export type Words = Record<string, number>;
 
 const PARTS: Record<string, Stuff> = { BENCHES: "seat", SLATS: "slat", LACQUER: "lacquer", BLINDS: "blind" };
+/** Whether the benches among these pieces are of oak: the others stand on steel of their own. */
+const oaken = (pieces: readonly Pick<Piece, "stuff" | "at">[]) => pieces.some(({ stuff }) => stuff === "seat") && !pieces.some(({ stuff, at }) => stuff === "steel" && at[0] === BRIGHT);
 
 /** The words all of a room's programs are made with: by its pieces, by the floor that lies in it, and by whether it has a mirror or a garden. */
-export function kindsOf(pieces: readonly Pick<Piece, "stuff">[], room: { floor: FloorKey; mirrors: boolean; garden: boolean }): Words {
+export function kindsOf(pieces: readonly Pick<Piece, "stuff" | "at">[], room: { floor: FloorKey; mirrors: boolean; garden: boolean }): Words {
   const has = new Set(pieces.map(({ stuff }) => stuff));
   return {
     LAID: LAID.indexOf(room.floor),
     ...Object.fromEntries(Object.entries(PARTS).flatMap(([word, stuff]) => (has.has(stuff) ? [[word, 1]] : []))),
+    ...(oaken(pieces) ? { OAKEN: 1 } : {}),
     ...(room.mirrors ? { MIRRORS: 1 } : {}),
     ...(room.garden ? { GARDEN: 1 } : {}),
   };
