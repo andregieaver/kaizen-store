@@ -351,15 +351,14 @@ void main() {
       // one who stands before it, it shows a third of its shine, and a dark picture is as deep as its paint.
       if (!glass) { varnish = much.y * mix(1.0, 0.33, beheld); gloss = vec3(mix(0.7, 0.12, beheld) + varnish); brightest = 4.0; }
     }
-    if (uBar <= 0.0) {
-      // Cloth goes on round its stretcher, and bends there: at its sides out of the light.
-      vec2 bend = vec2(turnsAt(in_.x, roundOf(q.y), wide), turnsAt(in_.y, roundOf(q.x), wide));
-      s.n = normalize(s.n + X * sign(q.x) * bend.x + vec3(0.0, sign(q.y) * bend.y, 0.0));
-      L *= 1.0 - 0.45 * bend.x;
-    } else {
-      // Between a painting and its frame there is a gap of a few millimetres, and it is dark.
-      vec2 lip = uHalf - uBar - abs(q);
-      L *= shadeInside(lip) * (1.0 - 0.65 * uPainted * (1.0 - smoothstep(0.0012, 0.0028, min(lip.x, lip.y))));
+    // Nobody sets a painting in its frame quite true: the dark gap between the two is another on each side, from hardly any to three millimetres, and wider towards one end.
+    vec2 lip = uHalf - uBar - abs(q), free = uBar > 0.0 ? lip - 0.003 * fract(0.618034 * float(uWork) + sign(q) * vec2(0.21, 0.34) + 0.2 * vAt.yx) : in_;
+    // Cloth goes on round its stretcher, and bends there: at its sides out of the light. In a frame one still sees that it does.
+    vec2 bend = sign(q) * vec2(turnsAt(free.x, roundOf(q.y), wide), turnsAt(free.y, roundOf(q.x), wide)) * (uBar > 0.0 ? 0.35 * uPainted : 1.0);
+    s.n = normalize(s.n + X * bend.x + vec3(0.0, bend.y, 0.0));
+    if (uBar <= 0.0) L *= 1.0 - 0.45 * abs(bend.x);
+    else {
+      L *= shadeInside(lip) * (1.0 - 0.7 * uPainted * (1.0 - smoothstep(-0.0005, 0.0007, min(free.x, free.y))));
       if (!glass) L *= shadeUnder(q, sign(dot(X, uMiddle[uDoor.x > 0.0 && vPlace.z < uDoor.w ? 1 : 0] - vPlace)), uSunLit.g > 0.0 ? 0.55 : 0.3);
     }
   } else if (mount) {
