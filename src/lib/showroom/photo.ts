@@ -30,13 +30,13 @@ import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, whiteMetal } from "./options";
-import type { FloorKey, RoomOptions, Triple } from "./options";
+import type { RoomOptions, Triple } from "./options";
 import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, SUN_WAY, WIDE } from "./photo-look";
+import { amounts, barsOf, cameraFor, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -50,6 +50,7 @@ import type { HungBox } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, roundOf, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 import type { PlaqueCell } from "./textures";
+import { allAlong, tracePieces, tracesOf } from "./worn";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
 const FIRST = 6;
@@ -274,6 +275,20 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const letter = (map: THREE.Texture, tint: Triple, many: boolean, seenIn = -1, of = kind) =>
     // In a mirror they are turned round, and so is the side they are seen from.
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.LETTERS_VERTEX, fragmentShader: S.LETTERS_FRAGMENT, uniforms: { ...uniforms, ...lettersOf(map, tint), uIn: { value: seenIn } }, defines: wordsOf(of, many ? ["MANY"] : []), side: seenIn < 0 ? THREE.FrontSide : THREE.DoubleSide, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  // What the walls have been through since they were built (worn.ts): each trace takes its share of whatever light is there, and the stickers lie over it.
+  const worn = new THREE.Mesh(
+    undefined,
+    keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.WORN_VERTEX, fragmentShader: S.WORN_FRAGMENT, uniforms: { uPaint: { value: new THREE.Vector3(1, 1, 1) }, uWorn: { value: 1 } }, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
+  );
+  worn.matrixAutoUpdate = worn.frustumCulled = false;
+  worn.renderOrder = -1;
+  let marks: { mended: ReturnType<typeof marksOf>; loose: ReturnType<typeof looseOf> } = { mended: [], loose: [] };
+  /** How much of what a room's years left on its walls there is, from 0 to 1. Of the places that were mended there are fewer then; a duct stays, for that was put there. */
+  function age(much: number) {
+    worn.material.uniforms.uWorn.value = much;
+    worn.visible = much > 0;
+    markNumbers(marks.mended.filter(({ lot }) => lot <= much), marks.loose).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
+  }
   // The benches: a mesh of their own, where all the rest of a room is flat pieces.
   const benched = { uLeather: { value: nothing as THREE.Texture }, uBenchLit: { value: nothing as THREE.Texture }, uBlack: { value: 1 } };
   const benchPaint = (defines: Words) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.BENCH_VERTEX, fragmentShader: S.BENCH_FRAGMENT, uniforms: { ...uniforms, ...inMirror, ...lining, ...benched }, defines, depthWrite: false });
@@ -510,7 +525,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const lever = traced.pieces.some(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
     uniforms.uLeaf.value.set(...leafNumbers(lever ? leafOf(room.plan, options.plaques) : null));
     const lots = [uniforms.uOwn.value.x, uniforms.uOwn.value.y] as const, loose = looseOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "socket"), options.floor === "mirror");
-    markNumbers(marksOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "switch"), options.passage === "painted", loose), loose).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
+    marks = { mended: marksOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "switch"), options.passage === "painted", loose), loose };
+    age(options.worn);
+    const { index, ...traces } = tracePieces([...tracesOf(room.plan, options.plaques, lots, platesAmong(traced.pieces), loose, marks.mended), ...allAlong(room.plan, options.plaques, lots)]);
+    worn.geometry = once(new THREE.BufferGeometry()).setIndex(index);
+    for (const [name, n] of [["position", 3], ["on", 3], ["what", 4]] as const) worn.geometry.setAttribute(name, new THREE.BufferAttribute(traces[name], n));
+    scene.add(worn);
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));
@@ -726,17 +746,17 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uFine.value[i].set(shine, grain);
       stale = roundDue = true;
     };
-    if (floor === laid && raysIn(options).floor === kind.rays.floor) paints();
+    const scan = scanFor(floor, tone);
+    if (floor === laid && raysIn(options).floor === kind.rays.floor && scans.get(scan.file) === uniforms.uFloor.value) paints();
     const wanted = kindFor(options);
     // A room that has lost its last mirror goes on with the programs it has.
     if (Object.entries(wanted.words).every(([word, value]) => kind.words[word] === value)) wanted.words = kind.words;
     const next = JSON.stringify(wanted) === JSON.stringify(kind) ? kind : wanted;
     kits.want(next);
-    const scan = FLOOR_SCANS[floor];
     // What is all there is laid at once.
     if (next !== kind || !scans.has(scan.file)) {
       const lots = next === kind ? [] : [0, 1].map((lot) => kits.made(next, lot));
-      const all = await Promise.all([scanOf(floor), ...lots]).then(([, ...made]) => made.every(Boolean), (error) => console.error("The floor did not come:", error));
+      const all = await Promise.all([scanOf(scan), ...lots]).then(([, ...made]) => made.every(Boolean), (error) => console.error("The floor did not come:", error));
       if (!all && !gone && mine === laying) {
         // The room stays as it is, and what it still waits for is begun after all.
         kits.want(kind);
@@ -817,6 +837,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     deepened = deep;
     dimmed = dim;
     uniforms.uHeld.value = works;
+    worn.material.uniforms.uPaint.value.set(...madeOf(options).wall.tone);
+    age(options.worn);
     benched.uBlack.value = look.sun[1] > 0 ? works ** 1.6 : 1;
     // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
     if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
@@ -1302,8 +1324,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   };
   /** The pictures of floors that have been asked for, each by its file's name: two floors may share one. */
   const scans = new Map<string, THREE.Texture>();
-  async function scanOf(floor: FloorKey): Promise<THREE.Texture> {
-    const scan = FLOOR_SCANS[floor];
+  async function scanOf(scan: ReturnType<typeof scanFor>): Promise<THREE.Texture> {
     const map = scans.get(scan.file) ?? (await material(scan.file, scan.colour));
     scans.set(scan.file, map);
     return map;
@@ -1377,7 +1398,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
   const begun = setup.leads() ? Promise.resolve() : setup.first;
-  const passes = begun.then(() => programs.make([mix, plaster, cloudy, nearMaterial, benchNear, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = begun.then(() => programs.make([mix, worn.material, plaster, cloudy, nearMaterial, benchNear, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
     const since = performance.now();
@@ -1442,7 +1463,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       there = 1;
       mirrored = () => 1;
     });
-    const [floor, oak] = await Promise.all([scanOf(setup.options.floor), material("oak.webp", true), lit(), walked, known.then(leather)]);
+    const [floor, oak] = await Promise.all([scanOf(scanFor(setup.options.floor, madeOf(setup.options).floor.tone)), material("oak.webp", true), lit(), walked, known.then(leather)]);
     Object.assign(uniforms.uFloor, { value: floor });
     Object.assign(uniforms.uOak, { value: oak });
   })();

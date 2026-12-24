@@ -560,6 +560,8 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   <Colour label={fillWords(w.ownColour, { part: w.walls })} name="wallColour" value={look.wallColour} usual={wallPaint} reset={w.live.reset} onChange={(wallColour) => change({ wallColour })} />
                   <Share label={fillWords(w.shine, { part: w.walls })} name="wallShine" value={look.wallShine} usual={usual.wall.shine} onChange={(wallShine) => change({ wallShine })} />
                   <Share label={fillWords(w.grain, { part: w.walls })} name="wallGrain" value={look.wallGrain} usual={usual.wall.grain} onChange={(wallGrain) => change({ wallGrain })} />
+                  {/* What the walls have been through, down to none as if painted this morning: the photoreal look alone shows it. */}
+                  {look.photo ? <Share label={w.worn} name="worn" value={look.worn} usual={usual.worn} onChange={(worn) => change({ worn })} /> : null}
                 </Part>
 
                 <Part name="ceiling" title={w.ceiling}>

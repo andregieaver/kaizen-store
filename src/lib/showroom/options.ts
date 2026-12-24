@@ -46,6 +46,8 @@ export type RoomOptions = LampSettings & {
   wallColour: string;
   wallShine: number;
   wallGrain: number;
+  /** How much the walls show of what they have been through (D1080), from 0, painted this morning, to 1 as they come. The photoreal look alone shows any of it. */
+  worn: number;
   ceiling: CeilingKey;
   ceilingColour: string;
   ceilingShine: number;
@@ -635,7 +637,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
 // The same for the colour and finish of the walls, the ceiling and the floor, the works' surface and the
 // glow: whatever is not a choice is left out. Choosing a paint again without a colour puts the wall (or the
 // ceiling) back to that paint's colour; choosing a floor puts its colour, shine and grain back to its own.
-export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "skylight", "roof", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "canvasEdge", "glow", "lens"];
+export const FINISH_KEYS: (keyof RoomOptions)[] = ["walls", "wallColour", "wallShine", "wallGrain", "worn", "ceiling", "ceilingColour", "ceilingShine", "ceilingGrain", "ceilingTint", "skylight", "roof", "floor", "floorColour", "floorShine", "floorGrain", "floorTint", "surface", "canvasEdge", "glow", "lens"];
 export function finishChoices(from: RoomChoices): RoomChoices {
   const found: RoomChoices = {};
   const known = (key: keyof RoomOptions, table: Record<string, Choice>) => typeof from[key] === "string" && Object.hasOwn(table, from[key]);
@@ -656,7 +658,7 @@ export function finishChoices(from: RoomChoices): RoomChoices {
   for (const key of ["wallColour", "ceilingColour", "floorColour"] as const) {
     if (typeof from[key] === "string" && HEX.test(from[key])) found[key] = from[key].toLowerCase();
   }
-  for (const key of ["wallShine", "wallGrain", "ceilingShine", "ceilingGrain", "floorShine", "floorGrain"] as const) {
+  for (const key of ["wallShine", "wallGrain", "worn", "ceilingShine", "ceilingGrain", "floorShine", "floorGrain"] as const) {
     if (typeof from[key] === "number" && Number.isFinite(from[key])) found[key] = clamp(from[key], 0, 1);
   }
   for (const key of ["ceilingTint", "floorTint"] as const) if (known(key, TINTS)) found[key] = from[key];

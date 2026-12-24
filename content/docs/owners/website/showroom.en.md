@@ -62,6 +62,9 @@ A painting in oil, acrylic or tempera hangs there without glass, as framers do i
 photograph is behind glass. The room goes by the work's title and the words on its label. For glass over every work, or over none, set **A work is seen**
 under **Customise**, **Frames**.
 
+The walls have been in use, as a gallery's have: a joint that shows through the paint, filled holes from an earlier work, a little grey where
+hands turn round an opening. If you would rather have them freshly painted, set **Walls: traces of use** under **Customise**, **Walls**, to 0 %.
+
 It takes about three minutes after you save. Until then the room has its ordinary look, for you and for visitors; if you stand in the room
 it turns by itself. Dimmers, lamp colours, day or evening, shine and grain change at once. When works come or go, are moved or change their
 size, the light is worked out again by itself.

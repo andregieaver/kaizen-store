@@ -65,7 +65,7 @@ describe("the light of a room", () => {
       { mood: "evening" },
       { mood: "spotlight", spots: 0.2, spotsColour: "#ff0000" },
       { strips: 1, stripsColour: "#00ff00", halo: 0, haloColour: "#0000ff" },
-      { wallShine: 0.9, wallGrain: 0.1, floorShine: 0.2, floorGrain: 0.9, ceilingShine: 1, ceilingGrain: 0 },
+      { wallShine: 0.9, wallGrain: 0.1, worn: 0, floorShine: 0.2, floorGrain: 0.9, ceilingShine: 1, ceilingGrain: 0 },
       { skylight: "tinted" },
       { roof: "large" },
       { surface: "canvas", canvasEdge: "white" },

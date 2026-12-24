@@ -41,7 +41,7 @@ export interface Mark { wall: Wall; s: number; y: number; kind: number; lot: num
 type Box = readonly [from: number, to: number, low: number, high: number];
 
 /** What a wall has that paint must leave alone, along it and up. */
-function taken(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: PlaqueKey): Box[] {
+export function taken(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: PlaqueKey): Box[] {
   const boxes: Box[] = plan.placements
     .filter((p) => p.room === room.index && p.nx === wall.nx && p.nz === wall.nz)
     .flatMap((p): Box[] => {
@@ -72,9 +72,9 @@ const kindBy = (lot: number): number => {
   return Math.max(0, MARK_KINDS.findIndex(({ often }) => (left -= often) < 0));
 };
 
-/** Where the sockets are, or the light is switched on: the middles of those plates. */
-export const platesAmong = (pieces: readonly Pick<Sheet, "stuff" | "at" | "o" | "u" | "v">[], kind: "socket" | "switch"): Triple[] =>
-  pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === PLATE[kind]).map(({ o, u, v }) => o.map((x, i) => x + (u[i] + v[i]) / 2) as Triple);
+/** Where the sockets are, or the light is switched on: the middles of those plates. Without a kind, of all that is screwed to the walls. */
+export const platesAmong = (pieces: readonly Pick<Sheet, "stuff" | "at" | "o" | "u" | "v">[], kind?: "socket" | "switch"): Triple[] =>
+  pieces.filter(({ stuff, at }) => stuff === "plate" && (!kind || Math.round(at[0] / 10) === PLATE[kind])).map(({ o, u, v }) => o.map((x, i) => x + (u[i] + v[i]) / 2) as Triple);
 
 /** A passage that is painted as the rooms are is rubbed at the height of an elbow, where two who meet in it keep to its sides: twice on one of them, once on the other. */
 function rubbedThrough({ passage }: HangingPlan, own: readonly [number, number]): Mark[] {

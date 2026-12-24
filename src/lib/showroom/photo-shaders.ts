@@ -34,6 +34,7 @@ export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
 export { LETS_FRAGMENT, LETS_SIDE, PATCH, PATCH_FRAGMENT } from "./glsl/patch";
 export { CLOUD_RIM, CLOUDS_FRAGMENT, SKY_SIDE } from "./glsl/sky";
+export { WORN_FRAGMENT, WORN_VERTEX } from "./glsl/worn";
 export const ROUND_FRAGMENT = ROUNDED(PRESSED, STUFFS.length);
 
 export const PHOTO_COMMON = /* glsl */ `
@@ -708,6 +709,9 @@ void main() {
 #endif
       // The light that comes to it straight: from the sun, and from the spots. What a cloth lets through of the sun is in its sheet of light: here is only what it throws back.
       float straight, back = stuff == ${id("blind")} ? uFine[stuff].y : 1.0;
+#ifdef BLINDS
+      slatted = stuff == ${id("blind")};
+#endif
       vec3 bright = back * pastDoor(q, fn, uSunWay, cone) * sunHere(q, fn, cone, first ? turn : fract(turn + 0.37), !counted, straight), spots = vec3(0.0);
       if ((PAINTED || THING || HUNG || SENDS) && live(stuff) && next < 0) {
         vec3 mirrored_;

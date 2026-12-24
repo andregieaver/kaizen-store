@@ -72,8 +72,8 @@ designs come later.
   and this one is laid over it; without a card, or where it proves too slow, the ordinary one stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
-  leaves out exactly that, and `straight.test.ts` holds the two together. After sunset the strips over the ledge start out at a twentieth of what their dimmer gives
-  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls.
+  leaves out exactly that, and `straight.test.ts` holds the two together. In the evening the strips over the ledge start out at a third of what their dimmer gives
+  (`MOODS` in `photo-look.ts`), so the ceiling is light at its edge and what no lamp points at is not black; those in the passage, into which one looks, start out at a twentieth, and under spotlights both do.
   By day they are on, in the daylight's own white until the owner chooses a colour, and the camera is a third of a stop further closed, less so where the owner turns them down: the sky leaves the ceiling and the tops of white walls grey, which judges took for a drawing. Those along the foot and the head of a black passage's lining start out dark: a bright, even line at its foot
   was the first thing judges held against it. Turned up they shine a little unevenly, as a real strip does (`uneven()` in `film.ts`): the lights are added up once, and then what lies in the passage (`within()`) gets its own strips' share. A spot's beam falls off as such lamps are measured to (`beam()` in
   `solid.ts`), so the pools on a wall run into each other; the lamps and lit strips a dull floor mirrors are worked out too (`gleam()`), for a
@@ -111,7 +111,12 @@ designs come later.
   much a wall varies is measured on plain gallery walls in photographs: hardly at all, near by as little as from across the room. Within three metres there is the roller's stipple, seen
   by nothing but the light that falls along it, and a nib, a hair or a filled hole here and there; a soft pattern a hand wide, in the paint's tone or in its relief, was taken for a
   picture laid over the wall. Where the wall meets the moulding there is a joint as fine as a hair. What else is on it is placed by `marks.ts` from the room's own numbers and never beneath a work or a label: a few
-  mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a duct or a cable from a socket up to the ceiling, painted over with the wall (a black cable, seen from across a white room, was taken for a crack). All of it is
+  mended places, two or three odd touches of a roller, and one loose thing a room (`looseOf()`), a duct or a cable from a socket up to the ceiling, painted over with the wall (a black cable, seen from across a white room, was taken for a crack). And what
+  the walls have been through since they were built is placed by `worn.ts`, one thing for about three metres of wall, never two of a kind in one picture, and each beside what left it there: a joint between
+  two boards, the two holes of a work that was wider or hung higher, a closed socket with the slot of its cable, a place by a work that was gone over with a small roller, a scuff beside a way in or under a
+  work's corner, the grey of hands beside an opening; and on dark paint the lanes of the roller. Each is a flat piece a hair before its wall that takes a share of whatever light is there, by one short program
+  (`glsl/worn.ts`), so the room's long programs know nothing of them. How much there is of all this, the mended places too, is the look's `worn`: 1 as it comes, 0 as if painted this morning. Judges took soft
+  clouds over every wall, a crack and dark scuffs for a picture made by a computer, and a smear by itself on a wall for something put there. All of it is
   drawn, not built, so none of it needs new light. The sides of the well under the roof's glass are drawn 28 % darker than the ceiling's paint (`wellNear`), as if dusty: in the
   ceiling's own white a camera would press them flat by day. The stored light is not told of it. A passage lined with lacquer mirrors with its sides alone: its ceiling is satin
   black (`LID` in `glsl/wood.ts`). As lacquer it showed whoever stood in a room the work on the far wall once more, upside down over itself, and looked like a house built wrong.
@@ -139,8 +144,8 @@ designs come later.
   round, and its cuts share that room out. The walls, the dark panel of a passage and the works stand in every floor but the mirror as tall soft shapes: a finish lies
   in waves, so it strays what it mirrors two times further up and down than aside, and lacquered wood three and a half times (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts` runs the shader's own lines over the pictures) and the owner's colour stays what bounces.
-  *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a black marble has white veins, as in the
-  ordinary look. Chequered tiles are two stones, the one four or five times lighter than the other and only the pale one veined, while the dark ones are clouded, each a shade and a polish of its own; only the end of the grain slider makes a chessboard of them.
+  *Floor shine* is how rough the floor is (`floorRough()`), *Floor grain* how strong its pattern; a marble its owner made
+  black (darker than `BLACK`) is another stone with a picture of its own, `marquina.webp` (`scanFor()`): few white veins that run on through a slab, branch and fade, and slabs with hardly any. Chequered tiles are two stones, the one four or five times lighter than the other and only the pale one veined, while the dark ones are clouded, each a shade and a polish of its own; only the end of the grain slider makes a chessboard of them.
 - **How light a photoreal floor is** (D1080, `THROWS` in `photo-look.ts`). The colours to choose from are those of floors in pictures, with the light already in them; lit once more by rays,
   concrete was as light as chalk walls by day and marble lighter. In photographs of galleries a floor has a fifth to three quarters of the light its walls have, so each floor throws back a share of its
   colour (0.52 to 0.7; the dark limestone all of it), an owner's own colour too, which keeps its hue. The tracer, the camera and the shader read it in one place (`madeOf()`), so a change gives every
@@ -155,7 +160,7 @@ designs come later.
   Poly Haven's `wood_floor`. `limestone.webp` is our own, made by a script from noise. `marble.webp` (marble and tiles) is one photograph of a slab of Carrara,
   `Stone-3392.jpg` of texture.ninja (CC0: "Public domain … No account, no attribution required", read on 23 December 2026): the photograph's own light was divided out
   by a very wide blur, and eight slabs of 1.2 x 0.6 m were cut from it by a script, each at another place, so that no slab in sight is the twin of another; its
-  ninth field is a week's wear, made by a script.
+  ninth field is a week's wear, made by a script. The black marble's slabs are drawn by a script alone (`services/light/marble/veins.py`), from no photograph.
 - **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
   view and something moves. By day and at dusk two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away

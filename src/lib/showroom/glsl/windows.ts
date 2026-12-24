@@ -36,6 +36,7 @@ vec3 heldBack(vec3 c, float shows, out float times) {
 export const WINDOWS = /* glsl */ `
 #ifdef GARDEN
 uniform vec4 uGlassAt[${SUNNY}], uGlassWay[${SUNNY}], uGlassBars[${SUNNY}], uGlassRow[${SUNNY}];  // the stretches the sun stands before (glass-light.ts)
+bool slatted = false;                // the place the sun is looked for from lies on a slat of the blinds
 
 // How much of the sun is kept back by what goes from a to b: softly at both ends, so that things side by side add up to all of it.
 float kept(float v, float a, float b, float soft) { return smoothstep(-soft, soft, v - a) - smoothstep(-soft, soft, v - b); }
@@ -63,8 +64,9 @@ float windowSun(vec3 p, float disc, float wide, out float up) {
   if (by < 0) return 0.0;
   vec4 g = uGlassAt[by], bar = uGlassBars[by], row = uGlassRow[by];
   float far = inside / straight, reach = row.z > 0.5 ? ${f(NEAR_GLASS.hung)} : ${f(NEAR_GLASS.bare)};
-  // On the move one ray a dot would only now and then meet a slat it sees from the edge, and leave specks at their feet: there the sum serves from the blinds on.
-  bool near = inside < (row.z > 0.5 && uRest < 0.5 ? ${f(BLIND.inside)} : reach);
+  // On the move one ray a dot would only now and then meet a slat it sees from the edge, and leave specks at their feet: there the sum serves from the blinds on. A slat itself has its
+  // ray on the move, too: the sum, which takes the slats for lines in the middle of the blinds, would lay the half of each that hangs into the room in its own shadow.
+  bool near = inside < (row.z > 0.5 && uRest < 0.5 && !slatted ? ${f(BLIND.inside)} : reach);
   vec2 slant = sqrt(1.0 + lean * lean), soft = (disc * far + 0.5 * wide) * slant;
   // A bar is deep and the sun comes aslant: it hides more than its width.
   vec2 deep = ${f(WINDOW.deep / 2)} * lean.x * vec2(near ? 0.0 : -1.0, 1.0);
