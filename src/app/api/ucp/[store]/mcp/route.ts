@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { connection } from "next/server";
 
+import { clientAddress } from "@/lib/client-address";
 import { UCP_TOOLS } from "@/lib/ucp-catalogue";
 import { UCP_VERSION } from "@/lib/shopping-agents";
 import { takeBudget } from "@/server/request-budget";
@@ -31,7 +32,7 @@ const result = (id: RpcRequest["id"], value: unknown) => ({ jsonrpc: "2.0", id: 
 const failure = (id: RpcRequest["id"], code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
 const callerOf = (request: Request) => {
-  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const address = clientAddress(request.headers) || "unknown";
   return createHash("sha256").update(`${address}|${new Date().toISOString().slice(0, 10)}|kaizen-ucp`).digest("hex").slice(0, 32);
 };
 

@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { clientAddress } from "@/lib/client-address";
 import { isRequestAddress, type StockRequestReply } from "@/lib/stock-request-check";
 import { sameSite } from "@/lib/same-site";
 import { getCustomer } from "@/server/customers";
@@ -31,7 +32,7 @@ export async function POST(request: Request) {
   if (!isRequestAddress(email)) return reply({ ok: false, error: "invalid" }, 422);
   const shop = await resolveSellingShop(store.slice(0, 100), market.slice(0, 40));
   if (!shop) return reply({ ok: false, error: "failed" }, 404);
-  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const address = clientAddress(request.headers) || "unknown";
   const customer = await getCustomer(shop.store.id);
   const answer = await requestStock({
     storeId: shop.store.id,
