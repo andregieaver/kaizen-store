@@ -70,7 +70,7 @@ designs come later.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
   leaves out exactly that, and `straight.test.ts` holds the two together. The strips over the ledge start out at a twentieth of what their dimmer gives
-  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls, and with ours so a wide view was taken for a photograph by 93 of 100. A spot's beam falls off as such lamps are measured to (`beam()` in
+  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls; with ours so, wide views in the evening got 85 to 91 of 100 from judges who gave real photographs 88 to 97. A spot's beam falls off as such lamps are measured to (`beam()` in
   `solid.ts`), so the pools on a wall run into each other; the lamps and lit strips a dull floor mirrors are worked out too (`gleam()`), for a
   ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
   (`cameraFor()`), further down for a picture full of sky or sun (`closesFor()`), and by up to 1.3 stops further open, over about a second, where
@@ -81,7 +81,7 @@ designs come later.
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`); sockets, a
   thermostat, a detector, a slot for the air. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
   usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and an uneven crack at the floor. It ends against the door's
-  frame, in the post of a window, and shows its end where the wall opens to the other room, whose plaster goes straight down to the floor. What a floor or lacquer mirrors of it, and of the
+  frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
   door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`). Before it the walls ended over a dark gap,
   and people who looked but once named that black line first. No benches yet: people who looked but once took ours for a model in a room they otherwise believed, so neither
   this look nor the room it takes over from has any (`SolidChoices.benches`, `benched` in `room.ts`), while the ordinary look keeps its own. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
