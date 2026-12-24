@@ -956,7 +956,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       rod(s * (bend - far * c), low + far * d, [-s * c, d], half, Math.tan(part));
       rod(s * (reach - bend + far * d), low + far * c, [s * d, c], half, Math.tan(part));
     }
-    sheet("plate", placeIn(p, s * reach + round, -round, ends), times(p.x, -2 * round), times(p.y, 2 * round), FINE.small, { cut: { kind: "disc", hole: 0 }, at: [10 * LEVER, 1, 0, 0] });
+    // Its end is a round that keeps within the eight sides of the bar.
+    const end = round * Math.cos(2 * part);
+    sheet("plate", placeIn(p, s * reach + end, -end, ends), times(p.x, -2 * end), times(p.y, 2 * end), FINE.small, { cut: { kind: "disc", hole: 0 }, at: [10 * LEVER, 1, 0, 0] });
   }
 
   // The round side of something, from z[0] to z[1] in a place of its own, out of so many flat strips. As a part of a bend it is longer on the side of its x: `lean` tells by how much for every metre.
