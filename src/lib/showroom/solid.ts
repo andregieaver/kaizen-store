@@ -839,12 +839,15 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         const read = Math.abs(aside + label.x) - PLAQUE.wide / 2 > 0.15 || Math.abs(q.y + label.y - y) - CARD.high / 2 > 0.12;
         return read && (Math.abs(aside) - q.w / 2 > 0.42 || Math.abs(q.y - y) - q.h / 2 > 0.2);
       });
+    // Whoever screwed it on had no level at hand: it hangs up to half a degree askew, and the sign, put up from a ladder, by a little more.
+    const askew = (straight: Place, kind: number): Place => {
+      const own = lot(Math.round(100 * (straight.o[0] + 3 * straight.o[2])), kind);
+      const turn = kind === PLATES.wayOut ? (own < 0 ? -1 : 1) * (0.007 + 0.005 * Math.abs(own)) : 0.009 * own;
+      return { ...straight, x: unit(add(straight.x, times(straight.y, turn))), y: unit(add(straight.y, times(straight.x, -turn))) };
+    };
     // A plate's own pattern is told from its middle, ten metres off for each kind: the shader draws its sockets or its rocker by it.
-    // Whoever screwed it on had no level at hand: it hangs up to half a degree askew.
     const plate = (straight: Place, half: Pair, deep: number, kind: number) => {
-      const turn = 0.009 * lot(Math.round(100 * (straight.o[0] + 3 * straight.o[2])), kind);
-      const at: Place = { ...straight, x: unit(add(straight.x, times(straight.y, turn))), y: unit(add(straight.y, times(straight.x, -turn))) };
-      const [w, h] = half;
+      const at = askew(straight, kind), [w, h] = half;
       box(at, "plate", [-w, w], [-h, h], [0, deep], FINE.small, ["x-", "x+", "y-", "y+"]);
       sheet("plate", placeIn(at, -w, -h, deep), times(at.x, 2 * w), times(at.y, 2 * h), FINE.card, { at: [10 * kind - w, -h, 2 * w, 2 * h] });
       touches.push({ o: placeIn(at, -w, -h, 0), u: times(at.x, 2 * w), v: times(at.y, 2 * h) });
@@ -857,7 +860,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       serviceDoor(on(leaf.wall, leaf.at, 0), leaf.hinge);
       const front = on(leaf.wall, leaf.at - leaf.hinge * (LEAF.wide / 2 - LEAF.in), LEAF.lever);
       doorHandle({ ...front, o: placeIn(front, 0, 0, -LEAF.back) }, leaf.hinge);
-      wayOut(on(leaf.wall, leaf.at, LEAF.high + LEAF.frame + SIGN.over + SIGN.half[1]));
+      wayOut(askew(on(leaf.wall, leaf.at, LEAF.high + LEAF.frame + SIGN.over + SIGN.half[1]), PLATES.wayOut));
     }
     const sockets: Triple[] = [];
     walls.forEach((wall, k) => {
@@ -895,7 +898,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   // The sign over the service door, from the middle of its pane on the wall. It hangs where there is a door, and nowhere else.
   function wayOut(p: Place) {
     const [w, h] = SIGN.half, { high, deep, out } = SIGN.box, front = SIGN.off + SIGN.thick, mine = 10 * PLATES.wayOut;
-    box(p, "plate", [-w - out, w + out], [h, h + high], [0, deep], FINE.small, ["x-", "x+", "y-", "y+", "z+"]);
+    // Its box says so too, on the other side: its plastic is as old as the pane's.
+    box(p, "plate", [-w - out, w + out], [h, h + high], [0, deep], FINE.small, ["x-", "x+", "y-", "y+", "z+"], { at: [mine - 4, 0, 0, 0] });
     touches.push({ o: placeIn(p, -w - out, h, 0), u: times(p.x, 2 * (w + out)), v: times(p.y, high) });
     // The pane's own edges say that they are of it, but no part of its picture.
     box(p, "plate", [-w, w], [-h, h], [SIGN.off, front], FINE.small, ["x-", "x+", "y-"], { at: [mine + 4, 0, 0, 0] });

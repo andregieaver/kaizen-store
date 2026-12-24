@@ -442,10 +442,13 @@ describe("the room as solid things", () => {
       walls.add(wall.name);
       const along = ([x, , z]: Triple) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz, off = ([x, , z]: Triple) => (x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz;
       expect(along(at({ o, u, v }, 0.5, 0.5))).toBeCloseTo(middle, 6);
-      expect(o[1]).toBeCloseTo(LEAF.high + LEAF.frame + SIGN.over, 6);
+      // It was hung by eye, a hair off level, but its middle is where it belongs.
+      const [, high] = at({ o, u, v }, 0.5, 0.5), edge = at({ o, u, v }, 0.5, 1), [, top] = edge;
+      expect(high).toBeCloseTo(LEAF.high + LEAF.frame + SIGN.over + SIGN.half[1], 6);
       expect(off(o)).toBeCloseTo(SIGN.off + SIGN.thick, 6);
       // Its box begins where the pane ends and stands out further than that, and over it there is room under the ledge.
-      const top = o[1] + v[1], [box] = solid.sheets.filter((one) => one.stuff === "plate" && Math.abs(one.o[1] - top) < 1e-6 && Math.abs(one.v[1] - SIGN.box.high) < 1e-6 && Math.abs(off(one.o) - SIGN.box.deep) < 1e-6 && Math.abs(along(at(one, 0.5, 0.5)) - middle) < 1e-6);
+      const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+      const [box] = solid.sheets.filter((one) => one.stuff === "plate" && near(long(one.v), SIGN.box.high) && near(off(one.o), SIGN.box.deep) && near(along(at(one, 0.5, 0)), along(edge)) && near(at(one, 0.5, 0)[1], top));
       expect(long(box.u)).toBeCloseTo(2 * (SIGN.half[0] + SIGN.box.out), 6);
       expect(top + SIGN.box.high).toBeLessThan(plan.rooms[0].h - LEDGE.under - LEDGE.thick);
       // Whoever looks up at it from the middle of the room sees it.

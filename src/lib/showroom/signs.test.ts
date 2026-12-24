@@ -19,7 +19,10 @@ describe("the lit sign over the service door", () => {
     const { plan, lit } = roomOf(count), { wall, at } = leafOf(plan, "beside")!, { middle, along } = signed(lit);
     expect((middle[0] - wall.ox) * wall.dx + (middle[2] - wall.oz) * wall.dz).toBeCloseTo(at, 4);
     expect(middle[1]).toBeCloseTo(LEAF.high + LEAF.frame + SIGN.over + SIGN.half[1], 4);
-    expect(Math.abs(along[0] * wall.dx + along[2] * wall.dz)).toBeCloseTo(1, 6);
+    // It hangs a hair off level, and its light with it: less than seven tenths of a degree, but never quite straight.
+    expect(Math.abs(along[1])).toBeGreaterThan(0.0069);
+    expect(Math.abs(along[1])).toBeLessThan(0.0121);
+    expect(Math.abs(along[0] * wall.dx + along[2] * wall.dz)).toBeCloseTo(Math.sqrt(1 - along[1] ** 2), 6);
   });
 
   it("lights its pane with the three edges one sees of that, the wall round it and the door's frame, and nothing of its box or of another wall", () => {
@@ -31,7 +34,8 @@ describe("the lit sign over the service door", () => {
     expect(walls.every(({ stuff }) => stuff === "wall")).toBe(true);
     // The frame's upper part, which ends a hand's breadth under the pane.
     expect(walls.some(({ o, v, u }) => Math.abs(o[1] + v[1] + u[1] - LEAF.high - LEAF.frame) < 1e-4 && Math.abs(v[1] + u[1] - LEAF.frame) < 1e-4)).toBe(true);
-    expect(lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === PLATES.wayOut)).toHaveLength(4);
+    // Its box has five faces of its own, which say that they are of the sign as well, for its plastic is as old.
+    expect(lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === PLATES.wayOut)).toHaveLength(4 + 5);
   });
 
   it("is added to no sample twice, or a line of light would lie on the wall where two of its pieces meet", () => {
