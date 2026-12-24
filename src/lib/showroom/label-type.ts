@@ -5,7 +5,7 @@
 import { TYPE_BASE } from "./options";
 
 /** What the page calls it. */
-export const LABEL_FACE = "Kaizen Label";
+export const LABEL_FACE = "Showroom Label";
 /** Its files, and which letters each has: the second two are fetched only by a room that has such a letter on one of its labels. */
 const LATIN = "U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2212";
 const BEYOND = "U+0100-0130, U+0132-0151, U+0154-017F, U+0218-021B, U+1E9E";
