@@ -49,16 +49,18 @@ describe("which works get the strokes of a brush (D1080)", () => {
     for (const words of ["Print of an oil painting", "Soil and boiler", "Linocut", "Olivia", "Öland, vinter"]) expect(saysPainted([words]), words).toBe(false);
   });
 
-  it("hang without a pane, where a print has one", () => {
+  it("hang without a pane as it suits them, where a print has one, and behind glass where the owner says so", () => {
     const [print, oil] = [{ bare: false, oil: false }, { bare: false, oil: true }];
-    for (const frame of [FRAMES.black, FRAMES.oak, FRAMES.white]) expect(behindGlass("glass", frame, print)).toBe(true);
-    for (const frame of [FRAMES.black, FRAMES.oak]) expect(behindGlass("glass", frame, oil)).toBe(false);
+    for (const frame of [FRAMES.black, FRAMES.oak, FRAMES.white]) for (const surface of ["suits", "glass"] as const) expect(behindGlass(surface, frame, print)).toBe(true);
+    for (const frame of [FRAMES.black, FRAMES.oak]) expect([behindGlass("suits", frame, oil), behindGlass("glass", frame, oil)]).toEqual([false, true]);
     // On a card within a mount it is a small study, and framed as paper is.
-    expect(behindGlass("glass", FRAMES.white, oil)).toBe(true);
+    expect(behindGlass("suits", FRAMES.white, oil)).toBe(true);
     for (const work of [print, oil]) {
-      expect(behindGlass("canvas", FRAMES.black, work)).toBe(false);
-      expect(behindGlass("glass", FRAMES.canvas, work)).toBe(false);
-      expect(behindGlass("glass", BARE, { ...work, bare: true })).toBe(false);
+      for (const frame of [FRAMES.black, FRAMES.white]) expect(behindGlass("canvas", frame, work)).toBe(false);
+      for (const surface of ["suits", "glass"] as const) {
+        expect(behindGlass(surface, FRAMES.canvas, work)).toBe(false);
+        expect(behindGlass(surface, BARE, { ...work, bare: true })).toBe(false);
+      }
     }
   });
 

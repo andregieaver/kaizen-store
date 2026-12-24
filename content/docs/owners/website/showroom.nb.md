@@ -38,8 +38,8 @@ Mer trenger ikke et rom. Hvert verk henger i bildets egen form. Bredden, høyden
 detaljene, og de vises på etiketten.
 
 **Tilpass** har resten: lyset, veggene, taket og gulvet med egen farge, glans og struktur, rammene (eller ingen: hvert verk som lerret
-på blindramme, for malerier), hva sidene på et lerret viser (bildet som går rundt kanten, hvitt eller svart), om et verk er bak
-glass eller på lerret, hvor etikettene henger, de tre lampene med lysstyrke og farge, og et rom til med en
+på blindramme, for malerier), hva sidene på et lerret viser (bildet som går rundt kanten, hvitt eller svart), om verkene er bak
+glass, på lerret eller slik det passer hvert verk, hvor etikettene henger, de tre lampene med lysstyrke og farge, og et rom til med en
 passasje når det er flere verk enn ett rom rommer.
 
 **Verk som hører sammen.** En etikett henger ved siden av verket sitt, og det holder to verk en etikett fra hverandre. Under
@@ -49,6 +49,23 @@ plasserer selv (**Plasser på veggene**, eller **Verkene** inne i rommet) kan he
 **Listen under døren.** De samme produktene står i en liste under rommet. Fjern haken ved **Vis verkene i en liste under døren**
 for å vise bare døren: en liten lenke, *Se verkene som liste*, åpner listen for den som foretrekker det, og en nettleser som ikke
 kan vise rommet, får listen av seg selv.
+
+## Fotorealistisk
+
+Under **Tilpass** krysser du av for **Fotorealistisk** og lagrer. Da regnes lyset ut for nettopp ditt rom: hvordan dagslyset kommer ned
+gjennom taket, hvordan hver lampe faller på verket sitt, og hva veggene og gulvet kaster tilbake. Skygger, speilinger og farger er som på
+et fotografi, og verkene dine beholder sine egne, ekte farger.
+
+Et maleri i olje, akryl eller tempera henger der uten glass, slik rammemakere gjør det, og et trykk, en tegning eller et fotografi er bak
+glass. Rommet går etter tittelen på verket og ordene på etiketten. Vil du ha glass over alle verkene, eller over ingen, velger du det ved
+**Et verk ses** under **Tilpass**, **Rammer**.
+
+Det tar rundt tre minutter etter at du har lagret. Til da har rommet det vanlige utseendet, for deg og for besøkende; står du i rommet,
+skifter det av seg selv. Lysstyrke, lampefarger, dag eller kveld, glans og struktur endres med en gang. Når verk kommer til eller blir
+borte, flyttes eller endrer størrelse, regnes lyset ut på nytt av seg selv.
+
+Foreløpig virker det med gulv av polert betong, malt tak og ingen vinduer. Med noe annet sier bryteren hva den venter på, og rommet
+beholder det vanlige utseendet.
 
 ## Vinduer og hage
 

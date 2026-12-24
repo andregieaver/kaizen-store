@@ -516,9 +516,10 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
           {look.frames !== "canvas" && (
             <Choices
               legend={w.surface}
+              hint={w.surfaceHint}
               options={SHOWROOM_SURFACES.map((value) => ({ value, label: w.surfaces[value] }))}
-              value={look.surface ?? "glass"}
-              onChange={(value) => setLook({ surface: value === "glass" ? undefined : value })}
+              value={look.surface ?? "suits"}
+              onChange={(value) => setLook({ surface: value === "suits" ? undefined : value })}
             />
           )}
           {/* The sides of a canvas (D1076). Always offered: a product that comes unframed hangs as one in any room, and the builder does not know the works. */}

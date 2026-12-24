@@ -131,8 +131,9 @@ describe("what of a room is drawn by itself", () => {
   });
 
   it("follows rays on a walk only where a visitor sees the room in it", () => {
-    const options: RoomOptions = { ...openingOptions({ works: [] }), mood: "daylight", frames: "black", surface: "glass" };
-    expect(raysIn(options)).toEqual({ shiny: "mirror", glazed: "mirror" });
+    const options: RoomOptions = { ...openingOptions({ works: [] }), mood: "daylight", frames: "black" };
+    for (const surface of ["suits", "glass"] as const) expect(raysIn({ ...options, surface })).toEqual({ shiny: "mirror", glazed: "mirror" });
+    expect(raysIn({ ...options, surface: "canvas" })).toEqual({ shiny: "mirror" });
     expect(raysIn({ ...options, frames: "canvas" })).toEqual({ shiny: "mirror" });
     expect(raysIn({ ...options, mood: "evening", ceiling: "mirror", wallShine: 1 })).toEqual({ shiny: "mirror", walls: "shine", feet: "shine", ceiling: "mirror", pane: "mirror", glazed: "mirror" });
     // The ledge under a shining ceiling and the sides of the roof's wells are drawn with the walls, however matt those are.

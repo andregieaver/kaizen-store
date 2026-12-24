@@ -141,7 +141,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     floor: "concrete",
     floorTint: "clear",
     frames: "black",
-    surface: "glass",
+    surface: "suits",
     canvasEdge: "picture",
     plaques: "beside",
     strips: usual.lamps.strips,

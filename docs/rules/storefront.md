@@ -1199,6 +1199,10 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - A canvas's sides are the look's `canvasEdge` (`SHOWROOM_CANVAS_EDGES`, the engine's `CANVAS_EDGES`, D1076): the picture
   carried round, white or black, for every work that hangs without a frame. The builder always offers it (it does not know the
   works); *Customise* inside the room offers it while a work hangs without a frame or once it is set.
+- What a work is seen through is the look's `surface` (`SHOWROOM_SURFACES`, the engine's `SURFACES`), and as the room comes it is
+  `suits` (D1080): in the photoreal look a painting in oil, acrylic or tempera, by its title and label (`saysPainted()`), hangs
+  without a pane, and every other framed work, and every one in a mount, behind one (`behindGlass()`). The ordinary look draws
+  `suits` as `glass`. A page keeps the key only where it is not `suits`: saved without it before there were three, it gets `suits`.
 - A new frame is added to `FRAMES`, `FRAME_LOOKS`, `SHOWROOM_FRAMES`, the still picture's colours in `showroom.ts` and the
   words in both languages; `showroom.test.ts` holds the names to the room's own.
 
