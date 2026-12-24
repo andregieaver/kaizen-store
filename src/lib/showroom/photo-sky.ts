@@ -59,7 +59,7 @@ export function canSee([x, y, z]: readonly number[], glass: THREE.Box3, [left, r
   return away >= 0 && (glass.max.y - y) * away <= (door - y) * reach;
 }
 
-type Shared = Record<"uEye" | "uSkyLit" | "uAfter" | "uSunLit" | "uSunWay" | "uHaze" | "uHazy" | "uUsual" | "uHeld" | "uShows", THREE.IUniform>;
+type Shared = Record<"uOwn" | "uEye" | "uSkyLit" | "uAfter" | "uSunLit" | "uSunWay" | "uHaze" | "uHazy" | "uUsual" | "uHeld" | "uShows", THREE.IUniform>;
 export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: Shared) {
   const uniforms = { ...shared, uBare: { value: 1 }, uClouds: { value: null as THREE.Texture | null }, uDrift: { value: new THREE.Vector4() }, uAge: { value: 0 } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PANE_VERTEX, fragmentShader: S.PANE_FRAGMENT, uniforms, side: THREE.DoubleSide, depthTest: false, depthWrite: false });
@@ -114,7 +114,7 @@ export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: S
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(corners.flat()), 3));
         geometry.setAttribute("aside", new THREE.BufferAttribute(new Float32Array(corners.flatMap((p) => [p[0] - middle[0], p[2] - middle[2]])), 2));
-        geometry.setAttribute("sized", new THREE.BufferAttribute(new Float32Array(corners.flatMap(() => [Math.abs(u[0] + v[0]) / 2, Math.abs(u[2] + v[2]) / 2, roof.panes[i]])), 3));
+        geometry.setAttribute("sized", new THREE.BufferAttribute(new Float32Array(corners.flatMap(() => [Math.abs(u[0] + v[0]) / 2, Math.abs(u[2] + v[2]) / 2, roof.panes[i], i])), 4));
         geometry.setIndex([0, 1, 3, 0, 3, 2]);
         geometry.computeBoundingBox();
         const mesh = new THREE.Mesh(geometry, material);

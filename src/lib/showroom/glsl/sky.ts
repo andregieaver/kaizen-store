@@ -176,21 +176,34 @@ ${CHANCE}vec4 cloudsAt(vec2 at, float soft) { return soft > 0.0 ? textureLod(uCl
 ${LATE}${CLOUDY}
 `;
 
-/** The roof's panes, as far as the sky behind them goes. aside: where on the opening, in metres from its middle. sized: half its size, and how long a pane is. */
+/** The roof's panes, as far as the sky behind them goes. aside: where on the opening, in metres from its middle. sized: half its size, how long a pane is, and which opening it is. */
 export const PANE_VERTEX = /* glsl */ `
 in vec3 position;
 in vec2 aside;
-in vec3 sized;
+in vec4 sized;
 uniform mat4 projectionMatrix, viewMatrix;
 out vec3 vPlace;
 out vec2 vAside;
-flat out vec3 vHalf;
+flat out vec4 vHalf;
 void main() { vPlace = position; vAside = aside; vHalf = sized; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`;
 
-/** What lies on the glass. vHalf: half the opening's size, and how long a pane is. */
+/** What lies on the glass. vHalf: half the opening's size, how long a pane is, and which opening it is. */
 export const ON_GLASS = /* glsl */ `
+uniform vec2 uOwn;  // two whole numbers of this showroom's own (photo-look.ts)
+float lot;          // and one of this opening's: what lies on one roof lies on no other
+void lots() { lot = uOwn.x + 256.0 * uOwn.y + 131.0 * vHalf.w; }
 // How far a place on the opening is from the middle of the bars beside it: along the ridge or the edge, and across.
 vec2 toBars(vec2 at) { return vec2(min(abs(at.x), vHalf.x - abs(at.x)), 0.5 * vHalf.z - abs(mod(at.y + vHalf.y, vHalf.z) - 0.5 * vHalf.z)); }
+// The few leaves that lie on it, where the wind left them and the wet holds them: a large one in the corner of a pane, a small one not far off along the same edge, and one by itself against
+// another pane's. One far out on the glass was taken for a thing that somebody had laid there. xy: where; z: half as long; w: how it is turned.
+vec4 leafLies(int k) {
+  vec4 any = vec4(speck(vec3(k, lot, 40.0)), speck(vec3(k, lot, 41.0)), speck(vec3(k, lot, 42.0)), speck(vec3(k, lot, 43.0))), its = k == 1 ? vec4(speck(vec3(0.0, lot, 40.0)), speck(vec3(0.0, lot, 41.0)), any.zw) : any;
+  float long_ = k == 0 ? 0.044 + 0.014 * any.z : k == 1 ? 0.016 + 0.008 * any.z : 0.027 + 0.010 * any.z;
+  // Seen from under it a pane's near end is behind its bar: most lie at the far one, as a visitor comes in.
+  float pane = floor(0.8 * its.y * 2.0 * vHalf.y / vHalf.z), along = pane == 0.0 ? ${f(GLAZING.edge + 0.012)} : ${f(GLAZING.gasket / 2)};
+  along += k == 0 ? 0.75 * long_ : k == 1 ? 0.13 + 0.12 * any.w : (0.25 + 0.5 * any.w) * vHalf.z;
+  return vec4((its.x < 0.5 ? -1.0 : 1.0) * (vHalf.x - ${f(GLAZING.edge + 0.012)} - (0.55 + 0.4 * any.w) * long_), pane * vHalf.z - vHalf.y + along, long_, 6.283 * any.w);
+}
 // What weather leaves on a roof, as the share of the light it keeps back: x, a film over all of it, on each pane its own, with the tracks and the rings of dried drops, and y,
 // what gathers where water stands. It runs to both sides, from the bar down the middle, and at each pane's lower edge it dries: there lie silt and a little moss, most in the corners.
 // wide: how much of the glass a dot covers. What is finer than that is left out: a dot looks at one place of it, and would tell a drop here and none there.
@@ -198,34 +211,36 @@ float tracks = 1.0;
 vec2 dirtAt(vec2 at, float wide) {
   vec2 bars = toBars(at);
   float low = max(vHalf.x - abs(at.x) - ${f(GLAZING.edge + 0.012)}, 0.0), side = max(bars.y - ${f(GLAZING.gasket / 2)}, 0.0), top = max(bars.x - ${f(GLAZING.gasket / 2)}, 0.0);
-  float blot = noise(vec3(at * 11.0, 3.0)), fine = mix(0.5, 0.6 * noise(vec3(at * 47.0, 5.0)) + 0.4 * noise(vec3(at * 130.0, 6.0)), smoothstep(0.016, 0.004, wide));
+  float blot = noise(vec3(at * 11.0, lot + 3.0)), fine = mix(0.5, 0.6 * noise(vec3(at * 47.0, lot + 5.0)) + 0.4 * noise(vec3(at * 130.0, lot + 6.0)), smoothstep(0.016, 0.004, wide));
   // How far up from the edge it stood, and the line it left there; along the other bars there is only a little, that the wind brought.
-  float ended = (0.008 + 0.055 * noise(vec3(at.y * 5.0, at.x * 2.0, 7.0))) * (1.0 + 1.6 * exp(-side / 0.05)), line = max(0.003, wide), rise = (low - ended) / line;
+  float ended = (0.008 + 0.055 * noise(vec3(at.y * 5.0, at.x * 2.0, lot + 7.0))) * (1.0 + 1.6 * exp(-side / 0.05)), line = max(0.003, wide), rise = (low - ended) / line;
   float silt = (0.1 + 0.95 * blot) * (0.45 + 1.1 * fine) * smoothstep(ended + wide, 0.0, low + 0.025 * (fine - 0.5)) + 0.22 * exp(-rise * rise) * blot * 0.003 / line;
   silt = max(silt, 0.8 * blot * (0.3 + 1.2 * fine) * exp(-min(side, top) / 0.006));
+  // Behind a leaf the water stood longest: dry silt lies round each.
+  for (int k = 0; k < 3; k++) { vec4 one = leafLies(k); silt += (0.2 + 0.9 * blot) * (0.3 + 1.2 * fine) * exp(-dot(at - one.xy, at - one.xy) / (4.0 * one.z * one.z + 0.0006)); }
   vec2 pane = floor((at + vHalf.xy) / vHalf.xz);
-  float film = (0.03 + 0.07 * speck(vec3(pane, 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, 8.0)));
-  film += 0.075 * tracks * smoothstep(0.5, 0.95, noise(vec3(at.y * 27.0, at.x * 1.9, 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
+  float film = (0.03 + 0.07 * speck(vec3(pane, lot + 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, lot + 8.0)));
+  film += 0.075 * tracks * smoothstep(0.5, 0.95, noise(vec3(at.y * 27.0, at.x * 1.9, lot + 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
   if (wide < 0.012) for (int k = 0; k < 2; k++) {
-    vec2 cell = at * (k == 0 ? 26.0 : 61.0) + float(k) * 7.3, i = floor(cell), o = fract(cell) - 0.5;
+    vec2 cell = at * (k == 0 ? 26.0 : 61.0) + float(k) * 7.3 + uOwn, i = floor(cell), o = fract(cell) - 0.5;
     float any = speck(vec3(i, 11.0 + float(k * 10))), round_ = 0.05 + 0.14 * speck(vec3(i, 12.0 + float(k * 10)));
     float r = length(o - (vec2(speck(vec3(i, 13.0)), speck(vec3(i, 14.0))) - 0.5) * 0.6) / round_;
     // More of them here than there, as the last shower left them.
-    film += any > 0.78 + 0.22 * noise(vec3(at * 2.3, 15.0)) ? 0.15 * smoothstep(0.012, 0.004, wide) * smoothstep(1.15, 0.9, r) * (0.3 + 0.7 * smoothstep(0.4, 0.95, r)) : 0.0;
+    film += any > 0.78 + 0.22 * noise(vec3(at * 2.3, lot + 15.0)) ? 0.15 * smoothstep(0.012, 0.004, wide) * smoothstep(1.15, 0.9, r) * (0.3 + 0.7 * smoothstep(0.4, 0.95, r)) : 0.0;
   }
   // However much lies there, some light comes through and round it.
   return clamp(vec2(film, 0.8 - 0.8 * exp(-1.3 * silt)), 0.0, 0.92);
 }
-// The few leaves that lie on it, most of them where the water left them, and never two together: those would be a bird. How much of one covers a place, thickest along its rib.
+// How much of a leaf covers a place, thickest along its rib.
 float leafAt(vec2 at, float wide) {
   float sum = 0.0;
-  for (int k = 0; k < 4; k++) {
-    vec3 any = vec3(float(k), floor(vHalf.y * 100.0), 40.0);
-    float along = speck(any), out_ = speck(any + vec3(0, 0, 1)), turn = 6.283 * speck(any + vec3(0, 0, 2)), long_ = 0.030 + 0.022 * speck(any + vec3(0, 0, 3));
-    vec2 q = (at - vec2((k % 2 == 0 ? 1.0 : -1.0) * (vHalf.x - 0.09 - 0.6 * vHalf.x * out_ * out_ * out_), (0.5 * (float(k) + 0.8 * along) - 0.95) * vHalf.y)) / long_;
-    q = vec2(cos(turn) * q.x + sin(turn) * q.y, cos(turn) * q.y - sin(turn) * q.x);
+  for (int k = 0; k < 3; k++) {
+    vec4 one = leafLies(k);
+    float broad = 0.30 + 0.24 * speck(vec3(k, lot, 44.0));
+    vec2 q = (at - one.xy) / one.z;
+    q = vec2(cos(one.w) * q.x + sin(one.w) * q.y, cos(one.w) * q.y - sin(one.w) * q.x);
     q.y += 0.16 * q.x * q.x - 0.08;
-    float body = abs(q.x) > 1.0 ? -1.0 : 0.44 * (1.0 - q.x * q.x) * (1.0 - 0.4 * q.x) - abs(q.y), stalk = 0.045 - abs(q.y) - 2.0 * max(abs(q.x + 0.8) - 0.8, 0.0), soft = max(0.7 * wide / long_, 0.05);
+    float body = abs(q.x) > 1.0 ? -1.0 : broad * (1.0 - q.x * q.x) * (1.0 - 0.4 * q.x) - abs(q.y), stalk = 0.045 - abs(q.y) - 2.0 * max(abs(q.x + 0.8) - 0.8, 0.0), soft = max(0.7 * wide / one.z, 0.05);
     // From afar its stalk would be a row of dots.
     stalk += 0.05 - soft;
     sum = max(sum, smoothstep(-soft, soft, max(body, stalk)) * (0.78 + 0.22 * smoothstep(0.09, 0.03, abs(q.y))));
@@ -240,21 +255,22 @@ precision highp int;
 precision highp sampler2D;
 in vec3 vPlace;
 in vec2 vAside;
-flat in vec3 vHalf;
+flat in vec4 vHalf;
 out vec4 outColor;
 uniform vec3 uEye;
 uniform float uBare, uUsual, uHeld, uShows;  // uBare: how many times brighter the sky itself is than what mirrors it shows; uHeld: less the darker the walls are (cameraFor); uShows: how bright light of one comes out
 ${SKY_LIVE}
 ${ON_GLASS}void main() {
+  lots();
   vec3 d = normalize(vPlace - uEye);
   bool day = uSunLit.g > 0.0;
   float held = 1.0;
   vec3 c = cloudySky(d);
   // No opening is of one white: towards the sun the clouds are thinner and the dust on the glass lights up, and away from it there still is a little sky to be seen.
   // And no pane lets through quite what the next one does: one was cleaned last week, and one is newer than the others.
-  if (day) c = daySeen(c, d, held) * exp2(1.3 * dot(vAside / vHalf.xy, normalize(uSunWay.xz))) * mix(vec3(1.0), vec3(0.80, 0.83, 0.855), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), 23.0)));
+  if (day) c = daySeen(c, d, held) * exp2(1.3 * dot(vAside / vHalf.xy, normalize(uSunWay.xz))) * mix(vec3(1.0), vec3(0.80, 0.83, 0.855), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), lot + 23.0)));
   // Nor is any at dusk of one blue: the last light lies on one side of it, and the other is nearly night already.
-  else c *= exp2(0.9 * dot(vAside / vHalf.xy, vec2(-0.94, -0.34)));
+  else c *= exp2(0.9 * dot(vAside / vHalf.xy, vec2(-0.94, -0.34)) - 0.4);
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), leaf = leafAt(vAside, 0.5 * wide);
   // Lit from below they would be stripes across a dark sky.

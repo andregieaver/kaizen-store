@@ -53,12 +53,13 @@ in vec2 vUv;
 out vec4 outColor;
 uniform vec4 uRoof[2], uRim, uBars;
 uniform vec2 uPanes;
-vec3 vHalf;
+vec4 vHalf;
 ${CHANCE}${ON_GLASS}
 float between(float v, vec2 at) { return smoothstep(-0.006, 0.006, v - at.x) * (1.0 - smoothstep(-0.006, 0.006, v - at.y)); }
 void main() {
   int i = vUv.x < 0.5 ? 0 : 1;
-  vHalf = vec3(uRoof[i].zw, i == 0 ? uPanes.x : uPanes.y);
+  vHalf = vec4(uRoof[i].zw, i == 0 ? uPanes.x : uPanes.y, i);
+  lots();
   vec2 at = (vec2(fract(2.0 * vUv.x), vUv.y) * 2.0 - 1.0) * (vHalf.xy + ${f(MARGIN)});
   float lets = between(at.x, vec2(uRim.x - vHalf.x, vHalf.x - uRim.y)) * between(at.y, vec2(uRim.z - vHalf.y, vHalf.y - uRim.w)) * (1.0 - between(at.x, uBars.xy));
   // The bar across that is nearest.
@@ -67,7 +68,7 @@ void main() {
   if (lets > 0.0) {
     // Each pane is as clean as it is.
     vec2 dirt = dirtAt(at, 0.013);
-    lets *= (1.0 - 2.0 * dirt.x) * (1.0 - dirt.y) * (1.0 - 0.9 * leafAt(at, 0.013)) * (0.9 + 0.3 * noise(vec3(at * 1.7, 31.0)));
+    lets *= (1.0 - 2.0 * dirt.x) * (1.0 - dirt.y) * (1.0 - 0.9 * leafAt(at, 0.013)) * (0.9 + 0.3 * noise(vec3(at * 1.7, lot + 31.0)));
   }
   outColor = vec4(max(lets, 0.0));
 }`;

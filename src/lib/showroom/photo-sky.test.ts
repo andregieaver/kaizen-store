@@ -118,7 +118,7 @@ describe("the roof's panes", () => {
   const uniform = () => ({ value: new THREE.Vector3() }) as THREE.IUniform;
   const skyOf = () => {
     let drawn = 0;
-    const sky = roofSky({ render: () => void (drawn += 1) } as never, { uEye: uniform(), uSkyLit: uniform(), uAfter: uniform(), uSunLit: uniform(), uSunWay: uniform(), uHaze: uniform(), uHazy: uniform(), uUsual: uniform(), uShows: uniform(), uHeld: { value: 1 } });
+    const sky = roofSky({ render: () => void (drawn += 1) } as never, { uOwn: { value: new THREE.Vector2(3, 8) }, uEye: uniform(), uSkyLit: uniform(), uAfter: uniform(), uSunLit: uniform(), uSunWay: uniform(), uHaze: uniform(), uHazy: uniform(), uUsual: uniform(), uShows: uniform(), uHeld: { value: 1 } });
     sky.glaze([glass(0), glass(-14)], roof, 2.7);
     return { sky, drawn: () => drawn };
   };
