@@ -94,6 +94,12 @@ export function drawnPieces(room: Pick<LitRoom, "pieces" | "size" | "spots">, wo
   });
 }
 
+/**
+ * How large the shader takes a piece to be. Paint goes over a whole work, so each part of one that was cut is told the size of all of it: told its own, it would have its brushwork and its varnish at
+ * another scale than the part beside it, and an edge between them.
+ */
+export const sizeTold = (p: Pick<DrawnPiece, "stuff" | "u" | "v" | "at">): Pair => (p.stuff === "work" ? [long(p.u) / p.at[2], long(p.v) / p.at[3]] : [long(p.u), long(p.v)]);
+
 /** A piece cut across its longer way: each half has its own part of the pattern and of the light. */
 function halves(piece: DrawnPiece, lies: boolean): DrawnPiece[] {
   const k = lies ? 0 : 1;

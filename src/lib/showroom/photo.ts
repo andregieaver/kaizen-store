@@ -44,7 +44,7 @@ import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, standNumbers, widensFor } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, sizeTold, standNumbers, widensFor } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
@@ -382,8 +382,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         disc.set([2 * s - 1, 2 * t - 1, p.hole], v * 3);
         info[v] = STUFFS.indexOf(p.stuff) + 64 * (p.work + 1);
         near.set(p.near, v * 4);
-        // A large work among many lamps is drawn in parts (drawnPieces): each is told how large the whole of it is, or its paint would lie on every part at another scale, with an edge between them.
-        sides.set(p.stuff === "work" ? [long(p.u) / p.at[2], long(p.v) / p.at[3]] : [long(p.u), long(p.v)], v * 2);
+        sides.set(sizeTold(p), v * 2);
       });
       index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
     });
