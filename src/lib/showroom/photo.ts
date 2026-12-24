@@ -13,7 +13,7 @@
 
 import * as THREE from "three";
 
-import { byHand, stuckOn } from "./by-hand";
+import { asDrawn, byHand } from "./by-hand";
 import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
 import { glassOf } from "./glass-pieces";
@@ -96,8 +96,8 @@ const ROUND_GAP = 250;
 const TURN = 40;
 const STANDS = 150;
 const WAITS = 1200;
-/** Whoever has the short programs of the look within so many milliseconds has its first long ones soon as well. An Apple device is hardly longer over those, any other many times as long. */
-const QUICK = { apple: 1500, others: 500 };
+/** Whoever has the short programs of the look within so many milliseconds has its first long ones soon as well. A Mac that was a second over them took nine to use the long ones for the first time. */
+const QUICK = 500;
 /** The small picture of what a dull floor mirrors is written in whole numbers (glsl/dull.ts). */
 const PACKED = { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
 
@@ -163,6 +163,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let gone = false;
   const plan = planFor(setup.phone);
   const programs = keep(programsOf(renderer, undefined, setup.leads));
+  const card = cardName(renderer);
+  const page = new THREE.Vector2();
+  /** Metal and Vulkan make their own code of a program for each number of looks that smooths the edges, and a walk would stand still for it. */
+  const coded = /Metal|Apple|Vulkan/.test(card);
+  /** With how many looks at each dot that is done in a picture of so many dots. There it goes by the page, of which the finest such picture has this share of the dots each way. */
+  const edges = (dots: number, share = 1) => plan.edges(coded ? renderer.getDrawingBufferSize(page).x * page.y * share ** 2 : dots);
 
   // ---------------------------------------------------------------- what every surface is drawn with
 
@@ -171,7 +177,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // Read dot for dot, and the same on every device: no smoothing, no smaller copies.
   const chances = keep(new THREE.DataTexture(dice(), DICE_SIDE, DICE_SIDE));
   chances.needsUpdate = true;
-  const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: plan.edges, fine: plan.mirrored.fine })) : null;
+  const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: (dots) => edges(dots, plan.garden), fine: plan.mirrored.fine })) : null;
   const four = () => Array.from({ length: SUNNY }, () => new THREE.Vector4());
   const uniforms = {
     ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenAt: setup.garden.at, uGardenLit: garden.lit, ...garden.mirrored } : {}),
@@ -439,7 +445,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
     // The strips on the ledges are seen in a mirror ceiling alone, and shine on nothing a visitor sees straight.
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
-    const told = hungNumbers(traced.spots, room.boxes.map((box, i) => ({ ...box, card: stuckOn(box, i) })), strips);
+    const told = hungNumbers(traced.spots, room.boxes.map(asDrawn), strips);
     room.works.forEach(({ cell }, i) => told.set([cell.u0, cell.v0], (i * HUNG_DOTS + 6) * 4 + 2));
     const lamps = Math.max(room.boxes.length, traced.spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
@@ -582,9 +588,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function use(material: THREE.Material, lot: number) {
     if (lot === 0) link();
     const { DULL, STILL, MIRRORS } = (material as THREE.RawShaderMaterial).defines;
-    const edges = moving?.samples ?? plan.edges(renderer.getDrawingBufferSize(size).x * size.y);
+    const walks = moving?.samples ?? edges(renderer.getDrawingBufferSize(page).x * page.y);
     // What the room looks like from its middle has no smoothed edges (lookRound).
-    for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [edges, 0] : [edges]) {
+    for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [walks, 0] : [walks]) {
       const since = performance.now();
       const stands = () => setup.leads() || performance.now() - walkedAt >= STANDS || performance.now() - since >= WAITS;
       do await later(setup.leads() ? 0 : TURN);
@@ -793,8 +799,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   });
   const plaster = pass(S.PLASTER_FRAGMENT, {});
   const cloudy = pass(S.CLOUDS_FRAGMENT, { uFrom: { value: null } });
-  const { uRoof, uPanes, uRim, uBars, uHigh, uSunWay } = uniforms;
-  const lets = pass(S.LETS_FRAGMENT, { uRoof, uPanes, uRim, uBars });
+  const { uRoof, uPanes, uRim, uBars, uHigh, uSunWay, uOwn } = uniforms;
+  const lets = pass(S.LETS_FRAGMENT, { uRoof, uPanes, uRim, uBars, uOwn });
   const patch = pass(S.PATCH_FRAGMENT, { uRoof, uHigh, uSunWay, uDisc: { value: null }, uLets: { value: null }, uHaze: { value: MOODS.daylight.haze } });
   const average = pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: nothing as THREE.Texture }, uShare: { value: 1 } });
   // Most cards add one picture to the sum of those before it by themselves: then that sum is held once, not twice.
@@ -920,8 +926,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let dullShot: THREE.WebGLRenderTarget | null = null; // the same but for the lamps, as it can be read between its dots
   let dullSoft: THREE.WebGLRenderTarget | null = null; // the same, as blurred as such a mirror shows it
   /** Whether the floor is one of those glsl/dull.ts takes care of. */
-  const dullLies = () => laid !== "mirror" && uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
-  /** Before a picture on the move: what the dull floor in it mirrors. */
+  const dullLies = () => laid === "mirror" || uniforms.uTone.value[STUFFS.indexOf("floor")].w >= DULL_FROM;
+  /** Before a picture on the move: what the dull floor in it mirrors, or a mirror floor. */
   function takeDull(camera: THREE.PerspectiveCamera, w: number, h: number) {
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
     if (!fits(dullShot, a, b)) {
@@ -1122,7 +1128,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.getDrawingBufferSize(size);
     // By steps of eight dots: a new picture to draw in is made only where the change is worth one.
     const [w, h] = share > 0.995 ? [size.x, size.y] : [size.x, size.y].map((dots) => Math.max(8, 8 * Math.round((dots * share) / 8)));
-    const samples = thrift ? 2 : plan.edges(w * h);
+    const samples = thrift && !coded ? 2 : edges(w * h);
     if (!fits(moving, w, h) || moving!.samples !== samples) {
       moving?.dispose();
       moving = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples, resolveDepthBuffer: false });
@@ -1140,9 +1146,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       lined = null;
     }
     if (roundDue && performance.now() - rounded > ROUND_GAP) lookRound();
-    if (dullLies() && there > 0) takeDull(camera, w, h);
     if (silvered()) sky.drift(clock(), inMirror);
     mirrorGarden(camera, new THREE.Vector2(w, h), thrift ? 0 : plan.mirrored.move);
+    if (dullLies() && there > 0) takeDull(camera, w, h);
     render(camera, moving!, scene);
     count = 0;
     stale = false;
@@ -1298,8 +1304,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const passes = begun.then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
-    const most = QUICK[/Metal|Apple/.test(cardName(renderer)) ? "apple" : "others"], since = performance.now();
-    return Promise.race([passes.then(() => performance.now() - since < most), later(most).then(() => false)]);
+    const since = performance.now();
+    return Promise.race([passes.then(() => performance.now() - since < QUICK), later(QUICK).then(() => false)]);
   });
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {

@@ -170,12 +170,12 @@ async function hangable(works: readonly ShowroomWork[], drawings: Map<string, Pr
 }
 
 /** The page's own fonts, which the room letters its wall and its plaques with: they must have arrived before it paints. */
-async function pageFonts(box: HTMLElement, italics: boolean): Promise<{ body: string; display: string }> {
+async function pageFonts(box: HTMLElement): Promise<{ body: string; display: string }> {
   const body = getComputedStyle(box).fontFamily || "system-ui, sans-serif";
   const heading = box.querySelector("h2");
   const display = (heading && getComputedStyle(heading).fontFamily) || body;
   try {
-    const wanted = [`500 200px ${display}`, `500 31px ${body}`, `600 25px ${body}`, `400 25px ${body}`, ...(italics ? [`italic 400 25px ${body}`] : [])].map((font) => document.fonts.load(font));
+    const wanted = [`500 200px ${display}`, `500 31px ${body}`, `600 25px ${body}`, `400 25px ${body}`].map((font) => document.fonts.load(font));
     await Promise.race([Promise.all(wanted), wait(1800)]);
   } catch {
     // The fallback fonts will do.
@@ -302,7 +302,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
       if (!made) {
         const [engine, hanging] = await Promise.all([import("@/lib/showroom/room"), hangable(works, drawings.current)]);
         if (hanging.length === 0) throw new Error("No work's picture could be read.");
-        const fonts = await pageFonts(box, lightAt !== null);
+        const fonts = await pageFonts(box);
         const canvas = stage.current;
         if (!live() || room.current || !canvas) return;
         made = engine.createRoom(canvas, {

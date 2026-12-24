@@ -15,6 +15,9 @@ export const PLANK = (() => {
   return { half: [wide / 2, BENCH.thick / 2, BENCH.half[1]], each: wide + BENCH.air, high: SEAT_HIGH + 0.025 - BENCH.thick / 2 };
 })();
 
+/** The ceiling of a passage lined with lacquer: how rough its paint is, and how much of what a surface as rough as that would mirror it gives back. */
+export const LID = { rough: 0.36, sends: 0.35 };
+
 export const WOOD = /* glsl */ `
 // Oak's pores: short dark strokes along the grain, in bands, finer than the scan holds them. at: along the grain and across it. Seen from further off they are gone, and the wood is as light as it was.
 float pores(vec2 at, float seed, float wide) {
@@ -172,10 +175,11 @@ void seatNear(inout Face s, vec3 p, vec3 n, float wide) {
 // Black lacquer sprayed on panels, each hung by itself: it mirrors as sharply as a piano, and like one never quite straight. at: along the passage and up, or across it and along.
 void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   bool over = abs(n.y) > 0.5;
+  // Overhead the panels are only painted, a satin black. Lacquered, they showed whoever stood in a room the work on the far wall once more, upside down over itself, as if the house were built wrong.
+  if (over) { s.rough = ${f(LID.rough)}; s.tone *= ${f(LID.sends)}; }
   vec2 q = over ? at.yx : at;
-  float panel = floor(q.x / ${f(PANEL_WIDTH)}), in_ = q.x - panel * ${f(PANEL_WIDTH)}, side = over ? 3.0 : n.x > 0.0 ? 1.0 : 2.0;
+  float panel = floor(q.x / ${f(PANEL_WIDTH)}), in_ = q.x - panel * ${f(PANEL_WIDTH)}, side = n.x > 0.0 ? 1.0 : 2.0;
   float seam = min(in_, ${f(PANEL_WIDTH)} - in_);
-  vec3 a = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 0.0, -n.x), b = over ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
   // Seen along the passage a dot covers far more of a panel than its breadth: a joint is told by that, or it breaks up into dashes.
   vec3 V = normalize(uEye - p);
   float slant = V.z / max(dot(V, n), 0.02), covers = near ? wide * sqrt(1.0 + slant * slant) : wide;
@@ -187,7 +191,7 @@ void lacquerFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide, bool near) {
     // The edges at a joint are eased, and close by they catch a line of light.
     lean.x += sign(in_ - ${f(PANEL_WIDTH / 2)}) * 0.4 * (1.0 - smoothstep(0.0006, 0.002, seam)) * (1.0 - smoothstep(0.0006, 0.0016, covers));
   }
-  s.n = normalize(n + lean.x * a + lean.y * b);
+  s.n = normalize(n + vec3(0.0, lean.y, -lean.x * n.x));
   // Between two panels is nothing but dark. A dot that has a share of it mirrors that much less, but as sharply as ever (main() reads its share off the tone):
   // dulled by a trace it would lose its picture on the move, and leave a black dash.
   float gap = (1.0 - smoothstep(0.0006, 0.0006 + max(0.0006, covers), seam)) * min(1.0, 0.0012 / max(covers, 0.0012));
