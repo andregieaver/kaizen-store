@@ -56,7 +56,7 @@ void wallMet(inout Face s, vec3 p, float wide) {
   float deep = atDoor(p, on), rim = min(${f(LEAF.wide / 2)} - abs(on.x), ${f(LEAF.high)} - on.y), under = SKIRT_HIGH - p.y;
   // The nearest line: how far off it is, how broad, and how much of the light it takes, or gives.
   vec3 edge_;
-  if (rim > ${f(-LEAF.frame)} && deep > 0.0004 && deep < ${f(LEAF.proud + 0.001)}) edge_ = rim > 0.0 ? vec3(rim, 0.0040, 0.94) : vec3(rim + ${f(LEAF.frame)}, 0.0022, 0.3);
+  if (rim > ${f(-LEAF.frame)} && deep > 0.0004 && deep < ${f(LEAF.proud + 0.001)}) edge_ = rim > 0.0002 ? vec3(rim, 0.0040, 0.94) : vec3(rim + ${f(LEAF.frame)}, 0.0022, 0.3);
   else if (under > -0.0005) edge_ = p.y < under ? vec3(p.y, 0.0022, 0.8) : vec3(under, ${f(BOARD.round)}, -0.3);
   else return;
   s.tone *= 0.96 * (1.0 - edge_.z * line(edge_.x, edge_.y, wide));
