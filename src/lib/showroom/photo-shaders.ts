@@ -769,8 +769,8 @@ void main() {
     {
       clear = clear && k == passed;
       vec2 r = mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572) + float(k) * vec2(0.31, 0.67);
-      // Each by its own chance, the dots of a floor would leave the smear of a lit wall like sandpaper. So there all of a picture stray alike, but for a hair: without that hair one saw the wall as many times over as there are pictures.
-      r = first && OF == ${id("floor")} ? clamp(fract(r) + 0.03 * (shift - 0.5), 0.0, 0.999) : fract(shift + r);
+      // Each by its own chance, the dots of a floor would leave the smear of a lit wall like sandpaper; and straying all alike, one saw its edge as many times over as there are pictures. So sixteen neighbours share the looks out between them.
+      r = first && OF == ${id("floor")} ? fract(r + 0.25 * mod(floor(gl_FragCoord.xy), 4.0) + 0.04 * shift) : fract(shift + r);
       bool handed = APART && first;  // how much of it is seen is the large picture's to say
       float sent = uRest < 0.5 || first ? sends(f0, rough * sqrt(upright), clamp(dot(n, v), 0.0, 1.0)) : 0.0, dust = 0.0;
       // What is duller than a floor shows nothing of the room that a walk would miss: only how light it is there, and the lamps. A dull floor has both in a picture of its own.
