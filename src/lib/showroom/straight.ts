@@ -8,6 +8,7 @@ import { facing } from "./light-map";
 import type { LitRoom, Piece } from "./light-map";
 import { GLAZING, PROUD, REVEAL, WELL_DEEP } from "./options";
 import type { Pair, RoomBench, Triple } from "./options";
+import { asHung } from "./slats";
 import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
 import type { HungBox, Leaf, SpotLamp, Stuff } from "./solid";
 
@@ -88,7 +89,7 @@ export function drawnPieces(room: Pick<LitRoom, "pieces" | "size" | "spots">, wo
     if ((lamps.length > LAMPS || close.length > WORKS) && piece.hole < 0 && Math.max(long(piece.u), long(piece.v)) > 0.2) return halves(piece, lies).flatMap(listed);
     return [{ ...piece, near: [packed(lamps, 0), packed(lamps, 3), packed(lamps, 6), packed(close, 0)] }];
   };
-  return room.pieces.flatMap((piece) => {
+  return asHung(room.pieces).flatMap((piece) => {
     const whole: DrawnPiece = { ...piece, lit: piece.rect ? lightPlace(piece.rect, room.size) : [0, 0, 0, 0], near: [0, 0, 0, 0] };
     return live.has(piece.stuff) ? listed(whole) : [whole];
   });

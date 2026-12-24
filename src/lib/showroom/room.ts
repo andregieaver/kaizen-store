@@ -27,7 +27,7 @@ import { buildHanging, buildShell } from "./room-build";
 import { gardenSite } from "./garden-site";
 import { roomFinish } from "./room-finish";
 import { roomGlass } from "./room-glass";
-import { cardName, quickestOf, timedParts } from "./room-timed";
+import { cardName, pictureClock, quickestOf, smoothness, timedParts } from "./room-timed";
 import type { BlindRow, Building, RoofBuilt } from "./room-build";
 
 const { clamp, lerp, degToRad, smoothstep } = THREE.MathUtils;
@@ -879,7 +879,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   let active = true;
   let frameAsked = 0;
-  let lastFrame = 0;
+  const clock = pictureClock();
   let level = options.quality === "low" ? LEVELS.length - 1 : 0;
   let atRest = false; // the picture on show is the one drawn at rest, as sharp as this device draws one in good time
   let restLevel = 0; // the step that picture was drawn at
@@ -1117,7 +1117,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     } else if (tooWeak(alone * PHOTO_REST.dearer, ratioAt(LEVELS[level]) / ratioAt(LEVELS[photoRest()]))) photo.hopeless();
     if (garden) garden.group.visible = shown;
     recent = [];
-    lastFrame = 0;
+    clock.rests();
     setup.onLevel?.(describe());
   }
 
@@ -1393,7 +1393,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       restTimer = 0;
     }
     if (!drawable()) {
-      lastFrame = 0;
+      clock.rests();
       restTimer = window.setTimeout(invalidate, 20);
       return;
     }
@@ -1405,15 +1405,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     // The photoreal look comes on without what the room mirrors: with that in it, and nobody on the way, it is timed again before its pictures at rest. A slow device would walk with too many dots.
     if ((tuneAsked || (photo.untimed() && !glide && !pointer.held())) && firstDrawn) tune();
-    // `lastFrame` is cleared whenever the room comes to rest, so a gap here is one frame after another.
-    const gap = lastFrame ? now - lastFrame : 0;
-    lastFrame = now;
+    // The clock is told whenever the room comes to rest, so a gap here is one frame after another. The smoothness reading has all of them.
+    const gap = clock.next(now);
+    if (measuring && gap > 0) measuring.frames.push(gap);
     if (afterPicture) {
       afterPicture = false; // the frame before this one also took the passage's picture: not a fair count
     } else if (gap > 0 && gap < 1000) {
       recent.push(gap);
       if (recent.length > 90) recent.shift();
-      if (measuring) measuring.frames.push(gap);
     } else {
       recent = [];
     }
@@ -1559,17 +1558,17 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     }
     if (moving || measuring || pointer.held()) invalidate();
     else if (adding) {
-      lastFrame = 0;
+      clock.rests();
       const wait = atRest ? photo.wait() : 0;
       if (wait > 0) restTimer = window.setTimeout(invalidate, wait);
       else invalidate();
     } else if (photo.on()) {
-      lastFrame = 0;
+      clock.rests();
       // The clouds and the garden go on by themselves: the finished picture is shown again with them anew.
       const wait = photo.lives(camera);
       if (wait > 0) restTimer = window.setTimeout(invalidate, Math.max(wait, calm()));
     } else {
-      lastFrame = 0;
+      clock.rests();
       if (later > 0) restTimer = window.setTimeout(invalidate, later);
       else if (options.quality === "auto" && level > 0) restTimer = window.setTimeout(rest, REST_WAIT);
       skyWait();
@@ -1631,28 +1630,22 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     await moveTo(viewOfArrival(), { instant: true });
     measuring = { frames: [], start: performance.now() };
     recent = [];
-    lastFrame = 0;
+    clock.rests();
     const still = setup.reducedMotion;
     setup.reducedMotion = false;
     for (const index of stops) await moveTo(viewOfWork(index), { length: 1300 });
     await moveTo(viewOfArrival(), { length: 1300 });
     setup.reducedMotion = still;
-    const frames = measuring.frames.slice().sort((a, b) => a - b);
+    const { frames } = measuring;
     const seconds = (performance.now() - measuring.start) / 1000;
     const parts = partsOf();
     measuring = null;
     focused = beforeFocus;
     await moveTo(before, { instant: true });
-    const total = frames.reduce((sum, value) => sum + value, 0);
-    const part = (share: number) => (frames.length ? frames[Math.min(frames.length - 1, Math.floor(share * frames.length))] : 0);
     return {
       ...describe(),
-      frames: frames.length,
+      ...smoothness(frames),
       seconds,
-      average: frames.length ? 1000 / (total / frames.length) : 0,
-      usual: part(0.5),
-      slow: part(0.95),
-      slowest: frames.length ? frames[frames.length - 1] : 0,
       card: cardName(renderer),
       screenRatio: window.devicePixelRatio || 1,
       parts,
@@ -1838,7 +1831,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   function setActive(on: boolean) {
     active = on;
     if (on) {
-      lastFrame = 0;
+      clock.rests();
       invalidate();
     } else {
       if (frameAsked) cancelAnimationFrame(frameAsked);
@@ -1866,6 +1859,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     photo.dispose();
     kept?.dispose();
     canvas.removeEventListener("webglcontextlost", onLost);
+    clock.dispose();
     clearBuild();
     for (const picture of pictures.values()) {
       for (const held of picture.textures.values()) held.dispose();

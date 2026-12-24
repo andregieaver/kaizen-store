@@ -45,8 +45,8 @@ describe("which works get the strokes of a brush (D1080)", () => {
   });
 
   it("are those whose words say oil or the like, though they be black and white", () => {
-    for (const words of ["Oil on linen", "Olje på lerret", "Oliemaleri", "Öl auf Leinwand", "Ölgemälde", "Huile sur toile", "Óleo sobre lienzo", "Olio su tela", "Olej na plátně", "Öljy kankaalle", "Acrylic on board", "Akryl på duk", "Acrílico"]) expect(saysPainted(["Untitled", words]), words).toBe(true);
-    for (const words of ["Print of an oil painting", "Soil and boiler", "Linocut", "Olivia", "Öland, vinter"]) expect(saysPainted([words]), words).toBe(false);
+    for (const words of ["Oil on linen", "Olje på lerret", "Oliemaleri", "Öl auf Leinwand", "Ölgemälde", "Huile sur toile", "Óleo sobre lienzo", "Olio su tela", "Olej na plátně", "Öljy kankaalle", "Acrylic on board", "Akryl på duk", "Acrílico", "Tempera on panel", "Oljemaleri", "Olieverf op doek", "Oliemålning", "Acrylic on plexiglass"]) expect(saysPainted(["Untitled", words]), words).toBe(true);
+    for (const words of ["Print of an oil painting", "Soil and boiler", "Linocut", "Olivia", "Öland, vinter", "Oljeplattform i Nordsjøen", "Oil rig at dawn", "Temperature", "Temperament", "Photograph on acrylic glass", "Under Acrylglas"]) expect(saysPainted([words]), words).toBe(false);
   });
 
   it("hang without a pane as it suits them, where a print has one, and behind glass where the owner says so", () => {

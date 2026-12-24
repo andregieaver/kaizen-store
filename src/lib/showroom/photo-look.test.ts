@@ -201,8 +201,9 @@ describe("the photoreal look's camera", () => {
     expect(look(level).lights.strips[1]).toBeGreaterThan(0);
     for (let at = level; at < 1; at += 0.05) expect(look(at + 0.05).passage[1]).toBeGreaterThan(look(at).passage[1]);
     look(1).passage.forEach((part, i) => expect(part).toBeCloseTo(look(1).lights.strips[i], 9));
-    // Oak slats have a breath of it from the start, as the ledges have.
-    expect(look(level, "slats").passage).toEqual(look(level, "slats").lights.strips);
+    // Behind oak slats nobody has them on by day. In the evening a breath of it is there from the start, as on the ledges.
+    expect(look(level, "slats").passage).toEqual(mood === "daylight" ? [0, 0, 0] : look(level, "slats").lights.strips);
+    look(1, "slats").passage.forEach((part, i) => expect(part).toBeCloseTo(look(1, "slats").lights.strips[i], 9));
   });
 
   it("lets a dimmer be felt evenly, and leaves a lamp that is off without light", () => {
