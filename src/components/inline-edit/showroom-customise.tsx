@@ -593,7 +593,10 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   <Choices quiet legend={w.frames} name="frames" options={SHOWROOM_FRAMES.map((value) => ({ value, label: w.frameKinds[value] }))} {...named("frames", "black")} />
                   {/* A canvas without a frame has no glass to choose (D1074). */}
                   {look.frames !== "canvas" && (
-                    <Choices legend={w.surface} name="surface" options={SHOWROOM_SURFACES.map((value) => ({ value, label: w.surfaces[value] }))} {...named("surface", "glass")} />
+                    <>
+                      <Choices legend={w.surface} name="surface" options={SHOWROOM_SURFACES.map((value) => ({ value, label: w.surfaces[value] }))} {...named("surface", "suits")} />
+                      <p>{w.surfaceHint}</p>
+                    </>
                   )}
                   {canvasHangs && (
                     <Choices legend={w.canvasEdge} name="canvasEdge" options={SHOWROOM_CANVAS_EDGES.map((value) => ({ value, label: w.canvasEdges[value] }))} {...named("canvasEdge", "picture")} />

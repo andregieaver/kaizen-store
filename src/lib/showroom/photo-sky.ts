@@ -91,7 +91,7 @@ export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: S
       return panes.some(({ mesh }) => mesh.visible);
     },
     // In a night sky there is nothing whose going anybody would see.
-    moves: () => uniforms.uClouds.value !== null && (uniforms.uSunLit.value.y > 0 || uniforms.uAfter.value.x > DUSK),
+    moves: () => uniforms.uClouds.value !== null && (uniforms.uSunLit.value.y > 0 || uniforms.uAfter.value.x > DUSK * uniforms.uHeld.value),
     draw(camera, _target, clock) {
       drift(clock, uniforms);
       renderer.render(scene, camera);

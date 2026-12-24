@@ -118,7 +118,7 @@ describe("the roof's panes", () => {
   const uniform = () => ({ value: new THREE.Vector3() }) as THREE.IUniform;
   const skyOf = () => {
     let drawn = 0;
-    const sky = roofSky({ render: () => void (drawn += 1) } as never, { uEye: uniform(), uSkyLit: uniform(), uAfter: uniform(), uSunLit: uniform(), uSunWay: uniform(), uHaze: uniform(), uHazy: uniform(), uUsual: uniform(), uShows: uniform(), uHeld: uniform() });
+    const sky = roofSky({ render: () => void (drawn += 1) } as never, { uEye: uniform(), uSkyLit: uniform(), uAfter: uniform(), uSunLit: uniform(), uSunWay: uniform(), uHaze: uniform(), uHazy: uniform(), uUsual: uniform(), uShows: uniform(), uHeld: { value: 1 } });
     sky.glaze([glass(0), glass(-14)], roof, 2.7);
     return { sky, drawn: () => drawn };
   };
@@ -138,11 +138,14 @@ describe("the roof's panes", () => {
     sky.uniforms.uSunLit.value.set(0, 0, 0);
     sky.uniforms.uAfter.value.set(...lookOf("evening").afterglow);
     expect(sky.outside.moves()).toBe(true);
-    // Behind tinted glass and over dark walls, too (`works` in photo-look.ts goes no lower).
-    sky.uniforms.uAfter.value.set(...lookOf("evening", "tinted").afterglow).multiplyScalar(0.555);
-    expect(sky.outside.moves()).toBe(true);
-    sky.uniforms.uAfter.value.set(...lookOf("spotlight").afterglow);
-    expect(sky.outside.moves()).toBe(false);
+    // Behind tinted glass and over the darkest walls, too (`works` in photo-look.ts goes no lower than the second), and at night over neither.
+    for (const works of [1, 2 ** (-0.85 * 2.3)]) {
+      sky.uniforms.uHeld.value = works;
+      sky.uniforms.uAfter.value.set(...lookOf("evening", "tinted").afterglow).multiplyScalar(works);
+      expect(sky.outside.moves()).toBe(true);
+      sky.uniforms.uAfter.value.set(...lookOf("spotlight").afterglow).multiplyScalar(works);
+      expect(sky.outside.moves()).toBe(false);
+    }
   });
 
   it("know how long the panes of their own opening are, which the bars and the dust along them go by", () => {

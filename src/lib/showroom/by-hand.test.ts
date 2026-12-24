@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { ASIDE, BY_EYE, byHand, LEANS, stuckOn } from "./by-hand";
-import type { Pair, Triple } from "./options";
+import { ASIDE, BY_EYE, byHand, DEEPER, LEANS, OFF, stuckOn, TOP, TURNED, WIDER } from "./by-hand";
+import { FRAMES, type Pair, type Triple } from "./options";
 import type { HungBox } from "./solid";
 
 const hung = (half: Pair): HungBox => ({ at: [1, 1.5, -3], x: [0.6, 0, 0.8], half, deep: [0.02, 0.05], open: null, card: [0.7, -0.4], sheet: half });
@@ -12,13 +12,13 @@ const out = ({ x }: HungBox, [a, , c]: Triple) => -x[2] * a + x[0] * c;
 describe("a work as somebody hung it (D1080)", () => {
   it("is turned round its own middle, by no more than one sees at a second look, and never into its wall", () => {
     for (const half of [[0.2, 0.3], [0.5, 0.6], [1.4, 1.2]] as Pair[]) {
-      const work = hung(half);
+      const [work, most] = [hung(half), Math.min(2 * half[1] * LEANS, TOP) + OFF];
       for (let i = 0; i < 40; i += 1) {
         for (const [s, t] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
           const by = byHand(work, i, "frame", place(work, s * half[0], t * half[1], 0.05));
           expect(out(work, by)).toBeGreaterThanOrEqual(-1e-12);
-          expect(out(work, by)).toBeLessThanOrEqual(2 * half[1] * LEANS + 1e-12);
-          expect(Math.hypot(...by)).toBeLessThan(ASIDE + 2 * half[1] * LEANS);
+          expect(out(work, by)).toBeLessThanOrEqual(most + 1e-12);
+          expect(Math.hypot(...by)).toBeLessThan(ASIDE + most);
         }
         const [a, b, c] = byHand(work, i, "work", place(work, 0, 0, 0.04));
         expect(Math.hypot(a, b, c)).toBeCloseTo(Math.abs(out(work, [a, b, c])), 9);
@@ -30,7 +30,7 @@ describe("a work as somebody hung it (D1080)", () => {
     const work = hung([0.4, 0.5]);
     const corner = place(work, 0.4, 0.5, 0.05);
     const turned = Array.from({ length: 12 }, (_, i) => byHand(work, i, "frame", corner)[1]);
-    expect(new Set(turned.map((v) => v.toFixed(5))).size).toBe(12);
+    expect(new Set(turned.map((v) => v.toFixed(6))).size).toBe(12);
     expect(turned.some((v) => v > 0) && turned.some((v) => v < 0)).toBe(true);
     const labels = Array.from({ length: 12 }, (_, i) => stuckOn(work, i));
     expect(new Set(labels.map(([, up]) => up.toFixed(5))).size).toBe(12);
@@ -40,6 +40,44 @@ describe("a work as somebody hung it (D1080)", () => {
       const [from, by] = [place(work, ...work.card, 0.003), byHand(work, i, "card", place(work, ...work.card, 0.003))];
       place(work, right, up, 0.003).forEach((v, k) => expect(from[k] + by[k]).toBeCloseTo(v, 9));
     });
+  });
+
+  it("has a label that was stuck on straight, but one in three in a hurry", () => {
+    const work = hung([0.4, 0.5]);
+    // How much higher one end of it is than the other.
+    const askew = Array.from({ length: 60 }, (_, i) => {
+      const [left, right] = [-0.085, 0.085].map((far) => byHand(work, i, "card", place(work, work.card[0] + far, work.card[1], 0.003))[1]);
+      return Math.abs(right - left);
+    });
+    expect(Math.max(...askew)).toBeLessThan(0.003);
+    const seen = askew.filter((high) => high > 0.17 * TURNED.card).length;
+    expect(seen).toBeGreaterThan(6);
+    expect(seen).toBeLessThan(24);
+  });
+
+  it("has a frame of its own size: a little wider and deeper than its light was reckoned with, and never less, or the wall behind would show", () => {
+    const { bar } = FRAMES.oak;
+    const bare = hung([0.4, 0.5]);
+    const framed: HungBox = { ...bare, open: { half: [0.4 - bar, 0.5 - bar], sunk: 0.04 }, sheet: [0.4 - bar - 0.003, 0.5 - bar - 0.003] };
+    const own = Array.from({ length: 12 }, (_, i) => {
+      // Two outer corners and an inner one, on its face, and the outer one where it meets the wall: without what turns and leans the whole of it.
+      const [left, right, inner, back] = ([[-0.4, 0.1, 0.05], [0.4, 0.1, 0.05], [0.4 - bar, 0.1, 0.05], [0.4, 0.1, 0.02]] as Triple[]).map((at) => {
+        const [now, plain] = [framed, bare].map((work) => byHand(work, i, "frame", place(work, ...at)));
+        return now.map((v, k) => v - plain[k]) as Triple;
+      });
+      const [wide, deep] = [out(framed, right), Math.hypot(...inner)];
+      expect(Math.hypot(...left)).toBeCloseTo(Math.hypot(...right), 9);
+      const more = Math.sqrt(Math.hypot(...right) ** 2 - wide ** 2);
+      expect(more).toBeGreaterThanOrEqual(0);
+      expect(more).toBeLessThanOrEqual(WIDER * bar * 1.01);
+      expect(wide).toBeCloseTo(deep, 9);
+      expect(deep).toBeLessThanOrEqual(DEEPER);
+      expect(Math.abs(out(framed, back))).toBeLessThan(1e-9);
+      return `${(more * 1000).toFixed(1)} ${(deep * 1000).toFixed(1)}`;
+    });
+    expect(new Set(own).size).toBe(12);
+    // With a mount in it, and without a frame, all is left as it is.
+    for (const work of [{ ...framed, sheet: [0.29, 0.39] as Pair }]) expect(byHand(work, 3, "frame", place(work, 0.4, 0.1, 0.05))).toEqual(byHand(bare, 3, "frame", place(bare, 0.4, 0.1, 0.05)));
   });
 
   it("leaves its lamp where it is", () => {
