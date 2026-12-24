@@ -39,7 +39,7 @@ import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
 import { roofSky, sunBy } from "./photo-sky";
-import { kitsOf, programsOf } from "./programs";
+import { fence, kitsOf, programsOf } from "./programs";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
@@ -91,6 +91,12 @@ const OUTSIDE_GAP = 60;
 const GLOW_GAP = 800;
 /** While the owner drags a slider the room is looked at anew from its middle no more often than this. */
 const ROUND_GAP = 250;
+/** Milliseconds for the page between the first uses of two programs; for how long the visitor has to have stood still before one; and how long one waits for that. */
+const TURN = 40;
+const STANDS = 150;
+const WAITS = 1200;
+/** The small picture of what a dull floor mirrors is written in whole numbers (glsl/dull.ts). */
+const PACKED = { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
 
 /** What the room mirrors comes into its picture within so many milliseconds, and the look itself over the ordinary one. */
 const COMES = 330;
@@ -519,12 +525,47 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   }
   let stickers: { many: THREE.InstancedMesh; mesh: THREE.InstancedMesh }[] = [];
 
+  let walkedAt = -Infinity; // when the visitor moved last
+  const triangle = keep(new THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>(keep(new THREE.BufferGeometry()), nearMaterial, 1));
+  triangle.frustumCulled = false;
+  triangle.setMatrixAt(0, new THREE.Matrix4());
+  for (const [name, n] of Object.entries({ position: 3, uv: 2, normal: 3, at: 2, light: 2, disc: 3, info: 1, near: 4, size: 2, beyond: 3, askew: 3 })) triangle.geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+  triangle.geometry.getAttribute("position").array.set([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
+  const later = (time: number) => new Promise((go) => setTimeout(go, time));
+  /**
+   * Uses a program for the first time, for a single dot. Only then does the graphics card make its own code of it, and nothing new is shown
+   * meanwhile: on a Mac for a second, when the look came on with all of its programs at once. So each is used by itself before the look needs
+   * it, and while the visitor stands still, if they do. The code is made for one kind of picture alone: this one is as the real ones are.
+   */
+  async function use(material: THREE.Material, lot: number) {
+    const { DULL, STILL, MIRRORS } = (material as THREE.RawShaderMaterial).defines;
+    const edges = moving?.samples ?? plan.edges(renderer.getDrawingBufferSize(size).x * size.y);
+    // What the room looks like from its middle has no smoothed edges (lookRound).
+    for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [edges, 0] : [edges]) {
+      const since = performance.now();
+      do await later(TURN);
+      while (!gone && performance.now() - walkedAt < STANDS && performance.now() - since < WAITS);
+      if (gone) return;
+      const into = new THREE.WebGLRenderTarget(1, 1, DULL ? PACKED : { type: THREE.HalfFloatType, samples });
+      triangle.material = material;
+      renderer.setRenderTarget(into);
+      renderer.render(triangle, flatCamera);
+      renderer.setRenderTarget(null);
+      into.dispose();
+      const done = fence(renderer);
+      while (!done()) await later(TURN / 2);
+    }
+  }
   // One material for each program is kept for as long as the look is: whatever is hung later finds its own made.
-  const kits = kitsOf(programs, (of: Kind, lot) => {
-    const all = lotsOf(of, groups)[lot].map((words) => surface(words));
-    if (lot === 0) all.push(...[true, false].map((many) => letter(nothing, [1, 1, 1], many, -1, of)));
-    return all.map(keep);
-  });
+  const kits = kitsOf(
+    programs,
+    (of: Kind, lot) => {
+      const all = lotsOf(of, groups)[lot].map((words) => surface(words));
+      if (lot === 0) all.push(...[true, false].map((many) => letter(nothing, [1, 1, 1], many, -1, of)));
+      return all.map(keep);
+    },
+    use,
+  );
   let there = 0; // the last lot of its programs that is there for the room as it is
   let asked: Promise<boolean> | null = null; // the one after it
   let trying = false; // a picture is timed, and nothing is to be begun beside it
@@ -820,7 +861,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
     if (!fits(dullShot, a, b)) {
       for (const target of [dullMet, dullShot, dullSoft]) target?.dispose();
-      dullMet = new THREE.WebGLRenderTarget(a, b, { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      dullMet = new THREE.WebGLRenderTarget(a, b, PACKED);
       dullShot = new THREE.WebGLRenderTarget(a, b, { count: 2, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
       dullShot.textures[1].format = THREE.RGFormat;
       dullSoft = new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -1235,7 +1276,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     paint,
     wear,
     picture,
-    move,
+    move(...how: Parameters<typeof move>) {
+      walkedAt = performance.now();
+      move(...how);
+    },
     /** A walk's picture for nobody to see: it is timed (`walks` in `photo-room.ts`), so no more programs are begun beside it. */
     tried(...how: Parameters<typeof move>) {
       trying = true;
