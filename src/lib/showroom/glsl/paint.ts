@@ -95,8 +95,9 @@ void lidded(inout Face s, vec3 p, float wide) {
   if (abs(off) < 0.03 + wide) s.tone *= 1.0 - 0.55 * (1.0 - smoothstep(0.0006, 0.0006 + blur, abs(off))) * min(1.0, 0.0013 / max(wide, 0.0013));
 }
 // The sides of the well under the roof's glass. Nobody has painted them since the glass was put in: they are greyer than the ceiling, dusty under the frame, and where a bar ends on them
-// water has run down from it, once and long ago. All in that light they would be nothing but white. By day it loses a third on its way down. In the evening the room lights them from
-// below: they are darkest under the frame, and hardly anything of their stains is seen.
+// water has run down from it, once and long ago. All in that light they would be nothing but white. By day it loses half on its way down. In the evening the room lights them from
+// below: they are darkest under the frame, and hardly anything of their stains is seen. Of the trowel's marks hardly more than a trace: in light this bright they were taken for marble, or
+// for a pattern laid over it.
 void wellNear(inout Face s, vec3 p, vec3 n, float wide) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w + 0.01 ? 1 : 0;
   vec4 roof = uRoof[i];
@@ -107,7 +108,7 @@ void wellNear(inout Face s, vec3 p, vec3 n, float wide) {
   // slope between them was no number, both long sides counted as burnt out, and a dark wall mirrored them on a walk as two pale patches.
   float day = uSunLit.g > 0.0 ? 1.0 : 0.25, cloud = day * (textureLod(uPlaster, vec2(at.x / 1.9 + some, p.y / 1.1), log2(1.0 + 930.0 * wide)).b - 0.5);
   float off = at.x - bar * at.y + 0.03 * cloud, ran = day * exp(-off * off / 0.0006) * max(1.0 - under / (0.5 * some), 0.0);
-  s.tone *= (day > 0.5 ? 1.0 - 0.34 * smoothstep(0.06, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under)) * (0.72 + 0.43 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - ran * vec3(0.14, 0.2, 0.28));
+  s.tone *= (day > 0.5 ? 1.0 - 0.5 * smoothstep(0.03, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under)) * (0.72 + 0.1 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - ran * vec3(0.14, 0.2, 0.28));
 }
 // Where on its wall or ceiling a place lies, and which that is: none is painted quite like the next. cloud: how its paint is a little lighter here and darker there.
 vec2 onWall(vec3 p, vec3 n, out float side, out vec2 cloud) {
