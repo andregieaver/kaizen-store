@@ -4,13 +4,13 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
 import { BLOCK, BLOCKS_LONG, BOARD, BOXES, CUTS, FLOOR, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
-import { FRAMES, outerSize, planHanging } from "./hanging";
+import { benchesOf, FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
 import type { RoomOptions, Triple } from "./options";
 import { amounts, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { BENCH, benchesOf } from "./solid";
+import { BENCH } from "./solid";
 
 /**
  * The floors of the photoreal look (D1080). What lies on them is worked out in the shader, for every dot: its own words are run here without a
