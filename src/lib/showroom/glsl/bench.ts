@@ -234,7 +234,7 @@ void main() {
 #else
   float shut = (top ? clearOf(vOn, high, d * own, 0.5) : open) * shown;
   sum += tint * mix(2.5 * tone * L, roundSeen(p, d + 0.14 * faces, leather ? 1.0 : 0.3, 0.62 * min(L, vec3(uUsual))) * (leather ? mix(1.0, uBlack, smoothstep(0.0, 0.5, d.y)) : 1.0), shut) * sends(f0, rough, clamp(dot(faces, V), 0.0, 1.0));
-  sum += tint * gleams(p, V, faces, clamp(rough, 0.1, 0.36), f0) * shut;
+  sum += tint * gleams(p, V, faces, clamp(rough, 0.1, 0.36), f0, wide) * shut;
 #endif
   if (leather) sum *= uBlack;
   outColor = vec4(pressed(clamp(sum, vec3(0.0), vec3(200.0))), 0.0);

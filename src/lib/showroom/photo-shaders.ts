@@ -222,10 +222,7 @@ void main() {
 
 /** How near everything is, before any of it is painted. */
 export const NEAR_FRAGMENT = /* glsl */ `
-precision highp float;
-in vec2 vDisc;
-flat in float vHole;
-void main() { if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; } }`;
+void main() {}`;
 
 /** What no ray looks for the room from, on a walk or at rest: paint, and the satin ceiling of a passage lined with lacquer. They show only how light it is where the look goes. */
 const UNSOUGHT = `(${is("wall", "ceiling")} || ${is("lacquer")} && lid)`;
@@ -292,7 +289,6 @@ const int OF = ${id("floor")};
 #endif
 
 void main() {
-  if (vHole >= 0.0) { float r = length(vDisc); if (r > 1.0 || r < vHole) discard; }
   if (APART && !dullFloor(vStuff)) discard;
   vec3 V = normalize(uEye - vPlace), N = normalize(vNormal);
   float far = distance(uEye, vPlace), wide = far * uDot;
@@ -677,7 +673,7 @@ void main() {
     if (!first && shines(stuff)) {
       // One ray in many thousands from a matt wall finds a spot's lens, and would stay on it like a star. What sheen a spot gives there is reckoned (veil).
       // Nor does a lit strip show in what is too dull for its gleam to be reckoned: the few rays that found it would lie on a dark wall as white dust.
-      float star = stuff == ${id("lens")} && !mirrored ? smoothstep(0.3, 0.46, soft) : 0.0, dusty = max(reckoned(rough, met.far), smoothstep(0.36, 0.46, soft));
+      float star = stuff == ${id("lens")} && !mirrored ? smoothstep(0.3, 0.46, soft) : 0.0, dusty = max(reckoned(rough, met.far, stuff == ${id("strip")}), smoothstep(0.36, 0.46, soft));
       got = held(lampSeen(stuff, d, fn), most);
       // A strip seen in lacquer is still many times as bright as paper, and glares through the lens as one that is seen itself does.
       if (stuff == ${id("strip")}) { got *= taped(met.st - 0.5, cone); if (!glass) lines += 5.0 * through.g * takes * (1.0 - dusty); }
@@ -815,9 +811,15 @@ void main() {
       // Where no ray looks for it that is not all: what stands opposite is lighter or darker. A rough wall throws the look about, and a little steeper than it came. The passage's satin ceiling
       // throws it about half as widely: all blurred, it had the strips on the ledges in it, which lie above it, and was twice as light as rays have it.
       vec3 at_ = p, to = reflect(-v, n) + (matt ? 0.14 : 0.0) * n;
-      float part = 1.0;
-      if (${UNSOUGHT}) part = outOf(at_, to);
-      if ((uRest < 0.5 || ${UNSOUGHT}) && !APART) opposite = mix(around, roundSeen(at_, to, ${is("lacquer")} ? 0.5 : 1.0, around), part); else opposite = around;
+      opposite = around;
+      if ((uRest < 0.5 || ${UNSOUGHT}) && !APART) {
+        float part = outOf(at_, to);
+#if defined(THINGS) || defined(GLOSS)
+        // None comes out of the dark recess behind the lining's edge; and raw oak throws it about so widely that the passage's other sides get a good part of it.
+        if (at_.z != p.z) part *= abs(p.x) > uDoor.x + 0.006 ? 0.0 : ${UNSOUGHT} ? 1.0 : 0.6;
+#endif
+        opposite = mix(around, roundSeen(at_, to, ${is("lacquer")} ? 0.5 : 1.0, around), part);
+      }
     }
     // And on from there: how much of what it mirrors is seen, and which way the ray goes.
 #ifdef MATT
@@ -880,7 +882,7 @@ void main() {
       if ((SENDS || THING || HUNG) && (dust > 0.0 || k < passed + 2 && k < 4 && rough > (uRest > 0.5 ? ${f(POLISHED)} : 0.06) && rough < 0.46 && !(matt && !first && soft > 0.3) && !(plain && below))) {
         float spreads = dust > 0.0 ? 0.26 : rough;
         vec3 lamps;
-        if (uRest > 0.5) lamps = gleam(p, v, n, spreads, f0, fract(r.yx + 0.29)); else lamps = gleams(p, v, n, spreads, f0);
+        if (uRest > 0.5) lamps = gleam(p, v, n, spreads, f0, fract(r.yx + 0.29)); else lamps = gleams(p, v, n, spreads, f0, cone);
         // A frame shines under its lamp, but its bars are narrow: few rays from a dull floor find them, and each would stay as a speck.
         if (k > passed) lamps = held(lamps, uUsual * mix(60.0, 0.35, smoothstep(0.03, 0.08, s.rough)));
         if (dust > 0.0) dusted = held(dust * lamps, 0.06 * uUsual);
