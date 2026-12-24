@@ -10,7 +10,7 @@ import { HANGING } from "./hanging";
 import type { HangingPlan, HungWork, LookOut, PlanRoom, Point } from "./hanging";
 import { LEAF } from "./leaf";
 import type { Leaf } from "./leaf";
-import { NAME } from "./options";
+import { NAME, openingIn } from "./options";
 
 export type Rooms = Pick<HangingPlan, "rooms" | "passage" | "placements" | "windows" | "corners">;
 /**
@@ -34,8 +34,8 @@ export interface Filled {
 }
 
 const COLUMNS = 36; // a picture is reckoned in upright strips: a wall's edges run along each nearly straight
-/** The ceiling as `solid.ts` builds it: its opening is this part of the room each way from the middle, and the edge that runs round it hangs so far under it. */
-export const CEILING = { x: 0.18, z: 0.31, edge: 0.23 };
+/** The edge that runs round the ceiling hangs so far under it, as `solid.ts` builds it. */
+export const CEILING_EDGE = 0.23;
 
 /**
  * What the label takes as a visitor comes in, in points, and how far down the room is moved to be in the middle of what is left: at the left foot of a wide screen, along the
@@ -110,6 +110,7 @@ export function filled(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen)
   const hung = new Map<string, HungWork[]>();
   const part = 1 / (COLUMNS * high);
   let before: string | null = null; // the wall seen in the strip before
+  const open = openingIn(room);
   for (let i = 0; i < COLUMNS; i += 1) {
     const aside = Math.atan((((i + 0.5) / COLUMNS - 0.5) * screen.width) / screen.focal);
     const [dx, dz] = [-Math.sin(at.yaw - aside), -Math.cos(at.yaw - aside)];
@@ -136,10 +137,10 @@ export function filled(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen)
     if (before !== null && wall.run !== before && high - down(0, wall.off) > 0.01 * high) all.corner = true;
     before = wall.run;
     all.near = Math.min(all.near, wall.off);
-    all.ceiling += down(room.h - CEILING.edge, wall.off) * part;
+    all.ceiling += down(room.h - CEILING_EDGE, wall.off) * part;
     // The strip runs under the opening from here to there.
     const [ax, az] = [(room.cx - at.x) / dx, (room.cz - at.z) / dz];
-    const [rx, rz] = [Math.abs((room.x * CEILING.x) / dx), Math.abs((room.z * CEILING.z) / dz)];
+    const [rx, rz] = [Math.abs(open[0] / dx), Math.abs(open[1] / dz)];
     const [near, far] = [Math.max(0.05, ax - rx, az - rz), Math.min(ax + rx, az + rz)];
     if (far > near) all.roof += (down(room.h, far) - down(room.h, near)) * part;
 

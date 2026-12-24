@@ -38,6 +38,12 @@ export const SHOWROOM_CANVAS_EDGES = ["picture", "white", "black"] as const;
  * Where the works' plaques hang (D1077): beside each work, or under it, which lets works that belong together hang close to one another.
  */
 export const SHOWROOM_PLAQUES = ["beside", "below"] as const;
+/**
+ * How the room hangs the works nobody hung by hand (D1080): one by one, evenly along the walls, or in groups as a gallery does, those that
+ * belong together close and the wall between the groups bare. In groups every plaque hangs under its work, whatever `plaques` says.
+ */
+export const SHOWROOM_HANGINGS = ["even", "groups"] as const;
+export type ShowroomHangingName = (typeof SHOWROOM_HANGINGS)[number];
 export const SHOWROOM_PASSAGES = ["black", "slats", "painted", "none"] as const;
 /** The glass in the roof (D1069): clear as it comes, or a grey glass that keeps most of the sun out. */
 export const SHOWROOM_SKYLIGHTS = ["clear", "tinted"] as const;
@@ -83,7 +89,9 @@ export type ShowroomLook = {
   canvasEdge?: (typeof SHOWROOM_CANVAS_EDGES)[number];
   /** Where each work's plaque hangs (D1077); left out: beside it. */
   plaques?: (typeof SHOWROOM_PLAQUES)[number];
-  /** What lines the way to a second room, or `none` for one room; left out, a second room opens once one is full (`SHOWROOM_ONE_ROOM_MAX`). */
+  /** How the room hangs the works (D1080); left out: one by one, evenly. */
+  hanging?: ShowroomHangingName;
+  /** What lines the way to a second room, or `none` for one room; left out, a second room opens once one is full (`SHOWROOM_ONE_ROOM_MAX`), later where the works hang in groups. */
   passage?: (typeof SHOWROOM_PASSAGES)[number];
   strips?: number;
   stripsColour?: string;

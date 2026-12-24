@@ -61,3 +61,24 @@ describe("works nobody gave a size", () => {
     expect(written(comes(2, 1))).not.toBe(written(comes(2, 1, 70)));
   });
 });
+
+describe("how the owner has the works hung (D1080)", () => {
+  // The bare wall from each work's frame to the next one's on the same wall, in metres.
+  const between = (look: ShowroomLook) => {
+    const works = comes(12, 1.5);
+    const options = openingOptions({ works, options: roomChoices(look, works.length) });
+    const { placements } = hangingOf(hungWorks(works, options).items, options, glazingOf(options));
+    return placements.slice(1).flatMap((p, i) => {
+      const last = placements[i];
+      return p.room === last.room && p.run === last.run ? [Math.abs(p.s - last.s) - (p.w + last.w) / 2] : [];
+    });
+  };
+
+  it("reaches the walls: in groups neighbours hang close, with bare wall between the groups, and one by one no two do", () => {
+    const [groups, even] = [between({ hanging: "groups" }), between({ hanging: "even" })];
+    expect(groups.filter((gap) => gap < 0.5).length).toBeGreaterThan(5);
+    expect(groups.filter((gap) => gap >= 1.5 - 1e-6).length).toBe(groups.filter((gap) => gap >= 0.5).length);
+    expect(Math.min(...even)).toBeGreaterThan(1);
+    expect(between({})).toEqual(even);
+  });
+});

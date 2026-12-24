@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import looks from "../../../services/light/looks.json";
-import { arrival, CEILING, filled, gaze, type Rooms, type Screen } from "./arrival";
+import { arrival, CEILING_EDGE, filled, gaze, type Rooms, type Screen } from "./arrival";
 import { FRAMES, HANGING, lensFor, onFloor, outerSize, planHanging, workAt, type HangingPlan, type HungWork, type LookOut, type PlanRoom, type Work } from "./hanging";
 import { LEAF, leafOf } from "./leaf";
 import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import { NAME } from "./options";
-import { LEDGE, roofOf } from "./solid";
+import { LEDGE } from "./solid";
 
 /** What a visitor sees first (D1080), in the rooms the photoreal look is tried in, in two stores' own, and in whatever anybody hangs. */
 
@@ -88,8 +88,7 @@ function visible(look: LookOut, on: Screen, x: number, up: number, z: number): b
 
 describe("what fills a picture", () => {
   it("is reckoned with the ceiling the rooms are built with", () => {
-    expect(roofOf({ x: 1, z: 1 } as PlanRoom).half).toEqual([CEILING.x, CEILING.z]);
-    expect(CEILING.edge).toBeCloseTo(LEDGE.under + LEDGE.thick, 9);
+    expect(CEILING_EDGE).toBeCloseTo(LEDGE.under + LEDGE.thick, 9);
   });
 
   it("comes to what a straight look at a wall six metres off gives by hand", () => {
@@ -99,13 +98,13 @@ describe("what fills a picture", () => {
     const seen = filled(plan, wide, { x: 0, z: -1, yaw: 0, pitch: 0 }, WIDE);
     const [middle, metre] = [405 + 18, WIDE.focal / 6]; // the picture's middle, moved for the label, and a metre on that wall
     expect(seen.floor).toBeCloseTo((810 - middle - HANGING.eyeHeight * metre) / 810, 4);
-    expect(seen.ceiling).toBeCloseTo((middle - (4 - CEILING.edge - HANGING.eyeHeight) * metre) / 810, 4);
+    expect(seen.ceiling).toBeCloseTo((middle - (4 - CEILING_EDGE - HANGING.eyeHeight) * metre) / 810, 4);
     expect(seen.works).toBeCloseTo((2 * metre * metre) / (1440 * 810), 2);
     expect(seen).toMatchObject({ first: seen.works, whole: plan.placements, corner: false, roof: 0, way: 0, reveal: 0, glass: 0, near: expect.closeTo(6, 1) });
     // Three degrees up the wall's foot and its top are as much lower as these angles say.
     const up = filled(plan, wide, { x: 0, z: -1, yaw: 0, pitch: 0.05 }, WIDE);
     expect(up.floor).toBeCloseTo((810 - middle - WIDE.focal * Math.tan(Math.atan(HANGING.eyeHeight / 6) + 0.05)) / 810, 4);
-    expect(up.ceiling).toBeCloseTo((middle - WIDE.focal * Math.tan(Math.atan((4 - CEILING.edge - HANGING.eyeHeight) / 6) - 0.05)) / 810, 4);
+    expect(up.ceiling).toBeCloseTo((middle - WIDE.focal * Math.tan(Math.atan((4 - CEILING_EDGE - HANGING.eyeHeight) / 6) - 0.05)) / 810, 4);
     // Looking the other way the opening is overhead, from 5.34 m behind the wall seen to 3.34 m before it.
     expect(filled(plan, wide, { x: 0, z: -6.9, yaw: Math.PI, pitch: 0 }, WIDE).roof).toBeGreaterThan(0.02);
     // The room's corner counts where it is seen to stand on the floor: from six metres, and not from two.

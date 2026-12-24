@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { benchesOf, FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, type FrameKey } from "./hanging";
+import { benchesOf, FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, type FrameKey, type HangingPlan } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
-import { PLAQUE, PROUD, STICKER, type PassageKey, type Triple } from "./options";
+import { PLAQUE, PROUD, RAIL_OFFSET, STICKER, type PassageKey, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { FAR_ROWS, farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, beam, BENCH, benchPlace, CARD, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, PIN, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
+import { BACKING, beam, BENCH, benchPlace, CARD, cross, dot, HANDLE, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, PIN, roofOf, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -368,19 +368,39 @@ describe("the room as solid things", () => {
     }
   });
 
-  it("lights a block of small works no more than a large one that hangs beside it", () => {
-    const small = Array.from({ length: 8 }, (_, i) => ({ w: 0.36, h: 0.3, pin: { room: 0, wall: "north" as const, s: -2.4 + (i % 4) * 0.44, y: i < 4 ? 1.2 : 1.8 } }));
-    const plan = planHanging([...small, { w: 1.6, h: 1.1, pin: { room: 0, wall: "north", s: 0.9, y: 1.5 } }], HUNG_CLOSE);
-    const { spots } = solidRoom(plan, plan.placements.map(({ w, h }) => ({ width: w, height: h, bare: true })), { frames: "canvas", passage: "none", plaques: "below" });
-    // What all lamps together throw on the middle of a work: 1 is what the lamps over a work that hangs alone do.
-    const lit = plan.placements.map((p) =>
+  /** What all lamps together throw on the middle of each work: 1 is what the lamps over a work that hangs alone do. */
+  const thrownOn = (plan: HangingPlan, { spots }: Solid) =>
+    plan.placements.map((p) =>
       spots.reduce((sum, { at: from, aim, side, wide, power }) => {
         const to: Triple = [p.x - from[0], p.y - from[1], p.z - from[2]], far = long(to), z = dot(to, aim) / far;
         return sum + (power * beam(dot(to, side) / far / z / wide[0], dot(to, cross(aim, side)) / far / z / wide[1], z) * -(to[0] * p.nx + to[2] * p.nz)) / far ** 3;
       }, 0));
+
+  it("lights a block of small works no more than a large one that hangs beside it", () => {
+    const small = Array.from({ length: 8 }, (_, i) => ({ w: 0.36, h: 0.3, pin: { room: 0, wall: "north" as const, s: -2.4 + (i % 4) * 0.44, y: i < 4 ? 1.2 : 1.8 } }));
+    const plan = planHanging([...small, { w: 1.6, h: 1.1, pin: { room: 0, wall: "north", s: 0.9, y: 1.5 } }], HUNG_CLOSE);
+    const lit = thrownOn(plan, solidRoom(plan, plan.placements.map(({ w, h }) => ({ width: w, height: h, bare: true })), { frames: "canvas", passage: "none", plaques: "below" }));
     for (const light of lit) expect(light).toBeGreaterThan(0.7);
     for (const light of lit) expect(light).toBeLessThan(1.6);
     expect(Math.max(...lit) / lit[8]).toBeLessThan(1.35);
+  });
+
+  it("lights works that hang close in groups as much as one that hangs alone", () => {
+    const items = [...Array.from({ length: 9 }, () => ({ w: 0.45, h: 0.6 })), { w: 1.6, h: 1.1 }];
+    const plan = planHanging(items, { inGroups: true });
+    const lit = thrownOn(plan, solidRoom(plan, items.map(({ w, h }) => ({ width: w, height: h, bare: true })), { frames: "canvas", passage: "none", plaques: "below" }));
+    for (const light of lit) expect(light).toBeGreaterThan(0.65);
+    for (const light of lit) expect(light).toBeLessThan(1.3);
+  });
+
+  it("keeps the opening in the ceiling clear of the rails, in the smallest room too, and as large as ever in any other", () => {
+    for (const plan of [planHanging([{ w: 0.6, h: 0.8 }], { inGroups: true }), room(6).plan, room(20).plan])
+      for (const one of plan.rooms) {
+        const [across, deep] = roofOf(one).half;
+        expect(one.x / 2 - RAIL_OFFSET - across).toBeGreaterThan(0.1 - 1e-9);
+        expect(one.z / 2 - RAIL_OFFSET - deep).toBeGreaterThan(0.1 - 1e-9);
+        if (one.x >= HANGING.minWidth) expect([across, deep]).toEqual([one.x * 0.18, one.z * 0.31]);
+      }
   });
 
   it("lays the strips on the ledges in lengths, with a dark joint between two and more dark in a corner, none much weaker than the next", () => {

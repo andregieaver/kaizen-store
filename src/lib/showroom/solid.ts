@@ -8,7 +8,7 @@
 
 import { BARE, BENCH_HALF, benchesOf, builtStretch, FRAMES, freeOnRail, matWidth, onRail, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
-import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, panesAlong, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP } from "./options";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, openingIn, openingShare, panesAlong, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP } from "./options";
 import type { BenchKey, CeilingKey, Pair, PassageKey, PlaqueKey, RoofKey, RoomBench, Triple } from "./options";
 import { allGlass, glassOf, glassSheets } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
@@ -214,7 +214,7 @@ export function benchPlace(bench: RoomBench, i: number): Place {
 }
 
 /** The opening in a room's ceiling: half its size each way, and how many panes lie in it from end to end. */
-export const roofOf = (room: PlanRoom, roof: RoofKey = "large") => ({ half: [room.x * 0.18, room.z * 0.31] as Pair, panes: panesAlong(room.z, roof) });
+export const roofOf = (room: PlanRoom, roof: RoofKey = "large") => ({ half: openingIn(room), panes: panesAlong(room.z, roof) });
 
 /** The whole room, as its plan has it. */
 export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choices: SolidChoices): Solid {
@@ -380,7 +380,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const top = room.h + WELL_DEEP;
     sheet("ceiling", [room.cx - hx, room.h, room.cz - hz], [room.x, 0, 0], [0, 0, room.z], FINE.ceiling, {
       at: [room.cx - hx, room.cz - hz, room.x, room.z],
-      cut: { kind: "hole", from: [0.32, 0.19], to: [0.68, 0.81] },
+      cut: { kind: "hole", from: [0.32, 0.5 - openingShare(room.z)], to: [0.68, 0.5 + openingShare(room.z)] },
     });
     const p: Place = { ...ROOM, o: [room.cx, 0, room.cz] };
     // The well up to the glass: its four sides look inwards.
@@ -726,9 +726,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const z = dot(to, aim) / far;
     const middling = beam(dot(to, a) / far / z / wide[0], dot(to, up) / far / z / wide[1], z);
     const facing = -dot(to, p.z) / far;
-    // Works in rows are lit together: whoever set the lamps turned each down by what its neighbours throw on its work, or a block of small works would glare beside a large one.
+    // Works in rows or in groups are lit together: whoever set the lamps turned each down by what its neighbours throw on its work, or a block of small works would glare beside a large one.
     const together = (q: HungWork) => (q.room === placement.room && q.run === placement.run ? Math.exp(-(((q.s - placement.s) / 0.75) ** 2) - ((q.y - placement.y) / 0.75) ** 2) : 0);
-    const strong = (sort === "flood" ? 0.84 : 1 + 0.18 * by(7)) / (placement.rows ? plan.placements.reduce((sum, q) => sum + together(q), 0) : 1);
+    const strong = (sort === "flood" ? 0.84 : 1 + 0.18 * by(7)) / (placement.rows || placement.close ? plan.placements.reduce((sum, q) => sum + together(q), 0) : 1);
     // A flap ends the light beside the work, never on it.
     const flapped = Math.sign(by(8)) || 1;
     const edge = add(to, times(p.x, (flapped * placement.w) / 2));

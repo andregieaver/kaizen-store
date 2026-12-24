@@ -20,11 +20,14 @@ import {
   blindsHang,
   hasCornerWindow,
   hasWindowWall,
+  hungAnew,
   withBlinds,
   showroomRoomOf,
+  sideChosen,
   startFrom,
   stillOf,
   withGlass,
+  type LetGo,
   type ShowroomRoomKey,
 } from "@/lib/showroom";
 import {
@@ -33,6 +36,7 @@ import {
   SHOWROOM_CEILINGS,
   SHOWROOM_FLOORS,
   SHOWROOM_FRAMES,
+  SHOWROOM_HANGINGS,
   SHOWROOM_MOODS,
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
@@ -48,6 +52,7 @@ import {
   SHOWROOM_TINTS,
   SHOWROOM_WALLS,
   SHOWROOM_WORKS_MAX,
+  type ShowroomHangingName,
   type ShowroomLook,
   type ShowroomSort,
 } from "@/lib/showroom-choices";
@@ -150,8 +155,11 @@ export function ShowroomFields({ block, grid, onChange }: { block: ShowroomBlock
   // Where there are no words to read (a sandbox, a theme's workspace: a showroom cannot be added there; a refusal) the settings say what it is.
   if (w === false) return <EmptyState compact title={bw.blockNames.showroom}>{bw.emptyBlock.showroom}</EmptyState>;
   if (!w) return null;
-  return <Fields block={block} grid={grid} w={w} onChange={onChange} />;
+  return <Fields key={block.id} block={block} grid={grid} w={w} onChange={onChange} />;
 }
+
+/** The places given by hand that the last choice of a hanging let go of (`hungAnew()`), by showroom: its settings may be closed and opened again before the page is saved. */
+const LET_GO = new Map<string, LetGo | null>();
 
 function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: GridContext; w: Words; onChange: (patch: Partial<ShowroomBlock>) => void }) {
   const gw = useAdminText("builder").grid;
@@ -190,14 +198,27 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
   }, [roomOpen]);
 
   const look: Look = block.look ?? {};
-  /** A look with no key left is no look: the room as it comes. */
-  const wear = (next: Look) => onChange({ look: Object.keys(next).length > 0 ? next : undefined });
+  const [letGo, setLetGo] = useState(() => LET_GO.get(block.id) ?? null);
+  const remember = (places: LetGo | null) => {
+    LET_GO.set(block.id, places);
+    setLetGo(places);
+  };
+  // Another way to hang the works, chosen while places given by hand would be lost by it: it waits for an answer.
+  const [asked, setAsked] = useState<ShowroomHangingName | null>(null);
+  /** A look with no key left is no look: the room as it comes. One that hangs the works another way hangs them all anew. */
+  const wear = (next: Look) => {
+    const anew = hungAnew(next, { look, hang: block.hang ?? null }, letGo);
+    if (anew) remember(anew.letGo);
+    setAsked(null);
+    onChange({ look: Object.keys(next).length > 0 ? next : undefined, ...(anew ? { hang: anew.hang ?? undefined } : {}) });
+  };
   /** Sets keys of the look; one set to undefined goes back to the room's own. */
   const setLook = (patch: Partial<Look>) => {
     const next: Record<string, unknown> = { ...look, ...patch };
     for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
     wear(next as Look);
   };
+  const hangAs = (value: ShowroomHangingName) => setLook({ hanging: value === "even" ? undefined : value });
   const room = showroomRoomOf(block.look);
   const zone = own ? grid.timeZone : undefined;
   // The times hold only for a showroom of chosen works (`blockDates()`): until then they are shown but cannot be set.
@@ -273,7 +294,7 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
         ]}
         value={room ?? "own"}
         onChange={(key) => {
-          if (key !== "own") wear(startFrom(key, block.look));
+          if (key !== "own") wear(startFrom(key, block.look, block.hang));
         }}
       />
 
@@ -284,8 +305,16 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
               {arranging === "opening" ? w.hang.loading : w.hang.open}
             </Button>
             {block.hang && (
-              <Button kind="quiet" size="dense" onClick={() => onChange({ hang: undefined })}>
-                {w.hang.even}
+              <Button
+                kind="quiet"
+                size="dense"
+                onClick={() => {
+                  onChange({ hang: undefined });
+                  remember(null);
+                  setAsked(null);
+                }}
+              >
+                {block.look?.hanging === "groups" ? w.hang.groups : w.hang.even}
               </Button>
             )}
           </div>
@@ -303,6 +332,8 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
               lang={lang}
               onDone={(hang) => {
                 onChange({ hang: hang ?? undefined });
+                if (hang) remember(null);
+                setAsked(null);
                 setArranging(null);
               }}
               onCancel={() => setArranging(null)}
@@ -408,7 +439,7 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             <NumberField label={gw.howMany} value={block.limit} min={1} max={SHOWROOM_WORKS_MAX} onChange={(limit) => onChange({ limit })} />
           </div>
           <p className="-mt-3 text-xs text-muted">
-            {fillWords(gw.atMost, { max: SHOWROOM_WORKS_MAX })}. {fillWords(w.howManyHint, { one: SHOWROOM_ONE_ROOM_MAX })}
+            {fillWords(gw.atMost, { max: SHOWROOM_WORKS_MAX })}. {fillWords(w.howManyHint, { one: SHOWROOM_ONE_ROOM_MAX[look.hanging ?? "even"] })}
           </p>
           <Choices
             legend={w.passage}
@@ -423,8 +454,7 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             hint={w.unsizedHint}
             options={(["auto", "own"] as const).map((value) => ({ value, label: w.unsizedSizes[value] }))}
             value={block.sideCm === undefined ? "auto" : "own"}
-            // Works hung by hand stand on places set for the size they have: they keep it, whichever way it is chosen from now on.
-            onChange={(value) => onChange(value === "own" ? { sideCm: block.hang?.side ?? SHOWROOM_SIDE_CM.usual } : { sideCm: undefined, ...(block.hang && block.sideCm !== undefined ? { hang: { ...block.hang, side: block.sideCm } } : {}) })}
+            onChange={(value) => onChange(sideChosen(value, block))}
           />
           {block.sideCm !== undefined && (
             <NumberField label={w.side} value={block.sideCm} min={SHOWROOM_SIDE_CM.min} max={SHOWROOM_SIDE_CM.max} unit="cm" onChange={(side) => onChange({ sideCm: side })} />
@@ -542,14 +572,37 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             value={look.canvasEdge ?? "picture"}
             onChange={(value) => setLook({ canvasEdge: value === "picture" ? undefined : value })}
           />
-          {/* Where the plaques hang (D1077): under the works, those that belong together can hang close. */}
+          {/* How the room hangs them (D1080). In groups every plaque hangs under its work, so there is no place left to choose for it. */}
           <Choices
-            legend={w.plaques}
-            hint={w.plaquesHint}
-            options={SHOWROOM_PLAQUES.map((value) => ({ value, label: w.plaqueNames[value] }))}
-            value={look.plaques ?? "beside"}
-            onChange={(value) => setLook({ plaques: value === "beside" ? undefined : value })}
+            legend={w.hanging}
+            hint={[w.hangingHints[look.hanging ?? "even"], ...(letGo ? [w.hangingBack] : [])].join(" ")}
+            options={SHOWROOM_HANGINGS.map((value) => ({ value, label: w.hangingNames[value] }))}
+            value={asked ?? look.hanging ?? "even"}
+            onChange={(value) => (value === (look.hanging ?? "even") ? setAsked(null) : block.hang ? setAsked(value) : hangAs(value))}
           />
+          {asked && (
+            <div role="alert" className="-mt-2 flex flex-col items-start gap-2 rounded-md bg-sunken p-3 text-sm">
+              <p>{w.hangingAsk}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="dense" onClick={() => hangAs(asked)}>
+                  {w.hangingAnew}
+                </Button>
+                <Button kind="quiet" size="dense" onClick={() => setAsked(null)}>
+                  {w.hangingKeep}
+                </Button>
+              </div>
+            </div>
+          )}
+          {/* Where the plaques hang (D1077): under the works, those that belong together can hang close. */}
+          {look.hanging !== "groups" && (
+            <Choices
+              legend={w.plaques}
+              hint={w.plaquesHint}
+              options={SHOWROOM_PLAQUES.map((value) => ({ value, label: w.plaqueNames[value] }))}
+              value={look.plaques ?? "beside"}
+              onChange={(value) => setLook({ plaques: value === "beside" ? undefined : value })}
+            />
+          )}
 
           <fieldset className="flex flex-col gap-4">
             <legend className="float-left mb-2 w-full text-sm font-medium">{w.lamps}</legend>
@@ -611,7 +664,7 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
 
           {room !== "gallery" && (
             <div>
-              <Button kind="secondary" size="dense" onClick={() => wear(startFrom("gallery", block.look))}>
+              <Button kind="secondary" size="dense" onClick={() => wear(startFrom("gallery", block.look, block.hang))}>
                 {w.asItComes}
               </Button>
             </div>

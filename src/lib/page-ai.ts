@@ -31,7 +31,7 @@ import {
   type Sides,
   type TextAlign,
 } from "./page-content";
-import { SHOWROOM_TEXT_MAX, SHOWROOM_WORKS_DEFAULT } from "./showroom-choices";
+import { SHOWROOM_HANGINGS, SHOWROOM_TEXT_MAX, SHOWROOM_WORKS_DEFAULT } from "./showroom-choices";
 import { DESCRIPTION_MAX } from "./seo";
 import { textToRichText } from "./simple-rich-text";
 import { embedUrl } from "./video-embed";
@@ -324,6 +324,8 @@ export const planSection = z.object({
   links: z.array(z.string().trim().max(500)).max(2).optional().catch(undefined),
   /** A product grid: a category's slug, grid or carousel, how many. */
   category: z.string().trim().max(100).optional().catch(undefined),
+  /** A showroom's works: one by one, or in groups (D1080). */
+  hanging: z.enum(SHOWROOM_HANGINGS).optional().catch(undefined),
   display: z.enum(["grid", "carousel"]).optional().catch(undefined),
   limit: z.number().int().min(2).max(12).optional().catch(undefined),
   /** A video's YouTube or Vimeo address, as the owner gave it. */
@@ -970,6 +972,7 @@ function sectionRows(ctx: Ctx, section: PlanSection, copy: SectionCopy, first: b
         limit: section.limit ?? SHOWROOM_WORKS_DEFAULT,
         title: copy.heading.slice(0, SHOWROOM_TEXT_MAX),
         text: copy.text.slice(0, SHOWROOM_TEXT_MAX),
+        ...(section.hanging === "groups" ? { look: { hanging: "groups" as const } } : {}),
       };
       return [row(ctx, "1", [[room]], { ...space(48, 48), ...tint })];
     }

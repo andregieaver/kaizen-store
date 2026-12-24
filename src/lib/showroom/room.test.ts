@@ -156,3 +156,25 @@ describe("a phone that is turned", () => {
     expect(seen(room)).toMatchObject({ x: 0.5, z: 0, yaw: 1 });
   });
 });
+
+describe("works that are hung another way (D1080)", () => {
+  it("are hung round whoever stands before one: they stand before that same work again, wherever it hangs now", async () => {
+    const room = await opened(1440, 900);
+    room.setSafeArea(PANEL);
+    void room.focus(2);
+    wait(8000);
+    const places = [];
+    for (const hanging of [null, "groups", "even"] as const) {
+      if (hanging) room.set({ hanging });
+      const { x, z, nx, nz } = room.plan()!.placements[2];
+      const { eye } = room.describe();
+      expect(room.focused()).toBe(2);
+      expect((eye.x - x) * nx + (eye.z - z) * nz, "they stand before its wall").toBeGreaterThan(1);
+      expect(Math.sin(eye.yaw - Math.atan2(eye.x - x, eye.z - z)), "and look at it").toBeCloseTo(0, 6);
+      places.push([x, z].map((v) => v.toFixed(2)).join(" "));
+    }
+    // It did hang elsewhere in between, and came back.
+    expect(places[1]).not.toBe(places[0]);
+    expect(places[2]).toBe(places[0]);
+  });
+});

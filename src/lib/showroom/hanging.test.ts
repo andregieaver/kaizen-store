@@ -6,7 +6,6 @@ import {
   BENCH_BERTH,
   BENCH_CLEAR,
   BENCH_HALF,
-  BENCH_ROOM,
   FRAMES,
   HANGING,
   HUNG_CLOSE,
@@ -357,9 +356,9 @@ describe("where a bench stands by itself (D1080)", () => {
 
   it("is left out of a room too small for it", () => {
     const small = (x: number, z: number) => ({ rooms: [{ ...planHanging([]).rooms[0], x, z }], passage: null, placements: [] });
-    expect(benchesOf(small(3.6, BENCH_ROOM))).toHaveLength(1);
-    expect(benchesOf(small(3.4, BENCH_ROOM))).toEqual([]);
-    expect(benchesOf(small(BENCH_ROOM, 4.5))).toEqual([]);
+    expect(benchesOf(small(HANGING.minWidth, 4.7))).toHaveLength(1);
+    expect(benchesOf(small(HANGING.minWidth - 0.25, 4.7))).toEqual([]);
+    expect(benchesOf(small(HANGING.minWidth, 4.5))).toEqual([]);
     // One would go into this room, and leave nothing of it.
     expect(benchesOf(small(4.9, 4.9))).toEqual([]);
     const two = planHanging([], { rooms: 2 });

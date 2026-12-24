@@ -21,6 +21,7 @@ import {
   toMenuEntries,
   pageOutline,
   publishSummary,
+  sectionAsked,
   sharedTextKeys,
   type PageChange,
 } from "./site-tools";
@@ -134,6 +135,12 @@ describe("changing a page's rows", () => {
     const last = apply([{ do: "add_section", pattern: "text", name: "Story", brief: "Our story" }], page(), [section]);
     expect(last.ok && last.content.rows.map((r) => r.id)).toEqual(["r1", "r2", "r3", "new"]);
     expect(last.ok && last.done).toEqual(['Added "Story" as row 4.']);
+  });
+
+  it("hands a new section to the studio with every choice made for it, a showroom's hanging too (D1080)", () => {
+    const asked = { pattern: "showroom", name: "Gallery", brief: "Our works", category: "prints", hanging: "groups", links: ["/products"], pictures: [{ prompt: "a quiet white room", alt: "A room" }] };
+    const [change] = edit([{ do: "add_section", at: 2, facts: ["Open daily"], ...asked }]);
+    expect(change.do === "add_section" && sectionAsked(change)).toEqual(asked);
   });
 
   it("puts an opening only first", () => {
