@@ -243,9 +243,9 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
       out_ = off.x > off.y ? vec3(-sign(p.x), 0.0, 0.0) : vec3(0.0, -1.0, 0.0);
     }
   }
-  // Marks are where people pass, by the opening and by the door, and most of all at that one's foot, which shoes and trolleys hold open; hardly one anywhere else.
+  // Marks are where people pass, by the opening and by the door, and most of all at that one's foot, which shoes and trolleys hold open. Anywhere else there are one or two on a wall, a hand or two over the floor.
   if (!over && p.y < 1.04) {
-    float often = leaf ? 0.5 * smoothstep(0.6, 0.12, p.y) : board ? 0.16 : (0.03 + 0.5 * max(exp(-door / 0.4), exp(-4.0 * beside_))) * smoothstep(1.05, 0.3, p.y);
+    float often = leaf ? 0.5 * smoothstep(0.6, 0.12, p.y) : board ? 0.16 : (0.03 + 0.12 * smoothstep(0.6, 0.15, p.y) + 0.5 * max(exp(-door / 0.4), exp(-4.0 * beside_))) * smoothstep(1.05, 0.3, p.y);
     vec2 left = scuffed(q, leaf ? vec2(0.5, 0.16) : board ? vec2(0.47, 0.035) : vec2(1.1, 0.26), often, 54 + int(side), wide);
     s.tone = mix(s.tone, rubOff(s.tone), 0.28 * left.x);
     s.rough *= 1.0 + 0.15 * left.y;
