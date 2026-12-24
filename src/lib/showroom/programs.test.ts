@@ -82,6 +82,21 @@ describe("the graphics card's programs, made beside the page", () => {
     expect(started).toHaveLength(5);
   });
 
+  it("are each used once, one after the other, before their lot counts as made", async () => {
+    const { renderer, finish } = card();
+    const used: string[] = [];
+    const use = async (material: THREE.Material) => (await new Promise((go) => setTimeout(go, 1000)), void used.push(material.name));
+    const kits = kitsOf(programsOf(renderer, 4), (_: object, lot) => named(`room ${lot}`, `work ${lot}`), use);
+    kits.want({});
+    let made = false;
+    void kits.made({}, 0).then(() => (made = true));
+    await finish("room 0", "work 0");
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([used, made]).toEqual([["room 0"], false]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([used, made]).toEqual([["room 0", "work 0"], true]);
+  });
+
   it("are made for the last of several wishes alone", async () => {
     const { renderer, started, finish } = card();
     const kits = kitsOf(programsOf(renderer, 4), ({ LAID }: { LAID: number }) => named(...["room", "work", "dull"].map((part) => `${part} ${LAID}`)));

@@ -52,8 +52,8 @@ interface Mood {
  */
 const MOODS: Record<MoodKey, Mood> = {
   daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.004, 0.24], halo: [0, 0.0095] }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.01, beyond: 6, corners: 0.03 },
-  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.019, 0.029, 0.045], low: [0.11, 0.08, 0.068] }, lamps: { spots: [1, 1.56], strips: [0.015, 0.3], halo: [0, 0.028] }, white: 0.5, bright: 1.3, deep: 1, glow: 0.04, beyond: 0, corners: 0.05 },
-  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.0019, 0.0032, 0.0054], low: [0.011, 0.008, 0.0062] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, beyond: 0, corners: 0.08 },
+  evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0088, 0.0111, 0.0148], low: [0.021, 0.0165, 0.018] }, lamps: { spots: [1, 1.56], strips: [0.015, 0.3], halo: [0, 0.028] }, white: 0.5, bright: 1.3, deep: 1, glow: 0.04, beyond: 0, corners: 0.05 },
+  spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, beyond: 0, corners: 0.08 },
 };
 
 /** What the tracer's sun gives a white surface that faces it through the roof's glass, and the way to it (`SUN`, `GLASS` and the job's sun in `services/light/trace.py`). */
@@ -163,7 +163,7 @@ export const WIDE = { stops: 1.3, deep: 0.82 };
 /** How much of its light a room gives back, beside one with chalk walls, a white ceiling and a concrete floor (1). */
 function gives(options: RoomOptions): number {
   const { wall, ceiling, floor } = madeOf(options);
-  return Math.min(1, (0.5 * brightness(wall.tone) + 0.2 * brightness(ceiling.tone) + 0.3 * brightness(floor.tone)) / 0.68);
+  return Math.min(1, (0.5 * brightness(wall.tone) + 0.2 * brightness(ceiling.tone) + 0.3 * brightness(floor.tone)) / 0.65);
 }
 
 /**
@@ -227,13 +227,19 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt, ow
 
 /** What silver behind glass gives back of the light, before the owner's own tint: glass is a little green. */
 const SILVER: Triple = [0.9, 0.925, 0.905];
-/** The mirrors a room has, each with what it leaves of the light it mirrors. */
+/**
+ * The mirror floor as it is seen: stone, or what is poured to look like it, under a clear coat polished until it mirrors. How much the coat throws back
+ * of what is looked at straight down (the flatter the look the more, up to all of it), and how light the stone is, as a share of the floor's own colour.
+ * The tracer lays the same floor (`light-job.ts`).
+ */
+export const COATED = { mirrors: 0.35, stone: 0.42 };
+/** The mirrors a room has, each with what it leaves of the light it mirrors: the floor's coat has the owner's tint alone. */
 export interface Mirrors { floor?: Triple; ceiling?: Triple }
 export function mirrorsOf(options: Pick<RoomOptions, "floor" | "floorTint" | "ceiling" | "ceilingTint">): Mirrors {
-  const leaves = (hex: string) => by(amounts(hex), SILVER).map((v) => Math.round(v * 1e4) / 1e4) as Triple;
+  const leaves = (hex: string, silver: Triple | number) => by(amounts(hex), silver).map((v) => Math.round(v * 1e4) / 1e4) as Triple;
   return {
-    ...(FLOORS[options.floor].mirror ? { floor: leaves(TINTS[options.floorTint].colour) } : {}),
-    ...(options.ceiling === "mirror" ? { ceiling: leaves(TINTS[options.ceilingTint].colour) } : {}),
+    ...(FLOORS[options.floor].mirror ? { floor: leaves(TINTS[options.floorTint].colour, 1) } : {}),
+    ...(options.ceiling === "mirror" ? { ceiling: leaves(TINTS[options.ceilingTint].colour, SILVER) } : {}),
   };
 }
 
@@ -285,6 +291,20 @@ export const floorRough = (shine: number): number => Math.max(0.02, 0.62 * (1 - 
 /** How much of the light it mirrors, seen straight on: what any varnish or polished stone does, and only near the end a little more. */
 export const floorMirrors = (shine: number): number => 0.04 + 0.1 * shine ** 4;
 
+/**
+ * How much of the colour it is chosen by each floor throws back. Those colours are how a floor looks in a picture of a showroom, and there its light
+ * is already in them: daylight from the roof falls on a floor twice as strongly as on the walls. Lit once more by rays, concrete by day was as light
+ * as chalk walls and marble a quarter lighter, where in photographs of galleries a floor has a fifth to three quarters of the light its walls have.
+ * An owner's own colour is told the same way, and keeps its hue.
+ */
+export const THROWS: Record<FloorKey, number> = { concrete: 0.7, oak: 0.67, stone: 1, marble: 0.52, tiles: 0.62, parquet: 0.67, mirror: 1 };
+/** Of chequered tiles every other one can be nearly twice as light as the floor taken as a whole (`tileOf` in glsl/floor.ts), and no stone throws back more than 0.86: so light such a floor may be. */
+export const PALEST = 0.86 / 1.98;
+function floorTone(options: RoomOptions): Triple {
+  const tone = by(amounts(options.floorColour), THROWS[options.floor]);
+  return options.floor === "tiles" ? by(tone, Math.min(1, PALEST / Math.max(...tone, 1e-3))) : tone;
+}
+
 /** The oak's own colour taken as a whole, for the light it throws back: natural oak, as the ordinary look has it. */
 const OAK: Triple = [0.42, 0.29, 0.17];
 /** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
@@ -299,7 +319,7 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   return {
     wall: plain(wall, matt(options.wallShine), 0.04, 2 * options.wallGrain),
     ceiling: plain(amounts(options.ceiling === "mirror" ? CEILING_COLOUR : options.ceilingColour), matt(options.ceilingShine), 0.04, 2 * options.ceilingGrain),
-    floor: plain(amounts(options.floorColour), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
+    floor: plain(floorTone(options), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
     gap: plain([0.01, 0.01, 0.01], 0.9, 0),
     lacquer: plain([0.004, 0.004, 0.004], 0.02, 0.0465),
     slat: plain(OAKEN, 0.46),

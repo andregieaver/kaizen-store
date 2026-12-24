@@ -16,8 +16,8 @@ interface RoofGlass { mesh: THREE.Mesh; box: THREE.Box3; walls: Four }
 /** How fast the clouds go: the low ones and the high ones, in heights of theirs a second and the way they go (x and z). And how long a cloud lives, in seconds. */
 const WINDS = { low: [0.0062, -0.0038], high: [0.0012, -0.0021] } as const;
 const LIFE = 75;
-/** With more than this left of the day where the sun went down it is dusk, with less it is night (`MOODS` in photo-look.ts, and less than half of that among dark walls). */
-const DUSK = 0.012;
+/** With more than this left of the day where the sun went down it is dusk, tinted glass and dark walls or not; with less it is night (`MOODS` in photo-look.ts). */
+const DUSK = 0.0028;
 /** Where the clouds are at a time of the clock: how far each layer has gone, in tiles of its picture, and how far the wave has come that wears them away and brings others up. */
 export function cloudsAt(clock: number): { drift: Four; age: number } {
   const gone = (way: number, tile: number) => (way * clock) / tile;
@@ -59,7 +59,7 @@ export function canSee([x, y, z]: readonly number[], glass: THREE.Box3, [left, r
   return away >= 0 && (glass.max.y - y) * away <= (door - y) * reach;
 }
 
-type Shared = Record<"uEye" | "uSkyLit" | "uAfter" | "uSunLit" | "uSunWay" | "uHaze" | "uUsual" | "uHeld", THREE.IUniform>;
+type Shared = Record<"uEye" | "uSkyLit" | "uAfter" | "uSunLit" | "uSunWay" | "uHaze" | "uHazy" | "uUsual" | "uHeld", THREE.IUniform>;
 export function roofSky(renderer: Pick<THREE.WebGLRenderer, "render">, shared: Shared) {
   const uniforms = { ...shared, uBare: { value: 1 }, uClouds: { value: null as THREE.Texture | null }, uDrift: { value: new THREE.Vector4() }, uAge: { value: 0 } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PANE_VERTEX, fragmentShader: S.PANE_FRAGMENT, uniforms, side: THREE.DoubleSide, depthTest: false, depthWrite: false });

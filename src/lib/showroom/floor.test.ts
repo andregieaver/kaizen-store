@@ -3,9 +3,11 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { BLOCK, BOARD, CUTS, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
+import { BLOCK, BLOCKS_LONG, BOARD, CUTS, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
+import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
-import { FLOOR_SCANS, floorMirrors, floorRough, LAID, ownNumber } from "./photo-look";
+import type { RoomOptions, Triple } from "./options";
+import { amounts, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, tracedColours } from "./photo-look";
 
 /**
  * The floors of the photoreal look (D1080). What lies on them is worked out in the shader, for every dot: its own words are run here without a
@@ -26,6 +28,29 @@ describe("a floor's shine", () => {
     });
     expect([floorRough(0), floorRough(1)]).toEqual([0.62, 0.02]);
     expect(floorMirrors(0.65)).toBeLessThan(0.06);
+  });
+});
+
+describe("a floor's light", () => {
+  const room = (change: Partial<RoomOptions>): RoomOptions => ({ ...openingOptions({ works: [] }), ...change });
+  const light = ([r, g, b]: Triple) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  // Daylight from the roof falls on a floor twice as strongly as on the walls: one that threw back as much as they do would glow like paper.
+  it("is no more than half of what chalk walls throw back, whatever is laid", () => {
+    for (const floor of LAID.filter((key) => !FLOORS[key].mirror)) {
+      const made = madeOf(room({ floor, floorColour: FLOORS[floor].tone }));
+      expect(light(made.floor.tone) / light(made.wall.tone), floor).toBeLessThan(0.52);
+    }
+  });
+  it("is never so much that the pale one of two tiles would have to be lighter than any stone", () => {
+    for (const floorColour of ["#ffffff", "#ffe0c0", "#c0ffd0", FLOORS.tiles.tone]) expect(1.98 * Math.max(...madeOf(room({ floor: "tiles", floorColour })).floor.tone)).toBeLessThanOrEqual(0.8601);
+  });
+  it("has the hue its owner chose, and is traced as it is drawn", () => {
+    for (const floor of LAID.filter((key) => !FLOORS[key].mirror)) {
+      const [options, chosen] = [room({ floor, floorColour: "#a04a32" }), amounts("#a04a32")];
+      const { tone } = madeOf(options).floor;
+      tone.forEach((v, i) => expect(v / tone[0], floor).toBeCloseTo(chosen[i] / chosen[0], 9));
+      tracedColours(options).floor!.forEach((v, i) => expect(v, floor).toBeCloseTo(tone[i], 3.5));
+    }
   });
 });
 
@@ -56,7 +81,7 @@ describe("a showroom's own floor", () => {
 });
 
 describe("what is laid", () => {
-  it("is a herringbone without a gap: every square is one block's, and every block has five in a row", () => {
+  it("is a herringbone without a gap: every square is one block's, and every block has its six in a row", () => {
     const square = run(HERRINGBONE, ["i", "j"], "lying, from");
     const blocks = new Map<string, number[]>();
     for (let i = -20; i < 20; i += 1) {
@@ -67,12 +92,12 @@ describe("what is laid", () => {
       }
     }
     // Those the edge of what is looked at does not cut.
-    const whole = [...blocks.entries()].filter(([key]) => key.split(" ").slice(1).every((at) => Number(at) >= -20 && Number(at) <= 15));
+    const whole = [...blocks.entries()].filter(([key]) => key.split(" ").slice(1).every((at) => Number(at) >= -20 && Number(at) <= 20 - BLOCKS_LONG));
     expect(whole.length).toBeGreaterThan(200);
-    for (const [, places] of whole) expect(places.toSorted((a, b) => a - b)).toEqual([0, 1, 2, 3, 4]);
+    for (const [, places] of whole) expect(places.toSorted((a, b) => a - b)).toEqual(Array.from({ length: BLOCKS_LONG }, (_, i) => i));
     // As many lie as stand, so the two ways the grain runs hold each other even.
     expect(whole.filter(([key]) => key.startsWith("lying")).length / whole.length).toBeCloseTo(0.5, 1);
-    expect(5 * BLOCK).toBeCloseTo(0.6, 9);
+    expect(BLOCKS_LONG * BLOCK).toBeCloseTo(0.42, 9);
   });
 
   it("is boards end to end: no gap between two of them, and none longer than the scan they are read from", () => {
