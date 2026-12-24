@@ -92,7 +92,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   // for the two that run its depth, since the skylight (0.36 of the room across, 0.62 of its depth, in the
   // middle of the ceiling) lies differently to each.
   const shadeOf = (length: number, glass: WallSkylight) => {
-    const made = keep(textureOf(paint.wallShade(length, first.h, glass), { colour: false }));
+    const made = keep(textureOf(() => paint.wallShade(length, first.h, glass), { colour: false }));
     made.channel = 1;
     return made;
   };
@@ -113,7 +113,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
         .map((bench) => along(bench.x, bench.z));
       const material = wallMaterial(walled);
       walled += 1;
-      material.userData.lamps.value = keep(textureOf(paint.wallLamps(wall.length, room.h, hung, seated), { colour: false }));
+      material.userData.lamps.value = keep(textureOf(() => paint.wallLamps(wall.length, room.h, hung, seated), { colour: false }));
       material.aoMap = wall.dz === 0 ? shadeAcross : shadeDeep;
       material.needsUpdate = true;
       // The wall the passage goes through is built round its doorway.
@@ -333,7 +333,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   // No wall stands where a window is, so none darkens the floor along its foot.
   const standing = wallSegments(plan).filter((wall) => !windows.some((glazed) => wall.x0 === glazed.x && wall.x1 === glazed.x && Math.min(wall.z0, wall.z1) >= glazed.z0 - 1e-6 && Math.max(wall.z0, wall.z1) <= glazed.z1 + 1e-6));
   const painted = options.passage === "painted";
-  const floorShade = keep(textureOf(paint.floorShade(rooms, passage && { ...passage, strips: !painted }, standing, 0.56, 1.6, benches), { colour: false }));
+  const floorShade = keep(textureOf(() => paint.floorShade(rooms, passage && { ...passage, strips: !painted }, standing, 0.56, 1.6, benches), { colour: false }));
   floorShade.channel = 1;
   floorMat.aoMap = floorShade;
   floorMat.needsUpdate = true;
@@ -342,7 +342,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   floor.position.set((west + east) / 2, 0, (north + south) / 2);
   shell.add(floor);
 
-  const ceilingShade = keep(textureOf(paint.slabShade(first.x, first.z, 0.72, 1.2), { colour: false }));
+  const ceilingShade = keep(textureOf(() => paint.slabShade(first.x, first.z, 0.72, 1.2), { colour: false }));
   ceilingShade.channel = 1;
   ceilingMat.aoMap = ceilingShade;
   ceilingMat.needsUpdate = true;
@@ -384,9 +384,9 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
     const middle = (passage.south + passage.north) / 2;
     const slatted = options.passage === "slats";
     if (slatted) {
-      slatMap ??= textureOf(paint.slats(), { repeat: true, aniso: sharp });
+      slatMap ??= textureOf(() => paint.slats(), { repeat: true, aniso: sharp });
       slatMap.repeat.set(1 / 0.48, 1 / 0.96);
-      const liningShade = keep(textureOf(paint.liningShade(passage.length), { colour: false }));
+      const liningShade = keep(textureOf(() => paint.liningShade(passage.length), { colour: false }));
       liningShade.channel = 1;
       slatMat.map = slatMap;
       slatMat.aoMap = liningShade;

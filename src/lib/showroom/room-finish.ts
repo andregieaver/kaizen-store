@@ -51,11 +51,11 @@ export function roomFinish(base: RoomBase, room: { glare: () => THREE.Object3D |
     room.stale();
   }
 
-  // Lays another floor: its picture is painted the first time it is asked for.
+  // Lays another floor: its picture is painted the first time the room is drawn with it.
   function applyFloor() {
     const floor = FLOORS[options.floor];
     if (!floorMaps[options.floor]) {
-      floorMaps[options.floor] = textureOf(floor.mirror ? paint.flat(floor.tone) : paint[floor.paint](), { repeat: true, aniso: sharp });
+      floorMaps[options.floor] = textureOf(() => (floor.mirror ? paint.flat(floor.tone) : paint[floor.paint]()), { repeat: true, aniso: sharp });
     }
     const map = floorMaps[options.floor]!;
     map.repeat.set(1 / floor.tile, 1 / floor.tile);

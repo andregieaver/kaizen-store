@@ -64,6 +64,23 @@ describe("the graphics card's programs, made beside the page", () => {
     expect(waited).toEqual([]);
   });
 
+  it("are all begun at once while nobody sees the room yet, where the browser can say which is done", async () => {
+    const parts = ["room", "work", "dull", "letters"];
+    const { renderer, started, finish } = card();
+    let hurries = true;
+    const programs = programsOf(renderer, 4, () => hurries);
+    const all = programs.make(named(...parts));
+    expect(started).toEqual(parts);
+    await finish(...parts);
+    expect(await all).toBe(true);
+    hurries = false;
+    void programs.make(named("mirror", "glass", "floor"));
+    expect(started.slice(4)).toEqual(["mirror", "glass"]);
+    const other = card({ tells: false });
+    void programsOf(other.renderer, 4, () => true).make(named(...parts));
+    expect(other.started).toEqual(["room"]);
+  });
+
   it("come for the walk first, and for the pictures at rest after it", async () => {
     const { renderer, started, finish } = card();
     const kits = kitsOf(programsOf(renderer, 4), (kind: { LAID: number }, lot) => named(...[["room", "work", "dull"], ["room at rest", "work at rest"]][lot].map((part) => `${part} ${kind.LAID}`)));

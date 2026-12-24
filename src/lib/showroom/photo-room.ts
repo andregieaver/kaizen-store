@@ -10,6 +10,7 @@ import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./optio
 import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
 import { saysFlat } from "./pictures";
+import { hasCard } from "./room-timed";
 import type { HungBox } from "./solid";
 import { plaques, printed } from "./textures";
 import type { Fonts } from "./textures";
@@ -36,10 +37,10 @@ export interface PhotoHost {
   changed: () => void;
   /** Until the ordinary look has all it is drawn with: this look's programs keep the browser's makers busy for long. */
   first: Promise<unknown>;
+  /** Whether this look may go first: nothing is made for the ordinary one yet, and no garden has to come for either. */
+  fresh: () => boolean;
   /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
   garden: GardenSeen;
-  /** What the ordinary look's black lacquer mirrors: this look's shows it, too, until the programs are there that look for it. */
-  passage: () => THREE.Texture | null;
   /** The photoreal look is about to take the room over. */
   turning: () => void;
   /** It has, or has given it back. */
@@ -59,8 +60,16 @@ interface Held {
   fits: (parts: PhotoParts) => readonly HungBox[] | null;
 }
 
+/**
+ * How long a visitor at the door waits for the photoreal look alone, in milliseconds: on some computers its programs take a minute. On a quick device
+ * that is before the ordinary look is begun, so that mostly it never is; on any other once it is there.
+ */
+export const PHOTO_WAIT = 4000;
+
 /** Whether this device is too weak for the look. It is found out once, before anybody sees the look, and holds for as long as the page is open: the room never changes back. */
 let weak: boolean | null = null;
+/** Whether it has a graphics card (`hasCard`), which is asked once. */
+let card: boolean | null = null;
 
 /** What the look is drawn with, fetched once however often it is asked for. */
 const drawing = () => Promise.all([import("./photo"), import("./solid"), import("./light-map"), import("./photo-look")]);
@@ -72,8 +81,11 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let state: LightState = "off";
   let turn = 0; // each light asked for makes the one before it late
   let due = false;
+  let leads = 0; // until when the room waits for this look, and makes nothing for the ordinary one
+  const leading = () => performance.now() < leads;
   let on = false;
   let changes = 0;
+  let timed: Photo | null = null; // the look that was timed with all in it that the room mirrors
   let customising = false;
   const phone = window.matchMedia("(pointer: coarse)").matches;
   // A browser that says nothing of a battery is taken to be plugged in.
@@ -91,6 +103,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     if (fresh) room.told?.(next);
     if (due && next !== "coming") {
       due = false;
+      leads = 0;
       room.settled();
     }
   }
@@ -148,8 +161,25 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   async function fetched(url: string, felt: Felt, late: () => boolean): Promise<Held | null> {
     const [code, solid, map, look] = await drawing();
     if (late()) return null;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, options: room.options, sharp: room.sharp, phone, calm: room.calm, changed: room.changed, first: room.first, garden: look.glazed(room.options) ? room.garden : null, passage: room.passage, again: on });
+    let go = () => {};
+    const first = leading() ? Promise.race([room.first, new Promise<void>((yes) => (go = yes))]) : room.first;
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, options: room.options, sharp: room.sharp, phone, calm: room.calm, changed: room.changed, first, leads: leading, garden: look.glazed(room.options) ? room.garden : null, again: on });
     coming = photo;
+    const fits = ({ plan, shown }: PhotoParts) => {
+      const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
+      const things = solid.solidRoom(plan, works, room.options);
+      return photo.fits(map.litRoom(things)) ? things.works : null;
+    };
+    // Before its long programs are begun it is found out whether the light is this room's, and whether the look can be there soon: where not, the ordinary one goes first after all.
+    if (leading()) {
+      const told = ([, quick]: [unknown, boolean]) => {
+        if (late() || !leading()) return;
+        const parts = room.parts();
+        if (quick && parts && !photo.waits() && fits(parts)) go();
+        else leads = 0;
+      };
+      Promise.all([photo.known, photo.quick]).then(told).catch(() => void (leads = 0));
+    }
     try {
       let seen = changes;
       await Promise.all([photo.ready, photo.wear(room.options, customising)]);
@@ -165,15 +195,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     } finally {
       if (coming === photo) coming = null;
     }
-    return {
-      address: url,
-      photo,
-      fits: ({ plan, shown }) => {
-        const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
-        const things = solid.solidRoom(plan, works, room.options);
-        return photo.fits(map.litRoom(things)) ? things.works : null;
-      },
-    };
+    return { address: url, photo, fits };
   }
 
   /**
@@ -196,8 +218,14 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       tell("off");
       return;
     }
+    if (weak === null && room.options.quality === "auto") {
+      card ??= hasCard(renderer);
+      if (card === false) weak = true;
+    }
     if (weak) return leave();
     if (state === "off") due = true;
+    // Where the card is known to be quick enough, and the browser can say when a program is done, nothing keeps the look from being the first the visitor sees.
+    leads = due && card === true && room.fresh() && renderer.extensions.has("KHR_parallel_shader_compile") ? performance.now() + PHOTO_WAIT : 0;
     void (async () => {
       // It comes beside the light's own note, not after it: a visitor waits at the door until both are here.
       void drawing().catch(() => null);
@@ -249,6 +277,10 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     on: () => on,
     /** Whether it is still not known if the light the room opened with is there. */
     due: () => due,
+    /** Whether the room waits for this look alone, and nothing is made for the ordinary one meanwhile. */
+    leads: leading,
+    /** Whether it did, though its time may be over by now: then the ordinary one is being made as well, and the visitor sees whichever comes first. */
+    led: () => leads > 0,
     /** Whether programs of the look are still being made: before it is on, and then those for what the room mirrors and for its pictures at rest. */
     making: () => due || state === "coming" || (on && held!.photo.making()),
     /** The paints or the lamps have changed. `lamps`: only those. */
@@ -285,6 +317,21 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     /** In how many milliseconds a finished picture is to be shown again, for what goes on moving behind the glass; 0: nothing does, and nothing is drawn any more. */
     lives: (camera: THREE.PerspectiveCamera) => held?.photo.lives(camera, onBattery()) ?? 0,
     enough: (count: number) => held?.photo.enough(count),
+    /** The ordinary look alone takes so long here that nobody could walk through this one: it is not even made, nor tried, which would hold the page up for seconds. */
+    hopeless() {
+      if (weak !== null) return;
+      weak = true;
+      if (!asked) return;
+      turn += 1;
+      coming?.dispose();
+      leave();
+    },
+    /** "Auto" has just timed the look as it is drawn now. `quick`: with so much to spare that what the room mirrors will not make it too slow, and nobody has to stand still for that to be timed. */
+    timed(quick: boolean) {
+      if (held && (quick || held.photo.state().mirrored === 1)) timed = held.photo;
+    },
+    /** Whether all that the room mirrors is in the look, which takes longer to draw with it, and it is still to be timed so. */
+    untimed: () => on && held!.photo !== timed && held!.photo.state().mirrored === 1,
     dirty: () => held?.photo.dirty(),
     state: () => (on && held ? held.photo.state() : null),
     dispose() {

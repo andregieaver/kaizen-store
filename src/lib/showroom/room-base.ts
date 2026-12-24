@@ -82,19 +82,30 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   // ---------------------------------------------------------------- surfaces
 
   const sharp = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const textureOf = (source: HTMLCanvasElement, { colour = true, repeat = false, aniso = 1 }: TextureOptions = {}) => {
-    const made = new THREE.CanvasTexture(source);
+  /**
+   * What only the ordinary look is drawn with is painted while its programs are in the making (`begin` in `room.ts`), not before: a slow computer takes
+   * half a second over it, and where the photoreal look goes first it is mostly never needed.
+   */
+  const unpainted: (() => void)[] = [];
+  const textureOf = (source: HTMLCanvasElement | (() => HTMLCanvasElement), { colour = true, repeat = false, aniso = 1 }: TextureOptions = {}) => {
+    const late = typeof source === "function";
+    const made = new THREE.CanvasTexture(late ? document.createElement("canvas") : source);
+    if (late)
+      unpainted.push(() => {
+        made.image = source();
+        made.needsUpdate = true;
+      });
     if (colour) made.colorSpace = THREE.SRGBColorSpace;
     if (repeat) made.wrapS = made.wrapT = THREE.RepeatWrapping;
     made.anisotropy = aniso;
     return made;
   };
 
-  const plasterMap = textureOf(paint.plaster(), { repeat: true, aniso: Math.min(4, sharp) });
+  const plasterMap = textureOf(() => paint.plaster(), { repeat: true, aniso: Math.min(4, sharp) });
   plasterMap.repeat.set(1 / 3.2, 1 / 3.2);
-  const grainMap = textureOf(paint.oakStrip(), { repeat: true, aniso: Math.min(4, sharp) });
-  const plankMap = textureOf(paint.plank(), { aniso: Math.min(4, sharp) });
-  const detailMap = textureOf(paint.detail(), { colour: false, repeat: true, aniso: Math.min(4, sharp) });
+  const grainMap = textureOf(() => paint.oakStrip(), { repeat: true, aniso: Math.min(4, sharp) });
+  const plankMap = textureOf(() => paint.plank(), { aniso: Math.min(4, sharp) });
+  const detailMap = textureOf(() => paint.detail(), { colour: false, repeat: true, aniso: Math.min(4, sharp) });
   const ringMap = textureOf(paint.ring());
   const floorMaps: Partial<Record<FloorKey, THREE.CanvasTexture>> = {};
 
@@ -391,7 +402,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   aroundGlass.rotation.x = Math.PI / 2;
   around.add(aroundBox, aroundGlass);
 
-  return { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, cornerTurn, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBoxes, gapBox, inView, seenThrough, sharp, textureOf, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, wallMaterial, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, glassMat, barMat, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, glareMat, benchLegMat, letterMat, ringMat, stripMat, slatMat, pictureOptions, lacquer, lacquerMat, lacquerMatBelow, shadowStrength, shadowShare, shadowMat, unitPlane, unitBox, headShape, ringMesh, pmrem, around, aroundMats, aroundBox, aroundGlass };
+  return { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, cornerTurn, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBoxes, gapBox, inView, seenThrough, sharp, textureOf, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, wallMaterial, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, glassMat, barMat, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, glareMat, benchLegMat, letterMat, ringMat, stripMat, slatMat, pictureOptions, lacquer, lacquerMat, lacquerMatBelow, shadowStrength, shadowShare, shadowMat, unitPlane, unitBox, headShape, ringMesh, pmrem, around, aroundMats, aroundBox, aroundGlass };
 }
 /** What a room is made of, by name. */
 export type RoomBase = ReturnType<typeof roomBase>;
