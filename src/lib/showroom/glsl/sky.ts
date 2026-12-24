@@ -104,7 +104,7 @@ vec3 cloudySky(vec3 d) {
     c = lateSky(d) * (0.86 + 0.4 * smoothstep(0.1, 0.6, textureLod(uClouds, at * 0.13 - 0.5 * uDrift.zw, 5.5).b));
   } else {
     // What veils the sun lies before it, thin and wide, and lights up round it.
-    c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * max(highAt(at), (3.0 * uHazy - 0.36) * near));
+    c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * max(highAt(at), min((3.0 * uHazy - 0.36) * near, 1.4)));
   }
   heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), soft, much, light, deep);
   // How much was measured by its colour. By day a cloud is twice as bright as the blue behind it, so where it looks half white it hides no more than a third.
