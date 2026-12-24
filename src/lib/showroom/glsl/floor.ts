@@ -46,12 +46,12 @@ export const HERRINGBONE = /* glsl */ `
   float from = lying ? i - d : j - (${f(2 * BLOCKS_LONG - 1)} - d);`;
 
 /**
- * Where a room's two boxes in the floor are: so far on either side of its middle line, and so far along it. room: its walls, left, right, far and near.
- * Run by a test, too.
+ * Where a room's two boxes in the floor are: so far on either side of its middle line, and a fifth of its length from one end of it or the other, for about its middle benches stand.
+ * room: its walls, left, right, far and near. Run by a test, too.
  */
 export const BOXES = /* glsl */ `
   float aside = (0.19 + 0.05 * fract(0.377 * (uOwn.x + room.x))) * (room.y - room.x);
-  float along = mix(room.z, room.w, 0.35 + 0.3 * fract(0.377 * (uOwn.y + room.z)));`;
+  float along = mix(room.z, room.w, 0.2 + 0.6 * step(0.5, fract(0.377 * (uOwn.y + room.z))));`;
 
 /** How much the concrete's scan throws back taken as a whole (floor.test.ts measures it): what it is counted from. */
 export const SAND = 0.147;
