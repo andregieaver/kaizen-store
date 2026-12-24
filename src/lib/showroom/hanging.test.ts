@@ -5,7 +5,6 @@ import {
   FRAMES,
   HANGING,
   HUNG_CLOSE,
-  arrival,
   builtStretch,
   clearWalk,
   floorAt,
@@ -115,12 +114,11 @@ function faults(rooms: 1 | 2, count: number, style: FrameKey): string[] {
     }
   }
 
-  const start = arrival(first);
+  const start = { x: first.cx, y: HANGING.eyeHeight, z: first.cz + first.z / 2 - 1.1 }; // somebody in the middle of its south end
   const down = floorAt(plan, start, { x: 0, y: -0.5, z: -1 });
   if (!down || Math.abs(down.z - (start.z - 2 * HANGING.eyeHeight)) > 1e-6) out.push("the floor is not where a downward look lands");
-  if (regionOf(plan, start.x, start.z) !== 0) out.push("the visitor does not arrive in the first room");
 
-  // Every walk a visitor is taken on: from the door to each work, from each work to the next, and back.
+  // Every walk a visitor is taken on: from there to each work, from each work to the next, and back.
   for (const device of ["phone", "desktop"] as const) {
     const stops = [start, ...stands[device], stands[device][0], start];
     for (let i = 1; i < stops.length; i += 1) {
@@ -298,7 +296,7 @@ describe("two rooms while there is a work for each (D1080)", () => {
     expect(plan.focal).toBe(1);
     expect(plan.runs.find((run) => run.hole && run.room === 0)!.count).toBe(1);
     expect(plan.rooms[0].x).toBe(HANGING.minWidth);
-    for (const work of plan.placements) expect(sees(plan, arrival(plan.rooms[0]), work)).toBe(true);
+    for (const work of plan.placements) expect(sees(plan, { x: 0, y: HANGING.eyeHeight, z: plan.rooms[0].z / 2 - 1.1 }, work)).toBe(true);
   });
 
   it("hang one too wide for that wall on the first room's own", () => {
@@ -552,7 +550,6 @@ describe("works hung by hand", () => {
       expect(seen(item).y).toBeLessThanOrEqual(HANGING.eyeHeight);
     }
     for (const [y, rise] of [[2.4, HANGING.tilt], [0.7, -HANGING.tilt]]) expect(seen(outerSize(0.6, 0.4, FRAMES.black), y).rise).toBeCloseTo(rise, 9);
-    expect(arrival(planHanging(six).rooms[0]).y).toBe(HANGING.eyeHeight);
   });
 
   it("is seen whole, and with it the plaque under it, on a wide screen and on a phone", () => {

@@ -4,7 +4,8 @@
 
 
 import * as THREE from "three";
-import { arrival, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
+import { arrival } from "./arrival";
+import { FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
@@ -670,11 +671,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     return { x, z };
   }
 
+  const focal = () => view.h / (2 * Math.tan(degToRad(view.fov) / 2));
   function viewOfWork(index: number): Eye {
     const p = plan!.placements[index];
-    const focal = view.h / (2 * Math.tan(degToRad(view.fov) / 2));
     const stand = standpoint(p, plan!.rooms[p.room], {
-      focal,
+      focal: focal(),
       safeWidth: Math.max(120, view.w - safe.left - safe.right),
       safeHeight: Math.max(120, view.h - safe.top - safe.bottom),
       // A plaque under the work is read with it, and so is the sticker under that.
@@ -689,9 +690,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   const restOy = () => (safe.top - safe.bottom) / 2;
 
   function viewOfArrival(): Eye {
-    const start = arrival(plan!.rooms[0]);
-    const look = facing(start, { x: start.tx, y: start.ty, z: start.tz });
-    return { x: start.x, y: start.y, z: start.z, yaw: look.yaw, pitch: look.pitch, zoom: 1, ox: 0, oy: restOy() };
+    const { x, z, yaw, pitch } = arrival(plan!, { width: view.w, height: view.h, focal: focal() }, (spot) => awayFromBenches(spot.x, spot.z));
+    return { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ox: 0, oy: restOy() };
   }
 
   // Takes the visitor to a place and a way of looking. In one room they go straight there; a walk that has to go round by the passage looks
