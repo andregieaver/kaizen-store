@@ -55,14 +55,13 @@ void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, floa
   bool top = in_.y < in_.x;
   bool leaf = deep < ${f(LEAF.back + 0.001)};
   float rim = min(in_.x, in_.y), blur = top ? thin.y : thin.x;
-  // Shoes and trolleys have marked the foot of both.
-  s.tone = mix(s.tone, rubOff(s.tone), 0.32 * mark(on, vec2(0.23, 0.11), leaf ? 0.75 : 0.4, 50, 0.0016, wide) * smoothstep(leaf ? 0.46 : 1.2, 0.12, on.y));
   if (leaf) {
-    // The leaf. Where it lies against the frame a seal of black rubber shows, pressed flatter here than there; hands have greyed it about the lever, and there is a band at the height of a kick.
-    float seal = 0.0034 + 0.012 * max(textureLod(uPlaster, vec2(top ? on.x : on.y, 0.2 + 0.3 * side) / 2.3, 3.0).a - 0.5, -0.1), kick = (on.y - 0.17) / 0.075;
+    // The leaf. Where it lies against the frame a seal of black rubber shows, pressed flatter here than there; hands have greyed it about the lever. And
+    // whoever carries something pushes it open with a trolley or a foot: the line where that touches is sharp above and fades below, on the lever's side and not all along.
+    float seal = 0.0034 + 0.012 * max(textureLod(uPlaster, vec2(top ? on.x : on.y, 0.2 + 0.3 * side) / 2.3, 3.0).a - 0.5, -0.1), kick = 0.205 + 0.05 * cloud.y - on.y;
     vec2 hand = (on - vec2(0.33, 1.14)) / vec2(0.10, 0.20), dent = (on - vec2(0.12, 0.74)) / 0.021;
-    s.tone *= 1.0 - 0.07 * exp(-dot(hand, hand)) * (0.6 + 4.0 * abs(cloud.x));
-    s.tone = mix(s.tone, vec3(0.17, 0.165, 0.16), 0.13 * exp(-kick * kick) * (0.4 + 5.0 * max(cloud.x, 0.0)));
+    s.tone *= 1.0 - 0.06 * exp(-dot(hand, hand)) * (0.6 + 4.0 * abs(cloud.x));
+    s.tone = mix(s.tone, rubOff(s.tone), 0.22 * edge(kick, 0.0007 + blur) * exp(-max(kick, 0.0) / 0.03) * smoothstep(-0.12, 0.2, on.x + 2.0 * cloud.x));
     // What a sticker left when it was taken off.
     float label = max(abs(on.x + 0.05) - 0.044, abs(on.y - 1.56) - 0.029);
     s.tone *= 1.0 + 0.018 * (1.0 - edge(label, 0.0006 + blur)) - 0.07 * (1.0 - smoothstep(0.0004, 0.001 + blur, abs(label))) * min(1.0, 0.0012 / max(blur, 0.0012));

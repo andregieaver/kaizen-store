@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { FRAMES, outerSize, planHanging } from "./hanging";
-import { MARK_KINDS, MARKS, markNumbers, marksOf, switchesAmong } from "./marks";
+import { looseOf, MARK_KINDS, MARKS, markNumbers, marksOf, platesAmong } from "./marks";
 import { PLAQUE, plaquePlace, PROUD } from "./options";
-import { CARD, LEAF, leafOf, solidRoom } from "./solid";
+import { CARD, LEAF, leafOf, SKIRT, solidRoom } from "./solid";
 
 /** What was mended on a gallery's walls (D1080): a place gone over again beside a work is a sign of life, one behind its plaque a fault. */
 
 const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
 const planOf = (count: number, rooms: 1 | 2) => planHanging(Array.from({ length: count }, (_, i) => outerSize(SIZES[i % 5][0], SIZES[i % 5][1], FRAMES.black)), { rooms });
+
+const sheetsOf = (plan: ReturnType<typeof planOf>) => solidRoom(plan, plan.placements.map(() => ({ width: 0.5, height: 0.75, bare: false })), { frames: "black", passage: "black", plaques: "beside" }).sheets;
 
 describe("what was mended on the walls", () => {
   it.each([[4, 1, "beside"], [10, 1, "below"], [14, 2, "beside"], [30, 2, "below"]] as const)("leaves %i works in %i rooms alone, their plaques %s them, the door and the way through", (count, rooms, plaques) => {
@@ -68,7 +70,7 @@ describe("what was mended on the walls", () => {
 
   it("leaves grey round every switch, right behind its plate, and mends nothing close by", () => {
     const plan = planOf(14, 2);
-    const switches = switchesAmong(solidRoom(plan, plan.placements.map(() => ({ width: 0.5, height: 0.75, bare: false })), { frames: "black", passage: "black", plaques: "beside" }).sheets);
+    const switches = platesAmong(sheetsOf(plan), "switch");
     expect(switches.length).toBeGreaterThan(0);
     const marks = marksOf(plan, "beside", [17, 91], switches);
     const touched = marks.filter(({ kind }) => MARK_KINDS[kind].name === "touched");
@@ -102,11 +104,27 @@ describe("what was mended on the walls", () => {
     }
   });
 
+  it("shows in one to three places of a room, two or three as a rule: no more were done with another roller", () => {
+    let [rooms, two] = [0, 0];
+    for (let own = 0; own < 40; own += 1) {
+      const plan = planOf(14, 2);
+      const seen = marksOf(plan, "beside", [own, 7 * own]).filter(({ kind }) => MARK_KINDS[kind].name === "odd");
+      for (const room of plan.rooms) {
+        const here = seen.filter(({ wall, s }) => Math.abs(wall.oz + s * wall.dz - room.cz) <= room.z / 2 + 1e-6).length;
+        expect(here).toBeGreaterThan(0);
+        expect(here).toBeLessThan(4);
+        rooms += 1;
+        if (here > 1) two += 1;
+      }
+    }
+    expect(two / rooms).toBeGreaterThan(0.8);
+  });
+
   it("is told the shader as places on the walls, and what is not there far off", () => {
     const plan = planOf(4, 1);
     const marks = marksOf(plan, "beside", [17, 91]);
     const told = markNumbers(marks);
-    expect(told).toHaveLength(MARKS);
+    expect(told).toHaveLength(MARKS + 2);
     const [room] = plan.rooms;
     told.forEach(([x, y, z, w], i) => {
       if (i >= marks.length) return expect(Math.hypot(x, z)).toBeGreaterThan(1000);
@@ -114,5 +132,54 @@ describe("what was mended on the walls", () => {
       expect(y).toBe(marks[i].y);
       expect(Math.floor(w)).toBe(marks[i].kind);
     });
+  });
+});
+
+describe("what somebody ran up a wall after the painters", () => {
+  it.each([[4, 1, "beside"], [10, 1, "below"], [14, 2, "beside"], [30, 2, "below"]] as const)("is one thing in a room, near a corner and clear of all of %i works in %i rooms, their plaques %s them, the door and the way through", (count, rooms, plaques) => {
+    const plan = planOf(count, rooms);
+    const sockets = platesAmong(sheetsOf(plan), "socket");
+    expect(sockets.length).toBeGreaterThan(0);
+    const leaf = leafOf(plan, plaques);
+    for (const own of [[3, 250], [17, 91], [200, 0], [41, 41]] as const) {
+      const loose = looseOf(plan, plaques, own, sockets);
+      expect(loose).toHaveLength(rooms);
+      const marks = marksOf(plan, plaques, own, [], false, loose);
+      expect(marks.length).toBeLessThanOrEqual(MARKS);
+      loose.forEach((one, i) => {
+        const { wall, s, y } = one!;
+        const [x, z] = [wall.ox + s * wall.dx, wall.oz + s * wall.dz];
+        expect(Math.min(s, wall.length - s)).toBeLessThan(1);
+        expect(Math.min(s, wall.length - s)).toBeGreaterThan(0.1);
+        // Up from a socket's upper edge, or from the skirting.
+        if (y > SKIRT.high) expect(sockets.some(([a, b, c]) => Math.hypot(a - x, c - z) < 0.02 && y - b > 0.03 && y - b < 0.05)).toBe(true);
+        else expect(y).toBe(SKIRT.high);
+        for (const p of plan.placements.filter((each) => each.room === i && each.nx === wall.nx && each.nz === wall.nz)) {
+          const along = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
+          expect(Math.abs(along - s)).toBeGreaterThan(p.w / 2 + 0.1);
+          expect(Math.abs(along + plaquePlace(plaques, p.w, p.h, p.y, CARD.high).x - s)).toBeGreaterThan(PLAQUE.wide / 2 + 0.1);
+        }
+        if (i === 0 && leaf?.wall.name === wall.name) expect(Math.abs(leaf.at - s)).toBeGreaterThan(LEAF.wide / 2 + LEAF.frame + 0.1);
+        for (const mark of marks) if (mark.wall.name === wall.name && mark.wall.oz === wall.oz && mark.wall.ox === wall.ox) expect(Math.abs(mark.s - s)).toBeGreaterThan(MARK_KINDS[mark.kind].half[0]);
+        const told = markNumbers(marks, loose)[MARKS + i];
+        expect(told).toEqual([x, y, z, one!.kind + one!.lot]);
+      });
+    }
+  });
+
+  it("is a duct in one showroom and a cable in the next, and always a duct over a floor that mirrors, which does not show it", () => {
+    const plan = planOf(6, 1);
+    const kinds = (mirrored: boolean) => Array.from({ length: 40 }, (_, i) => looseOf(plan, "beside", [i, 91], [], mirrored)[0]!.kind);
+    const cables = kinds(false).filter((kind) => kind === 1).length;
+    expect(cables).toBeGreaterThan(8);
+    expect(cables).toBeLessThan(32);
+    expect(new Set(kinds(true))).toEqual(new Set([0]));
+    expect(looseOf(plan, "beside", [17, 91])).toEqual(looseOf(plan, "beside", [17, 91]));
+  });
+
+  it("is not there where every wall is full", () => {
+    const told = markNumbers([], [null]);
+    expect(told).toHaveLength(MARKS + 2);
+    for (const [x, , z] of told) expect(Math.hypot(x, z)).toBeGreaterThan(1000);
   });
 });
