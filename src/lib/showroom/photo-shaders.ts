@@ -742,6 +742,9 @@ void main() {
 #ifndef WORK
           if (stuff == ${id("wall")}) wallMet(o, q, cone);
 #endif
+#if defined(MIRRORS) && defined(GLOSS)
+          if (mirrored && stuff == ${id("wall")}) looseMet(o, q, fn, d, cone);
+#endif
           bool painted = stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5;  // the picture itself, or carried round a canvas's sides
           if (painted) {
             // Over a canvas's sides go the colours of its edge, in a mirror as beside it (clothSeen).

@@ -208,14 +208,13 @@ void specked(inout Face s, vec2 q, float side, float much, float wide) {
   s.tone *= 1.0 + 0.00028 / size.y * much * at.y * exp(-dot(at, at));
 }
 // The one thing in a room that came after its painters (marks.ts): a duct up the wall, or a cable that two clips hold, and somebody went over either with the wall's own paint. It stands out from the
-// wall. So from aside one sees its flank, and the less of the wall behind it: that is told from how far aside the eye is for each metre in. on: along the wall from its middle, and up from where it begins.
-void loose(inout Face s, vec3 p, vec3 n, vec3 a, vec2 on, float which, float wide) {
+// wall. So from aside one sees its flank, and the less of the wall behind it: that is told from how far aside the eye is for each metre in. V: the way to the eye. on: along the wall from its middle, and up from where it begins.
+void loose(inout Face s, vec3 V, vec3 n, vec3 a, vec2 on, float which, float wide) {
   bool cable = which > 1.0;
   float held = min(abs(on.y - 0.5), abs(on.y - 1.8)), half_ = cable ? 0.0022 : 0.0095, blur = max(0.0003, 0.6 * wide);
   if (cable && held < 0.005) half_ = 0.0055;
   // It was pulled straight and yet never hangs so but where it is held.
   if (cable) on.x += held * held / (held * held + 0.05) * (0.006 * sin(3.7 * on.y + 50.0 * which) + 0.002 * sin(11.0 * on.y));
-  vec3 V = normalize(uEye - p);
   float aside = (cable ? 0.0045 : 0.011) * dot(V, a) / max(dot(V, n), 0.15), all = half_ + 0.5 * abs(aside), beyond = abs(on.x + 0.5 * aside) - all, much = (1.0 - edge(beyond, blur)) * min(1.0, 2.0 * all / max(wide, 0.001));
   // It has the wall's own tone, as that is seen: dark paint is told darker than its colour, for what it mirrors (paintFace). Little light comes in beside it.
   s.tone *= 1.0 - 0.08 * (1.0 - much) * exp(-max(beyond, 0.0) / 0.007) * min(1.0, 0.007 / max(wide, 0.007));
@@ -352,7 +351,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) 
   if (!(LINED && jamb)) s.tone *= 1.0 - 0.25 * line(p.y - SKIRT_HIGH, 0.002, thin.y);
   vec4 run = uMarks[${MARKS} + int(side > 14.5)];  // the further room's sides are told by 15 and more (onWall)
   vec3 off = p - run.xyz;
-  if (abs(dot(off, n)) + 0.2 * abs(dot(off, a)) < 0.012 && off.y > 0.0 && p.y < uHigh.y - ${f(LEDGE.under + LEDGE.thick)}) loose(s, p, n, a, vec2(dot(off, a), off.y), run.w, wide);
+  if (abs(dot(off, n)) + 0.2 * abs(dot(off, a)) < 0.012 && off.y > 0.0 && p.y < uHigh.y - ${f(LEDGE.under + LEDGE.thick)}) loose(s, normalize(uEye - p), n, a, vec2(dot(off, a), off.y), run.w, wide);
   s.n = normalize(s.n);
 }
 // White plastic: sockets, a switch, a small box with a window, the plate over the way out, and the detector on the ceiling; and a door's handle and hinges, of satin steel. at: from the plate's middle,

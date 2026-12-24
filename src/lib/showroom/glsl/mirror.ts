@@ -4,6 +4,7 @@
 // until it mirrors: a third of the light at one's feet and nearly all of it far off, and under that lie the stone's own light and shadow. No cassette
 // hangs quite true, no mirror is quite flat, and people have walked on the floor since it was last wiped.
 
+import { MARKS } from "../marks";
 import { COATED, LAID } from "../photo-look";
 import { LEDGE } from "../solid";
 import { SKY_IN_MIRROR } from "./sky";
@@ -46,7 +47,7 @@ const HAZE = { most: 0.3, metre: 0.45 };
 const FILM = 0.06;
 const MARKED = 0.3;
 const SMEARS = 0.05;
-/** By how much of the light one cassette at most throws back less than another. */
+/** By how much of the light one cassette at most throws back less than another. The mean of them all is the metal's. */
 const UNLIKE = 0.07;
 /** So much of what polished metal mirrors is a pale veil: it is wiped, never clear. */
 const MILKY = 0.025;
@@ -246,7 +247,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
       made.soft = 0.5 * bent;
     }
     // And no two sheets came off the mill alike: each throws back a breath more or less than the next.
-    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (1.0 - ${f(UNLIKE)} * speck(vec3(q / PANE, 51.0)));
+    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (1.0 + ${f(UNLIKE)} * (0.5 - speck(vec3(q / PANE, 51.0))));
     made.dust = vec3(0.32 * veil);
 #ifndef STILL
     // On the move no ray looks for what a bend shows: walls, most of all.
@@ -259,6 +260,18 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   return made;
 }
+#ifdef GLOSS
+// The duct up a wall, or the cable (loose in paint.ts), where a mirror shows it: a line that goes on overhead and is broken at each joint. On a white wall by day there is little else by which one sees
+// that what hangs there is a mirror and no matt grey board. d: the way of the look.
+void looseMet(inout Face s, vec3 p, vec3 n, vec3 d, float wide) {
+  vec4 room = wallsAt(p), run = uMarks[${MARKS} + int(uDoor.x > 0.0 && p.z < uDoor.w + 0.001)];
+  vec3 a = vec3(n.z, 0.0, -n.x), off = p - run.xyz;
+  if (abs(dot(off, n)) + 0.2 * abs(dot(off, a)) > 0.012 || off.y < 0.0) return;
+  loose(s, -d, n, a, vec2(dot(off, a), off.y), run.w, wide);
+  // Its flank has the more light the more it is turned to the room's middle (comes).
+  s.tone *= 1.0 + 0.06 * dot(vec3(room.x + room.y, 0.0, room.z + room.w) - 2.0 * p, s.n - n);
+}
+#endif
 #ifdef BEADS
 // The strips on the ledge, seen in the ceiling, are finer than a dot. On a walk a dot has one look, and that met one here and missed it there: a string of beads. So each look that comes down
 // along a wall is told how much of it they take, met or not: they lie .04 off the wall in lengths of two metres or so, and between two of them a hand's breadth is dark (solid.ts, taped in lamps.ts).
