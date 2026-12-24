@@ -186,11 +186,19 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then 7z x -y -opage page.zip > /dev/null; else unzip -qo page.zip -d page; fi
       # The labels are set in what a phone or a computer has. This machine's own typeface is made after Arial, which neither would take.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-roboto-unhinted > /dev/null
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-roboto-unhinted mesa-vulkan-drivers > /dev/null
+          # Mesa's renderer works on eight dots at a time where the browser's own takes four, so a picture is there in half the time. A second browser is told of it.
+          sudo cp -a /opt/google/chrome /opt/google/mesa
+          echo '{"file_format_version": "1.0.0", "ICD": {"library_path": "/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so", "api_version": "1.4.0"}}' | sudo tee /opt/google/mesa/vk_swiftshader_icd.json > /dev/null
       - env:
           VIEWS: ${{ matrix.view }}
         run: |
-          for view in $VIEWS; do node page/draw.mjs page page/views.json "$view" drawn || wrong=1; done
+          for view in $VIEWS; do
+            # A view that names what draws it ("angle") gets that.
+            if [ "$RUNNER_OS" = Linux ] && [ "$(jq -r ".[$view].angle" page/views.json)" = null ]; then export CHROMIUM=/opt/google/mesa/chrome; else unset CHROMIUM; fi
+            date +%T; node page/draw.mjs page page/views.json "$view" drawn || wrong=1; date +%T
+          done
           exit "${wrong:-0}"
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
