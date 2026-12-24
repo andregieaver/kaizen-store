@@ -112,12 +112,14 @@ designs come later.
   Poly Haven's `wood_floor`. `limestone.webp` is our own, made by a script from noise. `marble.webp` (marble and tiles) is one photograph of a slab of Carrara,
   `Stone-3392.jpg` of texture.ninja (CC0: "Public domain … No account, no attribution required", read on 23 December 2026): the photograph's own light was divided out
   by a very wide blur, and eight slabs of 1.2 x 0.6 m were cut from it by a script, each at another place, so that no slab in sight is the twin of another; its
-  ninth field is `wear.webp`, the week's wear of the mirror floor, made by a script.
+  ninth field is a week's wear, made by a script.
 - **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
   view and something moves. By day and at dusk two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away
-  and form again; at night the sky is still. By lamplight the glass mirrors the room twice, as two panes do. On it lie a film of dust, the tracks of
-  dried rain, silt along its lower edges and a leaf or two (`ON_GLASS` in `glsl/sky.ts`). Reflections show a smooth average sky. The sun's patch is
+  and form again; at night the sky is still. By lamplight the glass mirrors the room twice, as two panes do, before a sky about a tenth as bright as
+  a lit wall. By day a camera open for the room would show the sky as one white, so it is held back, as a second, darker exposure laid into the roof
+  does it (`daySeen()` in `glsl/sky.ts`); the layer's fourth number tells the lens's glow how bright it really is. On the glass lie a film of dust, the
+  tracks of dried rain, silt along its lower edges and a leaf or two (`ON_GLASS`). Reflections show a smooth average sky. The sun's patch is
   drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
   looked up wherever the sun can fall. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or
   two it comes out for less than one (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40). A picture
@@ -129,9 +131,10 @@ designs come later.
 - **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from plate to
   plate, up to seven times, and only in rooms that have one. The ceiling is clear silvered glass, 4 mm thick, whose upper face gives a second, faint image. The floor is
   dark stone under a clear coat, for people took a floor that threw back all it was shown for the room's own picture upside down: it mirrors a third of the light at one's
-  feet and nearly all of it far off (`coatOf()`, `COATED` in `photo-look.ts`), and under the coat lie the stone's own light and the shadows on it (`stoneOf()`). Each plate leans by up to a fifth of a
-  degree and waves a little, and they are laid so that none at a wall is a sliver (`platesLaid()`). What stands on the floor is sharp in it, and all is softer the further it is
-  from it; at rest every dot of a picture looks aside alike by that softness, so it never shows as grain. A week's wear (`wear.webp`) blurs what is mirrored rather than lying over it. The sun by way of the floor is worked out live
+  feet and nearly all of it far off (`coatOf()`, `COATED` in `photo-look.ts`), and under the coat lie the stone's own light and the shadows on it (`stoneOf()`). Its slabs measure 1.2 m; each lies up to two fifths of a degree askew and waves a little,
+  so what is straight in the room breaks at their joints, which are filled and grey with dirt here and there; they are laid so that none at a wall is a sliver (`platesLaid()`). What stands on the floor is sharp in it, and all is softer the further it is
+  from it; at rest the dots of four rows and columns look aside sixteen ways, others in each picture, so that softness shows neither as grain nor as strokes. What lies on the floor a day after it was wiped (`wear.webp`, 22 kB,
+  made by a script: the film of the mop in red, the marks of shoes, scuffs and dried drops in green) takes a few hundredths from the mirror, more the flatter one looks, and shows itself there instead: pale before a dark wall, dull before a white one, bright in the sun. The sun by way of the floor is worked out live
   (`sunHere()`); for all else the tracer puts mirrored copies of the lamps beyond the mirror (`Mirrored` in `services/light/trace.py`), because a ray never finds a lamp in a
   mirror by chance: against brute force the light agrees within about 2 %. It lays the same coated stone, whose numbers the job of a room with a mirror floor brings along (`coated`), and only such a room's key has them. The garden in a mirror is drawn once more from the eye behind it (`mirrored-eye.ts`), as sharp
   as in the window; a phone draws it only at rest. A mirror floor changes no piece of the room; a mirror ceiling adds the LED strips' own light on the ledge, which only its mirror shows.
