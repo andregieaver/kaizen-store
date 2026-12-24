@@ -252,8 +252,9 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   }
   if (leaf) { doorNear(s, p, n, on, deep, thin, wide); return; }
   if (board) { skirtNear(s, p, n, to, corner, wide); return; }
-  // All of a side, with the hair by which it reaches under the ceiling: of four dots that are drawn together none may stay behind, or the slope of what is looked up further down is no number for the others.
-  if (stuff == ${id("ceiling")} && !over && p.y > uHigh.y - 0.01) { wellNear(s, p, n); return; }
+  // All of a side, with the hair by which it reaches under the ceiling, and a hand's breadth more: four dots are always reckoned together, those beside the piece too, and where only some of
+  // them come by here the slope of what is looked up is no number for the others. The ledge lies lower.
+  if (stuff == ${id("ceiling")} && !over && p.y > uHigh.y - 0.1) { wellNear(s, p, n); return; }
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   // Up to the middle of its slider the grain is a roller's; from there on the wall is more and more one laid on by hand.
   float hand = smoothstep(1.0, 2.0, grain), roll = min(grain, 1.0) * (1.0 - 0.7 * hand);
@@ -360,10 +361,12 @@ void plateFace(inout Face s, vec2 at, float wide) {
   vec2 q = at - vec2(10.0 * kind, 0.0);
   if (kind == 1.0) s.tone *= 0.65 + 0.35 * edge(length(vec2(abs(q.x) - 0.0355, q.y)) - 0.0195, wide);
   else if (kind == 4.0) s.tone = mix(s.tone, vec3(0.012, 0.19, 0.075), edge(within(q, vec2(0.147, 0.072)), wide) * (0.35 + 0.65 * edge(abs(abs(q.x) - 0.07) - 0.018, 0.012 + wide)));
-  else if (kind >= ${f(LEVER)}) { s.tone = vec3(0.045, 0.043, 0.040); s.f0 = 0.54; s.rough = 0.29; }
+  // Of the two the hinges are the duller: nobody's hands polish them.
+  else if (kind >= ${f(LEVER)}) { s.tone = vec3(0.045, 0.043, 0.040); s.f0 = 0.54; s.rough = kind > ${f(LEVER)} ? 0.44 : 0.29; }
 }
-// Such steel is drawn over a belt, and what it mirrors is spread out across the lines of that: at rest each look finds a line of its own. q: across them, and along.
-float belt(vec2 q) { return uRest > 0.5 ? 2.4 * (textureLod(uPlaster, q * vec2(41.0, 0.4), 0.0).r - 0.5) : 0.0; }
+// Such steel is drawn over a fine belt, and what it mirrors is spread out a little across the lines of that: at rest each look finds a line of its own, and all of them together an even satin.
+// q: across them, and along.
+float belt(vec2 q) { return uRest > 0.5 ? 0.25 * (textureLod(uPlaster, q * vec2(41.0, 0.4), 0.0).r - 0.5) : 0.0; }
 void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   float kind = floor(at.x / 10.0 + 0.5), blur = max(0.0004, 0.7 * wide);
   vec2 q = at - vec2(10.0 * kind, 0.0);

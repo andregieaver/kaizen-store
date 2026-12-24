@@ -345,7 +345,8 @@ void main() {
     else {
       vec2 much = paintSeen(s, mine, X, vAt, vSize, dot(V, X), wide);
       reached = much.x;
-      if (!glass) { varnish = much.y; gloss = vec3(0.12 + 2.0 * varnish); brightest = 4.0; }
+      // From straight before it a varnish shows a third of what it does from aside, and a dark picture is as deep as its paint.
+      if (!glass) { varnish = much.y * mix(1.0, 0.33, smoothstep(0.55, 0.9, dot(V, N))); gloss = vec3(0.12 + 2.0 * varnish); brightest = 4.0; }
     }
     if (uBar <= 0.0) {
       // Cloth goes on round its stretcher, and bends there: at its sides out of the light.
@@ -384,7 +385,9 @@ void main() {
     if (${is("plate")} && vAt.x > ${f(10 * LEVER - 5)}) {
       // A door's handle and hinges are round, whatever the flat strips are that they are built of: eight about a bar, and sixteen about a plate, with its edge turned round. Where the bar bends its strips
       // are short, and the shorter the further inside of the bend they lie: so they tell how they lean from end to end. Hands have polished it where it is long.
-      turns = vAt.y > 1.5 ? vec2(0.2 * vDisc.x, 0.8 * max(vDisc.y, 0.0)) : vec2(0.41 * vDisc.x + belt(vDisc * vSize), vSize.y < 0.0115 ? vDisc.y * (50.0 * vSize.y - 0.4) : 0.0);
+      // The middle of a dot that shows a sliver of a strip can lie far beside it: it leans no further than the strip's own edge.
+      vec2 on = clamp(vDisc, -1.0, 1.0);
+      turns = vAt.y > 1.5 ? vec2(0.2 * on.x, 0.8 * max(on.y, 0.0)) : vec2(0.41 * on.x + belt(vDisc * vSize), vSize.y < 0.0115 ? on.y * (50.0 * vSize.y - 0.4) : 0.0);
       float worn = vSize.y > 0.05 && vAt.x < ${f(10 * LEVER + 5)} ? smoothstep(1.0, 0.5, abs(vDisc.y)) : 0.0;
       s.rough -= 0.07 * worn;
       s.f0 += 0.08 * worn;
@@ -470,11 +473,12 @@ void main() {
   // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
 #ifdef WORK
-  // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on. At rest, when many pictures
-  // add up, every other one has it narrower and brighter: so strokes that face lamp and eye gleam out of it. What is steep holds hardly any varnish: each crest would be a white dot.
-  // What lies on a pane throws the lamp about more widely still.
-  float film = glass ? 1.5 * (dusty + wiped) / s.f0 : picture ? 3.2 * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0,
-    broad = glass ? 0.62 : uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5 ? 0.48 : 0.62;
+  // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top. At rest, when many pictures add up, every other one has it much
+  // narrower: so strokes and threads that face lamp and eye gleam out of it. What is steep holds hardly any varnish: each crest would be a white dot.
+  // What lies on a pane throws the lamp about more widely still. In a dark room a work is held back, and so is all of this.
+  bool fine_ = uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
+  float film = uHeld * (glass ? 1.5 * (dusty + wiped) / s.f0 : picture ? (fine_ ? 3.2 : 1.1) * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0),
+    broad = glass || !fine_ ? 0.62 : 0.44;
 #else
   float film = dark, broad = s.rough;
 #endif
@@ -544,6 +548,10 @@ void main() {
       if (dark > 0.0) most = mix(most, min(most, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b))), dark);
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
+#ifdef MIRRORS
+      // In a poured floor all is the paler the further it is from it.
+      if (SILVERED && mirrored && shown == 0) lost = palesOf(met.far);
+#endif
       fn = normalize(met.n);
       if (dot(fn, d) > 0.0) fn = -fn;
       flat_ = fn;
@@ -556,8 +564,9 @@ void main() {
         if (more >= 1.0 - takes) break;
       }
       // Black lacquer shows a room almost as sharp as a mirror does. Only another panel seen in it has edges nobody misses, and what that one mirrors would be lost there.
-      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 ? 0.0 : met.far * rough * rough * 1.6);
-      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && uRest < 0.5 && !again && !uThrift ? insideOf(met, q, d, mirrored ? cone : wide + reach * uDot, past) : 1.0;
+      // At rest, too, a look by way of the floor takes in as much as lies between one of all the looks and the next: so what is soft in it is smooth, not a crowd of dots.
+      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 && !(SILVERED && mirrored) ? 0.0 : met.far * rough * rough * 1.6);
+      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && (uRest < 0.5 || SILVERED && mirrored) && !again && !uThrift ? insideOf(met, q, d, mirrored ? cone : wide + reach * uDot, past) : 1.0;
       // What stands on a mirror ends in its own image: there is no going by between the two, nor back out from under it.
       if (met.far < 8.0 * (wide + reach * uDot) || abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
       by = takes < 1.0;
@@ -921,10 +930,10 @@ void main() {
 #ifdef MIRRORS
   float high = uIn == 0 ? 0.0 : uHigh.y;
   if (uIn >= 0) {
-    // As the plate they are seen in lies, and as much deeper as its glass is thick.
+    // As the mirror they are seen in lies there, and as much deeper as its glass is thick.
     vec3 n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), on = mix(uEye, vec3(p.x, 2.0 * high - p.y, p.z), (uEye.y - high) / (uEye.y + p.y - 2.0 * high));
     // At rest they stray from picture to picture as all else does that is seen in it (0: on the move).
-    vec2 lean = slopeOf(uIn, inPlates(uIn, on.xz)) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, alike(uFrame));
+    vec2 lean = slopeOf(uIn, on.xz) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, alike(uFrame));
     vec3 leans = n + vec3(lean.x, 0.0, lean.y);
     float c = abs(normalize(uEye - on).y);
     p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans + aside(uIn, c) * c * n;
@@ -985,7 +994,7 @@ void main() {
     float far = length(d), c = dot(d, n) / far;
     if (meets(on + n * 0.0006, d / far, far - 0.01, true, met)) discard;
     wide = (distance(uEye, on) + far) * uDot;
-    leaves = leavesOf(uIn, inPlates(uIn, on.xz), max(c, 0.03), max(fwidth(on.xz), vec2(wide)));
+    leaves = leavesOf(uIn, on.xz, max(c, 0.03), max(fwidth(on.xz), vec2(wide)));
   }
 #endif
   if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {
