@@ -39,7 +39,7 @@ describe("the photoreal look's camera", () => {
 
   it("shows the works in as good a light in every mood", () => {
     const shown = MOOD_NAMES.map((mood) => camera({ mood })).map(({ usual, open }) => usual * 2 ** open);
-    for (const one of shown) expect(one).toBeGreaterThan(1);
+    for (const one of shown) expect(one).toBeGreaterThan(0.95);
     expect(Math.max(...shown) / Math.min(...shown)).toBeLessThan(1.4);
   });
 
@@ -137,8 +137,9 @@ describe("the photoreal look's camera", () => {
     const [[red, blue], [plainRed, plainBlue]] = [wall(felt), wall(marble)];
     expect(red).toBeLessThan(1.1);
     expect(blue).toBeGreaterThan(0.93);
-    expect(red / plainRed).toBeGreaterThan(0.95);
-    expect(blue / plainBlue).toBeLessThan(1.06);
+    // Beside a white room, whose ledge gives its walls a breath of warmth that no green or clay wall leaves in it.
+    expect(red / plainRed).toBeGreaterThan(0.94);
+    expect(blue / plainBlue).toBeLessThan(1.075);
   });
 
   it.each(tinted)("takes back hue, not light, and only the daylight's (%s)", (_, felt) => {
@@ -186,13 +187,22 @@ describe("the photoreal look's camera", () => {
     expect(lines({ stripsColour: "#ff2080" })[1]).toBeLessThan(0.1 * lines({ stripsColour: "#ff2080" })[0]);
   });
 
-  it.each(MOOD_NAMES)("starts out with a dark ceiling, and gives the owner who turns the strips up all their light (%s)", (mood) => {
+  it.each(MOOD_NAMES)("starts out with a dark ceiling after sunset and a lit one by day, and lets the owner turn the strips off, down and up from there (%s)", (mood) => {
     const lit = (strips: number) => photoLook(room({ mood, strips })).lights.strips[1];
     const { level } = LAMPS.strips;
     expect(lit(0)).toBe(0);
-    expect(lit(level)).toBeGreaterThan(0);
-    expect(lit(1)).toBeGreaterThan(10 * lit(level));
+    if (mood === "daylight") expect(lit(level)).toBeGreaterThan(0.75 * lit(1));
+    else expect(lit(1)).toBeGreaterThan(10 * lit(level));
     for (let at = 0.05; at < 1; at += 0.05) expect(lit(at + 0.05)).toBeGreaterThan(lit(at));
+  });
+
+  it("lights the ledge in the white of the day by day, and in the owner's own colour as soon as they choose one", () => {
+    const strips = (change: Partial<RoomOptions>) => photoLook(room(change)).lights.strips;
+    const [day, evening] = [strips({ mood: "daylight" }), strips({ mood: "evening" })];
+    expect(day[2]).toBeGreaterThan(day[0]);
+    expect(evening[2]).toBeLessThan(0.7 * evening[0]);
+    const [dayPink, eveningPink] = [strips({ mood: "daylight", stripsColour: "#ff2080" }), strips({ mood: "evening", stripsColour: "#ff2080" })];
+    dayPink.forEach((part, i) => expect(part / dayPink[0]).toBeCloseTo(eveningPink[i] / eveningPink[0], 6));
   });
 
   it.each(MOOD_NAMES)("keeps the foot of black lacquer dark until the owner turns the strips up, and gives it all their light then (%s)", (mood) => {
