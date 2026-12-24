@@ -353,9 +353,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   );
   /** The sign over the service door is lit from within: what it has of that, and the wall close round it, is added to the sheet as well. */
   const sign = adding(pass(S.SIGN_FRAGMENT, { uShines: { value: 0 }, uSign: { value: new THREE.Vector3() }, uAlong: { value: new THREE.Vector3() } }, S.MIX_VERTEX));
-  const corrections = new Map<LightName | "round" | "sign", THREE.BufferGeometry>();
+  const corrections = new Map<LightName | "round" | "round in the sun" | "sign", THREE.BufferGeometry>();
   /** What of the room is drawn on a light's sheet once more, by itself: some of the light is taken back there, or other light put in its place. */
-  function correct(name: LightName | "round" | "sign", drawing: () => ReturnType<typeof squaresOf>, by = mix) {
+  function correct(name: LightName | "round" | "round in the sun" | "sign", drawing: () => ReturnType<typeof squaresOf>, by = mix) {
     let drawn = corrections.get(name);
     if (!drawn) {
       const { position, place } = drawing();
