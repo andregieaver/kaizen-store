@@ -20,6 +20,7 @@ import { glassOf } from "./glass-pieces";
 import type { Glass } from "./glass-pieces";
 import { DICE_SIDE, dice } from "./glsl/dice";
 import { DULL_FROM, waysFrom } from "./glsl/dull";
+import { TALL } from "./glsl/floor";
 import { platesLaid } from "./glsl/mirror";
 import { ROUND, ROUND_BOX } from "./glsl/round";
 import { FRAMES } from "./hanging";
@@ -712,7 +713,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const last = Object.assign(pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } }), laidOver);
   const summed = () => sums[count % sums.length].texture;
   const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
-  const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
+  const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye, uTall: { value: 1 } });
   const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
   const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
@@ -829,6 +830,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     gather.uniforms.uWays.value.fromArray(waysFrom(camera.projectionMatrix.elements, camera.matrixWorld.elements)).transpose();
     gather.uniforms.uPacked.value = dullMet!.texture;
     run(spread, dullShot);
+    gather.uniforms.uTall.value = TALL[laid];
     gather.uniforms.uSees.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
     gather.uniforms.uSeen.value = dullShot!.textures[0];
     gather.uniforms.uFar.value = dullShot!.textures[1];
