@@ -5,7 +5,7 @@ import type { GlassNumbers } from "./glass-light";
 import { glassOf, glassSheets, SILL_DEEP } from "./glass-pieces";
 import type { BlindsAsked } from "./glass-pieces";
 import { MIRROR } from "./glsl/mirror";
-import { HELD_BACK } from "./glsl/windows";
+import { HELD, HELD_BACK, WINDOWS } from "./glsl/windows";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
 import { BLIND, WINDOW } from "./options";
@@ -13,7 +13,8 @@ import type { Triple } from "./options";
 import { GARDEN_FRAGMENT, gardenLit } from "./photo-garden";
 import { cameraFor, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt } from "./photo-look";
-import { cross, dot } from "./solid";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
+import { cross, dot, STUFFS } from "./solid";
 
 /** The sun that comes through the photoreal room's windows (D1080): the shader's sum against the glass as it stands there. */
 
@@ -98,6 +99,28 @@ describe("the sun through the garden's glass", () => {
     if (least === 0) expect(sunny).toBe(0);
     // Slats each hang a little their own way, which moves the edge of a stripe by a millimetre or two.
     expect(same / all).toBeGreaterThan("blinds" in asked ? 0.97 : 0.997);
+  });
+
+  it("lies on the slats themselves: the sum would lay the half of each that hangs into the room in its own shadow, so on the move, too, a ray tells for them", () => {
+    const { glasses } = windows({ garden: true }, { blinds: "vertical", blindTurn: 0.7 });
+    const numbers = glassNumbers(glasses, SUN_WAY);
+    const { sheets } = glassSheets(glasses);
+    let [sunny, lost] = [0, 0];
+    for (const { stuff, o, u, v } of sheets) {
+      const n = cross(u, v);
+      if (stuff !== "blind" || dot(n, SUN_WAY) <= 0) continue;
+      for (let i = 0; i < 40; i += 1) {
+        const [s, t] = [(i + 0.5) / 40, 0.05 + 0.9 * ((i * 0.569840291) % 1)];
+        const p = [0, 1, 2].map((k) => o[k] + s * u[k] + t * v[k] + (0.0008 * n[k]) / Math.hypot(...n)) as Triple;
+        if (glasses[0].o[0] - p[0] < BLIND.inside || !past(sheets, p)) continue;
+        sunny += 1;
+        if (!reaches(numbers, p)) lost += 1;
+      }
+    }
+    expect(sunny).toBeGreaterThan(1000);
+    expect(lost / sunny).toBeGreaterThan(0.7);
+    expect(WINDOWS).toContain("bool near = inside < (row.z > 0.5 && uRest < 0.5 && !slatted ? ");
+    expect(PHOTO_FRAGMENT).toMatch(new RegExp(`slatted = stuff == ${STUFFS.indexOf("blind")};\\n#endif\\n.* \\* sunHere\\(q, `));
   });
 
   it("lays its patch on the floor as far in as a sum done by hand has it", () => {
