@@ -21,7 +21,8 @@ export interface Filled {
   roof: number; // the opening in the ceiling, with its glass and bars
   ceiling: number; // the ceiling, with the edge that runs round it
   floor: number;
-  way: number; // the other room, seen through the passage, where a work is seen in it
+  way: number; // the other room, seen through the passage
+  beyond: boolean; // whether a work is seen in it
   reveal: number; // the passage's own sides
   glass: number; // windows on the garden
 }
@@ -47,7 +48,7 @@ export function filled(plan: Rooms, room: PlanRoom, at: Omit<LookOut, "pitch">, 
   const label = labelOn(screen);
   const corner = label.wide < screen.width;
   const high = corner ? screen.height : screen.height - label.high;
-  const all: Filled = { works: 0, first: 0, cut: false, sides: false, corner: false, roof: 0, ceiling: 0, floor: 0, way: 0, reveal: 0, glass: 0 };
+  const all: Filled = { works: 0, first: 0, cut: false, sides: false, corner: false, roof: 0, ceiling: 0, floor: 0, way: 0, beyond: false, reveal: 0, glass: 0 };
   const seen = new Map<HungWork, { share: number; from: number; to: number; whole: boolean }>();
   const hung = new Map<string, HungWork[]>();
   const part = 1 / (COLUMNS * high);
@@ -103,37 +104,36 @@ export function filled(plan: Rooms, room: PlanRoom, at: Omit<LookOut, "pitch">, 
   }
 
   const [left, right] = [new Set<HungWork>(), new Set<HungWork>()];
-  let beyond = false;
   for (const [p, work] of seen) {
     all.works += work.share;
-    beyond ||= p.room !== room.index;
+    all.beyond ||= p.room !== room.index;
     if (p === first) Object.assign(all, { first: work.share, cut: !work.whole });
     if (work.whole && work.from + work.to < 0.84 * COLUMNS) left.add(p);
     if (work.whole && work.from + work.to > 1.16 * COLUMNS) right.add(p);
   }
   all.sides = left.size > 0 && right.size > 0;
-  if (!beyond) all.way = 0;
   return all;
 }
 
 /**
- * A picture's worth: works above all; on either side of it something, a whole work on each or else a corner of the room; floor to stand on; and on a wide screen the way
- * through. An upright one has no room for a doorway beside a work. Less what gives it away: so do a passage's sides, which from near are boards and nothing else.
- * `aslant` is how far from square the first work is seen: square to it a picture is flat, unless a corner is in it.
+ * A picture's worth: works above all; on either side of it something, a whole work on each or else a corner of the room; floor to stand on; and the way through, on a wide
+ * screen where it leads to a work, on an upright one no more than a strip of it at the edge, for beside a work there is no room for a doorway. Less what gives it away: so do
+ * a passage's sides, which from near are boards and nothing else. `aslant` is how far from square the first work is seen: square to it a picture is flat, unless a corner is in it.
  */
 function worth(f: Filled, aslant: number, upright: boolean): number {
-  const way = upright ? -2 * f.way : Math.min(1, Math.max(0, f.way - f.reveal) / 0.1) * 0.6;
+  const through = !upright && f.beyond ? f.way : 0;
+  const way = upright ? Math.min(1, f.way / 0.04) * 0.4 - Math.max(0, f.way - 0.1) * 6 : Math.min(1, Math.max(0, through - f.reveal) / 0.1) * 0.6;
   const good =
     Math.min(1, f.works / (upright ? 0.065 : 0.08)) * 2.2 + between((f.works - 0.08) / 0.1, 0, 1) / 2 + Math.min(1, f.first / 0.05) * 0.4 + way +
     (f.sides ? 0.45 : f.corner ? 0.2 : 0) + Math.min(1, f.floor / 0.025) * 0.9;
   const bad =
-    Math.max(0, f.roof - 0.008) * 80 + Math.max(0, f.ceiling - 0.15) * 20 + Math.max(0, 0.09 - f.floor - 0.4 * f.way) * 10 + f.glass * 2 + f.reveal * 4 +
+    Math.max(0, f.roof - 0.008) * 80 + Math.max(0, f.ceiling - 0.152) * 20 + Math.max(0, 0.09 - f.floor - 0.4 * through) * 10 + f.glass * 2 + f.reveal * 4 +
     (f.cut ? 3 : 0) + (f.corner ? 0 : Math.max(0, 0.35 - aslant) * 2) + Math.max(0, aslant - 1.08) * 4;
   return good - bad;
 }
 
 /** The places tried before a work: how much of the picture's height it takes, how far from square it is seen, and how far from the picture's side its middle is. */
-const TRIED = { wide: { high: [0.36, 0.31, 0.26, 0.2], aslant: [0.6, 0.8, 1], side: [0.14, 0.24, 0.34] }, upright: { high: [0.32, 0.28, 0.24, 0.19], aslant: [0.15, 0.45, 0.62, 0.8], side: [0.28, 0.38] } };
+const TRIED = { wide: { high: [0.36, 0.31, 0.26, 0.2], aslant: [0.6, 0.8, 1], side: [0.14, 0.24, 0.34] }, upright: { high: [0.32, 0.28, 0.24, 0.19], aslant: [0.15, 0.45, 0.62, 0.8], side: [0.28, 0.38, 0.5] } };
 
 /**
  * Where a visitor comes in, and the work they see first (`lead`): in the first room that has works. `clear` moves a place off whatever stands on the floor there. A room

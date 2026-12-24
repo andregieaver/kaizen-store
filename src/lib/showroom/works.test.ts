@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CURVED, STROKE } from "./glsl/works";
-import { costs, labelType, plaqueShare, plaqueWords, signType, spread } from "./textures";
+import { costs, labelType, plaqueWide, plaqueWords, signType, spread } from "./textures";
 
 /** A few lines of the shader's language made into the browser's own, one number where the shader has two. */
 function run(words: string, names: string[], gives: string): (...values: number[]) => number[] {
@@ -51,8 +51,9 @@ describe("the words on a plaque (D1080)", () => {
     return g;
   };
   const size = (font: string) => Number(/([\d.]+)px/.exec(font)![1]);
-  const set = (title: string, lines: string[], share?: number) => plaqueWords(pen(), { title, lines }, "sans-serif", share);
-  const words = (...entry: Parameters<typeof set>) => set(...entry).map(({ text }) => text);
+  const card = (title: string, lines: string[], wide?: number) => plaqueWords(pen(), { title, lines }, "sans-serif", wide);
+  const set = (...entry: Parameters<typeof card>) => card(...entry).rows;
+  const words = (...entry: Parameters<typeof card>) => set(...entry).map(({ text }) => text);
 
   it("are its title, heavy, and under it who made the work, what it is, and the year by itself, all lighter and smaller", () => {
     const rows = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895"]);
@@ -65,12 +66,23 @@ describe("the words on a plaque (D1080)", () => {
     expect(year).toBeLessThan(name);
   });
 
-  it("have what a thing costs at the foot of the card, whatever stands between, and never on another line", () => {
-    const foot = (...entry: Parameters<typeof set>) => set(...entry).at(-1)!;
-    for (const lines of [["kr 790,00"], ["50 \u00d7 70 cm", "Fra 12\u00a0490,00\u00a0kr"]]) expect(foot("Pitcher", lines).at).toBeCloseTo(176, 1);
+  it("have a card cut for them: as high as they need, with as much of it under them as over them, and never a strip", () => {
+    for (const wide of [210, 320]) {
+      const full = card("Suite de Paysages: Landscape, Plate 1, remarque, A Fish", ["Charles Marie Dulac", "Color lithograph", "\u20ac 240"], wide);
+      const under = full.high - full.rows.at(-1)!.at;
+      expect(under).toBeGreaterThan(18);
+      expect(under).toBeLessThan(28);
+      expect(card("Pitcher", ["kr 790,00"], wide).high).toBeLessThan(0.75 * full.high);
+      expect(card("Pitcher", [], wide).high).toBeCloseTo(0.4 * wide, 6);
+    }
+  });
+
+  it("have what a thing costs last, whatever stands between, a little apart, and at the foot of a card with room to spare", () => {
+    const foot = (...entry: Parameters<typeof card>) => ((one) => ({ ...one.rows.at(-1)!, under: one.high - one.rows.at(-1)!.at }))(card(...entry));
+    for (const wide of [210, 246, 283, 320]) {
+      for (const lines of [["kr 790,00"], ["50 \u00d7 70 cm", "Fra 12\u00a0490,00\u00a0kr"]]) expect(foot("Pitcher", lines, wide).under).toBeCloseTo(22.6, 6);
+    }
     expect(foot("Pitcher", ["kr 790,00"]).text).toBe("kr 790,00");
-    expect(foot("Pitcher", ["50 \u00d7 70 cm"]).at).toBeLessThan(90);
-    // With a long title above it there is still air between it and the size.
     const [size_, price] = set("A large dish painted by hand with a blue glaze and a rim of gold", ["\u00d8 32 \u00d7 4 cm", "\u20ac 240"]).slice(-2);
     expect(price.at - size_.at).toBeGreaterThan(25);
     for (const line of ["\u20ac 240", "240,00\u00a0\u20ac", "kr 790,00", "Fra kr 1\u00a0450,00", "1.450,00 kr.", "\u00a3240", "1 200 z\u0142", "Ft 12 000", "CHF 1200", "1200 RON"]) expect(costs(line)).toBe(true);
@@ -107,33 +119,35 @@ describe("the words on a plaque (D1080)", () => {
   });
 
   it("go on in the next line where one is too long for the card, and lose nothing", () => {
-    const long = "Colour aquatint and drypoint on laid paper, 1890 to 1891", rows = set("Woman Bathing", ["Mary Cassatt", long]);
-    expect(rows.length).toBeGreaterThan(3);
-    // Only the comma before the year is gone: the year has a line of its own.
-    expect(rows.slice(2).map(({ text }) => text).join(" ")).toBe(long.replace(",", ""));
-    for (const { text, font } of rows) expect(text.length * 0.5 * size(font)).toBeLessThanOrEqual(272);
+    const long = "Colour aquatint and drypoint on laid paper, 1890 to 1891";
+    for (const wide of [210, 320]) {
+      const rows = set("Woman Bathing", ["Mary Cassatt", long], wide);
+      expect(rows.length).toBeGreaterThan(3);
+      // Only the comma before the year is gone: the year has a line of its own.
+      expect(rows.slice(2).map(({ text }) => text).join(" ")).toBe(long.replace(",", ""));
+      for (const { text, font } of rows) expect(text.length * 0.5 * size(font)).toBeLessThanOrEqual(wide - 42);
+    }
   });
 
   it("are set smaller where a card would be too full, and stay on it", () => {
-    const rows = set("The Wave off the Coast of Kanagawa, seen from the sea in the early morning of a day in winter", ["Katsushika Hokusai, also known as Iitsu", "Woodblock print, ink and colour on paper, about 1831", "Demo store 2", "\u20ac 240"]);
+    const { rows, high } = card("The Wave off the Coast of Kanagawa, seen from the sea in the early morning of a day in winter", ["Katsushika Hokusai, also known as Iitsu", "Woodblock print, ink and colour on paper, about 1831", "Demo store 2", "\u20ac 240"]);
     expect(size(rows[0].font)).toBeLessThan(21);
     expect(size(rows.at(-1)!.font)).toBeGreaterThan(9.5);
-    for (const { at } of rows) expect(at).toBeLessThanOrEqual(176.01);
+    expect(high).toBeLessThanOrEqual(200);
+    for (const { at } of rows) expect(at).toBeLessThan(high - 20);
     // However long a title is, nothing of it lands on the next card.
-    for (const { at } of set("Handmade ".repeat(90), ["\u20ac 240"])) expect(at).toBeLessThan(200);
+    const book = card("Handmade ".repeat(90), ["\u20ac 240"]);
+    expect(book.high).toBe(200);
+    for (const { at } of book.rows) expect(at).toBeLessThan(200);
   });
 
-  it("are of one size through a room: large where they are few, and no larger than their longest titles have room for", () => {
-    const share = (...titles: string[]) => plaqueShare(pen(), titles.map((title) => ({ title, lines: ["kr 790,00"] })), "sans-serif");
-    expect(share("Pitcher", "Moon jar")).toBeCloseTo(1.5, 6);
-    // One title of eight broken in two is worth larger type for the rest, one of two is not.
-    expect(share("Candle holders, set of three", ...Array<string>(7).fill("Cups"))).toBeCloseTo(1.5, 6);
-    const two = share("Candle holders, pair", "Cups");
-    expect(two).toBeLessThan(1.35);
-    expect(words("Candle holders, pair", ["kr 450,00"], two)).toEqual(["Candle holders, pair", "kr 450,00"]);
-    // A long title takes no more lines at the size found than it needs at the plain one.
-    const suite = "Suite de Paysages: Landscape, Plate 1, remarque, A Fish";
-    expect(words(suite, ["kr 790,00"], share(suite)).length).toBe(words(suite, ["kr 790,00"]).length);
+  it("stand on cards of one width through a room, no wider than most of them need", () => {
+    const wide = (...titles: string[]) => plaqueWide(pen(), titles.map((title) => ({ title, lines: ["kr 790,00"] })), "sans-serif");
+    const few = wide("Pitcher", "Moon jar");
+    expect(few).toBeLessThan(0.7 * 320);
+    // One title of eight broken in two is no reason to cut the others a wider card; where every one is long, they get it.
+    expect(wide("Candle holders, set of three", ...Array<string>(7).fill("Cups"))).toBe(few);
+    expect(wide("Candle holders, pair", "Shallow serving dish")).toBeGreaterThan(few);
   });
 });
 

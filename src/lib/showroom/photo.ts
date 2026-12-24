@@ -13,7 +13,7 @@
 
 import * as THREE from "three";
 
-import { asDrawn, byHand } from "./by-hand";
+import { asDrawn, byHand, cutCards } from "./by-hand";
 import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
 import { glassOf } from "./glass-pieces";
@@ -46,6 +46,7 @@ import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, sizeTold, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
+import type { PlaqueCell } from "./textures";
 
 /** How many pictures are added up at rest before the still one starts to take over, and how many while it does. */
 const FIRST = 6;
@@ -57,7 +58,7 @@ const SAME = 0.006;
 /** The side of the picture of how a painted wall leans. */
 const PLASTER = 1024;
 
-export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques. */ cell: { u0: number; u1: number; v0: number; v1: number } }
+export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques, and its card's size. */ cell: PlaqueCell }
 /** What hangs flat on a wall over its paint: a sold work's sticker, the store's name. */
 export interface PhotoDecal { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; map: THREE.Texture; tint: Triple }
 export interface PhotoRoom { plan: HangingPlan; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
@@ -115,6 +116,8 @@ const softly = (time: number) => {
   };
 };
 
+/** Where on the sheet of labels one of them lies: its left and its foot, and how much of it is its. */
+const labelAt = ({ u0, u1, v0, v1 }: PlaqueCell): [number, number, number, number] => [u0, v0, u1 - u0, v1 - v0];
 const lettersOf = (map: THREE.Texture | null, tint: Triple) => ({ uMap: { value: map }, uTint: { value: new THREE.Vector3(...tint) } });
 
 /** Bradford: from the light the camera takes for white to the screen's own white. */
@@ -197,7 +200,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uPlaster: { value: null as THREE.Texture | null },
     uSmall: { value: null as THREE.Texture | null },
     uCard: { value: nothing as THREE.Texture },
-    uCardWide: { value: new THREE.Vector2() },
+    uCardFine: { value: 1 },
     uMirror: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     uTone: { value: STUFFS.map(() => new THREE.Vector4()) },
     uFine: { value: STUFFS.map(() => new THREE.Vector2()) },
@@ -440,14 +443,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     dullScene.clear();
     drawn = [];
     dressed = [];
-    const pieces = drawnPieces(traced, room.boxes, room.plan.rooms);
-    const rays = raysOf(pieces);
+    const cut = cutCards(traced.pieces, room.boxes, room.works.map(({ cell }) => cell.size), options.plaques);
+    const pieces = drawnPieces({ ...traced, pieces: cut.pieces }, cut.works, room.plan.rooms);
+    // What stands on a label is looked up by the piece a mirror's ray meets: so that one says where on the sheet of labels its own lies.
+    const rays = raysOf(pieces.map((piece) => (piece.stuff === "card" && piece.at[2] > 0 ? { ...piece, at: labelAt(room.works[piece.work].cell) } : piece)));
     uniforms.uBoxes.value = numbers(rays.boxes, rays.boxRows);
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
     // The strips on the ledges are seen in a mirror ceiling alone, and shine on nothing a visitor sees straight.
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
-    const told = hungNumbers(traced.spots, room.boxes.map(asDrawn), strips);
-    room.works.forEach(({ cell }, i) => told.set([cell.u0, cell.v0], (i * HUNG_DOTS + 6) * 4 + 2));
+    const told = hungNumbers(traced.spots, cut.works.map(asDrawn), strips);
     const lamps = Math.max(room.boxes.length, traced.spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
     uniforms.uMany.value = [lamps, strips.length];
@@ -465,7 +469,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
     if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
     balance(options);
-    [boxes, door] = [room.boxes, doorNumbers(room.plan.passage)];
+    [boxes, door] = [cut.works, doorNumbers(room.plan.passage)];
     uniforms.uDoor.value.set(...door);
     // The way people take round a bench is worn into the floor; where there is none, they walk straight through.
     standNumbers(traced.pieces.some(({ stuff }) => stuff === "seat") ? benchesOf(room.plan) : []).forEach((one, i) => uniforms.uStands.value[i].set(...one));
@@ -528,14 +532,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     cards.colorSpace = THREE.SRGBColorSpace;
     cards.anisotropy = setup.sharp;
     uniforms.uCard.value = cards;
-    if (room.works.length > 0) uniforms.uCardWide.value.set(room.works[0].cell.u1 - room.works[0].cell.u0, room.works[0].cell.v1 - room.works[0].cell.v0);
+    for (const { cell } of room.works.slice(0, 1)) uniforms.uCardFine.value = (0.7 * room.plaques.width * (cell.u1 - cell.u0)) / cell.size[0];
     hung = room.works.map((work, index) => {
       const cell = work.cell;
       const p = room.plan.placements[index];
       const its: Record<string, THREE.IUniform> = {
         uWork: { value: index },
         uPicture: { value: nothing },
-        uCell: { value: new THREE.Vector4(cell.u0, cell.v0, cell.u1 - cell.u0, cell.v1 - cell.v0) },
+        uCell: { value: new THREE.Vector4(...labelAt(cell)) },
         uHalf: { value: new THREE.Vector2(p.w / 2, p.h / 2) },
         uSheet: { value: new THREE.Vector2(...room.boxes[index].sheet) },
         uFacing: { value: new THREE.Vector3(p.nx, 0, p.nz) },

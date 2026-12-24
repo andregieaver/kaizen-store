@@ -9,8 +9,8 @@ import { FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, rounde
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
-import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
+import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, restraint, tooWeak } from "./pace";
 import { PHOTO_WAIT, photoRoom } from "./photo-room";
@@ -394,7 +394,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
-  let plaqueHigh = 0; // a plaque's own height
+  let cards: Pair[] = []; // how wide and how high each work's plaque is
   let labels: Pick<ReturnType<typeof buildHanging>, "sign"> | null = null; // the store's name, as it was hung
   const sold = new Set<string>(); // the works that are sold, by key (`setSold()`)
   let floorMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null; // the floor, which is not in the picture a mirror floor shows
@@ -428,9 +428,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     plan.placements.forEach((p, i) => {
       if (!sold.has(shown[i].key)) return;
       placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      const plaque = plaquePlace(options.plaques, outer[i].w, outer[i].h, p.y, plaqueHigh, p.rows);
-      const off = (plaqueHigh / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
-      mesh.setMatrixAt(hung, at(plaque.x - PLAQUE.wide / 2 + wide / 2, plaque.y + off, 0.006, wide, high, 1));
+      const plaque = cardPlace(options.plaques, plaquePlace(options.plaques, outer[i].w, outer[i].h, p.y, PLAQUE.high, p.rows), cards[i]);
+      const off = (cards[i][1] / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
+      mesh.setMatrixAt(hung, at(plaque.x + (wide - cards[i][0]) / 2, plaque.y + off, 0.006, wide, high, 1));
       hung += 1;
     });
     mesh.count = hung;
@@ -461,7 +461,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
     outStale = true;
     const hung = buildHanging(kit, plan, shown, benches, items, frame);
-    ({ glareMesh, stickers, outer, plaqueHigh } = hung);
+    ({ glareMesh, stickers, outer, cards } = hung);
     labels = hung;
     hangStickers();
     photo.hung();
@@ -679,7 +679,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       safeWidth: Math.max(120, view.w - safe.left - safe.right),
       safeHeight: Math.max(120, view.h - safe.top - safe.bottom),
       // A plaque under the work is read with it, and so is the sticker under that.
-      foot: options.plaques === "below" ? PLAQUE.under + plaqueHigh + (sold.has(shown[index].key) ? STICKER.gap + STICKER.high : 0) + 0.02 : 0,
+      foot: options.plaques === "below" ? PLAQUE.under + cards[index][1] + (sold.has(shown[index].key) ? STICKER.gap + STICKER.high : 0) + 0.02 : 0,
     });
     const clear = awayFromBenches(stand.x, stand.z, p.nx, p.nz);
     const look = facing({ x: clear.x, y: stand.y, z: clear.z }, { x: stand.tx, y: stand.ty, z: stand.tz });

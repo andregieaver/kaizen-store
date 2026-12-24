@@ -2,8 +2,7 @@
 // Part of `photo-shaders.ts`, for the pieces that belong to a work only (its WORK half): each part says what its surface is made of, which way
 // it leans there, and in the end its own colour. What only the nose can see fades out before a dot is too wide to show it.
 
-import { PLAQUE } from "../options";
-import { BACKING, CARD, MOUNT } from "../solid";
+import { BACKING, MOUNT } from "../solid";
 import { f, id } from "./words";
 
 /** How wide a thread of a canvas is, in metres. */
@@ -296,11 +295,11 @@ float besideWorks(vec3 p, int works) {
   for (int j = 0; j < 3; j++) {
     int work = ((works >> (8 * j)) & 255) - 1;
     if (work < 0) break;
-    vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0);
+    vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0), own = texelFetch(uHung, ivec2(6, work), 0);
     vec2 q = vec2(dot(p.xz - at.xz, x.xy), p.y - at.y);
-    float far = length(max(abs(q) - vec2(at.w, x.z), 0.0)), card = length(max(abs(q - texelFetch(uHung, ivec2(6, work), 0).xy + vec2(0.0, 0.0015)) - vec2(${f(PLAQUE.wide / 2)}, ${f(CARD.high / 2)}), 0.0));
-    // A label is no thicker than its card, but it has a hair of shade under it and beside it, too.
-    left *= (1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06))) * (1.0 - 0.4 * exp(-card / 0.0028));
+    float far = length(max(abs(q) - vec2(at.w, x.z), 0.0)), card = length(max(abs(q - own.xy + vec2(0.0, 0.003)) - own.zw, 0.0));
+    // A label is no thicker than its board, but as far from it as that the wall sees half as much of the room, and more so under it: most of the light comes from above.
+    left *= (1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06))) * (1.0 - 0.5 * exp(-card / 0.0032));
   }
   return left;
 }

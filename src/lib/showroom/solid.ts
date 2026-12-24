@@ -77,9 +77,9 @@ export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple
 /**
  * A work as something in the way of its lamp's light, in its own measure (to its right, up, out from the wall; `at` is its middle on the wall
  * and `x` its right): half its size with the frame, where it starts and ends out from the wall, half the opening in its frame and how far out the
- * card or the picture in there lies (null: it has no frame), the middle of its plaque, and half the size of the picture itself.
+ * card or the picture in there lies (null: it has no frame), the middle of its plaque and half that card's size, and half the size of the picture itself.
  */
-export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; sheet: Pair }
+export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; cut: Pair; sheet: Pair }
 /** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
 export interface SolidWork { width: number; height: number; bare: boolean }
 export interface SolidChoices extends BlindsAsked {
@@ -117,8 +117,8 @@ export const LIT = { high: 0.07, deep: 0.04, wide: 0.012, power: 6 };
 export const MOUNT = { card: 0.0024, clear: 0.005, lifted: 0.001, under: 0.0025 };
 /** Where the pattern of that card at the back starts, to tell it from the mount before it. */
 export const BACKING = 10;
-/** A work's plaque is a card this thick, and this high for its width (`paint.plaques`). */
-export const CARD = { thick: 0.003, high: PLAQUE.wide / 1.6 };
+/** A work's plaque is a card this thick, and at most this high. */
+export const CARD = { thick: 0.003, high: PLAQUE.high };
 /** The passage's oak slats: so wide, so far apart and standing so far off the cloth behind them. */
 export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.022 };
 /**
@@ -634,6 +634,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       deep: [STAND_OFF, STAND_OFF + deep],
       open: canvas ? null : { half: [w - frame.bar, h - frame.bar], sunk: STAND_OFF + deep - FRAME_SINK },
       card: [label.x, label.y],
+      cut: [PLAQUE.wide / 2, CARD.high / 2],
       sheet: [pw, ph],
     });
     const picture = (z: number) => sheet("work", placeIn(p, -pw, -ph, z), times(p.x, 2 * pw), [0, 2 * ph, 0], FINE.work, { ...mine, at: [0, 0, 1, 1] });

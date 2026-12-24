@@ -2,7 +2,8 @@
 // Each function returns a canvas; the room turns it into a texture. Nothing here needs three.js.
 
 import type { Segment } from "./hanging";
-import { STICKER } from "./options";
+import { PLAQUE, STICKER } from "./options";
+import type { Pair } from "./options";
 /** Kept in the page's own memory: on the graphics card a picture that is read back (`grain`) would wait for every program that is being made there, and the page with it. */
 function canvasOf(width: number, height = width): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
@@ -39,8 +40,8 @@ export interface Bench { x: number; z: number; turned: boolean }
 export interface LampedWork { s: number; y: number; w: number; h: number }
 export interface PlaqueEntry { title: string; lines: string[] }
 export interface Fonts { body: string; display: string }
-export interface PlaqueCell { u0: number; u1: number; v0: number; v1: number }
-export interface PlaqueSheet { canvas: HTMLCanvasElement; cells: PlaqueCell[]; aspect: number }
+export interface PlaqueCell { u0: number; u1: number; v0: number; v1: number; /** How wide and how high its card is, in metres. */ size: Pair }
+export interface PlaqueSheet { canvas: HTMLCanvasElement; cells: PlaqueCell[] }
 export interface Lettering { canvas: HTMLCanvasElement; aspect: number }
 interface LightGrid { at(u: number, v: number): number }
 interface Layer { read: Read2D; weight: number }
@@ -1039,14 +1040,17 @@ export const printed = (count: number): PlaqueStyle => ({ wide: count > 40 ? 320
 /** For a store whose theme has no typeface of its own: the plain grotesque that museums set their labels in, or its twin; every device has one of them. */
 export const labelType = (body: string) => (/^\s*["']?(sans-serif|system-ui|ui-sans-serif|-apple-system|arial|helvetica)["']?\s*(,|$)/i.test(body) ? '"Helvetica Neue", Helvetica, Arial, sans-serif' : body);
 
-/** A label's card, in parts of which 320 make its width: how far in its words begin, and how low the last of them may stand. */
-const CARD = { w: 320, h: 200, edge: 24, foot: 24 };
+/**
+ * A label's card, in parts of which 320 make the widest (`PLAQUE.wide`): the widths a house cuts its cards in, how high one may be, and how low for its width; and how far in from its edge the
+ * words stand.
+ */
+const CARD = { wides: [210, 246, 283, 320], high: 200, least: 0.4, edge: 21 };
 /**
  * Its type, in the same parts: the title's, heavy, and that of all the rest, lighter and smaller; how far one line lies under the last, in sizes of its type; and in sizes of the smaller one, how
- * far a name stands off the title, and one group of lines off another. All of it is `most` times as large where a room's words are few (a line or two in small type look forgotten on a card), no less
- * than `least` where they are many; and `dear` is what a line broken in all of its labels costs, of that.
+ * far a name stands off the title, and one group of lines off another. It is no less than `least` as large where a card would be too full; and `dear` is what a line broken in all of a room's
+ * labels costs, as a share of the widest card.
  */
-const TYPE = { title: 21, line: 16, weights: [600, 400], leads: [1.16, 1.3], name: 0.12, air: 0.65, most: 1.5, least: 0.6, dear: 0.6 } as const;
+const TYPE = { title: 21, line: 16, weights: [600, 400], leads: [1.16, 1.3], name: 0.12, air: 0.65, least: 0.6, dear: 0.7 } as const;
 
 /** One line of a label: its words, its type, how far in it begins and how low it stands. */
 export interface PlaqueLine { text: string; font: string; title: boolean; from: number; at: number }
@@ -1062,23 +1066,22 @@ function plaqueGroups(lines: readonly string[]): [name: string[], facts: string[
   return [facts.length > 1 && !/\d/.test(facts[0]) ? facts.splice(0, 1) : [], facts, lines.filter(costs)];
 }
 
-/** A label set in type of one size, its price at the foot of its card: its lines, how many of them there are only because they were broken, and whether they all stand on the card. */
-function setPlaque(g: Pen, { title, lines }: PlaqueEntry, body: string, share: number): { rows: PlaqueLine[]; broken: number; fits: boolean } {
-  const rows: PlaqueLine[] = [], most = CARD.w - 2 * CARD.edge, low = CARD.h - CARD.foot, small = TYPE.line * share;
+/** A label set in type of one size on a card so wide: its lines, how high the card is cut for them, how many of them there are only because they were broken, and whether the card holds them all. */
+function setPlaque(g: Pen, { title, lines }: PlaqueEntry, body: string, wide: number, share: number): { rows: PlaqueLine[]; high: number; broken: number; fits: boolean } {
+  const rows: PlaqueLine[] = [], most = wide - 2 * CARD.edge, small = TYPE.line * share;
   let at = CARD.edge, broken = 0, fits = true;
-  const write = (words: string[], kind: 0 | 1, foot = false) => {
+  const write = (words: string[], kind: 0 | 1) => {
     const size = kind ? small : TYPE.title * share;
     g.font = `${TYPE.weights[kind]} ${size.toFixed(2)}px ${body}`;
     // A number, such as a price, stays with the word before it.
     const parts = words.flatMap((line) => setLines(g, line.trim().replace(/\s+/g, " ").replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0"), most)).map((part) => part.replaceAll("\u00a0", " "));
     broken += parts.length - words.length;
-    if (foot) at = Math.max(at, low - TYPE.leads[1] * small * parts.length);
     for (const text of parts) {
       // A mark that opens a line stands in the margin, and its letters under the others.
       const mark = /^["'(\u00ab\u2018\u201c\u201e\u2039]+/.exec(text)?.[0];
       at += size * (rows.length ? TYPE.leads[kind] : 0.72);
       rows.push({ text, font: g.font, title: kind === 0, from: CARD.edge - (mark ? g.measureText(mark).width : 0), at });
-      fits &&= g.measureText(text).width <= most && at <= low + 0.01;
+      fits &&= g.measureText(text).width <= most;
     }
   };
   const [name, facts, price] = plaqueGroups(lines);
@@ -1087,74 +1090,77 @@ function setPlaque(g: Pen, { title, lines }: PlaqueEntry, body: string, share: n
   write(name, 1);
   if (facts.length > 0) at += TYPE.air * small;
   write(facts, 1);
+  const last = rows.length;
   if (price.length > 0) at += TYPE.air * small;
-  write(price, 1, true);
-  return { rows, broken, fits };
+  write(price, 1);
+  // A card with few words is still a card: its price then stands at its foot.
+  const foot = CARD.edge + 0.1 * small, high = Math.max(at + foot, CARD.least * wide);
+  for (const row of rows.slice(last)) row.at += high - at - foot;
+  return { rows, high: Math.min(high, CARD.high), broken, fits: fits && high <= CARD.high };
 }
 
 /**
- * How large the type of a room's labels is: one size for them all, as one house prints them, and as large as fills their cards well, while few lines have to be broken for it. A label whose
- * words are then too many for its card is set smaller by itself (`plaqueWords`), which costs as much as two lines broken.
+ * How wide the cards of a room are: one width for them all, as one house cuts them, and no wider than their words need, a few lines broken here and there. A label with too many words for its
+ * card is set smaller by itself (`plaqueWords`), which costs as much as two lines broken.
  */
-export function plaqueShare(g: Pen, entries: readonly PlaqueEntry[], body: string): number {
-  const cost = (share: number) => entries.map((entry) => ((set) => set.broken + (set.fits ? 0 : 2))(setPlaque(g, entry, body, share)));
-  const plain = cost(1);
-  let best = 1, worth = 1;
-  for (let share = 1.05; share < TYPE.most + 0.01; share += 0.05) {
-    const now = share - (TYPE.dear * cost(share).reduce((sum, more, i) => sum + Math.max(0, more - plain[i]), 0)) / entries.length;
-    if (now > worth) [best, worth] = [share, now];
-  }
-  return best;
+export function plaqueWide(g: Pen, entries: readonly PlaqueEntry[], body: string): number {
+  const costOf = (wide: number) => entries.reduce((sum, entry) => ((set) => sum + set.broken + (set.fits ? 0 : 2))(setPlaque(g, entry, body, wide, 1)), 0);
+  const all = CARD.wides.map((wide) => ({ wide, cost: wide / CARD.high + (TYPE.dear * costOf(wide)) / entries.length }));
+  return all.reduce((best, one) => (one.cost < best.cost ? one : best), { wide: CARD.wides.at(-1)!, cost: Infinity }).wide;
 }
 
-/** A label's words line by line, set smaller than the room's others where they would be too many for its card. */
-export function plaqueWords(g: Pen, entry: PlaqueEntry, body: string, share = 1): PlaqueLine[] {
-  let set = setPlaque(g, entry, body, share);
-  while (!set.fits && share > TYPE.least) set = setPlaque(g, entry, body, (share -= 0.05));
-  return set.rows.filter(({ at }) => at < CARD.h - 6);
+/** A label's words line by line, and how high its card is cut for them; set smaller than the room's others where they would be too many for it. */
+export function plaqueWords(g: Pen, entry: PlaqueEntry, body: string, wide = CARD.wides.at(-1)!): { rows: PlaqueLine[]; high: number } {
+  let share = 1, set = setPlaque(g, entry, body, wide, share);
+  while (!set.fits && share > TYPE.least) set = setPlaque(g, entry, body, wide, (share -= 0.05));
+  return { high: set.high, rows: set.rows.filter(({ at }) => at < CARD.high - 6) };
 }
 
 /**
- * One sheet with every wall plaque on it. Returns the canvas and, for each plaque, the part of the sheet it
- * takes (u0, v0, u1, v1 with v upward) so one flat shape can show them all.
+ * One sheet with every wall plaque on it. Returns the canvas and, for each plaque, the part of the sheet it takes (u0, v0, u1, v1 with v upward) so one flat shape can show them all, and its
+ * card's own size in metres.
  * @param entries {{title: string, lines: string[]}[]}
  */
 export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "body">, style = PAINTED): PlaqueSheet {
-  const { w: cellW, h: cellH } = CARD;
+  const [cellW, cellH] = [CARD.wides.at(-1)!, CARD.high];
   const fine = style.wide / cellW;
   const columns = Math.min(4, Math.max(1, entries.length));
   const rows = Math.ceil(entries.length / columns);
   const canvas = canvasOf(columns * cellW * fine, rows * cellH * fine);
-  const g = canvas.getContext("2d")!, body = labelType(fonts.body), share = plaqueShare(g, entries, body);
+  const g = canvas.getContext("2d")!, body = labelType(fonts.body), wide = plaqueWide(g, entries, body);
   g.scale(fine, fine);
   const cells = entries.map((entry, i): PlaqueCell => {
     const x = (i % columns) * cellW;
     const y = Math.floor(i / columns) * cellH;
+    const { rows: words, high } = plaqueWords(g, entry, body, wide);
+    // What is cut off is painted as well: seen from afar the sheet is read coarsely, and nothing dark may come in over a card's edge.
     g.fillStyle = style.paper;
     g.fillRect(x, y, cellW, cellH);
     if (style.rim) {
       g.strokeStyle = style.rim;
       g.lineWidth = 2;
-      g.strokeRect(x + 1, y + 1, cellW - 2, cellH - 2);
+      g.strokeRect(x + 1, y + 1, wide - 2, high - 2);
     }
     g.textBaseline = "alphabetic";
     // Ink spreads in paper: print is a hair bolder than its type, and from across a room still told as writing.
     g.lineWidth = style.spreads;
     g.lineJoin = "round";
-    for (const { text, font, title, from, at } of plaqueWords(g, entry, body, share)) {
+    for (const { text, font, title, from, at } of words) {
       g.font = font;
       g.fillStyle = g.strokeStyle = title ? style.ink : style.second;
       g.fillText(text, x + from, y + at);
       if (style.spreads) g.strokeText(text, x + from, y + at);
     }
+    const metres = PLAQUE.wide / cellW;
     return {
       u0: x / (columns * cellW),
-      u1: (x + cellW) / (columns * cellW),
-      v0: 1 - (y + cellH) / (rows * cellH),
+      u1: (x + wide) / (columns * cellW),
+      v0: 1 - (y + high) / (rows * cellH),
       v1: 1 - y / (rows * cellH),
+      size: [wide * metres, high * metres],
     };
   });
-  return { canvas, cells, aspect: cellW / cellH };
+  return { canvas, cells };
 }
 
 /**

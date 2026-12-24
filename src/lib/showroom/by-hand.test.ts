@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { asDrawn, ASIDE, BY_EYE, byHand, DEEPER, GROWS, LEANS, OFF, stuckOn, TOP, TURNED, WIDER } from "./by-hand";
-import { FRAMES, type Pair, type Triple } from "./options";
-import type { HungBox } from "./solid";
+import { asDrawn, ASIDE, BOARD, BY_EYE, byHand, cutCards, DEEPER, GROWS, LEANS, OFF, stuckOn, TOP, TURNED, WIDER } from "./by-hand";
+import { outerSize, planHanging } from "./hanging";
+import { litRoom } from "./light-map";
+import { FRAMES, PLAQUE, PLAQUES, type Pair, type PlaqueKey, type Triple } from "./options";
+import { dot, long, solidRoom, type HungBox } from "./solid";
 
-const hung = (half: Pair): HungBox => ({ at: [1, 1.5, -3], x: [0.6, 0, 0.8], half, deep: [0.02, 0.05], open: null, card: [0.7, -0.4], sheet: half });
+const hung = (half: Pair): HungBox => ({ at: [1, 1.5, -3], x: [0.6, 0, 0.8], half, deep: [0.02, 0.05], open: null, card: [0.7, -0.4], cut: [0.085, 0.053], sheet: half });
 /** A place on a work: so far to its right, up, and out from its wall. */
 const place = ({ at, x }: HungBox, right: number, up: number, out: number): Triple => [at[0] + x[0] * right - x[2] * out, at[1] + up, at[2] + x[2] * right + x[0] * out];
 const out = ({ x }: HungBox, [a, , c]: Triple) => -x[2] * a + x[0] * c;
@@ -99,5 +101,48 @@ describe("a work as somebody hung it (D1080)", () => {
 
   it("leaves its lamp where it is", () => {
     expect(byHand(hung([0.4, 0.5]), 3, "lens", [2, 3, 1])).toEqual([0, 0, 0]);
+  });
+});
+
+describe("a label cut to its words (D1080)", () => {
+  const works = [0.5, 0.9, 1.3].map((width) => ({ width, height: 0.7, bare: false }));
+  const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 1 });
+  const sizes: Pair[] = [[0.11, 0.05], [0.13, 0.08], [PLAQUE.wide, PLAQUE.high]];
+
+  it.each(Object.keys(PLAQUES) as PlaqueKey[])("%s its work takes a part of the place its light was traced for, by its upper left corner, and nothing else is moved", (where) => {
+    const solid = solidRoom(plan, works, { frames: "black", passage: "black", plaques: where });
+    const { pieces } = litRoom(solid), cut = cutCards(pieces, solid.works, sizes, where);
+    expect(cut.pieces).toHaveLength(pieces.length);
+    pieces.forEach((piece, i) => {
+      if (piece.stuff !== "card") return expect(cut.pieces[i]).toBe(piece);
+      // The same light on a smaller card, that faces the same way.
+      const now = cut.pieces[i], { at, x } = solid.works[piece.work];
+      expect(now.rect).toEqual(piece.rect);
+      expect(dot(now.u, now.v)).toBeCloseTo(0, 9);
+      const [wide, high] = sizes[piece.work], [left, top] = [cut.works[piece.work].card[0] - wide / 2, cut.works[piece.work].card[1] + high / 2];
+      for (const [s, t] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const [a, b, c] = [0, 1, 2].map((k) => now.o[k] + now.u[k] * s + now.v[k] * t - at[k]);
+        const [right, off] = [a * x[0] + c * x[2], c * x[0] - a * x[2]];
+        expect(Math.min(Math.abs(right - left), Math.abs(right - left - wide))).toBeLessThan(1e-9);
+        expect(Math.min(Math.abs(b - top), Math.abs(b - top + high))).toBeLessThan(1e-9);
+        expect(Math.min(Math.abs(off), Math.abs(off - BOARD))).toBeLessThan(1e-9);
+      }
+    });
+    cut.works.forEach((work, i) => {
+      const was = solid.works[i], { card, cut: half } = work;
+      expect(half).toEqual([sizes[i][0] / 2, sizes[i][1] / 2]);
+      expect({ ...work, card: was.card, cut: was.cut }).toEqual(was);
+      // Tops stay in line; and beside a work it hangs nearer to that, but clear of its frame.
+      expect(card[1] + half[1]).toBeCloseTo(was.card[1] + was.cut[1], 9);
+      expect(card[0] - half[0]).toBeCloseTo(was.card[0] - was.cut[0] - (where === "beside" ? PLAQUE.nearer : 0), 9);
+      if (where === "beside") expect(card[0] - half[0] - was.half[0]).toBeGreaterThan(0.06);
+    });
+  });
+
+  it("has as much of its board to show at every side as it is thick", () => {
+    const solid = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside" });
+    const edges = cutCards(litRoom(solid).pieces, solid.works, sizes, "beside").pieces.filter((piece) => piece.stuff === "card" && Math.min(long(piece.u), long(piece.v)) < 0.01);
+    expect(edges).toHaveLength(4 * works.length);
+    for (const { u, v } of edges) expect(Math.min(long(u), long(v))).toBeCloseTo(BOARD, 9);
   });
 });
