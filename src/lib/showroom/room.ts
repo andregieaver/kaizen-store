@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { arrival } from "./arrival";
 import { aroundBenches, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
-import type { Glazing, HangingPlan, Vec3, Work } from "./hanging";
+import type { Beside, Glazing, HangingPlan, Vec3, Work } from "./hanging";
 import { leafOf } from "./leaf";
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
@@ -394,7 +394,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
-  let cards: Pair[] = []; // how wide and how high each work's plaque is
+  let cards: readonly Pair[] = []; // how wide and how high each work's plaque is in the look that is on show
+  let ordinary: readonly Pair[] = []; // and in the ordinary one
   let labels: Pick<ReturnType<typeof buildHanging>, "sign"> | null = null; // the store's name, as it was hung
   const sold = new Set<string>(); // the works that are sold, by key (`setSold()`)
   let floorMesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> | null = null; // the floor, which is not in the picture a mirror floor shows
@@ -418,6 +419,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   const tools = shapeTools(keep);
   const { placed, at } = tools;
 
+  /** Where a work's plaque hangs beside it, or under it, and its size. */
+  function plaqueOf(i: number): Beside {
+    const { y, rows } = plan!.placements[i], [w, h] = cards[i];
+    return { ...cardPlace(options.plaques, plaquePlace(options.plaques, outer[i].w, outer[i].h, y, PLAQUE.high, rows), cards[i]), w, h };
+  }
+
   // A sold work's sticker hangs on the wall over its plaque, from the plaque's left edge; under it where the plaque hangs under its work.
   function hangStickers() {
     const mesh = stickers;
@@ -428,9 +435,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     plan.placements.forEach((p, i) => {
       if (!sold.has(shown[i].key)) return;
       placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      const plaque = cardPlace(options.plaques, plaquePlace(options.plaques, outer[i].w, outer[i].h, p.y, PLAQUE.high, p.rows), cards[i]);
-      const off = (cards[i][1] / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
-      mesh.setMatrixAt(hung, at(plaque.x + (wide - cards[i][0]) / 2, plaque.y + off, 0.006, wide, high, 1));
+      const plaque = plaqueOf(i);
+      const off = (plaque.h / 2 + STICKER.gap + high / 2) * (options.plaques === "below" ? -1 : 1);
+      mesh.setMatrixAt(hung, at(plaque.x + (wide - plaque.w) / 2, plaque.y + off, 0.006, wide, high, 1));
       hung += 1;
     });
     mesh.count = hung;
@@ -462,6 +469,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     outStale = true;
     const hung = buildHanging(kit, plan, shown, benches, items, frame);
     ({ glareMesh, stickers, outer, cards } = hung);
+    ordinary = cards;
     labels = hung;
     hangStickers();
     photo.hung();
@@ -507,6 +515,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       else for (const target of [passagePicture, outPicture]) target?.dispose();
       outStale = true;
       sizeMirror();
+    },
+    labelled: (sizes) => {
+      cards = sizes ?? ordinary;
+      hangStickers();
     },
     settled: () => readyIf(),
     walks: (picture, carded) => {
@@ -849,6 +861,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     ringMesh,
     ringMat,
     plan: () => plan,
+    label: plaqueOf,
     gliding: () => glide !== null,
     flashing: () => ringFlash !== null,
     stopGlide,

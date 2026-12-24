@@ -675,6 +675,21 @@ describe("works hung by hand", () => {
     }
   });
 
+  it("is picked by its label as well, by whoever points at that; but where works hang close the next work goes before it", () => {
+    const hung = planHanging([outerSize(0.5, 0.7, FRAMES.black), outerSize(0.4, 0.5, FRAMES.black)].map((item, i) => ({ ...item, pin: { room: 0, wall: "north" as const, s: i ? 0.6 : -0.6, y: 1.5 } })));
+    const [one, other] = hung.placements, from = { x: one.x, y: 1.6, z: one.z + 2 };
+    const pick = (right: number, up: number, label?: (index: number) => { x: number; y: number; w: number; h: number }) => workAt(hung, from, { x: one.x + right - from.x, y: one.y + up - from.y, z: one.z - from.z }, undefined, label);
+    const beside = one.w / 2 + 0.15, label = (index: number) => ({ x: hung.placements[index].w / 2 + 0.15, y: -0.28, w: 0.13, h: 0.07 });
+    expect(pick(beside, -0.28)).toBeNull();
+    expect(pick(beside, -0.28, label)?.index).toBe(one.index);
+    expect(pick(beside + 0.09, -0.29, label)?.index).toBe(one.index);
+    for (const [right, up] of [[beside + 0.12, -0.28], [beside, -0.15], [beside, 0.28]]) expect(pick(right, up, label)).toBeNull();
+    expect(pick(other.x - one.x + other.w / 2 + 0.15, -0.28, label)?.index).toBe(other.index);
+    // A label so large that it reaches over the next work: the work is what one points at.
+    expect(pick(other.x - one.x, 0, () => ({ x: 1, y: 0, w: 1.4, h: 0.4 }))?.index).toBe(other.index);
+    expect(pick(0, 0, label)?.index).toBe(one.index);
+  });
+
   it("is seen from a person's own height, a little from above, and one hung high or low nearly from its own", () => {
     const view: StandView = { focal: 900, safeWidth: 900, safeHeight: 700 };
     const seen = (item: Work, y?: number) => {

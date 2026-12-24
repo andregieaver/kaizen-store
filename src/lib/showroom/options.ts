@@ -349,6 +349,8 @@ export const HEX = /^#[0-9a-f]{6}$/i;
 export const GARDEN_BASE = "/showroom/garden/";
 /** And the photoreal look's (D1080). */
 export const PHOTO_BASE = "/showroom/photo/";
+/** And the typeface of its labels (`label-type.ts`). */
+export const TYPE_BASE = "/showroom/type/";
 export const PICTURE_GAP = 50; // milliseconds: the lacquer's picture is taken again this often at most while a light changes
 
 // `ink` is the colour of the lettering on that wall. The three are paints to start from: the wall's own

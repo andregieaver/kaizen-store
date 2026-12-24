@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CHIPPED, CURVED, DULLED, STROKE, WORKS } from "./glsl/works";
+import { BOARD } from "./by-hand";
+import { STRAIGHT } from "./glsl/straight";
+import { BESIDE, CHIPPED, CURVED, DULLED, STROKE, WORKS } from "./glsl/works";
+import { LABEL_FACE } from "./label-type";
+import { PLAQUE } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { costs, labelType, plaqueWide, plaqueWords, signType, spread } from "./textures";
 
@@ -125,6 +129,53 @@ describe("a canvas in its frame (D1080)", () => {
   });
 });
 
+describe("a label's shadow on its wall (D1080)", () => {
+  /** The shader's own words for it, made into the browser's. */
+  const said = (name: string, ...takes: string[]) => new Function(...takes, new RegExp(`float ${name}\\([^)]*\\) \\{(.+)\\}\\n`).exec(STRAIGHT)![1]);
+  const looseAt = (work: number) => said("looseAt", "work", "cos", "float")(work, Math.cos, Number) as number;
+  const offWall = (right: number, work: number) => said("offWall", "right", "work", "looseAt", "exp")(right, work, looseAt, Math.exp) as number;
+  /** What is left of the wall's light so far under the card's edge (-1), at its side (0) or over it (1), there along the card. */
+  const left = (far: number, way: number, right: number, work: number) => {
+    const line = /left \*= (1\.0 - \(0\.5 - .+?)offWall\(on\.x, work\)(.+);/.exec(BESIDE)!;
+    return new Function("q", "off", "wall", "exp", `return ${line[1]}wall${line[2]};`)({ y: far * way }, far, offWall(right, work), Math.exp) as number;
+  };
+  const half = PLAQUE.wide / 2;
+
+  it("grows along the card from the end that is taped to the loose one, on no two cards alike", () => {
+    const seen = new Set<string>();
+    let [right, clear] = [0, 0];
+    for (let work = 0; work < 40; work += 1) {
+      const to = Math.sign(looseAt(work)), ends = [-to, 0, to].map((x) => offWall(x * half, work));
+      expect(ends[1]).toBeGreaterThan(ends[0]);
+      expect(ends[2]).toBeGreaterThan(ends[1]);
+      // Nowhere does it lie much deeper than its board is thick, or stand off like a shelf; nor does what is told of it run away beside it, where a lamp's light is asked after it as well.
+      expect(ends[0]).toBeGreaterThan(0.8 * BOARD);
+      expect(ends[2]).toBeLessThan(0.0038);
+      expect(offWall(0.5 * to, work)).toBeLessThan(0.05);
+      expect(offWall(-0.5 * to, work)).toBeGreaterThan(0);
+      seen.add(ends[2].toFixed(5));
+      right += to > 0 ? 1 : 0;
+      clear += ends[2] > 1.3 * ends[0] ? 1 : 0;
+    }
+    expect(seen.size).toBeGreaterThan(30);
+    expect(right).toBeGreaterThan(12);
+    expect(right).toBeLessThan(28);
+    // Now and then a card lies nearly even.
+    expect(clear).toBeGreaterThan(28);
+  });
+
+  it("lies under it and hardly over it, dark at its very edge and gone a finger's breadth off", () => {
+    for (let work = 0; work < 12; work += 1) for (const right of [-half, 0, half]) {
+      const [under, side, over] = [-1, 0, 1].map((way) => left(0.0008, way, right, work));
+      expect(under).toBeLessThan(0.75);
+      expect(side).toBeGreaterThan(under);
+      expect(over).toBeGreaterThan(0.9);
+      expect(left(0.00001, -1, right, work)).toBeLessThan(0.15);
+      expect(left(0.012, -1, right, work)).toBeGreaterThan(0.95);
+    }
+  });
+});
+
 describe("the words on a plaque (D1080)", () => {
   /** A pen that takes every letter for half as wide as its type is high. */
   const pen = () => {
@@ -132,19 +183,44 @@ describe("the words on a plaque (D1080)", () => {
     return g;
   };
   const size = (font: string) => Number(/([\d.]+)px/.exec(font)![1]);
-  const card = (title: string, lines: string[], wide?: number) => plaqueWords(pen(), { title, lines }, "sans-serif", wide);
+  const [plain, ours] = [labelType("sans-serif"), labelType("sans-serif", true)];
+  const card = (title: string, lines: string[], wide?: number, type = plain) => plaqueWords(pen(), { title, lines }, type, wide);
   const set = (...entry: Parameters<typeof card>) => card(...entry).rows;
   const words = (...entry: Parameters<typeof card>) => set(...entry).map(({ text }) => text);
 
-  it("are its title, heavy, and under it who made the work, what it is, and the year by itself, all lighter and smaller", () => {
-    const rows = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895"]);
-    expect(rows.map(({ text }) => text)).toEqual(["Boats at Rest", "Arthur Wesley Dow", "Oil on canvas", "1895"]);
-    expect(rows.map(({ font }) => font.split(" ")[0])).toEqual(["600", "400", "400", "400"]);
-    expect(rows.map(({ font }) => size(font))).toEqual([21, 16, 16, 16]);
-    // The name stands close under the title, and air parts the two of them from the rest.
-    const [name, facts, year] = rows.slice(1).map(({ at }, i) => at - rows[i].at);
-    expect(facts).toBeGreaterThan(name + 4);
-    expect(year).toBeLessThan(name);
+  it("stand as a museum has them: who made the work, heavy, its title in italics and the year behind that, upright; then what it is, and last, smallest and palest what it costs", () => {
+    for (const type of [plain, ours]) {
+      const rows = set("Boats at Rest", ["Arthur Wesley Dow", "Oil on canvas, 1895", "66 \u00d7 91 cm", "kr 790"], 320, type);
+      expect(rows.map(({ text }) => text)).toEqual(["Arthur Wesley Dow", "Boats at Rest,", "1895", "Oil on canvas", "66 \u00d7 91 cm", "kr 790"].map((text) => (text === "Boats at Rest," ? `${text} ` : text)));
+      expect(rows.map(({ font }) => font.startsWith("italic"))).toEqual([false, true, false, false, false, false]);
+      expect(rows.map(({ ink }) => ink)).toEqual([0, 1, 1, 1, 1, 2]);
+      const [name, title, year, fact, , price] = rows;
+      expect([size(title.font), size(year.font)]).toEqual([size(name.font), size(name.font)]);
+      expect(size(fact.font)).toBeLessThan(size(name.font));
+      expect(size(price.font)).toBeLessThan(size(fact.font));
+      // The year goes on in the title's own line, right behind it.
+      expect(year.at).toBe(title.at);
+      expect(year.from).toBeCloseTo(title.from + 0.5 * size(title.font) * "Boats at Rest, ".length, 6);
+      // The title stands close under the name, and air parts the two of them from the rest.
+      expect(fact.at - title.at).toBeGreaterThan(title.at - name.at + 4);
+    }
+  });
+
+  it("have a title without a maker first and larger: heavy, or in italics where the typeface has one weight only", () => {
+    const wide = 210;
+    for (const [type, look] of [[plain, "600"], [ours, "italic"]] as const) {
+      const rows = set("Pitcher", ["47 \u00d7 70 cm", "kr 790"], wide, type), [title, , price] = rows;
+      expect(rows.map(({ text }) => text)).toEqual(["Pitcher", "47 \u00d7 70 cm", "kr 790"]);
+      expect(rows.map(({ font }) => font.split(" ")[0])).toEqual([look, "400", "400"]);
+      expect(size(title.font)).toBeGreaterThan(size(set("Pitcher", ["Kari Nordmann", "2024"], wide, type)[0].font));
+      // A price that has nothing but the title over it stands a whole line off that, and is no larger for it.
+      const alone = set("Pitcher", ["kr 790"], wide, type);
+      expect(alone[1].at - alone[0].at).toBeGreaterThan(2.2 * size(price.font));
+      expect(alone[1].at - alone[0].at).toBeLessThan(3 * size(price.font));
+      expect([size(alone[1].font), alone[1].ink]).toEqual([size(price.font), 2]);
+    }
+    // A store's own typeface comes without its italic, and a browser's makeshift one is not a typeface's.
+    for (const { font } of set("Boats", ["Arthur Wesley Dow", "Oil on canvas, 1895"], 320, labelType('"Fraunces", serif'))) expect(font).not.toContain("italic");
   });
 
   it("have a card cut for them: as high as they need, with as much of it under them as over them, and never a strip", () => {
@@ -153,7 +229,7 @@ describe("the words on a plaque (D1080)", () => {
       const under = full.high - full.rows.at(-1)!.at;
       expect(under).toBeGreaterThan(18);
       expect(under).toBeLessThan(28);
-      expect(card("Pitcher", ["kr 790,00"], wide).high).toBeLessThan(0.75 * full.high);
+      expect(card("Pitcher", ["kr 790,00"], wide).high).toBeLessThan(0.85 * full.high);
       expect(card("Pitcher", [], wide).high).toBeCloseTo(0.4 * wide, 6);
     }
   });
@@ -165,26 +241,37 @@ describe("the words on a plaque (D1080)", () => {
     }
     expect(foot("Pitcher", ["kr 790,00"]).text).toBe("kr 790,00");
     const [size_, price] = set("A large dish painted by hand with a blue glaze and a rim of gold", ["\u00d8 32 \u00d7 4 cm", "\u20ac 240"]).slice(-2);
-    expect(price.at - size_.at).toBeGreaterThan(25);
+    expect(price.at - size_.at).toBeGreaterThan(24);
     for (const line of ["\u20ac 240", "240,00\u00a0\u20ac", "kr 790,00", "Fra kr 1\u00a0450,00", "1.450,00 kr.", "\u00a3240", "1 200 z\u0142", "Ft 12 000", "CHF 1200", "1200 RON"]) expect(costs(line)).toBe(true);
     for (const line of ["50 \u00d7 70 cm", "Oil on canvas, 1895", "1892\u201393", "Sold only as a set", "NASA, Operation IceBridge", "c. 1918\u201320", "Kr\u00f8ller", "Free gift"]) expect(costs(line)).toBe(false);
   });
 
-  it("part only a year from what stands before it, never a price or a size", () => {
-    const lines = (...given: string[]) => words("Boats", given).slice(1);
-    expect(lines("Color aquatint, 1890\u201391")).toEqual(["Color aquatint", "1890\u201391"]);
-    expect(lines("Ink, colour, about 1831")).toEqual(["Ink, colour", "about 1831"]);
-    expect(lines("Oil on paper, probably 1850s")).toEqual(["Oil on paper", "probably 1850s"]);
-    expect(lines("42 \u00d7 59,4 cm", "Fra 12\u00a0490,00\u00a0kr")).toEqual(["42 \u00d7 59,4 cm", "Fra 12 490,00 kr"]);
-    expect(lines("Ink, wash and chalk")).toEqual(["Ink, wash and chalk"]);
+  it("take only a year from what stands before it to the title, never a price or a size, and never two", () => {
+    const lines = (...given: string[]) => words("Boats", given);
+    expect(lines("Color aquatint, 1890\u201391")).toEqual(["Boats, ", "1890\u201391", "Color aquatint"]);
+    expect(lines("Ink, colour, about 1831")).toEqual(["Boats, ", "about 1831", "Ink, colour"]);
+    expect(lines("Oil on paper, probably 1850s")).toEqual(["Boats, ", "probably 1850s", "Oil on paper"]);
+    expect(lines("42 \u00d7 59,4 cm", "Fra 12\u00a0490,00\u00a0kr")).toEqual(["Boats", "42 \u00d7 59,4 cm", "Fra 12 490,00 kr"]);
+    expect(lines("Ink, wash and chalk")).toEqual(["Boats", "Ink, wash and chalk"]);
+    expect(lines("Etching, 1890", "Frame, 1901")).toEqual(["Etching", "Boats, ", "1890", "Frame, 1901"]);
+  });
+
+  it("keep a year whole, and upright in a line of its own where the title leaves it no room", () => {
+    const rows = set("Suite de Paysages: Landscape", ["Charles Marie Dulac", "Color lithograph, probably 1892\u201393"], 210);
+    const year = rows.find(({ text }) => text.endsWith("93"))!;
+    expect(year.text).toBe("probably 1892\u201393");
+    expect(year.font).not.toContain("italic");
+    expect(year.from).toBe(rows[0].from);
   });
 
   it("are broken as a typesetter does: after a comma, into even lines, and with no small word left hanging", () => {
     expect(words("The Bay of Marseille, Seen from L\u2019Estaque", [])).toEqual(["The Bay of Marseille,", "Seen from L\u2019Estaque"]);
     expect(words("Under the Great Wave off Kanagawa", [])).toEqual(["Under the Great Wave", "off Kanagawa"]);
+    // No number is parted from what it counts, wherever a card ends.
+    for (const wide of [210, 230, 246, 260, 283, 300, 320]) for (const { text } of set("Suite de Paysages: Landscape, Plate 7, remarque, Poppies", [], wide)) expect(text).not.toMatch(/Plate$/);
     // A last line may be short: "dune / sea" would be parted for the sake of evenness.
     expect(words("Issaouane dune sea, Algeria", [])).toEqual(["Issaouane dune sea,", "Algeria"]);
-    expect(words("Skyline", ["Piet Mondrian", "Watercolor, ink and pencil on laid paper mounted on board, 1899"]).slice(2)).toEqual(["Watercolor, ink and pencil", "on laid paper mounted on board", "1899"]);
+    expect(words("Skyline", ["Piet Mondrian", "Watercolor, ink and pencil on laid paper mounted on board, 1899"]).slice(3)).toEqual(["Watercolor, ink and pencil", "on laid paper mounted on board"]);
   });
 
   it("begin under each other, a mark that opens a line in the margin before it", () => {
@@ -195,10 +282,14 @@ describe("the words on a plaque (D1080)", () => {
     expect([cloud.text, storm.text, storm.from]).toEqual(["Cloud Study", "(Distant Storm)", cloud.from]);
   });
 
-  it("are in one plain grotesque where the store has no typeface of its own", () => {
-    for (const none of ["sans-serif", "Arial, sans-serif", "ui-sans-serif, system-ui, sans-serif", "system-ui"]) expect(labelType(none)).toBe('"Helvetica Neue", Helvetica, Arial, sans-serif');
-    expect(labelType('"Fraunces", serif')).toBe('"Fraunces", serif');
-    expect(labelType('"Arial Narrow", sans-serif')).toBe('"Arial Narrow", sans-serif');
+  it("are in the store's own typeface, and only without one in ours, or in a plain grotesque where that is not there", () => {
+    for (const none of ["sans-serif", "Arial, sans-serif", "ui-sans-serif, system-ui, sans-serif", "system-ui"]) {
+      expect(labelType(none).family).toBe('"Helvetica Neue", Helvetica, Arial, sans-serif');
+      expect(labelType(none, true).family).toBe(`"${LABEL_FACE}", Georgia, serif`);
+    }
+    for (const here of [false, true]) for (const own of ['"Fraunces", serif', '"Arial Narrow", sans-serif']) expect(labelType(own, here)).toMatchObject({ family: own, heavy: 600, inked: 0 });
+    // A store's typeface without a bold gets more ink instead: no browser makes one up.
+    expect(labelType('"Fraunces", serif', true, true)).toMatchObject({ heavy: 400, inked: labelType("sans-serif", true).inked });
   });
 
   it("go on in the next line where one is too long for the card, and lose nothing", () => {
@@ -206,15 +297,14 @@ describe("the words on a plaque (D1080)", () => {
     for (const wide of [210, 320]) {
       const rows = set("Woman Bathing", ["Mary Cassatt", long], wide);
       expect(rows.length).toBeGreaterThan(3);
-      // Only the comma before the year is gone: the year has a line of its own.
-      expect(rows.slice(2).map(({ text }) => text).join(" ")).toBe(long.replace(",", ""));
-      for (const { text, font } of rows) expect(text.length * 0.5 * size(font)).toBeLessThanOrEqual(wide - 42);
+      expect(rows.map(({ text }) => text.trim()).join(" ")).toBe("Mary Cassatt Woman Bathing, 1890 to 1891 Colour aquatint and drypoint on laid paper");
+      for (const { text, font } of rows) expect(text.trim().length * 0.5 * size(font)).toBeLessThanOrEqual(wide - 42);
     }
   });
 
   it("are set smaller where a card would be too full, and stay on it", () => {
     const { rows, high } = card("The Wave off the Coast of Kanagawa, seen from the sea in the early morning of a day in winter", ["Katsushika Hokusai, also known as Iitsu", "Woodblock print, ink and colour on paper, about 1831", "Demo store 2", "\u20ac 240"]);
-    expect(size(rows[0].font)).toBeLessThan(21);
+    expect(size(rows[0].font)).toBeLessThan(19);
     expect(size(rows.at(-1)!.font)).toBeGreaterThan(9.5);
     expect(high).toBeLessThanOrEqual(200);
     for (const { at } of rows) expect(at).toBeLessThan(high - 20);
@@ -225,7 +315,7 @@ describe("the words on a plaque (D1080)", () => {
   });
 
   it("stand on cards of one width through a room, no wider than most of them need", () => {
-    const wide = (...titles: string[]) => plaqueWide(pen(), titles.map((title) => ({ title, lines: ["kr 790,00"] })), "sans-serif");
+    const wide = (...titles: string[]) => plaqueWide(pen(), titles.map((title) => ({ title, lines: ["kr 790,00"] })), plain);
     const few = wide("Pitcher", "Moon jar");
     expect(few).toBeLessThan(0.7 * 320);
     // One title of eight broken in two is no reason to cut the others a wider card; where every one is long, they get it.

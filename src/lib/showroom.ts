@@ -5,6 +5,9 @@
  * `src/lib/showroom/room.ts`, which loads Three.js and is fetched only when a visitor enters; nothing here imports it, so the server and
  * the builder know a showroom without loading 3D. `showroom.test.ts` holds the names below to the room's tables.
  */
+import type { Messages } from "./i18n";
+import { formatMoney } from "./money";
+import type { PriceView } from "./pricing";
 import type { TileFact } from "./shop-tiles";
 import {
   SHOWROOM_SIDE_CM,
@@ -293,6 +296,12 @@ export function sizeWords(size: ShowroomSize | null, locale: string): string {
   if (!size) return "";
   const side = (cm: number) => sideFormat(locale).format(Math.round(cm * 10) / 10);
   return `${side(size.widthCm)} × ${side(size.heightCm)} cm`;
+}
+
+/** What a work costs, as its plaque says it: written as every other price of the store is, with the decimals of a whole amount or without (D429). `from`: its sizes cost each their own. */
+export function plaquePrice({ amountMinor, currency, decimals, free }: Pick<PriceView, "amountMinor" | "currency" | "decimals" | "free">, from: boolean, m: Pick<Messages, "fromPrice" | "freeGift">, locale: string): string {
+  if (!from && free !== false && amountMinor === 0) return m.freeGift;
+  return `${from ? `${m.fromPrice} ` : ""}${formatMoney(amountMinor, currency, locale, { decimals })}`;
 }
 
 const sideFormats = new Map<string, Intl.NumberFormat>();

@@ -248,11 +248,16 @@ designs come later.
   is first seen, and each time the room opens. *Add to cart* is for a product that needs no choice; any other links to its page. The
   plaque painted on the wall names a price only where every shopper is shown the same. Where it hangs under its work, whoever steps up to the
   work has it in view as well (`standpoint()`).
-- **A plaque is set as a museum prints one** (`plaques()` in `textures.ts`, the same in both looks): the title heavy, a name close under it, then after a little
-  air what the work is, its year on a line of its own, and what it costs at the card's foot; ragged right, in the store's own typeface or, without one, the device's
-  Helvetica or its twin (`labelType()`). A room's cards are of one width, 11 to 17 cm, no wider than most of their words need (`plaqueWide()`), and each is as high as its own words (`plaqueWords()`).
-  The photoreal look's light is traced with the largest card in every place; the browser draws the cut one in a part of that place, by its upper left corner, on foam board of 4.5 mm (`cutCards()` in
-  `by-hand.ts`, `cardPlace()`), so new words need no new light. Its shadow, what mirrors it and a sold work's sticker go by its own size.
+- **A plaque is set as a museum prints one** (`plaques()` in `textures.ts`, the same in both looks): who made the work, heavy, and its title in italics with the year behind it; after a little air
+  what it is and how large, and last, smaller and paler, what it costs, written as every price of the store is (`plaquePrice()`, D429); ragged right. A title without a maker comes
+  first. A tap on it is a tap on its work (`workAt()`). A room's cards are of one width, 11 to 17 cm, no wider than most of their words need (`plaqueWide()`), and each is as high as its own words
+  (`plaqueWords()`). The photoreal look's light is traced with the largest card in every place; the browser draws the cut one in a part of that place, by its upper left corner (`cutCards()` in
+  `by-hand.ts`, `cardPlace()`), so new words need no new light. Its shadow, what mirrors it and a sold work's sticker go by its own size. It is board of 1.6 mm, taped
+  nearer one end, and stands up to 3.7 mm off its wall at the other, another one on every work (`offWall()` in `glsl/straight.ts`): its shadow is no even line, by day and under a lamp.
+- **What a plaque is printed in** (`labelType()`, `label-type.ts`): the store's own typeface (without a bold of its own its heavy line gets more ink: `lacksBold()`); without one the photoreal
+  look's, EB Garamond (EB Garamond Project Authors, SIL Open Font License 1.1, `public/showroom/type/OFL.txt`; npm `@fontsource/eb-garamond` 5.3.1, cut to the letters of the languages written in
+  Latin ones), upright and italic, 39 kB, and 20 kB more for Polish, Czech, Hungarian, Romanian and Turkish. It is fetched from our own host with that look alone, and the room does not wait for it
+  longer than four seconds: until it is there, in the ordinary look, and for words in letters it does not have (Greek, Cyrillic), the device's Helvetica or its twin.
 - **A work that is sold (D1052)** is one the store's stock calls sold out (`isSold()`). It keeps hanging, with a red sticker
   (`SHOWROOM_STICKER_RED`) under it on the still picture, over its plaque in the room (`Room.setSold()`, one draw for all of them) and
   on its label in place of the stock's sentence. The words are `stickerWords()`: the owner's (`ShowroomBlock.stickerText`, translated

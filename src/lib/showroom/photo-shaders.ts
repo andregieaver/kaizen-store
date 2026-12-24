@@ -401,10 +401,10 @@ void main() {
     else if (${AT_BACK}) reached = behindSheet(L, vAt - vec2(${f(BACKING)}, 0.0), wide);
     else L *= shadeInside(uHalf - uBar - abs(vAt));
   } else if (OF == ${id("card")} && dot(N, uFacing) > 0.9) {
-    // A label is never quite flat: each leans its own way and is bowed by a hair, so its light changes from side to side, and one of its lower corners has come a little loose.
-    vec2 lot = specks(vec2(float(uWork), 3.0), 9) - 0.5, bow = 0.08 * lot + 0.12 * (vAt - 0.5);
-    float loose = smoothstep(0.8, 2.0, (lot.x > 0.0 ? vAt.x : 1.0 - vAt.x) + 1.0 - vAt.y);
-    s.n = normalize(N + X * (bow.x - 0.12 * sign(lot.x) * loose) + vec3(0.0, bow.y + 0.1 * loose, 0.0));
+    // A label is never quite flat: each leans its own way, and one corner of it bends out of its wall, so its light changes from side to side.
+    float loose = looseAt(uWork);
+    vec2 q = 2.0 * vAt - 1.0, bow = 0.06 * (specks(vec2(float(uWork), 3.0), 9) - 0.5) + 0.05 * q + 0.025 * (loose * q.x - q.y) * vec2(-loose, 1.0);
+    s.n = normalize(N + X * bow.x + vec3(0.0, bow.y, 0.0));
     L *= 1.0 + bow.x;
   }
   // Most of a room's light comes from over the works: what leans up gets more of it than the sheet says, which knows them as flat.
@@ -940,16 +940,16 @@ void main() {
   if (STRAYS) upright = OF == ${id("floor")} ? TALL : 1.0;
 #ifdef WORK
   if (OF == ${id("card")}) {
-    // Print is never sharper than the eye that looks at it. From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey
-    // lines still. And its paper has a tooth: from close by it is no even white, nor its ink an even black.
-    vec3 print = texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
+    // Print is never sharper than the lens that looks at it, and from close by no lens has a letter's edge quite sharp. From some metres off its lines are finer than a dot, and what is left of so
+    // little ink is hardly seen: a photograph has them as grey lines still. Nor is a printer's black ever black, or laid on quite evenly: two lines further on a letter is a little paler.
+    vec3 print = texture(uCard, uCell.xy + vAt * uCell.zw, 0.1 - 0.45 * smoothstep(0.0009, 0.0022, wide)).rgb;
     print *= mix(vec3(1.0), print, 0.35 * smoothstep(0.002, 0.006, wide));
-    s.tone *= 1.13 * print + 0.08 * (uneven(vAt * vSize * 700.0, float(uWork)) - 0.5) * (1.0 - smoothstep(0.0005, 0.0015, wide));
-    // Cut from foam board with a knife: its core is white, but duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
-    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.84, 0.82, 0.78) * (0.75 + 0.35 * N.y);
+    s.tone *= 1.13 * mix(vec3(1.0), print, 1.0 - 0.08 * uneven(vAt * vSize * 110.0, float(uWork)));
+    // Cut from museum board with a knife: its core is a warmer white and duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
+    if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.92, 0.89, 0.82) * (0.8 + 0.3 * N.y);
     else {
       vec2 to = turnsAt2(vAt * vSize, 0.001, wide), back = turnsAt2((1.0 - vAt) * vSize, 0.001, wide);
-      s.tone *= 1.0 + 0.1 * back.y - 0.35 * to.y - 0.15 * (to.x + back.x);
+      s.tone *= 1.0 + 0.08 * back.y - 0.15 * to.y - 0.06 * (to.x + back.x);
     }
   }
   vec3 itself = s.tone * L;
