@@ -26,7 +26,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     floorGrain: FLOOR_GRAIN,
     floorTint: "clear",
     frames: "black",
-    surface: "glass",
+    surface: "suits",
     canvasEdge: "picture",
     passage: "black",
     count: setup.works.length,

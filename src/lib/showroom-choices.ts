@@ -27,7 +27,11 @@ export const SHOWROOM_FLOORS = ["concrete", "oak", "stone", "marble", "tiles", "
 export const SHOWROOM_TINTS = ["clear", "smoke", "amber", "gold"] as const;
 /** What holds a work (D1074): a frame, or `canvas` for none, where every work hangs as a canvas on its stretcher and no glass lies over it. */
 export const SHOWROOM_FRAMES = ["black", "oak", "white", "canvas"] as const;
-export const SHOWROOM_SURFACES = ["glass", "canvas"] as const;
+/**
+ * What a work is seen through (D1080): as it suits each work (a painting in oil without glass, a print behind it), or glass over every
+ * framed one, or none. The first is the room's own: a page keeps the key only where it says another.
+ */
+export const SHOWROOM_SURFACES = ["suits", "glass", "canvas"] as const;
 /** What the sides of a canvas without a frame show (D1076): the picture carried round them as it comes, or left white, or painted black. */
 export const SHOWROOM_CANVAS_EDGES = ["picture", "white", "black"] as const;
 /**
@@ -46,7 +50,7 @@ export type ShowroomMood = (typeof SHOWROOM_MOODS)[number];
 
 /**
  * How the owner set the room, every key optional: one left out is the room's own (daylight, chalk walls, a white ceiling, polished
- * concrete, black frames behind glass, warm lamps). Colours are `#rrggbb`; a shine, a grain and a dimmer run from 0 to 1. The room cleans
+ * concrete, black frames with glass where it suits the work, warm lamps). Colours are `#rrggbb`; a shine, a grain and a dimmer run from 0 to 1. The room cleans
  * what it is handed (`createRoom()`), so a look saved by an older version can never break it.
  */
 export type ShowroomLook = {

@@ -378,8 +378,11 @@ export const INK_ON_LIGHT = "#2b2622";
 export const INK_ON_DARK = "#f6efe4";
 
 // What a work is seen through. Behind glass it mirrors a little of the room: the skylight and the LED strips
-// slide across it as the visitor moves. On canvas it shows its weave close up and a sheen from its spot.
+// slide across it as the visitor moves. On canvas it shows its weave close up and a sheen from its spot. As it
+// suits the work, a painting in oil hangs without glass in the photoreal look (`behindGlass()`); the ordinary
+// look has glass over it as over the others.
 export const SURFACES = {
+  suits: { label: "As it suits the work" },
   glass: { label: "Behind glass" },
   canvas: { label: "On canvas" },
 } satisfies Record<string, Choice>;

@@ -29,7 +29,7 @@ import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
-import { painted } from "./pictures";
+import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { markNumbers, marksOf, switchesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
@@ -57,7 +57,7 @@ const SAME = 0.006;
 /** The side of the picture of how a painted wall leans. */
 const PLASTER = 1024;
 
-export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it. */ flat?: boolean; /** The plaque's place on the sheet of plaques. */ cell: { u0: number; u1: number; v0: number; v1: number } }
+export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques. */ cell: { u0: number; u1: number; v0: number; v1: number } }
 /** What hangs flat on a wall over its paint: a sold work's sticker, the store's name. */
 export interface PhotoDecal { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; map: THREE.Texture; tint: Triple }
 export interface PhotoRoom { plan: HangingPlan; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
@@ -671,7 +671,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     for (const { work, own } of hung) {
       const canvas = work.bare || !frame.bar;
       own.uBar.value = canvas ? 0 : frame.bar;
-      own.uGlassy.value = options.surface === "glass" && !canvas ? 1 : 0;
+      own.uGlassy.value = behindGlass(options.surface, frame, work) ? 1 : 0;
       own.uWood.value = options.frames === "oak" ? 1 : 0;
       if (edge) own.uSides.value.set(...amounts(edge), 1);
       else own.uSides.value.set(0, 0, 0, 0);
@@ -738,7 +738,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       pen.drawImage(map.image as CanvasImageSource, 0, 0, side, side);
       const dots = pen.getImageData(0, 0, side, side).data;
       (layers.image.data as Uint8Array).set(dots, index * side * side * 4);
-      one.own.uPainted.value = one.work.flat ? 0 : painted(dots);
+      one.own.uPainted.value = one.work.flat ? 0 : one.work.oil ? 1 : painted(dots);
       layers.needsUpdate = true;
       roundDue = true;
     }

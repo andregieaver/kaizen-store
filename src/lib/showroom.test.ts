@@ -215,7 +215,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     floorGrain: FLOOR_GRAIN,
     floorTint: "clear",
     frames: "black",
-    surface: "glass",
+    surface: "suits",
     canvasEdge: "picture",
     plaques: "beside",
     passage: "black",
@@ -259,6 +259,8 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     // A room of frameless canvases with their sides left white (D1076), and one with black frames where an unframed work's are black.
     { frames: "canvas", canvasEdge: "white" },
     { canvasEdge: "black" },
+    // Every work behind glass, paintings in oil too (D1080).
+    { surface: "glass" },
     // The plaques under the works (D1077), alone and in a room with a look of its own.
     { plaques: "below" },
     { mood: "evening", frames: "oak", plaques: "below", passage: "none" },
@@ -285,7 +287,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
 
   it("says every setting of the room's, how it is drawn left to the light it is handed", () => {
     const all = roomSettings(undefined, 3);
-    expect(all).toMatchObject({ mood: "daylight", walls: "chalk", ceiling: "white", floor: "concrete", frames: "black", surface: "glass", glow: true, lens: true, passage: "none", count: 3, stats: false });
+    expect(all).toMatchObject({ mood: "daylight", walls: "chalk", ceiling: "white", floor: "concrete", frames: "black", surface: "suits", glow: true, lens: true, passage: "none", count: 3, stats: false });
     expect(roomSettings({ lens: false }, 3)).toMatchObject({ lens: false });
     expect(roomSettings({ photo: true }, 3)).not.toHaveProperty("photo");
     // A paint's and a floor's own colour, and a floor's own shine and grain, come back with their name: said only where the look has its own.
@@ -305,6 +307,17 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     const under = plaquePlace("below", w, h, y, high);
     expect(under.x - PLAQUE.wide / 2).toBeCloseTo(-w / 2);
     expect(under.y + high / 2).toBeCloseTo(-h / 2 - PLAQUE.under);
+  });
+
+  it("has glass where it suits the work unless a look says every work or none (D1080)", () => {
+    // A page says it only where it differs from the room's own: one saved without the key has what suits, one that chose glass keeps it.
+    for (const look of [undefined, {}, { frames: "oak" }] satisfies (ShowroomLook | undefined)[]) expect(roomSettings(look, 3)).toMatchObject({ surface: "suits" });
+    for (const surface of SHOWROOM_SURFACES) {
+      expect(roomSettings({ surface }, 3)).toMatchObject({ surface });
+      expect(roomChoices({ surface }, 3)).toMatchObject({ surface });
+      expect(finishChoices({ surface })).toEqual({ surface });
+    }
+    expect(finishChoices({ surface: "ice" } as unknown as RoomChoices)).toEqual({});
   });
 
   it("takes a canvas's sides by name (D1076): the picture carried round unless a look says white or black", () => {
@@ -466,6 +479,9 @@ describe("a showroom on a page", () => {
     const sided = pageBlockSchema.safeParse({ ...block, look: { frames: "canvas", canvasEdge: "black" } });
     expect(sided.success && sided.data.type === "showroom" && sided.data.look).toEqual({ frames: "canvas", canvasEdge: "black" });
     expect(pageBlockSchema.safeParse({ ...block, look: { canvasEdge: "gold" } }).success).toBe(false);
+    // What a work is seen through (D1080) is one of three, and a page that chose glass or none before there were three still opens.
+    for (const surface of SHOWROOM_SURFACES) expect(pageBlockSchema.parse({ ...block, look: { surface } })).toEqual({ ...block, look: { surface } });
+    expect(pageBlockSchema.safeParse({ ...block, look: { surface: "ice" } }).success).toBe(false);
     // Where the plaques hang (D1077) is one of two names; the list under the door is only ever kept as off.
     const close = pageBlockSchema.safeParse({ ...block, look: { plaques: "below" }, list: false });
     expect(close.success && close.data.type === "showroom" && [close.data.look, close.data.list]).toEqual([{ plaques: "below" }, false]);
