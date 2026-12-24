@@ -3,8 +3,8 @@
 
 /** Metres a second in the middle of a walk. In a gallery people take 1 to 1.4: this is brisk, and calm still. */
 const TOP = 2.3;
-/** Radians a second in the middle of a turn. */
-const TURN = 2.1;
+/** Radians a second in the middle of a turn: a wide screen's lens shows seventy degrees across, and the room would rush by in a quicker one. */
+const TURN = 1.75;
 /** Milliseconds to get up to speed, and as many to stop. */
 const RAMP = 800;
 /** No walk takes longer than this, in milliseconds: a longer way is gone faster. */
