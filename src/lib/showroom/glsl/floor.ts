@@ -140,9 +140,10 @@ const bool LINED = false;
 #endif
 // How far off the skirting of the nearest wall of its room is. In a lined passage there is none, nor before the service door, where its leaf and all who come through it keep the floor clean.
 // Before the opening it is how far off the nearer end of the wall beside it is. Did that wall just stop to count there, the way worn along it would break off in a straight line across the floor.
+vec4 room;  // and that room's walls
 float toWall(vec2 q) {
   bool pair = uWalls[1].y > uWalls[1].x, further = pair && q.y < uWalls[1].w;
-  vec4 room = uWalls[further ? 1 : 0];
+  room = uWalls[further ? 1 : 0];
   float end = further ? room.w - q.y : q.y - room.z, open = pair ? 1.1 - abs(q.x) : 0.0;
   if (open > 0.0) end = length(vec2(open, end > 0.0 ? end : LINED ? 4.0 * min(-end, q.y - uWalls[1].w) : 0.0));
   float far = min(min(q.x - room.x, room.y - q.x), min(end, further ? q.y - room.z : room.w - q.y));
@@ -455,6 +456,18 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     }
   }
 }
+// Where a lamp or a screen is plugged in: two boxes let into the floor of each room, on either side of its middle and off the way, with lids of brushed steel a hand wide. Each lies in a frame,
+// in a gap where dust gathers, with a slot for the cable at one side.
+void boxIn(inout Face s, vec2 q, float wide) {
+  vec2 luck = fract(0.377 * (uOwn + room.xz)), o = q - mix(room.xz, room.yw, vec2(0.5, 0.35 + 0.3 * luck.y));
+  o.x = abs(o.x) - (0.19 + 0.05 * luck.x) * (room.y - room.x);
+  float e = max(abs(o.x), abs(o.y)) - 0.068, lid = clamp(-e / wide, 0.0, 1.0);
+  if (lid <= 0.0) return;
+  float dark = min(0.0014 / wide, 1.0) * clamp(1.5 - abs(abs(e + 0.0045) - 0.0035) / wide, 0.0, 1.0) + step(abs(o.x), 0.013) * step(abs(o.y - 0.052), 0.005);
+  s.tone = mix(s.tone, vec3(0.24, 0.237, 0.228), lid) * (1.0 - 0.85 * dark);
+  s.rough = mix(s.rough, 0.34, lid);
+  s.f0 = mix(s.f0, 0.25 - 0.23 * dark, lid);
+}
 void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
   if (!SILVERED) {
     // How far a dot reaches on the floor. The pictures at rest are many, each a little beside the last: each may be sharper than one alone. But only
@@ -463,6 +476,7 @@ void floorFace(inout Face s, int stuff, vec3 p, vec3 n, float wide, bool near) {
     vec2 dx = near ? keen * dFdx(p.xz) : vec2(wide, 0.0), dy = near ? keen * dFdy(p.xz) : vec2(0.0, wide);
     if (CONCRETE) concreteFace(s, uFine[stuff].y, p, n, dx, dy, near);
     else laidFace(s, uFine[stuff].y, p, n, dx, dy, near);
+    if (SMALL && near) boxIn(s, p.xz, wide);
   }
 }
 `;
