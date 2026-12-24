@@ -88,14 +88,16 @@ export function covedOf(pieces: readonly DrawnPiece[]): DrawnPiece[] {
 
 /**
  * What a visitor sees the room in while they walk: in a mirror, or in what is only so smooth that it shows more than the light around it. From
- * each dot of it goes a ray, and the programs that follow one take Direct3D's compiler ten times as long as the others.
+ * each dot of it goes a ray, and the programs that follow one take Direct3D's compiler ten times as long as the others. "day": matt paint has them
+ * by day alone, and in the pictures at rest alone (`sought` in `photo-shaders.ts`).
  */
-export type Rays = Partial<Record<Group, "mirror" | "shine">>;
+export type Rays = Partial<Record<Group, "mirror" | "shine" | "day">>;
 /** Paint that is smoother than this can shine as if it were wet somewhere: it is nowhere quite as rough as it is on the whole (`glsl/paint.ts`). */
 const SHINES = 0.47;
 export function raysIn(options: RoomOptions): Rays {
   const { wall, ceiling, floor } = madeOf(options);
-  const rays: Rays = { shiny: "mirror" };
+  const day = photoLook(options).sun[1] > 0;
+  const rays: Rays = { shiny: "mirror", ...(day ? { walls: "day", ceiling: "day" } : {}) };
   // The ledge under the ceiling and the sides of the roof's wells are drawn with the walls, and painted as the ceiling is.
   if (Math.min(wall.rough, ceiling.rough) < SHINES) rays.walls = "shine";
   if (options.ceiling === "mirror") rays.ceiling = "mirror";
@@ -103,7 +105,7 @@ export function raysIn(options: RoomOptions): Rays {
   if (FLOORS[options.floor].mirror) rays.floor = "mirror";
   else if (floor.rough < DULL_FROM) rays.floor = "shine";
   // By day the glass in the roof is brighter than all it could mirror.
-  if (photoLook(options).sun[1] <= 0) rays.pane = "mirror";
+  if (!day) rays.pane = "mirror";
   if (options.surface !== "canvas" && FRAMES[options.frames].bar > 0) rays.glazed = "mirror";
   return rays;
 }
@@ -124,7 +126,7 @@ export function paintsOf(group: Group, { rays }: Kind): Record<"early" | "walked
   const [matt, sent] = [[own, "MATT"], rays[group] === "mirror" && own !== "WORK" ? ["GLOSS"] : [own]];
   return {
     early: rays[group] === "mirror" && group === "ceiling" ? sent : matt,
-    walked: rays[group] && !(rays[group] === "mirror" && group === "floor") ? sent : matt,
+    walked: rays[group] && rays[group] !== "day" && !(rays[group] === "mirror" && group === "floor") ? sent : matt,
     still: own === "WORK" ? [own, "STILL"] : own === "WALLS" && rays[group] !== "mirror" ? [own, "STILL", ...(rays[group] ? [] : ["MATT"])] : ["STILL"],
   };
 }
