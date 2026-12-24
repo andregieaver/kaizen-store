@@ -122,18 +122,23 @@ describe("the pictures floors are drawn from", () => {
     for (const floor of LAID) expect((await sharp(file(FLOOR_SCANS[floor].file)).metadata()).width).toBeGreaterThanOrEqual(FLOORS[floor].mirror ? 1024 : 2048);
   });
 
-  it("show a mirror floor as people leave it in a week: hardly dulled, with some marks, and going on where the picture ends", async () => {
+  it("show what lies on a mirror floor a day after it was wiped: the mop's film in broad strokes, few marks, and both going on where the picture ends", async () => {
     const { data, info } = await dots("wear.webp");
-    const at = (x: number, y: number) => data[(y * info.width + x) * info.channels] / 255;
-    const all = Float64Array.from({ length: info.width * info.height }, (_, i) => data[i * info.channels] / 255).sort();
-    expect(all.reduce((sum, v) => sum + v, 0) / all.length).toBeLessThan(0.15);
-    expect(all[Math.floor(0.95 * all.length)]).toBeLessThan(0.3);
-    expect(all.at(-1)).toBeGreaterThan(0.6);
-    // From the last row or column of dots to the first it changes no more than it does within the picture where a mop's edge went.
     const side = info.width;
-    const across = Array.from({ length: side }, (_, i) => Math.abs(at(side - 1, i) - at(0, i))).reduce((sum, v) => sum + v, 0) / side;
-    const down = Array.from({ length: side }, (_, i) => Math.abs(at(i, side - 1) - at(i, 0))).reduce((sum, v) => sum + v, 0) / side;
-    expect(Math.max(across, down)).toBeLessThan(0.016);
+    for (const [channel, mean, high, most, step] of [[0, [0.2, 0.4], [0.35, 0.65], 0.6, 0.04], [1, [0.005, 0.05], [0.005, 0.2], 0.7, 0.02]] as const) {
+      const at = (x: number, y: number) => data[(y * side + x) * info.channels + channel] / 255;
+      const all = Float64Array.from({ length: side * info.height }, (_, i) => data[i * info.channels + channel] / 255).sort();
+      const middle = all.reduce((sum, v) => sum + v, 0) / all.length;
+      expect(middle).toBeGreaterThan(mean[0]);
+      expect(middle).toBeLessThan(mean[1]);
+      expect(all[Math.floor(0.95 * all.length)]).toBeGreaterThan(high[0]);
+      expect(all[Math.floor(0.95 * all.length)]).toBeLessThan(high[1]);
+      expect(all.at(-1)).toBeGreaterThan(most);
+      // From the last row or column of dots to the first it changes no more than its packing blurs it: of a film that takes a fourteenth of the light at most, nobody sees that.
+      const across = Array.from({ length: side }, (_, i) => Math.abs(at(side - 1, i) - at(0, i))).reduce((sum, v) => sum + v, 0) / side;
+      const down = Array.from({ length: side }, (_, i) => Math.abs(at(i, side - 1) - at(i, 0))).reduce((sum, v) => sum + v, 0) / side;
+      expect(Math.max(across, down)).toBeLessThan(step);
+    }
   });
 
   it("come to 1 taken as a whole: wood counted from a half, stone in stops, concrete as its root", async () => {

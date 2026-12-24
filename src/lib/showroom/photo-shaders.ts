@@ -300,7 +300,7 @@ void main() {
 #endif
   } else {
     // A mirror: what is seen of it itself is what lies on it.
-    plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)));
+    plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
     s.tone = plate.dust;
   }
 #endif
