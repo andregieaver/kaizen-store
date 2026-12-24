@@ -147,7 +147,8 @@ designs come later.
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`), and outside stand terrace, lawn, hedge and trees as
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
-  look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
+  look's garden: by day two to three stops brighter than the room, and held back as the roof's sky is, a stop darker and its lights run out softly (`HELD` in `glsl/windows.ts`), so that
+  it is pale and yet there, and what the glass mirrors before it is as faint; its leaves are broken up into leaves of their true size, softer and paler the further off they stand.
 - **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from mirror to
   mirror, up to seven times, and only in rooms that have one. The ceiling is of cassettes of polished aluminium, 60 by 120 cm,
   laid so that none at a wall is a sliver (`platesLaid()`), each a hair out of true and a little bent, so that a work mirrored across a joint is broken there as in a lift. They are wiped, not clear, and end in a flat white

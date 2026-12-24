@@ -19,6 +19,20 @@ vec3 outdoors(vec3 c, vec4 lit) {
   return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, day ? 0.62 : 0.7) * lit.rgb + lit.w;
 }`;
 
+/**
+ * By day a camera set for the works shows all that is outside as one white. Who photographs rooms takes a second picture for the windows, a stop darker (`stop`), and lets what
+ * is still too bright in it run out softly, the more the brighter it is: from `knee` on, which is counted as the finished picture has it. So one sees that a garden is there, pale
+ * and in far too much light. The roof's sky is held back in the same way (`daySeen` in `sky.ts`).
+ */
+export const HELD = { stop: 0.5, knee: 2 };
+export const HELD_BACK = /* glsl */ `
+// shows: how bright light of one comes out in the picture. times: how many times as bright it was before it ran out: a lens still has that (film.ts).
+vec3 heldBack(vec3 c, float shows, out float times) {
+  float over = shows * c.g / ${f(HELD.knee)};
+  times = pow(1.0 + over * over, 0.3);
+  return c * ${f(HELD.stop)} / times;
+}`;
+
 export const WINDOWS = /* glsl */ `
 #ifdef GARDEN
 uniform vec4 uGlassAt[${SUNNY}], uGlassWay[${SUNNY}], uGlassBars[${SUNNY}], uGlassRow[${SUNNY}];  // the stretches the sun stands before (glass-light.ts)

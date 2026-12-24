@@ -241,7 +241,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uUnbalance: { value: new THREE.Matrix3() },
     uMirrored: { value: 0 },
     uOpen: { value: 0 },
-    uShows: { value: 1 },
+    uShows: garden?.shows ?? { value: 1 },
     uDeep: { value: 1 },
     uHeld: { value: 1 },
     uCast: { value: new THREE.Vector3(1, 1, 1) },

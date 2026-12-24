@@ -1,10 +1,10 @@
 // The garden behind the photoreal room's windows (D1080). It is the same living garden the ordinary look has (`garden.ts`), drawn through the
 // windows' panes into the layer that lies under the room's own picture (`Outside` in `photo.ts`), in the look's measure of light: by day two to
-// three stops brighter than the room, as in a photograph taken for the room, and in the evening the dusk with its lamps.
+// three stops brighter than the room, held back as in a photograph that was finished for its windows too, and in the evening the dusk with its lamps.
 
 import * as THREE from "three";
 
-import { OUTDOORS } from "./glsl/windows";
+import { HELD_BACK, OUTDOORS } from "./glsl/windows";
 import type { Piece } from "./light-map";
 import { before, behindMirror, horizonOf, rangeOf } from "./mirrored-eye";
 import type { MoodKey, SeasonKey } from "./options";
@@ -64,7 +64,8 @@ uniform vec4 uRange;                 // how far off a place is, by where in the 
 uniform vec2 uStep, uSees, uPart;    // a dot of the picture; how much of it something takes that is as large as it is far off; and how much of uFrom it is
 uniform vec3 uFromEye;
 uniform bool uRaw;
-${OUTDOORS}
+uniform float uShows;                // how bright light of one comes out in the picture (uOpen in photo.ts)
+${OUTDOORS}${HELD_BACK}
 vec3 three(vec3 p) {
   vec3 q = fract(p * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yxz + 33.33);
@@ -119,7 +120,10 @@ void main() {
   vec3 c = vec3(0.0);
   for (int i = 0; i < 13; i++) { float turn = 0.3 + float(i) * 2.399963; c += texture(uFrom, part(at + off * sqrt((float(i) + 0.5) / 13.0) * vec2(cos(turn), sin(turn)))).rgb; }
   c *= lit / 13.0;
-  outColor = vec4(uRaw ? c : outdoors(c, uLit), 1.0);
+  float times = 1.0;
+  if (!uRaw) c = outdoors(c, uLit);
+  if (!uRaw && uLit.w > 0.0) c = heldBack(c, uShows, times);
+  outColor = vec4(c, times);
 }`;
 
 interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3 }
@@ -129,8 +133,9 @@ interface Dots { width: number; height: number }
 export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, edges, fine }: Pick<GardenSeen, "made" | "lively"> & { edges: (dots: number) => number; fine: boolean }) {
   const lit = { value: new THREE.Vector4() };
   const share = { value: 1 };
+  const shows = { value: 1 };
   const nothing = { value: null as THREE.Texture | null };
-  const uniforms = { uLit: lit, uFrom: { ...nothing }, uDepth: { ...nothing }, uStep: { value: new THREE.Vector2() }, uSees: { value: new THREE.Vector2() }, uPart: { value: new THREE.Vector2(1, 1) }, uRange: { value: new THREE.Vector4() }, uFromEye: { value: new THREE.Vector3() }, uRaw: { value: false } };
+  const uniforms = { uLit: lit, uShows: shows, uFrom: { ...nothing }, uDepth: { ...nothing }, uStep: { value: new THREE.Vector2() }, uSees: { value: new THREE.Vector2() }, uPart: { value: new THREE.Vector2(1, 1) }, uRange: { value: new THREE.Vector4() }, uFromEye: { value: new THREE.Vector3() }, uRaw: { value: false } };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   let own: THREE.WebGLRenderTarget | null = null;
   function drop() {
@@ -235,6 +240,8 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     material,
     /** The garden by way of the room's flat mirrors, for the room's shader (`gardenSeen` in `glsl/mirror.ts`). */
     mirrored,
+    /** How bright light of one comes out in the picture: the brighter, the more of the garden's light is held back (`heldBack` in `glsl/windows.ts`). */
+    shows,
     /**
      * Draws the garden for the mirrors a picture of the room is about to show. `high`: how high the mirror floor and the mirror ceiling lie, null for
      * one that is none. `page`: the dots of the finest such picture, `now`: those the window's garden has this time, `share`: how many of those each
