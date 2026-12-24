@@ -3,10 +3,12 @@
 
 import type { Segment } from "./hanging";
 import { STICKER } from "./options";
+/** Kept in the page's own memory: on the graphics card a picture that is read back (`grain`) would wait for every program that is being made there, and the page with it. */
 function canvasOf(width: number, height = width): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
+  canvas.getContext("2d", { willReadFrequently: true });
   return canvas;
 }
 
@@ -1160,8 +1162,17 @@ export function sticker(text: string, colour: string, fonts: Pick<Fonts, "body">
   return { canvas, aspect: width / height };
 }
 
-/** The store's name as lettering for the wall a visitor arrives by: white on clear, to be tinted. */
-export function lettering(name: string, line: string | undefined, fonts: Fonts): Lettering {
+/** The same for a wall's lettering: so large, a browser's own serif or sans-serif is known at once for what it is. A sign-maker without other orders cuts this one, and every system has it or its twin. */
+export const signType = (font: string) => (/^\s*["']?(serif|sans-serif|ui-serif|ui-sans-serif|system-ui|times( new roman)?|arial|helvetica)["']?\s*(,|$)/i.test(font) ? '"Helvetica Neue", Helvetica, Arial, sans-serif' : font);
+
+/** The line under it: in capitals, its letters apart, and in cut film further still. There the letters of a script that joins them, or has no capitals, are left as they are. */
+export const spread = (line: string, cut: boolean) => (cut && !slants(line) ? line : line.toUpperCase().split("").join("\u200a".repeat(cut ? 5 : 3)));
+
+/**
+ * The store's name as lettering for the wall a visitor arrives by: white on clear, to be tinted. `cut`: for the photoreal look (D1080), as a sign-maker sets it, a large line's letters closer
+ * together than a page has them, and the small one's lighter and further apart. Letters that join are left as they are.
+ */
+export function lettering(name: string, line: string | undefined, fonts: Fonts, cut = false): Lettering {
   const width = 1536;
   const height = 420;
   const canvas = canvasOf(width, height);
@@ -1169,17 +1180,21 @@ export function lettering(name: string, line: string | undefined, fonts: Fonts):
   g.fillStyle = "#ffffff";
   g.textAlign = "center";
   g.textBaseline = "alphabetic";
-  let size = 210;
-  g.font = `500 ${size}px ${fonts.display}`;
+  let size = cut ? 190 : 210;
+  const large = () => {
+    g.font = `500 ${size}px ${cut ? signType(fonts.display) : fonts.display}`;
+    if (cut && slants(name)) g.letterSpacing = `${(-0.022 * size).toFixed(1)}px`;
+  };
+  large();
   while (g.measureText(name).width > width - 80 && size > 60) {
     size -= 10;
-    g.font = `500 ${size}px ${fonts.display}`;
+    large();
   }
   g.fillText(name, width / 2, 250);
   if (line) {
-    g.font = `400 46px ${fonts.body}`;
-    const spaced = line.toUpperCase().split("").join("\u200a\u200a\u200a");
-    g.fillText(spaced, width / 2, 350);
+    if (cut) g.letterSpacing = "0px";
+    g.font = cut ? `300 42px ${signType(fonts.body)}` : `400 46px ${fonts.body}`;
+    g.fillText(spread(line, cut), width / 2, cut ? 354 : 350);
   }
   return { canvas, aspect: width / height };
 }

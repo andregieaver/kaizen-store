@@ -66,7 +66,9 @@ designs come later.
   starts a trace and never waits for one: saving from inside the room asks at once, and the every-minute pages job asks for every other way a
   page is published, for works that come, go or change their size, and again for one that failed; at most 25 a day for a store and 100 for
   all, about 5 US cents each. Mood, dimmers, lamp colours, shine and grain change on the light that is there, at once. A visitor
-  downloads about 1.8 MB for the room's own light, 0.4 MB for the materials all such rooms share and up to 0.4 MB for its floor; the ordinary look comes first and stays.
+  downloads about 1.8 MB for the room's own light, 0.4 MB for the materials all such rooms share and up to 0.4 MB for its floor. With a graphics
+  card the door waits 4 s for this look alone, and mostly the ordinary one is never drawn (`PHOTO_WAIT`); otherwise the ordinary one comes first
+  and this one is laid over it; without a card, or where it proves too slow, the ordinary one stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
   leaves out exactly that, and `straight.test.ts` holds the two together. The strips over the ledge start out at a twentieth of what their dimmer gives
@@ -170,7 +172,10 @@ designs come later.
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
   (`hungSize()`): its longest side is its product's longest side (D1050; on the wall at least 10 cm and at most 3 m,
-  `SHOWROOM_HUNG_CM`), or 70 cm for a work without a size (the owner's 20 to 200).
+  `SHOWROOM_HUNG_CM`). Works without a size all hang at one that suits the walls (D1080, `hungWorks()`): 110 cm with up to ten, less
+  as the walls fill, down to 70, and never so large that the rooms grow for it; the owner may set one size for them (20 to 200). While
+  there is a work for each of two rooms neither is bare: of two works the first hangs beside the passage, where a visitor looks as they
+  arrive, the other where it is seen through it.
 - **A work's own size (D1050)** is `product_variants.width_mm`, `height_mm` and `framed`, typed in the product editor. The room states
   what every variant on sale shares (`showroomFacts().sizes`, `.framed`): a print sold in three sizes states none and hangs by its
   picture's shape, and its own page says which size is which. The label says "50 × 70 cm · Framed", the decimal as the page's

@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
+import { SHOWROOM_WORKS_MAX } from "../showroom-choices";
 import { BOUNCES, LEAN, PLATES, platesLaid, RESTS, ROUGH } from "./glsl/mirror";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
@@ -30,6 +33,16 @@ function room(choices: RoomChoices, works = WORKS) {
 }
 
 describe("the job of a room", () => {
+  it("is never more than the tracer takes, with as many large works as a showroom hangs", () => {
+    const most = [...readFileSync("services/light/app.py", "utf8").matchAll(/\("(\w+)", \d+, \d+, (\d+)\)/g)].map(([, name, count]) => [name, Number(count)] as const);
+    expect(most.map(([name]) => name)).toEqual(["pieces", "shut", "touches", "spots", "strips"]);
+    const large = Array.from({ length: SHOWROOM_WORKS_MAX }, () => ({ width: 1.2, height: 0.9 }));
+    for (const passage of ["none", "black"] as const) {
+      const room = jobOf(large, { frames: "black", passage }).room as unknown as Record<string, unknown[]>;
+      for (const [name, count] of most) expect(room[name].length, name).toBeLessThanOrEqual(count);
+    }
+  });
+
   it("says nothing of mirrors where the room has none", () => {
     // What it says of them is part of its light's key: a line more, and every room without one would be traced anew.
     for (const choices of [{ frames: "canvas", passage: "none" }, { frames: "white", passage: "slats", walls: "clay", floor: "oak", plaques: "below" }] as RoomChoices[]) {

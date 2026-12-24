@@ -9,10 +9,10 @@ import { PHOTO_BASE } from "./options";
 import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./options";
 import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
-import { saysFlat } from "./pictures";
+import { saysFlat, saysPainted } from "./pictures";
 import { hasCard } from "./room-timed";
 import type { HungBox } from "./solid";
-import { plaques, printed } from "./textures";
+import { lettering, plaques, printed } from "./textures";
 import type { Fonts } from "./textures";
 
 export interface PhotoParts {
@@ -21,7 +21,6 @@ export interface PhotoParts {
   stickers: THREE.InstancedMesh | null;
   stickerMap: THREE.Texture | null;
   sign: THREE.Mesh | null;
-  signMap: THREE.Texture | null;
   ink: THREE.Color;
 }
 
@@ -30,6 +29,9 @@ export interface PhotoHost {
   /** Whether the visitor asked for stillness: then the sky stands still too. */
   calm: () => boolean;
   fonts: Fonts;
+  /** The store's name and the line under it, for the wall a visitor arrives by. */
+  name: string;
+  line?: string;
   ring: THREE.Mesh;
   options: RoomOptions;
   parts: () => PhotoParts | null;
@@ -62,7 +64,8 @@ interface Held {
 
 /**
  * How long a visitor at the door waits for the photoreal look alone, in milliseconds: on some computers its programs take a minute. On a quick device
- * that is before the ordinary look is begun, so that mostly it never is; on any other once it is there.
+ * that is before the ordinary look is begun, so that mostly it never is, and as long again once the programs are made, for then the look is sure to come;
+ * on any other device it is when the ordinary look is there.
  */
 export const PHOTO_WAIT = 4000;
 
@@ -81,6 +84,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let state: LightState = "off";
   let turn = 0; // each light asked for makes the one before it late
   let due = false;
+  let slow = false; // its programs take so long here that the look will not be there soon
   let leads = 0; // until when the room waits for this look, and makes nothing for the ordinary one
   const leading = () => performance.now() < leads;
   let on = false;
@@ -96,6 +100,16 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   const ring = new THREE.Mesh(room.ring.geometry, room.ring.material);
   ring.matrixAutoUpdate = false;
   over.add(ring);
+
+  /** The store's name as a sign-maker cuts it from film. */
+  let cut: THREE.CanvasTexture | null = null;
+  function signMap(): THREE.Texture {
+    if (cut) return cut;
+    cut = new THREE.CanvasTexture(lettering(room.name, room.line, room.fonts, true).canvas);
+    cut.colorSpace = THREE.SRGBColorSpace;
+    cut.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+    return cut;
+  }
 
   function tell(next: LightState) {
     const fresh = next !== state;
@@ -124,14 +138,16 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     if (boxes) {
       const { canvas, cells } = plaques(parts.shown.map(({ title, lines }) => ({ title, lines })), room.fonts, printed(parts.shown.length));
       const decals = [];
-      if (parts.sign && parts.signMap) {
+      if (parts.sign) {
         parts.sign.updateMatrixWorld();
-        decals.push({ geometry: parts.sign.geometry as THREE.BufferGeometry, matrix: parts.sign.matrixWorld, map: parts.signMap, tint: [parts.ink.r, parts.ink.g, parts.ink.b] as Triple });
+        // Cut film is no blacker than a deep grey: what a screen has as black would be a hole in a lit wall.
+        const { r, g, b } = parts.ink, more = Math.max(0, 0.065 - (0.2126 * r + 0.7152 * g + 0.0722 * b));
+        decals.push({ geometry: parts.sign.geometry as THREE.BufferGeometry, matrix: parts.sign.matrixWorld, map: signMap(), tint: [r + more, g + more, b + more] as Triple });
       }
       held.photo.build(
         {
           plan: parts.plan,
-          works: parts.shown.map((work, i) => ({ key: work.key, bare: work.bare === true, flat: saysFlat([work.title, ...work.lines]), cell: cells[i] })),
+          works: parts.shown.map((work, i) => ({ key: work.key, bare: work.bare === true, flat: saysFlat([work.title, ...work.lines]), oil: saysPainted([work.title, ...work.lines]), cell: cells[i] })),
           boxes,
           plaques: canvas,
           sticker: parts.stickers && parts.stickerMap ? { mesh: parts.stickers, map: parts.stickerMap } : null,
@@ -179,7 +195,15 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
         else leads = 0;
       };
       Promise.all([photo.known, photo.quick]).then(told).catch(() => void (leads = 0));
+      void photo.linked.then(() => leading() && !late() && (leads = performance.now() + PHOTO_WAIT));
     }
+    // Nobody is kept at the door for what will not be there soon.
+    const quickly = (quick: boolean) => {
+      if (quick || late()) return;
+      slow = true;
+      room.settled();
+    };
+    photo.quick.then(quickly, () => undefined);
     try {
       let seen = changes;
       await Promise.all([photo.ready, photo.wear(room.options, customising)]);
@@ -277,6 +301,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     on: () => on,
     /** Whether it is still not known if the light the room opened with is there. */
     due: () => due,
+    /** Whether the door stays shut for it. */
+    awaited: () => due && !slow,
     /** Whether the room waits for this look alone, and nothing is made for the ordinary one meanwhile. */
     leads: leading,
     /** Whether it did, though its time may be over by now: then the ordinary one is being made as well, and the visitor sees whichever comes first. */
@@ -340,6 +366,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       coming?.dispose();
       held?.photo.dispose();
       held = null;
+      cut?.dispose();
     },
   };
 }

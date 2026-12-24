@@ -10,10 +10,21 @@ const name = asked.get("room") ?? "gallery-canvas";
 const { show, choices } = rooms[name];
 const hung = shows[show];
 const canvas = document.querySelector("canvas")!;
+/** A work's picture, without the frame a museum photographed it in. */
+async function pictureOf({ image, inside }: (typeof hung.works)[number]): Promise<string> {
+  const file = `pictures/${image}.webp`;
+  if (!inside) return file;
+  const whole = await createImageBitmap(await (await fetch(file)).blob());
+  const [left, top, right, foot] = [inside[0] * whole.width, inside[1] * whole.height, inside[2] * whole.width, inside[3] * whole.height].map(Math.round);
+  const cut = new OffscreenCanvas(right - left, foot - top);
+  cut.getContext("2d")!.drawImage(whole, -left, -top);
+  return URL.createObjectURL(await cut.convertToBlob());
+}
+const pictures = await Promise.all(hung.works.map(pictureOf));
 const heard: string[] = [];
 const when: [string, number][] = [];
 const room = createRoom(canvas, {
-  works: hung.works.map((work, i) => ({ ...work, key: `w${i}`, sizes: [1000], src: () => `pictures/${work.image}.webp` })),
+  works: hung.works.map((work, i) => ({ ...work, key: `w${i}`, sizes: [1000], src: () => pictures[i] })),
   name: hung.name,
   line: hung.line,
   fonts: { display: "serif", body: "sans-serif" },
