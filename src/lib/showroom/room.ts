@@ -509,14 +509,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       sizeMirror();
     },
     settled: () => readyIf(),
-    walks: (picture) => {
+    walks: (picture, carded) => {
       if (options.quality !== "auto" || (!photo.led() && !drawable())) return true;
       if (!drawn) sizeDrawing();
       // With the fewest dots a walk has, which are a share of those at rest.
       const rest = ratioAt(LEVELS[photoRest()]) / renderer.getPixelRatio();
       const share = Math.min(1, paceFrom(0).share * rest);
       placeCamera();
-      const took = quickestOf(renderer, () => picture(camera, eyeOpen, { share, thrift: true }));
+      const took = quickestOf(renderer, () => picture(camera, eyeOpen, { share, thrift: true }), undefined, carded ? 1000 : undefined);
       if (drawn) draw(); // what the visitor sees goes on as it was
       return !tooWeak(took, share / rest);
     },
