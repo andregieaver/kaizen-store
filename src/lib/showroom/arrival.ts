@@ -10,6 +10,7 @@ import { HANGING } from "./hanging";
 import type { HangingPlan, HungWork, LookOut, PlanRoom, Point } from "./hanging";
 import { LEAF } from "./leaf";
 import type { Leaf } from "./leaf";
+import { NAME } from "./options";
 
 export type Rooms = Pick<HangingPlan, "rooms" | "passage" | "placements" | "windows" | "corners">;
 /**
@@ -56,6 +57,11 @@ function placeOf(at: LookOut, { width, height, focal }: Screen, middle: number, 
   return off < 0.1 ? null : [width / 2 + (focal * (dx * cos - dz * sin)) / off, height / 2 + middle - (focal * (dy * on - ahead * lift)) / off];
 }
 
+/** Whether a place in the picture can be seen: so many points inside its edges, and so many from the label. */
+function shown([across, down]: [number, number], { width, height }: Screen, label: { wide: number; high: number }, by: number): boolean {
+  return across >= by && across <= width - by && down >= by && down <= height - by && (across >= label.wide + by || down <= height - label.high - by);
+}
+
 /** Whether all of a work is in the picture, with a little of its wall, clear of the label and, in the other room, of the passage it is seen through: told from its four corners. */
 function whole(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, p: HungWork): boolean {
   if ((at.x - p.x) * p.nx + (at.z - p.z) * p.nz <= 0) return false;
@@ -65,9 +71,7 @@ function whole(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, p: Hung
     if (gate) for (const wall of [gate.south, gate.north]) if (Math.abs(at.x + ((x - at.x) * (wall - at.z)) / (z - at.z)) > gate.x / 2) return false;
     for (const foot of [-0.5, 0.5]) {
       const place = placeOf(at, screen, label.down, x, p.y + foot * p.h, z);
-      if (!place) return false;
-      const [across, down] = place;
-      if (across < 8 || across > screen.width - 8 || down < 8 || down > screen.height - 8 || (across < label.wide + 8 && down > screen.height - label.high - 8)) return false;
+      if (!place || !shown(place, screen, label, 8)) return false;
     }
   }
   return true;
@@ -79,9 +83,19 @@ function doorway(at: LookOut, screen: Screen, { wall, at: along }: Leaf): number
   const label = labelOn(screen);
   const across = [-0.5, 0.5].map((end) => {
     const place = placeOf(at, screen, label.down, wall.ox + wall.dx * (along + end * LEAF.wide), LEAF.lever, wall.oz + wall.dz * (along + end * LEAF.wide));
-    return place && place[0] > 0 && place[0] < screen.width && (place[0] > label.wide || place[1] < screen.height - label.high) ? place[0] : null;
+    return place && shown(place, screen, label, 0) ? place[0] : null;
   });
   return across[0] === null || across[1] === null ? 0 : Math.abs(across[1] - across[0]) / screen.width;
+}
+
+/** Whether any of the store's name is in the picture. It stands on the wall a visitor comes in by, the first room's south one, where no work hangs. */
+function named(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen): boolean {
+  if (room.index !== 0 || plan.placements.some((p) => p.room === 0 && p.run === "south")) return false;
+  const label = labelOn(screen);
+  return [-0.5, -0.25, 0, 0.25, 0.5].some((part) => {
+    const place = placeOf(at, screen, label.down, room.cx + part * NAME.wide(room), NAME.high, room.cz + room.z / 2);
+    return place !== null && shown(place, screen, label, 0);
+  });
 }
 
 /** What fills the picture of somebody who stands in `room` and looks that way. */
@@ -209,8 +223,9 @@ export function arrival(plan: Rooms, screen: Screen, clear = (spot: Point) => sp
       const full = filled(plan, room, look, screen);
       const largest = full.whole.find((p) => p.room === room.index);
       if (!largest) continue;
-      // The work its owner put first goes before one that makes as good a picture.
-      const found = worth(full, Math.abs(Math.asin(Math.sin(2 * look.yaw))) / 2, door ? doorway(look, screen, door) : 0) + (full.whole.some((p) => p.index === 0) ? 0.1 : 0);
+      // The work its owner put first goes before one that makes as good a picture. The store's name stays behind them: where some of it was in the picture, judges named its letters first.
+      const base = (full.whole.some((p) => p.index === 0) ? 0.1 : 0) - (named(plan, room, look, screen) ? 2 : 0);
+      const found = base + worth(full, Math.abs(Math.asin(Math.sin(2 * look.yaw))) / 2, door ? doorway(look, screen, door) : 0);
       if (found > best.worth) best = { worth: found, look: { ...look, lead: largest.index } };
     }
   }
