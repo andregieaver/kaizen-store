@@ -958,7 +958,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   /** What the lens scatters of a picture, for `film` to lay over it: as wide a share of a large picture as of a small one. Round a lit strip it thins out more slowly than round all else. */
   function scatter(camera: THREE.PerspectiveCamera, picture: THREE.Texture, width: number, height: number) {
-    const shares = glowOf(height, halves.length);
+    const shares = glowOf(height, halves.length, look!.close);
     const used = halves.slice(0, shares.length);
     let [from, w, h] = [picture, width, height];
     for (const [k, target] of used.entries()) {
