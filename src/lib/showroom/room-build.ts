@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { BARE, benchesOf, builtStretch, freeOnRail, matWidth, onRail, wallSegments, wallsOf } from "./hanging";
 import type { Frame, HangingPlan, Work } from "./hanging";
-import { BLIND, cardPlace, CORNER_BLIND, FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, panesAlong, PASSAGE_PICTURE, PHOTO_BENCHES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP, whiteMetal, WINDOW } from "./options";
+import { BLIND, cardPlace, CORNER_BLIND, FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, NAME, panesAlong, PASSAGE_PICTURE, PHOTO_BENCHES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP, whiteMetal, WINDOW } from "./options";
 import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
@@ -683,9 +683,9 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
     const map = keep(textureOf(words.canvas, { aniso: Math.min(4, sharp) }));
     letterMat.map = map;
     letterMat.needsUpdate = true;
-    const width = Math.min(first.x * 0.5, 3.6);
+    const width = NAME.wide(first);
     sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(width, width / words.aspect)), letterMat);
-    sign.position.set(first.cx, 1.82, first.cz + first.z / 2 - 0.005);
+    sign.position.set(first.cx, NAME.high, first.cz + first.z / 2 - 0.005);
     sign.rotation.y = Math.PI;
     sign.renderOrder = 12;
     hanging.add(sign);
