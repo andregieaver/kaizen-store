@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CURVED, STROKE } from "./glsl/works";
+import { CURVED, DULLED, STROKE, WORKS } from "./glsl/works";
 import { costs, labelType, plaqueWide, plaqueWords, signType, spread } from "./textures";
 
 /** A few lines of the shader's language made into the browser's own, one number where the shader has two. */
@@ -41,6 +41,60 @@ describe("the relief a painting is given from its own picture (D1080)", () => {
   it("leans away from the lighter side, which lies higher", () => {
     expect(lean(0.2)).toBeLessThan(0);
     expect(lean(-0.2)).toBeCloseTo(-lean(0.2), 9);
+  });
+});
+
+describe("the upper edge of a work, where its cloth goes round the stretcher under a lamp (D1080)", () => {
+  type Round = { nearBy: (wide: number) => number; turnsAt: (far: number, round: number, wide: number) => number; roundOf: (along: number, hand: number) => number; dulled: (rough: number, turned: number, hand: number) => number };
+  const smooth = (a: number, b: number, v: number) => {
+    const t = Math.min(Math.max((v - a) / (b - a), 0), 1);
+    return t * t * (3 - 2 * t);
+  };
+  const mixed = (a: number, b: number, t: number) => a + (b - a) * t;
+  /** What the plaster's bumps tell the shader: patches from 0 to 1, one for each whole place. */
+  const uneven = (p: number) => {
+    const at = (i: number) => Math.abs(Math.sin(i * 91.7) * 43758.5453) % 1;
+    return mixed(at(Math.floor(p)), at(Math.floor(p) + 1), smooth(0, 1, p - Math.floor(p)));
+  };
+  /** The shader's own words for it, made into the browser's. */
+  const { nearBy, turnsAt, roundOf, dulled } = ((): Round => {
+    const own = ["nearBy", "turnsAt", "roundOf"].map((name) => {
+      const [, takes, does] = new RegExp(`float ${name}\\(([^)]*)\\) \\{([\\s\\S]*?)\\}\\n`).exec(WORKS)!;
+      return `const ${name} = (${takes.replace(/float /g, "")}) => {${does.replace(/float /g, "let ")}};`;
+    });
+    const made = `${own.join("\n")}\nreturn { nearBy, turnsAt, roundOf, dulled: (rough, turned, hand) => { const s = { rough }; ${DULLED} return s.rough; } };`;
+    return new Function("smoothstep", "mix", "min", "max", "vec2", "uneven", "uWork", made)(smooth, mixed, Math.min, Math.max, (x: number) => x, uneven, 3) as Round;
+  })();
+  /** How light a row of dots is along that edge, black paint under varnish: each dot is what 48 looks at it come to, and a lamp gleams where the cloth faces half way between it and the eye. */
+  const row = (wide: number, hand: number, beside: number) => Array.from({ length: 160 }, (_, dot) => {
+    let sum = 0;
+    for (let look = 0; look < 48; look += 1) {
+      const along = (dot + ((look * 0.7548776662) % 1)) * wide, far = (beside + ((look * 0.569840291) % 1)) * wide;
+      const turned = turnsAt(far, roundOf(along, hand), wide), film = smooth(0.62, 0.3, dulled(0.3, turned, hand)) * (1 - 0.8 * smooth(0.1, 0.35, turned));
+      const facing = Math.cos(Math.atan(turned) - 0.54) ** 2 * (0.0375 - 1) + 1;
+      sum += 0.02 * (1 + 0.8 * Math.sin(Math.atan(turned))) + (film * 0.0375) / (facing * facing);
+    }
+    return sum / 48;
+  });
+  const ragged = (dots: number[]) => (Math.max(...dots) - Math.min(...dots)) / (dots.reduce((all, v) => all + v, 0) / dots.length);
+
+  it("is one even line from two metres on, hardly lighter than what lies beside it: never a row of single bright dots", () => {
+    for (const wide of [0.0026, 0.0035, 0.005]) {
+      const rows = (hand: number) => [0, 0.4, 0.8].map((beside) => row(wide, hand, beside)), flat = row(wide, nearBy(wide), 9)[0];
+      for (const dots of rows(nearBy(wide))) {
+        expect(ragged(dots)).toBeLessThan(0.05);
+        expect(Math.max(...dots)).toBeLessThan(1.4 * flat);
+      }
+      // With all its own small marks the same edge gleams here and there, and six times as light.
+      expect(Math.max(...rows(1).map(ragged))).toBeGreaterThan(0.7);
+      expect(Math.max(...rows(1).flat())).toBeGreaterThan(4 * flat);
+    }
+  });
+
+  it("is pulled here more and there less for whoever stands close by", () => {
+    const seen = Array.from({ length: 40 }, (_, i) => roundOf(i * 0.021, nearBy(0.0006)));
+    expect(Math.max(...seen) / Math.min(...seen)).toBeGreaterThan(1.6);
+    expect(new Set(Array.from({ length: 40 }, (_, i) => roundOf(i * 0.021, nearBy(0.003)))).size).toBe(1);
   });
 });
 

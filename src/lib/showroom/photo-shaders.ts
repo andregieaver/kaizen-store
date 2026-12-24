@@ -21,7 +21,7 @@ import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
-import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
+import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
 import { STICKER } from "./options";
 import { LAID } from "./photo-look";
 import { BACKING, LEVER, LIT, SLAT, STUFFS } from "./solid";
@@ -348,6 +348,7 @@ void main() {
   glass = uGlassy > 0.5 && ${GLAZED};
   if (picture || framed || mount) own = uWork;
   // Whether somebody stands before the work, within reach of it: from no further off than a visitor is shown it whole (standpoint). Then it is all theirs, and its colours are those of its file.
+  float hand = nearBy(wide);
   vec3 X = vec3(uFacing.z, 0.0, -uFacing.x), mine = vec3(0.0), to = uEye - texelFetch(uHung, ivec2(3, uWork), 0).xyz;
   float beheld = smoothstep(2.0, 1.0, length(to) / (0.6 + 3.4 * max(uHalf.x, uHalf.y))) * smoothstep(0.7, 0.92, dot(normalize(to), uFacing));
   if (picture) mine = fileAt(vAt, OF == ${id("side")} ? 2.0 * uHalf : vSize, wide);
@@ -360,7 +361,7 @@ void main() {
     if (uSides.a > 0.5) { s.tone = mine; picture = false; }
     vec2 q = (vAt - 0.5) * 2.0 * uHalf;
     // It is round where it comes from the front, and has the front's light there.
-    float bend = turnsAt(over ? in_.y : in_.x, roundOf(over ? q.x : q.y), wide);
+    float bend = turnsAt(over ? in_.y : in_.x, roundOf(over ? q.x : q.y, hand), wide);
     s.n = normalize(N + uFacing * bend);
     L *= 1.0 + bend;
   } else if (picture) {
@@ -377,8 +378,10 @@ void main() {
     // Nobody sets a painting in its frame quite true: the dark gap between the two is another on each side, from hardly any to three millimetres, and wider towards one end.
     vec2 lip = uHalf - uBar - abs(q), free = uBar > 0.0 ? lip - 0.003 * fract(0.618034 * float(uWork) + sign(q) * vec2(0.21, 0.34) + 0.2 * vAt.yx) : in_;
     // Cloth goes on round its stretcher, and bends there: at its sides out of the light. In a frame one still sees that it does.
-    vec2 bend = sign(q) * vec2(turnsAt(free.x, roundOf(q.y), wide), turnsAt(free.y, roundOf(q.x), wide)) * (uBar > 0.0 ? 0.35 * uPainted : 1.0);
+    vec2 bend = sign(q) * vec2(turnsAt(free.x, roundOf(q.y, hand), wide), turnsAt(free.y, roundOf(q.x, hand), wide)) * (uBar > 0.0 ? 0.35 * uPainted : 1.0);
+    float turned = max(abs(bend.x), abs(bend.y));
     s.n = normalize(s.n + X * bend.x + vec3(0.0, bend.y, 0.0));
+    ${DULLED}
     if (uBar <= 0.0) L *= 1.0 - 0.45 * abs(bend.x);
     else {
       L *= shadeInside(lip) * (1.0 - 0.7 * uPainted * (1.0 - smoothstep(-0.0005, 0.0007, min(free.x, free.y))));
