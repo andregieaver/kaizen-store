@@ -563,7 +563,7 @@ void main() {
 #endif
   {
     bool first = k == 0, there = !pane && !APART;  // there: something that light falls on
-    vec3 q = vPlace, fn = faces, flat_ = N, light = L, got = vec3(0.0);
+    vec3 q = vPlace, fn = faces, flat_ = ${is("slat")} ? faces : N, light = L, got = vec3(0.0);
     int stuff = OF, work = own, next = -1;
     float cone = wide, most = 0.0, lost = 0.0;
 #ifndef MATT
@@ -848,7 +848,7 @@ void main() {
       if (uRest > 0.5) h = facet(v, n, rough, r, w);
       d = reflect(-v, h);
       if (dot(d, n) <= 0.0) break;
-      // What is told round is built of flat pieces: no ray starts out into the one it leaves, where it would find nothing but the dark inside.
+      // What is told round is built of flat pieces: no ray starts out into the one it leaves, where it would find nothing but the dark inside. From the edge of a slat it may: there it goes down between two of them.
       d = normalize(d + flat_ * max(0.02 - dot(d, flat_), 0.0));
       if (!handed) through *= uRest > 0.5 ? fresnel(f0, max(dot(v, h), 0.0)) * w : vec3(sent);
 #endif
