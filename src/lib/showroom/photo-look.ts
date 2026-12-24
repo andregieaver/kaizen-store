@@ -323,7 +323,7 @@ export const railsOf = (white: boolean): [number, number, number, number] => (wh
  * The bars under the roof's glass beside the same: black ones are of anthracite paint, a little brown, with dust on it, for as black as the lamps they would stand against the sky like a hole.
  * By day the light comes from over them: what looks down has only that of the room, and the last number says how much more their edge right under the glass has.
  */
-export const barsOf = (day: boolean, white: boolean, bars: BarsKey): [number, number, number, number] =>
+export const barsOf = (day: boolean, white: boolean, bars: BarsKey = "black"): [number, number, number, number] =>
   bars === "white" ? [1, 1, 1, day ? 0.6 : 0] : white ? [...LACQUERED, day ? 0.6 : 0] : day ? [3.6, 3.25, 2.8, 1.5] : [4.8, 4.3, 3.75, 0];
 
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
