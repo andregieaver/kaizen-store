@@ -17,6 +17,19 @@ const RESTED = 50;
 /** The milliseconds from one picture to the next. */
 const PICTURE = 17;
 
+/** So many times larger a pinch or the wheel makes the picture at most. */
+const CLOSEST = 4;
+/**
+ * The look with another `zoom`, turned so that what lies (x, y) points off the middle of the picture stays there: who closes in on a work means that one, wherever in the
+ * picture it hangs. About the middle, whoever has just come in, and looks up a little, closed in on the wall over the works.
+ */
+export function closer(eye: Eye, view: { h: number; fov: number }, x: number, y: number, zoom: number): Pick<Eye, "yaw" | "pitch" | "zoom"> {
+  const next = clamp(zoom, 1, CLOSEST);
+  const point = Math.tan(degToRad(view.fov) / 2) / (view.h / 2);
+  const turn = (off: number) => Math.atan((off * point) / eye.zoom) - Math.atan((off * point) / next);
+  return { yaw: eye.yaw - turn(x), pitch: clamp(eye.pitch - turn(y), -STEEPEST, STEEPEST), zoom: next };
+}
+
 /**
  * Listens on the canvas until `dispose()`. The room hands over what the visitor's hand moves (the eye, and the ring that marks a place on
  * the floor) and what a tap asks of it; `plan`, `gliding` and `flashing` are read as they stand when a finger moves.
@@ -51,6 +64,13 @@ export function pointerInput(
   let drag: Drag | null = null;
   let turned: { time: number; yaw: number; pitch: number }[] = []; // where the look was in the last moments of a drag
   let pinch: { apart: number; zoom: number } | null = null;
+
+  function closeIn(clientX: number, clientY: number, zoom: number) {
+    const box = canvas.getBoundingClientRect();
+    Object.assign(eye, closer(eye, view, clientX - box.left - box.width / 2 - eye.ox, clientY - box.top - box.height / 2 - eye.oy, zoom));
+    placeCamera();
+    invalidate();
+  }
 
   function aimAt(clientX: number, clientY: number): AimHit {
     const plan = room.plan();
@@ -89,9 +109,7 @@ export function pointerInput(
     touch.y = event.clientY;
     if (pinch && touches.size >= 2) {
       const [a, b] = [...touches.values()];
-      eye.zoom = clamp((pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / Math.max(1, pinch.apart), 1, 4);
-      placeCamera();
-      invalidate();
+      closeIn((a.x + b.x) / 2, (a.y + b.y) / 2, (pinch.zoom * Math.hypot(a.x - b.x, a.y - b.y)) / Math.max(1, pinch.apart));
       return;
     }
     if (!drag) return;
@@ -173,9 +191,7 @@ export function pointerInput(
     if (!room.plan()) return;
     event.preventDefault();
     stopGlide();
-    eye.zoom = clamp(eye.zoom * Math.exp(-event.deltaY * 0.0015), 1, 4);
-    placeCamera();
-    invalidate();
+    closeIn(event.clientX, event.clientY, eye.zoom * Math.exp(-event.deltaY * 0.0015));
   }
 
   canvas.addEventListener("pointerdown", onDown);

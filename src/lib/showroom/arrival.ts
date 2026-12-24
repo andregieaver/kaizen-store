@@ -92,10 +92,12 @@ function doorway(at: LookOut, screen: Screen, { wall, at: along }: Leaf): number
 function named(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen): boolean {
   if (room.index !== 0 || plan.placements.some((p) => p.room === 0 && p.run === "south")) return false;
   const label = labelOn(screen);
-  return [-0.5, -0.25, 0, 0.25, 0.5].some((part) => {
-    const place = placeOf(at, screen, label.down, room.cx + part * NAME.wide(room), NAME.high, room.cz + room.z / 2);
-    return place !== null && shown(place, screen, label, 0);
-  });
+  return NAME.reach.some((up) =>
+    [-0.5, -0.25, 0, 0.25, 0.5].some((part) => {
+      const place = placeOf(at, screen, label.down, room.cx + part * NAME.wide(room), up, room.cz + room.z / 2);
+      return place !== null && shown(place, screen, label, 0);
+    }),
+  );
 }
 
 /** What fills the picture of somebody who stands in `room` and looks that way. */
