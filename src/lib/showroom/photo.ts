@@ -937,7 +937,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.autoClear = clears;
   }
 
-  const laidOut = pass(S.ROUND_FRAGMENT, { uBox: { value: null }, uNear: { value: false }, uSunny: { value: false }, uTone: uniforms.uTone, uSkyLit: uniforms.uSkyLit, uUsual: uniforms.uUsual });
+  const laidOut = pass(S.ROUND_FRAGMENT, { uBox: { value: null }, uNear: { value: false }, uShut: { value: false }, uHole: { value: new THREE.Vector4() }, uUp: { value: 0 }, uSunny: { value: false }, uTone: uniforms.uTone, uSkyLit: uniforms.uSkyLit, uUsual: uniforms.uUsual });
   let roundDue = true; // something in the room has another colour or another light than when it was last looked at from its middle
   let rounded = -Infinity;
   let lined: THREE.WebGLCubeRenderTarget | null = null; // what black lacquer shows until its own programs look for it
@@ -970,9 +970,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uMiddle.value[i].copy(look(box, (left + right) / 2, high, (far + near) / 2));
       uniforms.uReach.value[i].set((right - left) / 2, high, (near - far) / 2);
       uniforms.uRoundAt.value[i].set(((i + 0.5) * ROUND) / side, (side + ROUND / 2) / mixed!.height, (ROUND / 2 - 1) / side, (ROUND / 2 - 1) / mixed!.height);
-      for (const near of [false, true]) {
-        laidOut.uniforms.uNear.value = near;
-        for (const place of places) place.set((near ? i + 2 : i) * ROUND, side, ROUND, ROUND);
+      const { x: across, y: along, z: wide, w: long } = uniforms.uRoof.value[i];
+      laidOut.uniforms.uHole.value.set(across - (left + right) / 2, along - (far + near) / 2, wide, long);
+      laidOut.uniforms.uUp.value = high;
+      for (let k = 0; k < 4; k += 1) {
+        laidOut.uniforms.uNear.value = k % 2 === 1;
+        laidOut.uniforms.uShut.value = k > 1;
+        for (const place of places) place.set((i + 2 * k) * ROUND, side, ROUND, ROUND);
         run(laidOut, mixed, true);
       }
     });

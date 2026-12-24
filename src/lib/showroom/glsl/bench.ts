@@ -113,7 +113,7 @@ vec3 roomAlong(vec3 o, vec3 d, float wide, float rough, float often, float most,
   vec4 lit = pieceDot(met.piece, 4), at = pieceDot(met.piece, 3);
   vec3 light = textureLod(uLight, lit.xy + lit.zw * met.st, 0.0).rgb;
   // A mirror sends the look on: what it finds there is told as a walk tells it.
-  if (mirrorOf(stuff, q, n) >= 0) return min(roundSeen(q, reflect(d, n), 0.0, 0.62 * light), vec3(most));
+  if (mirrorOf(stuff, q, n) >= 0) return min(roundSeen(q, reflect(d, n), 0.0, 0.62 * light, 0.0), vec3(most));
   float straight, cone = wide + met.far * rough * rough * 1.6;
   light += uSunLit * sunHere(q, n, cone, r, true, straight);
   if (live(stuff)) light += spotsAt(q, n, pieceDot(met.piece, 5), work, cone);
@@ -233,7 +233,7 @@ void main() {
   if (leather) sum += roofGleam(p, V, faces, rough, f0, fract(turn + 0.41)) * way * shown;
 #else
   float shut = (top ? clearOf(vOn, high, d * own, 0.5) : open) * shown;
-  sum += tint * mix(2.5 * tone * L, roundSeen(p, d + 0.14 * faces, leather ? 1.0 : 0.3, 0.62 * min(L, vec3(uUsual))) * (leather ? mix(1.0, uBlack, smoothstep(0.0, 0.5, d.y)) : 1.0), shut) * sends(f0, rough, clamp(dot(faces, V), 0.0, 1.0));
+  sum += tint * mix(2.5 * tone * L, roundSeen(p, d + 0.14 * faces, leather ? 1.0 : 0.3, 0.62 * min(L, vec3(uUsual)), 0.0) * (leather ? mix(1.0, uBlack, smoothstep(0.0, 0.5, d.y)) : 1.0), shut) * sends(f0, rough, clamp(dot(faces, V), 0.0, 1.0));
   sum += tint * gleams(p, V, faces, clamp(rough, 0.1, 0.36), f0, wide) * shut;
 #endif
   if (leather) sum *= uBlack;

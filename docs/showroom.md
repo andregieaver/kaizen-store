@@ -184,8 +184,9 @@ designs come later.
   blurred as the floor is rough and the thing in it far off, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
   each room, a blurred one and a sharper one for what lies near (`glsl/round.ts`), drawn when the room is hung or its light changes: so a dark wall is as dark
   on a walk as it is at rest. By lamplight matt walls, and always the satin ceiling of a passage lined with lacquer, have no more than that at rest either (`UNSOUGHT` in
-  `photo-shaders.ts`): of a dark room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. By day walls send rays at rest
-  (`sought`): the sky in the roof is so bright that, blurred as it is in those pictures, it would lie along the top of a dark wall as a haze. A look from within the passage is followed to
+  `photo-shaders.ts`): of a dark room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. The opening in the roof
+  looks another from every place on a wall, and by day it is so bright that, blurred as it was in those pictures, it lay along the top of the walls as a haze: paint has a pair of its own without it, and what
+  it mirrors of the opening is reckoned for each place by itself (`skyward()`). By day walls send rays at rest (`sought`). A look from within the passage is followed to
   the doorway it leaves by, and looked up in the room there (`outOf()`). Walls whose shine an owner turned up send rays at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
   a second a picture keeps the ordinary look for as long as the page is open: a few pictures are timed once, before anybody sees the look, and `data-light` says
   `weak`. *Customise* says why, and shows the look all the same to staff who ask for it: there whoever goes somewhere is there at once. A finished room draws

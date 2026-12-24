@@ -16,7 +16,7 @@ import { MIRROR, PLATES_LIE } from "./glsl/mirror";
 import { PAINT, RELIEF_STUFFS } from "./glsl/paint";
 import { PASSAGE } from "./glsl/passage";
 import { RAYS } from "./glsl/rays";
-import { ROUND_FRAGMENT as ROUNDED, ROUND_SEEN } from "./glsl/round";
+import { BLURS, ROUND_FRAGMENT as ROUNDED, ROUND_SEEN, SKYWARD } from "./glsl/round";
 import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, HELD, WINDOWS } from "./glsl/windows";
@@ -172,7 +172,7 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = c <= 0.0 ? 0.0 : 2.0 * c / (c + sqrt(c * c + dot(a, a)));
   return normalize(nh.x * t + nh.y * b + nh.z * n);
 }
-${LAMPS}${MIRROR}${PRESSED}${PASSAGE}`;
+${LAMPS}${SKYWARD}${MIRROR}${PRESSED}${PASSAGE}`;
 
 export const BENCH_FRAGMENT = benchFragment(PHOTO_COMMON, DULL);
 
@@ -568,7 +568,7 @@ void main() {
   // then what the last ray met. After that stands the ray that goes on from there. So what all of them need is written once: Direct3D's compiler takes long over each part, and longer
   // still over all of them together. What is told of the thing looked at alone stands before the turns, and after them.
   vec3 sum = vec3(0.0), calm = vec3(0.0);  // what all of it comes to; and as much of it as is reckoned: at rest the rays only add how far they are from that
-  vec3 dusted = vec3(0.0), bleached = vec3(0.0), veil = vec3(0.0), around = vec3(0.0), opposite = vec3(0.0);  // around: how light it is there; opposite: and where the look goes on to
+  vec3 dusted = vec3(0.0), bleached = vec3(0.0), veil = vec3(0.0), around = vec3(0.0), opposite = vec3(0.0), hazy = vec3(0.0);  // around: how light it is there; opposite: and where the look goes on to; hazy: what matt paint shows of that
   float sunny = 0.0, lines = 0.0, finds = 1e3;  // finds: the most that one ray may bring
   bool even = false, plain = false, found = false;
   bool clear = true;  // nothing but mirrors so far: what is seen in them is looked at as closely as what is seen without
@@ -772,9 +772,9 @@ void main() {
 #ifdef MIRRORS
           // And matt paint has its faint bloom in a mirror as it has beside it.
           if (!laid) on_ = reflect(d, o.n) + 0.14 * o.n;
-          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(start_, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, clamp(-dot(o.n, d), 0.0, 1.0));
+          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(start_, on_, laid ? 0.0 : 1.0, 0.7 * light, laid ? 0.0 : ${BLURS.toFixed(1)}) * sends(o.f0, o.rough, clamp(-dot(o.n, d), 0.0, 1.0));
 #else
-          if (laid) rad += roundSeen(start_, on_, 0.0, 0.7 * light) * sends(o.f0, o.rough, -d.y);
+          if (laid) rad += roundSeen(start_, on_, 0.0, 0.7 * light, 0.0) * sends(o.f0, o.rough, -d.y);
 #endif
           plain = plain || laid;
 #endif
@@ -818,12 +818,18 @@ void main() {
         // None comes out of the dark recess behind the lining's edge; and raw oak throws it about so widely that the passage's other sides get a good part of it.
         if (at_.z != p.z) part *= abs(p.x) > uDoor.x + 0.006 ? 0.0 : ${UNSOUGHT} ? 1.0 : 0.6;
 #endif
-        opposite = mix(around, roundSeen(at_, to, ${is("lacquer")} ? 0.5 : 1.0, around), part);
+        opposite = mix(around, roundSeen(at_, to, ${is("lacquer")} ? 0.5 : 1.0, around, ${is("wall", "ceiling")} ? mix(0.01, ${BLURS.toFixed(1)}, smoothstep(0.36, 0.42, s.rough)) : 0.0), part);
+      }
+      // What matt paint sends on of that; and of the opening in the roof, which is as light as the sky, but no more than rays may bring. Looked at straight on it is held at one: a hair more, and
+      // the dot would be white for good.
+      if (${is("wall", "ceiling")} && !uRound) {
+        float sky_ = skyward(p, at_, v, n, s.rough, s.f0);
+        hazy = opposite * max(sends(s.f0, s.rough, clamp(dot(v, n), 0.0, 1.0)) - sky_, 0.0) + min(uSkyLit, vec3(2.0 * uUsual)) * sky_;
       }
     }
-    // And on from there: how much of what it mirrors is seen, and which way the ray goes.
+    // And on from there: how much of what it mirrors is seen, and which way the ray goes. Paint has all of that already where no ray goes on (hazy).
 #ifdef MATT
-    if (rays)
+    if (!PAINTED && rays)
 #else
     if (first && !rays) break;
     if (by) {
@@ -963,7 +969,7 @@ void main() {
 #endif
 #endif
   // Matt paint mirrors so little, and so blurred, that it shows no more than how light it is there.
-  if (plaster && !uRound && !rays && s.rough >= 0.35) itself += opposite * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0));
+  if (plaster && !uRound && !(SENDS && rays)) itself += hazy;
   itself += veil;
   itself += dusted;
   // The sun itself in a surface it falls on.
