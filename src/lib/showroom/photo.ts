@@ -33,6 +33,7 @@ import { CANVAS_EDGES, whiteMetal } from "./options";
 import type { RoomOptions, Triple } from "./options";
 import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
+import { pipesOf, shadeOf } from "./breaks";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
@@ -46,7 +47,7 @@ import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
 import { outerCorners, trianglesOf } from "./seams";
 import { SHINES, signOf } from "./signs";
-import { BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
+import { breaksOf, BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, roundOf, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
@@ -232,6 +233,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uDoor: { value: new THREE.Vector4() },
     uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uLeaf: { value: new THREE.Vector4(...leafNumbers(null)) },
+    uPipes: { value: pipesOf([]).map((one) => new THREE.Vector3(...one)) },
     uMarks: { value: markNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uLining: { value: new THREE.Vector4() },
     uHaze: { value: 0 },
@@ -500,7 +502,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     drawn = [];
     dressed = [];
     const cut = cutCards(traced.pieces, room.boxes, room.works.map(({ cell }) => cell.size), options.plaques);
-    const spots = aimed(traced.spots, cut.works, room.plan.rooms);
+    const broken = breaksOf(room.plan, options), spots = aimed(traced.spots, cut.works, room.plan.rooms, broken);
     const pieces = drawnPieces({ ...traced, pieces: cut.pieces, spots }, cut.works, room.plan.rooms);
     // What stands on a label is looked up by the piece a mirror's ray meets: so that one says where on the sheet of labels its own lies.
     const rays = raysOf(pieces.map((piece) => (piece.stuff === "card" && piece.at[2] > 0 ? { ...piece, at: labelAt(room.works[piece.work].cell) } : piece)));
@@ -508,7 +510,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uPieces.value = numbers(rays.pieces, rays.pieceRows);
     // The strips on the ledges are seen in a mirror ceiling alone, and shine on nothing a visitor sees straight.
     const strips = traced.pieces.filter((p) => p.stuff === "strip" && !(p.o[1] > room.plan.rooms[0].h - LEDGE.under - LEDGE.thick));
-    const told = hungNumbers(spots, cut.works.map(asDrawn), strips, traced.spots);
+    const told = hungNumbers(spots, cut.works.map(asDrawn), strips, traced.spots, spots.map((spot) => shadeOf(broken, room.plan.rooms[0], spot.at)));
     const lamps = Math.max(room.boxes.length, spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
     uniforms.uMany.value = [lamps, strips.length, traced.spots.length];
@@ -533,6 +535,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // The light may have been made before a room had a service door: there is none without its lever.
     const lever = traced.pieces.some(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
     uniforms.uLeaf.value.set(...leafNumbers(lever ? leafOf(room.plan, options.plaques) : null));
+    pipesOf(broken).forEach((one, i) => uniforms.uPipes.value[i].set(...one));
     const lots = [uniforms.uOwn.value.x, uniforms.uOwn.value.y] as const, loose = looseOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "socket"), options.floor === "mirror");
     marks = { mended: marksOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "switch"), options.passage === "painted", loose), loose };
     age(options.worn);

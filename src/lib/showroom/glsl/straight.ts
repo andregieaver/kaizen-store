@@ -118,6 +118,8 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     // Hardly ever does one lamp alone light a work: a fifth comes from the next one on the rail, whose shadow lies over the first, fainter and further to one side.
     // And no shadow is black: a little light comes from the glass's own dust and the lit inside of the tube.
     vec4 apart = texelFetch(uHung, ivec2(${7 + RINGS.all}, i), 0), glass = texelFetch(uHung, ivec2(${8 + RINGS.all}, i), 0);
+    // Past a beam under the ceiling its light comes down at a slant: what lies over that is in the beam's shade (breaks.ts, shadeOf).
+    much *= 1.0 - smoothstep(0.0, 0.1, dot(d, texelFetch(uHung, ivec2(${10 + RINGS.all}, i), 0).xyz));
     float seen = 0.0;
     for (int j = 0; j < 6; j++) {
       int work = ((list.w >> (8 * (j >> 1))) & 255) - 1;

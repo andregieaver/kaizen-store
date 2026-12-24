@@ -7,7 +7,7 @@ import { BOUNCES, FRAMED, GAP, LEAN, MIRROR, PLATES, platesLaid, ROUGH, WAVES } 
 import { FRAMES } from "./hanging";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
-import { facing, litRoom } from "./light-map";
+import { facing, litRoom, writeRoom } from "./light-map";
 import type { RoomChoices, Triple } from "./options";
 import { kindsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import { COATED, mirrorsOf, SUN_WAY } from "./photo-look";
@@ -27,11 +27,11 @@ import { closesFor, drawnPieces, roofNumbers, type View } from "./straight";
 const WORKS = [[1.043, 1.05], [0.926, 0.72], [0.915, 1.1], [0.896, 0.72], [0.777, 0.62], [0.79, 0.95], [0.797, 0.8]].map(([width, height]) => ({ width, height }));
 const MANY = [...WORKS, ...WORKS].slice(0, 12);
 
-function room(choices: RoomChoices, works = WORKS) {
+function room(choices: RoomChoices, works = WORKS, broken?: false) {
   const options = openingOptions({ works, options: choices });
   const { shown, items } = hungWorks(works, options);
   const plan = hangingOf(items, options);
-  const solid = solidRoom(plan, shown.map(({ width, height }) => ({ width, height, bare: false })), options);
+  const solid = solidRoom(plan, shown.map(({ width, height }) => ({ width, height, bare: false })), { ...options, broken });
   const lit = litRoom(solid);
   return { plan, solid, lit, rays: raysOf(drawnPieces(lit, solid.works, plan.rooms)) };
 }
@@ -79,8 +79,10 @@ describe("the job of a room", () => {
   });
 
   it("is the same room under a mirror floor, piece for piece, and has the ledge's strips to show under a mirror ceiling", () => {
-    const [plain, floor, ceiling] = [{}, { floor: "mirror" }, { ceiling: "mirror" }].map((more) => jobOf(WORKS, { frames: "black", passage: "none", ...more } as RoomChoices).room);
-    expect(floor).toEqual(plain);
+    const choices = { frames: "black", passage: "none" } as const;
+    expect(jobOf(WORKS, { ...choices, floor: "mirror" }).room).toEqual(jobOf(WORKS, choices).room);
+    // A beam hangs under the one and not under the other (breaks.ts): but for that they are the same.
+    const [plain, ceiling] = [choices, { ...choices, ceiling: "mirror" } as const].map((all) => writeRoom(room(all, WORKS, false).lit));
     const strip = STUFFS.indexOf("strip");
     const more = ceiling.pieces.filter((row) => row[0] === strip && row[4] > 3);
     // One for each lamp that lies up there.

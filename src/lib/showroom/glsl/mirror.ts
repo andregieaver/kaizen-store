@@ -277,12 +277,17 @@ void looseMet(inout Face s, vec3 p, vec3 n, vec3 d, float wide) {
 // The strips on the ledge, seen in the ceiling, are finer than a dot. On a walk a dot has one look, and that met one here and missed it there: a string of beads. So each look that comes down
 // along a wall is told how much of it they take, met or not: they lie .04 off the wall in lengths of two metres or so, and between two of them a hand's breadth is dark (solid.ts, taped in lamps.ts).
 // wide: how wide the look is where it begins, and by how much more a metre.
+uniform vec3 uPipes[2];              // the lowest and the highest corner of the pipes' box (breaks.ts, pipesOf)
 vec3 stripsSeen(vec3 p, vec3 d, vec2 wide) {
   vec4 room = uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] : uWalls[0];
   vec2 to = (vec2(d.x > 0.0 ? room.y - 0.04 : room.x + 0.04, d.z > 0.0 ? room.w - 0.04 : room.z + 0.04) - p.xz) / d.xz;
   bool x = to.x < to.y;
   float far = min(to.x, to.y), one = (wide.x + wide.y * far) / abs(x ? d.x : d.z), up = p.y + d.y * far - uHigh.y + ${f(LEDGE.under - 0.009)};
-  vec2 ends = (x ? room.zw : room.xy) + vec2(0.08, -0.08);
+  vec2 ends = x ? room.zw : room.xy;
+  // In the first room two of the ledges end at the pipes' box, which stands in the corner between them.
+  vec2 low = x ? uPipes[0].zx : uPipes[0].xz, high = x ? uPipes[1].zx : uPipes[1].xz, at = p.xz + d.xz * far;
+  if (room == uWalls[0] && low.y < (x ? at.x : at.y) && high.y > (x ? at.x : at.y)) ends = low.x > ends.x + 0.001 ? vec2(ends.x, low.x) : vec2(high.x, ends.y);
+  ends += vec2(0.08, -0.08);
   float on = (x ? p.z + d.z * far : p.x + d.x * far) - ends.x, run = ends.y - ends.x, each = run / max(2.0, floor(run / 2.1 + 0.5)), along = mod(on, each);
   float takes = clamp((min(up + 0.5 * one, 0.0057) - max(up - 0.5 * one, -0.0057)) / one, 0.0, 1.0) * clamp(0.5 + (min(along, each - along) - 0.06) / one, 0.0, 1.0) * step(0.0, on) * step(on, run);
   vec3 lit = 0.7 * held(uStripLit[0], 60.0);

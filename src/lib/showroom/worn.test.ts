@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { arrival } from "./arrival";
-import { builtStretch, FRAMES, lensFor, outerSize, planHanging, wallsOf } from "./hanging";
+import { FRAMES, lensFor, outerSize, planHanging, wallsOf } from "./hanging";
 import type { HangingPlan, Wall } from "./hanging";
-import { looseOf, MARK_KINDS, marksOf } from "./marks";
+import { looseOf, MARK_KINDS, marksOf, seenStretch } from "./marks";
 import { PLAQUE, plaquePlace } from "./options";
 import { CARD, LEAF, leafOf, LEDGE, SKIRT } from "./solid";
 import { ACROSS, allAlong, CLEAR, HOLD, HOOKS, LENGTH, tracePieces, TRACES, tracesOf } from "./worn";
@@ -213,7 +213,7 @@ describe("what the walls have been through", () => {
       expect(allAlong(plan, "beside", [18, 91])).not.toEqual(foot);
       for (const room of plan.rooms) {
         for (const wall of wallsOf(room)) {
-          const here = foot.filter((one) => same(one.wall, wall)), dust = here.filter(({ kind }) => kind === "dust").sort((a, b) => a.s - b.s), [from, to] = builtStretch(plan, room, wall);
+          const here = foot.filter((one) => same(one.wall, wall)), dust = here.filter(({ kind }) => kind === "dust").sort((a, b) => a.s - b.s), [from, to] = seenStretch(plan, room, wall, "beside");
           const gap = wayIn(plan, leaf, wall);
           const runs = (gap ? [[from, gap[0]], [gap[1], to]] : [[from, to]]).filter(([a, b]) => b - a > 0.3);
           expect(dust.map(({ s, half }) => [s - half[0], s + half[0]].map((x) => +x.toFixed(6)))).toEqual(runs.map(([a, b]) => [a + SKIRT.thick, b - SKIRT.thick].map((x) => +x.toFixed(6))));

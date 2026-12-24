@@ -6,9 +6,9 @@
 // So no picture somebody has of a room shows two of a kind, which were taken for something laid on with a stamp; and they are where one looks: as near to the works as a wall has room for them.
 
 import { allGlass } from "./glass-pieces";
-import { builtStretch, wallsOf } from "./hanging";
+import { wallsOf } from "./hanging";
 import type { HangingPlan, PlanRoom, Wall } from "./hanging";
-import { MARK_KINDS, taken } from "./marks";
+import { MARK_KINDS, seenStretch, taken } from "./marks";
 import type { Mark } from "./marks";
 import type { Pair, PlaqueKey, Triple } from "./options";
 import { LEAF, leafOf, LEDGE, SKIRT } from "./solid";
@@ -87,7 +87,7 @@ export function tracesOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [n
         return [s - a, s + a, y - b, y + b];
       });
       const hung = works.filter((p) => p.nx === wall.nx && p.nz === wall.nz).map((p) => ({ s: alongOf(p.x, p.z), y: p.y, w: p.w, h: p.h }));
-      const stretch = builtStretch(plan, room, wall), [from, to] = stretch;
+      const stretch = seenStretch(plan, room, wall, plaques), [from, to] = stretch;
       // An opening parts its wall in two, and a long wall has a thing for every three metres.
       const many = opened ? 2 : Math.max(1, Math.round((to - from) / EACH));
       return Array.from({ length: many }, (_, k) => ({ wall, stretch, opened, door, doors, fixed, covers, mended, hung, part: [from + ((to - from) * k) / many, from + ((to - from) * (k + 1)) / many] as Pair }));
@@ -201,7 +201,7 @@ export function allAlong(plan: HangingPlan, plaques: PlaqueKey, own: readonly [n
   const chance = chances(Math.imul(5 + own[0] + 256 * own[1], 15485863)), leaf = leafOf(plan, plaques);
   return plan.rooms.flatMap((room) =>
     wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).flatMap((wall) => {
-      const [from, to] = builtStretch(plan, room, wall), way = wayIn(plan, room, wall, leaf);
+      const [from, to] = seenStretch(plan, room, wall, plaques), way = wayIn(plan, room, wall, leaf);
       const runs: Pair[] = way ? [[from, way.box[0]], [way.box[1], to]] : [[from, to]];
       return runs.filter(([a, b]) => b - a > 0.3).flatMap(([a, b]): Trace[] => {
         const half: Pair = [(b - a) / 2 - SKIRT.thick, SKIRT.thick / 2], first = chance() < 0.5;
