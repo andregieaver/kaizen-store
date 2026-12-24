@@ -65,10 +65,16 @@ void slatNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   // How far it is from the slat's own middle and from the nearer of its edges.
   vec4 more = texelFetch(uSlats, ivec2(int(k), 12 + lies), 0);
   float across = p.z - uLining.x - ${f(NEXT)} * k - more.z, in_ = more.w - abs(across), side = step(0.0, across);
-  // Cut from under the bark, one in eight has a pale edge of sapwood; and one in eleven has a knot, small or large.
+  // Cut from under the bark, one in eight has a pale edge of sapwood; and one in eighteen has a knot, small or large.
   s.tone *= 1.0 + 0.28 * smoothstep(0.003, -0.001, across + 0.017 - more.y - 0.003 * sin(2.1 * along + 40.0 * luck)) * vec3(0.9, 1.0, 1.2);
-  float ring = length(vec2(across + 0.018 * (luck - 0.5), 0.62 * (along - more.x))) / (0.6 + 0.9 * fract(17.0 * luck));
-  s.tone *= 1.0 - 0.6 * smoothstep(0.007, 0.0025, ring) - 0.2 * exp(-ring / 0.013);
+  // Round the dark heart of a knot the grain runs aside, and comes together again above and below it.
+  vec2 by = vec2(across + 0.016 * (luck - 0.5), along - more.x) / (0.45 + 1.1 * fract(17.0 * luck));
+  float ring = length(by * vec2(1.0, 0.5)) + 0.004 * (texture(uPlaster, 7.0 * by + luck).r - 0.5), bent = exp(-ring * ring / 0.0003);
+  if (bent > 0.01) {
+    vec2 q = sawn(at, along, luck);
+    s.tone *= grained(textureLod(uOak, q - vec2(0.75 * by.x * bent, 0.0), 0.0).rgb) / grained(textureLod(uOak, q, 0.0).rgb);
+    s.tone *= 1.0 - 0.62 * smoothstep(0.0052, 0.0026, ring) - (0.2 + 0.08 * sin(2600.0 * ring)) * exp(-max(ring - 0.003, 0.0) / 0.006);
+  }
   // Something hard has taken a chip off an edge here and there, more of them low down, where trolleys go by: raw wood is pale, and what was only pressed in is dark.
   vec2 cell = vec2(along / 0.29, 2.0 * k + side);
   vec4 hit = drawn(ivec2(floor(cell)), 20 + lies);

@@ -60,7 +60,7 @@ export function ownSlats(count: number, spare: number): OwnSlat[][] {
         tone: [level * (1 + warm), level, level * (1 - 1.7 * warm)],
         luck: luck(side, k, 2),
         inPanel: (k + off) % PANEL,
-        knot: luck(side, k, 3) < 0.09 ? 0.3 + 1.9 * luck(side, k, 4) : -9,
+        knot: luck(side, k, 3) < 0.055 ? 0.3 + 1.9 * luck(side, k, 4) : -9,
         sapwood: luck(side, k, 5) < 0.13 ? 0.006 + 0.008 * luck(side, k, 6) : -1,
         edges: end ? [-wide - (end < 0 ? more : 0), wide + (end > 0 ? more : 0)] : [by - wide, by + wide],
         out: end ? STRIP.out : luck(side, k, 10) < 0.07 ? OFF.loose : OFF.out * out,

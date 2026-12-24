@@ -19,7 +19,7 @@ import { glassBright, glassNumbers, SUNNY } from "./glass-light";
 import { glassOf } from "./glass-pieces";
 import type { Glass } from "./glass-pieces";
 import { DICE_SIDE, dice } from "./glsl/dice";
-import { DULL_FROM, waysFrom } from "./glsl/dull";
+import { DULL_FROM, PRESSES, waysFrom } from "./glsl/dull";
 import { TALL } from "./glsl/floor";
 import { platesLaid } from "./glsl/mirror";
 import { ROUND, ROUND_BOX } from "./glsl/round";
@@ -815,7 +815,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const summed = () => sums[count % sums.length].texture;
   const half = pass(S.HALF_FRAGMENT, { ...outer, uOpen: uniforms.uOpen, uBeyond: { value: 0 }, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
   const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye, uTall: { value: 1 } });
-  const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked });
+  const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked, uPresses: { value: 0 } });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
   const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
   const halves = [0, 1, 2, 3, 4, 5, 6].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
@@ -943,6 +943,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     render(camera, dullMet!, dullScene);
     gather.uniforms.uWays.value.fromArray(waysFrom(camera.projectionMatrix.elements, camera.matrixWorld.elements)).transpose();
     gather.uniforms.uPacked.value = dullMet!.texture;
+    spread.uniforms.uPresses.value = laid === "mirror" ? PRESSES : 0;
     run(spread, dullShot);
     gather.uniforms.uTall.value = TALL[laid];
     gather.uniforms.uSees.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);

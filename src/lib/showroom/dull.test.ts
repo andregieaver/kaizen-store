@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
-import { DULL, waysFrom } from "./glsl/dull";
+import { DULL, PRESSES, waysFrom } from "./glsl/dull";
 import { TALL } from "./glsl/floor";
+import { COATED } from "./photo-look";
 
 /** The shader's own words for how much a rough surface sends on, as a sum that can be done here: it is written in plain numbers only. */
 const sends = (() => {
@@ -48,6 +49,21 @@ describe("a dull mirror on the move", () => {
           const [quick, true_] = [sends(0.04, rough * Math.sqrt(tall), c), found(0.04, rough, c, tall)];
           expect(Math.abs(quick - true_), `rough ${rough}, ${tall} times upright, seen at ${c}: ${quick.toFixed(3)} for ${true_.toFixed(3)}`).toBeLessThan(0.012 + 0.09 * true_);
         }
+      }
+    }
+  });
+
+  it("adds up what a mirror floor shows as its pictures at rest are added up: a window's bar before a bright garden is no paler", () => {
+    const [pressed, released] = [(c: number, by = 1) => c / (1 + by * c), (c: number, by = 1) => c / (1 - by * c)];
+    // The stone's own light, and a dot that is half bar, half garden. At rest each look is the whole floor there, pressed (glsl/film.ts).
+    const [stone, bar] = [0.2, 0.05];
+    for (const coat of [COATED.mirrors, 0.45, 0.6]) {
+      for (const garden of [1.5, 4, 12]) {
+        const rest = released((pressed(stone + coat * bar) + pressed(stone + coat * garden)) / 2);
+        const walk = stone + coat * released((pressed(bar, PRESSES) + pressed(garden, PRESSES)) / 2, PRESSES);
+        expect(Math.abs(walk / rest - 1), `${coat} of ${garden}`).toBeLessThan(0.15);
+        // As light itself adds up the bar would be all but gone.
+        if (garden > 2) expect((stone + (coat * (bar + garden)) / 2) / rest).toBeGreaterThan(1.3);
       }
     }
   });
