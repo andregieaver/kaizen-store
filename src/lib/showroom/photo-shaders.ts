@@ -384,7 +384,9 @@ void main() {
     if (${is("plate")} && vAt.x > ${f(10 * LEVER - 5)}) {
       // A door's handle and hinges are round, whatever the flat strips are that they are built of: eight about a bar, and sixteen about a plate, with its edge turned round. Where the bar bends its strips
       // are short, and the shorter the further inside of the bend they lie: so they tell how they lean from end to end. Hands have polished it where it is long.
-      turns = vAt.y > 1.5 ? vec2(0.2 * vDisc.x, 0.8 * max(vDisc.y, 0.0)) : vec2(0.41 * vDisc.x + belt(vDisc * vSize), vSize.y < 0.0115 ? vDisc.y * (50.0 * vSize.y - 0.4) : 0.0);
+      // The middle of a dot that shows a sliver of a strip can lie far beside it: it leans no further than the strip's own edge.
+      vec2 on = clamp(vDisc, -1.0, 1.0);
+      turns = vAt.y > 1.5 ? vec2(0.2 * on.x, 0.8 * max(on.y, 0.0)) : vec2(0.41 * on.x + belt(vDisc * vSize), vSize.y < 0.0115 ? on.y * (50.0 * vSize.y - 0.4) : 0.0);
       float worn = vSize.y > 0.05 && vAt.x < ${f(10 * LEVER + 5)} ? smoothstep(1.0, 0.5, abs(vDisc.y)) : 0.0;
       s.rough -= 0.07 * worn;
       s.f0 += 0.08 * worn;

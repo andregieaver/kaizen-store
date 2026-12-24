@@ -930,7 +930,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     }
   }
 
-  // Its handle, from where its neck stands on the leaf, the bar running to the side `s`: flat strips, which the shader makes round (`handleNear` in `glsl/door.ts`).
+  // Its handle, from where its neck stands on the leaf, the bar running to the side `s`: flat strips, which the shader makes round (`turns` in `photo-shaders.ts`),
+  // and the lock in its lower plate is drawn (`plateNear` in `glsl/paint.ts`).
   function doorHandle(p: Place, s: number) {
     const { round, off, long: reach, bend, ends, plate, thick, lock } = HANDLE;
     for (const y of [0, -lock]) {

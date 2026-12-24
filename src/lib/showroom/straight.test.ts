@@ -10,7 +10,7 @@ import { SUN_WAY } from "./photo-look";
 import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, benchesOf, dot, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
+import { beam, BENCH, benchesOf, dot, HANDLE, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
 
 /**
@@ -452,6 +452,77 @@ describe("the service door", () => {
     // Seen from across the room a dot holds more than the seal: it takes its share of that and is neither all of it nor nothing, or a walk would show a row of dashes.
     expect(left(half - 0.001, 1, -LEAF.back, 0.012)).toBeGreaterThan(0.3);
     expect(left(half - 0.001, 1, -LEAF.back, 0.012)).toBeLessThan(0.8);
+  });
+
+  it("has its handle's shadow where the handle is: under the bar, and from there back to the leaf along its neck and its bent end", () => {
+    const { plan, lit } = room(6), [x, z, dx, dz] = leafNumbers(leafOf(plan, "beside")), { wall } = leafOf(plan, "beside")!;
+    type Way = { x: number; y: number; z?: number };
+    const pairs = /\b(on|slant|to|far|bar|leg)\b(?!\.)/g;
+    // The shader's own words, run here: a pair of numbers is reckoned as two, each by itself.
+    const parted = (text: string) => {
+      const parts = [""];
+      let deep = 0;
+      for (const c of text) {
+        deep += c === "(" ? 1 : c === ")" ? -1 : 0;
+        if (c === "," && deep === 0) parts.push("");
+        else parts[parts.length - 1] += c;
+      }
+      return parts;
+    };
+    const inner = (text: string, at: number) => {
+      let [end, deep] = [at, 1];
+      for (; deep > 0; end += 1) deep += text[end] === "(" ? 1 : text[end] === ")" ? -1 : 0;
+      return text.slice(at, end - 1);
+    };
+    const number = (text: string, k: 0 | 1): string => {
+      const at = text.indexOf("vec2(");
+      if (at < 0) return text.replace(pairs, `$1.${"xy"[k]}`);
+      const held = inner(text, at + 5);
+      return `${number(text.slice(0, at), k)}(${parted(held)[k]})${number(text.slice(at + 6 + held.length), k)}`;
+    };
+    const lengths = (text: string): string => {
+      const at = text.indexOf("length(");
+      if (at < 0) return text;
+      const held = inner(text, at + 7);
+      return `${text.slice(0, at)}hypot(${number(held, 0)}, ${number(held, 1)})${lengths(text.slice(at + 8 + held.length))}`;
+    };
+    const body = DOOR.split("#else")[1].split("float pastDoor")[1].split("\n").slice(1, -3).filter((row) => !/^\s*(\/\/|vec2 on;)/.test(row)).join("\n")
+      .replace(/^\s*vec2 (.+);$/gm, (_, all: string) => parted(all).map((one) => one.split(/ = (.*)/s)).map(([name, what]) => `const ${name.trim()} = { x: ${number(what, 0)}, y: ${number(what, 1)} };`).join("\n"))
+      .replace(/^\s*float (.+);$/gm, (_, all: string) => parted(all).map((one) => `const ${lengths(one.trim())};`).join("\n"));
+    const given = {
+      uLeaf: { zw: { x: dx, y: dz } }, sign: Math.sign, inversesqrt: (v: number) => 1 / Math.sqrt(v), abs: Math.abs, min: Math.min, max: Math.max, hypot: Math.hypot, dot: (a: Way, b: Way) => a.x * b.x + a.y * b.y + (a.z ?? 0) * (b.z ?? 0),
+      clamp: (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), smoothstep: (a: number, b: number, v: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (v - a) / (b - a)))),
+      atDoor: (p: { along: number; y: number }, out: { x: number; y: number }) => ((out.x = p.along), (out.y = p.y), LEAF.back),
+    };
+    const past = new Function(...Object.keys(given), "p", "n", "d", "wide", `const on = {};\n${body}`).bind(null, ...Object.values(given)) as (p: object, n: object, d: object, wide: number) => number;
+    // What stands in the way is told by the pieces themselves: the handle's strips, but for its two plates.
+    const strips = lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER && at[1] === 1);
+    expect(strips.length).toBeGreaterThan(80);
+    const hits = (from: Triple, way: Triple) => strips.some(({ o, u, v }) => {
+      const n: Triple = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], t = dot([o[0] - from[0], o[1] - from[1], o[2] - from[2]], n) / dot(way, n), at = [0, 1, 2].map((i) => from[i] + way[i] * t - o[i]) as Triple;
+      return t > 0 && [u, v].every((edge) => dot(at, edge) >= 0 && dot(at, edge) <= dot(edge, edge));
+    });
+    const whole = ([a, b, c]: Triple) => ({ x: a, y: b, z: c, xz: { x: a, y: c } });
+    let [dark, lit_, bright, shaded] = [0, 0, 0, 0];
+    for (const [aside, up, out] of [[0.2, 1.6, 1], [-0.7, 1.1, 1], [0, 0.5, 1]]) {
+      const d: Triple = [aside * dx + out * wall.nx, up, aside * dz + out * wall.nz];
+      for (let along = 0.2; along < 0.44; along += 0.004)
+        for (let y = LEAF.lever - 0.12; y < LEAF.lever + 0.03; y += 0.004) {
+          const at = (a: number, b: number): Triple => [x + (along + a) * dx - LEAF.back * wall.nx, y + b, z + (along + a) * dz - LEAF.back * wall.nz];
+          // Nobody sees the leaf under the plate the handle turns in. And only where all the light round a place agrees: at the shadow's soft edge both may be right.
+          if (Math.hypot(along - LEAF.wide / 2 + LEAF.in, y - LEAF.lever) < HANDLE.plate) continue;
+          const round = [[0, 0], [0.006, 0], [-0.006, 0], [0, 0.006], [0, -0.006]].map(([a, b]) => hits(at(a, b), d));
+          if (new Set(round).size > 1) continue;
+          const left = past({ along, y }, whole([wall.nx, 0, wall.nz]), whole(d), 0.001);
+          if (round[0]) [dark, lit_] = [dark + 1, lit_ + Number(left > 0.45)];
+          else [bright, shaded] = [bright + 1, shaded + Number(left < 0.85)];
+        }
+    }
+    // The shader's bar has no round bends, so that a few places beside those are shaded for nothing.
+    expect(dark).toBeGreaterThan(400);
+    expect(bright).toBeGreaterThan(4000);
+    expect(lit_ / dark).toBeLessThan(0.02);
+    expect(shaded / bright).toBeLessThan(0.01);
   });
 
   it("has a clean floor before it: there is no skirting to count from", () => {
