@@ -96,8 +96,8 @@ const ROUND_GAP = 250;
 const TURN = 40;
 const STANDS = 150;
 const WAITS = 1200;
-/** Whoever has the short programs of the look within so many milliseconds has its first long ones soon as well. An Apple device is hardly longer over those, any other many times as long. */
-const QUICK = { apple: 1500, others: 500 };
+/** Whoever has the short programs of the look within so many milliseconds has its first long ones soon as well. A Mac that was a second over them took nine to use the long ones for the first time. */
+const QUICK = 500;
 /** The small picture of what a dull floor mirrors is written in whole numbers (glsl/dull.ts). */
 const PACKED = { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
 
@@ -1280,8 +1280,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const passes = begun.then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
-    const most = QUICK[/Metal|Apple/.test(card) ? "apple" : "others"], since = performance.now();
-    return Promise.race([passes.then(() => performance.now() - since < most), later(most).then(() => false)]);
+    const since = performance.now();
+    return Promise.race([passes.then(() => performance.now() - since < QUICK), later(QUICK).then(() => false)]);
   });
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {
