@@ -168,7 +168,7 @@ describe("what somebody ran up a wall after the painters", () => {
     }
   });
 
-  it("is a duct in one showroom and a cable in the next, and always a duct over a floor that mirrors, which does not show it", () => {
+  it("is a duct in one showroom and a cable in the next, and always a duct over a floor that mirrors, which is too soft to show a cable", () => {
     const plan = planOf(6, 1);
     const kinds = (mirrored: boolean) => Array.from({ length: 40 }, (_, i) => looseOf(plan, "beside", [i, 91], [], mirrored)[0]!.kind);
     const cables = kinds(false).filter((kind) => kind === 1).length;

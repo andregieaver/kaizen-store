@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { MIRROR } from "./glsl/mirror";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { LEDGE, SKIRT, solidRoom, STUFFS } from "./solid";
@@ -48,6 +49,16 @@ describe("the wall of the further room with the passage in it", () => {
       const facing = x + 3 * y + 5 * z;
       expect([further({ side: facing + 9 }), further({ side: facing + 20 })], `facing ${[x, y, z]}`).toEqual([false, true]);
     }
+    // And so by way of a mirror, where a look that ends on a wall is told of the room it is in by that alone.
+    const met = run(/uMarks\[\d+ \+ int\(([^)]+)\)\]/, MIRROR);
+    for (const off of lost) expect([met({ p: { z: south + off }, uDoor }), met({ p: { z: north + off }, uDoor })], `${1000 * off} mm off`).toEqual([false, true]);
+    for (const z of [-3, 0, 3]) expect(met({ p: { z }, uDoor: { x: 0, z: 0, w: 0 } })).toBe(false);
+  });
+
+  it("gives what runs up a wall as much light on its flank in a mirror as beside it", () => {
+    // There the two walls of the room are added up, and here is the middle between them.
+    const [seen, met] = [/return vec3\(0\.0, 0\.95, 0\.0\) \+ ([\d.]+) \* \(aside/.exec(PHOTO_FRAGMENT)!, /([\d.]+) \* dot\(vec3\(room\.x \+ room\.y, 0\.0, room\.z \+ room\.w\) - 2\.0 \* p, s\.n - n\)/.exec(MIRROR)!].map(([, much]) => Number(much));
+    expect(2 * met).toBeCloseTo(seen, 9);
   });
 });
 
