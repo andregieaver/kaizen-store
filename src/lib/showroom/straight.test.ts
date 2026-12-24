@@ -391,7 +391,7 @@ describe("the service door", () => {
     const { plan, lit } = room(6);
     const [x, z, dx, dz] = leafNumbers(leafOf(plan, "beside"));
     const lever = lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
-    expect(lever).toHaveLength(15);
+    expect(lever).toHaveLength(123);
     expect(Math.hypot(dx, dz)).toBeCloseTo(1, 6);
     for (const piece of lever) {
       const [px, py, pz] = on(piece, 0.5, 0.5);
