@@ -48,6 +48,15 @@ describe("the wall of the further room with the passage in it", () => {
     for (const z of [south - 0.01, (south + north) / 2, north + 0.01]) expect([beyond({ door: true, p: { z }, uDoor }), none({ p: { z }, uDoor, d })]).toEqual([true, false]);
   });
 
+  it("ends at the passage in an edge that is round on both of its faces, from its very line on", () => {
+    const jamb = run(/bool jamb = ([^;]+), over = /), across = (x: number, z: number, facing: number) => jamb({ abs: Math.abs, n: { z: facing }, p: { x, z }, uDoor });
+    for (const into of [1e-5, 1e-4, 5e-4, 1e-3, 0.07]) expect([across(half, south - into, 0), across(-half, north + into, 0)], `${1000 * into} mm in`).toEqual([true, true]);
+    // The walls' own faces are none of the passage's sides, on whichever side of their line a dot falls, and nor are the walls that meet them in the rooms' corners.
+    for (const off of lost) for (const z of [south, north]) expect([across(half + 0.001, z + off, 1), across(half - 0.001, z + off, -1), across(2.9, z + off, 0)], `${1000 * off} mm off`).toEqual([false, false, false]);
+    // Each is turned as far to the other as that to it: where they meet they face one way, and have one light.
+    expect(PHOTO_FRAGMENT).toContain("s.n += eased * out_;");
+  });
+
   it("has what was run up that room's wall, and none of the first room's", () => {
     for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
       const facing = x + 3 * y + 5 * z;

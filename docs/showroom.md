@@ -72,7 +72,8 @@ designs come later.
   and this one is laid over it; without a card, or where it proves too slow, the ordinary one stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
-  leaves out exactly that, and `straight.test.ts` holds the two together. In the evening the strips over the ledge start out at a third of what their dimmer gives
+  leaves out exactly that, and `straight.test.ts` holds the two together. A passage painted like the walls lies in neither room, and there the browser knows of no
+  lamp (`litHere()`): the job of such a room names those walls (`baked`), and the tracer lays what the lamps beside the opening send them on the sheet as well (`light-job.test.ts`). In the evening the strips over the ledge start out at a third of what their dimmer gives
   (`MOODS` in `photo-look.ts`), so the ceiling is light at its edge and what no lamp points at is not black; those in the passage, into which one looks, start out at a twentieth, and under spotlights both do.
   By day they are on, in the daylight's own white until the owner chooses a colour, and the camera is a third of a stop further closed, less so where the owner turns them down: the sky leaves the ceiling and the tops of white walls grey, which judges took for a drawing. Those along the foot and the head of a black passage's lining start out dark: a bright, even line at its foot
   was the first thing judges held against it. Turned up they shine a little unevenly, as a real strip does (`uneven()` in `film.ts`): the lights are added up once, and then what lies in the passage (`within()`) gets its own strips' share. A spot's beam falls off as such lamps are measured to (`beam()` in

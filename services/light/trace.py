@@ -27,7 +27,8 @@ SPOT_SIZE = 0.028
 # How fast a spot's beam falls off, and what it spills all round (`beam` in `solid.ts`).
 FALLS = 1.45
 SPILL = 0.006
-# What the browser lights by itself where a spot shines straight on it (`LIVE` in `src/lib/showroom/straight.ts`).
+# What the browser lights by itself where a spot shines straight on it (`LIVE` in `src/lib/showroom/straight.ts`), but for the pieces a job names
+# as `baked`: they stand in a passage between the rooms, where it knows of no lamp.
 LIVE = ("wall", "frame", "mount", "work", "side", "card", "plate")
 # The roof's glass keeps a little of the daylight out.
 GLASS = (0.90, 0.92, 0.91)
@@ -47,11 +48,11 @@ def add(a, b, k=1.0):
 class Pieces:
     """The room's rows of numbers, by name."""
 
-    def __init__(self, room):
+    def __init__(self, room, baked=()):
         self.room, self.stuffs, self.size = room, room["stuffs"], room["size"]
         self.rows = [
-            {"stuff": self.stuffs[r[0]], "hole": r[2], "o": r[3:6], "u": r[6:9], "v": r[9:12], "rect": tuple(r[16:20]) if len(r) > 16 else None}
-            for r in room["pieces"]
+            {"stuff": self.stuffs[r[0]], "live": self.stuffs[r[0]] in LIVE and i not in baked, "hole": r[2], "o": r[3:6], "u": r[6:9], "v": r[9:12], "rect": tuple(r[16:20]) if len(r) > 16 else None}
+            for i, r in enumerate(room["pieces"])
         ]
 
 
@@ -89,7 +90,7 @@ def mesh_of(pieces, colours, live, through, name=None, among=None, shut=None):
     of its square that is on the piece; a seam's is shared, so nothing is cut there. A room with mirrors comes in more parts (`Mirrored`):
     `among` says which pieces are in this one, and `shut` which of the plates round the room."""
     size = pieces.size
-    lit = [p for p in pieces.rows if p["stuff"] not in UNLIT and (p["stuff"] in LIVE) == live and (among is None or among(p))]
+    lit = [p for p in pieces.rows if p["stuff"] not in UNLIT and p["live"] == live and (among is None or among(p))]
     # Which edges have a neighbour cut from the same sheet: one with the same samples on that edge, facing the same way.
     edges = {}
     for i, p in enumerate(lit):
@@ -726,7 +727,7 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
     """Every kind of light on the whole room: {kind: (size, size, 3) light, rows from the bottom up}, and how long each part took."""
     started = time.time()
     room, sun = job["room"], job.get("sun", (2.35, 0.8345))
-    pieces = Pieces(room)
+    pieces = Pieces(room, frozenset(job.get("baked", ())))
     size = pieces.size
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mirrored = Mirrored(pieces, job["colours"], job.get("through", {}), job["mirrors"], job.get("coated")) if job.get("mirrors") else None

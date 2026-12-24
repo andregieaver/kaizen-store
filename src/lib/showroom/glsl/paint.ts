@@ -234,8 +234,8 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide, 
   vec2 on, q = onWall, cloud = clouded;
   float side = sided, before, deep = atDoor(p, on), beside_ = besideDoor(on, deep), grain = uFine[stuff].y, door = 9.0;
   vec3 to, out_ = vec3(0.0);
-  // In the way through to the other room.
-  bool jamb = p.z < uDoor.z - 0.002 && p.z > uDoor.w + 0.002, over = abs(n.y) > 0.5;
+  // In the way through to the other room: what faces across it, from its very edge on.
+  bool jamb = abs(n.z) < 0.5 && abs(p.x) < uDoor.x + 0.002 && p.z < uDoor.z && p.z > uDoor.w, over = abs(n.y) > 0.5;
   // At rest the looks fall all over a dot, and the mean of them is right by itself.
   vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : vec2(steps.x + steps.z, steps.y);
   float corner = cornerAt(p, n, to, before);
@@ -346,15 +346,17 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide, 
   }
   // Under the ledge no light comes into the joint: in photographs a line as fine as a hair, and the moulding looks nailed on because of it. It is the wall's: the moulding's own front begins as high.
   if (stuff == ${id("wall")}) s.tone *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, max(0.003, 0.7 * wide), crease)) * min(1.0, 0.003 / max(wide, 0.003)) * (0.7 + 0.6 * laid);
-  // A metal bead lies under the filler at the edge of an opening: it is dead straight, eased by a millimetre or two, and a thin line of light lies on it. Knocks it has one to three in all, a hazelnut
-  // long, where cases and trolleys go by between ankle and hip. A row of small dabs all the way down was taken for a torn picture.
+  // A metal bead lies under the filler at the edge of an opening: it is dead straight, and round by three millimetres. Near by that is a soft line, a little darker where it turns away and lighter
+  // where the light lies along it, which comes and goes with the paint on it: without it a wall was cut off like paper. From across the room it is no line at all. At the edge itself both its
+  // faces look the same way, half round, and have the same light.
+  // Knocks it has one to three in all, a hazelnut long, where cases and trolleys go by between ankle and hip. A row of small dabs all the way down was taken for a torn picture.
   if (door < 0.1) {
-    float far = max(0.0018, wide), eased = 0.0018 / far * smoothstep(far, 0.0, door), k = p.y / 0.3, luck = fract(0.618 * (floor(k) + 5.0 * floor(p.x + p.z)));
-    s.n += 0.6 * eased * out_;
-    s.tone *= 1.0 + 0.16 * eased;
+    float far = max(0.003, wide), eased = 0.003 / far * smoothstep(far, 0.0, door), k = p.y / 0.3, luck = fract(0.618 * (floor(k) + 5.0 * floor(p.x + p.z)));
+    s.n += eased * out_;
+    s.tone *= 1.0 + eased * (0.22 + 0.9 * near_ * (textureLod(uPlaster, vec2(p.x + p.y + p.z, 0.37) / 1.9, 3.0).a - 0.5));
     // What shows there is the filler, but on a dark wall never much paler than the paint: in the sun it would be a white dash.
     vec2 knock = vec2(330.0 * door, 60.0 * (fract(k) - luck - 0.1)) * (0.7 + luck);
-    if (luck < 0.7 && k < 3.0) s.tone = mix(s.tone, min(vec3(0.4), 1.5 * s.tone), 0.001 / far * smoothstep(1.2, 0.5, length(knock) + 0.2 * sin(5.0 * knock.y + knock.x)));
+    if (luck < 0.7 && k < 3.0) s.tone = mix(s.tone, min(vec3(0.4), 1.5 * s.tone), 0.6 * eased * smoothstep(1.2, 0.5, length(knock) + 0.2 * sin(5.0 * knock.y + knock.x)));
   }
   // Hands and bags leave a breath of grey beside an opening, up to where an elbow is, and dark paint shining.
   if (door < 9.0) {
