@@ -1086,6 +1086,29 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   the room could not be shown; a `noscript` style shows it without scripts. The list is never left out of the page: where the
   room does not open at all (`showroomHung()` without works), the list is all there is, whatever the switch says.
 
+## Showroom: works hung in groups (D1080, `src/lib/showroom/grouping.ts`, `SHOWROOM_HANGINGS`, `HANGINGS`, `HangingOptions.inGroups`, `SMALL_ROOM`, `docs/showroom.md`)
+
+- A look's `hanging` says how the room hangs the works nobody hung by hand: `even`, one by one along the walls (left out of a look, and
+  what every showroom starts with), or `groups`: two to four neighbours close together, and bare wall between the groups.
+- In groups every plaque hangs under its work, whatever the look's `plaques` says: `hangChoices()` sees to it, both settings hide that
+  choice, and the plan is made with `HUNG_CLOSE`.
+- `inGroups()` weighs every way to share the works over the walls and takes the cheapest. A new wish about the hang is a cost there
+  (`groupsOf()`, `hung()`, `bare()`), never a case in the plan. It keeps the works' order, leaves no room bare and makes no room larger
+  than the even plan does (`grouping.test.ts`).
+- One room without glass is as small as its works allow (`SMALL_ROOM`), and holds more works before a second opens
+  (`SHOWROOM_ONE_ROOM_MAX`). Every measure of a room is taken from its plan (never write 6.5 m, or 3.6 m of height, anywhere else), and
+  the opening in its ceiling from `openingIn()`, in a shader `openingSeen()`: in a small room it ends short of the lamps' rails.
+- Works of such a room are marked `close`: `solid.ts` turns each lamp down by what its neighbours throw on its work.
+- Choosing a hanging hangs every work anew, those hung by hand too (`hungAnew()`, in both settings where a look is worn). While any hang by
+  hand both settings ask first (`hangingAsk`): their places are lost, and come back with the former way only if no work was moved and nothing
+  saved since. No sentence may promise that they stay. Any other change leaves them where they are; a room to start from then keeps the way
+  they hang (`startFrom()`).
+- A work moved by hand in groups stays there: the others get what is left of each wall (`freeWalls()`), in groups. The tool's button gives
+  them all back to the room, evenly or in groups (`ShowroomArrange`'s `inGroups`).
+- A room narrower than `HANGING.minWidth` has no bench (`planksOf()`, `benchesOf()`): beside one a visitor stands too near a large work.
+- A changed cost moves works in every room that hangs in groups, and each then waits for its new light: change them seldom, and say so.
+- The AI manager may ask for it as it adds a showroom (`hanging` of `add_section`); no prompt tells it to.
+
 ## Showroom: works sold as a set (D1078, `setsOf()`, `showroomFacts().sets`, `ShowroomSetOffer`, `togetherSaid()`, `docs/showroom.md` S16)
 
 - A set is a bundle (D322) and nothing else: a new way to sell works together changes bundles, never the showroom alone.

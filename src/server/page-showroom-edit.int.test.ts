@@ -262,7 +262,7 @@ describe("changing a showroom's look on the live page", () => {
 
 describe("hanging a showroom's works by hand on the live page (D1068)", () => {
   const [first, second] = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
-  const hung: ShowroomHanging = { width: 650, works: { [second]: { scale: 1.5 }, [first]: { at: { room: 0, wall: "north", x: -120.5, y: 160 }, scale: 0.8 } } };
+  const hung: Required<ShowroomHanging> = { width: 650, side: 110, works: { [second]: { scale: 1.5 }, [first]: { at: { room: 0, wall: "north", x: -120.5, y: 160 }, scale: 0.8 } } };
 
   it("keeps a hanging as one thing however its works were named, and none as nothing", () => {
     expect(Object.keys(edit.keptHang(hung)!.works)).toEqual([first, second]);
@@ -272,7 +272,7 @@ describe("hanging a showroom's works by hand on the live page (D1068)", () => {
     // A room with a hanging reads as another room than the same look without one, and a look alone reads as it always did.
     expect(edit.lookRevision({ walls: "ink" }, hung)).not.toBe(edit.lookRevision({ walls: "ink" }));
     expect(edit.lookRevision({ walls: "ink" }, { works: {} })).toBe(edit.lookRevision({ walls: "ink" }));
-    expect(edit.lookRevision({}, hung)).toBe(edit.lookRevision({}, { works: { [first]: hung.works[first], [second]: hung.works[second] }, width: 650 }));
+    expect(edit.lookRevision({}, hung)).toBe(edit.lookRevision({}, { works: { [first]: hung.works[first], [second]: hung.works[second] }, side: 110, width: 650 }));
   });
 
   it("saves where each work hangs and how large with the look, for visitors and in the draft, and writes down how many", async () => {

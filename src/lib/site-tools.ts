@@ -7,7 +7,7 @@ import { LEGAL_ROLES, LEGAL_ROLE_COPY, isLegalRole } from "./legal-roles";
 import { LABEL_MAX, MENU_MAX_DEPTH, MENU_MAX_ITEMS, MENU_NAME_MAX, type AnyMenuLink, type BarIcon, type MegaMenu, type MenuPicture } from "./navigation";
 import { menuLinkSchema, platformMenuLinkSchema } from "./navigation-schema";
 import { PLATFORM_ROLE_COPY, SPECIAL_ROLES, type SpecialRole } from "./platform-roles";
-import { PATTERNS, pageBrief, type PageBrief, type PatternKey } from "./page-ai";
+import { PATTERNS, pageBrief, planSection, type PageBrief, type PatternKey, type PlanSection } from "./page-ai";
 import { ROWS_MAX, pageBlocks, richTextPlain, type PageContent, type PageRow, type PageText } from "./page-content";
 import { FIND_MAX, replaceInPage } from "./page-find-replace";
 import { PAGE_ROLES, ROLE_COPY } from "./page-roles";
@@ -15,6 +15,7 @@ import { insertRow, moveRow, removeRow } from "./page-rows";
 import { isSharedBlock } from "./inline-edit";
 import { mapBlockTexts, mapTexts, pageTextLabels, pageTexts } from "./page-translation";
 import { textToRichText } from "./simple-rich-text";
+import { SHOWROOM_HANGINGS } from "./showroom-choices";
 import { defaultFooter, defaultHeader } from "./site-layout";
 
 /**
@@ -90,6 +91,7 @@ export const pageChange = z.discriminatedUnion("do", [
     pictures: z.array(planPicture).max(4).optional().describe("A gallery's pictures."),
     links: z.array(z.string().trim().max(500)).max(2).optional().describe("Addresses its buttons go to: only the site's own."),
     category: z.string().trim().max(100).optional().describe("A product grid's or showroom's category, by slug."),
+    hanging: z.enum(SHOWROOM_HANGINGS).optional().describe("A showroom's works: groups, as in a gallery; else even."),
   }),
   z.object({ do: z.literal("remove_row"), row: z.string().trim().min(1).max(100).describe("The row's id, as get_page gives it.") }),
   z.object({
@@ -370,6 +372,9 @@ export function dryRunEdits(content: PageContent, changes: readonly PageChange[]
   // A paid lock's pass is made or found after this: a stand-in here, so the dry run only refuses what no pass would fix.
   return applyPageEdits(content, changes, { sections, allowLink: () => true, lock: { locale: "en", pass: "planned-pass" } });
 }
+
+/** A new section as the studio's plan has one: every choice the tool has goes along, a showroom's `hanging` too (D1080). */
+export const sectionAsked = (change: Extract<PageChange, { do: "add_section" }>): PlanSection => planSection.parse(change);
 
 /** The words the brief carries that the claims filter finds: refused before anything is built. */
 export function briefClaims(args: BuildPageArgs): string[] {

@@ -2,7 +2,7 @@
 // Each function returns a canvas; the room turns it into a texture. Nothing here needs three.js.
 
 import type { Segment } from "./hanging";
-import { PLAQUE, STICKER } from "./options";
+import { openingIn, PLAQUE, STICKER } from "./options";
 import type { Pair } from "./options";
 /** Kept in the page's own memory: on the graphics card a picture that is read back (`grain`) would wait for every program that is being made there, and the page with it. */
 function canvasOf(width: number, height = width): HTMLCanvasElement {
@@ -241,7 +241,8 @@ export function floorShade(rooms: readonly ShadeRoom[], passage: ShadePassage | 
   };
   // The rooms are all one size, so one pool of daylight serves each of them.
   const lit = rooms[0];
-  const glass = { x0: -0.18 * lit.x, x1: 0.18 * lit.x, z0: -0.31 * lit.z, z1: 0.31 * lit.z, y: lit.h ?? 3.6 };
+  const [glassX, glassZ] = openingIn(lit);
+  const glass = { x0: -glassX, x1: glassX, z0: -glassZ, z1: glassZ, y: lit.h ?? 3.6 };
   const day = lightGrid(27, 31, (u, v) => fromSkylight(glass, (u - 0.5) * lit.x, 0, (v - 0.5) * lit.z, 0, 1, 0));
   for (let py = 0; py < tall; py += 1) {
     const z = north + ((py + 0.5) / tall) * (south - north);

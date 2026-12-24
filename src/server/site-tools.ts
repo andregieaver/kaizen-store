@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/db/client";
 import { blockingIssues, pageIssues, themeSetsOf } from "@/lib/page-a11y";
-import { planSection, type PagePlan, type PictureJob, type StudioMessage } from "@/lib/page-ai";
+import type { PagePlan, PictureJob, StudioMessage } from "@/lib/page-ai";
 import { PAGE_JOB_DAYS, PAGE_JOB_TRIES, type PageJobKind } from "@/lib/page-jobs";
 import type { PageContent, PageRow, PageType } from "@/lib/page-content";
 import { isLegalRole } from "@/lib/legal-roles";
@@ -25,6 +25,7 @@ import {
   briefOf,
   dryRunEdits,
   ownerWordsOf,
+  sectionAsked,
   headerFooterSummary,
   menuClaims,
   menuSummary,
@@ -352,16 +353,7 @@ export async function editPageTool(ctx: SiteToolContext, { page: ref, type, chan
   for (const change of changes) {
     let rows: PageRow[][] = [];
     if (change.do === "add_section") {
-      const wanted = planSection.parse({
-        pattern: change.pattern,
-        variant: change.variant,
-        name: change.name,
-        brief: change.brief,
-        picture: change.picture,
-        pictures: change.pictures,
-        links: change.links,
-        category: change.category,
-      });
+      const wanted = sectionAsked(change);
       const at = change.at === undefined ? content.rows.length : Math.min(change.at - 1, content.rows.length);
       const built = await (deps.section ?? sectionForPage)(owner, content, wanted, [change.brief, ...change.facts].join("\n"), at);
       if (!built.ok) return fail(`"${change.name}" could not be added: ${built.problem} Nothing was changed.`);

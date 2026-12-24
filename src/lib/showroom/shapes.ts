@@ -4,7 +4,7 @@
 import * as THREE from "three";
 
 import type { Frame, HangingPlan } from "./hanging";
-import { GASKET_SHADE, panesAlong, PROUD, REVEAL, ROOFS, WELL_DEEP } from "./options";
+import { GASKET_SHADE, openingIn, panesAlong, PROUD, REVEAL, ROOFS, WELL_DEEP } from "./options";
 import type { BandSide, Box, Disposable, Gatherer, Pair, RoofKey, Triple } from "./options";
 
 /**
@@ -252,8 +252,7 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
     const paneCount = panesAlong(first.z, roof);
     const onSlab: Triple[] = [[-1, 0, 0], [-1, 0, 0], [-1, 0, 0], [-1, 0, 0]];
     for (const room of rooms) {
-      const a = room.x * 0.18;
-      const b = room.z * 0.31;
+      const [a, b] = openingIn(room);
       const glassAt = room.h + WELL_DEEP;
       const point = (x: number, z: number, y = room.h): Triple => [room.cx + x, y, room.cz + z];
       const shadeAt = ([x, z]: Pair): Pair => [x / room.x + 0.5, z / room.z + 0.5];

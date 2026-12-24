@@ -75,6 +75,8 @@ export type RoomOptions = LampSettings & {
   hang: readonly (RoomHang | null)[];
   /** Where the works' plaques hang (D1077). */
   plaques: PlaqueKey;
+  /** How the works nobody hung by hand are hung (D1080). */
+  hanging: HangingKey;
   /** The rooms are never narrower than this, in metres: the width they had as the works were hung by hand. */
   atLeast: number;
   /** The longest side, in metres, that the works nobody gave a size had as the works were hung by hand (D1080); 0: as they come. */
@@ -471,8 +473,8 @@ export const ROOFS = {
   large: { label: "Large panes", stem: 0.032, deep: 0.085, slim: 0.06, flange: 0.054, plate: 0.009, gasket: 0.074, rubber: 0.005, edge: 0.045, lip: 0.012, every: 1.3, least: 4, across: 2 },
   narrow: { label: "Narrow panes", stem: 0.055, deep: 0.075, slim: 0, flange: 0.055, plate: 0, gasket: 0.069, rubber: 0.005, edge: 0.05, lip: 0.007, every: 0.6, least: 6, across: 1 },
 } satisfies Record<string, Choice & Record<"stem" | "deep" | "slim" | "flange" | "plate" | "gasket" | "rubber" | "edge" | "lip" | "every" | "least" | "across", number>>;
-/** How many panes lie one behind the other over a room so deep: the opening is 0.62 of that. */
-export const panesAlong = (deep: number, roof: RoofKey): number => Math.max(ROOFS[roof].least, Math.round((deep * 0.62) / ROOFS[roof].every));
+/** How many panes lie one behind the other in the opening over a room so deep. */
+export const panesAlong = (deep: number, roof: RoofKey): number => Math.max(ROOFS[roof].least, Math.round((2 * deep * openingShare(deep)) / ROOFS[roof].every));
 export const GASKET_SHADE = 0.1; // how dark the rubber is beside the metal
 // A spot's head as it is turned on a lathe, each point its radius, how far along the head it is (the lens
 // end is the lower one) and how much of the lens's light it has: from the middle of the lens out, down the
@@ -528,6 +530,13 @@ export const LEVELS = [
 ];
 
 export const RAIL_OFFSET = 1.25; // the lamp rail hangs this far out from each wall
+/** The opening in a room's ceiling: half of it across, and half its depth, as a share of the room. In a small room (D1080) it ends this far from the walls (`clear`), so that the rails hang clear of it. */
+const OPENING = { x: 0.18, z: 0.31, clear: RAIL_OFFSET + 0.1 };
+export const openingShare = (deep: number): number => Math.min(OPENING.z, 0.5 - OPENING.clear / deep);
+/** Half that opening in metres, across and in depth. */
+export const openingIn = ({ x, z }: { x: number; z: number }): Pair => [x * OPENING.x, z * openingShare(z)];
+/** The same in a shader, where `room` holds the room's width, height and depth. */
+export const openingSeen = (room: string): string => `vec2( ${OPENING.x} * ${room}.x, min( ${OPENING.z} * ${room}.z, 0.5 * ${room}.z - ${OPENING.clear.toFixed(3)} ) )`;
 export const CEILING_COLOUR = "#e8e5df";
 export const MOUNT_COLOUR = "#f4f1e9";
 /** The store's name on the wall a visitor comes in by, the first room's south one, where no work hangs: its middle so high over the floor, how wide it is, and between what heights its letters stand. */
@@ -548,6 +557,12 @@ export const PLAQUES = {
   below: { label: "Below the work" },
 } satisfies Record<string, Choice>;
 export type PlaqueKey = keyof typeof PLAQUES;
+/** How the room hangs the works (D1080): one by one and evenly, or in groups with the wall between them bare (`grouping.ts`). */
+export const HANGINGS = {
+  even: { label: "One by one" },
+  groups: { label: "In groups" },
+} satisfies Record<string, Choice>;
+export type HangingKey = keyof typeof HANGINGS;
 /**
  * A plaque's middle from its work's own middle, in metres to the right and up. `w`, `h`: the work on the wall, its frame included; `y`:
  * how high the work's middle hangs; `high`: the plaque's own height; `rows`: works hang above one another on its wall, so a plaque
@@ -631,6 +646,9 @@ export function hangChoices(from: RoomChoices): RoomChoices {
   if (number(from.atLeast)) found.atLeast = clamp(from.atLeast, 0, 60);
   if (number(from.side)) found.side = clamp(from.side, 0, 3);
   if (typeof from.plaques === "string" && Object.hasOwn(PLAQUES, from.plaques)) found.plaques = from.plaques;
+  if (typeof from.hanging === "string" && Object.hasOwn(HANGINGS, from.hanging)) found.hanging = from.hanging;
+  // Works of one group hang too close for a plaque between them (D1080).
+  if (found.hanging === "groups") found.plaques = "below";
   return found;
 }
 

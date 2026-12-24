@@ -3,9 +3,9 @@ import "server-only";
 import { z } from "zod";
 
 import { parsePageContent, type PageContent, type PageRow } from "@/lib/page-content";
-import { PATTERNS, planSection } from "@/lib/page-ai";
+import { PATTERNS } from "@/lib/page-ai";
 import { UNTRUSTED_TEXT } from "@/lib/prompt-safety";
-import { applyPageEdits, dryRunEdits, pageChange, pageOutline, type PageChange } from "@/lib/site-tools";
+import { applyPageEdits, dryRunEdits, pageChange, pageOutline, sectionAsked, type PageChange } from "@/lib/site-tools";
 
 import { AiError, aiAbilities, aiFor, completeText, type AiConnection } from "./ai";
 import { sectionForPage, siteFacts, type StudioOwner } from "./page-ai";
@@ -130,7 +130,7 @@ export async function changePageWithAi(
   for (const change of changes) {
     let rows: PageRow[][] = [];
     if (change.do === "add_section") {
-      const wanted = planSection.parse({ pattern: change.pattern, variant: change.variant, name: change.name, brief: change.brief, links: change.links, category: change.category });
+      const wanted = sectionAsked(change);
       const at = change.at === undefined ? page.rows.length : Math.min(change.at - 1, page.rows.length);
       const built = await (deps.section ?? sectionForPage)(owner, page, wanted, [change.brief, ...change.facts, asked].join("\n"), at);
       if (!built.ok) return { ok: false, problem: `"${change.name}" could not be added: ${built.problem} Nothing was changed.` };

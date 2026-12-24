@@ -38,6 +38,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     lens: true,
     hang: [] as RoomOptions["hang"],
     plaques: "beside",
+    hanging: "even",
     atLeast: 0,
     side: 0,
     garden: false,
@@ -111,4 +112,4 @@ export const glazingOf = ({ garden, cornerWest, cornerEast, garden2, corner2West
 /** Where they hang. `glass`: the garden's windows, where the room has them. */
 export const hangingOf = (items: readonly Work[], options: RoomOptions, glass: Glazing = {}): HangingPlan =>
   // With every plaque under its work, works hung by hand may hang close (D1077).
-  planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glass, ...(options.plaques === "below" ? HUNG_CLOSE : {}) });
+  planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glass, ...(options.plaques === "below" ? HUNG_CLOSE : {}), inGroups: options.hanging === "groups" });

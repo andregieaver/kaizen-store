@@ -356,9 +356,9 @@ describe("where a bench stands by itself (D1080)", () => {
 
   it("is left out of a room too small for it", () => {
     const small = (x: number, z: number) => ({ rooms: [{ ...planHanging([]).rooms[0], x, z }], passage: null, placements: [] });
-    expect(benchesOf(small(3.6, 4.7))).toHaveLength(1);
-    expect(benchesOf(small(3.4, 4.7))).toEqual([]);
-    expect(benchesOf(small(3.6, 4.5))).toEqual([]);
+    expect(benchesOf(small(HANGING.minWidth, 4.7))).toHaveLength(1);
+    expect(benchesOf(small(HANGING.minWidth - 0.25, 4.7))).toEqual([]);
+    expect(benchesOf(small(HANGING.minWidth, 4.5))).toEqual([]);
     const two = planHanging([], { rooms: 2 });
     expect(benchesOf(two)).toHaveLength(2);
     expect(benchesOf({ ...two, rooms: two.rooms.map((room) => ({ ...room, x: 5.6 })) })).toEqual([]);

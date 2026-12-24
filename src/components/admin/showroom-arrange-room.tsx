@@ -78,7 +78,7 @@ export function ShowroomArrangeRoom({
               <h2>{words.open}</h2>
             </div>
             <div className="kfsc-body">
-              <ShowroomArrange scene={scene} hang={hang} words={words} onHang={setHang} />
+              <ShowroomArrange scene={scene} hang={hang} inGroups={block.look?.hanging === "groups"} words={words} onHang={setHang} />
             </div>
             <div className="kfsc-foot">
               <button type="button" className="kfsc-btn" data-act="cancel" onClick={onCancel}>

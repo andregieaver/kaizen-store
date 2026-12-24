@@ -9,7 +9,7 @@ import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Vec3, Work } from "./hanging";
 import { leafOf } from "./leaf";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, openingIn, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, restraint, tooWeak } from "./pace";
@@ -1205,8 +1205,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     camera.updateMatrixWorld();
     inView.setFromProjectionMatrix(seenThrough.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const room of plan!.rooms) {
-      const a = room.x * 0.18;
-      const b = room.z * 0.31;
+      const [a, b] = openingIn(room);
       roofBox.min.set(room.cx - a, room.h, room.cz - b);
       roofBox.max.set(room.cx + a, room.h + WELL_DEEP, room.cz + b);
       if (inView.intersectsBox(roofBox)) return true;
@@ -1724,14 +1723,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     delete patch.atLeast;
     delete patch.side;
     delete patch.plaques;
+    delete patch.hanging;
     for (const key of [...BLIND_KEYS, ...GARDEN_KEYS]) delete patch[key];
-    Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices(asked), blindChoices(asked), gardenChoices(asked));
+    Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices({ hanging: options.hanging, ...asked }), blindChoices(asked), gardenChoices(asked));
     const changed = (key: keyof RoomOptions) => patch[key] !== undefined && patch[key] !== options[key];
     const regarden = GLASS_KEYS.some(changed);
     const reseason = changed("season");
     const remood = changed("mood");
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
-    const rebuild = changed("count") || changed("frames") || changed("passage") || (regarden && garden !== null);
+    // Another way to hang the works (D1080) hangs them all anew: whoever stood before one stands before it again.
+    const rebuild = changed("count") || changed("frames") || changed("passage") || changed("hanging") || (regarden && garden !== null);
     // The works hung another way (D1068), the roof divided another way: the room is built again round a visitor who stays where they stand.
     const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques") || changed("roof"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being

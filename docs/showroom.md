@@ -236,6 +236,15 @@ designs come later.
   as the walls fill, down to 70, and never so large that the rooms grow for it; the owner may set one size for them (20 to 200). While
   there is a work for each of two rooms neither is bare: of two works the first hangs beside the passage, where a visitor looks as they
   arrive, the other where it is seen through it.
+- **In groups (D1080)**, when the owner chooses it (*Hanging: One by one / In groups*, `SHOWROOM_HANGINGS`; one by one is what a showroom
+  starts with). As a gallery hangs: two to four works that come after each other 25 to 50 cm apart, in a row or two over two; a large work
+  alone, on the wall seen first where the order allows it; and 1.5 m of bare wall or more between the groups. The labels hang under the works.
+  `src/lib/showroom/grouping.ts` weighs every way to share the works over the walls in the order they come in, by what a curator looks at,
+  and takes the best; some walls stay bare, no room does. One room without glass is as small as its works allow, from 5.0 x 6.0 x 3.2 m
+  (`SMALL_ROOM`; the opening in its ceiling ends 10 cm short of the lamps' rails, `openingIn()`), and holds 12 works before a second opens (8
+  one by one). Each lamp is turned down by what its neighbours' throw on its work. Choosing either way hangs every work anew, those hung by
+  hand too: the settings ask first where there are any, and their places come back if the owner switches back before saving. A work moved by
+  hand in groups stays, and the others hang in groups round it. A room smaller than the ordinary smallest has no bench, or a visitor would stand too near a large work.
 - **A work's own size (D1050)** is `product_variants.width_mm`, `height_mm` and `framed`, typed in the product editor. The room states
   what every variant on sale shares (`showroomFacts().sizes`, `.framed`): a print sold in three sizes states none and hangs by its
   picture's shape, and its own page says which size is which. The label says "50 × 70 cm · Framed", the decimal as the page's

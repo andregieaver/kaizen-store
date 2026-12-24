@@ -45,9 +45,9 @@
     "shop|website": {
       "promptChars": 16682,
       "toolCount": 128,
-      "toolChars": 164098,
+      "toolChars": 164223,
       "alwaysSentChars": 36694,
-      "totalChars": 180780
+      "totalChars": 180905
     },
     "shop|bookings": {
       "promptChars": 16682,
@@ -150,9 +150,9 @@
     "all|website": {
       "promptChars": 17610,
       "toolCount": 128,
-      "toolChars": 162799,
+      "toolChars": 162924,
       "alwaysSentChars": 36782,
-      "totalChars": 180409
+      "totalChars": 180534
     },
     "all|bookings": {
       "promptChars": 17610,
@@ -258,9 +258,9 @@
     "platform": {
       "promptChars": 7985,
       "toolCount": 72,
-      "toolChars": 67390,
+      "toolChars": 67515,
       "alwaysSentChars": 21732,
-      "totalChars": 75375
+      "totalChars": 75500
     }
   },
   "largeTools": {
@@ -272,11 +272,11 @@
     "create_product": 11325,
     "design_look": 2711,
     "draft_workflow": 4513,
-    "edit_page": 5960,
+    "edit_page": 6085,
     "list_orders": 3801,
     "make_autopilot_plan": 3539,
     "platform/change_form": 2925,
-    "platform/edit_page": 5960,
+    "platform/edit_page": 6085,
     "platform/make_autopilot_plan": 3539,
     "platform/revise_autopilot_plan": 3086,
     "platform/save_menu": 3556,
@@ -374,7 +374,7 @@
     "draft_text_message": 854,
     "draft_workflow": 4513,
     "drop_goal": 414,
-    "edit_page": 5960,
+    "edit_page": 6085,
     "email_customer": 898,
     "end_plan": 569,
     "end_support_conversation": 445,
@@ -519,7 +519,7 @@
     "platform/delete_skill": 282,
     "platform/draft_header_footer": 1273,
     "platform/drop_goal": 414,
-    "platform/edit_page": 5960,
+    "platform/edit_page": 6085,
     "platform/explain_ab_test": 630,
     "platform/find_admin_page": 466,
     "platform/follow_up": 1127,

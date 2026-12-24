@@ -1,7 +1,7 @@
 // The room's shaders: the GLSL each surface is drawn with, as strings three.js compiles. The uniforms they name are filled by the
 // room (`room.ts`); nothing here runs in JavaScript.
 
-import { BLIND, RAIL_OFFSET, RAIL_WIDE, SEAT_HIGH } from "./options";
+import { BLIND, openingSeen, RAIL_OFFSET, RAIL_WIDE, SEAT_HIGH } from "./options";
 import { SKY_CLOUDS } from "./sky";
 
 // One flat shape used for both painted lights and painted shadows: it is told its own size in metres so the
@@ -168,7 +168,7 @@ vec3 roomSeen( vec3 from, vec3 way, float soft ) {
   if ( reach.y <= min( reach.x, reach.z ) ) {
     if ( way.y < 0.0 ) return uSeenFloor;
     float edge = min( toWall.x, toWall.y );
-    vec2 inGlass = vec2( 0.18 * uSeenRoom.x, 0.31 * uSeenRoom.z ) - abs( hit.xz );
+    vec2 inGlass = ${openingSeen("uSeenRoom")} - abs( hit.xz );
     float glass = smoothstep( -blur, blur, inGlass.x ) * smoothstep( -blur, blur, inGlass.y );
     return mix( uSeenCeiling + uSeenWash * seenWash( edge ), uSeenSky, glass ) + uSeenLine * seenLine( edge, blur );
   }
@@ -823,7 +823,7 @@ float lampEdge = min( min( lampIn.x, uRoom.x - lampIn.x ), min( lampIn.y, uRoom.
 // The walls throw their colour on the ceiling, most of it along its edges.
 reflectedLight.indirectDiffuse += diffuseColor.rgb * uWallBounce * ( 0.16 + 0.34 * exp( -lampEdge / 1.1 ) );
 // The glare of the skylight on the ceiling round it, and the strip in its slot.
-vec2 lampGlass = abs( lampIn - 0.5 * uRoom.xz ) - vec2( 0.18 * uRoom.x, 0.31 * uRoom.z );
+vec2 lampGlass = abs( lampIn - 0.5 * uRoom.xz ) - ${openingSeen("uRoom")};
 float lampToGlass = length( max( lampGlass, 0.0 ) );
 vec3 lampGlare = uSkyGlow * exp( -lampToGlass / ( 16.0 * fwidth( lampToGlass ) + 0.03 ) ) + uStripLine * ( lampLine( lampEdge - 0.014, 0.028 ) + lampHalo( lampEdge ) );
 // Light that runs along a ceiling shows every mark of the trowel, as it does on a wall.
@@ -1105,7 +1105,7 @@ void main() {
   // What the glass mirrors: the ray goes down the well, and meets one of its sides or leaves it for the room.
   vec2 middle = seenMiddle( at.z );
   vec2 leaves = at.xz - middle + look.xz * ( uWellDeep / up );
-  vec2 inWell = vec2( 0.18 * uSeenRoom.x, 0.31 * uSeenRoom.z ) - abs( leaves );
+  vec2 inWell = ${openingSeen("uSeenRoom")} - abs( leaves );
   float inside = min( inWell.x, inWell.y );
   float edge = max( fwidth( inside ), 0.0005 );
   vec3 below = roomSeen( vec3( leaves.x + middle.x, uSeenRoom.y - 0.002, leaves.y + middle.y ), vec3( look.x, -look.y, look.z ), 0.004 );

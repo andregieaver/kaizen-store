@@ -5,6 +5,7 @@
  * `src/lib/showroom/room.ts`, which loads Three.js and is fetched only when a visitor enters; nothing here imports it, so the server and
  * the builder know a showroom without loading 3D. `showroom.test.ts` holds the names below to the room's tables.
  */
+import type { ShowroomBlock } from "./page-content";
 import type { TileFact } from "./shop-tiles";
 import {
   SHOWROOM_SIDE_CM,
@@ -14,6 +15,7 @@ import {
   type SHOWROOM_PASSAGES,
   type SHOWROOM_WALLS,
   type ShowroomHanging,
+  type ShowroomHangingName,
   type ShowroomLook,
   type ShowroomMood,
 } from "./showroom-choices";
@@ -30,8 +32,11 @@ export const isSold = (fact: Pick<TileFact, "stock"> | null | undefined): boolea
 export const stickerWords = (block: { sticker?: false; stickerText?: string }, usual: string): string | null =>
   block.sticker === false ? null : block.stickerText?.trim() || usual;
 
-/** Up to this many works hang in one room; more open a second, through a passage, unless the owner chose (`ShowroomLook.passage`). */
-export const SHOWROOM_ONE_ROOM_MAX = 8;
+/**
+ * Up to this many works hang in one room; more open a second, through a passage, unless the owner chose (`ShowroomLook.passage`). In groups
+ * (D1080) one room holds more: a second one opens once the walls of the first are about 60 % covered.
+ */
+export const SHOWROOM_ONE_ROOM_MAX = { even: 8, groups: 12 } satisfies Record<ShowroomHangingName, number>;
 
 /** The lamps, each with a dimmer under its own name and a colour beside it (`stripsColour`). */
 export const SHOWROOM_LAMPS = ["strips", "halo", "spots"] as const;
@@ -59,12 +64,19 @@ export function showroomRoomOf(look: ShowroomLook | undefined): ShowroomRoomKey 
   return null;
 }
 
-/** A room to start from as a whole look, drawn the way the look it takes the place of is drawn (`photo`, D1080). */
-export const startFrom = (room: ShowroomRoomKey, before: ShowroomLook | undefined): ShowroomLook => ({ ...SHOWROOM_ROOMS[room], ...(before?.photo ? { photo: true } : {}) });
+/**
+ * A room to start from as a whole look, drawn the way the look it takes the place of is drawn (`photo`, D1080). Works hung by hand (`hang`) stay where they are, so their room still hangs
+ * the way they were hung in.
+ */
+export const startFrom = (room: ShowroomRoomKey, before: ShowroomLook | undefined, hang?: ShowroomHanging | null): ShowroomLook => ({
+  ...SHOWROOM_ROOMS[room],
+  ...(before?.photo ? { photo: true } : {}),
+  ...(hang && before?.hanging ? { hanging: before.hanging } : {}),
+});
 
 /** What lines the way to a second room for this many works: the owner's choice, else one room until it is full. */
 export const showroomPassage = (look: ShowroomLook | undefined, works: number): (typeof SHOWROOM_PASSAGES)[number] =>
-  look?.passage ?? (works > SHOWROOM_ONE_ROOM_MAX ? "black" : "none");
+  look?.passage ?? (works > SHOWROOM_ONE_ROOM_MAX[look?.hanging ?? "even"] ? "black" : "none");
 
 /**
  * A look as the room takes it (`createRoom()`'s options) for this many works: the owner's own keys, the way to a second room, and every
@@ -146,6 +158,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     surface: "suits",
     canvasEdge: "picture",
     plaques: "beside",
+    hanging: "even",
     strips: usual.lamps.strips,
     stripsColour: usual.lampColour,
     halo: usual.lamps.halo,
@@ -187,6 +200,28 @@ export function roomHanging(hang: ShowroomHanging | undefined, ids: readonly str
     side: (hang?.side ?? 0) / 100,
   };
 }
+
+/** The places an owner gave their works by hand, let go of as they chose another way to hang them (D1080), and the way they hung before. */
+export type LetGo = { hanging: ShowroomHangingName; hang: ShowroomHanging };
+
+/**
+ * What becomes of the works hung by hand as a look is chosen that hangs a room's works another way (one by one, in groups, D1080): all of them are hung anew, so those places are let go
+ * of, and come back with the former way if no work was moved and nothing saved since. `before`: what the last such choice let go of, which whoever moves a work or saves forgets.
+ * Null: the look hangs the works as they hang.
+ */
+export function hungAnew(next: ShowroomLook, now: { look: ShowroomLook; hang: ShowroomHanging | null }, before: LetGo | null): { hang: ShowroomHanging | null; letGo: LetGo | null } | null {
+  const [hanging, was] = [next.hanging ?? "even", now.look.hanging ?? "even"];
+  if (hanging === was) return null;
+  if (now.hang) return { hang: null, letGo: { hanging: was, hang: now.hang } };
+  return before?.hanging === hanging ? { hang: before.hang, letGo: null } : { hang: null, letGo: before };
+}
+
+/**
+ * What choosing how large the works without a size hang changes in a showroom: one size the owner gives them all, or as large as suits the walls (D1080). Works
+ * hung by hand stand on places set for the size they have, so they keep it, whichever way is chosen.
+ */
+export const sideChosen = (how: "auto" | "own", { sideCm, hang }: Pick<ShowroomBlock, "sideCm" | "hang">): Pick<ShowroomBlock, "sideCm" | "hang"> =>
+  how === "own" ? { sideCm: hang?.side ?? SHOWROOM_SIDE_CM.usual } : { sideCm: undefined, ...(hang && sideCm !== undefined ? { hang: { ...hang, side: sideCm } } : {}) };
 
 /** Whether a work hangs at another size than it comes in (D1068): the size its label says is then not the size on the wall. */
 export const resized = (hang: ShowroomHanging | undefined, id: string): boolean => {
