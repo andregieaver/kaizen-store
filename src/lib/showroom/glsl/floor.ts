@@ -22,7 +22,7 @@ export const BLOCKS_LONG = 6;
  * How many times further than aside a floor strays what it mirrors up and down. A finish lies in waves, of the roller and of years of polish, and
  * seen flat they draw it out: the works and the walls between them stand in a gallery's oak as soft columns that come up to one's feet.
  */
-export const TALL: Record<FloorKey, number> = { concrete: 2.5, oak: 2.2, stone: 1, marble: 1, tiles: 1, parquet: 2.2, mirror: 1 };
+export const TALL: Record<FloorKey, number> = { concrete: 2.5, oak: 2.6, stone: 1, marble: 1, tiles: 1, parquet: 2.6, mirror: 1 };
 /** A slab of marble, and how much of the picture of one it shows, so that no two with the same picture are cut at the same place. */
 export const SLAB = { long: 1.2, wide: 0.6, shows: 0.84 };
 /**
@@ -280,7 +280,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // replaced since, with oak that has not yet darkened.
     if (!OAK && own(l, 24.0) > 0.994) tone *= vec3(1.18, 1.21, 1.27);
     // The varnish itself is far smoother than the wood under it, unless an owner wants the floor all but without shine.
-    s.rough *= mix(1.0, 0.6, smoothstep(0.55, 0.33, s.rough)) * (OAK ? 1.0 + 0.4 * shine : exp2(0.7 * shine)) * mix(1.2, 0.95, clamp(a.g, 0.0, 1.0));
+    s.rough *= mix(1.0, 0.6, smoothstep(0.55, 0.33, s.rough)) * exp2((OAK ? 1.3 : 0.9) * shine) * mix(1.2, 0.95, clamp(a.g, 0.0, 1.0));
     // Wood works: one joint is shut, the next stands open, and each comes and goes along the board.
     float open = own(l, 21.0);
     gap = vec2(0.00008 + 0.00034 * open * open * (near ? 1.6 * smoothstep(0.1, 0.9, field(vec2(l.at.x * 2.7, 4.0) + 53.0 * some, 33.0)) : 0.8));
@@ -336,8 +336,8 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     }
   }
   // Feet, mops and years: nowhere does a floor shine quite as it does a step further on, and least of all along the walls, where dust lies: pale on
-  // black stone, grey on white.
-  float worn = field(p.xz * 1.9 + uOwn, 3.0), off = near ? toWall(p.xz) : 9.0, dull = 1.0 - smoothstep(0.0, 0.06 + 0.2 * worn, off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
+  // black stone, grey on white. Of wood each board has it its own way along its length: what it mirrors changes at a joint, and there is no patch with an outline that no board has.
+  float worn = WOOD ? wave(l.at.x * 1.3 + 90.0 * some.x, l.one.x + 3.0 * l.one.y) : field(p.xz * 1.9 + uOwn, 3.0), off = near ? toWall(p.xz) : 9.0, dull = 1.0 - smoothstep(0.0, 0.06 + 0.2 * worn, off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), TILED ? vec3(0.36, 0.35, 0.325) : vec3(0.57, 0.555, 0.51), pale);
   // A dot on the edge of a piece takes some of the next one, too: the one picture there is on the move would show steps there.
   vec2 e = min(lies, l.size - lies), over = clamp(0.5 - e / w, 0.0, 0.5);
@@ -366,9 +366,9 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       // are the scan's own grain, read askew over the boards.
       vec2 q = mat2(0.88, 0.47, -0.47, 0.88) * p.xz + 0.05 * sin(1.9 * p.zx + 5.0 * worn), k = vec2(0.13, 0.7), x = dFdx(q) * k, y = dFdy(q) * k;
       float wipe = textureGrad(uFloor, vec2(q.x * k.x, 0.38 + 0.11 * abs(2.0 * fract(q.y * k.y) - 1.0)), x * vec2(1.0, 0.22), y * vec2(1.0, 0.22)).g * 2.0 - 1.0;
-      s.rough *= 1.0 + 1.5 * max(wipe, -0.12);
+      s.rough *= 1.0 + 0.6 * max(wipe, -0.12);
       // Nobody walks along a line, so the varnish is worn off without an edge: a patch with one would be a puddle.
-      s.rough = mix(s.rough, max(s.rough, min(0.34, 1.15 * given)), 0.45 * smoothstep(0.0, 1.25, way));
+      s.rough = mix(s.rough, max(s.rough, min(0.34, 1.15 * given)), 0.35 * smoothstep(0.0, 1.25, way));
     }
     if (SOILED) {
       // Between the marks it mirrors clear, and over them the image breaks up. Where everybody walks the polish has worn down to satin.
@@ -384,7 +384,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // What is seen flat shines, and what lies on it as well: there the light no longer finds the small roughness of a finish.
     s.rough *= 1.0 - (WOOD ? 0.25 : 0.5) * smoothstep(0.40, 0.12, normalize(uEye - p).y);
     // No two pieces lie quite level, and none is quite flat: ground by hand or machine, its edges are a hair lower than its middle.
-    vec2 lean = (TILED ? 0.016 + 0.045 * smoothstep(0.86, 0.90, lot2.w) : WOOD ? 0.005 : 0.0078) * (owns(l, 10).xy - 0.5) + 0.0035 * (l.at / l.size - 0.5) + 0.45 * out_ * (mine - next);
+    vec2 lean = (TILED ? 0.016 + 0.045 * smoothstep(0.86, 0.90, lot2.w) : WOOD ? 0.006 : 0.0078) * (owns(l, 10).xy - 0.5) + 0.0035 * (l.at / l.size - 0.5) + 0.45 * out_ * (mine - next);
     n -= bent(p.xz * 1.1 + uOwn);
     s.n = normalize(n + vec3(l.along.x, 0.0, l.along.y) * lean.x + vec3(across.x, 0.0, across.y) * lean.y);
     if (WOOD) {
