@@ -18,7 +18,7 @@ import { RAYS } from "./glsl/rays";
 import { ROUND_FRAGMENT as ROUNDED, ROUND_SEEN } from "./glsl/round";
 import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
-import { CLOTH, WINDOWS } from "./glsl/windows";
+import { CLOTH, HELD, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
@@ -138,7 +138,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   else if ((GLOSSY || MET) && stuff == ${id("lacquer")}) lacquerFace(s, p, n, at, wide, near);
 #endif
 #ifdef BLINDS
-  else if ((THING || MET) && stuff == ${id("blind")}) clothFace(s, p, n, at, wide, near);
+  else if ((THING || MET) && stuff == ${id("blind")}) clothFace(s, n, at);
 #endif
   return s;
 }
@@ -322,6 +322,9 @@ void main() {
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, fwidth(vSpan), wide);
     else if (${is("floor")}) inAngle(s, vPlace.xz, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
+#ifdef BLINDS
+    else if (${is("blind")}) clothNear(s, N, vAt, wide);
+#endif
 #ifdef SLATS
     else if (${is("slat")}) slatNear(s, vPlace, N, vAt, wide);
     if (${is("wall")}) beaded(s, vPlace, wide);
@@ -509,8 +512,9 @@ void main() {
     if (outer) outward = 0.02;
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
-    // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts).
-    s.f0 = window_ ? 0.075 : 0.19 + 0.34 * pow(1.0 - dot(V, N), 2.0);
+    // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts). By day a window's picture is
+    // taken a stop darker than the room's (HELD in windows.ts), and so is what the glass gives back in it.
+    s.f0 = window_ ? (uSunLit.g > 0.0 ? ${f(0.075 * HELD.stop)} : 0.075) : 0.19 + 0.34 * pow(1.0 - dot(V, N), 2.0);
   }
   bool matt = plaster || afar || ${is("slat", "seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
