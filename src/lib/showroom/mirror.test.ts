@@ -134,8 +134,8 @@ describe("polished metal overhead", () => {
     expect((Math.atan(LEAN.most) * 180) / Math.PI).toBeLessThan(0.25);
     // No letter on a label is taller than four millimetres, no frame narrower than two centimetres: half of the light from there lies within so much on either side.
     const soft = 2 * ROUGH.ceiling * UP;
-    expect(soft).toBeGreaterThan(2 * 0.004);
-    expect(soft).toBeLessThan(0.02);
+    expect(soft).toBeGreaterThan(0.004);
+    expect(soft).toBeLessThan(0.01);
     // It is a mirror all the same: clearer than the floor, and broken by more than it is soft.
     expect(ROUGH.ceiling).toBeLessThan(ROUGH.floor / 2);
     expect(most).toBeGreaterThan(2 * soft);

@@ -28,7 +28,7 @@ export const WAVES = 0.002;
  * How rough the mirror itself is, as the slope that half of its light goes by: too little to see near by, so what stands on it is sharp and what is far off is soft. The ceiling's metal is
  * the clearer one: whoever chooses it wants to see the room up there, works and all, only not so well that a label could be read.
  */
-export const ROUGH = { floor: 0.006, ceiling: 0.0026 };
+export const ROUGH = { floor: 0.006, ceiling: 0.0013 };
 /**
  * And by how much more where people walk along the works: there the polish is worn dull. It changes from step to step, never from one dot to the next, as no more than the edges of the
  * marks do: where the blur itself changed with those, all that is seen in the floor would have ragged edges.
@@ -44,7 +44,7 @@ const FILM = 0.06;
 const MARKED = 0.3;
 const SMEARS = 0.05;
 /** So much of what polished metal mirrors is a pale veil: it is wiped, never clear. */
-const MILKY = 0.06;
+const MILKY = 0.025;
 /** Up to a wall no mop goes: what is left there darkens the floor's last two fingers' breadths by so much at its edge. */
 const UNWIPED = 0.4;
 /** Half the joint between two cassettes, and how wide the bend is by which a sheet goes up into it, in metres. */
@@ -218,7 +218,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
     }
   } else {
     // Dust, and what the cloth left that went over it when it was hung.
-    float veil = 1.0 - exp(-(0.004 + 0.012 * field(p.xz * 1.1, 2.0)) / max(c, 0.16));
+    float veil = 1.0 - exp(-(0.002 + 0.006 * field(p.xz * 1.1, 2.0)) / max(c, 0.16));
     vec2 q = p.xz - uLaid, on = mod(q, PANE), to = min(on, PANE - on);
     // At rest a dot is looked at in two hundred places: a joint thinner than the dot would still be a row of dashes, if each of them found all of it or nothing.
 #ifdef STILL
@@ -237,9 +237,15 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
       made.soft = 0.5 * bent;
     }
     // The frame round the opening stands a finger's breadth proud: beside it the metal shows its flank, and that is dark.
-    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (rest ? 1.0 : 1.0 - bent) * (1.0 - 0.6 * smoothstep(${f(FRAMED + 0.01)}, ${f(FRAMED + 0.002)}, toOpening(p.xz)));
-    // On the move no ray looks for what a bend shows: walls, most of all. Between two sheets there is nothing.
-    made.dust = mix(mix(vec3(0.32 * veil), (rest ? 0.0 : 0.6) * uTone[${id("wall")}].rgb, bent), vec3(0.03), seam);
+    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (1.0 - 0.6 * min(1.0, 0.006 / foot.x) * smoothstep(${f(FRAMED + 0.008)} + foot.x, ${f(FRAMED + 0.002)}, toOpening(p.xz)));
+    made.dust = vec3(0.32 * veil);
+#ifndef STILL
+    // On the move no ray looks for what a bend shows: walls, most of all.
+    made.leaves *= 1.0 - bent;
+    made.dust = mix(made.dust, 0.6 * uTone[${id("wall")}].rgb, bent);
+#endif
+    // Between two sheets there is nothing.
+    made.dust = mix(made.dust, vec3(0.03), seam);
   }
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   return made;
