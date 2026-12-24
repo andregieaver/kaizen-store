@@ -16,9 +16,9 @@ export const PLATES = [0.6, 1.2] as const;
 /** The room's light was traced with the breath of green that silver behind glass has (`SILVER` in photo-look.ts): so much of each colour makes it bare metal. */
 const BARE = [1, 0.973, 0.994];
 /** How far out of true a cassette hangs at most, each way, as a slope: a fifth of a degree. The next one leans the other way, so that none lies in line with its neighbour by chance. */
-export const LEAN = { least: 0.0012, most: 0.0034 };
+export const LEAN = { least: 0.0012, most: 0.0042 };
 /** How steep one that bellies is at its edge, how steep the long wave is that its sheet was rolled with, and those from hanging by its edges. */
-const BELLY = 0.0022;
+const BELLY = 0.004;
 const ROLLED = 0.0011;
 const HANGS = 0.0005;
 /** Round the opening in the roof the cassettes end in a flat frame so wide, in metres: without one what they show broke off in the air, and looked like a mistake in the picture. */
@@ -46,6 +46,8 @@ const HAZE = { most: 0.3, metre: 0.45 };
 const FILM = 0.06;
 const MARKED = 0.3;
 const SMEARS = 0.05;
+/** By how much of the light one cassette at most throws back less than another. */
+const UNLIKE = 0.07;
 /** So much of what polished metal mirrors is a pale veil: it is wiped, never clear. */
 const MILKY = 0.025;
 /** Up to a wall no mop goes: what is left there darkens the floor's last two fingers' breadths by so much at its edge. */
@@ -243,7 +245,8 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
       // No lamp that one finds may stay as a white dot there, nor the strips along the walls as a row of dashes.
       made.soft = 0.5 * bent;
     }
-    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam);
+    // And no two sheets came off the mill alike: each throws back a breath more or less than the next.
+    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (1.0 - ${f(UNLIKE)} * speck(vec3(q / PANE, 51.0)));
     made.dust = vec3(0.32 * veil);
 #ifndef STILL
     // On the move no ray looks for what a bend shows: walls, most of all.
