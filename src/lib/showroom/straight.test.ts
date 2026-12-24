@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { asDrawn } from "./by-hand";
 import { dice } from "./glsl/dice";
 import { DOOR, DOOR_NEAR } from "./glsl/door";
 import { FLOOR } from "./glsl/floor";
 import { PAINT } from "./glsl/paint";
 import { SKIRTING } from "./glsl/skirt";
+import { STRAIGHT } from "./glsl/straight";
 import { FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
 import type { Triple } from "./options";
@@ -194,6 +196,14 @@ describe("the spots", () => {
       if (i < 6) expect(dot(5)[0]).toBeLessThan(dot(5)[1]);
       if (i < 6) [...solid.works[i].card, ...solid.works[i].cut].forEach((v, k) => expect(dot(6)[k]).toBeCloseTo(v, 6));
     });
+  });
+
+  it("say how far each picture came out from its wall with its frame, for the shader to take off the lip that shades it", () => {
+    const { solid } = room(6);
+    const drawn = solid.works.map(asDrawn), numbers = hungNumbers(solid.spots, drawn);
+    drawn.forEach(({ moved }, i) => expect(numbers[(i * HUNG_DOTS + 4) * 4 + 3]).toBeCloseTo(moved!, 6));
+    expect(new Set(drawn.map(({ moved }) => moved!.toFixed(6))).size).toBe(6);
+    expect(STRAIGHT).toContain("float up = z.y - x.w - p.z;");
   });
 
   it("are followed by a row for each lit strip, with the way it runs and the way it faces", () => {
