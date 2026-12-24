@@ -424,8 +424,8 @@ void main() {
     s.n = normalize(uFacing + X * (0.012 * (speck(vec3(float(uWork), 1.0, 6.0)) - 0.5) + q.x) + vec3(0.0, q.y - 0.003 - 0.009 * speck(vec3(float(uWork), 2.0, 6.0)), 0.0));
     s.rough = 0.0;
     // Bare window glass gives back a twelfth of what is opposite, and would take the depth from every dark print. A gallery's is coated, and gives back far less but at a slant, a little bluer
-    // and greener than it is. By day the whole light room stands opposite: then it is of the better kind.
-    s.f0 = uSunLit.g > 0.0 ? 0.016 : 0.045;
+    // and greener than it is. By day the whole light room stands opposite: whoever stands before it then sees through it as if it were of the better kind.
+    s.f0 = uSunLit.g > 0.0 ? mix(0.045, 0.016, beheld) : 0.045;
     gloss = vec3(0.86, 1.0, 1.02);
     // Where print and pane fill the whole frame, what lies on the pane shows: on a white card it would not.
     vec2 room_ = uHalf - uBar;
