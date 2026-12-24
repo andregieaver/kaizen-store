@@ -148,7 +148,7 @@ float walked(vec2 q, float off) {
   for (int i = 0; i < 2; i++) { a = 3.0 * length(max(abs(q - uStands[i].xy) - abs(uStands[i].zw), 0.0)) - 1.7; way = max(way, exp(-a * a)); }
   return way;
 }
-// What a day leaves: here and there the streak of a heel, bent and broken, a scratch, a drop that dried dull, and the print of a sole, which is only seen in
+// What a day leaves: here and there the streak of a heel, bent and broken, a scratch, a drop that dried dull or was paint, and the print of a sole, which is only seen in
 // what the floor mirrors. So are the strokes of the mop on stone, to and fro and nowhere alike, for which patch is any smooth chance there is
 // at the place. x: how dark, or under nought how much lighter, y: how dull.
 vec2 marks(vec2 q, float patch_) {
@@ -166,7 +166,7 @@ vec2 marks(vec2 q, float patch_) {
   s = dot(c, way);
   t = step(a.w, 0.3) * (1.0 - smoothstep(0.0003, WOOD ? 0.0022 : 0.0014, abs(dot(c, vec2(-way.y, way.x)) + (WOOD ? 5.0 * a.z - 2.5 : 0.4) * s * s))) * (1.0 - smoothstep(0.1, 0.24, abs(s)));
   if (WOOD) return vec2(0.3 * heel, 1.5 * t);
-  return vec2(0.3 * heel - 0.15 * t, drop + 0.35 * sole + (0.45 * patch_ * (wave(24.0 * (q.y + 0.2 * sin(1.7 * q.x + 6.0 * patch_)), 66.0) - 0.5)));
+  return vec2(0.3 * heel - 0.15 * t - 0.8 * drop * step(b.w, 0.07), drop + 0.35 * sole + (0.45 * patch_ * (wave(24.0 * (q.y + 0.2 * sin(1.7 * q.x + 6.0 * patch_)), 66.0) - 0.5)));
 }
 // How the ground under a floor leans: none is a plane, so what it mirrors bends slowly. It is how steeply a smooth patch of chance rises, both ways.
 vec3 bent(vec2 p) {
@@ -190,7 +190,7 @@ float crackAt(vec2 at, vec2 panel, vec2 mine, float wide) {
   float fork = max(s - (0.4 + 0.3 * b.z) * long_, 0.0), here = wave(s * 2.1, other + 4.0);
   t = min(abs(t), abs(t + (b.w < 0.5 ? 0.6 : -0.6) * fork));
   if (t > 0.03 + wide) return 0.0;
-  t = abs(t + 0.022 * (wave(s * 19.0, other + 2.0) - 0.5) + 0.005 * (wave(s * 110.0, other + 3.0) - 0.5));
+  t = abs(t + 0.024 * (wave(s * 23.0, other + 2.0) - 0.5));
   float dies = min(1.0, 3.0 * (long_ - s)), open = (0.0003 + 0.0006 * here) * dies;
   return max(strip(vec2(t), vec2(-open), vec2(open), vec2(wide)).x, 0.2 * dies * exp(-260.0 * t)) * smoothstep(0.06, 0.3, here);
 }
@@ -208,7 +208,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   vec2 qx = lies * dx, qy = lies * dy, rx = turned * qx, ry = turned * qy, w = max(abs(dx) + abs(dy), 1e-4);
   float dot_ = max(w.x, w.y);
   vec2 two = textureLod(uFloor, r / 5.1, 5.5).rb;  // the tone, and the sweeps, which are of another floor
-  float b = two.x, sweep = max(two.y - 0.5, -0.2), patch_ = 0.7 * field(r * 0.4, 3.0) + 0.5 * field(r * 1.1, 9.0) + 0.16 * field(q * 4.3, 5.0) - 0.68;
+  float b = two.x, sweep = max(two.y - 0.5, -0.2), patch_ = 0.7 * field(r * 0.4, 3.0) + 0.55 * field(r * 1.1, 9.0) - 0.625;
   // The scan has a score of dark holes as wide as a thumb: one here and there is left whole, where the slab dried last, and over most of them lies cement. Else they come back every 2.5 m.
   float a = max(textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, 0.335 - 0.5 * max(patch_, 0.0));
   // From a step off its clouds are too wide to be seen as clouds, and would only blur it: what counts there is what is small, its sand, its pores and its scratches.
@@ -217,14 +217,19 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   // Close by the scan runs out of dots: the sand in it is told by the same scan, finer.
   float fine = SMALL && near ? 1.0 - smoothstep(0.0012, 0.0035, dot_) : 0.0;
   if (fine > 0.0) { float c = max(textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r, 0.3); cloud *= 1.0 + fine * 0.6 * (c * c / ${f(SAND)} - 1.0); }
-  // Sand in the cement, and pinholes where there was air: further off all that is left of them is that no floor is smooth. The moving picture
-  // looks once at each dot, and would boil with them.
-  float see = !SMALL || !near ? 0.0 : uRest > 0.5 ? 1.0 : 1.0 - smoothstep(0.0009, 0.0022, dot_), hole = 0.0;
-  if (see > 0.0) {
-    cloud *= 1.0 + see * 0.4 * (0.5 * field(q * 520.0, 41.0) + 0.5 * field(q * 210.0, 42.0) - 0.5);
-    vec2 cell = floor(q / 0.045);
-    float any = speck(vec3(cell, 43.0));
-    if (any < 0.6) hole = see * min(grain, 1.0) * (1.0 - smoothstep(0.6, 1.2, length(q / 0.045 - cell - 0.1 - 0.8 * specks(cell, 44)) * 0.045 / (0.0006 + 0.0045 * any * any)));
+  // Sand of a millimetre or two, the odd bit of gravel, and pores where there was air, each with an edge of its own: it is by the finest that is to be seen on it that one tells a floor from
+  // a picture of one. Where the slab dried last there are many, and elsewhere few. None is smaller than a dot can show. The moving picture looks once at each dot, and would boil with them.
+  float hole = 0.0;
+  if (SMALL && near) for (int i = 0; i < 3; i++) {
+    float size = i == 0 ? 0.0055 : i == 1 ? 0.019 : 0.045, see = 1.0 - (uRest > 0.5 ? smoothstep(0.35, 1.0, dot_ / size) : smoothstep(0.03, 0.12, dot_ / size));
+    if (see <= 0.0) continue;
+    vec2 cell = floor(q / size);
+    vec4 one = drawn(ivec2(cell), 41 + i);
+    vec2 off = (q / size - cell - 0.3 - 0.4 * one.yz) * size;  // so far from its cell's border that none is cut off there
+    float round_ = i == 2 ? 0.0006 + 0.0045 * one.x * one.x : size * (0.06 + 0.19 * one.x);
+    see *= step(one.x, 0.45 + 0.7 * clamp(patch_, -0.4, 0.25)) * smoothstep(1.1, 0.8, length(off * vec2(1.0, 0.7 + 0.6 * one.w)) / round_);
+    if (i == 2) hole = see * min(grain, 1.0);
+    else cloud *= 1.0 + see * (0.62 * one.w - 0.30);
   }
   // No cement is one grey: in photographs of such floors the darker places are the warmer ones, and beside that the hue wanders a little.
   s.tone *= max(mix(1.0, cloud, grain), 0.0) * (1.0 - 0.75 * hole) * (1.0 + min(grain, 1.0) * vec3(1.0, 0.0, -1.0) * clamp(0.06 * sweep - 0.13 * (cloud - 1.0), -0.05, 0.05));
@@ -232,11 +237,19 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   // Dust and the mop's edge leave it duller, and a little darker, along the walls.
   float foot = near ? toWall(p.xz) : 9.0;
   if (SMALL && near) {
+    // The rounds of the machine that smoothed it: here and there a piece of one, a few fine lines side by side which end as they came, and before the border of their cell.
+    vec2 cell = floor(r / 1.7), c = r - 1.7 * (cell + 0.36 + 0.28 * specks(cell, 45));
+    float ring = length(c) - 0.42, arc = (wave(ring * 75.0, cell.x + 7.0 * cell.y) - 0.45) * exp(-140.0 * ring * ring) * smoothstep(0.25, 0.75, dot(c, normalize(specks(cell, 46) - 0.5)) / 0.42);
+    s.rough *= 1.0 + 0.8 * arc;
+    s.tone *= 1.0 + 0.16 * arc;
+    // And here and there its skin has crazed, in a net of lines as fine as hair.
+    float net = abs(field(q * 19.0, 47.0) - 0.5) / (24.0 * dot_);
+    s.tone *= 1.0 - 0.11 * clamp(1.0 - net, 0.0, 1.0) * min(0.0012 / dot_, 1.0) * smoothstep(0.62, 0.75, field(q * 1.4, 48.0));
     float way = walked(p.xz, foot) * (0.8 + 0.5 * patch_);
     vec2 left = marks(p.xz, 0.5 + 0.5 * patch_);
     s.tone = mix(s.tone * (1.02 - 0.10 * way), vec3(0.17, 0.165, 0.16), 0.8 * max(left.x, 0.0)) * (1.0 - 0.05 * left.y - 1.2 * min(left.x, 0.0));
     // Its seal is whole in one place and worn in the next. And seen flat it shines, as every sealed floor does: a lit wall lies on it as a long soft glow.
-    s.rough = min(s.rough * (1.0 + 0.4 * way + 0.7 * left.y) * mix(0.8, 1.1, smoothstep(0.2, 0.8, field(r * 0.8, 24.0))) * (1.0 - 0.55 * smoothstep(0.62, 0.16, normalize(uEye - p).y)), 1.0);
+    s.rough = min(s.rough * (1.0 + 0.4 * way + 0.7 * left.y) * (0.95 + 0.3 * patch_) * (1.0 - 0.55 * smoothstep(0.62, 0.16, normalize(uEye - p).y)), 1.0);
   }
   if (foot < 0.3) {
     float dull = 1.0 - smoothstep(0.0, 0.10 + 0.12 * field(q * 6.0, 7.0), foot);
