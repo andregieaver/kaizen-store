@@ -2,6 +2,7 @@
 // reach each piece of the room and which works can stand in their way, so a dot on a wall asks after three lamps and not after thirty, and
 // what the roof's glazing lets past of the sun. Pure arithmetic, no three.js.
 
+import { NEXT_LETS } from "./glsl/patch";
 import { ROUND } from "./glsl/round";
 import type { HangingPlan, PlanRoom } from "./hanging";
 import { facing } from "./light-map";
@@ -183,24 +184,51 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
   return made;
 }
 
-/** A place's x and z. */
-type Plan = [number, number];
 /**
- * What of the room is lit by the passage's own strips, for `MIX_FRAGMENT`: each such piece's samples on the sheet, and where on the floor's plan the first of them is and how far it is to the last along
- * both of its edges. `run`: where along the passage the strips lie, how far they reach from there, and how far off its middle.
+ * A piece whose samples are drawn on the sheet of light once more. `own`: those of them that no other such piece has. Pieces cut from one sheet share the samples on their seam, and what is added there twice
+ * is a line on the wall.
  */
-export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): { run: Triple; cells: { rect: Four; place: [Plan, Plan, Plan] }[] } {
+interface Cell { piece: Piece; own: Four }
+function cellsOf(pieces: readonly Piece[], some: (piece: Piece) => boolean): Cell[] {
+  const cells = pieces.flatMap((piece) => (piece.rect && some(piece) ? [{ piece, rect: piece.rect }] : []));
+  return cells.map(({ piece, rect: [x, y, w, h] }) => {
+    const left = Number(cells.some(({ rect: [a, b, c, d] }) => a + c - 1 === x && b < y + h - 1 && b + d - 1 > y));
+    const below = Number(cells.some(({ rect: [a, b, c, d] }) => b + d - 1 === y && a < x + w - 1 && a + c - 1 > x));
+    return { piece, own: [x + left, y + below, w - left, h - below] };
+  });
+}
+const TRIANGLES: readonly Pair[] = [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]];
+/** All of them as one drawing on a sheet `side` samples wide, for `MIX_VERTEX`: two triangles for each, and where in the room their corners lie. The outermost samples lie on a piece's edges, half a sample inside its square. */
+export function squaresOf(cells: readonly Cell[], side: number): { position: Float32Array; place: Float32Array } {
+  const corners = cells.flatMap(({ piece, own }) => TRIANGLES.map(([i, j]) => ({ piece, rect: piece.rect ?? own, x: own[0] + i * own[2], y: own[1] + j * own[3] })));
+  return {
+    position: new Float32Array(corners.flatMap(({ x, y }) => [(2 * x) / side - 1, (2 * y) / side - 1, 0])),
+    place: new Float32Array(corners.flatMap(({ piece, rect, x, y }) => on(piece, (x - rect[0] - 0.5) / (rect[2] - 1), (y - rect[1] - 0.5) / (rect[3] - 1)))),
+  };
+}
+/** What of the room is lit by the passage's own strips, for `MIX_FRAGMENT`. `run`: where along the passage they lie, how far they reach from there, and how far off its middle. */
+export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): { run: Triple; cells: Cell[] } {
   // Those on a ledge shine out into the room, and these up and down.
   const own = strips.find(({ group, way }) => group === "strips" && Math.abs(way[1]) > 0.6);
   if (!own) return { run: [0, 0, 0], cells: [] };
   const [middle, reach] = [own.at[2], long(own.half)];
   // Their ends stop a little short of the lining's, which ends where the plaster of the doorways begins.
   const inside = (piece: Piece) => Math.abs(on(piece, 0.5, 0.5)[2] - middle) < reach + REVEAL + 0.02;
-  const plan = (v: Triple): Plan => [v[0], v[2]];
-  return {
-    run: [middle, reach, Math.abs(own.at[0])],
-    cells: pieces.flatMap((piece) => (piece.rect && inside(piece) ? [{ rect: piece.rect, place: [plan(piece.o), plan(piece.u), plan(piece.v)] as [Plan, Plan, Plan] }] : [])),
-  };
+  return { run: [middle, reach, Math.abs(own.at[0])], cells: cellsOf(pieces, inside) };
+}
+/**
+ * What of the house the sun lights less than it was traced, for `MIX_FRAGMENT`: a taller house stands before half of the second room's opening (`NEXT_LETS`), and the passage goes from the one light to the
+ * other. `run`: where the first room ends and the next begins, and how much of the sun is gone from there on. The two rooms' ceilings lie at one height, and the passage's lower.
+ */
+export function shaded(pieces: readonly Piece[], high: number): { run: Triple; cells: Cell[] } {
+  const ends = (piece: Piece): Pair => [Math.min(on(piece, 0, 0)[2], on(piece, 1, 1)[2]), Math.max(on(piece, 0, 0)[2], on(piece, 1, 1)[2])];
+  const above = pieces.filter((piece) => piece.stuff === "ceiling" && Math.abs(on(piece, 0.5, 0.5)[1] - high) < 0.01).map(ends);
+  let end = Math.max(...above.map(([, near]) => near));
+  for (const [far, near] of above.sort((a, b) => b[1] - a[1])) {
+    if (near < end - 0.1) return { run: [end, near, 1 - NEXT_LETS], cells: cellsOf(pieces, (piece) => on(piece, 0.5, 0.5)[2] < end) };
+    end = Math.min(end, far);
+  }
+  return { run: [0, 0, 0], cells: [] };
 }
 
 /** How the roof lets the sun in, for the shader: each opening's middle and half its size, how long a pane is, and what the well and the bars keep back. `walls`: the room under it, left, right, far and near. */
