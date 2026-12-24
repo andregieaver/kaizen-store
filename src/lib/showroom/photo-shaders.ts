@@ -460,7 +460,14 @@ void main() {
   if (${is("metal")}) others = inTube(OF, vPlace, N, vAt);
   if (${is("ceiling")}) others = overLamps(vPlace);
 #ifdef LACQUER
-  if (${is("lacquer")}) gloss = vec3(s.tone.g / uTone[OF].g);
+  if (${is("lacquer")}) {
+    gloss *= s.tone.g / uTone[OF].g;
+    // The walls' edges stand out before its panels by four millimetres, and those are seen in the last hand's breadth of each. That is less than a dot: a walk goes by before them, or black dashes would run
+    // along the end of the passage.
+#ifndef STILL
+    outward = 0.005;
+#endif
+  }
 #endif
 #ifdef SLATS
   vec3 whole = vec3(0.0);
@@ -716,13 +723,19 @@ void main() {
           bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
 #if defined(MIRRORS) || defined(LACQUER) && defined(GLOSS)
           // A dull floor in black lacquer or in a mirror shows on a walk, too, how light it is where its look goes: a single straight ray would find one spot of that.
-          bool laid = uRest < 0.5 && stuff == ${id("floor")} && o.rough > 0.1;
+          // Which of the two a floor has is told by what floor it is: by how it is polished here and there it had both, one beside the other, and dark dashes swam in the light one.
+          bool laid = uRest < 0.5 && stuff == ${id("floor")} && uTone[stuff].a > 0.1;
+          vec3 start_ = q, on_ = reflect(d, fn);
+#ifdef LACQUER
+          // Between black panels that look goes on to what stands beyond the passage's mouth. The light beside such a place is no measure for it: lit strips lie along its foot.
+          if (laid && q.z < uDoor.z && q.z > uDoor.w) start_.z = on_.z < 0.0 ? uDoor.w - 0.005 : uDoor.z + 0.005;
+#endif
 #ifdef MIRRORS
           // And matt paint has its faint bloom in a mirror as it has beside it.
-          vec3 on_ = laid ? d * vec3(1.0, -1.0, 1.0) : reflect(d, o.n) + 0.14 * o.n;
-          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(q, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, max(-dot(o.n, d), 0.0));
+          if (!laid) on_ = reflect(d, o.n) + 0.14 * o.n;
+          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(start_, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, max(-dot(o.n, d), 0.0));
 #else
-          if (laid) rad += roundSeen(q, d * vec3(1.0, -1.0, 1.0), 0.0, 0.7 * light) * sends(o.f0, o.rough, -d.y);
+          if (laid) rad += roundSeen(start_, on_, 0.0, 0.7 * light) * sends(o.f0, o.rough, -d.y);
 #endif
           plain = plain || laid;
 #endif
