@@ -96,12 +96,14 @@ void lidded(inout Face s, vec3 p, float wide) {
 }
 // The sides of the well under the roof's glass. Nobody has painted them since the glass was put in: they are greyer than the ceiling, dusty under the frame, and where a bar ends on them
 // water has run down from it, once and long ago. All in that light they would be nothing but white. By day it loses a third on its way down.
-void wellNear(inout Face s, vec3 p, vec3 n) {
+void wellNear(inout Face s, vec3 p, vec3 n, float wide) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w + 0.01 ? 1 : 0;
   bool aside = abs(n.x) > 0.5;
   float along = aside ? p.z - uRoof[i].y : p.x - uRoof[i].x, half_ = aside ? uRoof[i].w : uRoof[i].z, under = uHigh.x - p.y, step_ = aside ? uPanes[i] : half_;
   float bar = floor((along + half_) / step_ + 0.5), off = along + half_ - bar * step_, some = fract(0.618 * bar + 0.27 * dot(n, vec3(1.0, 3.0, 5.0)) + 0.41 * float(i));
-  float cloud = texture(uPlaster, vec2(along / 1.9 + some, p.y / 1.1)).b - 0.5;
+  // How sharp it is looked up is told by how much a dot covers, never by the dots beside it. Seen from the middle of the room one of those lies half a step lower and does not come by here: then the
+  // slope between them was no number, both long sides counted as burnt out, and a dark wall mirrored them on a walk as two pale patches.
+  float cloud = textureLod(uPlaster, vec2(along / 1.9 + some, p.y / 1.1), log2(max(wide * 930.0, 1.0))).b - 0.5;
   off += 0.03 * cloud + 0.02 * (some - 0.5);
   float ran = exp(-off * off / 0.0006) * smoothstep(0.05 + 0.4 * some, 0.0, under - 0.04) * step(0.3, some);
   s.tone *= 0.72 * (1.0 + 0.6 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - 0.2 * ran * vec3(0.7, 1.0, 1.4));
@@ -255,7 +257,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   if (board) { skirtNear(s, p, n, to, corner, wide); return; }
   // All of a side, with the hair by which it reaches under the ceiling, and a hand's breadth more: four dots are always reckoned together, those beside the piece too, and where only some of
   // them come by here the slope of what is looked up is no number for the others. The ledge lies lower.
-  if (stuff == ${id("ceiling")} && !over && p.y > uHigh.y - 0.1) { wellNear(s, p, n); return; }
+  if (stuff == ${id("ceiling")} && !over && p.y > uHigh.y - 0.1) { wellNear(s, p, n, wide); return; }
   vec3 a = over ? vec3(1.0, 0.0, 0.0) : vec3(n.z, 0.0, -n.x), b = over ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   // Up to the middle of its slider the grain is a roller's; from there on the wall is more and more one laid on by hand.
   float hand = smoothstep(1.0, 2.0, grain), roll = min(grain, 1.0) * (1.0 - 0.7 * hand);
