@@ -4,7 +4,7 @@
 
 
 import * as THREE from "three";
-import { arrival, FRAMES, HANGING, inRoom, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
+import { arrival, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
@@ -621,7 +621,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // Where the visitor is and how they look: turned `yaw` about the upright axis (0 is north), tilted `pitch`,
   // zoomed, with the middle of the picture moved (ox, oy) screen points to clear the label.
   const eye: Eye = { x: 0, y: HANGING.eyeHeight, z: 0, yaw: 0, pitch: 0, zoom: 1, ox: 0, oy: 0 };
-  const view = { w: 1, h: 1, fov: 50 };
+  const view = { w: 1, h: 1, fov: lensFor(1, 1) };
   let safe: SafeArea = { left: 0, right: 0, top: 0, bottom: 0 };
   let focused: number | null = null;
   let glide: Glide | null = null;
@@ -1690,8 +1690,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (w === view.w && h === view.h) return;
     view.w = w;
     view.h = h;
-    // A tall phone screen gets a wider upright field of view, so the room does not feel like a slot.
-    view.fov = w >= h ? 50 : Math.min(72, 50 + (h / w - 1) * 19);
+    view.fov = lensFor(w, h);
     camera.fov = view.fov;
     camera.aspect = w / h;
     atRest = false;
