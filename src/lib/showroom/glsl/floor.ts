@@ -230,11 +230,12 @@ float crackAt(vec2 at, vec2 panel, vec2 mine, float wide) {
   vec2 way = vec2(cos(round_), sin(round_));
   float s = dot(c, way), t = dot(c, vec2(-way.y, way.x));
   if (abs(t) > 0.8 || s > long_) return 0.0;
-  t += min(s, 1.0) * (0.55 * (wave(s * 1.1, other) - 0.5) + 0.13 * (wave(s * 4.3, other + 1.0) - 0.5));
+  // All of its trembling while it still has two sides: added to how far off it is, the finest drew the line twice, each side the other's mirror, as a chain of loops.
+  t += min(s, 1.0) * (0.55 * (wave(s * 1.1, other) - 0.5) + 0.13 * (wave(s * 4.3, other + 1.0) - 0.5))
+    + min(4.0 * s, 1.0) * (0.013 * (wave(s * 23.0, other + 2.0) - 0.5) + 0.005 * (wave(s * 67.0, other + 3.0) - 0.5));
   float fork = max(s - (0.4 + 0.3 * b.z) * long_, 0.0), here = wave(s * 2.1, other + 4.0);
   t = min(abs(t), abs(t + (b.w < 0.5 ? 0.6 : -0.6) * fork));
   if (t > 0.03 + wide) return 0.0;
-  t = abs(t + 0.024 * (wave(s * 23.0, other + 2.0) - 0.5));
   float dies = min(1.0, 3.0 * (long_ - s)), open = (0.0003 + 0.0006 * here) * dies;
   return max(strip(vec2(t), vec2(-open), vec2(open), vec2(wide)).x, 0.2 * dies * exp(-260.0 * t)) * smoothstep(0.06, 0.3, here);
 }
