@@ -151,3 +151,41 @@ describe("which look a visitor sees first", () => {
     expect(photo.leads()).toBe(false);
   });
 });
+
+describe("how long a device takes over the photoreal look", () => {
+  it("is asked again once all is in it that the room mirrors, and for the next light as well", async () => {
+    const { photo } = await opened();
+    const one = await begun(1);
+    one.ready();
+    await vi.waitFor(() => expect(photo.on()).toBe(true));
+    photo.timed(false); // as the look comes on, without what the room mirrors
+    expect(photo.untimed()).toBe(false);
+    one.state.mirrored = 0.6;
+    expect(photo.untimed()).toBe(false);
+    one.state.mirrored = 1;
+    expect(photo.untimed()).toBe(true);
+    photo.timed(false);
+    expect(photo.untimed()).toBe(false);
+    photo.light("/light/2");
+    const other = await begun(2);
+    other.ready();
+    await vi.waitFor(() => expect(photo.state()).toBe(other.state));
+    expect(photo.untimed()).toBe(false);
+    other.state.mirrored = 1;
+    expect(photo.untimed()).toBe(true);
+  });
+
+  it("is asked once where the look waited for its mirrors, and where the device had much to spare without them", async () => {
+    for (const mirrored of [1, 0]) {
+      device.looks = [];
+      const { photo } = await opened();
+      const look = await begun(1);
+      look.state.mirrored = mirrored;
+      look.ready();
+      await vi.waitFor(() => expect(photo.on()).toBe(true));
+      photo.timed(mirrored === 0);
+      look.state.mirrored = 1;
+      expect(photo.untimed()).toBe(false);
+    }
+  });
+});

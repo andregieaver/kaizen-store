@@ -85,6 +85,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   const leading = () => performance.now() < leads;
   let on = false;
   let changes = 0;
+  let timed: Photo | null = null; // the look that was timed with all in it that the room mirrors
   let customising = false;
   const phone = window.matchMedia("(pointer: coarse)").matches;
   // A browser that says nothing of a battery is taken to be plugged in.
@@ -325,6 +326,12 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       coming?.dispose();
       leave();
     },
+    /** "Auto" has just timed the look as it is drawn now. `quick`: with so much to spare that what the room mirrors will not make it too slow, and nobody has to stand still for that to be timed. */
+    timed(quick: boolean) {
+      if (held && (quick || held.photo.state().mirrored === 1)) timed = held.photo;
+    },
+    /** Whether all that the room mirrors is in the look, which takes longer to draw with it, and it is still to be timed so. */
+    untimed: () => on && held!.photo !== timed && held!.photo.state().mirrored === 1,
     dirty: () => held?.photo.dirty(),
     state: () => (on && held ? held.photo.state() : null),
     dispose() {
