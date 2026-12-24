@@ -502,7 +502,7 @@ void main() {
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
     // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts).
-    s.f0 = window_ ? 0.075 : 0.19 + 0.34 * pow(1.0 - dot(V, N), 2.0);
+    s.f0 = window_ ? 0.075 : 0.19 + 0.34 * pow(abs(1.0 - dot(V, N)), 2.0);
   }
   bool matt = plaster || afar || ${is("slat", "seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
@@ -569,7 +569,7 @@ void main() {
 #endif
   {
     bool first = k == 0, there = !pane && !APART;  // there: something that light falls on
-    vec3 q = vPlace, fn = faces, flat_ = ${is("slat")} ? faces : N, light = L, got = vec3(0.0);
+    vec3 q = vPlace, fn = faces, flat_ = ${is("slat")} ? n : N, light = L, got = vec3(0.0);
     int stuff = OF, work = own, next = -1;
     float cone = wide, most = 0.0, lost = 0.0;
 #ifdef BEADS
@@ -753,7 +753,7 @@ void main() {
 #ifdef MIRRORS
           // And matt paint has its faint bloom in a mirror as it has beside it.
           if (!laid) on_ = reflect(d, o.n) + 0.14 * o.n;
-          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(start_, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, max(-dot(o.n, d), 0.0));
+          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(start_, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, clamp(-dot(o.n, d), 0.0, 1.0));
 #else
           if (laid) rad += roundSeen(start_, on_, 0.0, 0.7 * light) * sends(o.f0, o.rough, -d.y);
 #endif
@@ -935,7 +935,7 @@ void main() {
 #endif
 #endif
   // Matt paint mirrors so little, and so blurred, that its rays wait until the visitor stands still. Until then it shows how light it is where they would go.
-  if (plaster && uRest < 0.5 && !uRound && s.rough >= 0.35) itself += opposite * sends(s.f0, s.rough, max(dot(V, s.n), 0.0));
+  if (plaster && uRest < 0.5 && !uRound && s.rough >= 0.35) itself += opposite * sends(s.f0, s.rough, clamp(dot(V, s.n), 0.0, 1.0));
   itself += veil;
   itself += dusted;
   // The sun itself in a surface it falls on.
@@ -1070,7 +1070,7 @@ void main() {
   // Letters cut from matt film and rubbed on by hand. Aslant they shine more than the paint round them, and nowhere quite evenly: a roller painted the wall they lie on, and here and there a little
   // air was left under them. Their upper edges, a tenth of a millimetre high, hold a hairline of the light that comes from above; but a dot of their picture is wider than that, and so has its share.
   vec2 q = vUv * vec2(3.6, 1.0);
-  float shine = (0.02 + 0.24 * pow(1.0 - max(dot(normalize(uEye - vPlace), vWay), 0.0), 4.0)) * (0.55 + 0.9 * field(q * 9.0, 5.0) + 0.7 * smoothstep(0.88, 0.95, field(q * 26.0, 6.0)));
+  float shine = (0.02 + 0.24 * pow(1.0 - clamp(dot(normalize(uEye - vPlace), vWay), 0.0, 1.0), 4.0)) * (0.55 + 0.9 * field(q * 9.0, 5.0) + 0.7 * smoothstep(0.88, 0.95, field(q * 26.0, 6.0)));
   own.rgb += shine + max(own.a - texture(uMap, vUv + vec2(0.0, 1.0 / float(textureSize(uMap, 0).y))).a, 0.0) * 0.0003 / max(wide, 0.0024);
 #endif
   outColor = vec4(pressed(own.rgb * L * leaves * uHeld), own.a);

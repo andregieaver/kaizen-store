@@ -70,6 +70,12 @@ describe("the oak", () => {
     // Quite run together, no dot tells any more what it lies on.
     expect(partOf(true, 1, mix, SLAT.wide, next)).toBeCloseTo(partOf(false, 1, mix, SLAT.wide, next), 9);
   });
+
+  it("throws a look on by the way the lining faces where its slats run together, and not by the flank the dot lies on: that one is told before they do", () => {
+    const name = /flat_ = .+? \? (\w+) : N/.exec(PHOTO_FRAGMENT)![1], told = PHOTO_FRAGMENT.search(new RegExp(`\\b${name} = (?:\\w+ < 0 \\? )?s\\.n\\b`));
+    expect(told).toBeGreaterThan(PHOTO_FRAGMENT.indexOf("s.n = way;"));
+    expect(PHOTO_FRAGMENT.indexOf("s.n = way;")).toBeGreaterThan(0);
+  });
 });
 
 describe("the passage's black lacquer", () => {
