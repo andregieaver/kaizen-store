@@ -83,7 +83,7 @@ designs come later.
   `src/server/showroom-light.ts`, or rooms keep the light they had.
 - **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`), with a round steel handle that turns back to the leaf (`HANDLE`), a lock
-  and two hinges (`PIN`): flat strips in its pieces, eight about a bar, which the shader makes round (`turns` in `photo-shaders.ts`); sockets, a
+  and two hinges (`PIN`): flat strips in its pieces, eight about a bar, which the shader makes round (`turns` in `photo-shaders.ts`); its paint is one even satin, worn by hands over the handle and by shoes low down, the same way in every room; sockets, a
   thermostat, a detector, a slot for the air. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
   usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and a crack at the floor that comes and goes. In the angle before it, where no machine gets, lie the mop's dirt and crumbs of paint (`inAngle()` in `glsl/floor.ts`). It ends against the door's
   frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
