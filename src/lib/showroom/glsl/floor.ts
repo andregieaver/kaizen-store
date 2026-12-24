@@ -23,8 +23,8 @@ export const BLOCKS_LONG = 6;
  * seen flat they draw it out: the walls stand in a gallery's floor as one soft light, and the works as paler and darker columns in it.
  */
 export const TALL: Record<FloorKey, number> = { concrete: 2.5, oak: 1.8, stone: 1.8, marble: 2.4, tiles: 2.4, parquet: 1.8, mirror: 1 };
-/** A slab of marble, and how much of the picture of one it shows, so that no two with the same picture are cut at the same place. */
-export const SLAB = { long: 1.2, wide: 0.6, shows: 0.84 };
+/** A slab of marble, how much of the picture of one it shows, so that no two with the same picture are cut at the same place, and by how much of a slab at most a row begins later than it would by turns. */
+export const SLAB = { long: 1.2, wide: 0.6, shows: 0.84, later: 0.44 };
 /**
  * The marble's picture (`marble.webp`) is a field three by three: eight slabs, and in the ninth what a week leaves on a floor, a square of `worn`
  * metres as high as the field, with a rim of itself all round so that it goes on without a seam.
@@ -44,6 +44,14 @@ export const HERRINGBONE = /* glsl */ `
   float d = mod(i - j, ${f(2 * BLOCKS_LONG)});
   bool lying = d < ${f(BLOCKS_LONG - 0.5)};
   float from = lying ? i - d : j - (${f(2 * BLOCKS_LONG - 1)} - d);`;
+
+/**
+ * Where a room's two boxes in the floor are: so far on either side of its middle line, and so far along it. room: its walls, left, right, far and near.
+ * Run by a test, too.
+ */
+export const BOXES = /* glsl */ `
+  float aside = (0.19 + 0.05 * fract(0.377 * (uOwn.x + room.x))) * (room.y - room.x);
+  float along = mix(room.z, room.w, 0.35 + 0.3 * fract(0.377 * (uOwn.y + room.z)));`;
 
 /** How much the concrete's scan throws back taken as a whole (floor.test.ts measures it): what it is counted from. */
 export const SAND = 0.147;
@@ -88,7 +96,7 @@ Laid blocks(vec2 p) {
 Laid slabs(vec2 p, vec2 size, vec2 along) {
   vec2 q = vec2(dot(p, along), dot(p, vec2(-along.y, along.x)));
   float j = floor(q.y / size.y);
-  if (MARBLE) q.x += size.x * (0.5 * mod(j, 2.0) + 0.44 * speck(vec3(vec2(j, 5.0) + uOwn, 12.0)));
+  if (MARBLE) q.x += size.x * (0.5 * mod(j, 2.0) + ${f(SLAB.later)} * speck(vec3(vec2(j, 5.0) + uOwn, 12.0)));
   float i = floor(q.x / size.x);
   return Laid(q - vec2(i, j) * size, size, along, vec2(i, j));
 }
@@ -356,7 +364,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       if (MARBLE && a_.x > 0.84) a = 0.616 + 0.4 * a - 0.9 * max(0.86 - a, 0.0);
       tone = mix(vec3(1.0), a, TILED ? 0.15 + 0.7 * a_.y * a_.z : a_.y < 0.3 ? 0.3 : 0.5 + 0.6 * a_.z) * (1.0 + (TILED ? 0.24 : 0.09) * shade) * (1.0 - (TILED ? 0.08 : 0.03) * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / (TILED ? 0.992 : 1.044);
       // Years of feet and mops have given them one polish, over the veins and nearly so from piece to piece: a wall's foot, a doorway and a dark panel stand in it whole.
-      s.rough *= (TILED ? 0.72 : 0.88) * exp2((TILED ? 0.9 : 0.4) * shine);
+      s.rough *= (TILED ? 0.72 : 0.88) * exp2(0.7 * shine);
       s.f0 *= 1.3;  // calcite bends light more than varnish does
       // An owner's black marble has white veins, as in the ordinary look (floors.ts): thin in one piece, thick in the next, and paler where they lie deeper in the stone. Nothing seeps out of
       // those, so they are only what stands out from the few centimetres round it. Of black tiles only such were taken as have none: a single one in a floor looks like a scratch.
@@ -460,13 +468,12 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
 }
 // Where a lamp or a screen is plugged in: two boxes let into the floor of each room, on either side of its middle and off the way, with lids of brushed steel a hand wide. Each lies in a frame,
 // in a gap where dust gathers, with a slot for the cable at one side.
-void boxIn(inout Face s, vec2 q, float wide) {
-  vec2 luck = fract(0.377 * (uOwn + room.xz)), o = q - mix(room.xz, room.yw, vec2(0.5, 0.35 + 0.3 * luck.y));
-  o.x = abs(o.x) - (0.19 + 0.05 * luck.x) * (room.y - room.x);
-  float e = max(abs(o.x), abs(o.y)) - 0.068, lid = clamp(-e / wide, 0.0, 1.0);
-  if (lid <= 0.0) return;
+void boxIn(inout Face s, vec2 q, float wide) {${BOXES}
+  vec2 o = vec2(abs(q.x - 0.5 * (room.x + room.y)) - aside, q.y - along);
+  float e = max(abs(o.x), abs(o.y)) - 0.068, lid = min(-e / wide, 1.0);
+  if (e > 0.0) return;
   float dark = min(0.0014 / wide, 1.0) * clamp(1.5 - abs(abs(e + 0.0045) - 0.0035) / wide, 0.0, 1.0) + step(abs(o.x), 0.013) * step(abs(o.y - 0.052), 0.005);
-  s.tone = mix(s.tone, vec3(0.24, 0.237, 0.228), lid) * (1.0 - 0.85 * dark);
+  s.tone = mix(s.tone, vec3(0.115, 0.11, 0.10), lid) * (1.0 - 0.85 * dark);
   s.rough = mix(s.rough, 0.34, lid);
   s.f0 = mix(s.f0, 0.25 - 0.23 * dark, lid);
 }
