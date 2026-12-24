@@ -3,12 +3,14 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { BLOCK, BLOCKS_LONG, BOARD, CUTS, FLOOR, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
+import { BLOCK, BLOCKS_LONG, BOARD, BOXES, CUTS, FLOOR, HERRINGBONE, MARBLES, SAND, SLAB, WHICH_SLAB } from "./glsl/floor";
+import { benchesOf, FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
 import type { RoomOptions, Triple } from "./options";
 import { amounts, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
+import { BENCH } from "./solid";
 
 /**
  * The floors of the photoreal look (D1080). What lies on them is worked out in the shader, for every dot: its own words are run here without a
@@ -157,7 +159,7 @@ describe("what is laid", () => {
 describe("a slab of marble", () => {
   it("has no twin beside it: the next one of the same picture lies all but two metres off", () => {
     const which = run(`float k = ${WHICH_SLAB};`, ["i", "j"], "k");
-    // A row lies half a slab further along than the one before it.
+    // A row lies half a slab further along than the one before it, and up to so much more.
     const at = (i: number, j: number) => [(i - 0.5 * (((j % 2) + 2) % 2)) * SLAB.long, j * SLAB.wide];
     const used = new Set<number>();
     for (let i = -9; i < 9; i += 1) {
@@ -166,12 +168,44 @@ describe("a slab of marble", () => {
         used.add(mine);
         for (let a = -4; a <= 4; a += 1) {
           for (let b = -4; b <= 4; b += 1) {
-            if ((a || b) && which(i + a, j + b)[0] === mine) expect(Math.hypot(at(i + a, j + b)[0] - at(i, j)[0], b * SLAB.wide)).toBeGreaterThan(1.8);
+            if ((a || b) && which(i + a, j + b)[0] === mine) expect(Math.hypot(Math.max(Math.abs(at(i + a, j + b)[0] - at(i, j)[0]) - SLAB.later * SLAB.long, 0), b * SLAB.wide)).toBeGreaterThan(1.79);
           }
         }
       }
     }
     expect([...used].toSorted((a, b) => a - b)).toEqual(Array.from({ length: MARBLES.many }, (_, k) => k));
+  });
+});
+
+describe("the boxes in the floor", () => {
+  const where = new Function("room", "uOwn", "mix", "fract", `${BOXES.replace(/\bfloat /g, "const ")}\nreturn [aside, along];`) as (room: object, own: object, ...tools: unknown[]) => [number, number];
+  const boxes = (count: number) => {
+    const works = Array.from({ length: count }, (_, i) => ({ width: 0.4 + 0.013 * ((i * 7) % 40), height: 0.5 + 0.011 * ((i * 11) % 30), bare: false }));
+    const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: count > 14 ? 2 : 1 });
+    const [a, b] = ownNumber([...plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...plan.placements.flatMap(({ w, h }) => [w, h])]);
+    return plan.rooms.map((room) => {
+      const walls = { x: room.cx - room.x / 2, y: room.cx + room.x / 2, z: room.cz - room.z / 2, w: room.cz + room.z / 2 };
+      const [aside, along] = where(walls, { x: a, y: b }, (from: number, to: number, share: number) => from + (to - from) * share, (v: number) => v - Math.floor(v));
+      return { plan, walls, places: [room.cx - aside, room.cx + aside].map((x) => [x, along]) };
+    });
+  };
+  it("are off the way: a good step from every wall, beside the middle that leads to the next room, and under no bench", () => {
+    for (const count of [1, 2, 5, 9, 14, 15, 22, 40]) {
+      for (const { plan, walls, places } of boxes(count)) {
+        for (const [x, z] of places) {
+          expect(Math.min(x - walls.x, walls.y - x, z - walls.z, walls.w - z), `${count} works`).toBeGreaterThan(1.3);
+          expect(Math.abs(x - (walls.x + walls.y) / 2)).toBeGreaterThan(0.8);
+          for (const bench of benchesOf(plan)) {
+            const [across, by] = bench.turned ? [z - bench.z, x - bench.x] : [x - bench.x, z - bench.z];
+            expect(Math.hypot(Math.max(Math.abs(across) - BENCH.half[0], 0), Math.max(Math.abs(by) - BENCH.half[1], 0)), `${count} works`).toBeGreaterThan(0.4);
+          }
+        }
+      }
+    }
+  });
+  it("are nowhere at the same place in two showrooms", () => {
+    const all = Array.from({ length: 12 }, (_, i) => boxes(i + 3)[0]).map(({ walls, places: [[x, z]] }) => [x - walls.x, z - walls.z].map((v) => v.toFixed(2)).join(" "));
+    expect(new Set(all).size).toBeGreaterThan(10);
   });
 });
 

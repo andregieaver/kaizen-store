@@ -311,9 +311,9 @@ float besideWorks(vec3 p, int works) {
     if (work < 0) break;
     vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0), own = texelFetch(uHung, ivec2(6, work), 0);
     vec2 q = vec2(dot(p.xz - at.xz, x.xy), p.y - at.y);
-    float far = length(max(abs(q) - vec2(at.w, x.z), 0.0)), card = length(max(abs(q - own.xy + vec2(0.0, 0.003)) - own.zw, 0.0));
-    // A label is no thicker than its board, but as far from it as that the wall sees half as much of the room, and more so under it: most of the light comes from above.
-    left *= (1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06))) * (1.0 - 0.5 * exp(-card / 0.0032));
+    float far = length(max(abs(q) - vec2(at.w, x.z), 0.0)), card = length(max(abs(q - own.xy + vec2(0.0, 0.0035)) - own.zw + vec2(0.0015, 0.0), 0.0));
+    // And a label no thicker than its board: light comes mostly from above, so the wall is all but dark right under it, half so at its sides, and hardly so over it.
+    left *= (1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06))) * (1.0 - 0.8 * exp(-card / 0.0032));
   }
   return left;
 }

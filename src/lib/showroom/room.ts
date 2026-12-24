@@ -8,7 +8,7 @@ import { aroundBenches, besideBenches, FRAMES, HANGING, inRoom, lensFor, looking
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GLAZING, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, restraint, tooWeak } from "./pace";
@@ -22,7 +22,7 @@ import { pointerInput, STEEPEST } from "./pointer";
 import { GARDEN_GLASS } from "./shaders";
 import { shapeTools } from "./shapes";
 import { roomBase } from "./room-base";
-import { buildHanging, buildShell } from "./room-build";
+import { buildHanging, buildShell, seatsFor } from "./room-build";
 import { gardenSite } from "./garden-site";
 import { roomFinish } from "./room-finish";
 import { roomGlass } from "./room-glass";
@@ -199,11 +199,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     skyGlass.uRoofCloud.value.set(cover, roofClock, windX, windZ);
 
     // The lower the sun, the wider the shadow of a glazing bar (its flange, or its stem and how far that hangs
-    // under the glass: GLAZING) and of a bench's seat (5 cm thick).
-    const slant = 1 / Math.max(way.y, 0.05);
-    const barShade = (hangs: number, lean: number) => Math.max(GLAZING.flange, GLAZING.stem + hangs * slant * Math.abs(lean)) / 2;
-    roof.uRoofBars.value.y = barShade(GLAZING.slim, way.x);
-    roof.uRoofBars.value.z = barShade(GLAZING.deep, way.z);
+    // under the glass: ROOFS; none where no bar runs) and of a bench's seat (5 cm thick).
+    const slant = 1 / Math.max(way.y, 0.05), { flange, stem, slim, deep } = ROOFS[options.roof];
+    const barShade = (hangs: number, lean: number) => (hangs > 0 ? Math.max(flange, stem + hangs * slant * Math.abs(lean)) / 2 : 0);
+    roof.uRoofBars.value.y = barShade(slim, way.x);
+    roof.uRoofBars.value.z = barShade(deep, way.z);
     const seats = roofBuilt ? roofBuilt.seats : [];
     roof.uRoofBench.value.forEach((seat, n) => {
       if (seats[n]) seat.set(seats[n][0], seats[n][1], seats[n][2] + 0.025 * slant * Math.abs(way.x), seats[n][3] + 0.025 * slant * Math.abs(way.z));
@@ -389,7 +389,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let plan: HangingPlan | null = null;
   let shown: RoomWork[] = [];
   let benches: RoomBench[] = [];
-  let benched = !setup.light; // the photoreal look has none, nor has the room it takes over from (`Building`)
+  let seats = seatsFor(Boolean(setup.light));
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
   let outer: Work[] = []; // each work with its frame, as it was hung
@@ -455,7 +455,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
         roofBuilt = roofNow;
         skyOverhead();
       },
-      benched,
+      seats,
     };
     ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
     outStale = true;
@@ -1731,8 +1731,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const remood = changed("mood");
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
     const rebuild = changed("count") || changed("frames") || changed("passage") || (regarden && garden !== null);
-    // The works hung another way (D1068): the room is built again round a visitor who stays where they stand.
-    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques"));
+    // The works hung another way (D1068), the roof divided another way: the room is built again round a visitor who stays where they stand.
+    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques") || changed("roof"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");
@@ -1951,8 +1951,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     rooms: () => (plan ? plan.rooms.length : 0),
     workAtIndex: (index) => shown[index],
     setLight: (url, anyDevice) => {
-      if (benched !== !url) {
-        benched = !url;
+      if (seats !== seatsFor(Boolean(url))) {
+        seats = seatsFor(Boolean(url));
         buildAround();
         invalidate();
       }

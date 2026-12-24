@@ -68,7 +68,7 @@ export const showroomSettingsEn = {
     on: "You see the room in its own light. Colours and lamps change at once; after you save, shadows and reflected light follow within minutes.",
     other: "The works have changed since this room's light was worked out. It is worked out again by itself within some minutes.",
     failed: "The light could not be fetched, so the room has its ordinary look. Reload the page to try again.",
-    weak: "This device is too slow for it, so here the room keeps its ordinary look. Visitors with a faster device see the room in its own light.",
+    weak: "This device is too slow for it, so here the room keeps its ordinary look. Visitors with a faster device see the room in its own light, about three minutes after you save.",
     anyway: "Show it here anyway",
   },
   walls: "Walls",
@@ -105,6 +105,9 @@ export const showroomSettingsEn = {
   // Glass on a garden outside (D1069): each piece is there only when switched on.
   skylight: "Glass in the roof",
   skylights: { clear: "Clear", tinted: "Tinted" },
+  // How that glass is divided (D1080).
+  roof: "Roof window",
+  roofs: { large: "Large panes", narrow: "Narrow panes" },
   windows: "Windows and garden",
   windowsHint: "Glass from floor to ceiling, with a garden outside. The works move to the walls that are left.",
   glass: {

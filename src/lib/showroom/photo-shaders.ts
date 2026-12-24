@@ -5,6 +5,7 @@
 //
 // The parts lie in `glsl/`: the rays, the straight light, what each surface is made of, the sky, the lamps, and the camera.
 
+import { benchFragment } from "./glsl/bench";
 import { DICE } from "./glsl/dice";
 import { DOOR } from "./glsl/door";
 import { DULL } from "./glsl/dull";
@@ -24,10 +25,11 @@ import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
 import { STICKER } from "./options";
 import { LAID } from "./photo-look";
-import { BACKING, LEVER, LIT, SLAT, STUFFS } from "./solid";
+import { BACKING, BRIGHT, LEVER, LIT, SLAT, STUFFS } from "./solid";
 
+export { BENCH_VERTEX } from "./glsl/bench";
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
-export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
+export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, MIX_VERTEX, WIDER_FRAGMENT } from "./glsl/film";
 export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
 export { LETS_FRAGMENT, LETS_SIDE, PATCH, PATCH_FRAGMENT } from "./glsl/patch";
@@ -51,6 +53,7 @@ uniform vec4 uRoof[2];               // the opening in each room's ceiling: its 
 uniform vec2 uPanes;                 // how long a pane of each is
 uniform vec4 uRim;                   // how much of each side of an opening the sun does not come past: left, right, far, near
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
+uniform vec3 uGlazed;                // half as wide as the rubber under a bar, how far in the frame's reaches, and how many panes lie side by side
 uniform vec4 uAloft, uRails;         // the paint of the bars and of what hangs under the ceiling, beside plain black metal; how much more light the bars' upper edge has, and the track's lips
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
@@ -128,8 +131,8 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
     else metalFace(s, p, n, at, wide);
   }
 #ifdef BENCHES
-  else if ((THING || MET) && stuff == ${id("seat")}) seatFace(s, p, n, wide, near);
-  else if ((THING || MET) && stuff == ${id("steel")}) steelFace(s, p);
+  else if (MET && stuff == ${id("seat")}) seatFace(s, p, n);
+  else if (MET && stuff == ${id("steel")} && at.x < ${f(BRIGHT / 2)}) s.tone = vec3(0.32, 0.31, 0.295);
 #endif
 #ifdef SLATS
   else if ((THING || MET) && stuff == ${id("slat")}) slatFace(s, p, at, wide, near);
@@ -169,6 +172,8 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   return normalize(nh.x * t + nh.y * b + nh.z * n);
 }
 ${LAMPS}${MIRROR}${PRESSED}${PASSAGE}`;
+
+export const BENCH_FRAGMENT = benchFragment(PHOTO_COMMON, DULL);
 
 /** How far a piece reaches over the ones it meets, in dots. */
 export const OVER = 0.15;
@@ -329,10 +334,6 @@ void main() {
     else if (${is("slat")}) slatNear(s, vPlace, N, vAt, wide);
     if (${is("wall")}) beaded(s, vPlace, wide);
 #endif
-#ifdef BENCHES
-    else if (${is("seat")}) seatNear(s, vPlace, N, wide);
-    else if (${is("steel")}) steelNear(s, vPlace, N, wide);
-#endif
   } else {
     // A mirror: what is seen of it itself is what lies on it.
     plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
@@ -411,10 +412,10 @@ void main() {
   L *= 1.0 + (picture ? 0.8 : 0.45) * (s.n.y - N.y);
 #else
 #define brightest 2.0
-  if (${is("seat", "steel")} || ${is("plate")} && vHole < 0.0 || ${is("ceiling")} && min(vSize.x, vSize.y) < 0.15 || ${is("slat")} && wide < 0.006) {
-    // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
+  if (${is("steel")} || ${is("plate")} && vHole < 0.0 || ${is("ceiling")} && min(vSize.x, vSize.y) < 0.15 || ${is("slat")} && wide < 0.006) {
+    // So are those of a slat, of the profiles beside it, of what is screwed to a wall and of the ledge under the ceiling.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
-    float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
+    float round_ = OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
     // Which way the piece's first edge runs is told by how its place changes over the screen, and the other one stands across that.
     vec3 a = normalize(dFdx(vSpan) * dFdy(vDisc.y) - dFdy(vSpan) * dFdx(vDisc.y)), b = cross(N, a);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
@@ -516,7 +517,7 @@ void main() {
     // taken a stop darker than the room's (HELD in windows.ts), and so is what the glass gives back in it.
     s.f0 = window_ ? (uSunLit.g > 0.0 ? ${f(0.075 * HELD.stop)} : 0.075) : 0.15 + 0.34 * pow(abs(1.0 - dot(V, N)), 2.0);
   }
-  bool matt = plaster || afar || ${is("slat", "seat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
+  bool matt = plaster || afar || ${is("slat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
   // On a pale wall the lamps' veil is lost in its own light, and is not worth its cost.
   // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
@@ -563,7 +564,7 @@ void main() {
   const bool lies = false, looked = false;
 #else
   bool lies = OF == ${id("floor")} && rough > 0.17;
-  bool looked = uRest > 0.5 && uSunLit.g > 0.0 && (lies || rough > 0.3 && (plaster ? dark > 0.0 : matt && (OF == ${id("seat")} || abs(n.z) < 0.5)));
+  bool looked = uRest > 0.5 && uSunLit.g > 0.0 && (lies || rough > 0.3 && (plaster ? dark > 0.0 : matt && abs(n.z) < 0.5));
 #endif
 
   // The look goes on from thing to thing, turn by turn. In each turn stands first what is there, with the light that falls on it: in the first turn what is looked at itself, and
@@ -749,7 +750,7 @@ void main() {
           }
 #ifdef MIRRORS
           // Its lettering, the wrong way round as in any mirror, on the card its wall has (labelTone).
-          if (mirrored && stuff == ${id("card")} && at.z > 0.0) o.tone *= 1.05 * textureLod(uCard, on, log2(max(cone * uCardFine, 1.0))).rgb;
+          if (mirrored && stuff == ${id("card")} && at.z > 0.0) o.tone *= 1.13 * textureLod(uCard, on, log2(max(cone * uCardFine, 1.0))).rgb;
 #endif
           light += spots;
           if (work >= 0 || stuff == ${id("plate")}) light *= uHeld;
@@ -922,14 +923,11 @@ void main() {
   if (WAVY && !HUNG) upright = OF == ${id("floor")} ? TALL : 1.0;
 #ifdef WORK
   if (OF == ${id("card")}) {
-    // Print is never sharper than the eye that looks at it.
-    s.tone = 0.9 * texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
-    // And its paper has a tooth: from close by it is no even white, nor its ink an even black.
-    s.tone += 0.07 * (uneven(vAt * vSize * 700.0, float(uWork)) - 0.5) * (1.0 - smoothstep(0.0005, 0.0015, wide));
-    // From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey lines still, and a dot of the card's own shade under it.
-    s.tone = max(s.tone - 0.6 * smoothstep(0.002, 0.006, wide) * max(vec3(0.84, 0.82, 0.78) - s.tone, 0.0), 0.03) * (1.0 - 0.28 * smoothstep(0.001, 0.003, wide) * (1.0 - smoothstep(0.5, 1.3, vAt.y * vSize.y / wide)));
-    // On a dark wall a white one would be the brightest thing in the room: there a gallery prints on grey.
-    s.tone *= mix(vec3(0.66, 0.64, 0.61), vec3(1.0), smoothstep(0.12, 0.45, uTone[${id("wall")}].g));
+    // Print is never sharper than the eye that looks at it. From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey
+    // lines still. And its paper has a tooth: from close by it is no even white, nor its ink an even black.
+    vec3 print = texture(uCard, uCell.xy + vAt * uCell.zw, -0.35).rgb;
+    print *= mix(vec3(1.0), print, 0.35 * smoothstep(0.002, 0.006, wide));
+    s.tone *= 1.13 * print + 0.08 * (uneven(vAt * vSize * 700.0, float(uWork)) - 0.5) * (1.0 - smoothstep(0.0005, 0.0015, wide));
     // Cut from foam board with a knife: its core is white, but duller than its face, and the cut has pressed the edge down a hair, light above and dark below.
     if (dot(N, uFacing) < 0.9) s.tone *= vec3(0.84, 0.82, 0.78) * (0.75 + 0.35 * N.y);
     else {
