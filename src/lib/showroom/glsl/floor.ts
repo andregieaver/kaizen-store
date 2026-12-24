@@ -101,8 +101,17 @@ Laid slabs(vec2 p, vec2 size, vec2 along) {
   return Laid(q - vec2(i, j) * size, size, along, vec2(i, j));
 }
 
-// How much of a dot that is w wide, its middle d off a line, the strip from a to b on this side of that line takes.
-vec2 strip(vec2 d, vec2 a, vec2 b, vec2 w) { return clamp((b - d) / w + 0.5, 0.0, 1.0) - clamp((a - d) / w + 0.5, 0.0, 1.0); }
+// How much of a dot that is w wide lies on this side of a line, its middle d inside of it. At rest many pictures, each a little beside the last, make a soft edge of it. A walk has one: there each dot
+// counts for less the further off it is, or a fine joint seen aslant is a row of dashes, dark where it runs along the dots' middles and pale where it runs between them.
+vec2 inside(vec2 d, vec2 w) {
+#ifdef STILL
+  return clamp(d / w + 0.5, 0.0, 1.0);
+#else
+  return smoothstep(-w, w, d);
+#endif
+}
+// And of the strip from a to b on this side of that line, d off it.
+vec2 strip(vec2 d, vec2 a, vec2 b, vec2 w) { return inside(b - d, w) - inside(a - d, w); }
 
 // A look at the floor's picture. On a walk there is one picture at a time, and the card gathers what lies along a dot that is seen flat. At rest each of many lies a little beside the last,
 // and together they gather it: one look as fine as a dot is wide is enough there, and none mixes in what lies beyond a joint, as the filter of a computer without a graphics card does.
@@ -273,6 +282,7 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   float foot = atFoot = near ? toWall(p.xz) : 9.0, dull = dustBy(foot);
   s.tone *= 1.0 - 0.13 * dull;
   s.rough = mix(s.rough, max(s.rough, 0.42), dull);
+  float given = 1.0;
   if (SMALL && near) {
     // Here and there its skin has crazed, in a net of lines as fine as hair.
     float net = abs(field(q * 19.0, 47.0) - 0.5) / (24.0 * dot_);
@@ -280,9 +290,11 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
     float way = walked(p.xz, foot) * (0.8 + 0.5 * patch_);
     vec2 left = marks(p.xz, 0.5 + 0.5 * patch_);
     s.tone = mix(s.tone * (1.02 - 0.10 * way), vec3(0.17, 0.165, 0.16), 0.8 * max(left.x, 0.0)) * (1.0 - 0.05 * left.y - 1.2 * min(left.x, 0.0));
-    // Its seal is whole in one place and worn in the next. And seen flat it shines, as every sealed floor does: a lit wall lies on it as a long soft glow.
-    s.rough = min(s.rough * (1.0 + 0.4 * way + 0.7 * left.y) * (0.95 + 0.3 * patch_) * (1.0 - 0.55 * smoothstep(0.62, 0.16, normalize(uEye - p).y)), 1.0);
+    given += 0.4 * way + 0.7 * left.y;
   }
+  // Its seal is whole in one place and worn in the next. And seen flat it shines, as every sealed floor does: a lit wall lies on it as a long soft glow. The small picture of a walk has to know that,
+  // too: it took the floor for twice as rough as it is, and the room beyond the passage lay on it as one pale patch until the visitor stood still.
+  if (near) s.rough = min(s.rough * given * (0.95 + 0.3 * patch_) * (1.0 - 0.55 * smoothstep(0.62, 0.16, normalize(uEye - p).y)), 1.0);
   // The saw's cuts share each room out, more or less evenly, and the passage was poured up to a joint at either end.
   vec4 room = uWalls[further ? 1 : 0];
   vec2 size = room.yw - room.xz, many = max(floor(size / 3.3 + 0.5), 1.0), panel = size / many;
@@ -314,7 +326,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   vec2 w = max((uRest > 0.5 ? WOOD ? 1.6 : 2.0 : 1.4) * sqrt(dx * dx + dy * dy), 1e-4);  // a joint is no sharper than a lens draws it
   float afar = near ? smoothstep(1.5, 5.0, distance(uEye, p)) : 1.0;  // the light on a floor seen flat veils what is under it: there more of it must stand against that
   vec4 lot = owns(l, 1), lot2 = owns(l, 2);
-  vec2 turn = vec2(lot.x < 0.5 ? -1.0 : 1.0, lot.y < 0.5 ? -1.0 : 1.0);
+  vec2 turn = 2.0 * step(0.5, lot.xy) - 1.0;
   if (MARBLE) turn.y = turn.x;  // turned half round its veins still run the way of all the others: turned over they would not
   vec2 at = mix(l.size - l.at, l.at, step(0.0, turn)), some = lot.zw;
   // No piece is drawn as sharply as the one beside it: in one the grain or the veins lie at the face, in the next they are planed and polished away.
@@ -407,9 +419,9 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   vec2 e = min(lies, l.size - lies), over = clamp(0.5 - e / w, 0.0, 0.5);
   s.tone = mix(s.tone, beside, over.x + over.y - 2.0 * over.x * over.y);
   // The joint, and the edges beside it, which are taken off a little: this piece's own, and across the joint the next one's.
-  vec2 out_ = mix(vec2(1.0), vec2(-1.0), step(l.at, l.size - l.at));
-  vec2 line = strip(e, -gap, gap, w), mine = strip(e, gap, gap + bevel, w), next = strip(e, -gap - bevel, -gap, w);
-  float seam = 1.0 - (1.0 - line.x) * (1.0 - line.y), side = min(1.0, max(mine.x + next.x, mine.y + next.y));
+  vec2 out_ = 1.0 - 2.0 * step(l.at, l.size - l.at);
+  vec2 from_ = inside(-gap - e, w), to_ = inside(gap - e, w), line = to_ - from_, mine = inside(gap + bevel - e, w) - to_, next = from_ - inside(-gap - bevel - e, w), both = mine + next;
+  float seam = 1.0 - (1.0 - line.x) * (1.0 - line.y), side = min(1.0, max(both.x, both.y));
   if (SOILED && chip > 0.0 && out_ == turn) seam = max(seam, smoothstep(chip, 0.7 * chip, length(e)));
   // And one in a dozen has cracked right through, where the ground under it gave way: a line as fine as hair, that wanders.
   if (SMALL && near && SOILED && lot.x * lot.y > 0.64) {

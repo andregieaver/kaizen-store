@@ -43,7 +43,8 @@ import { roofSky, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
 import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
-import { BRIGHT, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
+import { outerCorners, trianglesOf } from "./seams";
+import { BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
@@ -419,24 +420,23 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let hung: { work: PhotoWork; index: number; own: Record<string, THREE.IUniform>; shown: THREE.Texture | null }[] = [];
   let small: { map: THREE.DataArrayTexture; side: number; pen: CanvasRenderingContext2D } | null = null;
 
-  function shapeOf(pieces: readonly DrawnPiece[]): THREE.BufferGeometry {
-    const count = pieces.length * 4;
+  function shapeOf(pieces: readonly DrawnPiece[], outer: ReadonlyMap<DrawnPiece, readonly boolean[]>): THREE.BufferGeometry {
+    const cut = pieces.map((p) => trianglesOf(p, outer.get(p)!));
+    const count = cut.reduce((sum, { corners }) => sum + corners.length, 0);
     const [place, normal, at, light, disc, info, near, sides, beyond, askew] = [3, 3, 2, 2, 3, 1, 4, 2, 3, 3].map((n) => new Float32Array(count * n));
     const index: number[] = [];
-    // Which way a corner is moved to make a piece a hair larger than it is, or what lies behind shows as a thread of light where two pieces meet: how far is the vertex shader's to say.
-    const hair = (side: Triple, sign: number) => (long(side) > 0.05 ? sign / long(side) : 0);
+    let first = 0;
     pieces.forEach((p, i) => {
-      const n = cross(p.u, p.v);
-      const far = Math.hypot(...n) || 1;
+      const [n, across, up] = [cross(p.u, p.v), p.u, p.v].map(unit);
       const { lit } = p;
-      [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([s, t], k) => {
-        const v = i * 4 + k;
-        const [a, b] = [hair(p.u, 2 * s - 1), hair(p.v, 2 * t - 1)];
+      // Which way a corner is moved to make a piece a hair larger than it is (seams.ts): how far is the vertex shader's to say.
+      cut[i].corners.forEach(([s, t, a, b], k) => {
+        const v = first + k;
         const corner: Triple = [p.o[0] + p.u[0] * s + p.v[0] * t, p.o[1] + p.u[1] * s + p.v[1] * t, p.o[2] + p.u[2] * s + p.v[2] * t];
         place.set(corner, v * 3);
         if (p.work >= 0) askew.set(byHand(boxes[p.work], p.work, p.stuff, corner), v * 3);
-        beyond.set([p.u[0] * a + p.v[0] * b, p.u[1] * a + p.v[1] * b, p.u[2] * a + p.v[2] * b], v * 3);
-        normal.set([n[0] / far, n[1] / far, n[2] / far], v * 3);
+        beyond.set([across[0] * a + up[0] * b, across[1] * a + up[1] * b, across[2] * a + up[2] * b], v * 3);
+        normal.set(n, v * 3);
         at.set([p.at[0] + p.at[2] * s, p.at[1] + p.at[3] * t], v * 2);
         light.set([lit[0] + lit[2] * s, lit[1] + lit[3] * t], v * 2);
         disc.set([2 * s - 1, 2 * t - 1, p.hole], v * 3);
@@ -444,7 +444,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         near.set(p.near, v * 4);
         sides.set(sizeTold(p), v * 2);
       });
-      index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
+      index.push(...cut[i].triangles.map((k) => first + k));
+      first += cut[i].corners.length;
     });
     const shape = once(new THREE.BufferGeometry());
     for (const [name, values, n] of [["position", place, 3], ["normal", normal, 3], ["at", at, 2], ["light", light, 2], ["disc", disc, 3], ["info", info, 1], ["near", near, 4], ["size", sides, 2], ["beyond", beyond, 3], ["askew", askew, 3]] as const) shape.setAttribute(name, new THREE.BufferAttribute(values, n));
@@ -517,7 +518,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     };
     const add = (group: Group, some: DrawnPiece[], its?: Record<string, THREE.IUniform>) => {
       if (some.length === 0) return;
-      const shape = shapeOf(some);
+      const shape = shapeOf(some, outer);
       const paints = paintsOf(group, kind);
       const paint = (when: keyof typeof paints) => own((of) => paintsOf(group, of)[when], surface(wordsOf(kind, paints[when]), its));
       const put = (into: THREE.Scene, paint: THREE.Material, order: number) => {
@@ -556,9 +557,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       drawn.push({ mesh: put(scene, benchNear, 0), early: walked, walked, still: own(() => ["STILL"], benchPaint(wordsOf(kind, ["STILL"]))) });
       put(dullScene, benchNear, -1);
     };
+    const parts = covedOf(pieces).filter((p) => !unseen(p)), corners = outerCorners(parts), outer = new Map(parts.map((p, i) => [p, corners[i]]));
     /** Hangs one work, or with -1 the room itself. */
     const hang = (work: number, its?: Record<string, THREE.IUniform>) => {
-      const some = (work < 0 ? covedOf(pieces) : pieces).filter((p) => p.work === work && !unseen(p)).map((piece) => ({ piece, group: groupOf(piece, room.plan.rooms[0].h) }));
+      const some = parts.filter((p) => p.work === work).map((piece) => ({ piece, group: groupOf(piece, room.plan.rooms[0].h) }));
       for (const group of groups) add(group, some.filter((one) => one.group === group).map(({ piece }) => piece), its);
     };
     hang(-1);
