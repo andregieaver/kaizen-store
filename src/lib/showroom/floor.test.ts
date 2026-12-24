@@ -7,7 +7,7 @@ import { BLOCK, BLOCKS_LONG, BOARD, BOXES, CUTS, FLOOR, HERRINGBONE, MARBLES, SA
 import { BENCH_ASIDE, BENCH_HALF, benchesOf, FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
-import type { RoomOptions, Triple } from "./options";
+import type { FloorKey, RoomOptions, Triple } from "./options";
 import { amounts, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 
@@ -209,9 +209,100 @@ describe("the boxes in the floor", () => {
   });
 });
 
+const file = (name: string) => path.join(process.cwd(), "public/showroom/photo", name);
+const dots = async (name: string) => sharp(file(name)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+
+describe("a floor taken as a whole", () => {
+  type Picture = Awaited<ReturnType<typeof dots>>;
+  const plain = Float64Array.from({ length: 256 }, (_, v) => v / 255);
+  const linear = plain.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  const clamp = (v: number, least: number, most: number) => Math.min(most, Math.max(least, v));
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  /** What is a place or a way in the shader's lines is nothing here, and so is whatever is asked of it. */
+  const nowhere: object = new Proxy({}, { get: (_, key) => (key === Symbol.toPrimitive ? () => Number.NaN : nowhere) });
+  const between = (text: string, from: string, to: string) => {
+    const [start, end] = [text.indexOf(from), text.indexOf(to, text.indexOf(from))];
+    expect([start >= 0, end > start], `${from} ... ${to}`).toEqual([true, true]);
+    return text.slice(start, end).replace(/\/\/.*/g, "").replace(/\b(float|int|bool|vec[234]) (?=\w)/g, "let ");
+  };
+  const body = (head: string) => FLOOR.split(head)[1].split("\n}\n")[0];
+
+  /** The shader's own lines for a floor's pattern, run for thousands of pieces: each has chances of its own, and a dot of its own out of the picture. Of a colour one number is reckoned, so plain ones do. */
+  function comesTo(floor: FloorKey, channel: number, picture: Picture, pieces = 8_000): number {
+    let seed = 7;
+    const chance = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      const t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      const u = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((u ^ (u >>> 14)) >>> 0) / 2 ** 32;
+    };
+    const four = () => ((x, y, z, w) => ({ x, y, z, w, xy: { x, y }, zw: { x: z, y: w }, yz: { x: y, y: z } }))(chance(), chance(), chance(), chance());
+    const wave = () => mix(chance(), chance(), ease(chance()));
+    const { data, info } = picture;
+    const dot = (x: number, y: number, c: number, told: Float64Array) => told[data[(Math.floor(y) * info.width + Math.floor(x)) * info.channels + c]];
+    // What a much smaller picture tells of a place: all that lies round it, as one.
+    const small = new Map<string, number>();
+    const round = (x: number, y: number, c: number, told: Float64Array, side: number) => {
+      const [i, j] = [Math.floor(x / side), Math.floor(y / side)];
+      const known = small.get(`${i} ${j} ${c}`);
+      if (known !== undefined) return known;
+      const all = Array.from({ length: 400 }, (_, k) => dot(Math.min((i + ((k % 20) + 0.5) / 20) * side, info.width - 1), Math.min((j + (Math.floor(k / 20) + 0.5) / 20) * side, info.height - 1), c, told));
+      small.set(`${i} ${j} ${c}`, all.reduce((sum, v) => sum + v, 0) / all.length);
+      return round(x, y, c, told, side);
+    };
+    let [x, y] = [0, 0];
+    const tools: Record<string, unknown> = {
+      OAK: floor === "oak", WOOD: floor === "oak" || floor === "parquet", TILED: floor === "tiles", MARBLE: floor === "marble", SOILED: floor === "tiles" || floor === "marble", SMALL: true, near: true, uRest: 1,
+      ...Object.fromEntries(["p", "n", "q", "r", "qx", "qy", "rx", "ry", "dx", "dy", "mine", "across", "uEye", "uOwn", "uWalls", "uFloor"].map((name) => [name, nowhere])),
+      l: { at: nowhere, size: nowhere, along: nowhere, one: { x: 0, y: 0 } }, w: { x: 0.001, y: 0.001 }, dot_: 0.001, afar: 0, grain: 1,
+      vec2: () => nowhere, ivec2: () => nowhere, vec3: (...all: number[]) => all[all.length > 1 ? channel : 0],
+      mix, clamp, step: (edge: number, v: number) => (v < edge ? 0 : 1), smoothstep: (a: number, b: number, v: number) => ease(clamp((v - a) / (b - a), 0, 1)), mod: (a: number, b: number) => a - b * Math.floor(a / b),
+      ...Object.fromEntries((["min", "max", "abs", "floor", "exp", "sin", "cos"] as const).map((name) => [name, Math[name]])), exp2: (v: number) => 2 ** v,
+      // An owner's grey: how light it is and each of its colours are one number. And the filled knots and the pores are too small to count.
+      dot: (v: number) => v, length: () => 1000, distance: () => 8 * chance(),
+      own: chance, speck: chance, owns: four, drawn: four, specks: four, wave, field: () => mix(wave(), wave(), ease(chance())),
+      slabAt: () => {
+        const k = (3 + Math.floor(8 * chance())) % 9, [wide, high] = [MARBLES.wide / 3, MARBLES.high / 3];
+        return 2 * dot((k % 3 + 0.062 + 0.876 * chance()) * wide, (Math.floor(k / 3) + 0.062 + 0.876 * chance()) * high, channel, linear);
+      },
+      stoneAt: () => ((c) => (0.5 * c) / (1 - Math.abs(c)))(2 * clamp(dot(info.width * chance(), info.height * chance(), 0, plain), 0.052, 0.948) - 1),
+      seenAt: () => {
+        if (floor === "concrete") return { r: dot(info.width * chance(), info.height * chance(), 0, plain) };
+        [x, y] = [info.width * chance(), 256 * Math.floor(BOARD.rows * chance()) + 10 + 236 * chance()];
+        return { rgb: dot(x, y, channel, linear) };
+      },
+      textureLod: () => {
+        if (floor !== "concrete") return { rgb: round(x, y, channel, linear, 256) };
+        const [a, b] = [info.width * chance(), info.height * chance()];
+        return { rb: { x: round(a, b, 0, plain, 45), y: round(a, b, 2, plain, 45) } };
+      },
+    };
+    const names = Object.keys(tools);
+    const tileOf = new Function(...names, "whole", "pale", between(`${body("vec3 tileOf(vec3 whole, float grain, bool pale) {")};`, "vec3 stone", ";;"));
+    const words = floor === "concrete" ? between(body("void concreteFace("), "vec2 two = textureLod", "s.rough = min(") : `${between(body("void laidFace("), "vec4 lot = owns(l, 1)", "float worn;")}\ns.tone *= tone;`;
+    const piece = new Function("s", "tileOf", ...names, `${words}\nreturn s.tone;`);
+    const [whole, values] = [0.3, Object.values(tools)];
+    let sum = 0;
+    for (let i = 0; i < pieces; i += 1) {
+      Object.assign((tools.l as { one: object }).one, { x: Math.floor(100 * chance()), y: Math.floor(100 * chance()) });
+      sum += piece({ tone: whole, rough: 0.2, f0: 0.04 }, (one: number, _: number, pale: boolean) => tileOf(...values, one, pale), ...values) as number;
+    }
+    return sum / pieces / whole;
+  }
+
+  it("is the colour its owner chose, for that is what its light was reckoned with: no pattern makes it darker or paler", async () => {
+    const laid = LAID.filter((key) => !FLOORS[key].mirror), pictures = new Map(await Promise.all([...new Set(laid.map((key) => FLOOR_SCANS[key].file))].map(async (name) => [name, await dots(name)] as const)));
+    for (const floor of laid) {
+      for (const channel of [0, 1, 2]) {
+        const whole = comesTo(floor, channel, pictures.get(FLOOR_SCANS[floor].file)!);
+        expect(Math.abs(whole - 1), `${floor}, colour ${channel}: ${whole.toFixed(3)}`).toBeLessThan(0.02);
+      }
+    }
+  });
+});
+
 describe("the pictures floors are drawn from", () => {
-  const file = (name: string) => path.join(process.cwd(), "public/showroom/photo", name);
-  const dots = async (name: string) => sharp(file(name)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
 
   it("are there for every floor, and as fine as is seen of them", async () => {
     // What lies on a mirror is soft, and half as many dots tell it.

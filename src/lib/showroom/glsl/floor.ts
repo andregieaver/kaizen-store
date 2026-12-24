@@ -359,24 +359,32 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     float dark = TILED ? mod(l.one.x + l.one.y, 2.0) : MARBLE ? 0.0 : 1.0;
     vec2 gx = dx * turn, gy = dy * turn;
     if (SOILED) {
-      // Marble: slabs of one block. The next one of the same picture lies some steps off, is cut elsewhere and as often as not turned half round. Of each tile only a part of a slab is seen,
+      // Marble: the next slab of the same picture lies some steps off, is cut elsewhere and as often as not turned half round. Of each tile only a part of a slab is seen,
       // and it lies any way round.
       vec4 a_ = owns(l, 7);
-      bool upright = TILED && a_.x < 0.5;
-      vec2 k = TILED ? vec2(0.8, 1.6) : ${f(SLAB.shows)} * min(0.74 + 0.26 * lot2.z, 1.25 / l.size.x) / vec2(${f(SLAB.long)}, ${f(SLAB.wide)}), share = k * l.size;
-      if (upright) { at = at.yx; gx = gx.yx; gy = gy.yx; }
-      float i = l.one.x, j = l.one.y, which = TILED ? floor(${f(MARBLES.many)} * lot2.z) : ${WHICH_SLAB};
-      vec2 place = 0.062 + (0.876 - share) * some + at * k;
+      if (TILED && a_.x < 0.5) { at = at.yx; gx = gx.yx; gy = gy.yx; }
+      float i = l.one.x, j = l.one.y, which;
+      vec2 k;
+      if (TILED) { k = vec2(0.8, 1.6); which = floor(${f(MARBLES.many)} * lot2.z); }
+      else { k = ${f(SLAB.shows)} * min(0.74 + 0.26 * lot2.z, 1.25 / l.size.x) / vec2(${f(SLAB.long)}, ${f(SLAB.wide)}); which = ${WHICH_SLAB}; }
+      vec2 place = 0.062 + (0.876 - k * l.size) * some + at * k;
       // The same picture is met again within one look over a room, so in each slab its veins are bent their own way, and drawn at a size of their own: nobody finds one of them twice.
       if (MARBLE) place += vec2(0.037, 0.038) * sin(at.yx * vec2(7.6, 4.4) + 31.0 * some.yx) + 0.011 * sin(at.yx * vec2(19.0, 11.0) + 47.0 * some);
       vec3 a = slabAt(which, place, gx * k, gy * k);
       a += 0.65 * max(0.8 - a, 0.0);  // nor the few black spots by which one would know it. And light goes into marble and comes out again beside: no vein is as dark as ink
-      // They come from several blocks: one slab in five is all but empty, one in six has a single strong vein and little beside it, and of the tiles most are calm. They were sorted when they
-      // were laid, so one is hardly whiter than the next.
-      if (MARBLE && a_.x > 0.84) a = 0.616 + 0.4 * a - 0.9 * max(0.86 - a, 0.0);
-      tone = mix(vec3(1.0), a, TILED ? 0.15 + 0.7 * a_.y * a_.z : a_.y < 0.3 ? 0.3 : 0.5 + 0.6 * a_.z) * (1.0 + (TILED ? 0.24 : 0.09) * shade) * (1.0 - (TILED ? 0.08 : 0.03) * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / (TILED ? 0.992 : 1.044);
-      // Years of feet and mops have given them one polish, over the veins and nearly so from piece to piece: a wall's foot, a doorway and a dark panel stand in it whole.
-      s.rough *= (TILED ? 0.72 : 0.88) * exp2(0.7 * shine);
+      // Of the tiles most are calm.
+      if (TILED) tone = mix(vec3(1.0), a, 0.15 + 0.7 * a_.y * a_.z) * (1.0 + 0.24 * shade) * (1.0 - 0.08 * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / 0.992;
+      else {
+        // The slabs were sawn from four blocks, and those are unlike: half of them are calm, some are grey all through and clouded, some have the veins, now and then a single strong one, and one in
+        // ten is warmer. All of one block they were taken for a picture laid again and again.
+        float kind = a_.y, grey = step(abs(kind - 0.61), 0.11);
+        if (a_.x > 0.84) a = 0.616 + 0.4 * a - 0.9 * max(0.86 - a, 0.0);
+        tone = mix(vec3(kind < 0.5 ? 1.02 : 1.0), a, kind < 0.5 ? 0.22 : kind < 0.72 ? 0.45 : kind < 0.9 ? 0.72 : 0.35) * (kind > 0.9 ? vec3(1.0, 0.975, 0.93) : 1.0 - grey * vec3(0.16, 0.145, 0.13))
+          * (1.0 + (0.09 + 0.13 * grey) * (field(l.at * vec2(2.4, 3.6) + 61.0 * some, 35.0) - 0.5) + 0.1 * shade) / 0.973;
+      }
+      // Years of feet and mops have given the tiles one polish, over the veins and nearly so from piece to piece: a wall's foot, a doorway and a dark panel stand in it whole. The slabs were
+      // honed, as in most old museums: what they mirror is soft.
+      s.rough *= (TILED ? 0.72 : 2.1) * exp2(0.7 * shine);
       s.f0 *= 1.3;  // calcite bends light more than varnish does
       // An owner's black marble has white veins, as in the ordinary look (floors.ts): thin in one piece, thick in the next, and paler where they lie deeper in the stone. Nothing seeps out of
       // those, so they are only what stands out from the few centimetres round it. Of black tiles only such were taken as have none: a single one in a floor looks like a scratch.
@@ -399,13 +407,15 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     // Laid by hand, each a hair out of its place and askew, so no joint is quite as wide as the next. And here and there an edge has lost a splinter.
     vec4 off = owns(l, 23) - 0.5;
     lies += (TILED ? 0.0019 : 0.0014) * off.xy + 0.0036 * off.z * (l.at.yx - 0.5 * l.size.yx) * vec2(1.0, -1.0);
-    gap = vec2(TILED ? 0.0012 + 0.0010 * lot2.w : 0.0013);
+    gap = vec2(TILED ? 0.0012 + 0.0010 * lot2.w : MARBLE ? 0.0006 + 0.0004 * lot2.w : 0.0013);
     vec2 to = min(l.at, l.size - l.at);
     if (SMALL && near) gap += 0.004 * smoothstep(0.86, 1.0, wave((to.x < to.y ? l.at.y : l.at.x) * 21.0 + 60.0 * off.w, l.one.x + 2.0 * l.one.y));
-    // Grout is grey, darker where people walk, and nowhere quite one tone. Now and then a piece has lost a corner, and that was filled.
-    dirt = SOILED ? (TILED ? vec3(0.21, 0.20, 0.185) : vec3(0.16, 0.15, 0.135)) : 0.46 * dirt + 0.02;
-    if (SOILED) chip = TILED ? 0.05 * max(off.w - 0.16, 0.0) : 0.5 * max(off.w - 0.462, 0.0);
+    // Grout is grey, darker where people walk, and nowhere quite one tone; between slabs of marble it was mixed to the stone. Now and then a piece has lost a corner, and that was filled.
+    dirt = 0.46 * dirt + 0.02;
+    if (MARBLE) { dirt *= 0.87; chip = 0.5 * max(off.w - 0.462, 0.0); }
     if (TILED) {
+      dirt = vec3(0.21, 0.20, 0.185);
+      chip = 0.05 * max(off.w - 0.16, 0.0);
       vec3 whole = s.tone;
       s.tone = tileOf(whole, grain, dark < 0.5);
       beside = tileOf(whole, grain, dark > 0.5);
@@ -413,7 +423,10 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   }
   // Feet, mops and years: nowhere does a floor shine quite as it does a step further on, and least of all along the walls, where dust lies: pale on
   // black stone, grey on white. Of wood each board has it its own way along its length: what it mirrors changes at a joint, and there is no patch with an outline that no board has.
-  float worn = WOOD ? wave(l.at.x * 1.3 + 90.0 * some.x, l.one.x + 3.0 * l.one.y) : field(p.xz * 1.9 + uOwn, 3.0), off = atFoot = near ? toWall(p.xz) : 9.0, dull = dustBy(off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
+  float worn;
+  if (WOOD) worn = wave(l.at.x * 1.3 + 90.0 * some.x, l.one.x + 3.0 * l.one.y);
+  else worn = field(p.xz * 1.9 + uOwn, 3.0);
+  float off = atFoot = near ? toWall(p.xz) : 9.0, dull = dustBy(off), way = near ? walked(p.xz, off) * (0.45 + 0.8 * worn) : 0.0;
   s.tone = mix(s.tone * max(mix(vec3(1.0), tone, grain), 0.0), vec3(0.57, 0.555, 0.51), pale);
   // A dot on the edge of a piece takes some of the next one, too: the one picture there is on the move would show steps there.
   vec2 e = min(lies, l.size - lies), over = clamp(0.5 - e / w, 0.0, 0.5);
@@ -444,6 +457,12 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     if (TILED) rim *= 1.0 + 1.3 * exp(-45.0 * (e.x + e.y));  // most of all where four of them meet
     s.tone = mix(s.tone, dirt, (TILED ? 0.36 : 0.22) * rim);
     s.rough *= 1.0 + 0.8 * rim;
+  }
+  if (MARBLE && near) {
+    // The sealer was put on with a wide mop, in strokes that lap, and feet have taken it off again where they go.
+    vec2 m = mat2(2.345, -0.414, 0.414, 2.345) * p.xz;
+    vec2 lane = drawn(ivec2(floor(m.yy) + uOwn), 9).xy;
+    s.rough *= (0.81 + 0.22 * wave(0.46 * m.x + 40.0 * lane.x, 61.0) + 0.16 * lane.y - 0.12 * smoothstep(0.44, 0.5, abs(fract(m.y) - 0.5))) * (1.0 + 0.45 * way);
   }
   s.rough = min(s.rough * (0.9 + 0.2 * worn) * (1.0 + 0.9 * dull + (WOOD ? 0.0 : 0.25) * way), 1.0);
   if (WOOD) s.tone *= 1.02 - 0.07 * way;
