@@ -229,7 +229,7 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt, ow
   };
 }
 
-/** What silver behind glass gives back of the light, before the owner's own tint: glass is a little green. */
+/** What a mirror overhead gives back of the light, before the owner's own tint. It was silver behind glass, a little green, when the rooms' light was traced: the shader takes that off again (`BARE` in glsl/mirror.ts). */
 const SILVER: Triple = [0.9, 0.925, 0.905];
 /**
  * The mirror floor as it is seen: stone, or what is poured to look like it, under a clear coat polished until it mirrors. How much the coat throws back

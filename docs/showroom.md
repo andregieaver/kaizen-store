@@ -141,8 +141,9 @@ designs come later.
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
   look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
 - **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from mirror to
-  mirror, up to seven times, and only in rooms that have one. The ceiling is clear silvered glass, 4 mm thick, whose upper face gives a second, faint image, in panes
-  laid so that none at a wall is a sliver (`platesLaid()`). The floor is dark stone poured in one go under a clear coat: people took one that threw back all it was shown for the room's own picture upside down, and
+  mirror, up to seven times, and only in rooms that have one. The ceiling is of cassettes of polished aluminium, 60 by 120 cm,
+  laid so that none at a wall is a sliver (`platesLaid()`), each a hair out of true and a little bent, so that a work mirrored across a joint is broken there as in a lift. They are wiped, not clear, and end in a flat white
+  frame round the roof's opening, painted by the shader (`framed()`): judges took the clear glass it was first for a fault, the image cut off in the air. The floor is dark stone poured in one go under a clear coat: people took one that threw back all it was shown for the room's own picture upside down, and
   one laid in slabs for a drawing, so it has no joints. It mirrors a third of the light at one's feet and nearly all of it far off (`coatOf()`, `COATED` in `photo-look.ts`), and under the coat lie the stone's own light,
   in soft clouds a step or two wide, and the shadows on it (`stoneOf()`). What stands on the floor is sharp and clear in it; all is softer and paler the further it is from it (`ROUGH`, `HAZE`), and what is straight swims a little (`WAVES`).
   At rest the dots of four rows and columns look aside sixteen ways, others in each picture, and each look takes in as much as lies between it and the next, so that softness shows neither as grain nor as strokes.
