@@ -98,6 +98,8 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   lens: "Kameraets mørkere hjørner og fine korn",
   skylight: "Glass i taket",
   skylights: { clear: "Klart", tinted: "Tonet" },
+  roof: "Takvindu",
+  roofs: { large: "Store ruter", narrow: "Smale ruter" },
   windows: "Vinduer og hage",
   windowsHint: "Glass fra gulv til tak, med en hage utenfor. Verkene flyttes til veggene som er igjen.",
   glass: {

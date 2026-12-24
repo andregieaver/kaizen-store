@@ -4,6 +4,7 @@
 // until it mirrors: a third of the light at one's feet and nearly all of it far off, and under that lie the stone's own light and shadow. No cassette
 // hangs quite true, no mirror is quite flat, and people have walked on the floor since it was last wiped.
 
+import { MARKS } from "../marks";
 import { COATED, LAID } from "../photo-look";
 import { LEDGE } from "../solid";
 import { SKY_IN_MIRROR } from "./sky";
@@ -16,13 +17,15 @@ export const PLATES = [0.6, 1.2] as const;
 /** The room's light was traced with the breath of green that silver behind glass has (`SILVER` in photo-look.ts): so much of each colour makes it bare metal. */
 const BARE = [1, 0.973, 0.994];
 /** How far out of true a cassette hangs at most, each way, as a slope: a fifth of a degree. The next one leans the other way, so that none lies in line with its neighbour by chance. */
-export const LEAN = { least: 0.0012, most: 0.0034 };
+export const LEAN = { least: 0.0012, most: 0.0042 };
 /** How steep one that bellies is at its edge, how steep the long wave is that its sheet was rolled with, and those from hanging by its edges. */
-const BELLY = 0.0022;
+const BELLY = 0.004;
 const ROLLED = 0.0011;
 const HANGS = 0.0005;
 /** Round the opening in the roof the cassettes end in a flat frame so wide, in metres: without one what they show broke off in the air, and looked like a mistake in the picture. */
 export const FRAMED = 0.035;
+/** And how wide the gap is that is left between that frame and the last cassette. */
+const GAP = 0.009;
 /** How steep the waves are that a floor sets in when it is poured, an arm to a step long: what is straight in the room swims a little in it. */
 export const WAVES = 0.002;
 /**
@@ -38,12 +41,15 @@ const WALKED = 0.002;
 /** So much of what the floor mirrors goes far astray in its coat: where a thing stands on it that light still finds the thing, and further off, by so much a metre, all the room. */
 const HAZE = { most: 0.3, metre: 0.45 };
 /**
- * How thick the film lies that a mop leaves, and how thick a mark: as the share of a look straight down that ends in it. The flatter one looks, the more of it there is in the way.
- * Dust shows itself. The grease of a sole does not: it throws what it is shown a good way aside, by such a slope, so a mark is seen against the light and hardly elsewhere.
+ * How thick the film lies that a mop leaves: as the share of a look straight down that ends in it. The flatter one looks, the more of it there is in the way. Dust shows itself.
+ * The grease of a sole does not: it throws what it is shown a good way aside, by such a slope, so a mark is seen against the light and hardly elsewhere. How much of it a mark throws so is the
+ * same from near and from far: with as much more as the film has, the marks in the next room lay as dark dashes over the pool of light that is mirrored there.
  */
 const FILM = 0.06;
-const MARKED = 0.3;
+const MARKED = 0.4;
 const SMEARS = 0.05;
+/** By how much of the light one cassette at most throws back less than another. The mean of them all is the metal's. */
+const UNLIKE = 0.07;
 /** So much of what polished metal mirrors is a pale veil: it is wiped, never clear. */
 const MILKY = 0.025;
 /** Up to a wall no mop goes: what is left there darkens the floor's last two fingers' breadths by so much at its edge. */
@@ -215,7 +221,7 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
     made.dust = (0.32 * veil + stoneOf(p.xz, c)) * (1.0 - ${f(UNWIPED)} * exp(-max(off, 0.0) * 60.0));
     made.spreads = ROUGH_FLOOR + ${f(WALKED)} * worn.z;
     if (rest) {
-      float smeared = step(fract(13.0 * r.x) * max(c, 0.16), ${f(MARKED)} * worn.y * worn.z);
+      float smeared = step(fract(13.0 * r.x), ${f(MARKED)} * worn.y * worn.z);
       lean += strays(mix(made.spreads, ${f(SMEARS)}, smeared), r);
       // No lamp that a mark finds may stay as a white dot.
       made.soft = 0.3 * smeared;
@@ -230,7 +236,8 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
 #else
     vec2 line = onLine(to, ${f(JOINT)}, foot), bend = onLine(to, ${f(JOINT + BEND)}, foot) - line;
 #endif
-    float seam = max(line.x, line.y), bent = min(max(bend.x, bend.y), 1.0 - seam);
+    // Round the opening the last of them ends in a gap as wide as a finger, before the frame there: by that one sees where the mirror ends, and with it what stands in it.
+    float seam = max(max(line.x, line.y), onLine(vec2(toOpening(p.xz) - ${f(FRAMED)}), ${f(GAP)}, foot).x), bent = min(max(bend.x, bend.y), 1.0 - seam);
     if (rest) {
       // Where a sheet bends up into the joint it shows what lies across it. Of one that ends towards the eye that is hidden, and the next one's is seen.
       // It is round there, so a lamp glints along a stretch of it and not at one spot.
@@ -240,8 +247,8 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
       // No lamp that one finds may stay as a white dot there, nor the strips along the walls as a row of dashes.
       made.soft = 0.5 * bent;
     }
-    // The frame round the opening stands a finger's breadth proud: beside it the metal shows its flank, and that is dark.
-    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (1.0 - 0.6 * min(1.0, 0.006 / foot.x) * smoothstep(${f(FRAMED + 0.008)} + foot.x, ${f(FRAMED + 0.002)}, toOpening(p.xz)));
+    // And no two sheets came off the mill alike: each throws back a breath more or less than the next.
+    made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (1.0 + ${f(UNLIKE)} * (0.5 - speck(vec3(q / PANE, 51.0))));
     made.dust = vec3(0.32 * veil);
 #ifndef STILL
     // On the move no ray looks for what a bend shows: walls, most of all.
@@ -254,6 +261,18 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   made.n = normalize(n + vec3(lean.x, 0.0, lean.y));
   return made;
 }
+#if defined(GLOSS) || defined(STILL) && !defined(WALLS) && !defined(WORK)
+// The duct up a wall, or the cable (loose in paint.ts), where a mirror shows it: a line that goes on overhead and is broken at each joint. On a white wall by day there is little else by which one sees
+// that what hangs there is a mirror and no matt grey board. d: the way of the look.
+void looseMet(inout Face s, vec3 p, vec3 n, vec3 d, float wide) {
+  vec4 room = wallsAt(p), run = uMarks[${MARKS} + int(uDoor.x > 0.0 && p.z < uDoor.w + 0.001)];
+  vec3 a = vec3(n.z, 0.0, -n.x), off = p - run.xyz;
+  if (abs(dot(off, n)) + 0.2 * abs(dot(off, a)) > 0.012 || off.y < 0.0) return;
+  loose(s, -d, n, a, vec2(dot(off, a), off.y), run.w, wide);
+  // Its flank has the more light the more it is turned to the room's middle (comes).
+  s.tone *= 1.0 + 0.06 * dot(vec3(room.x + room.y, 0.0, room.z + room.w) - 2.0 * p, s.n - n);
+}
+#endif
 #ifdef BEADS
 // The strips on the ledge, seen in the ceiling, are finer than a dot. On a walk a dot has one look, and that met one here and missed it there: a string of beads. So each look that comes down
 // along a wall is told how much of it they take, met or not: they lie .04 off the wall in lengths of two metres or so, and between two of them a hand's breadth is dark (solid.ts, taped in lamps.ts).
