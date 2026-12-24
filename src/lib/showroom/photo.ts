@@ -45,7 +45,7 @@ import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
 import { outerCorners, trianglesOf } from "./seams";
 import { SHINES, signOf } from "./signs";
-import { BRIGHT, cross, leafOf, LEDGE, LEVER, long, STUFFS, unit } from "./solid";
+import { BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
