@@ -929,7 +929,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   const opened = performance.now();
   let kept: THREE.Texture | null = null; // the ordinary look's last picture, until the photoreal one draws its first
   function readyIf(late = false) {
-    if (!whole || (!late && photo.due())) return;
+    if (!whole || (!late && photo.awaited())) return;
     const enter = () => {
       entered = true;
       resolveReady();

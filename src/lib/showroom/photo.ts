@@ -41,6 +41,7 @@ import * as S from "./photo-shaders";
 import { roofSky, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
+import { cardName } from "./room-timed";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, standNumbers, widensFor } from "./straight";
@@ -95,8 +96,8 @@ const ROUND_GAP = 250;
 const TURN = 40;
 const STANDS = 150;
 const WAITS = 1200;
-/** Whoever has the short programs of the look within so many milliseconds has its first long ones within some three seconds. */
-const QUICK = 500;
+/** Whoever has the short programs of the look within so many milliseconds has its first long ones soon as well. An Apple device is hardly longer over those, any other many times as long. */
+const QUICK = { apple: 1500, others: 500 };
 /** The small picture of what a dull floor mirrors is written in whole numbers (glsl/dull.ts). */
 const PACKED = { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
 
@@ -544,6 +545,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   for (const [name, n] of Object.entries({ position: 3, uv: 2, normal: 3, at: 2, light: 2, disc: 3, info: 1, near: 4, size: 2, beyond: 3, askew: 3 })) triangle.geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * n), n));
   triangle.geometry.getAttribute("position").array.set([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
   const later = (time: number) => new Promise((go) => setTimeout(go, time));
+  let link = () => {};
+  const linked = new Promise<void>((yes) => (link = yes));
   /**
    * Uses a program for the first time, for a single dot. Only then does the graphics card make its own code of it, and nothing new is shown
    * meanwhile: on a Mac for a second, when the look came on with all of its programs at once. So each is used by itself before the look needs
@@ -551,6 +554,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
    * picture alone: this one is as the real ones are.
    */
   async function use(material: THREE.Material, lot: number) {
+    if (lot === 0) link();
     const { DULL, STILL, MIRRORS } = (material as THREE.RawShaderMaterial).defines;
     const edges = moving?.samples ?? plan.edges(renderer.getDrawingBufferSize(size).x * size.y);
     // What the room looks like from its middle has no smoothed edges (lookRound).
@@ -1263,10 +1267,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       () => void (coming = null),
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
-  const began = performance.now();
-  const passes = (setup.leads() ? Promise.resolve() : setup.first).then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const begun = setup.leads() ? Promise.resolve() : setup.first;
+  const passes = begun.then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
-  const quick = Promise.race([passes.then(() => performance.now() - began < QUICK), later(QUICK).then(() => false)]);
+  const quick = begun.then(() => {
+    const most = QUICK[/Metal|Apple/.test(cardName(renderer)) ? "apple" : "others"], since = performance.now();
+    return Promise.race([passes.then(() => performance.now() - since < most), later(most).then(() => false)]);
+  });
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {
     const answer = await fetch(`${setup.light}/room.json`);
@@ -1318,6 +1325,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     /** Done once it is known which room the light was traced for (`fits`), which is long before it can be drawn. */
     known,
     quick,
+    /** Done once the programs it comes on with are made, and have only to be used for the first time. */
+    linked,
     /** Whether it is on only once it mirrors all it is to mirror, which takes programs that a computer is long about. */
     waits,
     ready,
