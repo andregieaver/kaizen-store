@@ -22,6 +22,19 @@ vec3 askew(vec3 p, vec3 n, bool outer) {
 }
 `;
 
+/** What stands in the roof between the ceiling and the glass: the plaster of the well, and the metal of the bars. By day the light comes from over it all. */
+export const ALOFT = /* glsl */ `
+// The well is brightest at the glass, and loses half of that on the way down.
+void wellFace(inout Face s, vec3 p) { if (uSunLit.g > 0.0) s.tone *= 1.0 - 0.5 * smoothstep(0.06, 0.3, uHigh.x - p.y); }
+// Bars bought black are of anthracite paint, a little brown, with dust on it: one as black as the lamps under it would stand against the sky like a hole. Their sides are lit as the well is,
+// most of all the edge right under the glass; what looks down has only the light of the room.
+void barFace(inout Face s, vec3 p, vec3 n) {
+  if (s.tone.g < 0.3) s.tone = vec3(0.058, 0.052, 0.045);
+  float down = uHigh.x - p.y;
+  if (abs(n.y) < 0.5 && uSunLit.g > 0.0) s.tone *= 1.25 - 0.7 * smoothstep(0.01, 0.09, down) + 0.6 * step(down, 0.01);
+}
+`;
+
 const LATE = /* glsl */ `
 // After sunset: deepest straight up, twice as light at the slant a visitor sees most of it, violet lower down all round, and what is left of the day where the sun went. toGlow: how near to that a look goes, from 0 to 1. The sun
 // went on to the left since the day's pictures, so a room seen from its near end has the roof's one side darker than the other.
@@ -103,8 +116,8 @@ vec3 cloudySky(vec3 d) {
     // No dusk is of one blue: a broad veil lies over it, the high clouds once more, too blurred to be known.
     c = lateSky(d) * (0.86 + 0.4 * smoothstep(0.1, 0.6, textureLod(uClouds, at * 0.13 - 0.5 * uDrift.zw, 5.5).b));
   } else {
-    // What veils the sun lies before it, thin and wide, and lights up round it.
-    c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), 0.62 * max(highAt(at), min((3.0 * uHazy - 0.36) * near, 1.4)));
+    // What veils the sun is thickest before it, lights up round it, and goes on thinly over all of the sky.
+    c = mix(openSky(up, toSun), vec3(0.97, 0.99, 1.04) * (0.40 + 0.8 * near), max(0.62 * max(highAt(at), min((3.0 * uHazy - 0.36) * near, 1.4)), 0.9 * uHazy - 0.11));
   }
   heapsAt(at, late ? 0.0 : 0.6 * smoothstep(0.92, 0.995, toSun), soft, much, light, deep);
   // How much was measured by its colour. By day a cloud is twice as bright as the blue behind it, so where it looks half white it hides no more than a third.
@@ -118,7 +131,7 @@ vec3 cloudySky(vec3 d) {
       continue;
     }
     // Its thin edge lets the sun through, most where the sun stands behind it; its heart is grey underneath.
-    float stops = 2.1 * l - 0.7 * smoothstep(0.6, 1.0, h) + near * (0.7 + 0.9 * (1.0 - a)) + 0.25 * (1.0 - a);
+    float stops = (2.4 - 1.6 * uHazy) * l - 0.7 * smoothstep(0.6, 1.0, h) + near * (0.7 + 0.9 * (1.0 - a)) + 0.25 * (1.0 - a);
     vec3 cloud = mix(vec3(0.92, 0.95, 1.07), vec3(1.02, 1.0, 0.97), smoothstep(-0.8, 0.5, stops)) * (0.40 * exp2(stops) + 0.13);
     // Against the light a thin edge is brighter than the sky beside it, never a dark line.
     c = mix(c, max(cloud, c * (0.7 + 0.5 * near) * (1.0 - a * a)), a);
@@ -129,12 +142,23 @@ vec3 cloudySky(vec3 d) {
   c += vec3(1.0, 0.96, 0.88) * (2.0 * exp((toSun - 1.0) * 260.0 / (0.28 + 6.0 * uHazy)) + 1500.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);
   return c * uSkyLit;
 }
+// And by day as a photograph of the room has it, through a place on an opening. c: the sky there; at: where it is, from the opening's middle (0) to its edges (1).
+// Two panes, four faces: a look that slants meets more of the room in them and less of the sky. What it meets is the well, bright with day; a steep one meets the floor.
+// A camera open for the room would show all of it as one white. Who photographs rooms lays a second picture into the roof, taken darker: the brighter the sky, the more it is held back. held: to how
+// much of what it was. And no opening is of one white: towards the sun the clouds are thinner and the dust on the glass lights up, and away from it there still is a little sky to be seen.
+vec3 daySeen(vec3 c, vec3 d, vec2 at, out float held) {
+  float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
+  c = min(c, vec3(200.0)) * uBare * past + max(1.5 - 1.2 * abs(d.y), 0.4) * (1.0 - past) * uUsual * vec3(1.0, 0.99, 0.96);
+  float bright = max(c.r, max(c.g, c.b)) * uShows / 0.8;
+  held = pow(1.0 + bright * bright, -0.3);
+  return c * held * exp2(0.3 + 1.3 * dot(at, normalize(uSunWay.xz)));
+}
 `;
 
 /** The live sky's own numbers and clouds, for a shader that has all else of it: a mirror shows the sky as the roof's glass does (`mirror.ts`). */
 export const SKY_IN_MIRROR = /* glsl */ `
 uniform sampler2D uClouds;
-uniform float uAge, uBare;
+uniform float uAge, uBare, uShows;
 uniform vec4 uDrift;
 // How wide a dot is on the clouds is not known in the middle of a ray's way: they are read at one fineness.
 vec4 cloudsAt(vec2 at, float soft) { return textureLod(uClouds, at, 0.7 + soft); }
@@ -195,7 +219,7 @@ vec2 dirtAt(vec2 at, float wide) {
   silt = max(silt, 0.8 * blot * (0.3 + 1.2 * fine) * exp(-min(side, top) / 0.006));
   vec2 pane = floor((at + vHalf.xy) / vHalf.xz);
   float film = (0.03 + 0.07 * speck(vec3(pane, 17.0))) * (0.4 + 1.2 * noise(vec3(at * 2.1, 8.0)));
-  film += 0.11 * tracks * smoothstep(0.42, 0.9, noise(vec3(at.y * 14.0, at.x * 1.3, 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
+  film += 0.075 * tracks * smoothstep(0.5, 0.95, noise(vec3(at.y * 27.0, at.x * 1.9, 9.0))) * (0.25 + 0.75 * exp(-low / 0.5));
   if (wide < 0.012) for (int k = 0; k < 2; k++) {
     vec2 cell = at * (k == 0 ? 26.0 : 61.0) + float(k) * 7.3, i = floor(cell), o = fract(cell) - 0.5;
     float any = speck(vec3(i, 11.0 + float(k * 10))), round_ = 0.05 + 0.14 * speck(vec3(i, 12.0 + float(k * 10)));
@@ -203,7 +227,8 @@ vec2 dirtAt(vec2 at, float wide) {
     // More of them here than there, as the last shower left them.
     film += any > 0.78 + 0.22 * noise(vec3(at * 2.3, 15.0)) ? 0.15 * smoothstep(0.012, 0.004, wide) * smoothstep(1.15, 0.9, r) * (0.3 + 0.7 * smoothstep(0.4, 0.95, r)) : 0.0;
   }
-  return clamp(vec2(film, silt), 0.0, 0.92);
+  // However much lies there, some light comes through and round it.
+  return clamp(vec2(film, 0.8 - 0.8 * exp(-1.3 * silt)), 0.0, 0.92);
 }
 // The few leaves that lie on it, most of them where the water left them, and never two together: those would be a bird. How much of one covers a place, thickest along its rib.
 float leafAt(vec2 at, float wide) {
@@ -232,24 +257,20 @@ in vec2 vAside;
 flat in vec3 vHalf;
 out vec4 outColor;
 uniform vec3 uEye;
-uniform float uBare, uUsual, uHeld;  // uBare: how many times brighter the sky itself is than what mirrors it shows; uHeld: less the darker the walls are (cameraFor)
+uniform float uBare, uUsual, uHeld, uShows;  // uBare: how many times brighter the sky itself is than what mirrors it shows; uHeld: less the darker the walls are (cameraFor); uShows: how bright light of one comes out
 ${SKY_LIVE}
 ${ON_GLASS}void main() {
   vec3 d = normalize(vPlace - uEye);
-  vec3 c = min(cloudySky(d), vec3(200.0));
+  bool day = uSunLit.g > 0.0;
+  float held = 1.0;
+  vec3 c = cloudySky(d);
+  // No pane lets through quite what the next one does: one was cleaned last week, and one is newer than the others.
+  if (day) c = daySeen(c, d, vAside / vHalf.xy, held) * mix(vec3(1.0), vec3(0.80, 0.83, 0.855), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), 23.0)));
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), leaf = leafAt(vAside, 0.5 * wide);
-  // Lit from below they would be stripes across a dark sky, and against a white one they are what shows that there is glass.
-  tracks = uSunLit.g <= 0.0 ? 0.12 : 2.0;
+  // Lit from below they would be stripes across a dark sky.
+  if (!day) tracks = 0.12;
   vec2 dirt = dirtAt(vAside, 0.5 * wide);
-  if (uSunLit.g > 0.0) {
-    // Two panes, four faces: a look that slants meets more of the room in them and less of the sky. What it meets is the well, bright with day; a steep one meets the floor.
-    float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
-    c = c * uBare * past + max(1.5 - 1.2 * abs(d.y), 0.4) * (1.0 - past) * room * vec3(1.0, 0.99, 0.96);
-    // No opening in a roof is of one white. Towards the sun a cloud is thinner and the dust on the glass lights up, and away from it a photograph still shows a little sky.
-    // Nor does a pane let through quite what the next one does: one was cleaned last week, and one is newer than the others.
-    c *= exp2((0.3 + 1.2 * uHazy) * dot(vAside / vHalf.xy, normalize(uSunWay.xz))) * mix(vec3(1.0), vec3(0.62, 0.66, 0.69), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), 23.0)));
-  }
   // Against the light dust is a grey veil, silt brown, and a leaf lets a little through. By lamplight they are paler than what is behind them, for they have the light of the room.
   // It is laid on in pressed light, as a film takes it: reckoned in plain light a sky many times as bright as paper would shine through all of it.
   c /= room + max(c.r, max(c.g, c.b));
@@ -261,6 +282,7 @@ ${ON_GLASS}void main() {
   vec2 there = toBars(vAside + d.xz / max(d.y, 0.15) * 0.018);
   float in_ = min(there.x, there.y) - ${f(GLAZING.gasket / 2 + 0.004)};
   c *= mix(vec3(0.80, 0.95, 0.90), vec3(1.0), smoothstep(0.0, 0.010, in_));
-  c = mix((uSunLit.g > 0.0 ? vec3(0.05, 0.05, 0.052) : vec3(0.020, 0.017, 0.013)) * room, c, smoothstep(-0.7 * wide, 0.7 * wide, in_));
-  outColor = vec4(c, 1.0);
+  c = mix((day ? vec3(0.05, 0.05, 0.052) : vec3(0.020, 0.017, 0.013)) * room, c, smoothstep(-0.7 * wide, 0.7 * wide, in_));
+  // The fourth number is for the lens alone: how many times as bright as it is shown the sky is (film.ts).
+  outColor = vec4(c, 1.0 / held);
 }`;

@@ -115,12 +115,13 @@ uniform vec4 uMirror[2];             // the mirror floor and the mirror ceiling:
 const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
 
 ${PLATES_LIE}${SKY_IN_MIRROR}
-// The sky by way of a mirror: with its clouds, and past the two panes of the roof (sky.ts, PANE_FRAGMENT).
-vec3 skySeen(vec3 d) {
+// The sky by way of a mirror: with its clouds, and as the pane at p shows it (sky.ts).
+vec3 skySeen(vec3 p, vec3 d) {
   vec3 c = cloudySky(d);
   if (uSunLit.g <= 0.0) return c;
-  float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
-  return c * uBare * past + 0.7 * (1.0 - past) * uUsual;
+  vec4 roof = uRoof[uDoor.x > 0.0 && p.z < uDoor.w ? 1 : 0];
+  float held;
+  return daySeen(c, d, (p.xz - roof.xy) / roof.zw, held);
 }
 
 #ifdef GARDEN
