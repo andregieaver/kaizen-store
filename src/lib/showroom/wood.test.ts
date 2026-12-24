@@ -74,9 +74,10 @@ describe("the passage's black lacquer", () => {
   });
 
   it("is satin overhead, and shows no picture there: only how light it is where the look goes, and far less of that than the sides", () => {
-    // From what is duller than this no ray goes on while the visitor walks.
-    expect(LID.rough).toBeGreaterThan(Number(/plain = uRest < 0\.5 && \(!SENDS \|\| rough > ([\d.]+)/.exec(PHOTO_FRAGMENT)![1]));
     const { rough, mirrors } = madeOf(room({ passage: "black" })).lacquer;
+    // By this it is told from the sides, which rays look into the room from.
+    const duller = Number(/bool lid = [^;]+ rough > ([\d.]+);/.exec(PHOTO_FRAGMENT)![1]);
+    expect([LID.rough > duller, rough < duller]).toEqual([true, true]);
     const body = /float sends\(float f0, float rough, float c\) \{\n([\s\S]+?)\n\}/.exec(PHOTO_FRAGMENT)![1].replace("float a", "const a");
     const sends = (roughness: number, c: number) => new Function("f0", "rough", "c", "pow", body)(mirrors, roughness, c, Math.pow) as number;
     for (const c of [0.05, 0.12, 0.2, 0.5, 1]) expect(LID.sends * sends(LID.rough, c), `seen ${c} straight on`).toBeLessThan(0.45 * sends(rough, c));
