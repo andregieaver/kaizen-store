@@ -17,6 +17,7 @@ import {
   isSold,
   mixColours,
   pictureSteps,
+  plaquePrice,
   roomChoices,
   resized,
   roomSettings,
@@ -414,6 +415,17 @@ describe("how a work hangs", () => {
     expect(sizeWords({ widthCm: 1200, heightCm: 2000 }, "nb-NO")).toBe("1200 × 2000 cm");
     expect(sizeWords({ widthCm: 29.7, heightCm: 42 }, "not a locale")).toBe("29.7 × 42 cm");
     expect(sizeWords(null, "en-GB")).toBe("");
+  });
+
+  it("says on its plaque what it costs as every price of the store is written: with the decimals of a whole amount, or without where the store leaves them off (D429)", () => {
+    const m = { fromPrice: "From", freeGift: "Free" }, plain = (text: string) => text.replace(/\s/g, " ");
+    const says = (amountMinor: number, decimals?: "always" | "hide_whole", from = false) => plain(plaquePrice({ amountMinor, currency: "NOK", decimals }, from, m, "nb-NO"));
+    for (const kept of [undefined, "always"] as const) expect(says(79000, kept)).toBe("790,00 kr");
+    expect(says(79000, "hide_whole")).toBe("790 kr");
+    expect(says(79050, "hide_whole")).toBe("790,50 kr");
+    expect(says(79000, "hide_whole", true)).toBe("From 790 kr");
+    expect([says(0), says(0, "hide_whole", true)]).toEqual(["Free", "From 0 kr"]);
+    expect(plain(plaquePrice({ amountMinor: 0, currency: "NOK", free: false }, false, m, "nb-NO"))).toBe("0,00 kr");
   });
 });
 

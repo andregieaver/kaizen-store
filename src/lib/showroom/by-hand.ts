@@ -25,8 +25,10 @@ export const DEEPER = 0.007;
 export const GROWS = { from: 0.6, to: 1.6, wide: 0.03 };
 /** But works that belong together may hang two centimetres apart (`HUNG_CLOSE`): of the wall between it and the next one a frame takes at most this share, so three quarters of it are left. */
 const TAKES = 1 / 8;
-/** Labels are stuck on foam board so thick, in metres: thicker than the light was reckoned with (`CARD`), which is no less so for a millimetre and a half. */
-export const BOARD = 0.0045;
+/** Labels are printed on board so thick, in metres: thinner than the light was reckoned with (`CARD`), which is no less so for a millimetre. */
+export const BOARD = 0.0016;
+/** Taped to its wall nearer one end, a label's face is so far off that in its middle, and for each centimetre towards the loose end by this many percent more: no shadow under one is an even line. */
+export const STANDS = { off: 0.0022, more: 6 };
 /** And so far a label is off its place, up or down and to either side, at most. */
 export const BY_EYE = 0.004;
 

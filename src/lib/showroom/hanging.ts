@@ -127,6 +127,8 @@ export interface StandView { focal: number; safeWidth: number; safeHeight: numbe
 export interface Rect { x0: number; x1: number; z0: number; z1: number }
 export interface Segment { x0: number; z0: number; x1: number; z1: number }
 export interface WorkHit { index: number; t: number }
+/** Something flat beside a work on its wall: its middle from the work's own, to the right and up, and how wide and high it is. */
+export interface Beside { x: number; y: number; w: number; h: number }
 export interface FloorHit extends Point { t: number }
 export interface Heading extends Point { yaw: number }
 export interface RoundedPath { length: number; at: (distance: number) => Heading; points: Point[] }
@@ -694,22 +696,30 @@ export function sees(plan: FloorPlan, from: Vec3, to: Vec3): boolean {
   return true;
 }
 
-/** The work a ray from the eye lands on, or null. `origin` and `direction` are {x, y, z}. */
-export function workAt(plan: HangingPlan, origin: Vec3, direction: Vec3, reach = 0.04): WorkHit | null {
-  let best: WorkHit | null = null;
+/**
+ * The work a ray from the eye lands on, or null. `origin` and `direction` are {x, y, z}. `label`: where each work's label hangs. One is as good as its work to whoever points at it; but where works
+ * hang close, a work goes before the label of the next.
+ */
+export function workAt(plan: HangingPlan, origin: Vec3, direction: Vec3, reach = 0.04, label?: (index: number) => Beside): WorkHit | null {
+  let best: WorkHit | null = null, byLabel: WorkHit | null = null;
   for (const p of plan.placements) {
     if (!p) continue;
     const facing = direction.x * p.nx + direction.z * p.nz;
     if (facing >= -1e-6) continue;
     const t = ((p.x - origin.x) * p.nx + (p.z - origin.z) * p.nz) / facing;
     if (t <= 0 || (best && t >= best.t)) continue;
+    const beside = label?.(p.index);
     const hit = { x: origin.x + direction.x * t, y: origin.y + direction.y * t, z: origin.z + direction.z * t };
     // Along the wall, left to right: the turned x axis is (cos yaw, 0, -sin yaw).
     const along = (hit.x - p.x) * Math.cos(p.yaw) - (hit.z - p.z) * Math.sin(p.yaw);
-    if (Math.abs(along) > p.w / 2 + reach || Math.abs(hit.y - p.y) > p.h / 2 + reach) continue;
-    if (sees(plan, origin, hit)) best = { index: p.index, t };
+    const on = ({ x, y, w, h }: Beside) => Math.abs(along - x) <= w / 2 + reach && Math.abs(hit.y - p.y - y) <= h / 2 + reach;
+    const itself = on({ x: 0, y: 0, w: p.w, h: p.h });
+    if (!itself && (byLabel || !beside || !on(beside))) continue;
+    if (!sees(plan, origin, hit)) continue;
+    if (itself) best = { index: p.index, t };
+    else byLabel = { index: p.index, t };
   }
-  return best;
+  return best ?? byLabel;
 }
 
 /** The point of the floor a ray from the eye lands on, where it can be seen, or null. */

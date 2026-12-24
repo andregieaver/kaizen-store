@@ -256,7 +256,7 @@ describe("a label's card", () => {
       expect(clay[i]).toBeLessThan(0.99);
     });
     // Its lettering is laid over that card, and is as light where a mirror finds it as where it is looked at.
-    const [itself, mirrored] = [/s\.tone \*= ([\d.]+) \* print/, /o\.tone \*= ([\d.]+) \* textureLod\(uCard/].map((line) => line.exec(PHOTO_FRAGMENT)![1]);
+    const [itself, mirrored] = [/s\.tone \*= ([\d.]+) \* mix\(vec3\(1\.0\), print/, /o\.tone \*= ([\d.]+) \* textureLod\(uCard/].map((line) => line.exec(PHOTO_FRAGMENT)![1]);
     expect(mirrored).toBe(itself);
     // White card is white, but no paper gives back all the light that falls on it.
     madeOf(room({})).card.tone.forEach((v) => expect(Number(itself) * v).toBeLessThan(0.98));

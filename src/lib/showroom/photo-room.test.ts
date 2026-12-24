@@ -21,7 +21,7 @@ vi.mock("./room-timed", () => ({ hasCard: () => device.card }));
 vi.mock("./solid", () => ({ solidRoom: () => ({ works: [] }) }));
 vi.mock("./light-map", () => ({ litRoom: (things: unknown) => things }));
 vi.mock("./photo-look", () => ({ glazed: () => false }));
-vi.mock("./textures", () => ({ lettering: () => ({ canvas: {} }), plaques: () => ({ canvas: null, cells: [] }), printed: () => 1 }));
+vi.mock("./textures", () => ({ lettering: () => ({ canvas: {} }), plaques: (entries: unknown[]) => ({ canvas: null, cells: entries.map(() => ({ size: [0.13, 0.07] })) }), printed: () => 1 }));
 vi.mock("./photo", () => ({
   createPhoto: (_: unknown, { leads, first }: Look) => {
     const state = { mirrored: 0 };
@@ -36,7 +36,7 @@ vi.mock("./photo", () => ({
 
 const open: { dispose(): void }[] = [];
 /** A page that opens a room with a light: what it was told, and what is asked of it. `answers`: whether the light's note is there. */
-async function opened({ fresh = true, answers = true, walks = true, tells = true } = {}) {
+async function opened({ fresh = true, answers = true, walks = true, tells = true, shown = [] as object[] } = {}) {
   vi.resetModules(); // what a page finds out about its device it keeps
   vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal("document", { baseURI: "https://shop.example/" });
@@ -46,14 +46,15 @@ async function opened({ fresh = true, answers = true, walks = true, tells = true
   const told: LightState[] = [];
   const settled = vi.fn();
   const walked = vi.fn<PhotoHost["walks"]>(() => walks);
+  const labelled = vi.fn<PhotoHost["labelled"]>();
   const room = {
-    ring: {}, options: { quality: "auto" }, first: new Promise(() => undefined), fresh: () => fresh, parts: () => ({ shown: [], ink: {}, sign: { updateMatrixWorld: () => undefined } }), pictures: new Map(),
-    changed: () => undefined, turning: () => undefined, turned: () => undefined, settled, walks: walked, told: (state: LightState) => told.push(state),
+    ring: {}, options: { quality: "auto" }, first: new Promise(() => undefined), fresh: () => fresh, parts: () => ({ shown, ink: {}, sign: { updateMatrixWorld: () => undefined } }), pictures: new Map(),
+    fonts: { body: '"Fraunces", serif', display: "serif" }, labelled, changed: () => undefined, turning: () => undefined, turned: () => undefined, settled, walks: walked, told: (state: LightState) => told.push(state),
   } as unknown as PhotoHost;
   const photo = photoRoom({ extensions: { has: () => tells }, capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, room);
   open.push(photo);
   photo.light("/light/1");
-  return { photo, told, settled, walked };
+  return { photo, told, settled, walked, labelled };
 }
 /** The look of that number, once it is begun. */
 const begun = async (number: number) => {
@@ -225,6 +226,19 @@ describe("the store's name, cut for the photoreal look", () => {
     again.ready();
     await vi.waitFor(() => expect(photo.on()).toBe(true));
     expect(again.freed).toBe(false);
+  });
+});
+
+describe("the labels of the photoreal look, in a typeface of their own", () => {
+  it("are as large as that needs, which the room is told for the stickers that hang by them, and as large as the ordinary look's once it goes", async () => {
+    const { photo, labelled } = await opened({ shown: [{ key: "pitcher", title: "Pitcher", lines: ["kr 790"] }] });
+    const look = await begun(1);
+    expect(labelled).not.toHaveBeenCalled();
+    look.ready();
+    await vi.waitFor(() => expect(photo.on()).toBe(true));
+    expect(labelled.mock.calls).toEqual([[[[0.13, 0.07]]]]);
+    photo.light(null);
+    expect(labelled).toHaveBeenLastCalledWith(null);
   });
 });
 

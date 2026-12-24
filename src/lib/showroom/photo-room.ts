@@ -5,8 +5,9 @@
 import * as THREE from "three";
 
 import type { HangingPlan } from "./hanging";
+import { labelsCome, typeHere } from "./label-type";
 import { PHOTO_BASE } from "./options";
-import type { LightState, Picture, RoomOptions, RoomWork, Triple } from "./options";
+import type { LightState, Pair, Picture, RoomOptions, RoomWork, Triple } from "./options";
 import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
 import { saysFlat, saysPainted } from "./pictures";
@@ -47,6 +48,8 @@ export interface PhotoHost {
   turning: () => void;
   /** It has, or has given it back. */
   turned: () => void;
+  /** How wide and how high each work's label is in this look, whose typeface may be another: what hangs by them goes by that. Null: as the ordinary look has them again. */
+  labelled: (sizes: readonly Pair[] | null) => void;
   /** It is known now whether the light the room opened with is there. */
   settled: () => void;
   /**
@@ -133,13 +136,20 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     room.changed();
   }
 
+  /** All the words on the labels: what their typeface has to have. */
+  const said = () => (room.parts()?.shown ?? []).flatMap(({ title, lines }) => [title, ...lines]).join(" ");
+
   /** After the room is built, or its light has come: whether the two belong together. */
   function hung() {
     const parts = room.parts();
     if (!held || !parts) return;
     const boxes = held.fits(parts);
     if (boxes) {
-      const { canvas, cells } = plaques(parts.shown.map(({ title, lines }) => ({ title, lines })), room.fonts, printed(parts.shown.length));
+      // The owner may have hung a work whose name has a letter that no label had before.
+      const ours = typeHere(said()), mine = held;
+      if (!ours) void labelsCome(room.fonts.body, said()).then((came) => came && held === mine && hung());
+      const { canvas, cells } = plaques(parts.shown.map(({ title, lines }) => ({ title, lines })), room.fonts, printed(parts.shown.length, ours));
+      room.labelled(cells.map(({ size }) => size));
       const decals = [];
       if (parts.sign) {
         parts.sign.updateMatrixWorld();
@@ -175,6 +185,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     held = null;
     cut?.dispose();
     cut = null;
+    room.labelled(null);
     take(false);
     tell(why);
   }
@@ -211,12 +222,14 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     photo.quick.then(quickly, () => undefined);
     try {
       let seen = changes;
-      await Promise.all([photo.ready, photo.wear(room.options, customising)]);
+      await Promise.all([photo.ready, photo.wear(room.options, customising), labelsCome(room.fonts.body, said())]);
       // The owner may be at the dimmers while it comes, or lay another floor.
       while (!late() && seen !== changes) {
         seen = changes;
         await Promise.all([photo.wear(room.options, customising), photo.paint(room.options)]);
       }
+      // Its words may not have been known as it was asked for.
+      await labelsCome(room.fonts.body, said());
       if (late()) throw new Error("Another light was asked for");
     } catch (error) {
       photo.dispose();
