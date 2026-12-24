@@ -56,7 +56,7 @@ type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What the room is made of (`room-base.ts`).
   const base = roomBase(canvas, setup);
-  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, inView, seenThrough, sharp, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
+  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, inView, seenThrough, sharp, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
 
   // The garden outside the window wall, once its code and its pictures are here. Until then, and whenever
   // the owner has not asked for one, that wall is a wall.
@@ -94,7 +94,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // The finishes the owner chooses: walls, ceiling, works, floor, frames (`room-finish.ts`).
   const { floorTone, applyFinish, applyFloor, applyFloorFinish, applyFrames } = roomFinish(base, { glare: () => glareMesh, stale: () => retakePassage() });
 
-  function paintSurroundings(look: Look) {
+  // Painted when the ordinary look is next drawn, and never while the photoreal one is: that looks for its reflections itself.
+  function paintSurroundings() {
+    const look = lookFade ? lookFade.to : lookNow;
+    aroundStale = false;
+    aroundPainted = performance.now();
     const fall = (look.light / Math.PI) * 0.3;
     aroundMats.wall.color.copy(look.sky).add(look.ground).multiplyScalar(0.5 * fall).multiply(look.wall);
     floorTone(aroundMats.floor.color).multiply(look.sky).multiplyScalar(fall);
@@ -360,7 +364,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   function changeLook(instant: boolean) {
     const to = lookOf(options);
-    paintSurroundings(to);
+    aroundStale = true;
     if (instant || setup.reducedMotion) {
       lookNow = to;
       lookFade = null;
@@ -903,7 +907,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let afterPicture = false; // the last frame took the passage's picture as well
   let pictureTaken = 0; // when
   let eyeOpen = 1; // how far the visitor's eye has opened up: 1 in a room, more in the dark of the passage
-  let aroundStale = false; // what the shiny things reflect is to be painted again
+  let aroundStale = true; // what the shiny things reflect is to be painted again
   let aroundPainted = 0; // when it last was
   let resolveReady: () => void;
   const ready = new Promise<void>((resolve) => {
@@ -969,13 +973,16 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let unmade = true; // something stands in the room that may have none yet
   let made: (() => boolean) | null = null; // whether those begun last are there
   let madeFrom = 0; // when the first were begun: a garden that comes later must not put the first picture off again
+  function begin() {
+    unmade = false;
+    madeFrom ||= performance.now();
+    if (aroundStale) paintSurroundings(); // a thing that reflects takes another program than one that does not
+    made = begun(renderer, camera, drawings());
+    for (const paints of unpainted.splice(0)) paints();
+  }
   function drawable(): boolean {
     if (photo.on()) return true;
-    if (unmade) {
-      unmade = false;
-      made = begun(renderer, camera, drawings());
-      madeFrom ||= performance.now();
-    }
+    if (unmade) begin();
     if (made && !made() && (drawn || performance.now() - madeFrom < MADE_WAIT)) return false;
     made = null;
     return true;
@@ -1444,14 +1451,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     surface.uWorkGain.value = 1 + (eyeOpen - 1) * 0.75;
 
     // While a colour is dragged, what the shiny things reflect is painted again a few times a second.
-    if (aroundStale) {
-      if (now - aroundPainted >= 150) {
-        paintSurroundings(lookFade ? lookFade.to : lookNow);
-        aroundPainted = now;
-        aroundStale = false;
-      } else {
-        moving = true;
-      }
+    if (aroundStale && !photo.on()) {
+      if (now - aroundPainted >= 150) paintSurroundings();
+      else moving = true;
     }
 
     if (photo.on()) {
@@ -1713,7 +1715,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     Object.assign(eye, onFloor(eye.x, eye.z, plan!));
     placeCamera();
     applyLook(lookNow);
-    paintSurroundings(lookNow);
+    aroundStale = true;
     settle();
   }
 
@@ -1768,7 +1770,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (refloor || relight) unmade = true; // a first mirror is drawn into pictures of its own
     if (refloor) {
       applyFloor();
-      paintSurroundings(lookFade ? lookFade.to : lookNow);
+      aroundStale = true;
     }
     if (repolish) {
       applyFloorFinish();
@@ -1810,7 +1812,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     setup.onFocus?.(focused, focused !== null ? shown[focused] : null);
     Object.assign(eye, focused !== null ? viewOfWork(focused) : viewOfArrival());
     applyLook(lookNow);
-    paintSurroundings(lookNow);
+    aroundStale = true;
     settle();
     invalidate();
   }
@@ -1901,7 +1903,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   build();
   applyFinish();
   applyLook(lookNow);
-  paintSurroundings(lookNow);
   Object.assign(eye, viewOfArrival());
   placeCamera();
   for (const work of setup.works) want(pictureOf(work), 0);
