@@ -23,7 +23,7 @@ import { WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, GLAZED, WORKS } from "./glsl/works";
 import { PLAQUE, STICKER } from "./options";
-import { BACKING, LIT, SLAT, STUFFS } from "./solid";
+import { BACKING, LEVER, LIT, SLAT, STUFFS } from "./solid";
 
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, WIDER_FRAGMENT } from "./glsl/film";
@@ -352,14 +352,19 @@ void main() {
     // So are those of a bench, of a slat, of what is screwed to a wall and of the ledge under the ceiling.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
     float round_ = OF == ${id("seat")} || OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
-    vec3 U = normalize(cross(abs(N.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0), N)), W = cross(N, U);
-    // Which of the two the piece's first edge runs along is told by how its place changes over the screen.
-    vec3 along = normalize(dFdx(vPlace) * dFdx(vDisc.x) + dFdy(vPlace) * dFdy(vDisc.x) + 1e-9 * U);
-    bool first = abs(dot(along, U)) > abs(dot(along, W));
-    vec3 a = first ? U * sign(dot(along, U)) : W * sign(dot(along, W)), b = cross(N, a);
-    b *= sign(dot(b, dFdx(vPlace) * dFdx(vDisc.y) + dFdy(vPlace) * dFdy(vDisc.y)) + 1e-12);
+    // Which way the piece's first edge runs is told by how its place changes over the screen, and the other one stands across that.
+    vec3 a = normalize(dFdx(vPlace) * dFdy(vDisc.y) - dFdy(vPlace) * dFdx(vDisc.y)), b = cross(N, a);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
-    s.n = normalize(s.n + a * sign(vDisc.x) * off.x + b * sign(vDisc.y) * off.y);
+    vec2 turns = sign(vDisc) * off;
+    if (${is("plate")} && vAt.x > ${f(10 * LEVER - 5)}) {
+      // A door's handle and hinges are round, whatever the flat strips are that they are built of: eight about a bar, and sixteen about a plate, with its edge turned round. Where the bar bends its strips
+      // are short, and the shorter the further inside of the bend they lie: so they tell how they lean from end to end. Hands have polished it where it is long.
+      turns = vAt.y > 1.5 ? vec2(0.2 * vDisc.x, 0.8 * max(vDisc.y, 0.0)) : vec2(0.41 * vDisc.x + belt(vDisc * vSize), vSize.y < 0.0115 ? vDisc.y * (50.0 * vSize.y - 0.4) : 0.0);
+      float worn = vSize.y > 0.05 && vAt.x < ${f(10 * LEVER + 5)} ? smoothstep(1.0, 0.5, abs(vDisc.y)) : 0.0;
+      s.rough -= 0.07 * worn;
+      s.f0 += 0.08 * worn;
+    }
+    s.n = normalize(s.n + a * turns.x + b * turns.y);
     // A slat is touched most along its edges: rubbed smooth there, and paler.
     float rubbed = OF == ${id("slat")} ? max(off.x, off.y) : 0.0;
     s.tone *= 1.0 + 0.2 * rubbed;
