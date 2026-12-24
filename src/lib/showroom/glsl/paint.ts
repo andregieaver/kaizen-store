@@ -3,8 +3,8 @@
 import { BOXED, HATCH } from "../breaks";
 import { SUNNY } from "../glass-light";
 import { MARKS } from "../marks";
-import { RAIL_OFFSET } from "../options";
-import { HANDLE, LEAF, LEDGE, LEVER, PIN, SKIRT } from "../solid";
+import { PROUD, RAIL_OFFSET } from "../options";
+import { HANDLE, JAMB, LEAF, LEDGE, LEVER, PIN, SKIRT } from "../solid";
 import { DOOR_NEAR } from "./door";
 import { SKIRTING } from "./skirt";
 import { f, id, is } from "./words";
@@ -22,6 +22,10 @@ float cornerAt(vec3 p, vec3 n, out vec3 to, out float before) {
   vec4 w = wallsAt(p), off = vec4(p.x - w.x, w.y - p.x, p.z - w.z, w.w - p.z);
   // In a passage that is painted as the rooms are: from its own two walls, and those are in it themselves, or a strip of them over the skirting would be taken for the board.
   if (!LINED && abs(p.x) < uDoor.x + 0.0001 && p.z < uDoor.z + ${f(SKIRT.thick / 2)} && p.z > uDoor.w - ${f(SKIRT.thick / 2)}) off = vec4(p.x + uDoor.x, uDoor.x - p.x, vec2(9.0));
+#ifdef SLATS
+  // Between slats the ceiling ends over a gap on either side, and at a board: no brush had a corner to follow there.
+  if (p.z < uDoor.z && p.z > uDoor.w) off = vec4(9.0);
+#endif
   vec2 two = min(off.xz, off.yw);
   before = abs(n.x) > 0.5 ? two.x : two.y;
   two += 9.0 * step(vec2(0.5), abs(n.xz));
@@ -414,6 +418,10 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
     return;
   }
   s = Face(uTone[${id("plate")}].rgb, uTone[${id("plate")}].a, uFine[${id("plate")}].x, n);
+  float high = uHigh.y;
+#ifdef SLATS
+  if (p.z < uDoor.z && p.z > uDoor.w) high = uDoor.y + ${f(PROUD + JAMB.lid)};  // one hangs in the passage, too
+#endif
   // How far aside one looks for each metre in: what lies deeper is seen shifted by it.
   vec3 V = normalize(uEye - p);
   vec2 slant = vec2(dot(V, vec3(n.z, 0.0, -n.x)), V.y) / max(dot(V, n), 0.15);
@@ -476,9 +484,9 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
     float arrow = min(max(a.x - 0.8, max(a.y - 4.6, -3.7 - a.y)), max(0.64 * abs(a.y + 3.7 - 1.2 * a.x) - 0.72, a.x - 3.5));
     float white = max(man + door - 2.0 * man * door, 1.0 - edge(arrow, soft));
     s.tone = mix(s.tone, vec3(0.012, 0.19, 0.075), (1.0 - 0.94 * white) * edge(within(q, vec2(0.147, 0.072)), blur));
-  } else if (p.y > uHigh.y - 0.05 && abs(n.y) < 0.5) {
+  } else if (p.y > high - 0.05 && abs(n.y) < 0.5) {
     // Round a detector runs the grating the air goes in by.
-    float down = uHigh.y - p.y;
+    float down = high - p.y;
     s.tone *= 1.0 - 0.8 * between(down, vec2(0.0195, 0.0275), blur) * mix(0.75, step(0.28, fract(at.x * 171.0)), smoothstep(0.003, 0.001, wide));
   }
   // Plastic is a little cloudy, and dust lies on what faces up.

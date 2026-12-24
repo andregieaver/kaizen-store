@@ -11,10 +11,10 @@ import { benchesOf, FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } 
 import { facing, LIGHT_SIZE, litRoom, type Piece } from "./light-map";
 import type { BenchKey, RoofKey, Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
-import { OVER } from "./photo-shaders";
+import { MIX_FRAGMENT, OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, BRIGHT, dot, HANDLE, HEADS, LEAF, leafOf, LEVER, long, OAK_BENCH, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
+import { beam, BENCH, BRIGHT, dot, HANDLE, HEADS, LEAF, leafOf, LEVER, long, OAK_BENCH, SKIRT, SLAT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, roundOf, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, widensFor, within, type View } from "./straight";
 
 /**
@@ -230,8 +230,8 @@ describe("the spots", () => {
     });
   });
 
-  it.each(["black", "slats"] as const)("tell the passage's own strips and what stands in their light from all the rest of the room (%s)", (passage) => {
-    const { plan, lit } = room(20, "black", passage);
+  it("tell the strips of a passage of black lacquer and what stands in their light from all the rest of the room", () => {
+    const { plan, lit } = room(20, "black", "black");
     const { run, cells } = within(lit);
     const { south, north, x } = plan.passage!;
     expect(run[0]).toBeCloseTo((south + north) / 2, 4);
@@ -245,11 +245,39 @@ describe("the spots", () => {
   });
 
   it("are none where there is no such passage", () => {
-    expect(within(room(6).lit).cells).toHaveLength(0);
+    for (const { lit } of [room(6), room(20, "black", "painted")]) expect(within(lit).cells).toHaveLength(0);
+  });
+
+  it("light all there is of a passage lined with slats, the jambs' inner sides with it, and the floors before its mouths", () => {
+    const { plan, lit } = room(20, "black", "slats"), { run, cells } = within(lit), { south, north } = plan.passage!, between = (z: number) => z < south - 0.001 && z > north + 0.001;
+    expect(run).toEqual([expect.closeTo((south + north) / 2, 6), expect.closeTo((south - north) / 2, 1), 0]);
+    const own = new Set(cells.map(({ piece }) => piece));
+    for (const piece of lit.pieces) if (piece.rect) expect(own.has(piece), `${piece.stuff} at ${piece.o}`).toBe(piece.stuff === "floor" || between(on(piece, 0.5, 0.5)[2]));
+    // They are on the sheet of the lamps behind the frames, none of which is in there.
+    expect(lit.strips.filter(({ group, at }) => group === "halo" && between(at[2]))).toHaveLength(2);
+    expect(lit.strips.filter(({ group, at }) => group === "strips" && between(at[2]))).toHaveLength(0);
+    // What the shader makes of it: all of it in there, less and less before the mouths, and nothing three metres off.
+    const words = /else if \(uRun\.y > 0\.0\) much = \(uOwn \* washed\(vPlace\) - uWeight\) \* (smoothstep\(.+?\));/.exec(MIX_FRAGMENT)![1].replace("smoothstep", "step");
+    const step = (a: number, b: number, v: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (v - a) / (b - a))));
+    const much = (z: number) => new Function("step", "abs", "vPlace", "uRun", `return ${words};`)(step, Math.abs, { z }, { x: run[0], y: run[1] }) as number;
+    expect([much(run[0]), much(south - 0.01), much(north + 0.01), much(south + 3.1)]).toEqual([1, 1, 1, 0]);
+    expect(much(south + 0.05)).toBeGreaterThan(0.99);
+    // No strip is quite as bright all along, nor as the other one: right under it by a seventh at most, at the foot by half of that, and nowhere is there an edge.
+    const [, made, back] = /float washed\(vec3 p\) \{\s+float (off = .+?);\s+return (.+?);/.exec(MIX_FRAGMENT)!;
+    const given = { max: Math.max, exp: Math.exp, abs: Math.abs, sin: Math.sin, sign: Math.sign, smoothstep: step, clamp: (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), uRun: { x: run[0] } };
+    const washed = new Function(...Object.keys(given), "p", `const ${made};\nreturn ${back};`).bind(null, ...Object.values(given)) as (p: { x: number; y: number; z: number }) => number;
+    const along = Array.from({ length: 60 }, (_, i) => north + ((i + 0.5) / 60) * (south - north));
+    for (const x of [-1.1, -0.4, 0, 0.4, 1.1]) for (const [y, most] of [[2.6, 0.15], [1.3, 0.09], [0, 0.07]]) {
+      for (const z of along) {
+        expect(Math.abs(washed({ x, y, z }) - 1), `${x} ${y} ${z}`).toBeLessThan(most);
+        expect(Math.abs(washed({ x, y, z: z + 0.02 }) - washed({ x, y, z }))).toBeLessThan(0.02);
+        expect(Math.abs(washed({ x: x + 0.02, y, z }) - washed({ x, y, z }))).toBeLessThan(0.006);
+      }
+    }
   });
 
   it("lie among strips that are as bright as the picture holds, every one of them", () => {
-    const { solid } = room(20, "black", "slats");
+    const { solid } = room(20, "black", "black");
     // Five watts a metre (STRIP_WATTS in trace.py).
     for (const strip of solid.strips) expect((5 * strip.power) / (Math.PI * strip.wide)).toBeGreaterThan(60);
   });
@@ -578,9 +606,9 @@ describe("the service door", () => {
   });
 
   // The shader's own words, run here: what is left of a wall's colour where a ray meets it, and how far off the skirting a place on the floor is.
-  const told = (plan: ReturnType<typeof room>["plan"], LINED = true) => {
+  const told = (plan: ReturnType<typeof room>["plan"], FREE = true, slats = false) => {
     const part = (text: string, name: string) => new RegExp(`\\w+ ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n?\\}(?=\\n)`).exec(text)![0];
-    const words = [part(DOOR, "atDoor"), part(DOOR_NEAR, "line"), part(SKIRTING, "wallMet"), part(FLOOR, "toWall")].join("\n")
+    const words = [part(DOOR, "atDoor"), part(DOOR_NEAR, "line"), part(SKIRTING, "wallMet"), part(FLOOR, "toWall")].join("\n").replace(/#ifdef SLATS\n([\s\S]*?)#endif\n/g, slats ? "$1" : "")
       .replace(/^(?:float|void) (\w+)\(([^)]*)\)/gm, (_, name, given) => `function ${name}(${given.replace(/(?:inout |out )?\w+ (\w+)/g, "$1")})`)
       // What a function gives back by way of its own arguments is a thing with an x and a y.
       .replace("at = vec2(dot(off, uLeaf.zw), p.y);", "at.x = off.x * uLeaf.z + off.y * uLeaf.w; at.y = p.y;").replace("p.xz - uLeaf.xy", "vec2(p.x - uLeaf.x, p.z - uLeaf.y)")
@@ -589,7 +617,7 @@ describe("the service door", () => {
     const smoothstep = (a: number, b: number, x: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (x - a) / (b - a))));
     const given = {
       uLeaf: { x: x0, y: z0, z: dx, w: dz }, uWalls: [0, 1].map((i) => (([x, y, z, w]) => ({ x, y, z, w }))(plan.rooms[i] ? [plan.rooms[i].cx - plan.rooms[i].x / 2, plan.rooms[i].cx + plan.rooms[i].x / 2, plan.rooms[i].cz - plan.rooms[i].z / 2, plan.rooms[i].cz + plan.rooms[i].z / 2] : [0, 0, 0, 0])),
-      LINED, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, length: ({ x, y }: { x: number; y: number }) => Math.hypot(x, y), smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
+      FREE, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, length: ({ x, y }: { x: number; y: number }) => Math.hypot(x, y), smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
     };
     return new Function(...Object.keys(given), `${words}\nreturn { wallMet, toWall };`)(...Object.values(given)) as { wallMet: (s: { tone: number }, p: { x: number; y: number; z: number }, wide: number) => void; toWall: (q: { x: number; y: number }) => number };
   };
@@ -719,16 +747,26 @@ describe("the service door", () => {
     }
   });
 
-  it("tells the floor of a painted passage of the board there, and that of a lined one of none", () => {
+  it("tells the floor of a painted passage of the board there, and that of one lined with lacquer of none", () => {
     const { plan } = room(20), { south, north, x } = plan.passage!, there = { x: x / 2 - 0.2, y: (south + north) / 2 };
     expect(told(plan, false).toWall(there)).toBeCloseTo(0.2 - SKIRT.thick, 9);
     expect(told(plan).toWall(there)).toBeGreaterThan(1);
   });
 
+  it("lets the dust lie along the slats of a passage, and on under them to where the floor ends", () => {
+    const { plan } = room(20), { south, north, x } = plan.passage!, z = (south + north) / 2;
+    for (const side of [-1, 1]) {
+      for (const under of [0.001, 0.006, SLAT.deep - 0.001]) expect(told(plan, false, true).toWall({ x: side * (x / 2 + under), y: z })).toBeCloseTo(-SKIRT.thick, 2);
+      expect(told(plan, false, true).toWall({ x: side * (x / 2 - 0.05), y: z })).toBeCloseTo(0.05 - SKIRT.thick, 9);
+    }
+    // What the floor is told of black panels is from the shader's own table, too.
+    expect(FLOOR).toMatch(/#ifdef LACQUER\nconst bool FREE = true;[^\n]*\n#else\nconst bool FREE = false;/);
+  });
+
   it("goes on without a step from before a wall to before the opening in it and through the passage, or what is worn along the wall would end in a straight line", () => {
     const { plan } = room(20), { south, north, x } = plan.passage!, tenth = 1e-4;
-    for (const lined of [true, false]) {
-      const { toWall } = told(plan, lined), [low, high] = [Math.min(south, north), Math.max(south, north)];
+    for (const lined of [[true, false], [false, true], [false, false]]) {
+      const { toWall } = told(plan, ...(lined as [boolean, boolean])), [low, high] = [Math.min(south, north), Math.max(south, north)];
       let most = 0;
       // Three metres into either room and all through the passage; the edge of the opening itself, and both its ends, are among the places.
       for (const along of [-1.7, -1.2, -x / 2, -0.6, 0.013, 0.6, x / 2, 1.2, 1.7]) for (let z = low - 3; z <= high + 3; z += 0.0317) {

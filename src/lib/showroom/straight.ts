@@ -251,15 +251,19 @@ export function roundOf(pieces: readonly Piece[], side: number): Drawing {
     side,
   );
 }
-/** What of the room is lit by the passage's own strips, for `MIX_FRAGMENT`. `run`: where along the passage they lie, how far they reach from there, and how far off its middle. */
+/**
+ * What of the room is lit by the passage's own strips, for `MIX_FRAGMENT`. `run`: where along the passage they lie, how far they reach from there, and how far off its middle. Those over slats have no edge to be seen by,
+ * and the last number is nothing. Their light comes out at both mouths and lies on the rooms' floors, too: these are counted in, and so are the jambs, as far as the cloth behind the slats goes.
+ */
 export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): { run: Triple; cells: Cell[] } {
-  // Those on a ledge shine out into the room, and these up and down.
-  const own = strips.find(({ group, way }) => group === "strips" && Math.abs(way[1]) > 0.6);
+  // Those on a ledge shine out into the room, those behind a frame to its side as much as up or down, and these up and down.
+  const own = strips.find(({ way }) => Math.abs(way[1]) > 0.9);
   if (!own) return { run: [0, 0, 0], cells: [] };
-  const [middle, reach] = [own.at[2], long(own.half)];
+  const [middle, reach] = [own.at[2], long(own.half)], off = (piece: Piece) => Math.abs(on(piece, 0.5, 0.5)[2] - middle);
+  const cloth = pieces.find(({ stuff }) => stuff === "felt"), far = cloth ? Math.abs(cloth.u[2] + cloth.v[2]) / 2 : 0;
+  if (cloth) return { run: [middle, far, 0], cells: cellsOf(pieces, (piece) => piece.stuff === "floor" || off(piece) < far) };
   // Their ends stop a little short of the lining's, which ends where the plaster of the doorways begins.
-  const inside = (piece: Piece) => Math.abs(on(piece, 0.5, 0.5)[2] - middle) < reach + REVEAL + 0.02;
-  return { run: [middle, reach, Math.abs(own.at[0])], cells: cellsOf(pieces, inside) };
+  return { run: [middle, reach, Math.abs(own.at[0])], cells: cellsOf(pieces, (piece) => off(piece) < reach + REVEAL + 0.02) };
 }
 /**
  * What of the house the sun lights less than it was traced, for `MIX_FRAGMENT`: a taller house keeps it off the second room's roof (`glsl/patch.ts`), and the passage goes from the one light to the

@@ -6,7 +6,7 @@
 
 import { BLACK, LAID } from "../photo-look";
 import type { FloorKey } from "../options";
-import { LEAF, SKIRT } from "../solid";
+import { LEAF, SKIRT, SLAT } from "../solid";
 import { f } from "./words";
 
 const laid = (floor: FloorKey) => `LAID == ${LAID.indexOf(floor)}`;
@@ -167,6 +167,11 @@ const bool LINED = true;
 #else
 const bool LINED = false;
 #endif
+#ifdef LACQUER
+const bool FREE = true;  // black panels are wiped, and no dust is left along them: it would be seen twice
+#else
+const bool FREE = false;
+#endif
 // How far off the skirting of the nearest wall of its room is. In a lined passage there is none, nor before the service door, where its leaf and all who come through it keep the floor clean.
 // Before the opening it is how far off the nearer end of the wall beside it is. Did that wall just stop to count there, the way worn along it would break off in a straight line across the floor.
 vec4 room;  // and that room's walls
@@ -174,7 +179,11 @@ float toWall(vec2 q) {
   bool pair = uWalls[1].y > uWalls[1].x, further = pair && q.y < uWalls[1].w;
   room = uWalls[further ? 1 : 0];
   float end = further ? room.w - q.y : q.y - room.z, open = pair ? 1.1 - abs(q.x) : 0.0;
-  if (open > 0.0) end = length(vec2(open, end > 0.0 ? end : LINED ? 4.0 * min(-end, q.y - uWalls[1].w) : 0.0));
+#ifdef SLATS
+  // Slats end over the floor, before a gap that no mop gets into: what lies along their foot lies in there, too.
+  if (end < 0.0 && open > ${f(-SLAT.deep)}) open = max(open, 0.001);
+#endif
+  if (open > 0.0) end = length(vec2(open, end > 0.0 ? end : FREE ? 4.0 * min(-end, q.y - uWalls[1].w) : 0.0));
   float far = min(min(q.x - room.x, room.y - q.x), min(end, further ? q.y - room.z : room.w - q.y));
   vec2 on;
   float deep = atDoor(vec3(q.x, 0.0, q.y), on);

@@ -119,8 +119,8 @@ export const LEDGE = { under: 0.2, thick: 0.03, deep: 0.11 };
 /** The skirting at the foot of every wall: a board so high and so thick, painted with the wall. It is thinner than the frame of a service door stands out, and ends against that. */
 export const SKIRT = { high: 0.07, thick: 0.012 };
 /**
- * The passage's lining ends so high over the floor and so far under the ceiling, before a dark recess so deep. Behind its edge there lies a lit strip so wide, and of such a strength that
- * the way between two rooms is a third as bright as their walls when the strips on the ledges are all but dark, as they start out in the evening (black lacquer's start out dark: photoLook).
+ * The passage's black lacquer ends so high over the floor and so far under the ceiling, before a dark recess so deep. Behind its edge there lies a strip so wide, and of such a strength that
+ * the way between two rooms is a third as bright as their walls with a seventh of what those on the ledges start out at in the evening. It starts out dark (photoLook).
  */
 export const LIT = { high: 0.07, deep: 0.04, wide: 0.012, power: 6 };
 /**
@@ -132,8 +132,23 @@ export const MOUNT = { card: 0.0024, clear: 0.005, lifted: 0.001, under: 0.0025 
 export const BACKING = 10;
 /** A work's plaque is a card this thick, and at most this high. */
 export const CARD = { thick: 0.003, high: PLAQUE.high };
-/** The passage's oak slats: so wide, so far apart and standing so far off the cloth behind them. */
-export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.022 };
+/** The passage's oak slats: so wide, so far apart and standing so far off the cloth behind them. Over the floor a fitter leaves them so much room: a finger's breadth, for the mop. */
+export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.013, clear: 0.016 };
+/**
+ * Where a slatted lining ends, at each mouth of the passage, stands a jamb of solid oak: two boards from the floor up and one across them, as deep as the wall and so broad at their front edge. They stand so far
+ * before the slats and so far before the wall, as they must for the skirting to end against them. The wall goes on behind that edge for `over`, but its plaster ends in a groove so wide beside it (`beaded` in
+ * glsl/wood.ts): wood moves, and plaster that touched it would crack. The upright ones start so far over the floor, and end so far under the one across: that joint is tight on the right and stands a millimetre
+ * open on the left. The ceiling between the two mouths is plaster, and lies so far over their undersides. All are cut from the scan where its grain runs straight, `from` so far across it.
+ */
+export const JAMB = { out: 0.002, wide: 0.028, proud: 0.015, over: 0.014, groove: 0.004, foot: 0.002, open: [0.0013, 0.0004] as Pair, lid: 0.012, from: 0.885 };
+/**
+ * That ceiling ends so `wide` before the slats, and in the slot this leaves they run on up out of sight: to `top`, under a lid at `high`, both told from the passage's own height. In there, `up` over it, lies an LED
+ * strip as broad as `lamp`. It is never seen, for it lies `back` behind the ceiling's edge, and the same edge keeps its light off the floor: with half as much there was a bright line along the slats' foot. A lens
+ * makes a narrow beam of it (`spread`), leaned a little towards the wood (`lean`), down which it runs and dies away long before the foot. Its rail is `lip` behind the edge, and it stops `short` of the
+ * jambs. Rail, lid and ends are painted as the ceiling is: whoever looks along the slats sees into the slot, and black it was a hole in the ceiling. How many times `HALO_WATTS` it gives (trace.py): `power`. For its light is on the sheet of the lamps behind the frames, which do not reach in there: on that of the ledges' strips nobody could tell it from
+ * theirs, and by day those are on and it is all but off (`within`).
+ */
+export const SLOT = { wide: 0.06, high: 0.15, top: 0.144, lip: 0.016, up: 0.132, back: 0.007, lamp: 0.01, lean: 0.14, spread: 0.87, short: 0.03, power: 10 };
 /**
  * The leather bench of this look: a cushion of black leather, stitched and buttoned into squares, in a flat edge of steel, on four round legs just within its corners. Half of what it measures across and along,
  * how high it is, how thick its cushion and how many squares that has each way; how high the steel edge is, how thick, and how far in from the cushion's side; where the
@@ -155,10 +170,12 @@ export const BRIGHT = -10;
 export const HANDLE = { round: 0.01, off: 0.05, long: 0.122, bend: 0.018, ends: 0.012, plate: 0.026, thick: 0.008, lock: 0.072 };
 /** Its two hinges, each a pin in three rounds of steel: half so thick and half so high, its middle so far out from the leaf's edge and so far before the frame, and so high over the floor or under the leaf's top. */
 export const PIN = { round: 0.0085, half: 0.055, out: 0.0075, before: 0.004, from: 0.24 };
-/** Where in the veneer each slat is cut from: so much further along it than the one before, and as much of that across it as `across`; to the right and overhead from elsewhere. */
+/** A smoke detector: its foot and the drum on that, each so wide, from so far under the ceiling to so far. */
+const SMOKE: Triple[] = [[0.054, 0, 0.012], [0.045, 0.012, 0.038]];
+/** Where in the veneer each slat is cut from: so much further along it than the one before, and as much of that across it as `across`; on the right from elsewhere, and so are the boards over the two mouths. */
 export const SAWN = { each: 0.377, right: 0.61, over: 0.29, across: 0.83 };
 /** How far inside a wall's face something behind it ends. */
-export const INSIDE = 0.005;
+const INSIDE = 0.005;
 /** How many samples of light a metre of each thing is given. */
 const FINE = { wall: 52, near: 210, ceiling: 52, well: 46, floor: 84, ledge: 40, lining: 60, frame: 110, work: 60, small: 40, seat: 90, slat: 60, card: 60, shade: 160 };
 /**
@@ -307,9 +324,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       const n: Triple = [wall.nx, 0, wall.nz];
       const d: Triple = [wall.dx, 0, wall.dz];
       const span = to - from;
-      const half = passage ? passage.x / 2 - PROUD : 0;
+      const oaken = opened && lining === "slats", behind_ = oaken ? JAMB.wide - JAMB.out - JAMB.over : -PROUD, half = passage ? passage.x / 2 + behind_ : 0;
       // The way through to the other room, or the hole a service door hangs in: no wall has both.
-      const through = opened ? { at: wall.length / 2, half, high: passage!.h - PROUD } : leaf?.wall.name === wall.name ? { at: leaf.at, half: LEAF.wide / 2 + LEAF.hides, high: LEAF.high + LEAF.hides } : null;
+      const through = opened ? { at: wall.length / 2, half, high: passage!.h + behind_ } : leaf?.wall.name === wall.name ? { at: leaf.at, half: LEAF.wide / 2 + LEAF.hides, high: LEAF.high + LEAF.hides } : null;
       // The wall up to the ledge that hides the LED strips, and what is left of it over the ledge.
       const bands: Pair[] = [[SKIRT.high, room.h - LEDGE.under - LEDGE.thick], [room.h - LEDGE.under, room.h]];
       bands.forEach(([y0, y1], i) => {
@@ -324,7 +341,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       // room, where one sees how thick it is. In a corner the faces of two of them meet, and the upper side of one runs through; and so where it meets the one round the pipes' box.
       const meets = (next: Wall, end: 0 | 1) => !allGlass(plan, room, next.name) && builtStretch(plan, room, next)[end] === end * next.length;
       const cornered: Pair = [from === 0 && meets(walls[(k + 3) % 4], 1) ? SKIRT.thick : 0, to === wall.length && meets(walls[(k + 1) % 4], 0) ? SKIRT.thick : 0];
-      const beside = opened ? half : LEAF.wide / 2 + LEAF.frame;
+      const beside = oaken ? passage!.x / 2 + JAMB.wide - JAMB.out : opened ? half : LEAF.wide / 2 + LEAF.frame;
       const place = (s: number, y: number, off: number): Triple => [wall.ox + wall.dx * s + n[0] * off, y, wall.oz + wall.dz * s + n[2] * off];
       const board = (a: number, b: number, short: Pair) => {
         for (const part of besideBoxes(boxes, wall, [a, b], 0, SKIRT.thick)) length(part.from, part.to, [part.ends[0] ? SKIRT.thick : short[0], part.ends[1] ? SKIRT.thick : short[1]]);
@@ -341,7 +358,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         const round = opened && lining === "painted" ? -SKIRT.thick : 0;
         board(from, a, [cornered[0], round]);
         board(b, to, [round, cornered[1]]);
-        if (opened && !round) {
+        // Against a jamb of oak, which stands out further, its ends are not seen.
+        if (opened && !round && !oaken) {
           sheet("wall", place(a, 0, SKIRT.thick), times(n, -SKIRT.thick), [0, SKIRT.high, 0], FINE.wall);
           sheet("wall", place(b, 0, 0), times(n, SKIRT.thick), [0, SKIRT.high, 0], FINE.wall);
         }
@@ -486,18 +504,19 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   function buildPassage() {
     const { x, h, south, north, length } = passage!;
     const half = x / 2;
-    // Floor and ceiling reach into the recesses behind the lining's edges.
-    const [far, wide] = [half + LIT.deep, x + 2 * LIT.deep];
-    const [low, top] = [LIT.high, h - LIT.high];
+    // Floor and ceiling reach into the recesses behind the lining's edges, or in under slats as far as to the cloth.
+    const deep = lining === "slats" ? SLAT.deep : LIT.deep;
+    const [far, wide] = [half + deep, x + 2 * deep];
+    const [low, top] = lining === "slats" ? [SLAT.clear, h + SLOT.top] : [LIT.high, h - LIT.high];
     sheet("floor", [-far, 0, south], [wide, 0, 0], [0, 0, -length], FINE.floor, { at: [-far, south, wide, -length] });
-    // Round the passage, for the tracer alone.
-    const out = 0.03 + SLAT.deep;
-    for (const s of [-1, 1]) shut.push(plain("back", [s * (half + out), -0.05, south - 0.001], [0, 0, 0.002 - length], [0, h + out + 0.08, 0]));
-    shut.push(plain("back", [-half - out - 0.02, h + out, south - 0.001], [x + 2 * out + 0.04, 0, 0], [0, 0, 0.002 - length]));
+    // Round the passage, for the tracer alone: clear of all that lies behind a lining.
+    const out = 0.052, above = h + (lining === "slats" ? SLOT.high + 0.02 : out);
+    for (const s of [-1, 1]) shut.push(plain("back", [s * (half + out), -0.05, south - 0.001], [0, 0, 0.002 - length], [0, above + 0.08, 0]));
+    shut.push(plain("back", [-half - out - 0.02, above, south - 0.001], [x + 2 * out + 0.04, 0, 0], [0, 0, 0.002 - length]));
     shut.push(plain("back", [-half - out - 0.02, -0.04, south + 0.1], [x + 2 * out + 0.04, 0, 0], [0, 0, -length - 0.2]));
     if (lining === "painted") return paintedThrough();
-    // The plaster seen in each doorway before the lining starts: the two sides and the lintel's underside.
-    for (const [z, way] of [[south, -1], [north, 1]] as Pair[]) {
+    // The plaster seen in each doorway before the lining starts: the two sides and the lintel's underside. Before slats stands a jamb of oak instead.
+    for (const [z, way] of (lining === "slats" ? [] : [[south, -1], [north, 1]]) as Pair[]) {
       const inner = half - PROUD;
       const [z0, z1] = way < 0 ? [z, z - REVEAL] : [z + REVEAL, z];
       for (const [s, o, run] of [[-1, z0, z1 - z0], [1, z1, z0 - z1]]) {
@@ -510,49 +529,72 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const [z0, z1] = [south - REVEAL, north + REVEAL];
     const run = z0 - z1;
     if (lining === "slats") {
-      // The cloth behind them ends inside the walls: one that reached their faces would show through the plaster as a dark thread.
-      const [cloth, short] = [length - 2 * INSIDE, INSIDE];
-      sheet("felt", [-half - SLAT.deep, low, south - short], [0, 0, -cloth], [0, top - low, 0], 20);
-      sheet("felt", [half + SLAT.deep, low, north + short], [0, 0, cloth], [0, top - low, 0], 20);
-      sheet("felt", [-far, h + SLAT.deep, north + short], [wide, 0, 0], [0, 0, cloth], 20);
+      // The cloth behind them hangs from the slot's lid to the floor. It ends inside the walls, and so does the ceiling: what reached their faces would show through the plaster as a dark thread.
+      const [cloth, short, lid, edge] = [length - 2 * INSIDE, INSIDE, h + JAMB.lid, half - SLOT.wide];
+      sheet("felt", [-far, 0, south - short], [0, 0, -cloth], [0, h + SLOT.high, 0], 20);
+      sheet("felt", [far, 0, north + short], [0, 0, cloth], [0, h + SLOT.high, 0], 20);
+      sheet("ceiling", [-edge, lid, north + short], [2 * edge, 0, 0], [0, 0, cloth], FINE.ceiling);
       const count = Math.floor((run + SLAT.gap) / (SLAT.wide + SLAT.gap));
       const spare = (run + SLAT.gap - count * (SLAT.wide + SLAT.gap)) / 2;
+      // The first and the last are the jambs: one board from there to before the wall.
+      const inner = half - JAMB.out, outer = inner + JAMB.wide, under = h - JAMB.out, over = under + JAMB.wide, mouths: Pair[] = [[north - JAMB.proud, z1 + spare + SLAT.wide], [z0 - spare - SLAT.wide, south + JAMB.proud]];
       for (let k = 0; k < count; k += 1) {
-        const from = z1 + spare + k * (SLAT.wide + SLAT.gap);
-        const z: Pair = [from, from + SLAT.wide];
-        const place = k * SAWN.each;
-        for (const s of [-1, 1]) {
-          const inner: Side = s < 0 ? "x+" : "x-";
-          const x01: Pair = s < 0 ? [-half - SLAT.deep, -half] : [half, half + SLAT.deep];
-          slat(ROOM, x01, [low, top], z, [inner, "z-", "z+"], place + (s > 0 ? SAWN.right : 0), low);
-        }
-        slat(ROOM, [-far, far], [h, h + SLAT.deep], z, ["y-", "z-", "z+"], place + SAWN.over, -LIT.deep);
+        const from = z1 + spare + k * (SLAT.wide + SLAT.gap), end = k === 0 ? 0 : k === count - 1 ? 1 : -1, z = end < 0 ? ([from, from + SLAT.wide] as Pair) : mouths[end];
+        [-1, 1].forEach((s, i) => {
+          const y: Pair = end < 0 ? [low, top] : [JAMB.foot, under - JAMB.open[i]], place = k * SAWN.each + i * SAWN.right;
+          // A jamb's edge towards the room is its full breadth. Its other one ends at the cloth, and shuts the gap before the first slat.
+          for (const [n, side] of ([s < 0 ? "x+" : "x-", "z-", "z+"] as Side[]).entries()) {
+            const [near, back] = end < 0 ? [half, far] : [inner, n === end + 1 ? outer : far];
+            slat(ROOM, s < 0 ? [-back, -near] : [near, back], y, z, [side], place, y[0], end < 0 ? undefined : JAMB.from + 0.02 * i);
+          }
+        });
       }
+      // The board across each mouth, and what is seen of all three beside the wall and over it: after all the slats, which are counted by the six (slats.ts).
+      mouths.forEach((z, m) => {
+        const place = m * (count - 1) * SAWN.each, [wall, stands]: [number, Pair] = m === 0 ? [north, [z[0], north]] : [south, [south, z[1]]], broad = z[1] - z[0];
+        slat(ROOM, [-outer, outer], [under, over], z, ["y-", "z-", "z+"], place + SAWN.over, -outer, JAMB.from + 0.01);
+        [-1, 1].forEach((s, i) => slat(ROOM, s < 0 ? [-outer, -inner] : [inner, outer], [JAMB.foot, over], stands, [s < 0 ? "x-" : "x+"], place + i * SAWN.right, JAMB.foot, JAMB.from));
+        slat(ROOM, [-outer, outer], [under, over], stands, ["y+"], place + SAWN.over, -outer, JAMB.from);
+        // The wall behind them, the floor under them, and the ceiling over the one across.
+        for (const s of [-1, 1]) {
+          touches.push({ o: [s < 0 ? -outer : inner, 0, wall], u: [JAMB.wide, 0, 0], v: [0, over, 0] });
+          touches.push({ o: [s < 0 ? -far : inner, 0, z[0]], u: [far - inner, 0, 0], v: [0, 0, broad] });
+        }
+        touches.push({ o: [-outer, under, wall], u: [2 * outer, 0, 0], v: [0, JAMB.wide, 0] });
+        touches.push({ o: [-far, lid, z[0]], u: [wide, 0, 0], v: [0, 0, broad] });
+      });
+      // The slot over them on each side: its rail, its lid, its two ends over the boards across the mouths, and the strip.
+      const [from, to] = [mouths[0][1], mouths[1][0]], rail = edge - SLOT.lip;
+      for (const s of [-1, 1]) {
+        const left = s < 0 ? -far : rail, across = far - rail;
+        sheet("ceiling", [s * rail, lid, s < 0 ? north + short : south - short], [0, 0, -s * cloth], [0, h + SLOT.high - lid, 0], FINE.ceiling);
+        sheet("ceiling", [left, h + SLOT.high, north + short], [across, 0, 0], [0, 0, cloth], FINE.ceiling);
+        sheet("ceiling", [left, over, from], [across, 0, 0], [0, h + SLOT.high - over, 0], FINE.ceiling);
+        sheet("ceiling", [left + across, over, to], [-across, 0, 0], [0, h + SLOT.high - over, 0], FINE.ceiling);
+        strips.push({ at: [s * (edge - SLOT.back), h + SLOT.up, (from + to) / 2], half: [0, 0, (to - from) / 2 - SLOT.short], wide: SLOT.lamp, way: [s * Math.sin(SLOT.lean), -Math.cos(SLOT.lean), 0], spread: SLOT.spread, power: SLOT.power, group: "halo" });
+      }
+      // To whoever plans for a fire the way through is a room of its own: a smoke detector hangs about its middle.
+      drum({ o: [0, lid, (south + north) / 2 + 0.31], x: [1, 0, 0], y: [0, 0, 1], z: [0, -1, 0] }, SMOKE);
     } else {
       sheet("lacquer", [-half, low, south], [0, 0, -length], [0, top - low, 0], FINE.lining, { at: [0, low, length, top - low] });
       sheet("lacquer", [half, low, north], [0, 0, length], [0, top - low, 0], FINE.lining, { at: [0, low, length, top - low] });
       sheet("lacquer", [-far, h, north], [wide, 0, 0], [0, 0, length], FINE.lining, { at: [-LIT.deep, 0, wide, length] });
     }
+    if (lining === "slats") return;
     // At its foot and at its head the lining hangs before a black profile. An LED strip in that lies all but flat behind the lining's edge, and looks past it onto the floor and up to the
     // ceiling: who stands there sees what it lights. Seen itself, it was a line as sharp as if it were drawn. Its ends stop short of the doorways, as every strip that was cut to a length.
     for (const s of [-1, 1]) {
       const [from, along]: [number, Triple] = [s < 0 ? z0 : z1, [0, 0, s * run]];
-      const over = lining === "slats" ? SLAT.deep : 0;
       sheet("steel", [s * far, 0, from], along, [0, low, 0], FINE.small);
-      sheet("steel", [s * far, top, from], along, [0, h + over - top, 0], FINE.small);
+      sheet("steel", [s * far, top, from], along, [0, low, 0], FINE.small);
       sheet("steel", [s * half, low, from], [s * LIT.deep, 0, 0], along, FINE.small);
       sheet("steel", [s * half, top, from + s * run], [s * LIT.deep, 0, 0], times(along, -1), FINE.small);
-      if (lining === "slats") {
-        // Between two slats one looks onto it.
-        sheet("steel", [s * half, low + 0.0002, from + s * run], [s * SLAT.deep, 0, 0], times(along, -1), FINE.small);
-        sheet("steel", [s * half, top - 0.0002, from], [s * SLAT.deep, 0, 0], along, FINE.small);
-      }
       // Its two ends are shut behind the plaster of the doorways, and so is the ceiling's at each end.
       const inner = half - PROUD;
       const [a, b] = s < 0 ? [-far, -inner] : [inner, far];
-      sheet("steel", [a, 0, z1], [b - a, 0, 0], [0, h + over, 0], FINE.small);
-      sheet("steel", [b, 0, z0], [a - b, 0, 0], [0, h + over, 0], FINE.small);
-      sheet("steel", [s * inner, h - PROUD, s < 0 ? z1 : z0], [-2 * s * inner, 0, 0], [0, PROUD + over, 0], FINE.small);
+      sheet("steel", [a, 0, z1], [b - a, 0, 0], [0, h, 0], FINE.small);
+      sheet("steel", [b, 0, z0], [a - b, 0, 0], [0, h, 0], FINE.small);
+      sheet("steel", [s * inner, h - PROUD, s < 0 ? z1 : z0], [-2 * s * inner, 0, 0], [0, PROUD, 0], FINE.small);
       for (const up of [false, true]) {
         const [way, short, tilt] = [up ? 1 : -1, 0.03, 0.3];
         const o: Triple = [s * (half + 0.006), (up ? top : low) + way * 0.001, z0 - short];
@@ -585,12 +627,12 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   }
 
   // One slat of the passage, cut from a place of its own in the veneer. Its grain runs its length: the pattern's first way is along it, told from the floor or from the
-  // passage's left side. starts: how far from there it starts.
-  function slat(p: Place, x: Pair, y: Pair, z: Pair, sides: readonly Side[], place: number, starts: number) {
+  // passage's left side. starts: how far from there it starts; aside: how far across the veneer.
+  function slat(p: Place, x: Pair, y: Pair, z: Pair, sides: readonly Side[], place: number, starts: number, aside = SAWN.across * place) {
     const before = sheets.length;
     box(p, "slat", x, y, z, FINE.slat, sides);
     for (const made of sheets.slice(before)) {
-      made.at = [place + starts, SAWN.across * place, long(made.u), long(made.v)];
+      made.at = [place + starts, aside, long(made.u), long(made.v)];
       if (long(made.u) < long(made.v)) turnSheet(made);
     }
   }
@@ -848,7 +890,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   function fittings(room: PlanRoom) {
     const top: Place = { o: [room.cx, room.h, room.cz], x: [1, 0, 0], y: [0, 0, 1], z: [0, -1, 0] };
     const clear = roofOf(room).half[0] + 0.4;
-    drum({ ...top, o: placeIn(top, clear, room.z * 0.13, 0) }, [[0.054, 0, 0.012], [0.045, 0.012, 0.038]]);
+    drum({ ...top, o: placeIn(top, clear, room.z * 0.13, 0) }, SMOKE);
     // A camera in the corner to the left of whoever comes in, or to their right where the pipes are in that one: a white foot and its dark dome.
     const corner: Pair = [0.62 - room.x / 2, 0.62 - room.z / 2];
     drum({ ...top, o: placeIn(top, isClear(boxes, placeIn(top, ...corner, 0), 0.15) ? corner[0] : -corner[0], corner[1], 0) }, [[0.056, 0, 0.016], [0.044, 0.016, 0.032], [0.031, 0.032, 0.043]], "rubber");

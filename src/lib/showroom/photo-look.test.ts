@@ -238,11 +238,12 @@ describe("the photoreal look's camera", () => {
     expect(look(level).lights.strips[1]).toBeGreaterThan(0);
     for (let at = level; at < 1; at += 0.05) expect(look(at + 0.05).passage[1]).toBeGreaterThan(look(at).passage[1]);
     look(1).passage.forEach((part, i) => expect(part).toBeCloseTo(look(1).lights.strips[i], 9));
-    // Behind oak slats nobody has them on by day. After sunset a breath of it is there from the start, and never more than on the ledges.
-    const [through, ledge] = [look(level, "slats").passage[1], look(level, "slats").lights.strips[1]];
-    if (mood === "daylight") expect(through).toBe(0);
-    else expect([through > 0, through <= ledge, through < 0.02]).toEqual([true, true, true]);
-    look(1, "slats").passage.forEach((part, i) => expect(part).toBeCloseTo(look(1, "slats").lights.strips[i], 9));
+    // Over slats they are out of sight, and on from the start: by day a breath of them. They go by the same dimmer, off at nothing, and are on another sheet than the ledges'.
+    expect([look(level, "slats").beside, look(level).beside]).toEqual(["halo", "strips"]);
+    for (let at = 0; at < 1; at += 0.05) expect(look(at + 0.05, "slats").passage[1]).toBeGreaterThan(look(at, "slats").passage[1]);
+    expect(look(0, "slats").passage).toEqual([0, 0, 0]);
+    // No strip lies in a painted passage: what is in it is lit by those on the ledges as the rooms are.
+    for (const at of [level, 1]) expect(look(at, "painted").passage).toEqual(look(at, "painted").lights.strips);
   });
 
   it("lets a dimmer be felt evenly, and leaves a lamp that is off without light", () => {

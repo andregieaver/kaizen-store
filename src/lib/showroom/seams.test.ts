@@ -4,7 +4,7 @@ import { FRAMES, outerSize, planHanging } from "./hanging";
 import { litRoom, type Piece } from "./light-map";
 import type { Triple } from "./options";
 import { outerCorners, trianglesOf } from "./seams";
-import { cross, dot, solidRoom, unit, type SolidWork } from "./solid";
+import { cross, dot, JAMB, solidRoom, unit, type SolidWork } from "./solid";
 
 /** Where a room's pieces meet, as they are drawn (D1080): no hair of one stands out round a corner, and round things are round. */
 
@@ -27,6 +27,8 @@ const sidesOf = (p: Piece) => {
 
 describe("an edge where a piece ends and another goes on", () => {
   it("is known as an outer corner all round the passage's two openings, and at a wall's foot and in a room's corner it is none", () => {
+    // Where the plaster itself comes round: before slats there is a jamb of oak.
+    const { pieces } = litRoom(solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside", bench: "leather", roof: "large" })), outer = outerCorners(pieces);
     const { x, h } = plan.passage!;
     let [round, foot] = [0, 0];
     pieces.forEach((p, i) => {
@@ -49,6 +51,24 @@ describe("an edge where a piece ends and another goes on", () => {
     expect(foot).toBeGreaterThan(3);
     // Two rooms, each with a side to the left, one to the right and one overhead.
     expect(round).toBeGreaterThanOrEqual(6);
+  });
+
+  it("is one all along both edges of a jamb of oak, and of the board across it", () => {
+    const { x, h, south, north } = plan.passage!, [inner, over] = [x / 2 - JAMB.out, h - JAMB.out];
+    let round = 0;
+    pieces.forEach((p, i) => {
+      const [middle, n] = [on(p, 0.5, 0.5), unit(cross(p.u, p.v))];
+      if (p.stuff !== "slat" || Math.abs(n[2]) < 0.9 || Math.min(Math.abs(middle[2] - south - JAMB.proud), Math.abs(middle[2] - north + JAMB.proud)) > 1e-6) return;
+      sidesOf(p).forEach(({ ends }, side) => {
+        const upright = Math.abs(ends[0][1] - ends[1][1]) > 1, [a, y] = ends[0].map(Math.abs), across = !upright && Math.abs(ends[0][0] - ends[1][0]) > 1;
+        if (upright && (Math.abs(a - inner) < 1e-6 || Math.abs(a - inner - JAMB.wide) < 1e-6) || across && (Math.abs(y - over) < 1e-6 || Math.abs(y - over - JAMB.wide) < 1e-6)) {
+          expect(outer[i][side], `${middle}, side ${side}`).toBe(true);
+          round += 1;
+        }
+      });
+    });
+    // Two mouths, each with two uprights and one across, and each of these with two edges.
+    expect(round).toBe(12);
   });
 
   it("is given no hair there, and one wherever something else could show through", () => {

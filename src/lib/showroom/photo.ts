@@ -389,8 +389,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   async function mixLights(): Promise<void> {
     const asked = (mixing += 1);
     if (!look) return;
-    const { lights, passage } = look;
-    const on = LIGHTS.filter((name) => shows(lights[name]));
+    const { lights, passage, beside } = look;
+    const on = LIGHTS.filter((name) => shows(lights[name]) || (name === beside && shows(passage)));
     // The sheets set out along with all the rest: only adding them up waits for the room's numbers.
     const [pairs] = await Promise.all([Promise.all(on.map(sheetsOf)), sized]);
     if (gone || asked !== mixing) return;
@@ -419,7 +419,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         correct(name, () => squaresOf(less.cells, side));
         uNext.value.set(0, 0, 0);
       }
-      if (name === "strips") {
+      if (name === beside) {
         // What lies in the passage has strips of its own: its samples get their light, and lose that of the others.
         const { run: along, cells } = within(traced!);
         uOwn.value.set(...onSheet(name, passage, setup.felt[name]));

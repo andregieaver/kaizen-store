@@ -23,6 +23,13 @@ centroid in vec3 vOn;
 flat in int vPart;
 uniform sampler2D uBoards;           // the eight scanned boards of the wooden floors
 ${out_}${ABOUT}
+// Oak's pores: short dark strokes along the grain, in bands, finer than the scan holds them. at: along the grain and across it. Seen from further off they are gone, and the wood is as light as it was.
+float pores(vec2 at, float seed, float wide) {
+  float much = 1.0 - smoothstep(0.00035, 0.0012, wide);
+  if (much <= 0.0) return 1.0;
+  float band = field(vec2(at.x * 4.0, at.y * 170.0), seed), dash = field(vec2(at.x * 190.0, at.y * 2300.0), seed + 5.0);
+  return 1.0 + much * (0.03 - 0.42 * smoothstep(0.58, 0.82, dash) * smoothstep(0.35, 0.65, band));
+}
 // The years' rings where a board is cut across. c: where on that end, from the middle of the board; heart: where in the tree its middle was.
 float rings(vec2 c, vec2 heart, float own, float wide) {
   vec2 d = c - heart;

@@ -115,6 +115,9 @@ void main() { vUv = position.xy * 0.5 + 0.5; vPlace = place; gl_Position = vec4(
  * The tracer's strips shine as evenly as a line is drawn, and that is what gives them away. A real one's rows run together but not quite, one length of it is a little brighter than the next,
  * its ends are dark, and right under the lining's edge its light is softer than a hand further out. Further off all that runs together. What comes into the passage from the strips on the ledges
  * is a faint, even light: only what is more than that is its own.
+ *
+ * The strips over slats are never seen, and share the sheet of the lamps behind the frames: in the passage all of its light is theirs, and before its mouths what lies on the floor, the less the further off. Of each
+ * strip, too, one length is a little weaker than the next, and the one on the right weaker than that on the left: right under it that is a soft step, and further down it runs together (`washed`).
  */
 export const MIX_FRAGMENT = /* glsl */ `
 precision highp float;
@@ -133,9 +136,14 @@ float uneven(vec2 p) {
   float ends = 0.5 * (1.0 - smoothstep(0.0, 0.25, rest)) * smoothstep(-0.15, 0.0, rest);
   return (1.0 + rows - lengths) * (1.0 - ends) * mix(0.25, 1.0, smoothstep(0.0, 0.1, off));
 }
+float washed(vec3 p) {
+  float off = 0.2 + max(2.6 - p.y, 0.0), along = p.z - uRun.x, side = clamp(p.x, -1.0, 1.0);
+  return 1.0 - 0.05 * side + (0.09 * (smoothstep(-off, off, along * sign(side) - 0.31) - 0.5) * abs(side) + 0.06 * sin(9.0 * along + 2.0 * side + 2.0 * sin(3.7 * along))) * exp(-0.9 * off);
+}
 void main() {
   vec3 light = lightOf(uLow, uFull, uRound ? vUv + vPlace.xy : vUv), much = uWeight;
-  if (uRun.y > 0.0) much = (uOwn * uneven(vPlace.xz) - uWeight) * max(1.0 - 0.5 / max(light.g, 1e-4), 0.0);
+  if (uRun.z > 0.0) much = (uOwn * uneven(vPlace.xz) - uWeight) * max(1.0 - 0.5 / max(light.g, 1e-4), 0.0);
+  else if (uRun.y > 0.0) much = (uOwn * washed(vPlace) - uWeight) * smoothstep(3.0, 0.0, abs(vPlace.z - uRun.x) - uRun.y);
   float share = uRound ? vPlace.z : uNext.z > 0.0 ? uNext.z * (smoothstep(uNext.y, uNext.x, vPlace.z) - 1.0) : 1.0;
   outColor = vec4(light * much, light.g * uSuns) * share;
 }`;

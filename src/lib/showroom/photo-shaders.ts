@@ -27,7 +27,7 @@ import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
 import { STICKER } from "./options";
 import { LAID } from "./photo-look";
-import { BACKING, BRIGHT, LEVER, LIT, SLAT, STUFFS } from "./solid";
+import { BACKING, BRIGHT, LEVER, SLAT, STUFFS } from "./solid";
 
 export { BENCH_VERTEX } from "./glsl/bench";
 export { OAK_VERTEX } from "./glsl/bench-oak";
@@ -273,19 +273,18 @@ float partOf(bool face, float much) { return (face ? 1.0 : much) * mix(1.0, SLAT
 // The passage's slats where several of them meet in one dot: what they come to together, or rings would run over them as the visitor walks.
 // How much of that is seen is returned; way: how the lining they make faces. L: the light on it.
 float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 way) {
-  int lies = lining(p), k = int(slatOf(p)), side = 3 * lies;
-  bool over = lies == 2;
-  way = over ? vec3(0.0, -1.0, 0.0) : vec3(p.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0);
-  float slant = abs(V.z) / max(dot(V, way), 0.02), slats = wide * sqrt(1.0 + slant * slant) / SLAT_NEXT;
+  int lies = int(p.x > 0.0);
+  way = vec3(lies > 0 ? -1.0 : 1.0, 0.0, 0.0);
+  float slant = abs(V.z) / max(dot(V, way), 0.02), slats = wide * sqrt(1.0 + slant * slant) / SLAT_NEXT, at = (p.z - uLining.x) / SLAT_NEXT;
   float much = uRest > 0.5 ? smoothstep(0.42, 0.8, slats) : smoothstep(0.34, 0.52, slats);
-  if (much <= 0.0) return 0.0;
-  float along = clamp(over ? 0.5 + 0.5 * p.x / (uLining.y + ${f(LIT.deep)}) : (p.y - ${f(LIT.high)}) / (uLining.z - ${f(2 * LIT.high)}), 0.0, 1.0);
-  vec4 front = texelFetch(uSlats, ivec2(k, side), 0), flank = texelFetch(uSlats, ivec2(k, side + (V.z > 0.0 ? 2 : 1)), 0);
-  L = lightAt(front.xy + front.zw * along);
+  // The jambs at both ends are one board each.
+  if (much <= 0.0 || abs(at - 0.5 * uLining.w + 0.5) > 0.5 * uLining.w - 1.0) return 0.0;
+  float along = alongSlat(p, lies), k = slatOf(p);
+  L = slatLit(k, 3 * lies, along);
   // The further round it is seen, the more of the slats' flanks and the less of the cloth between them.
-  vec3 beside = lightAt(flank.xy + flank.zw * along);
+  vec3 beside = slatLit(k, 3 * lies + (V.z > 0.0 ? 2 : 1), along);
   // No slat is quite as light as the next, and by that a lining is known for wood from afar. A dot tells it as far as it does not hold too many of them.
-  float at = (p.z - uLining.x) / SLAT_NEXT, low = floor(at), far = upSlat(p, lies);
+  float low = floor(at), far = upSlat(p, lies);
   vec3 own = mix(oakAfar(low, lies, far), oakAfar(low + 1.0, lies, far), clamp((at - low - 0.5) / slats + 0.5, 0.0, 1.0));
   sum = uTone[${id("slat")}].rgb * mix(textureLod(uOak, vec2(0.5), 12.0).rgb, own, 1.0 / max(slats, 1.0)) * (SLAT_WIDE * L + min(SLAT_DEEP * slant, SLAT_GAP) * beside) / SLAT_NEXT;
   return much;
@@ -315,6 +314,7 @@ void main() {
   int silver = -1;
   Plate plate = Plate(N, vec3(0.0), vec3(0.0), 0.0, 0.0);
   vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
+  vec3 L = pane ? vec3(0.0) : lightAt(vLight);
   // What is looked at. Of a work its own parts tell what they are made of, below, and the small picture of dull mirrors is of the floor alone.
 #if defined(WORK) || defined(DULL)
   Face s = plainFace(OF, N);
@@ -342,7 +342,8 @@ void main() {
     else if (${is("blind")}) clothNear(s, N, vAt, wide);
 #endif
 #ifdef SLATS
-    else if (${is("slat")}) slatNear(s, vPlace, N, vAt, wide);
+    else if (${is("slat")}) slatNear(s, vPlace, N, vAt, wide, L);
+    else if (${is("felt")}) L = feltNear(s, vPlace, wide);
     if (${is("wall")}) beaded(s, vPlace, wide);
 #endif
   } else {
@@ -354,7 +355,6 @@ void main() {
 #ifdef DULL
   vec3 coat = SILVERY ? plate.leaves : vec3(1.0);
 #endif
-  vec3 L = pane ? vec3(0.0) : lightAt(vLight);
   vec3 gloss = vec3(1.0);  // how much of what it mirrors is seen
   bool afar = false;
   int own = -1;
@@ -437,7 +437,11 @@ void main() {
   ) {
     // So are those of a slat, of the profiles beside it, of what is screwed to a wall, of the ledge under the ceiling and of a window's frame.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
-    float round_ = OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} || OF == ${id("metal")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
+    float round_ = OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} || OF == ${id("metal")} ? 0.0022 : 0.0014;
+#ifdef SLATS
+    if (${is("slat")} && jambAt(slatOf(vPlace))) round_ = 0.003;  // a joiner takes more off a solid board
+#endif
+    float reach = uRest > 0.5 ? round_ : max(round_, wide);
     // Which way the piece's first edge runs is told by how its place changes over the screen, and the other one stands across that.
     vec3 a = normalize(dFdx(vSpan) * dFdy(vDisc.y) - dFdy(vSpan) * dFdx(vDisc.y)), b = cross(N, a);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
@@ -459,10 +463,8 @@ void main() {
     s.n = normalize(s.n + a * turns.x + b * turns.y);
     // Seen past its brow, what is round still mirrors what lies beyond it: it never turns quite away.
     s.n += V * max(0.05 - dot(V, s.n), 0.0);
-    // A slat is touched most along its edges: rubbed smooth there, and paler.
-    float rubbed = OF == ${id("slat")} ? max(off.x, off.y) : 0.0;
-    s.tone *= 1.0 + 0.2 * rubbed;
-    s.rough *= 1.0 - 0.25 * rubbed;
+    // A slat is touched most along its edges, and rubbed smooth there.
+    if (${is("slat")}) s.rough *= 1.0 - 0.25 * max(off.x, off.y);
   }
 #endif
   vec3 around_ = L;
