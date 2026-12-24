@@ -6,7 +6,7 @@
 // A sheet is a flat four-sided piece: a corner (`o`) and its two edges (`u` and `v`), seen from the side `u × v` points to. A place on it
 // is told as (s, t), each from 0 to 1 along those edges.
 
-import { BARE, builtStretch, FRAMES, matWidth, wallsOf } from "./hanging";
+import { BARE, builtStretch, FRAMES, freeOnRail, matWidth, wallsOf } from "./hanging";
 import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
 import { FRAME_SINK, GLAZING, HEAD_BACK, HEAD_RADIUS, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, SEAT_HIGH, WELL_DEEP } from "./options";
 import type { CeilingKey, Pair, PassageKey, PlaqueKey, RoomBench, Triple } from "./options";
@@ -18,7 +18,7 @@ export const STUFFS = [
   "wall", // painted plaster
   "ceiling", // the ceiling's plaster, the wells of the roof's glass and the ledge under it
   "floor",
-  "gap", // the dark joint where a wall ends just over the floor
+  "gap", // the dark under a service door
   "lacquer", // the passage's black panels
   "slat", // or its oak slats
   "felt", // and the black cloth behind them
@@ -103,8 +103,8 @@ export interface Solid {
 export const STAND_OFF = 0.02;
 /** The ledge under the ceiling the LED strips lie on: its upper side this far under the ceiling, so thick and so deep. */
 export const LEDGE = { under: 0.2, thick: 0.03, deep: 0.11 };
-/** The joint where a wall ends over the floor: so high, and so deep into the wall. */
-export const JOINT = { high: 0.016, deep: 0.012 };
+/** The skirting at the foot of every wall: a board so high and so thick, painted with the wall. It is thinner than the frame of a service door stands out, and ends against that. */
+export const SKIRT = { high: 0.07, thick: 0.012 };
 /**
  * The passage's lining ends so high over the floor and so far under the ceiling, before a dark recess so deep. Along its edge there lies a lit strip so
  * wide, and of such a strength that by evening its glow is seen on the floor for 30 cm.
@@ -235,7 +235,7 @@ export function leafOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
     const free = plan.placements.every((p) => {
       if (p.room !== room.index || p.nx !== wall.nx || p.nz !== wall.nz) return true;
       const middle = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
-      const right = Math.max(p.w / 2, plaquePlace(plaques, p.w, p.h, p.y, CARD.high).x + PLAQUE.wide / 2);
+      const right = Math.max(p.w / 2, plaquePlace(plaques, p.w, p.h, p.y, CARD.high, p.rows).x + PLAQUE.wide / 2);
       return middle + right < at - LEAF.wide / 2 - 0.3 || middle - p.w / 2 > at + LEAF.wide / 2 + 0.3;
     });
     if (free) return { wall, at, hinge };
@@ -253,6 +253,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   const spots: SpotLamp[] = [];
   // The second lamps of large works come after all the first ones, so that a work and its first lamp have the same number.
   const seconds: (() => void)[] = [];
+  const onRails: Record<string, number[]> = {};
   // What sets the lamps of this showroom apart from those of any other.
   const hand = Math.round(plan.rooms.reduce((sum, { x, z, h }) => sum + 131 * x + 173 * z + 97 * h, plan.placements.length)) % 997;
   const strips: StripLamp[] = [];
@@ -296,7 +297,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
 
   function buildRoom(room: PlanRoom) {
     const leaf = room.index === 0 ? leafOf(plan, choices.plaques) : null;
-    for (const wall of wallsOf(room)) {
+    const walls = wallsOf(room);
+    for (const [k, wall] of walls.entries()) {
       if (allGlass(plan, room, wall.name)) continue;
       const opened = passage !== null && wall.dz === 0 && (Math.abs(wall.oz - passage.south) < 1e-6 || Math.abs(wall.oz - passage.north) < 1e-6);
       const [from, to] = builtStretch(plan, room, wall);
@@ -307,7 +309,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       // The way through to the other room, or the hole a service door hangs in: no wall has both.
       const through = opened ? { at: wall.length / 2, half, high: passage!.h - PROUD } : leaf?.wall.name === wall.name ? { at: leaf.at, half: LEAF.wide / 2 + LEAF.hides, high: LEAF.high + LEAF.hides } : null;
       // The wall up to the ledge that hides the LED strips, and what is left of it over the ledge.
-      const bands: Pair[] = [[JOINT.high, room.h - LEDGE.under - LEDGE.thick], [room.h - LEDGE.under, room.h]];
+      const bands: Pair[] = [[SKIRT.high, room.h - LEDGE.under - LEDGE.thick], [room.h - LEDGE.under, room.h]];
       bands.forEach(([y0, y1], i) => {
         const high = y1 - y0;
         sheet("wall", [wall.ox + wall.dx * from, y0, wall.oz + wall.dz * from], times(d, span), [0, high, 0], FINE.wall, {
@@ -316,15 +318,27 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
           ...(through && i === 0 ? { cut: { kind: "hole", from: [(through.at - through.half - from) / span, 0], to: [(through.at + through.half - from) / span, (through.high - y0) / high] } } : {}),
         });
       });
-      // The joint at its foot: the dark face a little way in, and the plaster's own underside over it.
-      const door = opened ? passage!.x / 2 : LEAF.wide / 2 + LEAF.frame;
-      const parts: Pair[] = through ? [[from - JOINT.deep, through.at - door], [through.at + door, to + JOINT.deep]] : [[from - JOINT.deep, to + JOINT.deep]];
-      for (const [a, b] of parts) {
-        const foot: Triple = [wall.ox + wall.dx * a, 0, wall.oz + wall.dz * a];
-        const run = times(d, b - a);
-        sheet("gap", add(foot, times(n, -JOINT.deep)), run, [0, JOINT.high, 0], 0);
-        sheet("gap", add(add(foot, [0, JOINT.high, 0]), times(n, -JOINT.deep)), run, times(n, JOINT.deep), 0);
-      }
+      // The skirting at its foot: its face, and its upper side back to the wall. It ends against the frame of the service door, against the post of a window, and at the way through to the other
+      // room, where one sees how thick it is. In a corner the faces of two of them meet, and the upper side of one runs through.
+      const meets = (next: Wall, end: 0 | 1) => !allGlass(plan, room, next.name) && builtStretch(plan, room, next)[end] === end * next.length;
+      const cornered: Pair = [from === 0 && meets(walls[(k + 3) % 4], 1) ? SKIRT.thick : 0, to === wall.length && meets(walls[(k + 1) % 4], 0) ? SKIRT.thick : 0];
+      const beside = opened ? half : LEAF.wide / 2 + LEAF.frame;
+      const place = (s: number, y: number, off: number): Triple => [wall.ox + wall.dx * s + n[0] * off, y, wall.oz + wall.dz * s + n[2] * off];
+      const board = (a: number, b: number, short: Pair) => {
+        const [c, e] = [a + short[0], b - short[1]], [s, t] = wall.dz === 0 ? [a, b] : [c, e];
+        sheet("wall", place(c, 0, SKIRT.thick), times(d, e - c), [0, SKIRT.high, 0], FINE.wall);
+        sheet("wall", place(s, SKIRT.high, SKIRT.thick), times(d, t - s), times(n, -SKIRT.thick), FINE.wall);
+        touches.push({ o: place(a, 0, 0), u: times(d, b - a), v: times(n, SKIRT.thick) });
+      };
+      if (through) {
+        const [a, b] = [through.at - beside, through.at + beside];
+        board(from, a, [cornered[0], 0]);
+        board(b, to, [0, cornered[1]]);
+        if (opened) {
+          sheet("wall", place(a, 0, SKIRT.thick), times(n, -SKIRT.thick), [0, SKIRT.high, 0], FINE.wall);
+          sheet("wall", place(b, 0, 0), times(n, SKIRT.thick), [0, SKIRT.high, 0], FINE.wall);
+        }
+      } else board(from, to, cornered);
       ledge(room, wall, from, to);
       // Behind the wall, for the tracer alone.
       const out = 0.03;
@@ -349,7 +363,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const along = (p: HungWork) => (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz - from;
     return {
       s: joined(on.map((p): Pair => [(along(p) - p.w / 2 - NEAR) / span, (along(p) + p.w / 2 + NEAR) / span])),
-      t: joined(on.map((p): Pair => [(p.y - p.h / 2 - NEAR - JOINT.high) / high, (p.y + p.h / 2 + NEAR - JOINT.high) / high])),
+      t: joined(on.map((p): Pair => [(p.y - p.h / 2 - NEAR - SKIRT.high) / high, (p.y + p.h / 2 + NEAR - SKIRT.high) / high])),
       fine: FINE.near,
     };
   }
@@ -459,16 +473,18 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const [far, wide] = [half + LIT.deep, x + 2 * LIT.deep];
     const [low, top] = [LIT.high, h - LIT.high];
     sheet("floor", [-far, 0, south], [wide, 0, 0], [0, 0, -length], FINE.floor, { at: [-far, south, wide, -length] });
+    // Round the passage, for the tracer alone.
+    const out = 0.03 + SLAT.deep;
+    for (const s of [-1, 1]) shut.push(plain("back", [s * (half + out), -0.05, south - 0.001], [0, 0, 0.002 - length], [0, h + out + 0.08, 0]));
+    shut.push(plain("back", [-half - out - 0.02, h + out, south - 0.001], [x + 2 * out + 0.04, 0, 0], [0, 0, 0.002 - length]));
+    shut.push(plain("back", [-half - out - 0.02, -0.04, south + 0.1], [x + 2 * out + 0.04, 0, 0], [0, 0, -length - 0.2]));
+    if (lining === "painted") return paintedThrough();
     // The plaster seen in each doorway before the lining starts: the two sides and the lintel's underside.
     for (const [z, way] of [[south, -1], [north, 1]] as Pair[]) {
       const inner = half - PROUD;
       const [z0, z1] = way < 0 ? [z, z - REVEAL] : [z + REVEAL, z];
-      const foot = JOINT.high;
       for (const [s, o, run] of [[-1, z0, z1 - z0], [1, z1, z0 - z1]]) {
-        sheet("wall", [s * inner, foot, o], [0, 0, run], [0, h - PROUD - foot, 0], FINE.lining);
-        // The joint over the floor goes on round the corner.
-        sheet("gap", [s * half, 0, o], [0, 0, run], [0, foot, 0], 0);
-        sheet("gap", [s * half, foot, o], [0, 0, run], [-s * PROUD, 0, 0], 0);
+        sheet("wall", [s * inner, 0, o], [0, 0, run], [0, h - PROUD, 0], FINE.lining);
         // There the floor lies under the plaster.
         touches.push({ o: [s < 0 ? -far : half, 0, z0], u: [LIT.deep, 0, 0], v: [0, 0, z1 - z0] });
       }
@@ -531,11 +547,22 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
         strips.push({ at: add(add(o, times(back, 0.5)), add(times(away, 0.5), [-s * 0.002, way * 0.002, 0])), half: times(back, 0.5), wide: LIT.wide * Math.SQRT2, way: unit([-s, way, 0]), spread: Math.PI, power: LIT.power, group: "strips" });
       }
     }
-    // Round the passage, for the tracer alone.
-    const out = 0.03 + SLAT.deep;
-    for (const s of [-1, 1]) shut.push(plain("back", [s * (half + out), -0.05, south - 0.001], [0, 0, 0.002 - length], [0, h + out + 0.08, 0]));
-    shut.push(plain("back", [-half - out - 0.02, h + out, south - 0.001], [x + 2 * out + 0.04, 0, 0], [0, 0, 0.002 - length]));
-    shut.push(plain("back", [-half - out - 0.02, -0.04, south + 0.1], [x + 2 * out + 0.04, 0, 0], [0, 0, -length - 0.2]));
+  }
+
+  // A passage painted as the rooms are: their plaster goes on through the wall from mouth to mouth over the same dark joint, under a ceiling in the ceiling's paint. It has no lamp of
+  // its own, as such an opening has none: what light there is in it comes in from the two rooms.
+  function paintedThrough() {
+    const { x, h, south, north, length } = passage!;
+    const [inner, high, foot] = [x / 2 - PROUD, h - PROUD, JOINT.high];
+    for (const [s, from, run] of [[-1, south, -length], [1, north, length]]) {
+      const back = s * (inner + JOINT.deep);
+      sheet("wall", [s * inner, foot, from], [0, 0, run], [0, high - foot, 0], FINE.wall);
+      sheet("gap", [back, 0, from], [0, 0, run], [0, foot, 0], 0);
+      sheet("gap", [back, foot, from], [0, 0, run], [-s * JOINT.deep, 0, 0], 0);
+      // The floor reaches in under the plaster, where nobody sees it.
+      touches.push({ o: [s < 0 ? -x / 2 - LIT.deep : back, 0, south], u: [x / 2 + LIT.deep - inner - JOINT.deep, 0, 0], v: [0, 0, -length] });
+    }
+    sheet("ceiling", [-inner, high, north], [2 * inner, 0, 0], [0, 0, length], FINE.ceiling);
   }
 
   // One slat of the passage, cut from a place of its own in the veneer. Its grain runs its length: the pattern's first way is along it, told from the floor or from the
@@ -587,7 +614,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const mine = { work: i };
     const [w, h] = [placement.w / 2, placement.h / 2];
     const [pw, ph] = [work.width / 2, work.height / 2];
-    const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high);
+    const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high, placement.rows);
     const deep = canvas ? (frame.bar ? BARE.depth : frame.depth) : frame.depth;
     hungBoxes.push({
       at: p.o,
@@ -688,8 +715,14 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const { along, reach } = onRail(placement, room, p);
     // At most as far as halfway to the next work's lamp.
     const next = plan.placements.reduce((least, q, k) => (k !== i && q.room === placement.room && q.nx === placement.nx && q.nz === placement.nz ? Math.min(least, Math.hypot(q.x - placement.x, q.z - placement.z)) : least), Infinity);
-    const free = Math.min(0.42, next / 2 - 0.08);
-    const beside = Math.abs(along) < reach ? Math.min(reach, Math.max(-reach, along + free * (side === 0 ? by(1) : side * (0.8 + 0.2 * by(1))))) - along : 0;
+    const free = placement.rows ? 0.25 : Math.min(0.42, next / 2 - 0.08);
+    let beside = Math.abs(along) < reach ? Math.min(reach, Math.max(-reach, along + free * (side === 0 ? by(1) : side * (0.8 + 0.2 * by(1))))) - along : 0;
+    if (placement.rows) {
+      // Over works that hang above one another the rail has one place: each lamp takes the nearest to it that is free.
+      const railed = (onRails[`${placement.room} ${placement.run}`] ??= []);
+      beside = freeOnRail(along + beside, railed, reach) - along;
+      railed.push(along + beside);
+    }
     const at = placeIn(p, beside, over - placement.y, RAIL_OFFSET);
     // Its light falls steeply and from near on a work's upper edge: it points under the middle, and its beam is so wide that the work, not the wall over it, is what is bright.
     const [upper, lower] = [0.5, -0.5].map((share) => Math.atan2(RAIL_OFFSET, over - (placement.y + share * placement.h)));
@@ -738,7 +771,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const z = dot(to, aim) / far;
     const middling = beam(dot(to, a) / far / z / wide[0], dot(to, head.y) / far / z / wide[1], z);
     const facing = -dot(to, p.z) / far;
-    const strong = sort === "flood" ? 0.84 : 1 + 0.18 * by(7);
+    // Works in rows are lit together: whoever set the lamps turned each down by what its neighbours throw on its work, or a block of small works would glare beside a large one.
+    const together = (q: HungWork) => (q.room === placement.room && q.run === placement.run ? Math.exp(-(((q.s - placement.s) / 0.75) ** 2) - ((q.y - placement.y) / 0.75) ** 2) : 0);
+    const strong = (sort === "flood" ? 0.84 : 1 + 0.18 * by(7)) / (placement.rows ? plan.placements.reduce((sum, q) => sum + together(q), 0) : 1);
     // A flap ends the light beside the work, never on it.
     const flapped = Math.sign(by(8)) || 1;
     const edge = add(to, times(p.x, (flapped * placement.w) / 2));

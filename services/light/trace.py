@@ -72,6 +72,18 @@ def matte(name, colour, through=None):
     return m
 
 
+def reckon(t, what, a, b=0.0):
+    """One sum in the program of a surface or a lamp."""
+    node = t.nodes.new("ShaderNodeMath")
+    node.operation = what
+    for i, v in enumerate((a, b)):
+        if isinstance(v, (int, float)):
+            node.inputs[i].default_value = v
+        else:
+            t.links.new(v, node.inputs[i])
+    return node.outputs[0]
+
+
 def mesh_of(pieces, colours, live, through, name=None, among=None, shut=None):
     """Every solid piece in one mesh, or in two: what the browser lights by itself, and all else. An outer edge's sample stands for the half
     of its square that is on the piece; a seam's is shared, so nothing is cut there. A room with mirrors comes in more parts (`Mirrored`):
@@ -180,6 +192,27 @@ def silver(name, leaves):
     return m
 
 
+def coat(t, least):
+    """How much a clear coat on a floor throws back of what comes by so flat: `least` of what comes straight down, nearly all along the floor (`coatOf` in `src/lib/showroom/glsl/mirror.ts`)."""
+    way, parts = t.nodes.new("ShaderNodeNewGeometry"), t.nodes.new("ShaderNodeSeparateXYZ")
+    t.links.new(way.outputs["Incoming"], parts.inputs[0])
+    flat = reckon(t, "SUBTRACT", 1.0, reckon(t, "ABSOLUTE", parts.outputs["Z"]))
+    return reckon(t, "ADD", least, reckon(t, "MULTIPLY", 1.0 - least, reckon(t, "POWER", flat, 5.0)))
+
+
+def polished(name, leaves, least, stone):
+    """Stone under a clear coat that mirrors: what the coat does not throw back, the stone does, every way alike."""
+    m = silver(name, leaves)
+    t = m.node_tree
+    out, face = (next(n for n in t.nodes if n.bl_idname == f"ShaderNode{kind}") for kind in ("OutputMaterial", "BsdfAnisotropic"))
+    both, body = t.nodes.new("ShaderNodeMixShader"), t.nodes.new("ShaderNodeBsdfDiffuse")
+    body.inputs["Color"].default_value = (*stone, 1)
+    for i, made in enumerate((coat(t, least), body.outputs[0], face.outputs[0])):
+        t.links.new(made, both.inputs[i])
+    t.links.new(both.outputs[0], out.inputs["Surface"])
+    return m
+
+
 def unseen(ob, shadows=False):
     """No ray meets it, but those that ask whether a lamp is seen, where it throws shadows."""
     ob.visible_camera = ob.visible_diffuse = ob.visible_glossy = ob.visible_transmission = ob.visible_volume_scatter = False
@@ -193,12 +226,14 @@ class Mirrored:
     mirror into the room. What stands in its light stands there twice, too: the room as it is, and beyond the mirror the room's own image,
     which nothing but such a lamp's light can see. Between two mirrors the images have images: room upon room, up and down, `FAR` of them.
 
-    What the light does on its way from one wall over the mirror to the next is followed as any other."""
+    What the light does on its way from one wall over the mirror to the next is followed as any other.
+
+    `coated`: the floor is no silver but stone under a clear coat: how much that throws back at least, and how light the stone is, as a share of its colour."""
 
     FAR = 4
 
-    def __init__(self, pieces, colours, through, mirrors):
-        room = pieces.room
+    def __init__(self, pieces, colours, through, mirrors, coated=None):
+        room, self.coated = pieces.room, coated
         down = lambda p: p["u"][2] * p["v"][0] - p["u"][0] * p["v"][2] < 0
         highest = lambda p: max(p["o"][1] + s * p["u"][1] + t * p["v"][1] for s in (0, 1) for t in (0, 1))
         self.high = {"floor": 0.0, "ceiling": max(highest(p) for p in pieces.rows if p["stuff"] == "ceiling" and down(p))}
@@ -227,7 +262,8 @@ class Mirrored:
             self.dust.append(dust)
             face = bpy.data.objects.new(f"mirror {k}", dust.data.copy())
             face.data.materials.clear()
-            face.data.materials.append(silver(f"silver {k}", leaves))
+            body = [c * leaf * coated["stone"] for c, leaf in zip(colours["floor"], leaves)] if coated and k == "floor" else None
+            face.data.materials.append(polished("coat", leaves, coated["mirrors"], body) if body else silver(f"silver {k}", leaves))
             face.data.polygons.foreach_set("material_index", np.zeros(len(face.data.polygons), np.int32))
             bpy.context.scene.collection.objects.link(face)
             self.parts[k] = face
@@ -289,6 +325,7 @@ class Mirrored:
         for k, i in ((k, i) for k, passed in self.ways.items() for i in range(1, len(passed) + 1)):
             way, off = self.turned(self.ways[k][:i])
             leaves = np.prod([self.leaves[mirror] for mirror in self.ways[k][:i]], 0)
+            floors = self.ways[k][:i].count("floor") if self.coated else 0
             over = lambda p: [p[0], off + way * p[1], p[2]]
             turn = lambda w: [w[0], way * w[1], w[2]]
             twin = {
@@ -302,12 +339,24 @@ class Mirrored:
                         bpy.data.objects.remove(ob)
                         continue
                     ob.data.color = leaves
+                    if floors:
+                        weaker(ob, lambda t: reckon(t, "POWER", coat(t, self.coated["mirrors"]), floors))
                     ob.visible_glossy = False
                     # A ray thrown by chance ends at the mirror and can never find the image behind it: it is always asked for.
                     ob.data.cycles.use_multiple_importance_sampling = False
                     ob.light_linking.blocker_collection = self.lets[k]
                     found[group].append(ob)
         return found
+
+
+def weaker(ob, by):
+    """The same lamp, and of its light only such a share each way as `by` reckons in its program."""
+    light = ob.data
+    light.use_nodes = True
+    t = light.node_tree
+    strength = next(n for n in t.nodes if n.type == "EMISSION").inputs["Strength"]
+    was = strength.links[0].from_socket if strength.links else strength.default_value
+    t.links.new(reckon(t, "MULTIPLY", was, by(t)), strength)
 
 
 def lamp(name, kind, at, way, **more):
@@ -345,22 +394,11 @@ def spot(name, at, aim, side, wide, power):
     t.nodes.clear()
     out, shine, place, parts = (t.nodes.new(f"ShaderNode{kind}") for kind in ("OutputLight", "Emission", "TexCoord", "SeparateXYZ"))
     t.links.new(place.outputs["Normal"], parts.inputs[0])
-
-    def reckon(what, a, b=0.0):
-        node = t.nodes.new("ShaderNodeMath")
-        node.operation = what
-        for i, v in enumerate((a, b)):
-            if isinstance(v, (int, float)):
-                node.inputs[i].default_value = v
-            else:
-                t.links.new(v, node.inputs[i])
-        return node.outputs[0]
-
-    ahead = reckon("MAXIMUM", reckon("MULTIPLY", parts.outputs["Z"], -1.0), 1e-3)
-    off = [reckon("DIVIDE", reckon("DIVIDE", parts.outputs[axis], ahead), wide[i]) for i, axis in enumerate("XY")]
-    far = reckon("ADD", reckon("MULTIPLY", off[0], off[0]), reckon("MULTIPLY", off[1], off[1]))
-    much = reckon("DIVIDE", 1.0, reckon("ADD", reckon("POWER", far, FALLS), 1.0))
-    t.links.new(reckon("ADD", much, reckon("MULTIPLY", reckon("POWER", ahead, 4.0), SPILL)), shine.inputs["Strength"])
+    ahead = reckon(t, "MAXIMUM", reckon(t, "MULTIPLY", parts.outputs["Z"], -1.0), 1e-3)
+    off = [reckon(t, "DIVIDE", reckon(t, "DIVIDE", parts.outputs[axis], ahead), wide[i]) for i, axis in enumerate("XY")]
+    far = reckon(t, "ADD", reckon(t, "MULTIPLY", off[0], off[0]), reckon(t, "MULTIPLY", off[1], off[1]))
+    much = reckon(t, "DIVIDE", 1.0, reckon(t, "ADD", reckon(t, "POWER", far, FALLS), 1.0))
+    t.links.new(reckon(t, "ADD", much, reckon(t, "MULTIPLY", reckon(t, "POWER", ahead, 4.0), SPILL)), shine.inputs["Strength"])
     t.links.new(shine.outputs[0], out.inputs[0])
     return ob
 
@@ -691,7 +729,7 @@ def trace(job, device="CPU", samples=64, bounces=12, groups=GROUPS, say=print):
     pieces = Pieces(room)
     size = pieces.size
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    mirrored = Mirrored(pieces, job["colours"], job.get("through", {}), job["mirrors"]) if job.get("mirrors") else None
+    mirrored = Mirrored(pieces, job["colours"], job.get("through", {}), job["mirrors"], job.get("coated")) if job.get("mirrors") else None
     if mirrored:
         live, rest = mirrored.parts["live"], [mirrored.parts["room"], mirrored.parts["over"], *mirrored.dust]
         rest = [ob for ob in rest if len(ob.data.polygons) > 0]

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { glassOf, slatTurn } from "./glass-pieces";
-import { FRAMES, outerSize, planHanging } from "./hanging";
+import { builtStretch, FRAMES, outerSize, planHanging, wallsOf } from "./hanging";
 import { jobOf } from "./light-job";
 import { facing, litRoom } from "./light-map";
 import type { Piece } from "./light-map";
 import type { RoomChoices, Triple } from "./options";
 import { raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { cross, dot, solidRoom, STUFFS } from "./solid";
+import { cross, dot, SKIRT, solidRoom, STUFFS } from "./solid";
 import type { SolidWork } from "./solid";
 import { drawnPieces } from "./straight";
 
@@ -53,12 +53,6 @@ function through(pieces: readonly Pick<Piece, "o" | "u" | "v" | "stuff" | "hole"
     })
     .sort((a, b) => a.far - b.far);
 }
-/** Whether a ray ends in the joint between a wall and the floor, which goes a few millimetres into the wall: the floor does not. */
-function atFoot(rooms: ReturnType<typeof room>["plan"]["rooms"], from: Triple, way: Triple) {
-  const far = -from[1] / way[1];
-  const [x, z] = [from[0] + way[0] * far, from[2] + way[2] * far];
-  return far > 0 && rooms.some((one) => [Math.abs(x - one.cx) - one.x / 2, Math.abs(z - one.cz) - one.z / 2].some((past) => past > 0 && past < 0.01));
-}
 const eyesOf = (plan: ReturnType<typeof room>["plan"]): Triple[] => plan.rooms.map((one) => [one.cx + 0.31, 1.52, one.cz + 0.83]);
 
 describe("a room with glass on the garden", () => {
@@ -71,7 +65,7 @@ describe("a room with glass on the garden", () => {
       for (const eye of eyesOf(plan)) {
         for (const way of ways(150, 7 + i)) {
           const hit = firstMet(rays, eye, way);
-          if (!atFoot(plan.rooms, eye, way)) expect(hit, `${GLASS.filter((_, k) => on[k]).join(", ")}: a ray towards ${way.map((v) => v.toFixed(2)).join(", ")} leaves the room`).not.toBeNull();
+          expect(hit, `${GLASS.filter((_, k) => on[k]).join(", ")}: a ray towards ${way.map((v) => v.toFixed(2)).join(", ")} leaves the room`).not.toBeNull();
         }
       }
     }
@@ -103,6 +97,29 @@ describe("a room with glass on the garden", () => {
       }
     }
     if (blinds === "none" || on[0]) expect(out).toBeGreaterThan(blinds === "none" ? 40 : 3);
+  });
+
+  it("ends the skirting in a window's post, and against the glass: from nowhere does one look behind it", () => {
+    for (const on of [[true, false, false], [false, true, true], [true, true, false], [true, true, true, true, true, true]]) {
+      const { plan, lit } = room(on.length > 3, on, "none");
+      for (const [i, eye] of eyesOf(plan).entries()) {
+        const one = plan.rooms[i];
+        let boards = 0;
+        for (const wall of wallsOf(one)) {
+          const [from, to] = builtStretch(plan, one, wall);
+          for (const end of [from, to])
+            for (const off of [-0.3, -0.06, -0.03, -0.013, -0.011, -0.002, 0.002, 0.011, 0.013, 0.03, 0.06, 0.3])
+              for (const y of [0.01, 0.05, 0.069, 0.08]) {
+                const s = Math.min(Math.max(end + off, 0.0005), wall.length - 0.0005);
+                const [hit] = through(lit.pieces, eye, [wall.ox + wall.dx * s - eye[0], y - eye[1], wall.oz + wall.dz * s - eye[2]]);
+                expect(hit.from, `${hit.piece.stuff} at ${s.toFixed(3)} of the ${wall.name} wall is seen from behind`).toBeLessThan(1e-9);
+                expect(["gap", "back"]).not.toContain(hit.piece.stuff);
+                boards += Number(hit.piece.stuff === "wall" && hit.piece.o[1] + hit.piece.v[1] < SKIRT.high + 1e-9);
+              }
+        }
+        expect(boards).toBeGreaterThan(20);
+      }
+    }
   });
 
   it("hangs its slats as the ordinary look does, the second room's as in a mirror", () => {

@@ -1,0 +1,45 @@
+// The skirting at the foot of every wall, and how what stands on the floor meets it (D1080). Part of `glsl/paint.ts`.
+
+import { SKIRT } from "../solid";
+import { f } from "./words";
+
+/** Boards come so long, and their upper edge is rounded by so much. */
+const BOARD = { long: 2.44, round: 0.003 };
+
+export const SKIRTING = /* glsl */ `
+const float SKIRT_HIGH = ${f(SKIRT.high)}, SKIRT_THICK = ${f(SKIRT.thick)};
+// No floor is level and no board straight: where one stands on the other there is a crack, a hair wide here and three or four millimetres there. It never quite ends, and from across the room
+// one sees no more than how it is over the length of a step: what changes from one hand's breadth to the next would be a row of dashes there. along: along the wall; blur: how broad a dot is on it.
+float crack(float along, float y, float blur, float wide) {
+  float near_ = textureLod(uPlaster, vec2(along / 3.1, 0.83), clamp(900.0 * wide, 1.0, 6.0)).b, far = textureLod(uPlaster, vec2(along / 9.0, 0.83), 3.5).b;
+  return 0.8 * line(y, 0.0005 + 0.0024 * smoothstep(0.42, 0.66, near_) + 0.0014 * smoothstep(0.40, 0.66, far), blur);
+}
+// Painted with the wall, but with a harder paint, and with a brush along it: smoother than the wall, glossier and a shade off.
+void skirtNear(inout Face s, vec3 p, vec3 n, float wide) {
+  vec3 to;
+  float far = cornerAt(p, n, to);  // on its upper side: how far from the wall, and the way that faces
+  bool top = n.y > 0.5;
+  vec3 out_ = top ? to : n;
+  float side = dot(out_, vec3(1.0, 3.0, 5.0)) + (p.z < uDoor.w ? 20.0 : 9.0);
+  vec2 q = vec2(dot(p, vec3(out_.z, 0.0, -out_.x)) + 1.7 * side, top ? SKIRT_HIGH + far : p.y), blur = uRest > 0.5 ? vec2(0.3 * wide) : fwidth(q);
+  // Boards of two metres and a half, each from another tin. Where two meet, and in a corner, the filler has shrunk: a thin line, plainer here than there.
+  float board = q.x / ${f(BOARD.long)}, k = floor(board), beside = ${f(BOARD.long)} * (0.5 - abs(board - k - 0.5)), lot = speck(vec3(k, side, 5.0));
+  if (!top) beside = min(beside, abs(far - SKIRT_THICK));
+  vec4 rubbed = texture(uPlaster, q / vec2(1.9, 0.31) + 0.37 * side);
+  s.tone *= (0.955 + 0.03 * lot + 0.06 * (rubbed.b - 0.5)) * (1.0 - 0.5 * lot * line(beside, 0.0007, blur.x));
+  s.rough = min(s.rough, 0.44) * (0.92 + 0.16 * rubbed.r);
+  s.f0 = mix(s.f0, 0.04, 0.6);
+  // Its upper edge is round, and catches the light from over it.
+  s.n += line(top ? SKIRT_THICK - far : SKIRT_HIGH - p.y, ${f(BOARD.round)}, blur.y) * (top ? out_ : vec3(0.0, 1.0, 0.0));
+  s.n.y += 0.06 * (texture(uPlaster, q / vec2(2.7, 0.06) + 0.11 * side).r - 0.5);
+  if (top) {
+    // Dust lies on it, grey on white paint and pale on dark, and against the wall is a bead of filler, thick here and thin there.
+    s.tone = mix(s.tone, sqrt(vec3(0.30, 0.29, 0.27) * s.tone), 0.08 + 0.32 * rubbed.g) * (1.0 - 0.4 * line(far, 0.0008 + 0.0025 * rubbed.a, blur.y));
+  } else {
+    // Mops leave a grey haze along the floor, and shoes and hoovers their marks.
+    s.tone *= 1.0 - (0.05 + 0.16 * rubbed.g) * exp(-p.y / 0.011);
+    s.tone = mix(s.tone, vec3(0.16, 0.155, 0.15), 0.3 * mark(q, vec2(0.47, 0.035), 0.16, 71 + int(side), 0.0013, wide));
+  }
+  s.n = normalize(s.n);
+}
+`;

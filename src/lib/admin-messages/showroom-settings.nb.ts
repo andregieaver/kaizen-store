@@ -86,7 +86,7 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   plaqueNames: { beside: "Ved siden av verket", below: "Under verket" },
   passage: "Et rom til",
   passageHint: "Verkene deles på to rom, med en passasje fra det ene til det andre.",
-  passages: { auto: "Når ett rom er fullt", black: "Alltid, gjennom pianosvart", slats: "Alltid, gjennom eikespiler", none: "Aldri" },
+  passages: { auto: "Når ett rom er fullt", black: "Alltid, gjennom pianosvart", slats: "Alltid, gjennom eikespiler", painted: "Alltid, malt som veggene", none: "Aldri" },
   lamps: "Lamper",
   lampNames: { strips: "LED-striper", halo: "Bak rammene", spots: "Spotter i taket" },
   dimmer: "{lamp}: hvor sterkt",

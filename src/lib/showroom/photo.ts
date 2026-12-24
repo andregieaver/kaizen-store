@@ -20,6 +20,7 @@ import { glassOf } from "./glass-pieces";
 import type { Glass } from "./glass-pieces";
 import { DICE_SIDE, dice } from "./glsl/dice";
 import { DULL_FROM, waysFrom } from "./glsl/dull";
+import { TALL } from "./glsl/floor";
 import { platesLaid } from "./glsl/mirror";
 import { ROUND, ROUND_BOX } from "./glsl/round";
 import { FRAMES } from "./hanging";
@@ -31,14 +32,14 @@ import type { FloorKey, RoomOptions, Triple } from "./options";
 import { painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { markNumbers, marksOf, switchesAmong } from "./marks";
-import { ceilingOf, feetOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, solesOf, wordsOf } from "./photo-kinds";
+import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
 import { amounts, cameraFor, FLOOR_SCANS, glowOf, hasMirror, LIGHTS, madeOf, mirrorsOf, onSheet, ownNumber, photoLook, SUN_WAY, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
 import { roofSky, sunBy } from "./photo-sky";
-import { kitsOf, programsOf } from "./programs";
+import { fence, kitsOf, programsOf } from "./programs";
 import { farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { benchesOf, cross, leafOf, LEDGE, LEVER, long, STUFFS } from "./solid";
 import type { HungBox } from "./solid";
@@ -90,6 +91,12 @@ const OUTSIDE_GAP = 60;
 const GLOW_GAP = 800;
 /** While the owner drags a slider the room is looked at anew from its middle no more often than this. */
 const ROUND_GAP = 250;
+/** Milliseconds for the page between the first uses of two programs; for how long the visitor has to have stood still before one; and how long one waits for that. */
+const TURN = 40;
+const STANDS = 150;
+const WAITS = 1200;
+/** The small picture of what a dull floor mirrors is written in whole numbers (glsl/dull.ts). */
+const PACKED = { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
 
 /** What the room mirrors comes into its picture within so many milliseconds, and the look itself over the ordinary one. */
 const COMES = 330;
@@ -328,8 +335,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const letters = new THREE.Group();
   const twins = [new THREE.Group(), new THREE.Group()]; // the same letters as the mirror floor shows them, and the mirror ceiling
   const dullScene = new THREE.Scene(); // the same room, for the small picture of what its dull floor mirrors
-  // What is drawn with other programs on a walk than at rest, and until those of the walk are there (`paintsOf`), each over how near it is.
-  let drawn: { mesh: THREE.Mesh; near: THREE.Mesh; early: THREE.Material | null; walked: THREE.Material | null; still: THREE.Material | null }[] = [];
+  // What is drawn with other programs on a walk than at rest, and until those of the walk are there (`paintsOf`).
+  let drawn: { mesh: THREE.Mesh; early: THREE.Material; walked: THREE.Material; still: THREE.Material }[] = [];
   let dressed: { material: THREE.RawShaderMaterial; words: (of: Kind) => readonly string[] }[] = []; // all of that, and the words of its program beside the room's
   const rebuilt: { dispose(): void }[] = [];
   const once = <T extends { dispose(): void }>(thing: T): T => {
@@ -411,6 +418,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uLaid.value.set(...platesLaid(roof.walls));
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
     if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
+    balance(options);
     [boxes, door] = [room.boxes, doorNumbers(room.plan.passage)];
     uniforms.uDoor.value.set(...door);
     // The way people take round a bench is worn into the floor; where there is none, they walk straight through.
@@ -418,7 +426,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // The light may have been made before a room had a service door: there is none without its lever.
     const lever = traced.pieces.some(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
     uniforms.uLeaf.value.set(...leafNumbers(lever ? leafOf(room.plan, options.plaques) : null));
-    markNumbers(marksOf(room.plan, options.plaques, [uniforms.uOwn.value.x, uniforms.uOwn.value.y], switchesAmong(traced.pieces))).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
+    markNumbers(marksOf(room.plan, options.plaques, [uniforms.uOwn.value.x, uniforms.uOwn.value.y], switchesAmong(traced.pieces), options.passage === "painted")).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));
@@ -435,10 +443,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       if (some.length === 0) return;
       const shape = shapeOf(some);
       const paints = paintsOf(group, kind);
-      const paint = (when: keyof typeof paints) => {
-        const words = paints[when];
-        return words && own((of) => paintsOf(group, of)[when] ?? words, surface(wordsOf(kind, words), its));
-      };
+      const paint = (when: keyof typeof paints) => own((of) => paintsOf(group, of)[when], surface(wordsOf(kind, paints[when]), its));
       const put = (into: THREE.Scene, paint: THREE.Material, order: number) => {
         const mesh = new THREE.Mesh(shape, paint);
         mesh.matrixAutoUpdate = false;
@@ -447,14 +452,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         return mesh;
       };
       // How near everything is goes first, in the same drawing: a second one would have the card put the whole picture away and fetch it again.
-      drawn.push({ near: put(scene, nearMaterial, -1), mesh: put(scene, nearMaterial, 0), early: paint("early"), walked: paint("walked"), still: paint("still") });
-      if (paints.walked) put(dullScene, nearMaterial, -1);
+      put(scene, nearMaterial, -1);
+      drawn.push({ mesh: put(scene, nearMaterial, 0), early: paint("early"), walked: paint("walked"), still: paint("still") });
+      put(dullScene, nearMaterial, -1);
       if (group === "floor") put(dullScene, own(() => ["DULL"], surface(wordsOf(kind, ["DULL"]))), 0);
     };
     /** Hangs one work, or with -1 the room itself. */
     const hang = (work: number, its?: Record<string, THREE.IUniform>) => {
-      const some = pieces.filter((p) => p.work === work && p.stuff !== "back").map((piece) => ({ piece, group: groupOf(piece, room.plan.rooms[0].h) }));
-      if (work < 0) some.push(...feetOf(pieces).map((piece) => ({ piece, group: "feet" as const })), ...solesOf(pieces).map((piece) => ({ piece, group: "gap" as const })));
+      const some = (work < 0 ? covedOf(pieces) : pieces).filter((p) => p.work === work && p.stuff !== "back").map((piece) => ({ piece, group: groupOf(piece, room.plan.rooms[0].h) }));
       for (const group of groups) add(group, some.filter((one) => one.group === group).map(({ piece }) => piece), its);
     };
     hang(-1);
@@ -520,12 +525,47 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   }
   let stickers: { many: THREE.InstancedMesh; mesh: THREE.InstancedMesh }[] = [];
 
+  let walkedAt = -Infinity; // when the visitor moved last
+  const triangle = keep(new THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>(keep(new THREE.BufferGeometry()), nearMaterial, 1));
+  triangle.frustumCulled = false;
+  triangle.setMatrixAt(0, new THREE.Matrix4());
+  for (const [name, n] of Object.entries({ position: 3, uv: 2, normal: 3, at: 2, light: 2, disc: 3, info: 1, near: 4, size: 2, beyond: 3, askew: 3 })) triangle.geometry.setAttribute(name, new THREE.BufferAttribute(new Float32Array(3 * n), n));
+  triangle.geometry.getAttribute("position").array.set([-1, -1, 0, 3, -1, 0, -1, 3, 0]);
+  const later = (time: number) => new Promise((go) => setTimeout(go, time));
+  /**
+   * Uses a program for the first time, for a single dot. Only then does the graphics card make its own code of it, and nothing new is shown
+   * meanwhile: on a Mac for a second, when the look came on with all of its programs at once. So each is used by itself before the look needs
+   * it, and while the visitor stands still, if they do. The code is made for one kind of picture alone: this one is as the real ones are.
+   */
+  async function use(material: THREE.Material, lot: number) {
+    const { DULL, STILL, MIRRORS } = (material as THREE.RawShaderMaterial).defines;
+    const edges = moving?.samples ?? plan.edges(renderer.getDrawingBufferSize(size).x * size.y);
+    // What the room looks like from its middle has no smoothed edges (lookRound).
+    for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [edges, 0] : [edges]) {
+      const since = performance.now();
+      do await later(TURN);
+      while (!gone && performance.now() - walkedAt < STANDS && performance.now() - since < WAITS);
+      if (gone) return;
+      const into = new THREE.WebGLRenderTarget(1, 1, DULL ? PACKED : { type: THREE.HalfFloatType, samples });
+      triangle.material = material;
+      renderer.setRenderTarget(into);
+      renderer.render(triangle, flatCamera);
+      renderer.setRenderTarget(null);
+      into.dispose();
+      const done = fence(renderer);
+      while (!done()) await later(TURN / 2);
+    }
+  }
   // One material for each program is kept for as long as the look is: whatever is hung later finds its own made.
-  const kits = kitsOf(programs, (of: Kind, lot) => {
-    const all = lotsOf(of, groups)[lot].map((words) => surface(words));
-    if (lot === 0) all.push(...[true, false].map((many) => letter(nothing, [1, 1, 1], many, -1, of)));
-    return all.map(keep);
-  });
+  const kits = kitsOf(
+    programs,
+    (of: Kind, lot) => {
+      const all = lotsOf(of, groups)[lot].map((words) => surface(words));
+      if (lot === 0) all.push(...[true, false].map((many) => letter(nothing, [1, 1, 1], many, -1, of)));
+      return all.map(keep);
+    },
+    use,
+  );
   let there = 0; // the last lot of its programs that is there for the room as it is
   let asked: Promise<boolean> | null = null; // the one after it
   let trying = false; // a picture is timed, and nothing is to be begun beside it
@@ -617,6 +657,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     return lay(options, stuffs.floor, mirrorsOf(options));
   }
 
+  /** The camera's white. It goes by a number of the showroom's own as well, which is known only when the room is. */
+  function balance(options: RoomOptions) {
+    if (!look) return;
+    const { white, cast } = cameraFor(options, look, setup.felt, uniforms.uOwn.value.x / 127.5 - 1);
+    uniforms.uCast.value.set(...cast);
+    uniforms.uBalance.value.copy(whiteBalance(white));
+    uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
+  }
+
   /** The lamps, the sky and the camera as the owner has them. `customising`: they are likely to change again. */
   function wear(options: RoomOptions, customising: boolean): Promise<void> {
     look = photoLook(options);
@@ -637,17 +686,15 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uHaze.value = look.haze;
     garden?.light(options.mood, options.season);
-    const { open, white, usual, deep, dim, works, cast } = cameraFor(options, look, setup.felt);
+    const { open, usual, deep, dim, works } = cameraFor(options, look, setup.felt);
     opened = open;
     deepened = deep;
     dimmed = dim;
     uniforms.uHeld.value = works;
     // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
     if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
-    uniforms.uCast.value.set(...cast);
     uniforms.uUsual.value = usual;
-    uniforms.uBalance.value.copy(whiteBalance(white));
-    uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
+    balance(options);
     film.uniforms.uGlow.value = look.glow;
     film.uniforms.uCorners.value = look.corners;
     return Promise.all([mixLights(), options.mood === "spotlight" ? null : clouds(), look.sun[1] > 0 ? dawns() : null]).then(() => undefined);
@@ -707,7 +754,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const last = Object.assign(pass(S.AVERAGE_FRAGMENT, { uNow: { value: null }, uBefore: { value: null }, uShare: { value: 1 } }), laidOver);
   const summed = () => sums[count % sums.length].texture;
   const half = pass(S.HALF_FRAGMENT, { ...outer, uFrom: { value: null }, uStep: { value: new THREE.Vector2() }, uShare: { value: new THREE.Vector4() }, uPressed: { value: true } });
-  const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye });
+  const gather = pass(S.GATHER_FRAGMENT, { uPacked: { value: null }, uSeen: { value: null }, uFar: { value: null }, uSees: { value: new THREE.Matrix4() }, uWays: { value: new THREE.Matrix3() }, uEye: uniforms.uEye, uTall: { value: 1 } });
   const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
   const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
@@ -738,12 +785,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const fits = (target: THREE.WebGLRenderTarget | null, w: number, h: number) => target !== null && target.width === w && target.height === h;
 
   /** Everything that hangs here as the next picture of it is drawn. */
-  function clothe(paintOf: (one: (typeof drawn)[number]) => THREE.Material | null) {
-    for (const one of drawn) {
-      const paint = paintOf(one);
-      one.mesh.visible = one.near.visible = paint !== null;
-      if (paint) one.mesh.material = paint;
-    }
+  function clothe(paintOf: (one: (typeof drawn)[number]) => THREE.Material) {
+    for (const one of drawn) one.mesh.material = paintOf(one);
     for (const { many, mesh } of stickers) many.count = mesh.count;
     twins.forEach((twin, i) => (twin.visible = uniforms.uMirror.value[i].w > 0));
   }
@@ -818,7 +861,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const [a, b] = [Math.ceil(w / 2), Math.ceil(h / 2)];
     if (!fits(dullShot, a, b)) {
       for (const target of [dullMet, dullShot, dullSoft]) target?.dispose();
-      dullMet = new THREE.WebGLRenderTarget(a, b, { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+      dullMet = new THREE.WebGLRenderTarget(a, b, PACKED);
       dullShot = new THREE.WebGLRenderTarget(a, b, { count: 2, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, depthBuffer: false });
       dullShot.textures[1].format = THREE.RGFormat;
       dullSoft = new THREE.WebGLRenderTarget(a, b, { type: THREE.HalfFloatType, depthBuffer: false });
@@ -828,6 +871,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     gather.uniforms.uWays.value.fromArray(waysFrom(camera.projectionMatrix.elements, camera.matrixWorld.elements)).transpose();
     gather.uniforms.uPacked.value = dullMet!.texture;
     run(spread, dullShot);
+    gather.uniforms.uTall.value = TALL[laid];
     gather.uniforms.uSees.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
     gather.uniforms.uSeen.value = dullShot!.textures[0];
     gather.uniforms.uFar.value = dullShot!.textures[1];
@@ -1186,7 +1230,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (!answer.ok) throw new Error("The room's light did not come");
     traced = readRoom((await answer.json()) as WrittenRoom);
     const high = ceilingOf(traced.pieces);
-    groups = [...new Set([...traced.pieces.filter(({ stuff }) => stuff !== "back").map((piece) => groupOf(piece, high)), "feet" as const])];
+    groups = [...new Set(traced.pieces.filter(({ stuff }) => stuff !== "back").map((piece) => groupOf(piece, high)))];
     dress(kindFor(setup.options), 0);
     kits.want(kind);
     return traced;
@@ -1232,7 +1276,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     paint,
     wear,
     picture,
-    move,
+    move(...how: Parameters<typeof move>) {
+      walkedAt = performance.now();
+      move(...how);
+    },
     /** A walk's picture for nobody to see: it is timed (`walks` in `photo-room.ts`), so no more programs are begun beside it. */
     tried(...how: Parameters<typeof move>) {
       trying = true;

@@ -7,13 +7,16 @@ import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import type { RoomChoices, RoomWork, Triple } from "./options";
 import { outsideOf } from "./outside-pieces";
 import type { OutsideRow } from "./outside-pieces";
-import { mirrorsOf, tracedColours, tracedThrough } from "./photo-look";
+import { COATED, mirrorsOf, tracedColours, tracedThrough } from "./photo-look";
 import type { Mirrors } from "./photo-look";
 import type { Stuff } from "./solid";
 import { solidRoom } from "./solid";
 
-/** `outside`, `through` (what a cloth lets through) and `mirrors` are only there for a room with glass on the garden, with blinds, and with a mirror: any other room's job, and so its light's key, is as it always was. */
-export interface LightJob { room: WrittenRoom; colours: Partial<Record<Stuff, Triple>>; outside?: OutsideRow[]; through?: Partial<Record<Stuff, Triple>>; mirrors?: Mirrors }
+/**
+ * `outside`, `through` (what a cloth lets through) and `mirrors` are only there for a room with glass on the garden, with blinds, and with a mirror, and `coated` (what a mirror floor is made of) for one
+ * with a mirror floor: any other room's job, and so its light's key, is as it always was.
+ */
+export interface LightJob { room: WrittenRoom; colours: Partial<Record<Stuff, Triple>>; outside?: OutsideRow[]; through?: Partial<Record<Stuff, Triple>>; mirrors?: Mirrors; coated?: typeof COATED }
 
 type Shape = Pick<RoomWork, "width" | "height" | "bare">;
 
@@ -32,6 +35,7 @@ export function jobOf(works: readonly Shape[], choices: RoomChoices): LightJob {
     ...(outside.length > 0 ? { outside } : {}),
     ...(blinds ? { through: tracedThrough(options) } : {}),
     ...(mirrors.floor || mirrors.ceiling ? { mirrors } : {}),
+    ...(mirrors.floor ? { coated: COATED } : {}),
   };
 }
 
