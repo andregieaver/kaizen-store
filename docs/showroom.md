@@ -173,8 +173,9 @@ designs come later.
 - **On a walk** the photoreal room is drawn with at most one straight ray a dot, only where a visitor sees the room mirrored, and nothing left to chance: what a floor mirrors, a dull one or the mirror floor, is drawn first at half the size,
   blurred as the floor is rough and the thing in it far off, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
   each room, a blurred one and a sharper one for what lies near (`glsl/round.ts`), drawn when the room is hung or its light changes: so a dark wall is as dark
-  on a walk as it is at rest. Matt walls, and the satin ceiling of a passage lined with lacquer, have no more than that at rest either (`UNSOUGHT` in `photo-shaders.ts`): of a dark
-  room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. A look from within the passage is followed to
+  on a walk as it is at rest. By lamplight matt walls, and always the satin ceiling of a passage lined with lacquer, have no more than that at rest either (`UNSOUGHT` in
+  `photo-shaders.ts`): of a dark room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. By day walls send rays at rest
+  (`sought`): the sky in the roof is so bright that, blurred as it is in those pictures, it would lie along the top of a dark wall as a haze. A look from within the passage is followed to
   the doorway it leaves by, and looked up in the room there (`outOf()`). Walls whose shine an owner turned up send rays at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
   a second a picture keeps the ordinary look for as long as the page is open: a few pictures are timed once, before anybody sees the look, and `data-light` says
   `weak`. *Customise* says why, and shows the look all the same to staff who ask for it: there whoever goes somewhere is there at once. A finished room draws
@@ -183,7 +184,7 @@ designs come later.
   from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
   chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page
   (`programs.ts`) in three lots (`lotsOf`): with the first the look is on, with the second what the room mirrors comes in over a third of a second,
-  and the last are those of the pictures at rest: the walls have a short one of their own there, which follows no ray unless they shine. A room with a mirror floor or ceiling, or one polished till the room shows in it, waits for the first two. A visitor at the door waits no more
+  and the last are those of the pictures at rest: the walls have a short one of their own there, which follows no ray but by day, or where they shine. A room with a mirror floor or ceiling, or one polished till the room shows in it, waits for the first two. A visitor at the door waits no more
   than four seconds after the ordinary look can be seen; until the photoreal one is there the room has that. Then it comes in over half a second
   for whoever stands still, and at once for whoever is on the move or asked for less motion. A device without a graphics card makes the programs with
   the processors that draw the room, so until they are made its garden and clouds come at most four times a second, or twice (`restraint()`).
@@ -198,10 +199,11 @@ designs come later.
   shopper's market, so the works are prerendered with the page. Only products with a picture hang, at most 30. Up to 8 hang in one room;
   more open a second through a passage, unless the owner chose.
 - **The lens** (D1080, `lensFor()` in `hanging.ts`) is one for both looks, or the room would jump as one turns into the other: 42 degrees high on every
-  wide screen, higher on an upright one, up to 72 on a phone's. Judges gave the same view of a white room 50 of 100 at 50 degrees and 88 at 42.
+  wide screen, higher on an upright one, up to 72 on a phone's. Judges took the same view of a white room for a photograph far more often at 42 degrees than at 50.
 - **What a visitor sees first** (D1080, `arrival.ts`) is a work near by with its wall running on, never the room square on from its middle. Places before every work are compared by what
   fills the picture: works on both sides of it, or else a work and a corner of the room, floor before the visitor and, on a wide screen, the way to the second room are for a place, and so is
-  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has room for a strip of the doorway beside a work, not for all of it.
+  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has room for a strip of the doorway beside a work, not for all of it. The label counts by its real height (174 points at a phone's foot, 153 where its words fit on one line), and a work it covers
+  counts as cut. Beside an open panel the place is chosen for what is left of the screen. Whoever turns their phone before they have taken a step comes in anew.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched

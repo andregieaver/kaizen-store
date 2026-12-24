@@ -96,18 +96,28 @@ Laid slabs(vec2 p, vec2 size, float moved, vec2 along) {
 // How much of a dot that is w wide, its middle d off a line, the strip from a to b on this side of that line takes.
 vec2 strip(vec2 d, vec2 a, vec2 b, vec2 w) { return clamp((b - d) / w + 0.5, 0.0, 1.0) - clamp((a - d) / w + 0.5, 0.0, 1.0); }
 
+// A look at the floor's picture. On a walk there is one picture at a time, and the card gathers what lies along a dot that is seen flat. At rest each of many lies a little beside the last,
+// and together they gather it: one look as fine as a dot is wide is enough there, and none mixes in what lies beyond a joint, as the filter of a computer without a graphics card does.
+vec4 seenAt(vec2 at, vec2 gx, vec2 gy) {
+#ifdef STILL
+  vec2 dots = vec2(textureSize(uFloor, 0));
+  return textureLod(uFloor, at, log2(min(length(gx * dots), length(gy * dots))));
+#else
+  return textureGrad(uFloor, at, gx, gy);
+#endif
+}
 // The scan of the limestone: how much lighter a place is than the stone taken as a whole, in stops.
 float stoneAt(vec2 metres, vec2 gx, vec2 gy) {
-  float c = clamp(textureGrad(uFloor, metres / 2.4, gx / 2.4, gy / 2.4).r, 0.052, 0.948) * 2.0 - 1.0;
+  float c = clamp(seenAt(metres / 2.4, gx / 2.4, gy / 2.4).r, 0.052, 0.948) * 2.0 - 1.0;
   return 0.5 * c / (1.0 - abs(c));
 }
 // A place of one of the marble slabs, told as shares of the picture of it: 1 is the marble taken as a whole.
-vec3 slabAt(float which, vec2 at, vec2 gx, vec2 gy) { return 2.0 * textureGrad(uFloor, (vec2(mod(which, 3.0), floor(which / 3.0)) + at) / 3.0, gx / 3.0, gy / 3.0).rgb; }
+vec3 slabAt(float which, vec2 at, vec2 gx, vec2 gy) { return 2.0 * seenAt((vec2(mod(which, 3.0), floor(which / 3.0)) + at) / 3.0, gx / 3.0, gy / 3.0).rgb; }
 // What a week leaves on a polished floor, from 0 to 1: the mop's strokes, dust, the marks of shoes. Read twice, turned and at two sizes that never line up: here the one is seen and there
 // the other, so no shoe is met again.
 float leftAt(vec2 a, vec2 gx, vec2 gy) {
   const vec2 whole = vec2(${f(MARBLES.wide)}, ${f(MARBLES.high)}), square = vec2(${f(MARBLES.high / 3 - 2 * MARBLES.rim)});
-  return textureGrad(uFloor, (whole * 2.0 / 3.0 + ${f(MARBLES.rim)} + fract(a) * square) / whole, gx * square / whole, gy * square / whole).r;
+  return seenAt((whole * 2.0 / 3.0 + ${f(MARBLES.rim)} + fract(a) * square) / whole, gx * square / whole, gy * square / whole).r;
 }
 float soilAt(vec2 p) {
   vec2 a = (p + uOwn) / ${f(MARBLES.worn)}, x = dFdx(p) / ${f(MARBLES.worn)}, y = dFdy(p) / ${f(MARBLES.worn)};
@@ -224,13 +234,13 @@ void concreteFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, b
   vec2 two = textureLod(uFloor, r / 5.1, 5.5).rb;  // the tone, and the sweeps, which are of another floor
   float b = two.x, sweep = max(two.y - 0.5, -0.2), patch_ = 0.7 * field(r * 0.4, 3.0) + 0.55 * field(r * 1.1, 9.0) - 0.625;
   // The scan has a score of dark holes as wide as a thumb: one here and there is left whole, where the slab dried last, and over most of them lies cement. Else they come back every 2.5 m.
-  float a = max(textureGrad(uFloor, q / 2.5, qx / 2.5, qy / 2.5).r, 0.335 - 0.5 * max(patch_, 0.0));
+  float a = max(seenAt(q / 2.5, qx / 2.5, qy / 2.5).r, 0.335 - 0.5 * max(patch_, 0.0));
   // From a step off its clouds are too wide to be seen as clouds, and would only blur it: what counts there is what is small, its sand, its pores and its scratches.
   float wide_ = near ? mix(0.4, 1.0, smoothstep(1.5, 4.5, distance(uEye, p))) : 1.0;
   float cloud = (0.55 * a * a + 0.45 * mix(${f(SAND)}, b * b, wide_)) / ${f(SAND)} * (1.0 + wide_ * (0.3 * sweep + 0.4 * patch_));
   // Close by the scan runs out of dots: the sand in it is told by the same scan, finer.
   float fine = SMALL && near ? 1.0 - smoothstep(0.0012, 0.0035, dot_) : 0.0;
-  if (fine > 0.0) { float c = max(textureGrad(uFloor, r / 0.71, rx / 0.71, ry / 0.71).r, 0.3); cloud *= 1.0 + fine * 0.6 * (c * c / ${f(SAND)} - 1.0); }
+  if (fine > 0.0) { float c = max(seenAt(r / 0.71, rx / 0.71, ry / 0.71).r, 0.3); cloud *= 1.0 + fine * 0.6 * (c * c / ${f(SAND)} - 1.0); }
   // Sand of a millimetre or two, the odd bit of gravel, and pores where there was air, each with an edge of its own: it is by the finest that is to be seen on it that one tells a floor from
   // a picture of one. Where the slab dried last there are many, and elsewhere few. None is smaller than a dot can show. The moving picture looks once at each dot, and would boil with them.
   float hole = 0.0;
@@ -305,7 +315,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
     float row = floor(${f(BOARD.rows)} * lot2.z);
     vec2 per = vec2(1.0 / ${f(BOARD.scan)}, 236.0 / (${f(BOARD.wide)} * 2048.0));
     vec2 from = vec2(0.02 + (${f(BOARD.scan - 0.04)} - l.size.x) * some.x, (${f(BOARD.wide)} - l.size.y) * some.y);
-    vec3 a = 2.0 * textureGrad(uFloor, (from + at) * per + vec2(0.0, (row * 256.0 + 10.0) / 2048.0), deep * dx * turn * per, deep * dy * turn * per).rgb;
+    vec3 a = 2.0 * seenAt((from + at) * per + vec2(0.0, (row * 256.0 + 10.0) / 2048.0), deep * dx * turn * per, deep * dy * turn * per).rgb;
     // Timber is sorted: laid, the boards are of nearly one tone, so most of what makes the scan's own boards differ is taken out. One in fifteen stands out all the same, darker and browner.
     a /= mix(vec3(1.0), 2.0 * textureLod(uFloor, vec2((from.x + at.x) * per.x, (row + 0.5) / 8.0), 8.0).rgb, 0.75);
     float dark = smoothstep(0.93, 0.97, lot2.w);
