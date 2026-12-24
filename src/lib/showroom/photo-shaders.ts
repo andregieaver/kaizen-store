@@ -316,6 +316,9 @@ void main() {
     s.tone = plate.dust;
   }
 #endif
+#ifdef DULL
+  vec3 coat = SILVERY ? plate.leaves : vec3(1.0);
+#endif
   vec3 L = pane ? vec3(0.0) : textureLod(uLight, vLight, 0.0).rgb;
   vec3 gloss = vec3(1.0);  // how much of what it mirrors is seen
   bool afar = false;
@@ -530,7 +533,7 @@ void main() {
   bool comes = false;     // a walk's rays go on from it
   vec3 before = vec3(0.0);  // and what it shows without them
   vec3 d = -V, from = p, past = p, nearer = vec3(0.0);
-  float takes = 1.0, seen_ = 0.0;  // seen_: how far off that is, along the look
+  float takes = 1.0, off = 0.0;  // off: how far off is what a mirror floor shows, by way of nothing but mirrors
   Met met = Met(0.0, 0, 0.0, vec2(0.0), N);
 #ifdef MATT
   const int k = 0;  // no ray goes on from here: there is the first turn alone
@@ -548,7 +551,6 @@ void main() {
       stuff = int(mod(met.info, 64.0) + 0.5);
       work = int(floor(met.info / 64.0)) - 1;
       reach += met.far;
-      if (APART && mirrored) seen_ = reach;
       // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
       // In a pane before a work a lit wall is seen, and a window, but no lamp much brighter than those: a strip of light opposite would lie across the picture like a scratch.
       most = uUsual * (glass ? 1.6 : mix(k == 1 || mirrored ? 60.0 : 6.0, brightest, smoothstep(0.02, 0.3, soft)));
@@ -559,6 +561,7 @@ void main() {
 #ifdef MIRRORS
       // In a poured floor all is the paler the further it is from it.
       if (SILVERED && mirrored && shown == 0) lost = palesOf(met.far);
+      if (mirrored) off = reach;
 #endif
       fn = normalize(met.n);
       if (dot(fn, d) > 0.0) fn = -fn;
@@ -759,7 +762,7 @@ void main() {
     else if (silver >= 0) {
       d = reflect(-v, n);
       d.y = silver == 0 ? abs(d.y) : -abs(d.y);
-      if (!APART || !first) through *= plate.leaves;  // in the small picture that is the large one's to say
+      through *= plate.leaves;
       passed++;
       shown = first ? silver : 2;
     }
@@ -828,9 +831,9 @@ void main() {
   if (comes) sum = mix(before, sum, uMirrored);
 
 #ifdef DULL
-  // Only what the floor mirrors: its own light stands in the large picture.
-  outColor = vec4(min(sum, vec3(200.0)), 1.0);
-  outFar = SILVERED ? vec2(min(seen_, 60.0), sqrt(plate.spreads)) : vec2(min(reach, 60.0), s.rough);
+  // Only what the floor mirrors: its own light stands in the large picture, and how much of what it mirrors a mirror floor lets one see.
+  outColor = vec4(min(sum / max(coat, 0.01), vec3(200.0)), 1.0);
+  outFar = vec2(min(SILVERY ? off : reach, 60.0), max(s.rough, sqrt(plate.spreads)));
   handOver();
 #else
   // What is looked at itself, in the light that was found for it.
