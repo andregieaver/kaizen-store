@@ -83,7 +83,7 @@ designs come later.
   the visitor stands in a dark room with nothing lit before them (`widensFor()`). Over it all lies a camera's noise, still and under one of a
   screen's 255 steps (`film.ts`). The rails, the lamps and the bars in the roof are white where walls and ceiling are both pale and without a colour of
   their own, and black elsewhere and under a mirror (`whiteMetal()`): judges gave the same wide view 64 of 100 with white ones and 47 with black. No
-  option, and no new light: the tracer is told of black ones either way. A change to what the tracer does raises `TRACER` in
+  option, and no new light: the tracer is told of black ones either way. The light on a lamp's tube is evened out round it (`roundOf()`): each of its sixteen narrow sides is lit half by chance, and striped like that a white one passed for glass. A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
 - **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
   painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`), with a round steel handle that turns back to the leaf (`HANDLE`), a lock
@@ -95,6 +95,9 @@ designs come later.
   and people who looked but once named that black line first. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. All of it goes by the room's own numbers, so a room looks the same on every visit. All
   of it is in the light too: a change of these pieces gives every photoreal room a new key, and the pages job has it traced anew.
+  Where the lamps' light falls, the browser moves once more, and no light is traced for that (`aimed.ts`): judges' first word on a lit wall was a smooth pool in just the right place. Every lamp lies 5 to 17 cm
+  beside what it was meant for and up to 20 cm too high, a little turned; a work that hangs alone has two that cross on it, one wider than the other and of another year's white; and each work
+  gets as much light as before. Each lens has a hot place of its own beside the middle, rings, streaks, and a soft edge a good way out where its tube ends (`lensOf()` in `straight.ts`).
 - **The photoreal look's bench** (D1080, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`). A cushion of black leather sewn down in 4 by 13 squares, on a rounded edge of steel and
   four round legs: a design of our own, no maker's. The light, the rays and every mirror know it as 27 flat pieces, so its shadow on the floor is the traced one, with nothing darkened by hand but the last
   millimetres round each foot, and floors, lacquer and mirrors show it. What is looked at is a round mesh in their place, made when the room opens and drawn by a program of its own, which a room

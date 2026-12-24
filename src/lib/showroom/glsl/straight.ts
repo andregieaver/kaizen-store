@@ -122,7 +122,7 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
       int work = ((list.w >> (8 * (j >> 1))) & 255) - 1;
       if (work < 0) break;
       bool next = (j & 1) == 1;
-      float now = past(p, next ? at.xyz + side.xyz * apart.z : at.xyz, work, work == own, wide);
+      float now = past(p, next ? at.xyz + vec3(apart.z, 0.0, apart.w) : at.xyz, work, work == own, wide);
       if (next) much *= mix(0.06, 1.0, mix(seen, now, 0.2));
       seen = now;
     }

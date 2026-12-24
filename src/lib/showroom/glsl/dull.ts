@@ -98,7 +98,7 @@ vec3 gleams(vec3 p, vec3 v, vec3 n, float rough, float f0, float wide) {
 #endif
   vec3 back = reflect(-v, n), d, lit;
   float lamps = 0.0, strips = 0.0;
-  for (int i = 0; i < uMany.x; i++) {
+  for (int i = 0; i < uMany.z; i++) {
     float much = asked(i, p, v, n, back, rough, f0, vec2(0.0), false, d, lit);
     if (!(much > 0.0)) continue;
     vec4 one = vec4(d, much);

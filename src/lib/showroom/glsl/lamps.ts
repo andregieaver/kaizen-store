@@ -2,6 +2,7 @@
 
 import { HEAD_RADIUS, RAIL_WIDE } from "../options";
 import { HEAD, HEADS, TRACK } from "../solid";
+import { RINGS } from "../straight";
 import { BEAM, LENS } from "./straight";
 import { f, id } from "./words";
 
@@ -13,7 +14,7 @@ vec3 held(vec3 c, float most) { return c * min(1.0, most / max(max(c.r, max(c.g,
 int headAt(vec3 p, vec2 at, out vec3 aim, out vec3 r, out float z, out float far) {
   int lamp = int(floor((at.x - ${f(HEADS.from - 0.5)}) / ${f(HEADS.each)}));
   if (lamp < 0 || lamp >= uMany.x) return -1;
-  aim = texelFetch(uHung, ivec2(1, lamp), 0).xyz;
+  aim = texelFetch(uHung, ivec2(${9 + RINGS.all}, lamp), 0).xyz;
   r = p - texelFetch(uHung, ivec2(0, lamp), 0).xyz + ${f(HEAD.light)} * aim;
   z = dot(r, aim);
   r -= z * aim;
@@ -150,13 +151,13 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
   }
   return openTo(p, d) ? much * sheen(v, normalize(d), n, a, f0) * lit.g : 0.0;
 }
-// The lamps and the lit strips as a dull surface mirrors them. A ray would find one of them once in a hundred times, and leave sparkle. So all
+// The lamps that have a head and the lit strips as a dull surface mirrors them. A ray would find one of them once in a hundred times, and leave sparkle. So all
 // of them are reckoned together, and let through by one ray to one of them, each as often as it counts.
 vec3 gleam(vec3 p, vec3 v, vec3 n, float rough, float f0, vec2 r) {
   float sum = 0.0, pick = r.x, off = 0.0;
   vec3 tint = vec3(0.0), way = vec3(0.0), back = reflect(-v, n), d, lit;
-  for (int i = 0; i < uMany.x + uMany.y; i++) {
-    float much = asked(i, p, v, n, back, rough, f0, r, true, d, lit);
+  for (int i = 0; i < uMany.z + uMany.y; i++) {
+    float much = asked(i < uMany.z ? i : i - uMany.z + uMany.x, p, v, n, back, rough, f0, r, true, d, lit);
     if (!(much > 0.0)) continue;
     sum += much;
     pick = fract(pick * 7.13 + 0.618034 * float(i + 1));
@@ -178,7 +179,7 @@ vec3 lampSeen(int stuff, vec3 d, vec3 n) {
 // A breath of each lamp's light gets out beside its lens, and lies on the ceiling above it.
 vec3 overLamps(vec3 p) {
   float sum = 0.0;
-  for (int i = 0; i < uMany.x; i++) {
+  for (int i = 0; i < uMany.z; i++) {
     vec4 at = texelFetch(uHung, ivec2(0, i), 0);
     vec3 d = p - at.xyz;
     float far2 = dot(d, d) + 0.01;

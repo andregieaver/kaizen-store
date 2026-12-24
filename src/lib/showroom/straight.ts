@@ -10,7 +10,7 @@ import type { LitRoom, Piece } from "./light-map";
 import { PROUD, REVEAL, ROOFS, WELL_DEEP } from "./options";
 import type { Pair, RoofKey, RoomBench, Triple } from "./options";
 import { asHung } from "./slats";
-import { beam, BENCH, benchPlace, cross, dot, long, roofOf } from "./solid";
+import { beam, BENCH, benchPlace, cross, dot, HEAD, HEADS, long, roofOf } from "./solid";
 import type { HungBox, Leaf, SpotLamp, Stuff } from "./solid";
 
 /** What a spot's light falls straight on: walls, works and what is on the walls. Everywhere else that light is on the sheet, with the rest (`LIVE` in `services/light/trace.py`). */
@@ -121,25 +121,28 @@ function halves(piece: DrawnPiece, lies: boolean): DrawnPiece[] {
   }));
 }
 
-/** What sets one lamp apart from the next, from 0 to 1: always the same for the same lamp in the same place. */
-const lotOf = (spot: Pick<SpotLamp, "at">, i: number) => (k: number) => {
-  const v = Math.sin(spot.at[0] * 91.7 + spot.at[2] * 57.3 + i * 12.9898 + k * 78.233) * 43758.5453;
+/** What sets one lamp apart from the next, from 0 to 1: always the same for the same lamp in the same place. `dice`: others for each purpose, or a lamp with a hot lens would always be one that hangs askew. */
+export const lotOf = (spot: Pick<SpotLamp, "at">, i: number, dice: Readonly<Four> = [91.7, 57.3, 12.9898, 78.233]) => (k: number) => {
+  const v = Math.sin(spot.at[0] * dice[0] + spot.at[2] * dice[1] + i * dice[2] + k * dice[3]) * 43758.5453;
   return v - Math.floor(v);
 };
 /** What a lamp's lens makes of its beam is told in rings: so many to a width of the beam, and so many in all. */
 export const RINGS = { each: 7, all: 28 };
 /**
  * How much more than the even beam (`beam`) a lamp throws, by how far from its middle a place is, in widths of the beam. No two lenses are alike,
- * though they come out of one box: each has a middle hotter than all the rest and faint rings of one or two parts in a hundred, and each sends light astray
- * past its beam, one hardly any and the next as much again as the beam has there. So the light thins out for long, and nowhere has a pool an edge.
- * What falls on a work is as much as it was.
+ * though they come out of one box: each has a middle hotter than all the rest and faint rings of two to four parts in a hundred, and each sends light astray
+ * past its beam, one hardly any and the next as much again as the beam has there. That ends where the tube is in its way, two beams out or so, by a quarter or a half:
+ * the faint scallop over a lit picture, by which anybody knows a wall with spots. What falls on a work is as much as it was.
  */
 export function lensOf(spot: Pick<SpotLamp, "at" | "warm">, i: number): (r: number) => number {
   const lot = lotOf(spot, i);
   // An old one is all core.
-  const [core, hot, astray] = [0.35 + 0.3 * lot(0), 0.06 + 0.15 * lot(3) + 1.3 * spot.warm, 0.3 + 0.8 * lot(4)];
-  const [fine, often, turn] = [0.01 + 0.015 * lot(6), 1.7 + lot(8), 6.28 * lot(9)];
-  const made = (r: number) => (1 + hot * Math.exp(-((r / core) ** 2))) * (1 + (astray * r * r) / (2 + r * r)) * (1 + (fine * Math.sin(6.2832 * often * r + turn)) / (1 + 0.3 * r * r));
+  const [core, hot, astray] = [0.35 + 0.3 * lot(0), 0.1 + 0.25 * lot(3) + 1.3 * Math.max(0, spot.warm), 0.4 + 0.8 * lot(4)];
+  const [fine, often, turn] = [0.02 + 0.025 * lot(6), 1.7 + lot(8), 6.28 * lot(9)];
+  // Where the tube ends what is astray, with a breath more just before: softly, for the lens is wide and near.
+  const [ends, less] = [1.5 + 1.1 * lot(15), 0.2 + 0.35 * lot(16)];
+  const tube = (r: number) => 1 - less / (1 + Math.exp((ends - r) / 0.085)) + 0.04 * Math.exp(-(((r - ends + 0.3) / 0.16) ** 2));
+  const made = (r: number) => (1 + hot * Math.exp(-((r / core) ** 2))) * (1 + (astray * r * r) / (2 + r * r)) * (1 + (fine * Math.sin(6.2832 * often * r + turn)) / (1 + 0.3 * r * r)) * tube(r);
   const all = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((r) => ({ r, weighs: r * beam(r, 0, 1) }));
   const mean = all.reduce((sum, { r, weighs }) => sum + weighs * made(r), 0) / all.reduce((sum, { weighs }) => sum + weighs, 0);
   return (r) => made(r) / mean;
@@ -153,17 +156,17 @@ export function ringsOf(lens: (r: number) => number): Four[] {
   });
 }
 
-/** Dots each work takes in the picture of numbers that says how it hangs and is lit: seven, then its lamp's rings, and two for what else that lamp has of its own. */
-export const HUNG_DOTS = 7 + RINGS.all + 2;
+/** Dots each work takes in the picture of numbers that says how it hangs and is lit: seven, then its lamp's rings, and three for what else that lamp has of its own. */
+export const HUNG_DOTS = 7 + RINGS.all + 3;
 /**
  * The seven: where its lamp's light starts and its power; where it points, and its beam's width to the side; the way across it, and its
  * height; the work's middle on its wall, and half its width; its right (x and z), half its height, and how far its picture came out with its frame (`moved`); where it starts and ends out from the
- * wall, and half its frame's opening (nothing where it has none); its plaque's middle, and half that card's size. The last two: where a flap ends the lamp's light, how warm it is, and how
- * far beside it on the rail the lamp is that a fifth of its light comes from; how far beside the middle its hottest place lies, how much the facets of its
- * reflector show, and how much warmer its light is at the rim. After the works a row for each lit strip: its middle and how wide it is, half its length
- * along the way it runs, and the way it faces.
+ * wall, and half its frame's opening (nothing where it has none); its plaque's middle, and half that card's size. The last three: where a flap ends the lamp's light, how warm it is, and how
+ * far off along the rail (x and z) the lamp is that a fifth of its light comes from; how far beside the middle its hottest place lies, how much the facets of its
+ * reflector show, and how much warmer its light is at the rim; and the way its head points (`heads`: as it was hung, for the head is made of the room's own pieces, and its light may point a little beside).
+ * After the works a row for each lit strip: its middle and how wide it is, half its length along the way it runs, and the way it faces.
  */
-export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = []): Float32Array<ArrayBuffer> {
+export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[], strips: readonly Pick<Piece, "o" | "u" | "v">[] = [], heads: readonly SpotLamp[] = spots): Float32Array<ArrayBuffer> {
   const lamps = Math.max(works.length, spots.length);
   const made = new Float32Array(Math.max(1, lamps + strips.length) * HUNG_DOTS * 4);
   spots.forEach((spot, i) => {
@@ -171,9 +174,11 @@ export function hungNumbers(spots: readonly SpotLamp[], works: readonly HungBox[
     made.set(ringsOf(lensOf(spot, i)).flat(), (i * HUNG_DOTS + 7) * 4);
     const lot = lotOf(spot, i);
     // Two lamps of five have a reflector with facets, and of three neighbours one is warmer at the rim, by some 200 K, and one is colder; an old one is as warm all over.
-    const [round, rim] = [6.28 * lot(13), spot.warm > 0 ? 0.01 : [0.08, 0.02, -0.06][i % 3]];
-    const [far, facets] = [0.1 + 0.12 * lot(14), (i * 2 + 1) % 5 < 2 ? 0.075 : 0.015];
-    made.set([spot.cut, spot.warm + 0.03 * (lot(10) - 0.5), (lot(11) < 0.5 ? -1 : 1) * (0.9 + 0.7 * lot(12)), 0, far * Math.cos(round), far * Math.sin(round), facets, rim], (i * HUNG_DOTS + 7 + RINGS.all) * 4);
+    const [round, rim] = [6.28 * lot(13), spot.warm > 0.05 ? 0.01 : [0.1, 0.05, -0.05][i % 3]];
+    const [far, facets] = [0.14 + 0.2 * lot(14), (i * 2 + 1) % 5 < 2 ? 0.11 : 0.045];
+    // Along the work's wall, as the rail runs: across the beam the next lamp of one that hangs far to one side would be in the wall.
+    const [along, next] = [works[spot.work]?.x ?? spot.side, (lot(11) < 0.5 ? -1 : 1) * (0.9 + 0.7 * lot(12))];
+    made.set([spot.cut, spot.warm + 0.03 * (lot(10) - 0.5), next * along[0], next * along[2], far * Math.cos(round), far * Math.sin(round), facets, rim, ...(heads[i] ?? spot).aim], (i * HUNG_DOTS + 7 + RINGS.all) * 4);
   });
   works.forEach(({ at, x, half, deep, open, card, cut, moved }, i) => made.set([...at, half[0], x[0], x[2], half[1], moved ?? 0, ...deep, ...(open?.half ?? [0, 0]), ...card, ...cut], (i * HUNG_DOTS + 3) * 4));
   strips.forEach((strip, i) => {
@@ -198,13 +203,46 @@ function cellsOf(pieces: readonly Piece[], some: (piece: Piece) => boolean): Cel
   });
 }
 const TRIANGLES: readonly Pair[] = [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]];
-/** All of them as one drawing on a sheet `side` samples wide, for `MIX_VERTEX`: two triangles for each, and where in the room their corners lie. The outermost samples lie on a piece's edges, half a sample inside its square. */
-export function squaresOf(cells: readonly Cell[], side: number): { position: Float32Array; place: Float32Array } {
-  const corners = cells.flatMap(({ piece, own }) => TRIANGLES.map(([i, j]) => ({ piece, rect: piece.rect ?? own, x: own[0] + i * own[2], y: own[1] + j * own[3] })));
+interface Drawing { position: Float32Array; place: Float32Array }
+/** Rectangles of samples as one drawing on a sheet `side` samples wide, for `MIX_VERTEX`: two triangles for each. `tells`: what is told of a corner, by how far along both edges of the whole piece it lies. */
+function drawingOf(parts: readonly { rect: Four; own: Four; tells: (s: number, t: number) => Triple }[], side: number): Drawing {
+  const corners = parts.flatMap((part) => TRIANGLES.map(([i, j]) => ({ ...part, x: part.own[0] + i * part.own[2], y: part.own[1] + j * part.own[3] })));
   return {
     position: new Float32Array(corners.flatMap(({ x, y }) => [(2 * x) / side - 1, (2 * y) / side - 1, 0])),
-    place: new Float32Array(corners.flatMap(({ piece, rect, x, y }) => on(piece, (x - rect[0] - 0.5) / (rect[2] - 1), (y - rect[1] - 0.5) / (rect[3] - 1)))),
+    // The outermost samples lie on a piece's edges, half a sample inside its rectangle.
+    place: new Float32Array(corners.flatMap(({ rect, tells, x, y }) => tells((x - rect[0] - 0.5) / (rect[2] - 1), (y - rect[1] - 0.5) / (rect[3] - 1)))),
   };
+}
+/** Such pieces, and where in the room each sample lies. */
+export const squaresOf = (cells: readonly Cell[], side: number): Drawing =>
+  drawingOf(cells.map(({ piece, own }) => ({ rect: piece.rect ?? own, own, tells: (s, t) => on(piece, s, t) })), side);
+
+/** One of the sixteen sides of a lamp's head, seen from without. */
+const isSide = ({ stuff, at }: Piece): boolean => stuff === "metal" && at[2] === 1 && Math.abs(at[1] - HEAD.back) < 1e-3;
+/**
+ * The lamps' heads. A side of one is so narrow that what the tracer finds there is half chance: striped from side to side, a white lamp looked like glass. So every side takes of what the four to its left and
+ * its right have as well, the nearer the more: light goes softly round a tube. For each side and each of those: how far off on the sheet that one lies, and how much of its light comes from there (of its own,
+ * how much more or less than all).
+ */
+export function roundOf(pieces: readonly Piece[], side: number): Drawing {
+  const tubes = new Map<number, Four>(pieces.flatMap((piece): [number, Four][] => (piece.rect && isSide(piece) ? [[piece.at[0], piece.rect]] : [])));
+  const near = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+  // By the angle from a place on the tube, one of a side's two edges, to the middle of another.
+  const much = (sides: number) => ((1 + Math.cos((sides * Math.PI) / 8)) / 2) ** 4;
+  const [left, right] = [0.5, -0.5].map((edge) => near.map((k) => much(k + edge)));
+  const whole = left.reduce((sum, one) => sum + one);
+  return drawingOf(
+    [...tubes].flatMap(([at, rect]) => {
+      const k = (at - HEADS.from) % HEADS.each;
+      return near.flatMap((far, i) => {
+        const other = tubes.get(at - k + ((k + far + 16) % 16));
+        if (!other) return [];
+        const takes = (s: number) => (left[i] + s * (right[i] - left[i])) / whole - Number(far === 0);
+        return [{ rect, own: rect, tells: (s: number): Triple => [(other[0] - rect[0]) / side, (other[1] - rect[1]) / side, takes(s)] }];
+      });
+    }),
+    side,
+  );
 }
 /** What of the room is lit by the passage's own strips, for `MIX_FRAGMENT`. `run`: where along the passage they lie, how far they reach from there, and how far off its middle. */
 export function within({ pieces, strips }: Pick<LitRoom, "pieces" | "strips">): { run: Triple; cells: Cell[] } {
@@ -225,7 +263,8 @@ export function shaded(pieces: readonly Piece[], high: number): { run: Triple; c
   const above = pieces.filter((piece) => piece.stuff === "ceiling" && Math.abs(on(piece, 0.5, 0.5)[1] - high) < 0.01).map(ends);
   let end = Math.max(...above.map(([, near]) => near));
   for (const [far, near] of above.sort((a, b) => b[1] - a[1])) {
-    if (near < end - 0.1) return { run: [end, near, 1 - NEXT_LETS], cells: cellsOf(pieces, (piece) => on(piece, 0.5, 0.5)[2] < end) };
+    // The lamps' sides keep theirs: each has a share of its neighbours' already (roundOf), and half of its own taken from that would bring the stripes back.
+    if (near < end - 0.1) return { run: [end, near, 1 - NEXT_LETS], cells: cellsOf(pieces, (piece) => on(piece, 0.5, 0.5)[2] < end && !isSide(piece)) };
     end = Math.min(end, far);
   }
   return { run: [0, 0, 0], cells: [] };
