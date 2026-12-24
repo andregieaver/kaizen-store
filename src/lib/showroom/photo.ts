@@ -13,8 +13,9 @@
 
 import * as THREE from "three";
 
-import { benchLight, benchShape, leatherOf, LIT_WIDE } from "./bench";
 import { aimed } from "./aimed";
+import { benchLight, benchShape, LEATHER, leatherOf } from "./bench";
+import { OAK, oakShape } from "./bench-oak";
 import { asDrawn, byHand, cutCards } from "./by-hand";
 import type { Garden } from "./garden";
 import { glassBright, glassNumbers, SUNNY } from "./glass-light";
@@ -36,7 +37,7 @@ import { photoGarden } from "./photo-garden";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, WIDE } from "./photo-look";
+import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -290,9 +291,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     markNumbers(marks.mended.filter(({ lot }) => lot <= much), marks.loose).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
   }
   // The benches: a mesh of their own, where all the rest of a room is flat pieces.
-  const benched = { uLeather: { value: nothing as THREE.Texture }, uBenchLit: { value: nothing as THREE.Texture }, uBlack: { value: 1 } };
-  const benchPaint = (defines: Words) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.BENCH_VERTEX, fragmentShader: S.BENCH_FRAGMENT, uniforms: { ...uniforms, ...inMirror, ...lining, ...benched }, defines, depthWrite: false });
-  const benchNear = keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.BENCH_VERTEX, fragmentShader: "void main() {}", uniforms: { uStands: uniforms.uStands, uLeather: benched.uLeather }, colorWrite: false }));
+  const benched = { uLeather: { value: nothing as THREE.Texture }, uBoards: { value: nothing as THREE.Texture }, uBenchLit: { value: nothing as THREE.Texture }, uBlack: { value: 1 } };
+  const benchPaint = (of: Kind, words: readonly string[]) =>
+    new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: of.words.OAKEN ? S.OAK_VERTEX : S.BENCH_VERTEX, fragmentShader: of.words.OAKEN ? S.OAK_FRAGMENT : S.BENCH_FRAGMENT, uniforms: { ...uniforms, ...inMirror, ...lining, ...benched }, defines: wordsOf(of, words), depthWrite: false });
+  const benchNear = (of: Kind) => new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: of.words.OAKEN ? S.OAK_VERTEX : S.BENCH_VERTEX, fragmentShader: "void main() {}", uniforms: { uStands: uniforms.uStands, uLeather: benched.uLeather }, colorWrite: false });
   // Drawn first, and only how near everything is: then each dot's rays are followed once, for what is seen there.
   const nearMaterial = keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.PHOTO_VERTEX, fragmentShader: S.NEAR_FRAGMENT, uniforms: { uEye: uniforms.uEye, uDot: uniforms.uDot }, colorWrite: false }));
 
@@ -564,13 +566,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     /** Sets the room's benches down: one mesh, drawn once for each of them. */
     const seat = (many: number) => {
       if (!kind.words.BENCHES || many === 0) return;
-      const { place, normal, on, index } = benchShape();
+      const oaken = kind.words.OAKEN === 1;
+      const { place, normal, on, index } = oaken ? oakShape() : benchShape();
       const shape = once(new THREE.InstancedBufferGeometry());
       for (const [name, values] of [["position", place], ["normal", normal], ["on", on]] as const) shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(values), 3));
       shape.setIndex(index);
       shape.instanceCount = many;
-      const lit = benchLight(pieces);
-      benched.uBenchLit.value = numbers(lit.values, lit.rows, LIT_WIDE);
+      const lit = benchLight(pieces, oaken ? OAK : LEATHER);
+      benched.uBenchLit.value = numbers(lit.values, lit.rows, lit.wide);
       const put = (into: THREE.Scene, paint: THREE.Material, order: number) => {
         const mesh = new THREE.Mesh(shape, paint);
         mesh.frustumCulled = false;
@@ -579,10 +582,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         into.add(mesh);
         return mesh;
       };
-      const walked = own(() => [], benchPaint(wordsOf(kind, [])));
-      put(scene, benchNear, -1);
-      drawn.push({ mesh: put(scene, benchNear, 0), early: walked, walked, still: own(() => ["STILL"], benchPaint(wordsOf(kind, ["STILL"]))) });
-      put(dullScene, benchNear, -1);
+      const [near, walked] = [once(benchNear(kind)), own(() => [], benchPaint(kind, []))];
+      put(scene, near, -1);
+      drawn.push({ mesh: put(scene, near, 0), early: walked, walked, still: own(() => ["STILL"], benchPaint(kind, ["STILL"])) });
+      put(dullScene, near, -1);
     };
     const parts = covedOf(pieces).filter((p) => !unseen(p)), corners = outerCorners(parts), outer = new Map(parts.map((p, i) => [p, corners[i]]));
     /** Hangs one work, or with -1 the room itself. */
@@ -696,7 +699,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     (of: Kind, lot) => {
       const all = lotsOf(of, groups)[lot].map((words) => surface(words));
       if (lot === 0) all.push(...[true, false].map((many) => letter(nothing, [1, 1, 1], many, -1, of)));
-      if (of.words.BENCHES && lot !== 1) all.push(benchPaint(wordsOf(of, lot === 0 ? [] : ["STILL"])));
+      if (of.words.BENCHES && lot === 0) all.push(benchNear(of), benchPaint(of, []));
+      if (of.words.BENCHES && lot === 2) all.push(benchPaint(of, ["STILL"]));
       return all.map(keep);
     },
     use,
@@ -837,7 +841,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uHeld.value = works;
     worn.material.uniforms.uPaint.value.set(...madeOf(options).wall.tone);
     age(options.worn);
-    benched.uBlack.value = look.sun[1] > 0 ? works ** 1.6 : 1;
+    benched.uBlack.value = look.sun[1] > 0 && !kind.words.OAKEN ? works ** 1.6 : 1;
     // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
     if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
     uniforms.uUsual.value = usual;
@@ -1321,11 +1325,22 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     return map;
   };
   /** The pictures of floors that have been asked for, each by its file's name: two floors may share one. */
-  const scans = new Map<string, THREE.Texture>();
-  async function scanOf(scan: ReturnType<typeof scanFor>): Promise<THREE.Texture> {
-    const map = scans.get(scan.file) ?? (await material(scan.file, scan.colour));
-    scans.set(scan.file, map);
-    return map;
+  const scans = new Map<string, THREE.Texture>(), sent = new Map<string, Promise<THREE.Texture>>();
+  function scanOf({ file, colour }: ReturnType<typeof scanFor>): Promise<THREE.Texture> {
+    const coming =
+      sent.get(file) ??
+      material(file, colour).then(
+        (map) => {
+          scans.set(file, map);
+          return map;
+        },
+        (error) => {
+          sent.delete(file);
+          throw error;
+        },
+      );
+    sent.set(file, coming);
+    return coming;
   }
   /**
    * What there is by day alone, fetched and made once it is day: the sky's small picture, how bright each part of it is, in stops, finer than a
@@ -1396,7 +1411,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
   const begun = setup.leads() ? Promise.resolve() : setup.first;
-  const passes = begun.then(() => programs.make([mix, worn.material, plaster, cloudy, nearMaterial, benchNear, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = begun.then(() => programs.make([mix, worn.material, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
     const since = performance.now();
@@ -1413,9 +1428,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     kits.want(kind);
     return traced;
   }
-  /** The benches' leather, where there are any. */
-  async function leather() {
+  /** What the benches are of, where the room has any: the leather's own picture, or the boards of the wooden floors. */
+  async function seated() {
     if (!kind.words.BENCHES) return;
+    if (kind.words.OAKEN) return void (benched.uBoards.value = await scanOf(FLOOR_SCANS.oak));
     const picture = await pictureAt(`${setup.materials}bench.webp`);
     const { width, height } = picture;
     const canvas = Object.assign(document.createElement("canvas"), { width, height });
@@ -1461,7 +1477,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       there = 1;
       mirrored = () => 1;
     });
-    const [floor, oak] = await Promise.all([scanOf(scanFor(setup.options.floor, madeOf(setup.options).floor.tone)), material("oak.webp", true), lit(), walked, known.then(leather)]);
+    const [floor, oak] = await Promise.all([scanOf(scanFor(setup.options.floor, madeOf(setup.options).floor.tone)), material("oak.webp", true), lit(), walked, known.then(seated)]);
     Object.assign(uniforms.uFloor, { value: floor });
     Object.assign(uniforms.uOak, { value: oak });
   })();

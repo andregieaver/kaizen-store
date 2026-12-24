@@ -3,25 +3,29 @@ import { describe, expect, it } from "vitest";
 import { DICE_SIDE, dice } from "./glsl/dice";
 import { FRAMES, outerSize, planHanging } from "./hanging";
 import { facing, litRoom } from "./light-map";
+import type { Piece } from "./light-map";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
 import type { FloorKey, RoomOptions } from "./options";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind } from "./photo-kinds";
-import { BENCH_FRAGMENT, LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
+import { BENCH_FRAGMENT, LETTERS_FRAGMENT, OAK_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { wordsInPlace } from "./shader-size-test-support";
-import { long, solidRoom, STUFFS } from "./solid";
+import { BRIGHT, long, solidRoom, STUFFS } from "./solid";
 import type { Stuff } from "./solid";
 import { drawnPieces } from "./straight";
 import type { DrawnPiece } from "./straight";
 
-const FULL: Stuff[] = ["wall", "floor", "seat", "steel"];
-const kinds = (floor: FloorKey, more: Stuff[] = [], garden = false) => kindsOf([...FULL, ...more].map((stuff) => ({ stuff })), { floor, mirrors: floor === "mirror", garden });
+const piece = (stuff: Stuff, from = 0) => ({ stuff, at: [from, 0, 1, 1] as Piece["at"] });
+/** A room with the leather bench on its steel, or with the one that is all of oak: the profiles of a passage are of steel too. */
+const FULL = [piece("wall"), piece("floor"), piece("seat"), piece("steel"), piece("steel", BRIGHT)];
+const kinds = (floor: FloorKey, more: Stuff[] = [], garden = false, room = FULL) => kindsOf([...room, ...more.map((stuff) => piece(stuff))], { floor, mirrors: floor === "mirror", garden });
 
 describe("the graphics programs of the photoreal look (D1080)", () => {
   it("are made for what a room has, and for no more", () => {
-    expect(kindsOf([{ stuff: "wall" }], { floor: "concrete", mirrors: false, garden: false })).toEqual({ LAID: 0 });
+    expect(kindsOf([piece("wall"), piece("steel")], { floor: "concrete", mirrors: false, garden: false })).toEqual({ LAID: 0 });
     expect(kinds("oak", ["slat", "felt"])).toEqual({ LAID: 1, BENCHES: 1, SLATS: 1 });
+    expect(kinds("oak", [], false, FULL.slice(0, -1))).toEqual({ LAID: 1, BENCHES: 1, OAKEN: 1 });
     expect(kinds("mirror", ["lacquer", "window", "blind"], true)).toEqual({ LAID: 6, BENCHES: 1, LACQUER: 1, BLINDS: 1, MIRRORS: 1, GARDEN: 1 });
   });
 
@@ -40,9 +44,12 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(longest(all, things)).toBeLessThan(24_400);
     expect(longest(all, hung)).toBeLessThan(19_500);
     expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(9_500);
-    // The bench a visitor sees has a program of its own, on a walk and at rest.
+    // The bench a visitor sees has a program of its own, on a walk and at rest, the leather one and the oak one each.
     expect(longest([...plain, ...all], {}, BENCH_FRAGMENT)).toBeLessThan(10_000);
     expect(longest([...plain, ...all], { STILL: 1 }, BENCH_FRAGMENT)).toBeLessThan(25_500);
+    expect(longest([...plain, ...all], { OAKEN: 1 }, OAK_FRAGMENT)).toBeLessThan(10_000);
+    expect(longest([...plain, ...all], { OAKEN: 1, STILL: 1 }, OAK_FRAGMENT)).toBeLessThan(25_500);
+    expect(longest(plain, { ...ground, OAKEN: 1 })).toBeLessThan(9_900);
     // What a visitor sees the room in: it takes fifteen to twenty seconds, and comes in softly.
     expect(longest(plain, { GLOSS: 1 })).toBeLessThan(28_700);
     expect(longest(plain, { WORK: 1 })).toBeLessThan(28_000);
@@ -63,7 +70,7 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
 describe("what of a room is drawn by itself", () => {
   const works = Array.from({ length: 14 }, () => ({ width: 0.5, height: 0.7, bare: false }));
   const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 2 });
-  const room = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside", benches: true });
+  const room = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside", bench: "leather" });
   const lit = litRoom(room);
   const { pieces } = lit;
   const high = ceilingOf(pieces);

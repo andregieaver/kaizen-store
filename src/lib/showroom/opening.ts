@@ -22,6 +22,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     ceilingTint: "clear",
     skylight: "clear",
     roof: "large",
+    bench: "none",
     floor: "concrete",
     floorColour: FLOORS.concrete.tone,
     floorShine: FLOORS.concrete.shine,

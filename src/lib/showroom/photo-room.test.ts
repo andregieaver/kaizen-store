@@ -93,6 +93,26 @@ describe("which look a visitor sees first", () => {
     expect([photo.leads(), look.leads()]).toEqual([false, false]);
   });
 
+  // The benches of the look that draws the room are in a visitor's way: from the first step on, and never those that nobody sees.
+  it("counts as the room's own until it is known that it will not draw it", async () => {
+    const { photo } = await opened();
+    expect(photo.aside()).toBe(false);
+    const look = await begun(1);
+    look.known();
+    look.ready();
+    await vi.waitFor(() => expect(photo.on()).toBe(true));
+    expect(photo.aside()).toBe(false);
+    // The room is changed until its light is another room's.
+    device.fits = false;
+    photo.hung();
+    expect([photo.on(), photo.aside()]).toEqual([false, true]);
+    const late = await opened({ answers: false });
+    await vi.waitFor(() => expect(late.told).toEqual(["waiting"]));
+    expect(late.photo.aside()).toBe(true);
+    late.photo.light(null);
+    expect(late.photo.aside()).toBe(false);
+  });
+
   it("is whichever comes first once four seconds are over: from then on both are made, and the visitor is spared again", async () => {
     const { photo } = await opened();
     const look = await begun(1);

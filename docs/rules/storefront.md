@@ -1116,6 +1116,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 - **The tracer is told shapes and colours only**: never add a name, a title, a picture's address or a store to a job. It writes to addresses
   signed for one file each, and neither side holds a key of the other's.
 - A work's picture keeps its own colours: it is shown past the camera's curve (`ownColour()` in `photo-shaders.ts`).
+- The bench is the look's `bench` (`none` as it comes, `leather`, `oak`; `BENCHES`, `benchesOf()`), offered and drawn only with `photo`. Another bench is another light to trace.
 - A work nobody gave a size (`unsized`, by `hungSize()`) hangs as large as suits the walls, in every look. `hungWorks()` alone says how
   large, for the room and the tracer, so never work that size out anywhere else. Works hung by hand keep it (`ShowroomHanging.side`).
 

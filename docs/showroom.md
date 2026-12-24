@@ -35,7 +35,7 @@ designs come later.
   that very room when it is saved (about three minutes; the room has its ordinary look until then and turns by itself), so shadows,
   reflections and colours are as in a photograph, and the works keep their own true colours. The line under the switch says how its light
   stands. It draws every choice in *Customise*, mirrors, windows and blinds too; behind the windows lies the same living garden as in the
-  ordinary look.
+  ordinary look. *Bench* (none as it comes, leather or oak), under the switch, is this look's alone.
 - **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
   as an ordinary product list under it (or, where the owner switched the list off, a link on the door that shows it, D1077). In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
   the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
@@ -98,14 +98,14 @@ designs come later.
   Where the lamps' light falls, the browser moves once more, and no light is traced for that (`aimed.ts`): judges' first word on a lit wall was a smooth pool in just the right place. Every lamp lies 5 to 17 cm
   beside what it was meant for and up to 20 cm too high, a little turned; a work that hangs alone has two that cross on it, one wider than the other and of another year's white; and each work
   gets as much light as before. Each lens has a hot place of its own beside the middle, rings, streaks, and a soft edge a good way out where its tube ends (`lensOf()` in `straight.ts`).
-- **The photoreal look's bench** (D1080, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`). A cushion of black leather sewn down in 4 by 13 squares, on a rounded edge of steel and
-  four round legs: a design of our own, no maker's. The light, the rays and every mirror know it as 27 flat pieces, so its shadow on the floor is the traced one, with nothing darkened by hand but the last
-  millimetres round each foot, and floors, lacquer and mirrors show it. What is looked at is a round mesh in their place, made when the room opens and drawn by a program of its own, which a room
-  without a bench never fetches. How the leather lies was found by letting a sheet of it settle over foam (`services/light/leather`, 20 kB as `bench.webp`): no two squares alike, one that has lost its spring. By day the camera is open for dark walls, and
+- **The photoreal look's bench** (D1080, `ShowroomLook.bench`, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`). A cushion of black leather sewn down in 4 by 13 squares, on a rounded edge of steel and
+  four round legs: a design of our own, no maker's. The light, the rays and every mirror know it as 27 flat pieces, so its shadow on the floor is the traced one, made as dark under it and round each foot as
+  photographs have it (`standing()` in `glsl/wood.ts`), and floors, lacquer and mirrors show it. What is looked at is a round mesh in their place, made when the room opens and drawn by a program of its own, which a room
+  without a bench never fetches. The other is two thick oak boards on two slabs (`OAK_BENCH`, 20 pieces, `bench-oak.ts`), every edge of it rounded as a hand does it, and no board quite straight. How the leather lies was found by letting a sheet of it settle over foam (`services/light/leather`, 29 kB as `bench.webp`): no two squares alike, small folds across the seams, and its spring lost where people sit. By day the camera is open for dark walls, and
   there the leather is held back as the works are (`uBlack`), or the roof in it made silver of black.
   It finds its own place (`benchesOf()` in `hanging.ts`), as in a museum: in the middle of each room and along it, some two degrees askew. Where a passage leads on it stands 1.1 m beside the way through, on the
-  side where it is less in the way of whoever looks at a work. It is never nearer than a metre and a half to a work, one hung by hand too, and a room too small for that has none. A walk goes round it. `PHOTO_BENCHES` in `options.ts` says whether there are any: they are pieces of the room, so all
-  stored light is made anew with it, and with a change of `BENCH`. The room this look takes over from has the same ones, simply drawn, and the ordinary look keeps its own of wood.
+  side where it is less in the way of whoever looks at a work. It is never nearer than a metre and a half to a work, one hung by hand too, and a room too small for that has none. A walk goes round it. It is a piece of the room: with another bench,
+  or a change of `BENCH`, the room's light is made anew. Until this look takes the room over nothing stands in its place, and a room without this look keeps its plain wooden seats.
 - **The photoreal look's walls** (D1080, `glsl/paint.ts`, `glsl/plaster.ts`). Paint is drawn from one small pattern made when the room opens: a roller's stipple up to the
   middle of *Wall grain*, a wall laid on by hand at its end. What paint mirrors is taken off its own colour, so its mean stays the owner's, which is all the stored light knows. How
   much a wall varies is measured on plain gallery walls in photographs: hardly at all, near by as little as from across the room. Within three metres there is the roller's stipple, seen
@@ -156,8 +156,8 @@ designs come later.
   here and there. Into the floor of each room two boxes are let for a lamp's plug, with lids of brushed steel a hand wide (`boxIn()`): on either side of the middle and a fifth of the room's length from one of its ends,
   clear of wherever a bench may stand, and in no two showrooms at the same place. A mirror floor has none.
 - **Where the floors' pictures come from** (all CC0 or our own; a visitor fetches only the one of the floor that lies there, 270 to 385 kB):
-  `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of `brushed_concrete`. `boards.webp` (eight oak boards, for both wooden floors) is
-  Poly Haven's `wood_floor`. `limestone.webp` is our own, made by a script from noise. `marble.webp` (marble and tiles) is one photograph of a slab of Carrara,
+  `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of `brushed_concrete`. `boards.webp` (eight oak boards, for both wooden floors and the oak bench)
+  is Poly Haven's `wood_floor`. `limestone.webp` is our own, made by a script from noise. `marble.webp` (marble and tiles) is one photograph of a slab of Carrara,
   `Stone-3392.jpg` of texture.ninja (CC0: "Public domain … No account, no attribution required", read on 23 December 2026): the photograph's own light was divided out
   by a very wide blur, and eight slabs of 1.2 x 0.6 m were cut from it by a script, each at another place, so that no slab in sight is the twin of another; its
   ninth field is a week's wear, made by a script. The black marble's slabs are drawn by a script alone (`services/light/marble/veins.py`), from no photograph.
@@ -314,7 +314,7 @@ designs come later.
 | `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
 | `src/lib/showroom/photo-kinds.ts`, `programs.ts` | What the look's graphics programs are made for (a room without slats gets none that knows them), which of its pieces are drawn with which (`groupOf`, `paintsOf`), and their making beside the page: what the look needs first, what follows mirrors next, those of the pictures at rest last. `photo-kinds.test.ts` holds how long they may be, `programs.test.ts` their order |
 | `src/lib/showroom/photo-plan.ts`, `pace.ts` | How many dots, looks and pictures the look draws on a phone and a computer, what that takes of the graphics card's memory (`photo-plan.test.ts` holds it), and the pace of a walk |
-| `src/lib/showroom/bench.ts`, `services/light/leather/` | The photoreal look's bench as it is seen: its round mesh, the light it takes from the flat pieces that stand in for it, and how the picture of its leather is made (`bench.webp`) |
+| `src/lib/showroom/bench.ts`, `bench-oak.ts`, `services/light/leather/` | The photoreal look's benches as they are seen: their round meshes, the light they take from the flat pieces that stand in for them, and how the picture of the leather is made (`bench.webp`) |
 | `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`, `glass-light.ts` | What is seen through the room's glass, live under the picture at rest: the clouds over the roof, the living garden behind the windows as a lens has it, and the sun the windows let in |
 | `src/lib/showroom/glass-pieces.ts`, `garden-site.ts`, `outside-pieces.ts` | The same room's glass on the garden as solid pieces: its panes, joints and blinds, where the garden lies, and what stands outside for the tracer |
 | `services/light/`, `.github/workflows/light.yml` | The light tracer: Blender's Cycles in a function on Modal, installed by CI, which also traces three of the rooms of `looks.json` with it. Run by hand on a branch, the workflow installs nothing: it traces the rooms it is told with that branch's tracer (artifact `light-sample`) and draws the views it is given with that branch's code, a machine for each (`page/`, artifacts `drawn-*`): how the look is held against photographs |

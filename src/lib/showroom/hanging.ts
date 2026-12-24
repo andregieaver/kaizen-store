@@ -903,6 +903,8 @@ export function roundedPath(points: readonly Point[], radius = 0.9): RoundedPath
 /** How far a bench of the photoreal look keeps from every work, and how far its middle is beside the way through a passage. */
 export const BENCH_CLEAR = 1.5;
 export const BENCH_ASIDE = 1.1;
+/** A room that is nowhere this long has none. */
+export const BENCH_ROOM = 5;
 /** By this screen it is told where people stand before a work: a bench is the same for every visitor. */
 const USUAL_VIEW: StandView = { focal: 1172, safeWidth: 1440, safeHeight: 800 };
 /**
@@ -915,6 +917,7 @@ export function benchesOf(plan: Pick<HangingPlan, "rooms" | "passage" | "placeme
   // From a bench at `x`, `z` to a place on the floor, or to all of a stretch of it.
   const off = (x: number, z: number, p: Point, wide = 0, far = 0) => Math.hypot(Math.max(0, Math.abs(p.x - x) - deep - wide), Math.max(0, Math.abs(p.z - z) - long - far));
   return plan.rooms.flatMap((room) => {
+    if (Math.max(room.x, room.z) < BENCH_ROOM) return [];
     const works = plan.placements.filter((work) => work.room === room.index);
     const fits = ({ x, z }: Point) => room.x / 2 - Math.abs(x - room.cx) - deep >= BENCH_CLEAR && room.z / 2 - Math.abs(z - room.cz) - long >= BENCH_CLEAR
       && works.every((work) => off(x, z, work, (Math.abs(work.nz) * work.w) / 2, (Math.abs(work.nx) * work.w) / 2) >= BENCH_CLEAR);

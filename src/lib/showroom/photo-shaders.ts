@@ -6,6 +6,7 @@
 // The parts lie in `glsl/`: the rays, the straight light, what each surface is made of, the sky, the lamps, and the camera.
 
 import { benchFragment } from "./glsl/bench";
+import { oakFragment } from "./glsl/bench-oak";
 import { DICE } from "./glsl/dice";
 import { DOOR } from "./glsl/door";
 import { DULL } from "./glsl/dull";
@@ -28,6 +29,7 @@ import { LAID } from "./photo-look";
 import { BACKING, BRIGHT, LEVER, LIT, SLAT, STUFFS } from "./solid";
 
 export { BENCH_VERTEX } from "./glsl/bench";
+export { OAK_VERTEX } from "./glsl/bench-oak";
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, MIX_VERTEX, WIDER_FRAGMENT } from "./glsl/film";
 export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
@@ -177,6 +179,7 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
 ${LAMPS}${SKYWARD}${MIRROR}${PRESSED}${PASSAGE}`;
 
 export const BENCH_FRAGMENT = benchFragment(PHOTO_COMMON, DULL);
+export const OAK_FRAGMENT = oakFragment(PHOTO_COMMON, DULL);
 
 /** How far a piece reaches over the ones it meets, in dots. */
 export const OVER = 0.15;

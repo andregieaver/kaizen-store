@@ -20,7 +20,7 @@ const works = (count: number, bare = false): SolidWork[] => Array.from({ length:
 function room(count: number, frames: FrameKey = "black", passage: PassageKey = count > 12 ? "black" : "none", plaques: "beside" | "below" = "beside") {
   const hung = works(count);
   const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
-  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques, benches: true }) };
+  return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques, bench: "leather" }) };
 }
 
 /** The lamps that light something: after them come those that are switched off. */

@@ -10,12 +10,12 @@ import { SKIRTING } from "./glsl/skirt";
 import { STRAIGHT } from "./glsl/straight";
 import { benchesOf, FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, LIGHT_SIZE, litRoom, type Piece } from "./light-map";
-import type { RoofKey, Triple } from "./options";
+import type { BenchKey, RoofKey, Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
 import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
-import { beam, BENCH, BRIGHT, dot, HANDLE, HEADS, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
+import { beam, BENCH, BRIGHT, dot, HANDLE, HEADS, LEAF, leafOf, LEVER, long, OAK_BENCH, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, roundOf, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, widensFor, within, type View } from "./straight";
 
 /**
@@ -25,10 +25,10 @@ import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumber
 
 const SIZES: readonly [number, number][] = [[0.5, 0.75], [0.4, 0.6], [1.2, 0.8], [0.9, 0.9], [0.3, 0.4]];
 
-function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "painted" | "none" = count > 12 ? "black" : "none", roof: RoofKey = "large") {
+function room(count: number, frames: FrameKey = "black", passage: "black" | "slats" | "painted" | "none" = count > 12 ? "black" : "none", roof: RoofKey = "large", bench: BenchKey = "leather") {
   const works: SolidWork[] = Array.from({ length: count }, (_, i) => ({ width: SIZES[i % 5][0], height: SIZES[i % 5][1], bare: false }));
   const plan = planHanging(works.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
-  const solid = solidRoom(plan, works, { frames, passage, plaques: "beside", benches: true, roof });
+  const solid = solidRoom(plan, works, { frames, passage, plaques: "beside", bench, roof });
   const lit = litRoom(solid);
   return { plan, solid, lit, drawn: drawnPieces(lit, solid.works, plan.rooms) };
 }
@@ -540,6 +540,19 @@ describe("the paint", () => {
       // The ends of each side of the box that stands for a leg: hardly further off than the round one reaches.
       for (const p of low) for (const s of [0, 1]) for (const t of [0, 1]) expect(off(p.o[0] + s * p.u[0] + t * p.v[0], p.o[2] + s * p.u[2] + t * p.v[2])).toBeLessThan(0.003);
       for (const { x, z } of benchesOf(plan)) expect(off(x, z)).toBeGreaterThan(0.5);
+      // Of oak it stands on two slabs, each a rectangle that `standing` has the size of.
+      const { half: [a], thick, stand, under } = OAK_BENCH;
+      const slabs = room(count, "black", undefined, "large", "oak").lit.pieces.filter((p) => p.stuff === "seat" && Math.min(p.o[1], p.o[1] + p.u[1], p.o[1] + p.v[1]) < 0.001);
+      expect(slabs).toHaveLength(8 * benchesOf(plan).length);
+      for (const p of slabs) for (const s of [0, 1]) for (const t of [0, 1]) {
+        const at = [p.o[0] + s * p.u[0] + t * p.v[0], p.o[2] + s * p.u[2] + t * p.v[2]];
+        const [across, along] = stands.map(([cx, cz, i, k]) => {
+          const [dx, dz, tx, tz] = [at[0] - cx, at[1] - cz, i / BENCH.legs[1], k / BENCH.legs[1]];
+          return [Math.abs(dx * tz - dz * tx), Math.abs(dx * tx + dz * tz)];
+        }).sort((one, other) => Math.hypot(...one) - Math.hypot(...other))[0];
+        expect(across).toBeCloseTo(a - under, 6);
+        expect(Math.abs(along - stand)).toBeCloseTo(thick / 2, 6);
+      }
     }
   });
 });

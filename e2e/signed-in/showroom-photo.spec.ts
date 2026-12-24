@@ -71,7 +71,13 @@ test.describe("the store's owner", () => {
     expect(asked).toEqual([]);
 
     // On: what Save will do is said, and the room keeps the look it has. So with every floor, a mirror too.
+    const bench = panel.locator('[data-setting="bench"]');
+    await expect(bench).toHaveCount(0);
     await photo.check();
+    await expect(says).toHaveAttribute("data-photo", "save");
+    // A bench is offered only now, and there is none until somebody chooses one.
+    await expect(bench.getByRole("radio", { name: "None" })).toBeChecked();
+    await bench.getByRole("radio", { name: "Leather" }).check();
     await expect(says).toHaveAttribute("data-photo", "save");
     const floor = panel.locator('details[data-part="floor"]');
     await floor.locator("summary").click();
@@ -107,7 +113,7 @@ test.describe("the store's owner", () => {
     const sql = testDb();
     try {
       const [row] = await sql`select published #> '{rows,0,columns,0,blocks,0,look}' as live from commerce.pages where id = ${pageId}`;
-      expect(row.live).toEqual({ photo: true });
+      expect(row.live).toEqual({ photo: true, bench: "leather" });
       // The page and the store worked the same key out, each by itself: the light that is asked for is the one the browser looks for.
       await expect
         .poll(async () => (await sql`select key, status from commerce.showroom_lights where page_id = ${pageId}`).map((one) => `${one.key} ${one.status}`), { timeout: STEP_MS })
@@ -142,6 +148,7 @@ test.describe("the store's owner", () => {
     // Off again: the ordinary look at once.
     await photo.uncheck();
     await expect(room.locator(".kfs-lens")).toBeVisible();
+    await expect(bench).toHaveCount(0);
     expect(await room.getAttribute("data-light")).toBeNull();
     expect(failed).toEqual([]);
 

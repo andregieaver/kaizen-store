@@ -10,7 +10,7 @@ import { cross, dot, solidRoom, unit, type SolidWork } from "./solid";
 
 const works: SolidWork[] = Array.from({ length: 20 }, (_, i) => ({ width: 0.4 + 0.1 * (i % 5), height: 0.6, bare: false }));
 const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 2 });
-const { pieces } = litRoom(solidRoom(plan, works, { frames: "black", passage: "slats", plaques: "beside", benches: true, roof: "large" }));
+const { pieces } = litRoom(solidRoom(plan, works, { frames: "black", passage: "slats", plaques: "beside", bench: "leather", roof: "large" }));
 const outer = outerCorners(pieces);
 const on = ({ o, u, v }: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((k) => o[k] + u[k] * s + v[k] * t) as Triple;
 /** The ends of each side of a piece, and which way it goes on beyond it. */

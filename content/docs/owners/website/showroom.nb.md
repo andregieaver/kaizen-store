@@ -70,6 +70,9 @@ borte, flyttes eller endrer størrelse, regnes lyset ut på nytt av seg selv.
 
 Det virker med alle valgene under **Tilpass**: alle gulv, og speil, vinduer og lamellgardiner også.
 
+Rett under bryteren kan du sette en **benk** i rommet, slik mange gallerier har: i svart skinn, eller i eik. Den står der det er plass til
+den, unna verkene, og et lite rom får ingen. Det vanlige utseendet viser den ikke.
+
 ## Vinduer og hage
 
 Under **Tilpass** gir **Vinduer og hage** rommet glass fra gulv til tak, med en levende hage utenfor. Hver del er sin egen bryter, og

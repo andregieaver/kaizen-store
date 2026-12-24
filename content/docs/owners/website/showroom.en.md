@@ -71,6 +71,9 @@ size, the light is worked out again by itself.
 
 It works with every choice under **Customise**: every floor, mirrors, windows and blinds too.
 
+Right under the switch you can put a **bench** in the room, as many galleries have one: of black leather, or of oak. It stands where there is space for
+it, away from the works, and a small room has none. The ordinary look does not show it.
+
 ## Windows and a garden
 
 Under **Customise**, **Windows and garden** gives the room glass from floor to ceiling, with a living garden outside. Each piece is

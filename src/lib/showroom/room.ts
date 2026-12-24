@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { arrival } from "./arrival";
-import { aroundBenches, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
+import { aroundBenches, benchesOf, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Vec3, Work } from "./hanging";
 import { leafOf } from "./leaf";
@@ -390,6 +390,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let plan: HangingPlan | null = null;
   let shown: RoomWork[] = [];
   let benches: RoomBench[] = [];
+  let photoBenches: RoomBench[] = []; // the photoreal look's own, which the ordinary one does not draw
   let seats = seatsFor(Boolean(setup.light));
   let glareMesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null; // the glare of the lamps' lenses, made with each hanging
   let stickers: THREE.InstancedMesh | null = null; // the stickers of the works that are sold, made with each hanging
@@ -442,6 +443,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     shown = hungNow;
     const frame = FRAMES[options.frames];
     plan = hangingOf(items, options, glazing());
+    photoBenches = options.bench === "none" ? [] : benchesOf(plan);
     clearBuild();
     // The walls and what hangs on them are built in `room-build.ts`, of what this room is made of.
     const kit: Building = {
@@ -503,8 +505,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
       tuneAsked = true;
       if (!photo.on()) retakePassage();
-      // Nor does the photoreal look need any of the mirrors' pictures: it has their memory meanwhile.
-      else for (const target of [passagePicture, outPicture]) target?.dispose();
+      else {
+        // Nor does the photoreal look need any of the mirrors' pictures: it has their memory meanwhile.
+        for (const target of [passagePicture, outPicture]) target?.dispose();
+        if (!glide) clearOfBenches();
+      }
       outStale = true;
       sizeMirror();
     },
@@ -657,7 +662,14 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     camera.updateProjectionMatrix();
   }
 
-  const awayFromBenches = (x: number, z: number, nx = 0, nz = 0) => besideBenches(benches, x, z, nx, nz);
+  /** The benches of the look that is drawn: the photoreal look's from the start, until it is known that it does not come. */
+  const benchesHere = () => (seats === "none" && !photo.aside() ? photoBenches : benches);
+  const awayFromBenches = (x: number, z: number, nx = 0, nz = 0) => besideBenches(benchesHere(), x, z, nx, nz);
+  /** A bench may have come where the visitor stands: then they stand beside it. */
+  function clearOfBenches() {
+    Object.assign(eye, awayFromBenches(eye.x, eye.z));
+    placeCamera();
+  }
 
   const focal = () => view.h / (2 * Math.tan(degToRad(view.fov) / 2));
   function viewOfWork(index: number): Eye {
@@ -705,7 +717,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
         return;
       }
       const via = route(plan!, from, to);
-      const way = aroundBenches(plan!, [from, ...via, to], benches);
+      const way = aroundBenches(plan!, [from, ...via, to], benchesHere());
       const path = way.length > 2 ? roundedPath(way) : null;
       const far = path ? path.length : Math.hypot(to.x - from.x, to.z - from.z);
       // Turn the short way round. With a walk to follow, its headings are counted on from the way the visitor
@@ -1705,7 +1717,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     build();
     // The rooms may have grown or shrunk under them.
     Object.assign(eye, onFloor(eye.x, eye.z, plan!));
-    placeCamera();
+    clearOfBenches();
     applyLook(lookNow);
     aroundStale = true;
     settle();
@@ -1732,8 +1744,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const remood = changed("mood");
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
     const rebuild = changed("count") || changed("frames") || changed("passage") || (regarden && garden !== null);
-    // The works hung another way (D1068), the roof divided another way: the room is built again round a visitor who stays where they stand.
-    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques") || changed("roof"));
+    // The works hung another way (D1068), the roof divided another way, another bench: the room is built again round a visitor who stays where they stand.
+    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques") || changed("roof") || changed("bench"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");

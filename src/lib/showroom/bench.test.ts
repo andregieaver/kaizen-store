@@ -4,7 +4,7 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { benchLight, benchShape, BUTTON, FACE_DOTS, leatherOf, LIT_WIDE, PARTS, PIECES, TOP } from "./bench";
+import { benchLight, benchShape, BUTTON, FACE_DOTS, LEATHER, leatherOf, PARTS, TOP } from "./bench";
 import { benchesOf, FRAMES, outerSize, planHanging } from "./hanging";
 import { facing, litRoom } from "./light-map";
 import type { Triple } from "./options";
@@ -12,7 +12,7 @@ import { BENCH, dot, solidRoom } from "./solid";
 import { drawnPieces } from "./straight";
 
 /**
- * The bench of the photoreal look (D1080): what is seen of it is a round mesh, what the light and the rays know of it a few flat pieces. The two have
+ * The leather bench of the photoreal look (D1080; the oak one: `bench-oak.test.ts`): what is seen of it is a round mesh, what the light and the rays know of it a few flat pieces. The two have
  * to be one bench, or its shadow would stand beside it and its leather would lie in the light of its own underside.
  */
 
@@ -20,6 +20,8 @@ const { place, normal, on, index } = benchShape();
 const three = (from: readonly number[], i: number) => from.slice(3 * i, 3 * i + 3) as Triple;
 const part = (i: number) => on[3 * i + 2];
 const corners = Array.from({ length: place.length / 3 }, (_, i) => i);
+/** How many flat pieces it is for the light: the cushion's six, five of the steel edge and four of each leg. */
+const PIECES = 6 + 5 + 4 * 4;
 const picture = path.join(process.cwd(), "public/showroom/photo/bench.webp");
 const leather = async () => {
   const { data, info } = await sharp(picture).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -83,19 +85,26 @@ describe("the bench a visitor sees", () => {
   it("has on each side of each of its parts the light of the piece that stands there", () => {
     const works = Array.from({ length: 20 }, () => ({ width: 0.5, height: 0.7, bare: false }));
     const plan = planHanging(works.map(({ width, height }) => outerSize(width, height, FRAMES.black)), { rooms: 2 });
-    const solid = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside", benches: true });
+    const solid = solidRoom(plan, works, { frames: "black", passage: "black", plaques: "beside", bench: "leather" });
     const drawn = drawnPieces(litRoom(solid), solid.works, plan.rooms);
-    const { values, rows } = benchLight(drawn);
+    const { values, rows, wide } = benchLight(drawn, LEATHER);
     expect(rows).toBe(benchesOf(plan).length);
     // In a room whose door has a handle of steel too.
     const benched = drawn.filter(({ stuff }) => stuff === "seat" || stuff === "steel");
     expect(benched.length).toBeGreaterThan(rows * PIECES);
     const pieces = benched.slice(benched.findIndex(({ stuff }) => stuff === "seat"));
-    const four = (row: number, i: number) => [...values.slice((row * LIT_WIDE + i) * 4, (row * LIT_WIDE + i) * 4 + 4)];
+    const four = (row: number, i: number) => [...values.slice((row * wide + i) * 4, (row * wide + i) * 4 + 4)];
     for (let row = 0; row < rows; row += 1) {
       const own = pieces.slice(row * PIECES, (row + 1) * PIECES);
       const middle = [0, 2].map((k) => own[3].o[k] + (own[3].u[k] + own[3].v[k]) / 2);
-      for (let side = 0; side < LIT_WIDE / FACE_DOTS; side += 1) {
+      // Last in its row is the floor right under it, which its steel mirrors.
+      const last = LEATHER.lit.length * 6;
+      expect(wide).toBe((last + 1) * FACE_DOTS);
+      const under = drawn.find((one) => one.stuff === "floor" && one.lit.every((v, k) => Math.abs(v - four(row, FACE_DOTS * last + 2)[k]) < 1e-6))!;
+      const onFloor = [0, 1].map((k) => four(row, FACE_DOTS * last + k).reduce((sum, x, j) => sum + x * [middle[0], 0, middle[1], 1][j], 0));
+      [0, 2].forEach((k, i) => expect(under.o[k] + onFloor[0] * under.u[k] + onFloor[1] * under.v[k]).toBeCloseTo(middle[i], 3));
+      for (const share of onFloor) expect(Math.abs(share - 0.5)).toBeLessThan(0.5);
+      for (let side = 0; side < last; side += 1) {
         const lit = four(row, FACE_DOTS * side + 2);
         const piece = own.find((one) => one.lit.every((v, k) => Math.abs(v - lit[k]) < 1e-6))!;
         expect(piece).toBeDefined();
