@@ -391,7 +391,7 @@ describe("the service door", () => {
     const { plan, lit } = room(6);
     const [x, z, dx, dz] = leafNumbers(leafOf(plan, "beside"));
     const lever = lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
-    expect(lever).toHaveLength(15);
+    expect(lever).toHaveLength(123);
     expect(Math.hypot(dx, dz)).toBeCloseTo(1, 6);
     for (const piece of lever) {
       const [px, py, pz] = on(piece, 0.5, 0.5);
@@ -408,7 +408,7 @@ describe("the service door", () => {
   });
 
   // The shader's own words, run here: what is left of a wall's colour where a ray meets it, and how far off the skirting a place on the floor is.
-  const told = (plan: ReturnType<typeof room>["plan"]) => {
+  const told = (plan: ReturnType<typeof room>["plan"], LINED = true) => {
     const part = (text: string, name: string) => new RegExp(`\\w+ ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n?\\}(?=\\n)`).exec(text)![0];
     const words = [part(DOOR, "atDoor"), part(DOOR_NEAR, "line"), part(SKIRTING, "wallMet"), part(FLOOR, "toWall")].join("\n")
       .replace(/^(?:float|void) (\w+)\(([^)]*)\)/gm, (_, name, given) => `function ${name}(${given.replace(/(?:inout |out )?\w+ (\w+)/g, "$1")})`)
@@ -419,7 +419,7 @@ describe("the service door", () => {
     const smoothstep = (a: number, b: number, x: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (x - a) / (b - a))));
     const given = {
       uLeaf: { x: x0, y: z0, z: dx, w: dz }, uWalls: [0, 1].map((i) => (([x, y, z, w]) => ({ x, y, z, w }))(plan.rooms[i] ? [plan.rooms[i].cx - plan.rooms[i].x / 2, plan.rooms[i].cx + plan.rooms[i].x / 2, plan.rooms[i].cz - plan.rooms[i].z / 2, plan.rooms[i].cz + plan.rooms[i].z / 2] : [0, 0, 0, 0])),
-      SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
+      LINED, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
     };
     return new Function(...Object.keys(given), `${words}\nreturn { wallMet, toWall };`)(...Object.values(given)) as { wallMet: (s: { tone: number }, p: { x: number; y: number; z: number }, wide: number) => void; toWall: (q: { x: number; y: number }) => number };
   };
@@ -461,6 +461,12 @@ describe("the service door", () => {
       // Beside its frame, and along the rest of the wall, it is what is left to the board.
       for (const s of [at - LEAF.wide / 2 - LEAF.frame - 0.001, at + LEAF.wide / 2 + LEAF.frame + 0.001]) for (const out of [SKIRT.thick, 0.05]) expect(off(s, out)).toBeCloseTo(out - SKIRT.thick, 9);
     }
+  });
+
+  it("tells the floor of a painted passage of the board there, and that of a lined one of none", () => {
+    const { plan } = room(20), { south, north, x } = plan.passage!, there = { x: x / 2 - 0.2, y: (south + north) / 2 };
+    expect(told(plan, false).toWall(there)).toBeCloseTo(0.2 - SKIRT.thick, 9);
+    expect(told(plan).toWall(there)).toBeGreaterThan(1);
   });
 });
 
