@@ -13,8 +13,8 @@ import { f, id } from "./words";
 export const PLATES = [0.6, 1.2] as const;
 /** The room's light was traced with the breath of green that silver behind glass has (`SILVER` in photo-look.ts): so much of each colour makes it bare metal. */
 const BARE = [1, 0.973, 0.994];
-/** How far out of true a cassette hangs at most, each way, as a slope: a fifth of a degree. */
-export const LEAN = 0.0034;
+/** How far out of true a cassette hangs at most, each way, as a slope: a fifth of a degree. The next one leans the other way, so that none lies in line with its neighbour by chance. */
+export const LEAN = { least: 0.0012, most: 0.0034 };
 /** How steep one that bellies is at its edge, how steep the long wave is that its sheet was rolled with, and those from hanging by its edges. */
 const BELLY = 0.0022;
 const ROLLED = 0.0011;
@@ -24,7 +24,7 @@ export const FRAMED = 0.035;
 /** How steep the waves are that a floor sets in when it is poured, an arm to a step long: what is straight in the room swims a little in it. */
 export const WAVES = 0.002;
 /** How rough the mirror itself is, as the slope that half of its light goes by: too little to see near by, so what stands on it is sharp and what is far off is soft. */
-export const ROUGH = { floor: 0.006, ceiling: 0.004 };
+export const ROUGH = { floor: 0.006, ceiling: 0.0032 };
 /**
  * And by how much more where people walk along the works: there the polish is worn dull. It changes from step to step, never from one dot to the next, as no more than the edges of the
  * marks do: where the blur itself changed with those, all that is seen in the floor would have ragged edges.
@@ -79,7 +79,8 @@ vec2 slopeOf(int mirror, vec2 p) {
   // A sheet hangs here by its frame and there by nothing, the worst along its edges, and no two of them do so alike: so nothing straight is straight in it.
   vec2 hangs = (sin(on * vec2(11.0, 13.0) + 40.0 * mine) + sin(on.yx * vec2(17.0, 9.0) + 60.0 * mine.yx)) * (0.6 + 3.2 * out_ * out_);
   // And it bellies a little, or is hollow, and the mill's rollers left a long wave in it.
-  return ${f(2 * LEAN)} * (specks(q / PANE, 33) - 0.5) + ${f(HANGS)} * hangs + ${f(4 * BELLY)} * (mine.x - 0.35) * out_ + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(8.0 * on.y + 40.0 * mine.x));
+  vec2 leans = mix(vec2(${f(LEAN.least)}), vec2(${f(LEAN.most)}), specks(q / PANE, 33));
+  return (mod(dot(floor(q / PANE), vec2(1.0)), 2.0) < 0.5 ? leans : -leans) + ${f(HANGS)} * hangs + ${f(4 * BELLY)} * (mine.x - 0.35) * out_ + vec2(0.0, ${f(ROLLED)} * (0.4 + mine.y) * sin(8.0 * on.y + 40.0 * mine.x));
 }
 // At rest each picture looks by one of all the slopes that so small a place has: the further off what it finds, the further they lie apart, and at a flat look most of all up and
 // down. spreads: how rough it is there. r: two numbers of chance. The way it leans goes round once with the first: where it went round seven times the same looks came again and again,
@@ -228,8 +229,8 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
       at -= clamp(floor(at.y / 0.023 + 0.5), -1.0, 1.0) * vec2(0.004, 0.023);
       float smeared = step(fract(13.0 * r.x), 0.7 * step(luck.x, 0.34) * smoothstep(1.0, 0.7, length(at / vec2(0.012, 0.008))));
       lean += strays(mix(ROUGH_CEILING, ${f(SMEARS)}, smeared), r);
-      // No lamp that either finds may stay as a white dot.
-      made.soft = 0.3 * max(bent, smeared);
+      // No lamp that either finds may stay as a white dot, nor the strips along the walls as a row of dashes in each bend.
+      made.soft = max(0.5 * bent, 0.3 * smeared);
     }
     // The frame round the opening stands a finger's breadth proud: beside it the metal shows its flank, and that is dark.
     made.leaves = metalOf(c) * (1.0 - veil) * (1.0 - seam) * (rest ? 1.0 : 1.0 - bent) * (1.0 - 0.6 * smoothstep(${f(FRAMED + 0.01)}, ${f(FRAMED + 0.002)}, toOpening(p.xz)));

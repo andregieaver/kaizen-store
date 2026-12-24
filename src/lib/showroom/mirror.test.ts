@@ -126,10 +126,12 @@ describe("polished metal overhead", () => {
   const UP = 2;
 
   it("breaks what is mirrored across a joint by a finger's breadth, and softens it until a label cannot be read", () => {
-    // Two cassettes side by side, each a middling way out of true: so far apart lie the two halves of a picture.
-    const apart = 2 * (LEAN / 2) * 2 * UP;
-    expect(apart).toBeGreaterThan(0.008);
-    expect(apart).toBeLessThan(0.02);
+    // Two cassettes side by side lean opposite ways: so far apart lie the two halves of a picture, at least and at most.
+    const [least, most] = [LEAN.least, LEAN.most].map((lean) => 2 * (2 * lean) * UP);
+    expect(least).toBeGreaterThan(0.008);
+    expect(most).toBeLessThan(0.03);
+    // A fifth of a degree is what a fitter leaves.
+    expect((Math.atan(LEAN.most) * 180) / Math.PI).toBeLessThan(0.25);
     // No letter on a label is taller than four millimetres, no frame narrower than two centimetres: half of the light from there lies within so much on either side.
     const soft = 2 * ROUGH.ceiling * UP;
     expect(soft).toBeGreaterThan(3 * 0.004);

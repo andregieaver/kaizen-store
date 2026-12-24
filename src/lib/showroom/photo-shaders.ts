@@ -562,6 +562,7 @@ void main() {
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
 #ifdef MIRRORS
+      if (k == 1 && plate.soft > 0.4) most = 0.6 * uUsual;
       // In a poured floor all is the paler the further it is from it, and bare metal has its veil.
       if (mirrored && shown < 2) lost = SILVERED && shown == 0 ? palesOf(met.far) : MILKY;
       if (mirrored) off = reach;
