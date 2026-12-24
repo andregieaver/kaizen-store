@@ -42,7 +42,7 @@ export function keptLook(look: unknown): Record<string, unknown> {
  */
 export function keptHang(hang: unknown): ShowroomHanging | null {
   if (typeof hang !== "object" || hang === null || Array.isArray(hang)) return null;
-  const { width, works } = hang as { width?: unknown; works?: unknown };
+  const { width, side, works } = hang as { width?: unknown; side?: unknown; works?: unknown };
   if (typeof works !== "object" || works === null || Array.isArray(works)) return null;
   const ids = Object.keys(works).sort();
   if (ids.length === 0) return null;
@@ -52,7 +52,7 @@ export function keptHang(hang: unknown): ShowroomHanging | null {
       return [id, { ...(at && typeof at === "object" ? { at: { room: at.room, wall: at.wall, x: at.x, y: at.y } } : {}), ...(scale !== undefined && scale !== 1 ? { scale } : {}) }];
     }),
   );
-  return { ...(typeof width === "number" ? { width } : {}), works: kept } as ShowroomHanging;
+  return { ...(typeof width === "number" ? { width } : {}), ...(typeof side === "number" ? { side } : {}), works: kept } as ShowroomHanging;
 }
 
 /**

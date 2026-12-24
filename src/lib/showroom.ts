@@ -141,7 +141,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     floor: "concrete",
     floorTint: "clear",
     frames: "black",
-    surface: "glass",
+    surface: "suits",
     canvasEdge: "picture",
     plaques: "beside",
     strips: usual.lamps.strips,
@@ -169,7 +169,8 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
 
 /**
  * The works hung by hand as the room takes them (D1068): each work's place and size in the order the room hangs the works (`ids`, their
- * products), in metres, and the least width of the rooms. A work the hanging does not name hangs by the plan.
+ * products), in metres, the least width of the rooms, and the size the works nobody gave one had then (0: as they come). A work the
+ * hanging does not name hangs by the plan.
  */
 export function roomHanging(hang: ShowroomHanging | undefined, ids: readonly string[]) {
   const works = hang?.works ?? {};
@@ -181,6 +182,7 @@ export function roomHanging(hang: ShowroomHanging | undefined, ids: readonly str
       return { ...(at ? { pin: { room: at.room, wall: at.wall, s: at.x / 100, y: at.y / 100 } } : {}), ...(scale !== undefined ? { scale } : {}) };
     }),
     atLeast: (hang?.width ?? 0) / 100,
+    side: (hang?.side ?? 0) / 100,
   };
 }
 
@@ -203,16 +205,17 @@ const hungShape = (aspect: number | null | undefined): number | null =>
 /**
  * The size a work hangs at, in metres. Its picture keeps its own shape, so it is never stretched: `aspect` is the picture's width over
  * its height. With a product's own size (D1050) the picture's longest side is as long as the product's longest side, so a work hangs at
- * its real size whichever way its sides were typed; without one its longest side is `sideCm`. A picture whose shape is not known hangs
- * in the shape of its product's size, else as four to five, upright.
+ * its real size whichever way its sides were typed; without one its longest side is `sideCm`, the owner's for all of them. Where nobody
+ * gave a size it is `unsized` (D1080): the room hangs it as large as suits its walls (`hungWorks()`). A picture whose shape is not known
+ * hangs in the shape of its product's size, else as four to five, upright.
  */
-export function hungSize(size: ShowroomSize | null, aspect: number | null, sideCm: number = SHOWROOM_SIDE_CM.usual): { width: number; height: number } {
+export function hungSize(size: ShowroomSize | null, aspect: number | null, sideCm?: number): { width: number; height: number; unsized?: true } {
   const own = size && size.widthCm > 0 && size.heightCm > 0 ? size : null;
   const shape = hungShape(aspect) ?? (own ? hungShape(own.widthCm / own.heightCm) : null) ?? 0.8;
   const side = own
     ? Math.min(SHOWROOM_HUNG_CM.max, Math.max(SHOWROOM_HUNG_CM.min, Math.max(own.widthCm, own.heightCm))) / 100
-    : Math.min(SHOWROOM_SIDE_CM.max, Math.max(SHOWROOM_SIDE_CM.min, sideCm)) / 100;
-  return shape >= 1 ? { width: side, height: side / shape } : { width: side * shape, height: side };
+    : Math.min(SHOWROOM_SIDE_CM.max, Math.max(SHOWROOM_SIDE_CM.min, sideCm ?? SHOWROOM_SIDE_CM.usual)) / 100;
+  return { ...(shape >= 1 ? { width: side, height: side / shape } : { width: side * shape, height: side }), ...(own || sideCm !== undefined ? {} : { unsized: true as const }) };
 }
 
 /**

@@ -5,9 +5,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { jobOf } from "@/lib/showroom/light-job";
 import type { RoomChoices } from "@/lib/showroom/options";
 
-/** Shows (works from public collections, their pictures and sizes) and the rooms they hang in, each with an owner's choices. */
+/**
+ * Shows (works from public collections, their pictures and sizes) and the rooms they hang in, each with an owner's choices. `inside`: a museum has photographed the painting in a frame of its
+ * own, and only this part of the file is paint: its left, its top, its right and its foot, as shares of the file.
+ */
 export interface Looks {
-  shows: Record<string, { name: string; line: string; works: { title: string; lines: string[]; width: number; height: number; image: string; bare?: boolean }[] }>;
+  shows: Record<string, { name: string; line: string; works: { title: string; lines: string[]; width: number; height: number; image: string; bare?: boolean; inside?: [number, number, number, number] }[] }>;
   rooms: Record<string, { show: string; choices: RoomChoices }>;
 }
 

@@ -2275,7 +2275,7 @@ export type ShowroomBlock = PartBase & {
   text: string;
   /** How the owner set the room; none is the gallery as it comes. */
   look?: ShowroomLook;
-  /** The longest side a work without a size of its own hangs at, in centimetres; none: `SHOWROOM_SIDE_CM.usual`. */
+  /** The longest side a work without a size of its own hangs at, in centimetres; none: as large as suits the walls (D1080). */
   sideCm?: number;
   /** The works as the owner hung them by hand (D1068): each one's wall, place and size; none: the room hangs them all. */
   hang?: ShowroomHanging;
@@ -4596,6 +4596,7 @@ const showroomBlock = z
     hang: z
       .object({
         width: z.number().min(100).max(6000).optional(),
+        side: z.number().min(SHOWROOM_SIDE_CM.min).max(SHOWROOM_SIDE_CM.max).optional(),
         works: z
           .record(
             z.uuid(),
