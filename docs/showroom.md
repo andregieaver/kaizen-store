@@ -40,7 +40,8 @@ designs come later.
   as an ordinary product list under it (or, where the owner switched the list off, a link on the door that shows it, D1077). In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
   the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
   work's sticker), *Add to cart* or *View product*, *Copy link*. Escape steps back from a work, then leaves. They walk at 2.3 metres a second at most, no walk takes
-  longer than six seconds, and the look goes on for a moment after the finger that turned it (`gait.ts`); whoever asked for less motion is there at once.
+  longer than six seconds, and the look goes on for a moment after the finger that turned it (`gait.ts`); whoever asked for less motion is there at once. No walk ends in a
+  bench, and one that a bench in the middle of a room stands in the way of goes round it, 45 cm off, while the look turns as on a straight one (`aroundBenches()` in `hanging.ts`).
 - **Kaizena Flow's own pages.** The same component with a store and a market chosen first; its labels link to the product in its store.
 
 ## 2. Rules
@@ -163,7 +164,9 @@ designs come later.
 - **On a walk** the photoreal room is drawn with at most one straight ray a dot, only where a visitor sees the room mirrored, and nothing left to chance: what a floor mirrors, a dull one or the mirror floor, is drawn first at half the size,
   blurred as the floor is rough and the thing in it far off, so that stopping changes little but the fineness. What matt walls and things mirror is looked up in two small round pictures of
   each room, a blurred one and a sharper one for what lies near (`glsl/round.ts`), drawn when the room is hung or its light changes: so a dark wall is as dark
-  on a walk as it is at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
+  on a walk as it is at rest. Matt walls, and the satin ceiling of a passage lined with lacquer, have no more than that at rest either (`UNSOUGHT` in `photo-shaders.ts`): of a dark
+  room's rays one in dozens found the one lit wall, and what those few found lay on the paint as grain for as long as anyone looked. A look from within the passage is followed to
+  the doorway it leaves by, and looked up in the room there (`outOf()`). Walls whose shine an owner turned up send rays at rest. A walk's sharpness follows the clock (`pace.ts`), down to 0.42 of the dots each way. A device on which even that takes a tenth of
   a second a picture keeps the ordinary look for as long as the page is open: a few pictures are timed once, before anybody sees the look, and `data-light` says
   `weak`. *Customise* says why, and shows the look all the same to staff who ask for it: there whoever goes somewhere is there at once. A finished room draws
   nothing more; with clouds or a garden in view only what is behind the glass is drawn anew.
@@ -171,7 +174,7 @@ designs come later.
   from. So a program holds only what its room has (`photo-kinds.ts`: which floor, a passage's slats or lacquer, benches, blinds, mirrors, a garden),
   chance numbers come out of a small picture (`glsl/dice.ts`), and `photo-kinds.test.ts` counts the words. They are made beside the page
   (`programs.ts`) in three lots (`lotsOf`): with the first the look is on, with the second what the room mirrors comes in over a third of a second,
-  and the last are those of the pictures at rest. A room with a mirror floor or ceiling, or one polished till the room shows in it, waits for the first two. A visitor at the door waits no more
+  and the last are those of the pictures at rest: the walls have a short one of their own there, which follows no ray unless they shine. A room with a mirror floor or ceiling, or one polished till the room shows in it, waits for the first two. A visitor at the door waits no more
   than four seconds after the ordinary look can be seen; until the photoreal one is there the room has that. Then it comes in over half a second
   for whoever stands still, and at once for whoever is on the move or asked for less motion. A device without a graphics card makes the programs with
   the processors that draw the room, so until they are made its garden and clouds come at most four times a second, or twice (`restraint()`).
