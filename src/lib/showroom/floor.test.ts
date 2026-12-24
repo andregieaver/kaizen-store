@@ -3,12 +3,12 @@ import path from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 
-import { BLOCK, BLOCKS_LONG, BOARD, BOXES, CUTS, FLOOR, HERRINGBONE, MARBLES, ROWS, SAND, SLAB, WHICH_SLAB, WIDTHS } from "./glsl/floor";
+import { BLOCK, BLOCKS_LONG, BOARD, BOXES, CUTS, FLOOR, HERRINGBONE, MARBLES, ROWS, SAND, SLAB, VEINED, WHICH_SLAB, WIDTHS } from "./glsl/floor";
 import { BENCH_ASIDE, BENCH_HALF, benchesOf, FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
 import { FLOORS } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
-import { amounts, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, tracedColours } from "./photo-look";
+import { amounts, BLACK, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, scanFor, tracedColours } from "./photo-look";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 
 /**
@@ -342,6 +342,32 @@ describe("the pictures floors are drawn from", () => {
       const down = Array.from({ length: side }, (_, i) => Math.abs(at(i, side - 1) - at(i, 0))).reduce((sum, v) => sum + v, 0) / side;
       expect(Math.max(across, down)).toBeLessThan(step);
     }
+  });
+
+  it("are chosen by the floor's colour where that is marble: a black one has a picture of its own, and the shader reads it by the same number", () => {
+    const of = (floor: FloorKey, floorColour: string) => scanFor(floor, madeOf({ ...openingOptions({ works: [] }), floor, floorColour }).floor.tone).file;
+    expect([of("marble", FLOORS.marble.tone), of("marble", "#17181a"), of("tiles", "#17181a"), of("stone", "#17181a")]).toEqual(["marble.webp", "marquina.webp", "marble.webp", "limestone.webp"]);
+    expect(FLOOR).toContain(`black = step(dot(s.tone, vec3(0.2126, 0.7152, 0.0722)), ${BLACK.toFixed(5)})`);
+  });
+
+  it("show a black marble few veins, some of its slabs hardly any, and the week's wear of the white one", async () => {
+    const [{ data, info }, white] = await Promise.all(["marquina.webp", "marble.webp"].map(dots));
+    expect([info.width, info.height]).toEqual([MARBLES.wide, MARBLES.high]);
+    const [wide, high] = [info.width / 3, info.height / 3], light = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+    const lights = Float64Array.from({ length: 256 }, (_, v) => light(v)), bare = [0, 0], veins = Array.from({ length: 9 }, () => 0);
+    let wear = 0;
+    for (let y = 0; y < info.height; y += 1) for (let x = 0; x < info.width; x += 1) {
+      const which = Math.floor(y / high) * 3 + Math.floor(x / wide), v = lights[data[(y * info.width + x) * info.channels]];
+      if (which === 2) wear += Math.abs(v - lights[white.data[(y * info.width + x) * white.info.channels + 1]]) / (wide * high);
+      else if (v < VEINED.from) (bare[0] += v), (bare[1] += 1);
+      else veins[which] += (v - VEINED.from) / (VEINED.to - VEINED.from) / (wide * high);
+    }
+    expect(bare[0] / bare[1] / VEINED.stone).toBeCloseTo(1, 1);
+    expect(wear).toBeLessThan(0.01);
+    const share = veins.filter((_, which) => which !== 2).sort((a, b) => a - b);
+    expect(share[1]).toBeLessThan(0.002);
+    expect(share[4]).toBeGreaterThan(0.002);
+    expect(share[7]).toBeLessThan(0.03);
   });
 
   it("come to 1 taken as a whole: wood counted from a half, stone in stops, concrete as its root", async () => {

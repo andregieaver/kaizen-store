@@ -4,7 +4,7 @@
 // own: that is what breaks a mirror picture from board to board. All of it is told as shares of the floor's colour that come to 1 taken over
 // the floor, for that colour is all the tracer knows of it (`tracedColours()`).
 
-import { LAID } from "../photo-look";
+import { BLACK, LAID } from "../photo-look";
 import type { FloorKey } from "../options";
 import { LEAF, SKIRT } from "../solid";
 import { f } from "./words";
@@ -33,6 +33,9 @@ export const SLAB = { long: 1.2, wide: 0.6, shows: 0.84, later: 0.44 };
  * metres as high as the field, with a rim of itself all round so that it goes on without a seam.
  */
 export const MARBLES = { many: 8, wide: 4095, high: 2046, rim: 21, worn: 2.6 };
+
+/** The black marble's picture (`marquina.webp`) has its fields where the white one has them, and tells in one number how light the stone is (about `stone`), and from `from` to `to` how white a vein. */
+export const VEINED = { stone: 0.04, from: 0.07, to: 0.95 };
 
 /** Which of the pictures the slab (i, j) is: no two of the same lie near each other. Run by a test, too. */
 export const WHICH_SLAB = `mod(i + 3.0 * j, ${f(MARBLES.many)})`;
@@ -387,14 +390,19 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
       // and it lies any way round.
       vec4 a_ = owns(l, 7);
       if (TILED && a_.x < 0.5) { at = at.yx; gx = gx.yx; gy = gy.yx; }
-      float i = l.one.x, j = l.one.y, which;
+      // An owner's black marble has white veins, as in the ordinary look (floors.ts). Of black tiles only such were taken as have none: a single one in a floor looks like a scratch.
+      float i = l.one.x, j = l.one.y, which, black;
+      if (TILED) black = dark * min(grain * grain, 1.0);
+      else black = step(dot(s.tone, vec3(0.2126, 0.7152, 0.0722)), ${f(BLACK)});
       vec2 k;
       if (TILED) { k = vec2(0.8, 1.6); which = floor(${f(MARBLES.many)} * lot2.z); }
       else { k = ${f(SLAB.shows)} * min(0.74 + 0.26 * lot2.z, 1.25 / l.size.x) / vec2(${f(SLAB.long)}, ${f(SLAB.wide)}); which = ${WHICH_SLAB}; }
       vec2 place = 0.062 + (0.876 - k * l.size) * some + at * k;
       // The same picture is met again within one look over a room, so in each slab its veins are bent their own way, and drawn at a size of their own: nobody finds one of them twice.
       if (MARBLE) place += vec2(0.037, 0.038) * sin(at.yx * vec2(7.6, 4.4) + 31.0 * some.yx) + 0.011 * sin(at.yx * vec2(19.0, 11.0) + 47.0 * some);
+      if (MARBLE && a_.x < 0.5 * black) place.x = 1.0 - place.x;
       vec3 a = slabAt(which, place, gx * k, gy * k);
+      float seen = a.g;
       a += 0.65 * max(0.8 - a, 0.0);  // nor the few black spots by which one would know it. And light goes into marble and comes out again beside: no vein is as dark as ink
       // Of the tiles most are calm.
       if (TILED) tone = mix(vec3(1.0), a, 0.15 + 0.7 * a_.y * a_.z) * (1.0 + 0.24 * shade) * (1.0 - 0.08 * a_.w * a_.w * vec3(0.1, 0.25, 1.0)) / 0.992;
@@ -407,16 +415,19 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
           * (1.0 + (0.09 + 0.13 * grey) * (field(l.at * vec2(2.4, 3.6) + 61.0 * some, 35.0) - 0.5) + 0.1 * shade) / 0.973;
       }
       // Years of feet and mops have given the tiles one polish, over the veins and nearly so from piece to piece: a wall's foot, a doorway and a dark panel stand in it whole. The slabs were
-      // honed, as in most old museums: what they mirror is soft.
-      s.rough *= (TILED ? 0.72 : 2.1) * exp2(0.7 * shine);
+      // honed, as in most old museums: what they mirror is soft. Black ones were not: honed, they are slate.
+      s.rough *= (TILED ? 0.72 : 2.1 - 1.2 * black) * exp2(0.7 * shine);
       s.f0 *= 1.3;  // calcite bends light more than varnish does
-      // An owner's black marble has white veins, as in the ordinary look (floors.ts): thin in one piece, thick in the next, and paler where they lie deeper in the stone. Nothing seeps out of
-      // those, so they are only what stands out from the few centimetres round it. Of black tiles only such were taken as have none: a single one in a floor looks like a scratch.
-      float black = TILED ? dark * min(grain * grain, 1.0) : 1.0 - smoothstep(0.08, 0.22, dot(s.tone, vec3(0.2126, 0.7152, 0.0722)));
       if (SMALL && black > 0.0) {
         // One is nearly black and the next a good deal greyer, and each is clouded: grey where years of fine scratches lie in it.
         if (TILED) tone = mix(tone, (exp2(1.2 * shade) / 1.03 + 0.65 * (0.6 * field(l.at * 8.0 + 61.0 * some, 35.0) + 0.4 * field(l.at.yx * 31.0 + 97.0 * some, 36.0) - 0.5)) * (1.0 + 0.12 * (some.x - 0.5) * vec3(1.0, 0.0, -1.0)), black);
-        else pale = black * (0.12 + 0.76 * a_.z) * smoothstep(0.02 + 0.09 * a_.y, 0.33, (slabAt(which, place, gx * k + vec2(0.05, 0.0), gy * k + vec2(0.0, 0.10)).g - a.g) * min(grain, 1.0));
+        else {
+          // It has a picture of its own (scanFor): how light the stone is, and above that how white its vein. Three slabs in four show the veins of the picture's slab, and one in three, turned over,
+          // those of another: so some have none, some have both, and nobody meets the same veins twice.
+          float other = slabAt(mod(which + 1.0 + floor(6.99 * a_.w), ${f(MARBLES.many)}), vec2(1.0 - place.x, place.y), gx * k, gy * k).g;
+          tone = vec3(${f(1 / (2 * VEINED.stone))} * seen * (1.0 + 0.5 * shade));
+          pale = clamp(max(seen * step(0.25, a_.z), other * step(0.68, a_.y)) * ${f(0.5 / (VEINED.to - VEINED.from))} - ${f(VEINED.from / (VEINED.to - VEINED.from))}, 0.0, 1.0) * min(grain, 1.0);
+        }
       }
     } else {
       // Only a few slabs of the limestone have a bold vein, and where the stone is paler it takes less of a polish.

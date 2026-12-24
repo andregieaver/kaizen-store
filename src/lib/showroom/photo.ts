@@ -30,13 +30,13 @@ import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, whiteMetal } from "./options";
-import type { FloorKey, RoomOptions, Triple } from "./options";
+import type { RoomOptions, Triple } from "./options";
 import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, SUN_WAY, WIDE } from "./photo-look";
+import { amounts, barsOf, cameraFor, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -744,17 +744,17 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uFine.value[i].set(shine, grain);
       stale = roundDue = true;
     };
-    if (floor === laid && raysIn(options).floor === kind.rays.floor) paints();
+    const scan = scanFor(floor, tone);
+    if (floor === laid && raysIn(options).floor === kind.rays.floor && scans.get(scan.file) === uniforms.uFloor.value) paints();
     const wanted = kindFor(options);
     // A room that has lost its last mirror goes on with the programs it has.
     if (Object.entries(wanted.words).every(([word, value]) => kind.words[word] === value)) wanted.words = kind.words;
     const next = JSON.stringify(wanted) === JSON.stringify(kind) ? kind : wanted;
     kits.want(next);
-    const scan = FLOOR_SCANS[floor];
     // What is all there is laid at once.
     if (next !== kind || !scans.has(scan.file)) {
       const lots = next === kind ? [] : [0, 1].map((lot) => kits.made(next, lot));
-      const all = await Promise.all([scanOf(floor), ...lots]).then(([, ...made]) => made.every(Boolean), (error) => console.error("The floor did not come:", error));
+      const all = await Promise.all([scanOf(scan), ...lots]).then(([, ...made]) => made.every(Boolean), (error) => console.error("The floor did not come:", error));
       if (!all && !gone && mine === laying) {
         // The room stays as it is, and what it still waits for is begun after all.
         kits.want(kind);
@@ -1322,8 +1322,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   };
   /** The pictures of floors that have been asked for, each by its file's name: two floors may share one. */
   const scans = new Map<string, THREE.Texture>();
-  async function scanOf(floor: FloorKey): Promise<THREE.Texture> {
-    const scan = FLOOR_SCANS[floor];
+  async function scanOf(scan: ReturnType<typeof scanFor>): Promise<THREE.Texture> {
     const map = scans.get(scan.file) ?? (await material(scan.file, scan.colour));
     scans.set(scan.file, map);
     return map;
@@ -1462,7 +1461,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       there = 1;
       mirrored = () => 1;
     });
-    const [floor, oak] = await Promise.all([scanOf(setup.options.floor), material("oak.webp", true), lit(), walked, known.then(leather)]);
+    const [floor, oak] = await Promise.all([scanOf(scanFor(setup.options.floor, madeOf(setup.options).floor.tone)), material("oak.webp", true), lit(), walked, known.then(leather)]);
     Object.assign(uniforms.uFloor, { value: floor });
     Object.assign(uniforms.uOak, { value: oak });
   })();
