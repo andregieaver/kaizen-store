@@ -40,7 +40,8 @@ float sunAt(vec3 p, vec3 n, float wide, vec2 r, bool roof) {
 
 // How deep in a rectangle round 0 a place lies.
 float within(vec2 p, vec2 size) { vec2 g = size - abs(p); return min(g.x, g.y); }
-vec4 within(vec2 p, vec2 way, vec4 far, vec2 size) { return min(size.x - abs(p.x + way.x * far), size.y - abs(p.y + way.y * far)); }
+// And at four places on a way past it, so far out each (far).
+vec4 fourWithin(vec2 p, vec2 way, vec4 far, vec2 size) { return min(size.x - abs(p.x + way.x * far), size.y - abs(p.y + way.y * far)); }
 // How deep light comes into a box on its way past, that goes way aside for each metre out: between the box's back and its face (from), at the
 // place where that is deepest. That is at one of the two, or where it lies in the middle of one side, or as far in by the one side as by the
 // other: only with all of those has the shadow of a frame's corner the slant that a solid thing gives it.
@@ -51,7 +52,7 @@ float deepest(vec2 p, vec2 way, vec2 from, vec2 size) {
   a += (step(0.0, a) - 0.5) * 2e-5;
   b += (step(0.0, b) - 0.5) * 2e-5;
   vec4 even = clamp(vec4(d - p.x + p.y, d - p.x - p.y, -d - p.x - p.y, -d - p.x + p.y) / vec4(a, b, b, a), from.x, from.y);
-  vec4 g = max(within(p, way, ends, size), within(p, way, even, size));
+  vec4 g = max(fourWithin(p, way, ends, size), fourWithin(p, way, even, size));
   return max(max(g.x, g.y), max(g.z, g.w));
 }
 
@@ -85,7 +86,7 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   float up = ${f(BOARD)} - p.z;
   if (up > 0.0001) {
     // A label is so thin that four of its outlines, one beside the other, are as good as its whole shadow.
-    vec4 card = texelFetch(uHung, ivec2(6, work), 0), deep = within(p.xy - card.xy, way, up * vec4(0.0, 0.33, 0.67, 1.0), card.zw);
+    vec4 card = texelFetch(uHung, ivec2(6, work), 0), deep = fourWithin(p.xy - card.xy, way, up * vec4(0.0, 0.33, 0.67, 1.0), card.zw);
     seen *= 1.0 - edge(max(max(deep.x, deep.y), max(deep.z, deep.w)), lamp * up + least);
   }
   return seen;

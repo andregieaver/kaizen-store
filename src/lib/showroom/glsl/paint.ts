@@ -110,18 +110,15 @@ void wellNear(inout Face s, vec3 p, vec3 n, float wide) {
   float off = at.x - bar * at.y + 0.03 * cloud, ran = day * exp(-off * off / 0.0006) * max(1.0 - under / (0.5 * some), 0.0);
   s.tone *= (day > 0.5 ? 1.0 - 0.5 * smoothstep(0.03, 0.3, under) : 0.62 + 0.52 * smoothstep(0.03, 0.27, under)) * (0.72 + 0.1 * cloud) * (1.0 - 0.16 * exp(-under / 0.05)) * (1.0 - ran * vec3(0.14, 0.2, 0.28));
 }
-// Where on its wall or ceiling a place lies, and which that is: none is painted quite like the next. cloud: how its paint is a little lighter here and darker there.
-vec2 onWall(vec3 p, vec3 n, out float side, out vec2 cloud) {
-  vec2 q = abs(n.y) > 0.5 ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
-  // The further room's wall with the passage lies right where that room begins: a hair more, or rounding would tell for every dot by itself which room it is in.
-  side = dot(n, vec3(1.0, 3.0, 5.0)) + (uDoor.x > 0.0 && p.z < uDoor.w + 0.001 ? 20.0 : 9.0);
-  cloud = textureLod(uPlaster, q / 4.3 + 0.31 * side, 3.5).ba - 0.5;
-  return q;
-}
+// Where on its wall or ceiling a place lies, and which that is (sided): none is painted quite like the next. clouded: how its paint is a little lighter here and darker there.
+// Told once for each place that is painted (paintFace): what is seen of its paint from near by goes on from there (paintNear).
+vec2 onWall, clouded;
+float sided;
 void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
-  float side;
-  vec2 cloud;
-  onWall(p, n, side, cloud);
+  onWall = abs(n.y) > 0.5 ? p.xz : vec2(dot(p, vec3(n.z, 0.0, -n.x)), p.y);
+  // The further room's wall with the passage lies right where that room begins: a hair more, or rounding would tell for every dot by itself which room it is in.
+  sided = dot(n, vec3(1.0, 3.0, 5.0)) + (uDoor.x > 0.0 && p.z < uDoor.w + 0.001 ? 20.0 : 9.0);
+  clouded = textureLod(uPlaster, onWall / 4.3 + 0.31 * sided, 3.5).ba - 0.5;
   // What the surface itself mirrors is part of the colour a paint is known by: what lies under it gives that much less, or dark paint would look dusty.
   // Dark and matt it mirrors less too, straight on: no more than two thirds of the weakest of its colours, or ink would turn grey and bottle green pale.
   float matt = smoothstep(0.3, 0.6, s.rough), mirrored = bloom(s.f0, s.rough, 1.0), held = mix(1.0, min(1.0, 0.65 * min(s.tone.r, min(s.tone.g, s.tone.b)) / mirrored), matt);
@@ -131,8 +128,8 @@ void paintFace(inout Face s, int stuff, vec3 p, vec3 n, float wide) {
   // the light's own share of that included: all that is broad on a rolled wall is kept to a quarter of a hundredth, or it looks smeared by day. A blue one among them wandered half as far again:
   // so the darker the paint, the more.
   float deep = 1.0 - s.tone.g;
-  s.tone *= 1.0 + 0.012 * (fract(0.377 * side) - 0.5) + (0.012 + 0.035 * deep + 0.06 * smoothstep(1.0, 2.0, uFine[stuff].y)) * cloud.x;
-  vec2 drift = textureLod(uPlaster, (abs(n.y) > 0.5 ? p.zx : vec2(p.y, p.x + p.z) + 0.3 * p.yy) / 11.0 + 0.17 * side, 5.0).ba - 0.5;
+  s.tone *= 1.0 + 0.012 * (fract(0.377 * sided) - 0.5) + (0.012 + 0.035 * deep + 0.06 * smoothstep(1.0, 2.0, uFine[stuff].y)) * clouded.x;
+  vec2 drift = textureLod(uPlaster, (abs(n.y) > 0.5 ? p.zx : vec2(p.y, p.x + p.z) + 0.3 * p.yy) / 11.0 + 0.17 * sided, 5.0).ba - 0.5;
   s.tone *= 1.0 + (0.035 + 0.075 * deep) * drift.x + 0.01 * drift.y * vec3(1.0, 0.0, -1.3);
 }
 // A thin stroke in some of the cells a surface falls into, each its own way and a little bent: how much of a dot it fills. often: in how many of the cells; thin: how broad it is at least.
@@ -226,13 +223,13 @@ void loose(inout Face s, vec3 V, vec3 n, vec3 a, vec2 on, float which, float wid
 }
 // What is on the paint: told where it is looked at, not where a ray meets it, and called by itself so that the rays' half of the program need not carry it.
 void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide) {
-  vec2 on, cloud;
-  float side, before, deep = atDoor(p, on), beside_ = besideDoor(on, deep), grain = uFine[stuff].y, door = 9.0;
+  vec2 on, q = onWall, cloud = clouded;
+  float side = sided, before, deep = atDoor(p, on), beside_ = besideDoor(on, deep), grain = uFine[stuff].y, door = 9.0;
   vec3 to, out_ = vec3(0.0);
   // In the way through to the other room.
   bool jamb = p.z < uDoor.z - 0.002 && p.z > uDoor.w + 0.002, over = abs(n.y) > 0.5;
   // At rest the looks fall all over a dot, and the mean of them is right by itself.
-  vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : vec2(steps.x + steps.z, steps.y), q = onWall(p, n, side, cloud);
+  vec2 thin = uRest > 0.5 ? vec2(0.3 * wide) : vec2(steps.x + steps.z, steps.y);
   float corner = cornerAt(p, n, to, before);
   if (p.y < 0.03 && n.y < 0.5) s.tone *= 1.0 - crack(p.x + p.z, p.y, thin.y, wide);
   // The wall goes on behind the frame, and the middle of a dot half of which is wall can lie there: it is wall. And so with the skirting, which stands out from the wall.
