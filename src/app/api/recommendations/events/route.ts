@@ -1,5 +1,6 @@
 import { after, connection } from "next/server";
 
+import { clientAddress } from "@/lib/client-address";
 import { recommendEvents } from "@/lib/recommendations-schema";
 import { visitorKey } from "@/server/chat-turns";
 import { noteFirstRequest } from "@/server/instance-start";
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
   const store = await visitStoreOf(parsed.data.store);
   // A website (D178 step 5: the online shop off) shows no recommendations, so none are counted.
   if (!store || !featureOn(store, "shop")) return fail(404, "No such store.");
-  const address = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
+  const address = clientAddress(request.headers) || "unknown";
   if (!(await takeRecommendRequest(store.id, visitorKey(address), "report"))) return new Response(null, { status: 429 });
   await recordRecommendEvents(store.id, parsed.data);
   return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
