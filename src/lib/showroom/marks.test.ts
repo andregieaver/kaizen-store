@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FRAMES, outerSize, planHanging } from "./hanging";
-import { looseOf, MARK_KINDS, MARKS, markNumbers, marksOf, platesAmong } from "./marks";
+import { frontOf, looseOf, MARK_KINDS, MARKS, markNumbers, marksOf, platesAmong } from "./marks";
 import { PLAQUE, plaquePlace, PROUD } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { CARD, LEAF, leafOf, SKIRT, solidRoom } from "./solid";
@@ -165,6 +165,41 @@ describe("what somebody ran up a wall after the painters", () => {
         const told = markNumbers(marks, loose)[MARKS + i];
         expect(told).toEqual([x, y, z, one!.kind + one!.lot]);
       });
+    }
+  });
+
+  // The plan itself hangs nothing near a corner, so the rooms above ask none of this.
+  it("keeps off what somebody hung beside a corner and off all glass, with sockets and without, and so does what was mended", () => {
+    const work = outerSize(0.5, 0.6, FRAMES.black);
+    const byHand = (["west", "north", "east"] as const).flatMap((wall) => [-9, 9].map((s) => ({ ...work, pin: { room: 0 as const, wall, s, y: 1.5 } })));
+    const glass = { garden: true, corners: { west: true, east: true } };
+    const [one, two] = [planHanging(Array.from({ length: 6 }, () => work), glass), planHanging(Array.from({ length: 14 }, () => work), { ...glass, second: glass, rooms: 2 })];
+    expect([one, two].map(({ windows, corners }) => [windows.length, corners.length])).toEqual([[1, 2], [2, 4]]);
+    let seen = 0;
+    for (const plan of [planHanging(byHand), one, two]) {
+      for (const sockets of [platesAmong(sheetsOf(plan), "socket"), []]) {
+        for (let i = 0; i < 12; i += 1) {
+          const loose = looseOf(plan, "beside", [i, 91], sockets);
+          const marks = marksOf(plan, "beside", [i, 91], [], false, loose);
+          for (const [{ wall, s, y }, a, b] of [...loose.flatMap((each) => (each ? [[each, 0.1, 9] as const] : [])), ...marks.map((each) => [each, ...MARK_KINDS[each.kind].half] as const)]) {
+            const [x, z] = [wall.ox + s * wall.dx, wall.oz + s * wall.dz];
+            const hung = plan.placements.filter((p) => p.nx === wall.nx && p.nz === wall.nz && Math.abs((p.x - wall.ox) * wall.nx + (p.z - wall.oz) * wall.nz) < 0.1);
+            for (const p of hung) expect(Math.abs(p.nx ? p.z - z : p.x - x) > p.w / 2 + a || Math.abs(p.y - y) > p.h / 2 + b).toBe(true);
+            if (plan.windows.length) expect(wall.name).not.toBe("east");
+            for (const corner of plan.corners) expect(Math.hypot(x - corner.x, z - corner.z)).toBeGreaterThan(corner.wide);
+            seen += 1;
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(400);
+  });
+
+  it("is on a wall a visitor faces as they come in, where one of those has a place for it", () => {
+    for (const [count, rooms] of [[2, 2], [4, 1], [6, 2]] as const) {
+      const plan = planOf(count, rooms), front = frontOf(plan);
+      expect(front.walls.length).toBeGreaterThan(0);
+      for (const own of [[3, 250], [17, 91], [200, 0], [41, 41]] as const) expect(front.walls).toContain(looseOf(plan, "beside", own, platesAmong(sheetsOf(plan), "socket"))[front.room]!.wall.name);
     }
   });
 

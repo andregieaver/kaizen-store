@@ -149,6 +149,8 @@ ${SKY}${ASKEW}
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
 // How many times further than aside the surface a look is on just now strays it up and down.
 float upright = 1.0;
+// Only a floor does, and what draws none and sends no ray that could find one leaves it out.
+const bool STRAYS = WAVY && !HUNG && (UNDER || SENDS);
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
 float throws = 1.0;  // how much of its rays a surface throws at all: 1 is all, and less leaves out those that go far aside, and holds what the others bring
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
@@ -504,7 +506,7 @@ void main() {
     }
   }
 #endif
-  if (pane) {
+  if (GLOSSY && pane) {
     // Seen from a lit room at night, the glass in the roof is a mirror, and shows all twice: two panes with air between them, each a little askew.
     outer = !window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
     s.rough = 0.0;
@@ -644,7 +646,7 @@ void main() {
       there = stuff != ${id("pane")} && stuff != ${id("window")};
     }
 #endif
-    if (WAVY && !HUNG) upright = stuff == ${id("floor")} ? TALL : 1.0;
+    if (STRAYS) upright = stuff == ${id("floor")} ? TALL : 1.0;
 #ifndef MATT
     if (!first && !there) {
       // Out through glass.
@@ -931,7 +933,7 @@ void main() {
   handOver();
 #else
   // What is looked at itself, in the light that was found for it.
-  if (WAVY && !HUNG) upright = OF == ${id("floor")} ? TALL : 1.0;
+  if (STRAYS) upright = OF == ${id("floor")} ? TALL : 1.0;
 #ifdef WORK
   if (OF == ${id("card")}) {
     // Print is never sharper than the eye that looks at it. From some metres off its lines are finer than a dot, and what is left of so little ink is hardly seen: a photograph has them as grey

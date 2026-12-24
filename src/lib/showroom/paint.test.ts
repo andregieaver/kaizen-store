@@ -25,7 +25,7 @@ const run = (words: RegExp, text = PHOTO_FRAGMENT) => {
 describe("the wall of the further room with the passage in it", () => {
   // From the finest steps a card has at such a distance to ten times those.
   const lost = [-1e-5, -1e-6, 0, 1e-6, 1e-5];
-  const room = run(/side = dot\(n, vec3\(1\.0, 3\.0, 5\.0\)\) \+ \((uDoor[^;]+)\);/), further = run(/uMarks\[\d+ \+ int\(([^)]+)\)\]/), box = run(/int i = (p\.z[^;]+);/);
+  const room = run(/sided = dot\(n, vec3\(1\.0, 3\.0, 5\.0\)\) \+ \((uDoor[^;]+)\);/), further = run(/uMarks\[\d+ \+ int\(([^)]+)\)\]/), box = run(/int i = (p\.z[^;]+);/);
 
   it("lies right where that room begins, and is taken for that room's by every dot of it", () => {
     expect(walls("black").filter(({ o, u, v }) => [o[2], o[2] + u[2], o[2] + v[2]].every((z) => Math.abs(z - north) < 1e-9)).length).toBeGreaterThan(0);

@@ -90,7 +90,7 @@ float sheen(vec3 v, vec3 l, vec3 n, float a, float f0) {
   if (c <= 0.0) return 0.0;
   vec3 h = normalize(v + l);
   float a2 = a * a, b2 = a2, ch = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0), d = ch * ch * (a2 - 1.0) + 1.0;
-  if (WAVY && !HUNG) {
+  if (STRAYS) {
     // Along the look a floor strays further than across it (upright): by so much less a lean that way counts.
     float tall2 = upright * upright, lean = vh - cv * ch;
     b2 *= tall2;
