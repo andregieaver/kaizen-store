@@ -190,8 +190,10 @@ vec2 marks(vec2 q, float patch_) {
   s = dot(c, way);
   t = step(a.w, 0.3) * (1.0 - smoothstep(0.0003, WOOD ? 0.0022 : 0.0014, abs(dot(c, vec2(-way.y, way.x)) + (WOOD ? 5.0 * a.z - 2.5 : 0.4) * s * s))) * (1.0 - smoothstep(0.1, 0.24, abs(s)));
   if (WOOD) return vec2(0.3 * heel, 1.5 * t);
-  float drop = 1.0 - smoothstep(0.8, 1.05, length(q - 1.3 * (cell + 0.03 + 0.94 * b.zw)) / (0.004 + 0.022 * a.x * b.y));
-  return vec2(0.3 * heel - 0.15 * t - 0.8 * drop * step(b.w, 0.07), drop + (0.45 * patch_ * (wave(24.0 * (q.y + 0.2 * sin(1.7 * q.x + 6.0 * patch_)), 66.0) - 0.5)));
+  else {
+    float drop = 1.0 - smoothstep(0.8, 1.05, length(q - 1.3 * (cell + 0.03 + 0.94 * b.zw)) / (0.004 + 0.022 * a.x * b.y));
+    return vec2(0.3 * heel - 0.15 * t - 0.8 * drop * step(b.w, 0.07), drop + (0.45 * patch_ * (wave(24.0 * (q.y + 0.2 * sin(1.7 * q.x + 6.0 * patch_)), 66.0) - 0.5)));
+  }
 }
 // How the ground under a floor leans: none is a plane, so what it mirrors bends slowly. It is how steeply a smooth patch of chance rises, both ways.
 vec3 bent(vec2 p) {
@@ -405,7 +407,7 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   if (SMALL && near && SOILED && lot.x * lot.y > 0.64) {
     vec2 go = normalize(vec2(1.0, some.x - 0.5)), from_ = l.at - l.size * (0.3 + 0.4 * some.y);
     float along_ = dot(from_, vec2(-go.y, go.x));
-    seam = max(seam, 0.75 * strip(vec2(dot(from_, go) + 0.05 * (wave(9.0 * along_, 71.0 + l.one.x) - 0.5)), vec2(-0.0005), vec2(0.0005), w).x);
+    seam = max(seam, 0.75 * min(0.001 / w.x, 1.0) * max(1.0 - abs(dot(from_, go) + 0.05 * (wave(9.0 * along_, 71.0 + l.one.x) - 0.5)) / w.x, 0.0));
   }
   float eased = 1.0 - 0.18 * side;
   if (SMALL && near) {
