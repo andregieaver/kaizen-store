@@ -36,7 +36,7 @@ import { photoGarden } from "./photo-garden";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, WIDE } from "./photo-look";
+import { amounts, barsOf, cameraFor, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, veilOf, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import * as S from "./photo-shaders";
@@ -45,6 +45,7 @@ import { fence, kitsOf, programsOf } from "./programs";
 import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
 import { outerCorners, trianglesOf } from "./seams";
+import { SHINES, signOf } from "./signs";
 import { BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
 import type { HungBox } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, roundOf, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
@@ -343,9 +344,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       S.MIX_VERTEX,
     ),
   );
-  const corrections = new Map<LightName | "round", THREE.BufferGeometry>();
+  /** The sign over the service door is lit from within: what it has of that, and the wall close round it, is added to the sheet as well. */
+  const sign = adding(pass(S.SIGN_FRAGMENT, { uShines: { value: 0 }, uSign: { value: new THREE.Vector3() }, uAlong: { value: new THREE.Vector3() } }, S.MIX_VERTEX));
+  const corrections = new Map<LightName | "round" | "sign", THREE.BufferGeometry>();
   /** What of the room is drawn on a light's sheet once more, by itself: some of the light is taken back there, or other light put in its place. */
-  function correct(name: LightName | "round", drawing: () => ReturnType<typeof squaresOf>) {
+  function correct(name: LightName | "round" | "sign", drawing: () => ReturnType<typeof squaresOf>, by = mix) {
     let drawn = corrections.get(name);
     if (!drawn) {
       const { position, place } = drawing();
@@ -354,7 +357,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       drawn.setAttribute("place", new THREE.BufferAttribute(place, 3));
       corrections.set(name, drawn);
     }
-    if (drawn.attributes.position.count) run(mix, mixed, false, drawn);
+    if (drawn.attributes.position.count) run(by, mixed, false, drawn);
   }
 
   const lightPicture = async (name: string) => {
@@ -416,6 +419,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       }
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
     });
+    const shone = signOf(traced!.pieces);
+    if (shone) {
+      sign.uniforms.uSign.value.set(...shone.middle);
+      sign.uniforms.uAlong.value.set(...shone.along);
+      correct("sign", () => squaresOf(shone.cells, side), sign);
+    }
     renderer.setRenderTarget(null);
     renderer.setClearColor(before, alpha);
     renderer.autoClear = clears;
@@ -841,6 +850,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
     if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
     uniforms.uUsual.value = usual;
+    sign.uniforms.uShines.value = usual * SHINES[look.sun[1] > 0 ? "day" : "evening"];
     balance(options);
     film.uniforms.uGlow.value = look.glow;
     half.uniforms.uBeyond.value = look.beyond;
@@ -906,7 +916,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const spread = pass(S.SPREAD_FRAGMENT, { uPacked: gather.uniforms.uPacked, uPresses: { value: 0 } });
   // The glow round what is bright: the picture halved again and again, and put together from the smallest up; and each lamp's own glare.
   const wider = adding(pass(S.WIDER_FRAGMENT, { uFrom: { value: null }, uStep: { value: new THREE.Vector2() } }));
-  const halves = [0, 1, 2, 3, 4, 5, 6].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
+  const halves = [0, 1, 2, 3, 4, 5, 6, 7].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
   film.uniforms.uAround.value = halves[0].texture;
   const { uEye, uHung, uLensLit } = uniforms;
   const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen: { value: 0 }, uEye, uFrom: half.uniforms.uFrom, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
@@ -1092,7 +1102,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   /** What the lens scatters of a picture, for `film` to lay over it: as wide a share of a large picture as of a small one. Round a lit strip it thins out more slowly than round all else. */
   function scatter(camera: THREE.PerspectiveCamera, picture: THREE.Texture, width: number, height: number) {
-    const shares = glowOf(height, halves.length, look!.close);
+    const shares = glasses.length && look!.sun[1] > 0 ? veilOf(height, halves.length) : glowOf(height, halves.length - 1, look!.close);
     const used = halves.slice(0, shares.length);
     let [from, w, h] = [picture, width, height];
     for (const [k, target] of used.entries()) {
@@ -1396,7 +1406,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
   const begun = setup.leads() ? Promise.resolve() : setup.first;
-  const passes = begun.then(() => programs.make([mix, worn.material, plaster, cloudy, nearMaterial, benchNear, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = begun.then(() => programs.make([mix, sign, worn.material, plaster, cloudy, nearMaterial, benchNear, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
     const since = performance.now();

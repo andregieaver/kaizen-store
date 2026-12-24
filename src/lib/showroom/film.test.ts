@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CURVE, DAZZLES } from "./glsl/film";
 import { openingOptions } from "./opening";
-import { glowOf, photoLook } from "./photo-look";
+import { glowOf, photoLook, veilOf } from "./photo-look";
 
 /**
  * The camera of the photoreal look (D1080). Its curve is worked out in the shader, for every dot: its own words are run here for greys, where a
@@ -103,5 +103,22 @@ describe("the glow of a lens", () => {
     expect(veil[0]).toBeLessThan(8);
     expect(veil[1]).toBeLessThan(1);
     expect(screen(beside[many / 2 + 200 * one])).toBeLessThan(1);
+  });
+
+  it.each([600, 1200, 2160])("before a window lays a veil that thins out over all of the picture, and no ring round each post (a picture %s dots high)", (height) => {
+    const [sky, many, one] = [7, 4096, height / 600];
+    const shares = veilOf(height, 8);
+    expect(shares.reduce((sum, share) => sum + share, 0)).toBeLessThan(1);
+    const lit = (dark: (i: number) => boolean) => scattered(Array.from({ length: many }, (_, i) => (dark(i - many / 2) ? 0 : sky * more(sky))), shares).map((v) => glow * v);
+    // A post eleven dots wide is lifted from black to a dark grey, all over alike.
+    const post = lit((i) => Math.abs(i) < 5.5 * one || Math.abs(i) > 400 * one).map(screen);
+    expect(post[many / 2]).toBeGreaterThan(60);
+    expect(post[many / 2]).toBeLessThan(135);
+    expect(post[many / 2 + Math.round(4 * one)] - post[many / 2]).toBeLessThan(12);
+    // And the wall beside the glass has less and less of it, but some of it two metres off.
+    const wall = lit((i) => i >= 0);
+    const veil = [10, 40, 80, 160].map((far) => wall[many / 2 + Math.round(far * one)]);
+    veil.slice(1).forEach((v, k) => expect(v).toBeLessThan(0.9 * veil[k]));
+    expect(veil[2]).toBeGreaterThan(0.004);
   });
 });

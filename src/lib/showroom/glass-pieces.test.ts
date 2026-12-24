@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { glassOf, slatTurn } from "./glass-pieces";
+import { FRAME_AT, glassOf, PROFILE, slatTurn } from "./glass-pieces";
+import type { Glass } from "./glass-pieces";
 import { builtStretch, FRAMES, outerSize, planHanging, wallsOf } from "./hanging";
 import { jobOf } from "./light-job";
 import { facing, litRoom } from "./light-map";
 import type { Piece } from "./light-map";
+import { BLIND } from "./options";
 import type { RoomChoices, Triple } from "./options";
 import { raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
@@ -38,7 +40,7 @@ function ways(count: number, seed: number): Triple[] {
 }
 
 /** Every piece a ray goes through, the nearest first. */
-function through(pieces: readonly Pick<Piece, "o" | "u" | "v" | "stuff" | "hole">[], from: Triple, way: Triple) {
+function through<P extends Pick<Piece, "o" | "u" | "v" | "stuff" | "hole">>(pieces: readonly P[], from: Triple, way: Triple) {
   return pieces
     .flatMap((piece) => {
       const n = cross(piece.u, piece.v);
@@ -151,6 +153,78 @@ describe("a room with glass on the garden", () => {
     expect(slats.reduce((sum, { rect }) => sum + rect![2] * rect![3], 0) / lit.size ** 2).toBeLessThan(0.05);
     // The two faces of a slat look away from one another.
     expect(dot(facing(slats[0]), facing(slats[2]))).toBeCloseTo(-1, 9);
+  });
+});
+
+describe("the frame of a window", () => {
+  const { plan, solid, lit } = room(true, [true, true, true, false, false, true], "none");
+  const glasses = glassOf(plan);
+  const frame = lit.pieces.filter(({ stuff, at }) => stuff === "rubber" || (stuff === "metal" && at[0] < FRAME_AT / 2));
+  /** How far in from a stretch's pane a place lies, how far along it, and how high. */
+  const seenFrom = (g: Glass, p: Triple): Triple => [dot([g.o[0] - p[0], 0, g.o[2] - p[2]], g.out), dot([p[0] - g.o[0], 0, p[2] - g.o[2]], g.along), p[1]];
+  const corners = ({ o, u, v }: Pick<Piece, "o" | "u" | "v">) => [0, 1, 2, 3].map((k) => o.map((c, i) => c + (k & 1 ? u[i] : 0) + (k & 2 ? v[i] : 0)) as Triple);
+  /** Whether a place is at this stretch, and not at another one's. */
+  const by = (g: Glass, p: Triple) => { const [in_, along] = seenFrom(g, p); return Math.abs(in_) < 0.1 && along > -0.1 && along < g.long + 0.1; };
+
+  it("is as deep as a real one, and nothing of it stands in the way of the blinds", () => {
+    expect(PROFILE.post - PROFILE.back).toBeGreaterThanOrEqual(0.06);
+    expect(PROFILE.post - PROFILE.back).toBeLessThanOrEqual(0.08);
+    expect(PROFILE.post).toBeLessThan(BLIND.inside - BLIND.wide / 2);
+    for (const g of glasses) {
+      const deep = frame.filter((piece) => corners(piece).every((p) => by(g, p))).flatMap((piece) => corners(piece).map((p) => seenFrom(g, p)[0]));
+      expect(Math.max(...deep)).toBeCloseTo(PROFILE.post, 9);
+      expect(Math.min(...deep)).toBeCloseTo(-PROFILE.cap, 9);
+    }
+  });
+
+  it("goes from post to post without a gap, at the foot and at the head, and tells the shader where on it a place is", () => {
+    const ends = (g: Glass) => [0, g.long].map((s) => [g.o[0] + g.along[0] * s, g.o[2] + g.along[2] * s]);
+    for (const [i, g] of glasses.entries()) {
+      // Where another stretch's frame comes round the corner this one's ends against it.
+      const [from_, to] = ends(g).map((here) => (glasses.slice(0, i).flatMap(ends).some((there) => Math.hypot(there[0] - here[0], there[1] - here[1]) < 1e-6) ? PROFILE.post + 0.001 : 0.001));
+      for (const y of [0.002, 0.03, PROFILE.foot + 0.005, g.high - PROFILE.over - 0.03]) {
+        // Straight at the glass, from right before the frame.
+        for (let s = from_; s < g.long - to; s += 0.0137) {
+          const from: Triple = [0, 1, 2].map((i) => g.o[i] + g.along[i] * s - g.out[i] * (PROFILE.post + 0.001) + (i === 1 ? y : 0)) as Triple;
+          const [hit] = through(lit.pieces, from, g.out);
+          expect(hit.piece.stuff, `${s.toFixed(3)} along the glass and ${y} up`).toBe("metal");
+          expect(hit.from).toBeLessThan(0);
+          const { at } = hit.piece;
+          expect(at[0]).toBeLessThan(FRAME_AT / 2);
+          expect(at[1]).toBeGreaterThanOrEqual(-1e-9);
+          expect(at[1] + at[3]).toBeLessThanOrEqual(g.high + 1e-9);
+        }
+      }
+    }
+  });
+
+  it("shows nobody its inside: whoever looks past its edges meets fronts alone", () => {
+    let met = 0;
+    for (const g of glasses) {
+      const one = plan.rooms[g.room];
+      const inside = (p: Triple) => Math.abs(p[0] - one.cx) < one.x / 2 - 0.2 && Math.abs(p[2] - one.cz) < one.z / 2 - 0.2;
+      const at = (s: number, y: number, out: number) => [0, 1, 2].map((i) => g.o[i] + g.along[i] * s + g.out[i] * out + (i === 1 ? y : 0)) as Triple;
+      const edges = [...g.bars.flatMap(({ at: s, wide }) => [s - wide / 2, s + wide / 2]).filter((s) => s > 0 && s < g.long).map((s) => (off: number) => at(s + off, 1.3, 0)), ...[0, 0.053, g.high - 0.065].map((y) => (off: number) => at(g.long * 0.37, y + off, 0))];
+      for (const away of [0.35, 1.3, 3.1])
+        for (const aside of [-2.3, -0.9, -0.2, 0.04, 0.3, 1.1, 2.6]) {
+          const from = at(g.long / 2 + aside, 1.5, -away);
+          if (!inside(from)) continue;
+          for (const edge of edges)
+            for (let off = -0.0045; off < 0.005; off += 0.0005) {
+              const to = edge(off);
+              const [hit] = through(frame, from, [to[0] - from[0], to[1] - from[1], to[2] - from[2]]);
+              if (!hit) continue;
+              met += 1;
+              expect(hit.from, `${hit.piece.stuff} is seen from behind, from ${from.map((v) => v.toFixed(2)).join(", ")} towards ${to.map((v) => v.toFixed(4)).join(", ")}`).toBeLessThan(0);
+            }
+        }
+    }
+    expect(met).toBeGreaterThan(1000);
+  });
+
+  it("leaves no light under it: where it stands on the floor and under the ceiling both are dark", () => {
+    const stood = solid.touches.filter((flat) => glasses.some((g) => corners(flat).every((p) => by(g, p))));
+    expect(stood.length).toBeGreaterThanOrEqual(2 * glasses.length);
   });
 });
 

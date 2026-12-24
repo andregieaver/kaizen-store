@@ -1,9 +1,8 @@
 import type * as THREE from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { arrival } from "./arrival";
+import { arrival, leafOf, lookFrom } from "./arrival";
 import { HANGING, lensFor } from "./hanging";
-import { leafOf } from "./leaf";
 import type { Room, SafeArea } from "./options";
 
 // Where a visitor stands and looks is tested, not what is drawn: the graphics card, the browser's pens and the photoreal look, which has the room here, are stood in for.
@@ -33,15 +32,18 @@ const wait = (ms: number) => {
   }
 };
 let page = { width: 0, height: 0 };
+let hears: Record<string, (event: object) => void> = {};
+/** A finger comes down on the page there and goes up again. */
+const tap = (clientX: number, clientY: number) => ["pointerdown", "pointerup"].forEach((type) => hears[type]({ type, pointerId: 1, clientX, clientY }));
 const open: Room[] = [];
 /** A room with seven works on a page of that size. */
 async function opened(width: number, height: number) {
-  page = { width, height };
+  [page, hears] = [{ width, height }, {}];
   const { createRoom } = await import("./room");
   const canvas = {
     get clientWidth() { return page.width; },
     get clientHeight() { return page.height; },
-    style: {}, addEventListener: () => undefined, removeEventListener: () => undefined, getBoundingClientRect: () => ({ left: 0, top: 0, ...page }),
+    style: {}, addEventListener: (type: string, heard: (event: object) => void) => (hears[type] = heard), removeEventListener: () => undefined, getBoundingClientRect: () => ({ left: 0, top: 0, ...page }),
   };
   const works = Array.from({ length: 7 }, (_, i) => ({ key: String(i), title: `Work ${i}`, width: 0.6, height: 0.8, sizes: [480], src: () => "", lines: [] }));
   const room = createRoom(canvas as never, { works, name: "A shop", fonts: { display: "serif", body: "serif" }, options: { quality: "high" } });
@@ -131,6 +133,27 @@ describe("what an open panel leaves of the page", () => {
     room.set({ frames: "oak" });
     expect(seen(room)).toMatchObject(best(room, 836, true));
     expect(seen(room)).not.toMatchObject(best(room, 836)); // the label along the whole foot of a phone as wide as that
+  });
+});
+
+describe("a tap on the floor", () => {
+  it("has the visitor walk there and look as they did, or at a work where that would leave them before bare walls", async () => {
+    const room = await opened(390, 844);
+    room.setSafeArea(UPRIGHT);
+    wait(2000);
+    const came = seen(room), on = { ...page, focal: 422 / Math.tan((lensFor(390, 844) * Math.PI) / 360) }, turns = [];
+    for (const [across, down] of [[20, 620], [200, 620], [370, 620], [20, 660], [200, 660], [370, 660]]) {
+      tap(across, down);
+      wait(7000);
+      const { x, z, yaw, pitch } = seen(room);
+      const look = lookFrom(room.plan()!, room.plan()!.rooms[0], { x, z, yaw: came.yaw, pitch: came.pitch * 0.3 }, on);
+      expect(Math.hypot(x - came.x, z - came.z)).toBeGreaterThan(1);
+      expect([Math.cos(yaw - look.yaw), pitch]).toEqual([expect.closeTo(1, 6), expect.closeTo(look.pitch, 6)]);
+      turns.push(Math.cos(look.yaw - came.yaw) < 0.999);
+      void room.overview({ instant: true });
+      wait(20);
+    }
+    expect(new Set(turns).size).toBe(2);
   });
 });
 

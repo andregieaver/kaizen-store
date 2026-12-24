@@ -3,11 +3,10 @@
 // and tells the page which work the visitor stands before.
 
 import * as THREE from "three";
-import { arrival } from "./arrival";
+import { arrival, leafOf, lookFrom } from "./arrival";
 import { aroundBenches, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Vec3, Work } from "./hanging";
-import { leafOf } from "./leaf";
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, WELL_DEEP, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
@@ -678,10 +677,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   const centred = () => ({ ox: Math.min(0, 28 - safe.right) / 2, oy: (safe.top - safe.bottom) / 2 });
 
   let came = { ...eye }; // where the visitor stood and how they looked as they came in
+  // What an open panel leaves of the page; the label stands where the whole page has it.
+  const pageLeft = () => ({ width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h });
   function viewOfArrival(): Eye {
-    // What an open panel leaves of the page; the label stands where the whole page has it.
-    const left = { width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h };
-    const { x, z, yaw, pitch } = arrival(plan!, left, (spot) => awayFromBenches(spot.x, spot.z), leafOf(plan!, options.plaques));
+    const { x, z, yaw, pitch } = arrival(plan!, pageLeft(), (spot) => awayFromBenches(spot.x, spot.z), leafOf(plan!, options.plaques));
     return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 
@@ -799,7 +798,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     focused = null;
     setup.onFocus?.(null, null);
     ringFlash = { start: performance.now(), x: clear.x, z: clear.z };
-    return moveTo({ ...eye, x: clear.x, z: clear.z, y: HANGING.eyeHeight, pitch: eye.pitch * 0.3, zoom: 1, ...centred() });
+    const look = lookFrom(plan!, plan!.rooms[regionOf(plan!, clear.x, clear.z) ?? -1], { x: clear.x, z: clear.z, yaw: eye.yaw, pitch: eye.pitch * 0.3 }, pageLeft());
+    return moveTo({ ...eye, ...look, y: HANGING.eyeHeight, zoom: 1, ...centred() });
   }
 
   // Back from the work in front of the visitor, far enough to see its wall, still facing it.

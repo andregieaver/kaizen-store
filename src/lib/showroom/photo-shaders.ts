@@ -5,6 +5,7 @@
 //
 // The parts lie in `glsl/`: the rays, the straight light, what each surface is made of, the sky, the lamps, and the camera.
 
+import { FRAME_AT } from "./glass-pieces";
 import { benchFragment } from "./glsl/bench";
 import { DICE } from "./glsl/dice";
 import { DOOR } from "./glsl/door";
@@ -19,7 +20,7 @@ import { RAYS } from "./glsl/rays";
 import { BLURS, ROUND_FRAGMENT as ROUNDED, ROUND_SEEN, SKYWARD } from "./glsl/round";
 import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
-import { CLOTH, HELD, WINDOWS } from "./glsl/windows";
+import { CLOTH, FRAME, WINDOWS } from "./glsl/windows";
 import { LID, WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
@@ -32,6 +33,7 @@ export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, MIX_VERTEX, WIDER_FRAGMENT } from "./glsl/film";
 export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
+export { SIGN_FRAGMENT } from "./glsl/sign";
 export { LETS_FRAGMENT, LETS_SIDE, PATCH, PATCH_FRAGMENT } from "./glsl/patch";
 export { CLOUD_RIM, CLOUDS_FRAGMENT, SKY_SIDE } from "./glsl/sky";
 export { WORN_FRAGMENT, WORN_VERTEX } from "./glsl/worn";
@@ -110,7 +112,7 @@ ${RAYS}${WINDOWS}${DOOR}${STRAIGHT}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
 // How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
 vec3 bleach(vec3 tone) { return 0.4 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
-${FLOOR}${PAINT}${ROUND_SEEN}${WOOD}${HEADS_FACE}${CLOTH}
+${FLOOR}${PAINT}${ROUND_SEEN}${WOOD}${HEADS_FACE}${CLOTH}${FRAME}
 // What a surface is by its colour, shine and glass alone.
 Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a, uFine[stuff].x, n); }
 // What a surface is made of, at a place on it. at: the place in its own pattern. wide: how much of it one look covers, in metres. near: it is looked at, not met by a ray, so its
@@ -326,6 +328,9 @@ void main() {
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, fwidth(vSpan), wide);
     else if (${is("floor")}) inAngle(s, vPlace.xz, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
+#ifdef GARDEN
+    else if (${is("metal")} && vAt.x < ${f(FRAME_AT / 2)}) frameNear(s, vPlace, N, vAt.y, (1.0 - abs(vDisc)) * 0.5 * vSize, vSize.x, wide);
+#endif
 #ifdef BLINDS
     else if (${is("blind")}) clothNear(s, N, vAt, wide);
 #endif
@@ -411,10 +416,14 @@ void main() {
   L *= 1.0 + (picture ? 0.8 : 0.45) * (s.n.y - N.y);
 #else
 #define brightest 2.0
-  if (${is("steel")} || ${is("plate")} && vHole < 0.0 || ${is("ceiling")} && min(vSize.x, vSize.y) < 0.15 || ${is("slat")} && wide < 0.006) {
-    // So are those of a slat, of the profiles beside it, of what is screwed to a wall and of the ledge under the ceiling.
+  if (${is("steel")} || ${is("plate")} && vHole < 0.0 || ${is("ceiling")} && min(vSize.x, vSize.y) < 0.15 || ${is("slat")} && wide < 0.006
+#ifdef GARDEN
+    || ${is("metal")} && vAt.x < ${f(FRAME_AT / 2)}
+#endif
+  ) {
+    // So are those of a slat, of the profiles beside it, of what is screwed to a wall, of the ledge under the ceiling and of a window's frame.
     vec2 in_ = (1.0 - abs(vDisc)) * 0.5 * vSize;
-    float round_ = OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
+    float round_ = OF == ${id("ceiling")} ? 0.0028 : OF == ${id("steel")} || OF == ${id("metal")} ? 0.0022 : 0.0014, reach = uRest > 0.5 ? round_ : max(round_, wide);
     // Which way the piece's first edge runs is told by how its place changes over the screen, and the other one stands across that.
     vec3 a = normalize(dFdx(vSpan) * dFdy(vDisc.y) - dFdy(vSpan) * dFdx(vDisc.y)), b = cross(N, a);
     vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
@@ -512,9 +521,8 @@ void main() {
     outer = !window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
-    // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts). By day a window's picture is
-    // taken a stop darker than the room's (HELD in windows.ts), and so is what the glass gives back in it.
-    s.f0 = window_ ? (uSunLit.g > 0.0 ? ${f(0.075 * HELD.stop)} : 0.075) : 0.15 + 0.34 * pow(abs(1.0 - dot(V, N)), 2.0);
+    // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts).
+    s.f0 = window_ ? 0.075 : 0.15 + 0.34 * pow(abs(1.0 - dot(V, N)), 2.0);
   }
   bool matt = plaster || afar || ${is("slat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif

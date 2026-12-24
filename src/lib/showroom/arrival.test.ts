@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import looks from "../../../services/light/looks.json";
-import { arrival, CEILING, filled, gaze, type Rooms, type Screen } from "./arrival";
-import { FRAMES, HANGING, lensFor, onFloor, outerSize, planHanging, workAt, type HangingPlan, type HungWork, type LookOut, type PlanRoom, type Work } from "./hanging";
-import { LEAF, leafOf } from "./leaf";
+import { arrival, CEILING, filled, gaze, leafOf, lookFrom, type Rooms, type Screen } from "./arrival";
+import { builtStretch, FRAMES, HANGING, lensFor, onFloor, outerSize, planHanging, wallsOf, workAt, type HangingPlan, type HungWork, type LookOut, type PlanRoom, type Work } from "./hanging";
+import { LEAF, leavesOf } from "./leaf";
 import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import { NAME } from "./options";
 import { LEDGE, roofOf } from "./solid";
@@ -34,6 +34,8 @@ const ROOMS: Record<string, HangingPlan> = {
   "ten works of no size in two rooms": opened([...Array<typeof nameless>(8).fill(nameless), { width: 0.7, height: 0.394, unsized: true }, { width: 0.7, height: 0.525, unsized: true }], { passage: "black" }),
   "two small prints in two rooms": opened([print, print], { passage: "slats" }),
   "two works of no size in two rooms": opened([nameless, nameless], { passage: "slats" }),
+  "two very small works in two rooms": opened(Array(2).fill({ width: 0.3, height: 0.4 }), { passage: "slats" }),
+  "six works and a window on the garden": opened(Array(6).fill({ width: 0.8, height: 1 }), { passage: "slats", garden: true }),
 };
 
 /**
@@ -62,6 +64,9 @@ function first(plan: HangingPlan, on: Screen, plaques: "beside" | "below" = "bes
   if (work.room !== Math.min(...plan.placements.map((p) => p.room))) out.push("a room with works is passed by");
   // Nobody comes in with their back to a wall.
   if (Math.abs(look.x - room.cx) > room.x / 2 - 1 + 1e-6 || Math.abs(look.z - room.cz) > room.z / 2 - 1 + 1e-6) out.push("too near a wall");
+  // Nor square on to one, as only in a drawing: every wall is seen fifteen degrees aslant or more.
+  const aslant = (Math.abs(Math.asin(Math.sin(2 * look.yaw))) * 90) / Math.PI;
+  if (aslant < 15 - 1e-6) out.push(`only ${aslant.toFixed(1)} degrees aslant`);
   const floor = onFloor(look.x, look.z, plan);
   if (Math.hypot(floor.x - look.x, floor.z - look.z) > 1e-6) out.push("not on the floor");
   const hit = workAt(plan, { x: look.x, y: HANGING.eyeHeight, z: look.z }, { x: work.x - look.x, y: work.y - HANGING.eyeHeight, z: work.z - look.z });
@@ -219,18 +224,80 @@ describe("what a visitor sees first (D1080)", () => {
     expect(bare).toBeGreaterThan(5);
   });
 
-  it("holds the whole service door in more rooms than if nobody had told where it is", () => {
-    for (const on of [WIDE, screen(1200, 800), PHONE]) {
-      const count = (told: boolean) => Object.values(ROOMS).filter((plan) => {
-        const door = leafOf(plan, "beside")!, { wall, at } = door, look = arrival(plan, on, undefined, told ? door : null);
-        return [-LEAF.wide / 2, LEAF.wide / 2].every((end) => visible(look, on, wall.ox + wall.dx * (at + end), LEAF.lever, wall.oz + wall.dz * (at + end)));
-      }).length;
-      expect(count(true), String(on.width)).toBeGreaterThan(count(false));
-    }
-  });
-
   it("is the far wall from the near one in a room without works", () => {
     const plan = planHanging([]);
     expect(arrival(plan, WIDE)).toEqual({ x: 0, z: plan.rooms[0].z / 2 - 1.1, yaw: 0, pitch: 0, lead: null });
+  });
+});
+
+describe("where the service door is (D1080)", () => {
+  it("is beside a corner of the first room, clear of works, labels, glass and the store's name, and never beside the way to the second", () => {
+    let places = 0;
+    // A very large work is whole in no first picture on a phone: its room has a door all the same.
+    const large = Object.fromEntries(([[3, 1.2, 1, 2], [2.4, 1.6, 2, 2], [3, 2, 2, 1]] as const).map(([w, h, count, rooms]) => [`${count} of ${w} by ${h}`, planHanging(Array(count).fill(outerSize(w, h, FRAMES.canvas)), { rooms })]));
+    for (const [name, plan] of Object.entries({ ...ROOMS, ...large })) {
+      const [room] = plan.rooms;
+      const door = leafOf(plan, "beside"), all = leavesOf(plan, "beside");
+      expect(door === null, name).toBe(all.length === 0);
+      if (door) expect(all).toContainEqual(door);
+      expect(leafOf(plan, "beside")).toBe(door); // asked for by every wall of the room: reckoned once
+      for (const { wall, at, hinge } of all) {
+        places += 1;
+        const [from, to] = [at - LEAF.wide / 2, at + LEAF.wide / 2], [a, b] = builtStretch(plan, room, wall);
+        expect(hinge < 0 ? from : wall.length - to, name).toBeCloseTo(0.35, 9);
+        expect([from - a, b - to].every((left) => left > 0.2), name).toBe(true);
+        expect(wall.name === "north" && plan.passage, name).toBeFalsy();
+        expect(wall.name === "east" && plan.windows.some((one) => one.room === 0), name).toBe(false);
+        const here = plan.placements.filter((p) => p.room === 0 && p.nx === wall.nx && p.nz === wall.nz);
+        for (const p of here) {
+          const middle = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
+          expect(middle + p.w / 2 < from - 0.3 || middle - p.w / 2 > to + 0.3, `${name}: work ${p.index}`).toBe(true);
+        }
+        if (wall.name === "south" && !here.length) expect(Math.abs(at - wall.length / 2) - LEAF.wide / 2).toBeGreaterThan(NAME.wide(room) / 2 + 0.3);
+      }
+    }
+    expect(places).toBeGreaterThan(20);
+    expect(wallsOf(ROOMS.tiles.rooms[0]).map((wall) => wall.name)).toEqual(["west", "north", "east", "south"]);
+  });
+
+  it("is where a visitor sees all of it as they come in, on a computer, on a narrower screen and on a phone", () => {
+    for (const on of [WIDE, screen(1200, 800), PHONE]) {
+      const lost = Object.entries(ROOMS).filter(([, plan]) => {
+        const door = leafOf(plan, "beside")!, { wall, at } = door, look = arrival(plan, on, undefined, door);
+        return ![-LEAF.wide / 2, LEAF.wide / 2].every((end) => visible(look, on, wall.ox + wall.dx * (at + end), LEAF.lever, wall.oz + wall.dz * (at + end)));
+      });
+      expect(lost.map(([name]) => name), String(on.width)).toEqual([]);
+    }
+  });
+});
+
+describe("a walk over the floor (D1080)", () => {
+  it("never leaves a visitor before bare walls: they keep their look where it ends at something, and else turn to a work as they go", () => {
+    const count = { kept: 0, turned: 0, whole: 0 };
+    for (const [name, plan] of Object.entries(ROOMS)) for (const on of [WIDE, PHONE]) {
+      const { look } = first(plan, on, name === "below" ? "below" : "beside");
+      for (const room of plan.rooms) for (const across of [-0.4, -0.2, 0, 0.2, 0.4]) for (const along of [-0.4, -0.2, 0, 0.2, 0.4]) {
+        const at = { ...onFloor(room.cx + across * room.x, room.cz + along * room.z, plan), yaw: look.yaw, pitch: look.pitch * 0.3 };
+        const to = lookFrom(plan, room, at, on), before = filled(plan, room, at, on);
+        if (before.works + before.way + before.glass > 0.003 || !plan.placements.some((p) => p.room === room.index)) {
+          expect(to).toBe(at);
+          count.kept += 1;
+          continue;
+        }
+        const ahead = { x: -Math.sin(to.yaw) * Math.cos(to.pitch), y: Math.sin(to.pitch), z: -Math.cos(to.yaw) * Math.cos(to.pitch) };
+        expect(workAt(plan, { x: at.x, y: HANGING.eyeHeight, z: at.z }, ahead), `${name}, ${on.width} by ${on.height}, at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`).not.toBeNull();
+        expect(to).toMatchObject({ x: at.x, z: at.z });
+        count.turned += 1;
+        if (filled(plan, room, to, on).whole.length > 0) count.whole += 1;
+      }
+    }
+    expect(count.kept).toBeGreaterThan(count.turned);
+    expect(count.turned).toBeGreaterThan(100);
+    expect(count.whole).toBeGreaterThan(0.8 * count.turned); // the nearest work that is whole from there goes before a nearer one that is not
+  });
+
+  it("goes on into the passage as the visitor looked", () => {
+    const at = { x: 0, z: -4, yaw: 2, pitch: 0.1 };
+    expect(lookFrom(ROOMS["two small prints in two rooms"], undefined, at, WIDE)).toBe(at);
   });
 });

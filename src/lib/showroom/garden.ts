@@ -59,6 +59,8 @@ const SKIES: Record<SkyName, Sky> = {
   evening: { gain: 1.1, fill: 0.55, sun: 7, mean: [0.302, 0.243, 0.279], low: [0.536, 0.417, 0.384], high: [0.162, 0.194, 0.278] },
   night: { gain: 1.3, fill: 1.2, sun: 45.2, mean: [0.026, 0.033, 0.041], low: [0.014, 0.018, 0.024], high: [0.005, 0.015, 0.028] },
 };
+/** Of the sun a cloud takes so much comes back from the whole sky, on whatever faces up. */
+const CLOUDED = 0.4;
 const OPENS_AT = 108; // the garden's clock when it is planted: the sun is out then, and for most of the minute after
 const SUN_ROUND = (62 * Math.PI) / 180; // the sun stands 62 degrees south of east, as it does in every sky picture: it lights the garden from the side
 
@@ -1389,16 +1391,21 @@ export function createGarden(renderer: THREE.WebGLRenderer, setup: GardenSetup):
       group.visible = true;
       hang(camera.position);
       shadows();
-      const sunlit = U.uSunLight.value.clone();
+      const [sun, sky, ground] = [U.uSunLight, U.uSkyLight, U.uGroundLight].map(({ value }) => value);
+      const kept = [sun, sky, ground].map((light) => light.clone());
       const cloud = U.uCloud.value.x;
       if (share !== undefined) {
-        U.uSunLight.value.multiplyScalar(share);
+        // What a cloud takes of the sun it gives back in part, from all over the sky: a garden under one is no darker by half, and has no shadows with an edge.
+        const given = CLOUDED * (1 - share) * sun.g;
+        sky.setRGB(sky.r + 0.96 * given, sky.g + given, sky.b + 1.04 * given);
+        ground.addScalar(0.12 * given);
+        sun.multiplyScalar(share);
         U.uCloud.value.x = 0;
       }
       mirrorIs.value.set(0, 0, 2, 2);
       renderer.setRenderTarget(target);
       renderer.render(group, camera);
-      U.uSunLight.value.copy(sunlit);
+      [sun, sky, ground].forEach((light, i) => light.copy(kept[i]));
       U.uCloud.value.x = cloud;
       group.visible = shown;
       setup.inside.veil.value = veil;

@@ -2,7 +2,7 @@
 // it the sun stands before, their bars, and the blinds before them. Pure arithmetic, so a test can hold it against a sum done by hand.
 
 import type { Glass } from "./glass-pieces";
-import { SILL_DEEP } from "./glass-pieces";
+import { PROFILE } from "./glass-pieces";
 import { BLIND } from "./options";
 import type { Triple } from "./options";
 import { cut, shareOf } from "./straight";
@@ -12,7 +12,7 @@ type Four = [number, number, number, number];
 /** At most so many stretches of glass have the sun before them: it stands to the right (+x) and in front (+z), so a room's east wall and the first room's south end. */
 export const SUNNY = 4;
 /** Nearer to the glass than this, in metres, a ray alone tells what stands in the sun's way: the frame, and the blinds with their wand. */
-export const NEAR_GLASS = { bare: SILL_DEEP / 2 + 0.004, hung: BLIND.inside + BLIND.wide / 2 + 0.024 };
+export const NEAR_GLASS = { bare: PROFILE.post + 0.004, hung: BLIND.inside + BLIND.wide / 2 + 0.024 };
 
 /**
  * For each stretch four numbers of each kind. `at`: where it starts on the floor (x, z), how long and how high it is. `way`: the way it runs
@@ -43,20 +43,20 @@ export function sunShare(glass: Glass, sun: Triple): number {
   const straight = glass.out[0] * sun[0] + glass.out[2] * sun[2];
   if (straight <= 0.05) return 0;
   const lean = (glass.along[0] * sun[0] + glass.along[2] * sun[2]) / straight;
-  const bars = glass.bars.reduce((sum, bar) => sum + bar.wide + Math.abs(lean) * bar.deep, 0) / glass.long;
+  const bars = glass.bars.reduce((sum, bar) => sum + bar.wide + Math.abs(lean) * (PROFILE.post + PROFILE.cap), 0) / glass.long;
   const cloth = glass.row ? Math.min(1, (2 * slatHides(glass.row.turn, lean)) / glass.row.pitch) : 0;
   return Math.max(0, 1 - bars) * (1 - cloth);
 }
 /** How much the camera closes for each of these, taken as so much of the picture's most: sunlit floor, a sunlit wall, and garden. */
-const COUNTS = { floor: 0.65, wall: 0.95, garden: 0.35 };
+const COUNTS = { floor: 0.65, wall: 0.95, garden: 0.95 };
 
 /** How much of the garden is seen past a stretch's blinds, looking `lean` metres along it for each metre out. */
 export const seenPast = (glass: Glass, lean: number): number => (glass.row ? Math.max(0, 1 - (2 * slatHides(glass.row.turn, lean)) / glass.row.pitch) : 1);
 
 /**
  * How much of the picture is garden, or floor and walls the sun falls on through the glass, as far as the camera closes for them (`closesFor`
- * in `straight.ts`). A room is photographed for the room: for the garden it closes little, so what is outside comes out pale, and its sky all
- * but white. `walls`: each room's left, right, far and near. `shines`: how much of the sun the clouds let by.
+ * in `straight.ts`). A room is photographed for the room: for the garden it closes by 1.3 stops at the most, which leaves that burnt out and takes
+ * white walls down to a light grey, as every camera does that has a window in view. `walls`: each room's left, right, far and near. `shines`: how much of the sun the clouds let by.
  */
 export function glassBright(view: View, glasses: readonly Glass[], sun: Triple, walls: readonly Four[], shines = 1): number {
   return glasses.reduce((sum, glass) => {
