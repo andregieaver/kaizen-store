@@ -97,10 +97,9 @@ vec2 paintSeen(inout Face s, vec3 own, vec3 X, vec2 at, vec2 size, float aside, 
   float close = 1.0 - smoothstep(0.0003, 0.00062, uRest > 0.5 ? wide : 1.8 * wide), thin = uPainted > 0.0 ? uneven(q * 21.0, float(uWork)) - 0.55 : 0.2;
   // Few places of a painting are thick: its lights, and where a stroke was set down or ran out. The rest is as flat as its cloth.
   float thick = smoothstep(0.55, 1.05, uneven(q * 19.0, float(uWork) + 2.0) + 0.5 * sqrt(light));
-  // Varnish went on with a wide brush, here more and there less, and has sunk in where the paint was lean: what lies matt shows nothing. It shines most near the top, where it looks up at the
-  // roof and the lamps, and on the side further off, that one sees the most aslant; and fades out within the picture.
-  // One painting was given more of it than the next.
-  float shiny = uPainted * (0.6 + 0.8 * fract(0.618034 * float(uWork) + 0.1)) * smoothstep(0.55, 1.15, 0.6 * at.y + 0.3 * (0.5 - sign(aside) * (at.x - 0.5)) + 0.65 * uneven(q * vec2(2.7, 4.1), float(uWork) + 5.0) + 0.3 * (uneven(q * vec2(11.0, 31.0), float(uWork) + 6.0) - 0.5));
+  // A varnish shines as one: most near the top, where it looks up at the roof and the lamps, and on the side further off, that one sees the most aslant, and so it thins out over half a metre
+  // and more. Anything smaller would lie on the picture like a smear. One painting was given more of it than the next.
+  float shiny = uPainted * (0.6 + 0.8 * fract(0.618034 * float(uWork) + 0.1)) * smoothstep(0.45, 1.25, 0.8 * at.y + 0.3 * (0.5 - sign(aside) * (at.x - 0.5)) + 0.3 * uneven(q * 0.9, float(uWork) + 5.0));
   if (seen > 0.0) {
     float fine = max(0.9 / dots, wide), level = max(log2(fine * dots), 0.0);
     lean += seen * mix(0.16, 0.7, thick) * (strokesAt(at, size, fine, level) + 0.8 * strokesAt(at, size, 3.2 * fine, level + 1.4));

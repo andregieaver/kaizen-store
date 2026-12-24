@@ -382,7 +382,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         disc.set([2 * s - 1, 2 * t - 1, p.hole], v * 3);
         info[v] = STUFFS.indexOf(p.stuff) + 64 * (p.work + 1);
         near.set(p.near, v * 4);
-        sides.set([long(p.u), long(p.v)], v * 2);
+        // A large work among many lamps is drawn in parts (drawnPieces): each is told how large the whole of it is, or its paint would lie on every part at another scale, with an edge between them.
+        sides.set(p.stuff === "work" ? [long(p.u) / p.at[2], long(p.v) / p.at[3]] : [long(p.u), long(p.v)], v * 2);
       });
       index.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2);
     });
