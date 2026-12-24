@@ -362,18 +362,15 @@ void plateFace(inout Face s, vec2 at, float wide) {
   vec2 q = at - vec2(10.0 * kind, 0.0);
   if (kind == 1.0) s.tone *= 0.65 + 0.35 * edge(length(vec2(abs(q.x) - 0.0355, q.y)) - 0.0195, wide);
   else if (kind == 4.0) s.tone = mix(s.tone, vec3(0.012, 0.19, 0.075), edge(within(q, vec2(0.147, 0.072)), wide) * (0.35 + 0.65 * edge(abs(abs(q.x) - 0.07) - 0.018, 0.012 + wide)));
-  // Of the two the hinges are the duller: nobody's hands polish them.
-  else if (kind >= ${f(LEVER)}) { s.tone = vec3(0.045, 0.043, 0.040); s.f0 = 0.54; s.rough = kind > ${f(LEVER)} ? 0.44 : 0.29; }
+  else if (kind >= ${f(LEVER)}) { s.tone = vec3(0.045, 0.043, 0.040); s.f0 = 0.54; s.rough = 0.22; }
 }
-// Such steel is drawn over a fine belt, and what it mirrors is spread out a little across the lines of that: at rest each look finds a line of its own, and all of them together an even satin.
-// q: across them, and along.
-float belt(vec2 q) { return uRest > 0.5 ? 0.25 * (textureLod(uPlaster, q * vec2(41.0, 0.4), 0.0).r - 0.5) : 0.0; }
 void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   float kind = floor(at.x / 10.0 + 0.5), blur = max(0.0004, 0.7 * wide);
   vec2 q = at - vec2(10.0 * kind, 0.0);
   if (kind >= ${f(LEVER)}) {
-    // Between the three rounds of a hinge there is a dark gap.
-    float dark = abs(abs(abs(p.y - ${f(LEAF.high / 2)}) - ${f(LEAF.high / 2 - PIN.from)}) - 0.0185) - 0.0006;
+    // Between the three rounds of a hinge there is a dark gap, and each has its two edges eased.
+    float to = p.y - ${f(LEAF.high / 2)}, on = abs(to) - ${f(LEAF.high / 2 - PIN.from)}, gap = abs(on) - 0.0185, dark = abs(gap) - 0.0009;
+    if (kind > ${f(LEVER)}) s.n.y -= 0.6 * sign(gap * on * to) * (1.0 - smoothstep(0.0009, 0.0026 + 0.5 * wide, abs(gap)));
     if (kind == ${f(LEVER)} && q.y < 0.5) {
       // One of the two round plates under the handle, its edge turned round. The lower one holds the lock: a round of steel over a slimmer foot, with a slit, and a dark line about it.
       bool lower = q.y < ${f(-HANDLE.lock / 2)};
@@ -381,9 +378,9 @@ void plateNear(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
       float lock = min(length(q - vec2(0.0, 0.006)) - 0.0085, max(abs(q.x) - 0.005, abs(q.y + 0.0055) - 0.0115));
       dark = lower ? min(abs(lock) - 0.0003, max(abs(q.x) - 0.0008, abs(q.y - 0.0055) - 0.0042)) : 1.0;
       if (lower) s.f0 -= 0.14 * (1.0 - edge(lock, blur));
-      s.n = normalize(n + (vec3(n.z, 0.0, -n.x) * q.x + vec3(0.0, q.y, 0.0)) * smoothstep(${f(HANDLE.plate - 0.002)} - wide, ${f(HANDLE.plate)}, length(q)) * 38.0 + vec3(0.0, belt(q.yx), 0.0));
+      s.n = normalize(n + (vec3(n.z, 0.0, -n.x) * q.x + vec3(0.0, q.y, 0.0)) * smoothstep(${f(HANDLE.plate - 0.002)} - wide, ${f(HANDLE.plate)}, length(q)) * 38.0);
     }
-    s.f0 *= 1.0 - 0.9 * (1.0 - edge(dark, blur)) * min(1.0, 0.0012 / max(wide, 0.0012));
+    s.f0 *= 1.0 - 0.9 * (1.0 - edge(dark, blur)) * min(1.0, 0.0018 / max(wide, 0.0018));
     return;
   }
   s = Face(uTone[${id("plate")}].rgb, uTone[${id("plate")}].a, uFine[${id("plate")}].x, n);

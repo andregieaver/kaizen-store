@@ -64,20 +64,30 @@ void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, floa
   if (leaf) {
     // It hangs in its frame as doors do, with more air over it than beside it, and least at the lock. There a seal of black rubber shows, pressed flatter here than there, and the leaf's edge is round.
     float seal = (top ? 0.0046 : side > 0.0 ? 0.0027 : 0.0036) + 0.009 * max(textureLod(uPlaster, vec2(top ? on.x : on.y, 0.2 + 0.3 * side) / 2.3, 3.0).a - 0.5, -0.1);
-    // Hands that push it by its handle leave grease, which shines, and the edge of a trolley ran along it, where it is dull now: both are seen against the light alone. Shoes mark it as they do a wall.
-    vec2 hand = (on - vec2(0.36, 1.15)) / vec2(0.05, 0.08), dent = (on - vec2(0.12, 0.74)) / 0.021;
-    s.rough += 0.2 * min(1.0, 0.003 / max(wide, 0.003)) * (1.0 - smoothstep(0.0, 0.0015 + 0.7 * wide, limb(on, vec2(-0.27, 0.783), vec2(0.04, 0.806), 0.001))) - 0.1 * exp(-dot(hand, hand));
+    // Hands that take it by its edge, over the handle, have left a grey that comes and goes there, and rubbed it shiny.
+    vec2 dent = (on - vec2(0.12, 0.74)) / 0.021;
+    float rubs = step(0.0, side) * exp(-pow((on.y - 1.25) / 0.14, 2.0) - rim / 0.034) * smoothstep(0.40, 0.62, texture(uPlaster, on / vec2(0.23, 0.41)).b + 0.3 * (texture(uPlaster, on / vec2(0.9, 2.7)).g - 0.5));
+    s.tone *= 1.0 - vec3(0.30, 0.31, 0.34) * rubs;
+    s.rough -= 0.1 * rubs;
+    // Shoes that held it open, or kicked it to, have left the grey of their rubber: two strokes of one sole, and one of another. Each sets on hard, bends a little and thins out where the shoe came away.
+    for (int i = 0; i < 3; i++) {
+      vec4 shoe = i == 0 ? vec4(0.235, 0.135, 0.31, 0.062) : i == 1 ? vec4(0.262, 0.112, 0.37, 0.034) : vec4(-0.13, 0.205, -2.72, 0.045);
+      vec2 off = on - shoe.xy, turn = vec2(cos(shoe.z), sin(shoe.z));
+      float run = dot(off, turn) / shoe.w, thick = 0.0026 * sqrt(max(1.0 - run * run, 0.0)) * (0.75 - 0.25 * run), far = abs(dot(off, vec2(-turn.y, turn.x)) - 0.12 * shoe.w * run * run);
+      if (thick > 0.0) s.tone = mix(s.tone, rubOff(s.tone), (0.55 - 0.4 * run) * (1.0 - smoothstep(0.6 * thick, thick + 0.0006 + wide, far)) * min(1.0, 2.0 * thick / wide + 0.2) * clamp(0.75 + 2.2 * (texture(uPlaster, vec2(run / 11.0, far * 9.0 + shoe.x)).r - 0.5), 0.1, 1.0));
+    }
     lean += 0.05 * dent * exp(-dot(dent, dent)) - 0.6 * way * line(rim - seal, 0.0018, blur);
     s.tone *= 1.0 - 0.94 * line(rim, seal, blur);
   } else {
-    // The frame's face: folded round at both its edges, a little hollow between them, and welded on the slant in its corners, where paint has run together. What was carried through has chipped it.
+    // The frame's face: folded round at both its edges, a little hollow between them, and welded on the slant in its corners: in one of them the paint has cracked. What was carried through has chipped it.
     vec2 hinge = abs(vec2(-on.x - ${f(HALF + PIN.out)}, abs(on.y - ${f(HIGH / 2)}) - ${f(HIGH / 2 - PIN.from)})) - vec2(${f(PIN.round)}, ${f(PIN.half)});
     float inner = line(-rim, 0.0022, blur);
     lean -= way * (0.6 * (line(${f(LEAF.frame)} + rim, 0.0022, blur) - inner) - 0.05 - ${f(0.1 / LEAF.frame)} * rim);
-    s.tone *= 1.0 - 0.2 * (1.0 - smoothstep(0.0002, 0.0005 + thin.x, abs(in_.x - in_.y) * 0.71)) * step(max(in_.x, in_.y), 0.0) * min(1.0, 0.0007 / max(thin.x, 0.0007)) - 0.22 * exp(-length(in_) / 0.011);
+    float slit = abs(in_.x - in_.y) * 0.71 - 0.0009 * max(texture(uPlaster, vec2(in_.x / 2.1, 0.7)).r - 0.45, 0.0);
+    s.tone *= 1.0 - 0.7 * (1.0 - smoothstep(0.0, 0.0002 + thin.x, slit)) * step(max(in_.x, in_.y), 0.0) * step(0.0, side) * min(1.0, 0.0006 / max(thin.x, 0.0006));
     s.tone = mix(s.tone, rubOff(s.tone), 0.6 * inner * smoothstep(0.78, 0.88, texture(uPlaster, vec2(on.y / 8.0, 0.31 * side)).r) * smoothstep(1.3, 0.9, on.y));
     // Its hinges are pieces of their own, of steel (PIN in solid.ts): here is only the shade they lay on the frame behind them.
-    s.tone *= 1.0 - 0.16 * exp(-p.y / 0.02) - 0.45 * exp(-max(max(hinge.x, hinge.y), 0.0) / 0.005);
+    s.tone *= 1.0 - 0.5 * exp(-max(max(hinge.x, hinge.y), 0.0) / 0.0016);
   }
   s.n = normalize(n - lean.x * a - vec3(0.0, lean.y, 0.0));
 }

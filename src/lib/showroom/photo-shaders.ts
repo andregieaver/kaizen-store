@@ -390,7 +390,7 @@ void main() {
       // are short, and the shorter the further inside of the bend they lie: so they tell how they lean from end to end. Hands have polished it where it is long.
       // The middle of a dot that shows a sliver of a strip can lie far beside it: it leans no further than the strip's own edge.
       vec2 on = clamp(vDisc, -1.0, 1.0);
-      turns = vAt.y > 1.5 ? vec2(0.2 * on.x, 0.8 * max(on.y, 0.0)) : vec2(0.41 * on.x + belt(vDisc * vSize), vSize.y < 0.0115 ? on.y * (50.0 * vSize.y - 0.4) : 0.0);
+      turns = vAt.y > 1.5 ? vec2(0.2 * on.x, 0.8 * max(on.y, 0.0)) : vec2(0.41 * on.x, vSize.y < 0.0115 ? on.y * (50.0 * vSize.y - 0.4) : 0.0);
       float worn = vSize.y > 0.05 && vAt.x < ${f(10 * LEVER + 5)} ? smoothstep(1.0, 0.5, abs(vDisc.y)) : 0.0;
       s.rough -= 0.07 * worn;
       s.f0 += 0.08 * worn;
@@ -806,6 +806,8 @@ void main() {
       if (uRest > 0.5) h = facet(v, n, rough, r, w);
       d = reflect(-v, h);
       if (dot(d, n) <= 0.0) break;
+      // What is told round is built of flat pieces: no ray starts out into the one it leaves, where it would find nothing but the dark inside.
+      d = normalize(d + flat_ * max(0.02 - dot(d, flat_), 0.0));
       if (!handed) through *= uRest > 0.5 ? fresnel(f0, max(dot(v, h), 0.0)) * w : vec3(sent);
 #endif
     }
