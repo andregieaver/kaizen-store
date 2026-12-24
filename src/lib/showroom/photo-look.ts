@@ -51,7 +51,7 @@ interface Mood {
  * cloud, or a blind in the roof, a floor in the sun gets three times what lies beside it, and not six times. So its boards are still seen there,
  * and a bench that stands in it throws a shadow. In the evening it is all the lamps'.
  */
-const MOODS: Record<MoodKey, Mood> = {
+export const MOODS: Record<MoodKey, Mood> = {
   daylight: { sky: [3.25, 3.25, 3.25], sun: [0.72, 0.67, 0.58], haze: 0.45, seen: 1.85, lamps: { spots: [0.12, 0.47], strips: [0.004, 0.24], halo: [0, 0.0095] }, white: 0.94, bright: 1.23, deep: 1.3, glow: 0.01, beyond: 9, close: 30, corners: 0.03 },
   evening: { sky: [0.002, 0.0034, 0.008], sun: [0, 0, 0], haze: 0, seen: { up: [0.0088, 0.0111, 0.0148], low: [0.021, 0.0165, 0.018] }, lamps: { spots: [1, 1.56], strips: [0.015, 0.3], halo: [0, 0.028] }, white: 0.5, bright: 1.3, deep: 1, glow: 0.04, beyond: 0, close: 400, corners: 0.05 },
   spotlight: { sky: [0.0002, 0.0003, 0.0007], sun: [0, 0, 0], haze: 0, seen: { up: [0.001, 0.0013, 0.0018], low: [0.0022, 0.0017, 0.0014] }, lamps: { spots: [1.1, 1.72], strips: [0.002, 0.024], halo: [0, 0.023] }, white: 0.5, bright: 1.12, deep: 1.3, glow: 0.04, beyond: 0, close: 400, corners: 0.08 },
@@ -314,6 +314,12 @@ const OAK: Triple = [0.42, 0.29, 0.17];
 /** What the picture of it comes to (`oak.webp`). It is of a darker board, so slats and benches are drawn as much lighter, or they would pass for walnut in a light that oak has made. */
 const SCANNED: Triple = [0.2798, 0.1929, 0.1241];
 const OAKEN = OAK.map((v, i) => v / SCANNED[i]) as Triple;
+
+/**
+ * The bars under the roof's glass beside the lamps' metal: of anthracite paint, a little brown, with dust on it, for one as black as the lamps would stand against the sky like a hole. By day the
+ * light comes from over them: what looks down has only that of the room, and the last number says how much more their edge right under the glass has.
+ */
+export const barsOf = (day: boolean): [number, number, number, number] => (day ? [3.6, 3.25, 2.8, 1.5] : [4.8, 4.3, 3.75, 0]);
 
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   const cloth = clothOf(options);
