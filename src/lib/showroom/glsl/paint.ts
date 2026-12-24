@@ -267,12 +267,11 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide, 
     if (past > 0.0 && past < door && abs(dot(from, uGlassWay[i].zw)) < 0.03 && uGlassAt[i].w > 0.0) door = past;
   }
 #endif
-  // Marks are where people pass, by the opening and by the door, and most of all at that one's foot, which shoes and trolleys hold open. Anywhere else there are one or two on a wall, a hand or two over the floor.
-  if (!over && p.y < 1.04) {
-    float often = uYears * (leaf ? 0.5 * smoothstep(0.6, 0.12, p.y) : board ? 0.16 : (0.03 + 0.12 * smoothstep(0.6, 0.15, p.y) + 0.5 * max(exp(-door / 0.4), exp(-4.0 * beside_))) * smoothstep(1.05, 0.3, p.y));
-    // The door's are the same in every room, and dark: two strokes of one sole, a spot, and over them the edge of a trolley.
-    vec2 left = scuffed(leaf ? on : q, leaf ? vec2(0.46, 0.13) : board ? vec2(0.47, 0.035) : vec2(1.1, 0.26), often, leaf ? 53 : 54 + int(side), wide);
-    s.tone = mix(s.tone, rubOff(s.tone), (leaf ? 0.75 : 0.28) * left.x);
+  // Marks are where people pass, by the opening and by the door, which has its own. Anywhere else there are one or two on a wall, a hand or two over the floor.
+  if (!over && !leaf && p.y < 1.04) {
+    float often = uYears * (board ? 0.16 : (0.03 + 0.12 * smoothstep(0.6, 0.15, p.y) + 0.5 * max(exp(-door / 0.4), exp(-4.0 * beside_))) * smoothstep(1.05, 0.3, p.y));
+    vec2 left = scuffed(q, board ? vec2(0.47, 0.035) : vec2(1.1, 0.26), often, 54 + int(side), wide);
+    s.tone = mix(s.tone, rubOff(s.tone), 0.28 * left.x);
     s.rough *= 1.0 + 0.15 * left.y;
   }
   if (leaf) { doorNear(s, p, n, on, deep, thin, wide); return; }

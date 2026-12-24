@@ -287,7 +287,7 @@ describe("how much of all that there is", () => {
   /** A number a shader reckons, worked out here with every picture, hump and step at a half: what is asked is only what the owner's slider does to it. */
   const half = () => 0.5, all = { r: 0.5, g: 0.5, b: 0.5, a: 0.5 };
   const given = {
-    exp: half, smoothstep: half, step: half, max: Math.max, abs: Math.abs, length: half, sin: half, vec2: () => 0, texture: () => all, textureLod: () => all, uPlaster: 0,
+    exp: half, smoothstep: half, step: half, max: Math.max, min: Math.min, worn: all, abs: Math.abs, length: half, sin: half, vec2: () => 0, texture: () => all, textureLod: () => all, uPlaster: 0,
     p: { y: 0.1 }, on: { x: 0.1, y: 0.1 }, cloud: { x: 0.1, y: 0.1 }, knock: { x: 0, y: 0 }, rubbed: all, door: 0.1, beside_: 0.1, above: 0.1, side: 1, rim: 0.1, inner: 0.5, near_: 0.5, eased: 0.5, full: 0.5, dirt: 0.5,
   };
   const signs: [string, RegExp][] = [
@@ -313,6 +313,10 @@ describe("how much of all that there is", () => {
       expect(one).toBeGreaterThan(0);
       expect(much(0.5)[i]).toBeCloseTo(one / 2, 9);
     });
+  });
+
+  it("leaves nothing low on the service door's leaf where it is nothing", () => {
+    expect(PHOTO_FRAGMENT).toContain("rubOff(s.tone), min(uYears * LEFT[i][1].z, 1.0) *");
   });
 
   it("leaves no scuff where it is nothing, and takes nothing of the light with a trace either", () => {
