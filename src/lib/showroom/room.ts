@@ -1734,6 +1734,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     for (const key of FINISH_KEYS) delete patch[key];
     delete patch.hang;
     delete patch.atLeast;
+    delete patch.side;
     delete patch.plaques;
     for (const key of [...BLIND_KEYS, ...GARDEN_KEYS]) delete patch[key];
     Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices(asked), blindChoices(asked), gardenChoices(asked));
@@ -1744,7 +1745,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
     const rebuild = changed("count") || changed("frames") || changed("passage") || (regarden && garden !== null);
     // The works hung another way (D1068): the room is built again round a visitor who stays where they stand.
-    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("plaques"));
+    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");

@@ -172,7 +172,10 @@ designs come later.
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
   (`hungSize()`): its longest side is its product's longest side (D1050; on the wall at least 10 cm and at most 3 m,
-  `SHOWROOM_HUNG_CM`), or 70 cm for a work without a size (the owner's 20 to 200).
+  `SHOWROOM_HUNG_CM`). Works without a size all hang at one that suits the walls (D1080, `hungWorks()`): 110 cm with up to ten, less
+  as the walls fill, down to 70, and never so large that the rooms grow for it; the owner may set one size for them (20 to 200). While
+  there is a work for each of two rooms neither is bare: of two works the first hangs beside the passage, where a visitor looks as they
+  arrive, the other where it is seen through it.
 - **A work's own size (D1050)** is `product_variants.width_mm`, `height_mm` and `framed`, typed in the product editor. The room states
   what every variant on sale shares (`showroomFacts().sizes`, `.framed`): a print sold in three sizes states none and hangs by its
   picture's shape, and its own page says which size is which. The label says "50 × 70 cm · Framed", the decimal as the page's

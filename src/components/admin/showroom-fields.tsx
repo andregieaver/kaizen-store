@@ -415,15 +415,17 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             value={look.passage ?? "auto"}
             onChange={(value) => setLook({ passage: value === "auto" ? undefined : value })}
           />
-          <NumberField
-            label={w.side}
-            value={block.sideCm ?? SHOWROOM_SIDE_CM.usual}
-            min={SHOWROOM_SIDE_CM.min}
-            max={SHOWROOM_SIDE_CM.max}
-            unit="cm"
-            onChange={(side) => onChange({ sideCm: side === SHOWROOM_SIDE_CM.usual ? undefined : side })}
+          {/* Works whose products have no size (D1080): as large as suits the walls, unless the owner says how large they all are. */}
+          <Choices
+            legend={w.unsized}
+            hint={w.unsizedHint}
+            options={(["auto", "own"] as const).map((value) => ({ value, label: w.unsizedSizes[value] }))}
+            value={block.sideCm === undefined ? "auto" : "own"}
+            onChange={(value) => onChange({ sideCm: value === "auto" ? undefined : SHOWROOM_SIDE_CM.usual })}
           />
-          <p className="-mt-3 text-xs text-muted">{w.sideHint}</p>
+          {block.sideCm !== undefined && (
+            <NumberField label={w.side} value={block.sideCm} min={SHOWROOM_SIDE_CM.min} max={SHOWROOM_SIDE_CM.max} unit="cm" onChange={(side) => onChange({ sideCm: side })} />
+          )}
 
           <Choices
             legend={w.light}

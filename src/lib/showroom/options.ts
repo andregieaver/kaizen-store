@@ -72,6 +72,8 @@ export type RoomOptions = LampSettings & {
   plaques: PlaqueKey;
   /** The rooms are never narrower than this, in metres: the width they had as the works were hung by hand. */
   atLeast: number;
+  /** The longest side, in metres, that the works nobody gave a size had as the works were hung by hand (D1080); 0: as they come. */
+  side: number;
   /** A garden outside (D1069): the first room's east wall is glass from floor to ceiling. */
   garden: boolean;
   /** A corner window by the entrance, on the visitor's left as they walk in (`cornerWest`) and on their right: each by itself. */
@@ -96,7 +98,7 @@ export interface RoomHang { pin?: Pin; scale?: number }
 export const HANG_SCALE = { min: 0.25, max: 4 };
 export type RoomChoices = Partial<RoomOptions>;
 /** One work to hang. `bare`: it is sold without a frame, and hangs without the room's. */
-export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[]; bare?: boolean }
+export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[]; bare?: boolean; /** Nobody gave it a size (D1080): it comes with a longest side of 0.7 m, and hangs as large as suits the walls (`hungWorks()`). */ unsized?: boolean }
 export interface RoomStats {
   fps: number | null;
   ratio: number;
@@ -588,6 +590,7 @@ export function hangChoices(from: RoomChoices): RoomChoices {
     });
   }
   if (number(from.atLeast)) found.atLeast = clamp(from.atLeast, 0, 60);
+  if (number(from.side)) found.side = clamp(from.side, 0, 3);
   if (typeof from.plaques === "string" && Object.hasOwn(PLAQUES, from.plaques)) found.plaques = from.plaques;
   return found;
 }

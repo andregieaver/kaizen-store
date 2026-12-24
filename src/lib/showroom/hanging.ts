@@ -6,7 +6,8 @@
 // south wall looking north. A second room, when there is one, lies north of the first and is the same size;
 // a passage through the middle of the wall between them joins the two. Works hang in the order of a walk
 // round the walls: west, north and east (and the south wall when there are many), each wall read from left
-// to right as a visitor faces it. The plan leaves the two walls the passage goes through bare: only a person hangs works beside it.
+// to right as a visitor faces it. The plan leaves the two walls the passage goes through bare: only a person hangs works beside it, and
+// the plan itself where the first room would else have no work at all (`noRoomBare()`).
 
 export const HANGING = {
   centre: 1.5, // the centre line of the works
@@ -269,6 +270,18 @@ function oneOnTheAxis(groups: number[][], items: readonly Work[], runs: readonly
   return groups;
 }
 
+// While there is a work for each of two rooms, neither is bare (D1080). Two works shared out over the walls would both hang in the second
+// room, and a visitor would walk into an empty one: the first work then hangs in the first room, on the wall they face as they arrive,
+// beside the passage they see the other one through; too wide for that, on the wall the walk starts with.
+function noRoomBare(groups: number[][], items: readonly Work[], { runs, axis }: Layout, o: HangingSettings): number[][] {
+  if (axis < 0 || items.length < 2 || groups.some((group, k) => runs[k].room === 0 && group.length > 0)) return groups;
+  const given = groups.map((group) => group.slice());
+  const first = given.find((group) => group.length > 0)!.shift()!;
+  const door = runs.findIndex((run) => run.hole && run.room === 0);
+  given[items[first].w <= runs[door].hole![0] - 2 * o.beside ? door : 0] = [first];
+  return oneOnTheAxis(given, items, runs, axis, o);
+}
+
 // Where each work of one wall sits along it: evenly when that keeps the gaps sensible, else as a centred group.
 function spread(group: readonly number[], items: readonly Work[], run: HangingRun, o: HangingSettings): number[] {
   const widths = sum(group.map((i) => items[i].w));
@@ -347,7 +360,7 @@ export function planHanging(items: readonly Work[], options: HangingOptions = {}
     let groups = share(items, walls, o);
     last = { made, groups, x };
     if (groups.every((group, k) => fits(group, items, walls[k], o))) {
-      groups = oneOnTheAxis(groups, items, walls, made.axis, o);
+      groups = noRoomBare(oneOnTheAxis(groups, items, walls, made.axis, o), items, made, o);
       const found: Attempt = { made, groups, x };
       fitting ??= found;
       if (made.axis < 0 || spreadAbout(groups[made.axis], items, made.runs[made.axis], o)) chosen = found;
@@ -367,7 +380,8 @@ export function planHanging(items: readonly Work[], options: HangingOptions = {}
   runs.forEach((run, k) => {
     const group = groups[k] ?? [];
     const about = k === axis ? spreadAbout(group, items, run, o) : null;
-    const centres = about ?? spread(group, items, run, o);
+    // Beside the passage: in the middle of the wall on the left of it.
+    const centres = about ?? (run.hole ? group.map(() => run.hole![0] / 2) : spread(group, items, run, o));
     if (about) focal = group[(group.length - 1) / 2];
     run.count = group.length;
     group.forEach((i, n) => {

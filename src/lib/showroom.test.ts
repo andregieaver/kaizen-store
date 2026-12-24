@@ -361,8 +361,9 @@ describe("how a work hangs", () => {
   });
 
   it("hangs a work without a size by its picture's shape, its longest side as set", () => {
-    expect(hungSize(null, 2)).toEqual({ width: 0.7, height: 0.35 });
-    expect(hungSize(null, 0.5)).toEqual({ width: 0.35, height: 0.7 });
+    // Nobody gave it one, so the room may hang it larger (D1080); what the owner set stands.
+    expect(hungSize(null, 2)).toEqual({ width: 0.7, height: 0.35, unsized: true });
+    expect(hungSize(null, 0.5)).toEqual({ width: 0.35, height: 0.7, unsized: true });
     expect(hungSize(null, 1, 100)).toEqual({ width: 1, height: 1 });
   });
 
@@ -371,8 +372,8 @@ describe("how a work hangs", () => {
     expect(hungSize(null, 1, 900)).toEqual({ width: SHOWROOM_SIDE_CM.max / 100, height: SHOWROOM_SIDE_CM.max / 100 });
     expect(hungSize(null, 40).height).toBeCloseTo(0.7 / 4);
     // A shape nobody knows hangs upright, four to five.
-    expect(hungSize(null, null)).toEqual({ width: 0.7 * 0.8, height: 0.7 });
-    expect(hungSize({ widthCm: 0, heightCm: 70 }, null)).toEqual({ width: 0.7 * 0.8, height: 0.7 });
+    expect(hungSize(null, null)).toEqual({ width: 0.7 * 0.8, height: 0.7, unsized: true });
+    expect(hungSize({ widthCm: 0, heightCm: 70 }, null)).toEqual({ width: 0.7 * 0.8, height: 0.7, unsized: true });
   });
 
   it("asks a picture by the widths its files have, and by the library's own where they are not known", () => {
