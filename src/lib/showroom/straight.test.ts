@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DOOR, DOOR_NEAR } from "./glsl/door";
 import { FLOOR } from "./glsl/floor";
 import { SKIRTING } from "./glsl/skirt";
-import { FRAMES, outerSize, planHanging, type FrameKey } from "./hanging";
+import { FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } from "./hanging";
 import { facing, litRoom, type Piece } from "./light-map";
 import type { Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
@@ -11,7 +11,7 @@ import { OVER } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { beam, BENCH, benchesOf, dot, LEAF, leafOf, LEVER, long, SKIRT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, spotAt, standNumbers, type View, widensFor } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, shareOf, sizeTold, spotAt, standNumbers, type View, widensFor } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -216,6 +216,26 @@ describe("the spots", () => {
     const { solid } = room(20, "black", "slats");
     // Five watts a metre (STRIP_WATTS in trace.py).
     for (const strip of solid.strips) expect((5 * strip.power) / (Math.PI * strip.wide)).toBeGreaterThan(60);
+  });
+});
+
+describe("a large work among many lamps", () => {
+  it("is drawn in parts, each of which is told how large the whole of it is: its paint and its varnish go on from one to the next", () => {
+    // A landscape between two blocks of small pictures, each with a lamp of its own.
+    const places = [-2.4, -1.9, -1.4, 1.4, 1.9, 2.4].flatMap((s) => [1, 1.5, 2].map((y) => [s, y]));
+    const works: SolidWork[] = [[1.93, 1.4], ...places.map(() => [0.45, 0.32])].map(([width, height]) => ({ width, height, bare: true }));
+    const hung = works.map(({ width, height }, i) => ({ ...outerSize(width, height, FRAMES.canvas), pin: { room: 0, wall: "north" as const, s: i ? places[i - 1][0] : 0, y: i ? places[i - 1][1] : 1.6 } }));
+    const plan = planHanging(hung, { ...HUNG_CLOSE, rooms: 1 });
+    const solid = solidRoom(plan, works, { frames: "canvas", passage: "none", plaques: "beside" });
+    const drawn = drawnPieces(litRoom(solid), solid.works, plan.rooms);
+    const parts = works.map((_, i) => drawn.filter((piece) => piece.stuff === "work" && piece.work === i));
+    expect(parts[0].length).toBeGreaterThan(1);
+    parts.forEach((own, i) => {
+      for (const part of own) sizeTold(part).forEach((side, k) => expect(side).toBeCloseTo([works[i].width, works[i].height][k], 3));
+      expect(own.reduce((sum, { at }) => sum + at[2] * at[3], 0)).toBeCloseTo(1, 9);
+    });
+    // The side of a canvas is told how deep it is, which is never cut.
+    for (const side of drawn.filter((piece) => piece.stuff === "side")) expect(Math.min(...sizeTold(side))).toBeCloseTo(solid.works[side.work].deep[1] - solid.works[side.work].deep[0], 3);
   });
 });
 

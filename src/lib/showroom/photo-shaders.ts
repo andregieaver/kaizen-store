@@ -345,7 +345,8 @@ void main() {
     else {
       vec2 much = paintSeen(s, mine, X, vAt, vSize, dot(V, X), wide);
       reached = much.x;
-      if (!glass) { varnish = much.y; gloss = vec3(0.12 + 2.0 * varnish); brightest = 4.0; }
+      // From straight before it a varnish shows a third of what it does from aside, and a dark picture is as deep as its paint.
+      if (!glass) { varnish = much.y * mix(1.0, 0.33, smoothstep(0.55, 0.9, dot(V, N))); gloss = vec3(0.12 + 2.0 * varnish); brightest = 4.0; }
     }
     if (uBar <= 0.0) {
       // Cloth goes on round its stretcher, and bends there: at its sides out of the light.
@@ -470,11 +471,12 @@ void main() {
   // What the ground edges of a mirror's plates find is held as short as what a dark wall mirrors.
   float dark = plaster ? smoothstep(0.36, 0.46, s.rough) * smoothstep(0.36, 0.24, s.tone.g) : step(0.01, plate.soft);
 #ifdef WORK
-  // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top, and thinner where less was brushed on. At rest, when many pictures
-  // add up, every other one has it narrower and brighter: so strokes that face lamp and eye gleam out of it. What is steep holds hardly any varnish: each crest would be a white dot.
-  // What lies on a pane throws the lamp about more widely still.
-  float film = glass ? 1.5 * (dusty + wiped) / s.f0 : picture ? 3.2 * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0,
-    broad = glass ? 0.62 : uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5 ? 0.48 : 0.62;
+  // Varnish over all the small relief of a painting: a lamp lies on it as a broad soft sheen, the more the nearer to its top. At rest, when many pictures add up, every other one has it much
+  // narrower: so strokes and threads that face lamp and eye gleam out of it. What is steep holds hardly any varnish: each crest would be a white dot.
+  // What lies on a pane throws the lamp about more widely still. In a dark room a work is held back, and so is all of this.
+  bool fine_ = uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
+  float film = uHeld * (glass ? 1.5 * (dusty + wiped) / s.f0 : picture ? (fine_ ? 3.2 : 1.1) * (0.25 + 1.5 * varnish) * uPainted * smoothstep(0.62, 0.3, s.rough) * (1.0 - 0.8 * smoothstep(0.1, 0.35, length(s.n - N))) : 0.0),
+    broad = glass || !fine_ ? 0.62 : 0.44;
 #else
   float film = dark, broad = s.rough;
 #endif
