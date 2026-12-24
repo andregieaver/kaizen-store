@@ -66,8 +66,8 @@ describe("the sky as the room's glass shows it", () => {
     expect(day.afterglow).toEqual([0, 0, 0]);
     expect([evening.bare, night.bare]).toEqual([1, 1]);
     // Blue overhead, though no bluer than a photograph has it, and warm where the sun went; and at night far darker than at dusk, though never quite black.
-    expect(evening.seenSky[2]).toBeGreaterThan(1.6 * evening.seenSky[0]);
-    expect(evening.seenSky[2]).toBeLessThan(2 * evening.seenSky[0]);
+    expect(evening.seenSky[2]).toBeGreaterThan(1.35 * evening.seenSky[0]);
+    expect(evening.seenSky[2]).toBeLessThan(1.6 * evening.seenSky[0]);
     expect(evening.afterglow[0]).toBeGreaterThan(evening.afterglow[2]);
     expect(brightness(evening.seenSky)).toBeGreaterThan(8 * brightness(night.seenSky));
     expect(brightness(night.seenSky)).toBeGreaterThan(0);
@@ -118,7 +118,7 @@ describe("the roof's panes", () => {
   const uniform = () => ({ value: new THREE.Vector3() }) as THREE.IUniform;
   const skyOf = () => {
     let drawn = 0;
-    const sky = roofSky({ render: () => void (drawn += 1) } as never, { uEye: uniform(), uSkyLit: uniform(), uAfter: uniform(), uSunLit: uniform(), uSunWay: uniform(), uHaze: uniform(), uHazy: uniform(), uUsual: uniform(), uShows: uniform(), uHeld: { value: 1 } });
+    const sky = roofSky({ render: () => void (drawn += 1) } as never, { uOwn: { value: new THREE.Vector2(3, 8) }, uEye: uniform(), uSkyLit: uniform(), uAfter: uniform(), uSunLit: uniform(), uSunWay: uniform(), uHaze: uniform(), uHazy: uniform(), uUsual: uniform(), uShows: uniform(), uHeld: { value: 1 } });
     sky.glaze([glass(0), glass(-14)], roof, 2.7);
     return { sky, drawn: () => drawn };
   };
