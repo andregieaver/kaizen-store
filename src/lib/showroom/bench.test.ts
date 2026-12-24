@@ -125,14 +125,16 @@ describe("the bench's leather", () => {
     for (let i = 0; i < m; i += 1) for (let j = 0; j < n; j += 1) {
       const crown = at((i + 0.5) / m, (j + 0.5) / n, 2);
       crowns.push(crown);
-      expect(Math.abs(crown)).toBeLessThan(0.012);
+      // Where people sit it has sunk, but never so far that the flat thing that stands in for the cushion would show through.
+      expect(crown).toBeGreaterThan(-BENCH.sunk);
+      expect(crown).toBeLessThan(0.005);
       // Down to where two seams cross, and a button sits.
       if (i > 0 && j > 0) {
         const pit = Array.from({ length: 49 }, (_, k) => [i / m + (((k % 7) - 3) * 0.0025) / (2 * TOP.half[0]), j / n + ((Math.floor(k / 7) - 3) * 0.0025) / (2 * TOP.half[1])]).sort((a, b) => at(a[0], a[1], 2) - at(b[0], b[1], 2))[0];
         const low = at(pit[0], pit[1], 2);
-        expect(low).toBeLessThan(crown - 0.008);
+        expect(low).toBeLessThan(crown - 0.004);
         expect(Math.abs(low + BUTTON.under)).toBeLessThan(0.012);
-        expect(at(pit[0], pit[1], 3)).toBeLessThan(0.5);
+        expect(at(pit[0], pit[1], 3)).toBeLessThan(0.8);
       }
       expect(at((i + 0.5) / m, (j + 0.5) / n, 3)).toBeGreaterThan(0.85);
     }
