@@ -141,11 +141,12 @@ export type ShowroomHung = {
 /**
  * The works as the owner hung them by hand (D1068), by product id. `width` is how wide the rooms were then, in centimetres: they are
  * never narrower, so every wall is as long as it was. A work that is not named (one added to the collection since) hangs by the plan,
- * on the wall that is left free; a named work that left the collection is kept, for when it comes back.
+ * on the wall that is left free; a named work that left the collection is kept, for when it comes back. `side`: how long the longest side
+ * of the works nobody gave a size was then, in centimetres (D1080), where it was not `SHOWROOM_SIDE_CM.usual`.
  */
-export type ShowroomHanging = { width?: number; works: Record<string, ShowroomHung> };
+export type ShowroomHanging = { width?: number; side?: number; works: Record<string, ShowroomHung> };
 
-/** The longest side a work hangs at when its product has no size, in centimetres, and the least and most an owner may set. */
+/** The longest side a work comes with when its product has no size, in centimetres (the room hangs few of them larger, D1080), and the least and most an owner may set for them all. */
 export const SHOWROOM_SIDE_CM = { usual: 70, min: 20, max: 200 } as const;
 
 /**

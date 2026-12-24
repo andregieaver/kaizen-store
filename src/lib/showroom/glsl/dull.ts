@@ -57,7 +57,7 @@ bool dullFloor(int stuff) { return stuff == ${id("floor")} && !SILVERED && uTone
 // together, as facet() deals them out (measured with a hundred thousand of them, and written down as the simplest curve that keeps to it).
 float sends(float f0, float rough, float c) {
   float a = rough * rough, lost = pow(a / (0.06 + c * (0.4 + 0.2 * c)), 1.45);
-  return f0 * (1.0 - 1.2 * a * a) + (1.0 - f0) * pow(1.0 - c, 5.0) / (1.0 + lost);
+  return f0 / (1.0 + 1.2 * a * a) + (1.0 - f0) * pow(1.0 - c, 5.0) / (1.0 + lost);
 }
 // The lamps and strips in a dull surface as gleam() has them at rest, but with nothing left to chance: those that count most are each looked
 // for by a ray of their own, and the rest taken to be hidden as often as they are: the lamps by the lamps' word, the strips by the strips'.

@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+
+import { hungSize, roomChoices } from "../showroom";
+import type { ShowroomLook } from "../showroom-choices";
+import { jobOf } from "./light-job";
+import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
+import type { RoomChoices } from "./options";
+
+/**
+ * How large a work hangs whose size nobody gave (D1080): all of them at one size that suits the walls, which the room and the tracer both ask
+ * `hungWorks()` for; and a work with a size of its own, or one the owner sized or hung, is never touched.
+ */
+
+const comes = (n: number, aspect: number, sideCm?: number) => Array.from({ length: n }, () => hungSize(null, aspect, sideCm));
+const hang = (works: ReturnType<typeof comes>, look?: ShowroomLook, more: RoomChoices = {}) => {
+  const options = openingOptions({ works, options: { ...roomChoices(look, works.length), ...more } });
+  const { shown, items } = hungWorks(works, options);
+  return { shown, sides: shown.map(({ width, height }) => Math.max(width, height)), across: hangingOf(items, options, glazingOf(options)).rooms[0].x };
+};
+
+describe("works nobody gave a size", () => {
+  it("hang 1.1 m large while they are few, and as they come on full walls", () => {
+    for (const aspect of [2 / 3, 0.8, 1, 1.5])
+      for (const n of [1, 2, 5, 8, 10]) for (const side of hang(comes(n, aspect)).sides) expect([aspect, n, side]).toEqual([aspect, n, expect.closeTo(1.1, 6)]);
+    expect(new Set(hang(comes(30, 1)).sides)).toEqual(new Set([0.7]));
+    expect(new Set(hang(comes(14, 2 / 3)).sides).size).toBe(1);
+    expect(hang(comes(14, 2 / 3)).sides[0]).toBeCloseTo(0.95);
+  });
+
+  it("never make the rooms larger than the works as they come would", () => {
+    for (const look of [undefined, { passage: "none" }, { garden: true }, { frames: "white" }] satisfies (ShowroomLook | undefined)[])
+      for (const aspect of [2 / 3, 1, 1.8])
+        for (let n = 1; n <= 30; n += 1) {
+          const { across, sides } = hang(comes(n, aspect), look);
+          expect(across).toBeLessThanOrEqual(hang(comes(n, aspect, 70), look).across);
+          expect(sides[0]).toBeGreaterThanOrEqual(0.7);
+        }
+  });
+
+  it("keep their shape, and leave a work with a size as it is", () => {
+    const own = hungSize({ widthCm: 40, heightCm: 50 }, 0.8);
+    const { shown } = hang([own, ...comes(2, 2 / 3)]);
+    expect(shown[0]).toBe(own);
+    for (const work of shown.slice(1)) expect(work.width / work.height).toBeCloseTo(2 / 3);
+  });
+
+  it("hang as the owner says once they do: at one size for all, or at the size they had as they were hung by hand", () => {
+    expect(hang(comes(2, 1, 50)).sides).toEqual([0.5, 0.5]);
+    const pin = { room: 0, wall: "west", s: 0, y: 1.5 } as const;
+    expect(hang(comes(2, 1), undefined, { hang: [{ pin }, null], atLeast: 6.5 }).sides).toEqual([0.7, 0.7]);
+    expect(hang(comes(2, 1), undefined, { hang: [{ pin, scale: 1.5 }, null], atLeast: 6.5 }).sides).toEqual([0.7 * 1.5, 0.7]);
+    expect(hang(comes(2, 1), undefined, { hang: [{ pin }, null], atLeast: 6.5, side: 1.1 }).sides).toEqual([expect.closeTo(1.1, 6), expect.closeTo(1.1, 6)]);
+    // Named by a hanging that no work of today is in: still a room that was hung by hand.
+    expect(hang(comes(2, 1), undefined, { hang: [null, null], atLeast: 6.5 }).sides).toEqual([0.7, 0.7]);
+  });
+
+  it("are traced at the size they hang", () => {
+    const larger = comes(2, 1).map(({ width, height }) => ({ width: (width * 1.1) / 0.7, height: (height * 1.1) / 0.7 }));
+    const written = (works: readonly { width: number; height: number }[]) => JSON.stringify(jobOf(works, roomChoices({ passage: "black" }, 2)), (_, value) => (ArrayBuffer.isView(value) ? Array.from(value as Float32Array) : value));
+    expect(written(comes(2, 1))).toBe(written(larger));
+    expect(written(comes(2, 1))).not.toBe(written(comes(2, 1, 70)));
+  });
+});

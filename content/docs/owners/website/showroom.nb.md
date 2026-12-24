@@ -35,7 +35,8 @@ utvidelsene, og hva de koster, finner du under **Konto**, **Utvidelser**.
 3. Velg et **Rom**: Galleri, Kveld eller Mørkt. Trykk **Publiser**.
 
 Mer trenger ikke et rom. Hvert verk henger i bildets egen form. Bredden, høyden og om verket har ramme, setter du på produktet, under
-detaljene, og de vises på etiketten.
+detaljene, og de vises på etiketten. Verk uten mål henger alle i én størrelse som passer veggene: rundt en meter når de er få, mindre
+etter hvert som veggene fylles. Under **Tilpass**, **Verk uten mål**, kan du velge størrelsen selv.
 
 **Tilpass** har resten: lyset, veggene, taket og gulvet med egen farge, glans og struktur, rammene (eller ingen: hvert verk som lerret
 på blindramme, for malerier), hva sidene på et lerret viser (bildet som går rundt kanten, hvitt eller svart), om verkene er bak

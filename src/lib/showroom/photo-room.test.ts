@@ -9,8 +9,9 @@ interface Look {
   leads: () => boolean;
   first: Promise<unknown>;
   state: { mirrored: number };
-  /** Its light has come, and then all it is drawn with. */
+  /** Its light has come, then its programs are made, and then all is there that it is drawn with. */
   known: () => void;
+  linked: () => void;
   ready: () => void;
 }
 const device = vi.hoisted(() => ({ card: true as boolean | null, quick: true, fits: true, waits: false, looks: [] as Look[] }));
@@ -22,9 +23,9 @@ vi.mock("./textures", () => ({ plaques: () => ({ canvas: null, cells: [] }), pri
 vi.mock("./photo", () => ({
   createPhoto: (_: unknown, { leads, first }: Look) => {
     const state = { mirrored: 0 };
-    let [known, ready] = [() => {}, () => {}];
-    const look = { known: new Promise<void>((yes) => (known = yes)), quick: Promise.resolve(device.quick), ready: new Promise<void>((yes) => (ready = yes)), fits: () => device.fits, waits: () => device.waits, state: () => state };
-    device.looks.push({ leads, first, state, known, ready });
+    let [known, linked, ready] = [() => {}, () => {}, () => {}];
+    const look = { known: new Promise<void>((yes) => (known = yes)), quick: Promise.resolve(device.quick), linked: new Promise<void>((yes) => (linked = yes)), ready: new Promise<void>((yes) => (ready = yes)), fits: () => device.fits, waits: () => device.waits, state: () => state };
+    device.looks.push({ leads, first, state, known, linked, ready });
     return { ...look, ...Object.fromEntries(["wear", "paint", "build", "dispose", "picture", "tried"].map((name) => [name, () => undefined])) };
   },
 }));
@@ -39,14 +40,15 @@ async function opened({ fresh = true, answers = true, walks = true, tells = true
   vi.stubGlobal("fetch", async () => (await vi.dynamicImportSettled(), { ok: answers, json: async () => ({}) }));
   const { photoRoom } = await import("./photo-room");
   const told: LightState[] = [];
+  const settled = vi.fn();
   const room = {
     ring: {}, options: { quality: "auto" }, first: new Promise(() => undefined), fresh: () => fresh, parts: () => ({ shown: [], ink: {} }), pictures: new Map(),
-    changed: () => undefined, turning: () => undefined, turned: () => undefined, settled: () => undefined, walks: () => walks, told: (state: LightState) => told.push(state),
+    changed: () => undefined, turning: () => undefined, turned: () => undefined, settled, walks: () => walks, told: (state: LightState) => told.push(state),
   } as unknown as PhotoHost;
   const photo = photoRoom({ extensions: { has: () => tells } } as unknown as THREE.WebGLRenderer, room);
   open.push(photo);
   photo.light("/light/1");
-  return { photo, told };
+  return { photo, told, settled };
 }
 /** The look of that number, once it is begun. */
 const begun = async (number: number) => {
@@ -99,6 +101,20 @@ describe("which look a visitor sees first", () => {
     await vi.waitFor(() => expect(photo.on()).toBe(true));
   });
 
+  it("is the photoreal one where its programs are made within those four seconds: it has as long again to use them for the first time", async () => {
+    const { photo } = await opened();
+    const look = await begun(1);
+    look.known();
+    const now = performance.now();
+    const clock = vi.spyOn(performance, "now").mockReturnValue(now + 3900);
+    look.linked();
+    await over(Promise.resolve());
+    clock.mockReturnValue(now + 7800);
+    expect(photo.leads()).toBe(true);
+    clock.mockReturnValue(now + 7900);
+    expect(photo.leads()).toBe(false);
+  });
+
   it("is mostly the ordinary one where the light takes longer than that to come: the other's long programs wait for it then", async () => {
     const { photo } = await opened();
     const look = await begun(1);
@@ -130,6 +146,17 @@ describe("which look a visitor sees first", () => {
     const { photo } = await opened();
     expect(photo.leads()).toBe(false);
     expect(photo.due()).toBe(true);
+  });
+
+  it("is the ordinary one at once where the other's programs take long: nobody is kept at the door for that", async () => {
+    for (const quick of [true, false]) {
+      Object.assign(device, { card: null, quick, looks: [] });
+      const { photo, settled } = await opened();
+      await begun(1);
+      await over(Promise.resolve());
+      expect([photo.due(), photo.awaited()]).toEqual([true, quick]);
+      expect(settled).toHaveBeenCalledTimes(quick ? 0 : 1);
+    }
   });
 
   it("is the ordinary one without a graphics card, and nothing is made for the other but for staff who ask for it", async () => {

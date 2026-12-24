@@ -35,7 +35,8 @@ owner*. Every extension, and what it costs, is under **Account**, **Extensions**
 3. Choose a **Room**: Gallery, Evening or Dark. Press **Publish**.
 
 That is all a room needs. Each work hangs in its picture's own shape. A product's width, height and whether it is framed are set on the
-product, under its details, and shown on the label.
+product, under its details, and shown on the label. Works without a size all hang at one size that suits the walls: about a metre while
+they are few, smaller as the walls fill. Under **Customise**, **Works without a size**, you can choose that size yourself.
 
 **Customise** holds the rest: the light, the walls, the ceiling and the floor with their own colour, shine and grain, the frames (or
 none: every work as a stretched canvas, for paintings), what a canvas's sides show (the picture carried round them, white or

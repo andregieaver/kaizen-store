@@ -3,10 +3,12 @@
 
 import type { Segment } from "./hanging";
 import { STICKER } from "./options";
+/** Kept in the page's own memory: on the graphics card a picture that is read back (`grain`) would wait for every program that is being made there, and the page with it. */
 function canvasOf(width: number, height = width): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
+  canvas.getContext("2d", { willReadFrequently: true });
   return canvas;
 }
 

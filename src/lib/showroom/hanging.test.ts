@@ -10,6 +10,8 @@ import {
   clearWalk,
   floorAt,
   freeOnRail,
+  onRail,
+  lensFor,
   lookingOut,
   onFloor,
   outerSize,
@@ -52,9 +54,10 @@ const SIZES_CM: readonly [number, number][] = [
 ];
 
 /** A phone held upright and a desktop screen: the focal length in pixels and the part of the screen the wall label leaves free. */
+const focalOf = (width: number, height: number) => height / (2 * Math.tan((lensFor(width, height) * Math.PI) / 360));
 const VIEWS: Record<"phone" | "desktop", StandView> = {
-  phone: { focal: 844 / (2 * Math.tan((72 * Math.PI) / 360)), safeWidth: 390 - 28, safeHeight: 844 - 64 - 230 },
-  desktop: { focal: 800 / (2 * Math.tan((50 * Math.PI) / 360)), safeWidth: 1280 - 420, safeHeight: 800 - 120 },
+  phone: { focal: focalOf(390, 844), safeWidth: 390 - 28, safeHeight: 844 - 64 - 230 },
+  desktop: { focal: focalOf(1280, 800), safeWidth: 1280 - 420, safeHeight: 800 - 120 },
 };
 
 const inside = (rects: readonly Rect[], x: number, z: number, slack = 1e-6) =>
@@ -170,6 +173,17 @@ function faults(rooms: 1 | 2, count: number, style: FrameKey): string[] {
   return out;
 }
 
+describe("the lens", () => {
+  it("is one for every wide screen, and sees higher on an upright one the taller that is, up to a phone's (D1080)", () => {
+    for (const [width, height] of [[1024, 768], [1280, 800], [1440, 810], [2560, 1080], [844, 390], [800, 800]]) expect(lensFor(width, height)).toBe(42);
+    const upright = [[800, 801], [820, 1180], [390, 664], [390, 760], [390, 844]].map(([width, height]) => lensFor(width, height));
+    expect(upright).toEqual([...upright].sort((a, b) => a - b));
+    expect(upright[0]).toBeCloseTo(42, 1);
+    expect(upright.at(-1)).toBe(72);
+    expect(lensFor(390, 1000)).toBe(72);
+  });
+});
+
 describe("the hanging plan", () => {
   for (const rooms of [1, 2] as const) {
     for (const count of [10, 20, 30]) {
@@ -219,10 +233,10 @@ describe("the wall beside the passage", () => {
   const isBeside = (p: { room: number; run: string }) => (p.room === 0 && p.run === "north") || (p.room === 1 && p.run === "south");
   const put = (room: number, s: number, y = 1.5) => ({ room, wall: "passage" as const, s, y });
 
-  it("is hung by nobody but a person, however many works there are", () => {
+  it("is hung by nobody but a person, however many works there are, but for the first of two (D1080)", () => {
     for (let n = 1; n <= 40; n += 1) {
       const plan = planHanging(works(n), { rooms: 2 });
-      expect(plan.placements.some(isBeside)).toBe(false);
+      expect(plan.placements.filter(isBeside).map((p) => p.index)).toEqual(n === 2 ? [0] : []);
       expect(plan.runs.map((run) => isBeside({ room: run.room, run: run.name }))).toEqual(plan.runs.map((run, k) => Boolean(run.hole) && k >= plan.runs.length - 2));
     }
     // Nor by the plan of a room where other works were hung by hand.
@@ -271,6 +285,40 @@ describe("the wall beside the passage", () => {
  * floor, the ceiling and its neighbours allow; the rooms never shrink under it; and a work that was not hung by hand takes the wall
  * that is left free.
  */
+describe("two rooms while there is a work for each (D1080)", () => {
+  const two = (sizes: readonly [number, number][], options = {}) => planHanging(sizes.map(([w, h]) => ({ w, h })), { ...options, rooms: 2 });
+
+  it("hang the first of two works beside the passage, where a visitor looks as they arrive, and the other one where it is seen through it", () => {
+    const plan = two([[0.77, 1.14], [0.77, 1.14]]);
+    const [first, other] = plan.placements;
+    expect(first).toMatchObject({ room: 0, run: "north", y: HANGING.centre });
+    expect(first.x).toBeCloseTo(-(plan.rooms[0].x + HANGING.passageWidth) / 4);
+    expect(other).toMatchObject({ room: 1, run: "north" });
+    expect(other.x).toBeCloseTo(0);
+    expect(plan.focal).toBe(1);
+    expect(plan.runs.find((run) => run.hole && run.room === 0)!.count).toBe(1);
+    expect(plan.rooms[0].x).toBe(HANGING.minWidth);
+    for (const work of plan.placements) expect(sees(plan, arrival(plan.rooms[0]), work)).toBe(true);
+  });
+
+  it("hang one too wide for that wall on the first room's own", () => {
+    expect(two([[1.6, 1.2], [1.6, 1.2]]).placements.map(({ room, run }) => [room, run])).toEqual([[0, "west"], [1, "north"]]);
+  });
+
+  it("are never bare, with any glass, and hang nothing more beside the passage than that one work", () => {
+    const sizes: [number, number][] = [[0.35, 0.7], [1.6, 1.2], [0.54, 0.74], [2, 1.2], [0.3, 0.3]];
+    for (const glass of [{}, { garden: true }, { corners: { west: true, east: true } }, { second: { garden: true, corners: { west: true } } }])
+      for (let n = 2; n <= 30; n += 1)
+        for (let from = 0; from < sizes.length; from += 1) {
+          const plan = two(Array.from({ length: n }, (_, i) => sizes[(from + i * (from + 1)) % sizes.length]), glass);
+          expect([n, from, [0, 1].map((room) => plan.placements.some((work) => work.room === room))]).toEqual([n, from, [true, true]]);
+          const beside = plan.runs.filter((run) => run.hole).map((run) => run.count);
+          expect(beside[1]).toBe(0);
+          expect(beside[0]).toBeLessThanOrEqual(n > 3 ? 0 : 1);
+        }
+  });
+});
+
 describe("works hung by hand", () => {
   const six = Array.from({ length: 6 }, () => outerSize(0.6, 0.8, FRAMES.black));
   const plain = planHanging(six);
@@ -449,6 +497,21 @@ describe("works hung by hand", () => {
     expect(freeOnRail(0.4, [0.39, 0.5])).toBeCloseTo(0.23, 9);
     // At the rail's end it goes back along it.
     expect(freeOnRail(1, [0.95], 1)).toBeCloseTo(0.79, 9);
+    expect(freeOnRail(1.4, [], 1)).toBe(1);
+  });
+
+  it("keeps the lamps over a block of works by a corner on their rail, on every wall", () => {
+    for (const wall of ["west", "north", "east", "south"] as const) {
+      const block = [2.2, 1.6, 1].flatMap((y) => [0.3, 0.64, 0.98].map((s) => ({ w: 0.3, h: 0.3, pin: { room: 0, wall, s: s - (wall === "west" || wall === "east" ? 4.3875 : 3.25), y } })));
+      const { rooms, placements } = planHanging(block, HUNG_CLOSE);
+      expect(placements.every((p) => p.run === wall && p.rows)).toBe(true);
+      const railed: number[] = [];
+      for (const p of placements) {
+        const { along, reach } = onRail(p, rooms[p.room], 1.25);
+        railed.push(freeOnRail(along, railed, reach));
+        expect(Math.abs(railed.at(-1)!)).toBeLessThanOrEqual(reach);
+      }
+    }
   });
 
   it("lets a work whose wall is not there hang by the plan: a second room that is gone, a wall that is not hung", () => {

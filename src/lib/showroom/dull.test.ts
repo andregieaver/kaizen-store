@@ -43,7 +43,7 @@ function found(f0: number, rough: number, c: number, tall: number): number {
 describe("a dull mirror on the move", () => {
   it("sends on as much of the light as its rays do at rest, whatever it is made of and wherever it is seen from", () => {
     for (const tall of new Set(Object.values(TALL))) {
-      for (const rough of tall > 1 ? [0.05, 0.1, 0.2, 0.3, 0.42] : [0.05, 0.1, 0.2, 0.3, 0.42, 0.55]) {
+      for (const rough of [0.05, 0.1, 0.2, 0.3, 0.42, 0.55, 0.62, 0.9]) {
         for (const c of [0.08, 0.15, 0.25, 0.4, 0.6, 0.9]) {
           const [quick, true_] = [sends(0.04, rough * Math.sqrt(tall), c), found(0.04, rough, c, tall)];
           expect(Math.abs(quick - true_), `rough ${rough}, ${tall} times upright, seen at ${c}: ${quick.toFixed(3)} for ${true_.toFixed(3)}`).toBeLessThan(0.012 + 0.09 * true_);

@@ -64,7 +64,8 @@ interface Held {
 
 /**
  * How long a visitor at the door waits for the photoreal look alone, in milliseconds: on some computers its programs take a minute. On a quick device
- * that is before the ordinary look is begun, so that mostly it never is; on any other once it is there.
+ * that is before the ordinary look is begun, so that mostly it never is, and as long again once the programs are made, for then the look is sure to come;
+ * on any other device it is when the ordinary look is there.
  */
 export const PHOTO_WAIT = 4000;
 
@@ -83,6 +84,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   let state: LightState = "off";
   let turn = 0; // each light asked for makes the one before it late
   let due = false;
+  let slow = false; // its programs take so long here that the look will not be there soon
   let leads = 0; // until when the room waits for this look, and makes nothing for the ordinary one
   const leading = () => performance.now() < leads;
   let on = false;
@@ -193,7 +195,15 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
         else leads = 0;
       };
       Promise.all([photo.known, photo.quick]).then(told).catch(() => void (leads = 0));
+      void photo.linked.then(() => leading() && !late() && (leads = performance.now() + PHOTO_WAIT));
     }
+    // Nobody is kept at the door for what will not be there soon.
+    const quickly = (quick: boolean) => {
+      if (quick || late()) return;
+      slow = true;
+      room.settled();
+    };
+    photo.quick.then(quickly, () => undefined);
     try {
       let seen = changes;
       await Promise.all([photo.ready, photo.wear(room.options, customising)]);
@@ -291,6 +301,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     on: () => on,
     /** Whether it is still not known if the light the room opened with is there. */
     due: () => due,
+    /** Whether the door stays shut for it. */
+    awaited: () => due && !slow,
     /** Whether the room waits for this look alone, and nothing is made for the ordinary one meanwhile. */
     leads: leading,
     /** Whether it did, though its time may be over by now: then the ordinary one is being made as well, and the visitor sees whichever comes first. */

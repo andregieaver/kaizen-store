@@ -51,8 +51,10 @@ export const showroomSettingsEn = {
   },
   customise: "Customise",
   howManyHint: "Up to {one} hang in one room; more open a second room through a passage.",
-  side: "A work's longest side",
-  sideHint: "Each work hangs in its picture's own shape, its longest side this long.",
+  unsized: "Works without a size",
+  unsizedHint: "A product with a width and a height hangs at its real size.",
+  unsizedSizes: { auto: "As large as suits the walls", own: "One size I choose" },
+  side: "Their longest side",
   light: "Light",
   moods: { daylight: "Daylight", evening: "Evening", spotlight: "Spotlight" },
   // The photoreal look (D1080): what it is, how its light stands, and what it cannot draw yet.

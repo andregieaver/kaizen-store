@@ -4,7 +4,7 @@
 
 
 import * as THREE from "three";
-import { arrival, FRAMES, HANGING, inRoom, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
+import { arrival, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
@@ -510,6 +510,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     settled: () => readyIf(),
     walks: (picture) => {
       if (options.quality !== "auto" || (!photo.led() && !drawable())) return true;
+      if (!drawn) sizeDrawing();
       // With the fewest dots a walk has, which are a share of those at rest.
       const rest = ratioAt(LEVELS[photoRest()]) / renderer.getPixelRatio();
       const share = Math.min(1, paceFrom(0).share * rest);
@@ -623,7 +624,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // Where the visitor is and how they look: turned `yaw` about the upright axis (0 is north), tilted `pitch`,
   // zoomed, with the middle of the picture moved (ox, oy) screen points to clear the label.
   const eye: Eye = { x: 0, y: HANGING.eyeHeight, z: 0, yaw: 0, pitch: 0, zoom: 1, ox: 0, oy: 0 };
-  const view = { w: 1, h: 1, fov: 50 };
+  const view = { w: 1, h: 1, fov: lensFor(1, 1) };
   let safe: SafeArea = { left: 0, right: 0, top: 0, bottom: 0 };
   let focused: number | null = null;
   let glide: Glide | null = null;
@@ -931,7 +932,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   const opened = performance.now();
   let kept: THREE.Texture | null = null; // the ordinary look's last picture, until the photoreal one draws its first
   function readyIf(late = false) {
-    if (!whole || (!late && photo.due())) return;
+    if (!whole || (!late && photo.awaited())) return;
     const enter = () => {
       entered = true;
       resolveReady();
@@ -1692,8 +1693,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (w === view.w && h === view.h) return;
     view.w = w;
     view.h = h;
-    // A tall phone screen gets a wider upright field of view, so the room does not feel like a slot.
-    view.fov = w >= h ? 50 : Math.min(72, 50 + (h / w - 1) * 19);
+    view.fov = lensFor(w, h);
     camera.fov = view.fov;
     camera.aspect = w / h;
     atRest = false;
@@ -1736,6 +1736,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     for (const key of FINISH_KEYS) delete patch[key];
     delete patch.hang;
     delete patch.atLeast;
+    delete patch.side;
     delete patch.plaques;
     for (const key of [...BLIND_KEYS, ...GARDEN_KEYS]) delete patch[key];
     Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices(asked), blindChoices(asked), gardenChoices(asked));
@@ -1746,7 +1747,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
     const rebuild = changed("count") || changed("frames") || changed("passage") || (regarden && garden !== null);
     // The works hung another way (D1068): the room is built again round a visitor who stays where they stand.
-    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("plaques"));
+    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");
@@ -1914,6 +1915,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   for (const work of setup.works) want(pictureOf(work), 0);
   gardenDue = glassAsked();
   wantGarden();
+  sizeDrawing(); // the photoreal look may go first: it is made ready and timed at the size it is drawn in
   photo.light(setup.light ?? null);
 
   return {

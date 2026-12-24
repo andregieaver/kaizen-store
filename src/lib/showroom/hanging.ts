@@ -6,7 +6,8 @@
 // south wall looking north. A second room, when there is one, lies north of the first and is the same size;
 // a passage through the middle of the wall between them joins the two. Works hang in the order of a walk
 // round the walls: west, north and east (and the south wall when there are many), each wall read from left
-// to right as a visitor faces it. The plan leaves the two walls the passage goes through bare: only a person hangs works beside it.
+// to right as a visitor faces it. The plan leaves the two walls the passage goes through bare: only a person hangs works beside it, and
+// the plan itself where the first room would else have no work at all (`noRoomBare()`).
 
 export const HANGING = {
   centre: 1.5, // the centre line of the works
@@ -269,6 +270,18 @@ function oneOnTheAxis(groups: number[][], items: readonly Work[], runs: readonly
   return groups;
 }
 
+// While there is a work for each of two rooms, neither is bare (D1080). Two works shared out over the walls would both hang in the second
+// room, and a visitor would walk into an empty one: the first work then hangs in the first room, on the wall they face as they arrive,
+// beside the passage they see the other one through; too wide for that, on the wall the walk starts with.
+function noRoomBare(groups: number[][], items: readonly Work[], { runs, axis }: Layout, o: HangingSettings): number[][] {
+  if (axis < 0 || items.length < 2 || groups.some((group, k) => runs[k].room === 0 && group.length > 0)) return groups;
+  const given = groups.map((group) => group.slice());
+  const first = given.find((group) => group.length > 0)!.shift()!;
+  const door = runs.findIndex((run) => run.hole && run.room === 0);
+  given[items[first].w <= runs[door].hole![0] - 2 * o.beside ? door : 0] = [first];
+  return oneOnTheAxis(given, items, runs, axis, o);
+}
+
 // Where each work of one wall sits along it: evenly when that keeps the gaps sensible, else as a centred group.
 function spread(group: readonly number[], items: readonly Work[], run: HangingRun, o: HangingSettings): number[] {
   const widths = sum(group.map((i) => items[i].w));
@@ -347,7 +360,7 @@ export function planHanging(items: readonly Work[], options: HangingOptions = {}
     let groups = share(items, walls, o);
     last = { made, groups, x };
     if (groups.every((group, k) => fits(group, items, walls[k], o))) {
-      groups = oneOnTheAxis(groups, items, walls, made.axis, o);
+      groups = noRoomBare(oneOnTheAxis(groups, items, walls, made.axis, o), items, made, o);
       const found: Attempt = { made, groups, x };
       fitting ??= found;
       if (made.axis < 0 || spreadAbout(groups[made.axis], items, made.runs[made.axis], o)) chosen = found;
@@ -367,7 +380,8 @@ export function planHanging(items: readonly Work[], options: HangingOptions = {}
   runs.forEach((run, k) => {
     const group = groups[k] ?? [];
     const about = k === axis ? spreadAbout(group, items, run, o) : null;
-    const centres = about ?? spread(group, items, run, o);
+    // Beside the passage: in the middle of the wall on the left of it.
+    const centres = about ?? (run.hole ? group.map(() => run.hole![0] / 2) : spread(group, items, run, o));
     if (about) focal = group[(group.length - 1) / 2];
     run.count = group.length;
     group.forEach((i, n) => {
@@ -475,12 +489,18 @@ function settledOn(group: readonly number[], items: readonly Work[], run: Hangin
   return centres.some((centre, n) => centre - at[n].w / 2 < from + o.edge - 1e-9) ? null : centres;
 }
 
+/** How far along its wall a work hangs, from the wall's middle, and how far from there the rail over it reaches: it runs `out` from every wall. */
+export const onRail = (work: HungWork, room: PlanRoom, out: number) => ({
+  along: (work.x - room.cx) * work.nz - (work.z - room.cz) * work.nx,
+  reach: (Math.abs(work.nz) > 0.5 ? room.x : room.z) / 2 - out,
+});
+
 /**
  * Where a lamp hangs on its rail when `want` is taken, or the lamps of `taken` hang too near: the nearest place that is `apart` from
- * all of them, within `reach` of the rail's middle where there is one. All in metres along the rail.
+ * all of them, within `reach` of the rail's middle where there is one. A place past the rail's end is its end. All in metres along the rail.
  */
 export function freeOnRail(want: number, taken: readonly number[], reach = Infinity, apart = 0.16): number {
-  const free = [want, ...taken.flatMap((one) => [one - apart, one + apart])].filter((place) => taken.every((one) => Math.abs(place - one) > apart - 1e-6));
+  const free = [Math.min(reach, Math.max(-reach, want)), ...taken.flatMap((one) => [one - apart, one + apart])].filter((place) => taken.every((one) => Math.abs(place - one) > apart - 1e-6));
   const inReach = free.filter((place) => Math.abs(place) <= reach);
   return (inReach.length > 0 ? inReach : free).reduce((best, place) => (Math.abs(place - want) < Math.abs(best - want) ? place : best));
 }
@@ -560,6 +580,12 @@ export function inRoom(x: number, z: number, room: RoomBounds, options: HangingO
     z: clamp(z, cz - room.z / 2 + o.wallClearance, cz + room.z / 2 - o.wallClearance),
   };
 }
+
+/**
+ * How high a visitor sees, in degrees, on a screen of this shape (D1080): a photographer's lens for a room. A wider one draws out what lies at the sides of the
+ * picture and lets the roof fill it, and nobody takes that for a photograph. A tall phone screen sees higher, so the room does not feel like a slot.
+ */
+export const lensFor = (width: number, height: number): number => (width >= height ? 42 : Math.min(72, 42 + (height / width - 1) * 26));
 
 /**
  * Where a visitor stands to see one work whole. `room` is the room the work hangs in.
