@@ -25,6 +25,11 @@ export const CURVED = "vec2 w0 = t * (-0.5 + t * (1.0 - 0.5 * t)), w1 = 1.0 + t 
 /** How much paint leans for so great a change c of light and dark: a stroke's small one shows whole, a hard edge between two colours hardly. */
 export const STROKE = "vec2 lean = -c / (1.0 + 7.0 * dot(c, c));";
 
+/** How much is seen of the small marks on an edge, by how wide a dot is, in metres. */
+export const NEAR_BY = "1.0 - smoothstep(0.0012, 0.0024, wide)";
+/** What is left there of a painting's gloss, which gleams in its bend as a hair's breadth of white: from further off that is spread over the whole dot, and lost in it. turned: how much the cloth bends, hand: how much is seen of small marks (nearBy). */
+export const DULLED = "s.rough = mix(s.rough, 0.62, min(1.6 * turned, 1.0) * (1.0 - hand));";
+
 export const WORKS = /* glsl */ `
 // What the dice's field() tells, a smooth patch from 0 to 1 for each whole place, found in the plaster's bumps with one look: a program that has twenty of them is a third shorter for it.
 float uneven(vec2 p, float k) { return 1.5 * textureLod(uPlaster, (p + k * vec2(37.0, 71.0)) / 230.0, 0.0).r - 0.25; }
@@ -34,8 +39,11 @@ float turnsAt(float far, float round_, float wide) {
   return (1.0 - smoothstep(0.0, reach, far)) * min(1.0, 1.4 * round_ / reach);
 }
 vec2 turnsAt2(vec2 far, float round_, float wide) { return vec2(turnsAt(far.x, round_, wide), turnsAt(far.y, round_, wide)); }
-// Cloth goes round its bar in a bow, here a little wider and there less. along: where on that edge, in metres.
-float roundOf(float along) { return ${f(ROUND.cloth)} * max(0.45, 0.45 + 1.1 * uneven(vec2(along * 26.0, uWork), 3.0)); }
+// What only who is near sees of an edge: where it was struck, rubbed and pulled. Such marks are a millimetre or two wide. In a dot as wide as they are one look finds them and the next does not, and
+// the edge would be a row of single bright dots: so from there on it is one even line, a little lighter than what lies beside it.
+float nearBy(float wide) { return ${NEAR_BY}; }
+// Cloth goes round its bar in a bow, here a little wider and there less. along: where on that edge, in metres; fine: how much is seen of that (nearBy).
+float roundOf(float along, float fine) { return ${f(ROUND.cloth)} * mix(1.0, max(0.45, 0.45 + 1.1 * uneven(vec2(along * 26.0, uWork), 3.0)), fine); }
 // The shade along the foot of a frame's lip: too narrow for the sheet of light to hold. lip: how far off that is, sideways and up.
 float shadeInside(vec2 lip) {
   vec2 a = exp(-max(lip, 0.0) / 0.0045), b = exp(-max(lip, 0.0) / 0.0011);
@@ -201,9 +209,8 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   // Its edges were taken off by hand, here more and there less, and what was sanded is never flat to its very edge. arris: how far off the next edge is, the outer one or the lip's.
   bool lip = run > 0.5 * bar;
   float round_ = ${f(ROUND.bar)} * (0.7 + 0.8 * uneven(vec2(along * 11.0, 17.0 * board), 6.0)), over = part > 0 ? 0.0 : 2.0 * run / bar - 1.0, arris = part == 0 || lip ? abs(lip ? run - bar : run) : 1.0, sharp = wide;
-  // Who stands still and near sees an edge as it is: flattened here and there where something struck it. From further off a glint so narrow would be found by a few of a dot's many looks and by none of
-  // the next one's, and stand there as a row of dashes: so there all that is finer than a dot is spread over it, and its light with it. fine: how near he is.
-  float fine = 1.0 - smoothstep(0.0028, 0.0045, wide);
+  // Who stands still and near sees an edge as it is: flattened here and there where something struck it. fine: how near he is.
+  float fine = nearBy(wide);
   if (uRest > 0.5) {
     round_ *= part > 0 ? 0.6 : 1.2 + 0.5 * uWood + (wood ? 1.1 : 0.0) * fine * smoothstep(0.78, 1.0, uneven(vec2(along * 31.0, 23.0 * board + (lip ? 9.0 : 0.0)), 5.0));
     sharp *= 1.0 - fine;
@@ -249,7 +256,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   }
   // Hands and years have rubbed its edges, here more and there less, and its corners most: paler there, and smoother. From under a stain the wood shows again.
   float corner = front ? 1.0 - smoothstep(0.002, 0.02, length(in_)) : 0.0;
-  float worn = (1.0 - smoothstep(0.0003, max(0.0014, 1.3 * sharp), arris)) * min(1.0, 0.0011 / max(sharp, 0.0011)) * smoothstep(0.38, 0.72, 0.35 * corner + uneven(vec2(along * 17.0, 31.0 * board), 3.0));
+  float worn = (1.0 - smoothstep(0.0003, max(0.0014, 1.3 * sharp), arris)) * min(1.0, 0.0011 / max(sharp, 0.0011)) * mix(0.35, smoothstep(0.38, 0.72, 0.35 * corner + uneven(vec2(along * 17.0, 31.0 * board), 3.0)), fine);
   if (uRest > 0.5) {
     // The light runs unevenly along the wood, and in pieces along its edges: no hand planes a bar as flat as a drawing. What is filled, sanded and painted white shows little of that.
     s.tone *= mix(1.0, 0.86 + 0.28 * wave(along * 5.0 + 31.0 * board, 41.0), wood ? 1.0 : 0.3);
@@ -257,10 +264,10 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     s.n += (lying ? X : vec3(0.0, 1.0, 0.0)) * bends * 0.7 * fine * (uneven(vec2(along * 140.0, 50.0 * board), 7.0) - 0.5) * smoothstep(0.55, 0.95, uneven(vec2(along * 12.0, 9.0 * board), 1.0));
     // Where it was taken hold of and set down again its colour is rubbed through, up to a finger's breadth long here and there, and most near its lower corners: on a frame that has been about, not on a new one.
     float rubbed = uneven(vec2(along * 46.0, 31.0 * board), 2.0) + 0.8 * uneven(vec2(along * 7.0, 17.0 * board), 8.0) + 0.15 * uneven(vec2(along * 330.0, 5.0 * board), 9.0) - (vAt.y < 0.0 && max(in_.x, in_.y) < 0.1 ? 1.2 : 1.46) + 0.7 * used - (wood ? 0.32 : 0.46);
-    float gone = lip || part > 0 || rubbed <= 0.0 ? 0.0 : 1.6 * (0.4 + 0.6 * fine) * (1.0 - smoothstep(0.6, 1.0, arris / (0.0005 + 0.0065 * rubbed)));
-    s.rough = mix(s.rough, 0.43 - 0.05 * fine, 0.8 * bends);
+    float gone = lip || part > 0 || rubbed <= 0.0 ? 0.0 : 1.6 * fine * (1.0 - smoothstep(0.6, 1.0, arris / (0.0005 + 0.0065 * rubbed)));
+    s.rough = mix(s.rough, 0.47 - 0.09 * fine, 0.8 * bends);
     // One frame in three was once set down too hard on one of its lower corners.
-    if (used > 0.66 && front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) gone = max(gone, 1.5 * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));
+    if (used > 0.66 && front && vAt.y < 0.0 && (vAt.x > 0.0) == (batch > 0.5)) gone = max(gone, 1.5 * fine * (1.0 - smoothstep(0.0024, 0.0042, length((in_ - 0.0012) * vec2(1.0, 1.4)))));
     // Under white paint one sees the wood where a piece has come off.
     if (wood) worn = max(worn, gone);
     else s.tone = mix(s.tone, vec3(0.4, 0.33, 0.25), 0.75 * min(gone, 1.0));
@@ -277,7 +284,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   if (uRest > 0.5 && part != 1) s.tone *= 1.0 + (s.n.y > N.y ? 1.0 : 0.5) * (s.n.y - (part > 1 ? 0.0 : N.y));
   s.tone *= foot;
   // Dust lies on what faces up.
-  if (N.y > 0.5) s.tone += (black ? 0.05 : 0.02) * uneven(vAt * 90.0, 8.0);
+  if (N.y > 0.5) s.tone += black ? 0.025 : 0.01;
   if (front) {
     // The mitre: a hairline, and a little of its shade on either side where the two bars were filled and sanded.
     float mitre = abs(in_.x - in_.y) * 0.7071, thin = max(0.00035, 0.8 * wide);
