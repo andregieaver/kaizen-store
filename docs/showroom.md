@@ -70,7 +70,7 @@ designs come later.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
   leaves out exactly that, and `straight.test.ts` holds the two together. The strips over the ledge start out at a twentieth of what their dimmer gives
-  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls, and with ours so a wide view was taken for a photograph by 93 of 100. A spot's beam falls off as such lamps are measured to (`beam()` in
+  (`MOODS` in `photo-look.ts`): a gallery's ceiling is darker than its walls; with ours so, wide views in the evening got 85 to 91 of 100 from judges who gave real photographs 88 to 97. A spot's beam falls off as such lamps are measured to (`beam()` in
   `solid.ts`), so the pools on a wall run into each other; the lamps and lit strips a dull floor mirrors are worked out too (`gleam()`), for a
   ray would find one of them so seldom that the floor sparkled. The camera sets itself: by the light the works hang in
   (`cameraFor()`), further down for a picture full of sky or sun (`closesFor()`), and by up to 1.3 stops further open, over about a second, where
