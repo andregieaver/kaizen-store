@@ -56,7 +56,8 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
 vec3 inTube(int stuff, vec3 p, vec3 n, vec2 at) {
   vec3 aim, r;
   float z, far;
-  if (stuff != ${id("metal")} || headAt(p, at, aim, r, z, far) < 0 || dot(r, n) > -0.7) return vec3(0.0);
+  int lamp = stuff == ${id("metal")} ? headAt(p, at, aim, r, z, far) : -1;
+  if (lamp < 0 || dot(r, n) > -0.7 || texelFetch(uHung, ivec2(0, lamp), 0).w <= 0.0) return vec3(0.0);
   float out_ = max(z - ${f(HEAD.lens)}, 0.0);
   return held(uLensLit, 1.5) * (600.0 * exp(-out_ / 0.006) + 240.0);
 }

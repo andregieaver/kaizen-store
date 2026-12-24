@@ -6,7 +6,7 @@ import { PLAQUE, PROUD, STICKER, type PassageKey, type Triple } from "./options"
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
-import { BACKING, beam, BENCH, benchesOf, benchPlace, CARD, cross, dot, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type SolidWork } from "./solid";
+import { BACKING, beam, BENCH, benchesOf, benchPlace, CARD, cross, dot, HEAD, HEADS, joined, LEAF, leafOf, LEVER, LIT, long, MOUNT, SKIRT, SLAT, solidRoom, STAND_OFF, STUFFS, unit, type Solid, type SolidWork } from "./solid";
 import { drawnPieces, lightPlace } from "./straight";
 
 /**
@@ -22,6 +22,9 @@ function room(count: number, frames: FrameKey = "black", passage: PassageKey = c
   const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES[frames])), { rooms: passage === "none" ? 1 : 2 });
   return { plan, hung, solid: solidRoom(plan, hung, { frames, passage, plaques, benches: true }) };
 }
+
+/** The lamps that light something: after them come those that are switched off. */
+const burning = ({ spots }: Pick<Solid, "spots">) => spots.filter(({ power }) => power > 0);
 
 const at = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((i) => p.o[i] + p.u[i] * s + p.v[i] * t) as Triple;
 
@@ -52,7 +55,7 @@ function met(lit: LitRoom, from: Triple, way: Triple): { piece: Piece; far: numb
 const skirting = <T extends Pick<Piece, "stuff" | "o" | "u" | "v">>(pieces: readonly T[]) => pieces.filter((one) => one.stuff === "wall" && one.o[1] + Math.max(0, one.u[1]) + Math.max(0, one.v[1]) < SKIRT.high + 1e-9);
 
 describe("the skirting at the foot of every wall", () => {
-  it.each([[6, "none"], [20, "black"], [30, "slats"]] as const)("runs round every room with %i works, shut in its corners and at its ends (%s)", (count, passage) => {
+  it.each([[6, "none"], [20, "black"], [30, "slats"], [14, "painted"]] as const)("runs round every room with %i works, shut in its corners and at its ends (%s)", (count, passage) => {
     const { plan, solid } = room(count, "black", passage);
     const lit = litRoom(solid), leaf = leafOf(plan, "beside");
     const boards = new Set<Piece>(skirting(lit.pieces));
@@ -92,6 +95,32 @@ describe("the skirting at the foot of every wall", () => {
         expect(hit.far).toBeCloseTo(x / 2 - 0.004, 9);
       }
     for (const one of solid.sheets.filter(({ stuff }) => stuff === "plate" || stuff === "card")) expect(Math.min(one.o[1], one.o[1] + one.u[1], one.o[1] + one.v[1])).toBeGreaterThan(SKIRT.high + 0.05);
+  });
+
+  it("goes on round the corner into a painted passage and right through it: no end is seen there, and no crack where two of them meet", () => {
+    const { plan, solid } = room(14, "black", "painted");
+    const whole = litRoom(solid), { x, south, north } = plan.passage!, half = x / 2 - PROUD;
+    // No bench is to stand in the way.
+    const lit = { ...whole, pieces: whole.pieces.filter(({ stuff }) => stuff !== "seat" && stuff !== "steel") };
+    const boards = new Set<Piece>(skirting(lit.pieces));
+    for (const [z, out] of [[south, 1], [north, -1]])
+      for (const side of [-1, 1]) {
+        // Nothing is thinner than a board there, seen from before the wall or from the middle of the way through: round the corner itself, half a millimetre to either side of it.
+        const edge: Triple = [side * (half - SKIRT.thick), 0, z + out * SKIRT.thick];
+        for (const from of [[side * 0.3, 1.5, z + out * 2], [side * 2, 1.5, z + out * 1.5], [-side * 0.9, 1.5, z - out * 0.4]] as Triple[])
+          for (const [dx, dz] of [[side * 0.0005, 0], [side * 0.02, 0], [0, -out * 0.0005], [0, -out * 0.02]])
+            for (const y of [0.004, SKIRT.high / 2, SKIRT.high - 0.0005]) {
+              const p: Triple = [edge[0] + dx, y, edge[2] + dz], way: Triple = [p[0] - from[0], p[1] - from[1], p[2] - from[2]];
+              // The face that is turned away from here is not to be seen.
+              if ((dx === 0 ? -side * way[0] : out * way[2]) > 0) continue;
+              const hit = met(lit, from, way)!;
+              expect(boards.has(hit.piece), `${hit.piece.stuff} at ${p.map((v) => v.toFixed(4)).join(", ")} from ${from.join(", ")}`).toBe(true);
+              expect(hit.far).toBeCloseTo(1, 9);
+            }
+        // From above: on the square where the two of them meet, further in and further along the wall.
+        for (const [a, b] of [[0.001, 0.001], [0.001, 0.011], [0.006, 0.006], [0.011, 0.001], [0.011, 0.011], [0.006, -0.3], [0.3, 0.006]])
+          expect(boards.has(met(lit, [side * (half - SKIRT.thick + a), 1, z + out * b], [0, -1, 0])!.piece), `from above, ${a} and ${b} off the corner`).toBe(true);
+      }
   });
 });
 
@@ -139,10 +168,10 @@ describe("the room as solid things", () => {
     const strips = solid.strips.filter((strip) => strip.group === "strips" && strip.at[2] < south && strip.at[2] > north);
     expect(strips).toHaveLength(4);
     for (const { at, way } of strips) {
-      // Behind the lining's face, and looking away from it into the passage at half a right angle.
+      // Behind the lining's face, and looking past its edge, a little towards the passage.
       expect(Math.abs(at[0])).toBeGreaterThan(x / 2);
       expect(Math.sign(way[0])).toBe(-Math.sign(at[0]));
-      expect(Math.abs(way[1])).toBeCloseTo(Math.SQRT1_2, 9);
+      expect(Math.abs(way[1])).toBeGreaterThan(0.95);
       const hit = met(lit, at, way)!;
       expect(way[1] < 0 ? ["floor"] : lining === "black" ? ["lacquer"] : ["slat", "felt"]).toContain(hit.piece.stuff);
       expect(hit.far).toBeLessThan(0.1);
@@ -152,34 +181,41 @@ describe("the room as solid things", () => {
     // From any height in the passage the recess behind the edge is shut, to its ends.
     for (const y of [0.01, 0.04, h - 0.04, h - 0.01]) {
       for (const side of [-1, 1]) {
-        for (const along of [0, 0.3, 3, 30]) expect(met(lit, [side * (x / 2 + 0.03), y, (south + north) / 2], [side, 0, along])?.piece.stuff).toBe("metal");
+        for (const along of [0, 0.3, 3, 30]) expect(met(lit, [side * (x / 2 + 0.03), y, (south + north) / 2], [side, 0, along])?.piece.stuff).toBe("steel");
       }
     }
+    // Nobody who stands in there or comes that way sees more than what they light: the strips themselves are hidden behind the edge.
+    const hidden = lit.pieces.filter((piece) => piece.stuff === "strip");
+    expect(hidden).toHaveLength(4);
+    for (const strip of hidden)
+      for (const eye of [[0, 1.6, (south + north) / 2], [0.8 * (x / 2), 1.2, (south + north) / 2], [-0.8 * (x / 2), 1.75, south - 0.3], [0.5, 1.6, south + 1], [-0.7, 1.4, south + 3]] as Triple[])
+        for (const [s, t] of [[0.1, 0.1], [0.5, 0.5], [0.9, 0.95], [0.4, 0.95]]) {
+          const to = at(strip, s, t);
+          expect(met(lit, eye, unit([to[0] - eye[0], to[1] - eye[1], to[2] - eye[2]]))!.piece.stuff).not.toBe("strip");
+        }
     // Under a bench there is its own shadow.
     for (const { at } of solid.strips) for (const bench of benchesOf(plan)) expect(Math.hypot(at[0] - bench.x, at[2] - bench.z)).toBeGreaterThan(0.3);
   });
 
-  it("goes on through a painted passage as the rooms are: their plaster over the same joint, their ceiling, and no lamp of its own", () => {
+  it("goes on through a painted passage as the rooms are: their plaster over the same skirting, their ceiling, and no lamp of its own", () => {
     const { plan, solid } = room(14, "black", "painted");
     const lit = litRoom(solid);
     const { x, h, south, north, length } = plan.passage!;
-    const middle = (south + north) / 2;
+    const middle = (south + north) / 2, half = x / 2 - PROUD;
     const inside = lit.pieces.filter(({ o, u, v }) => [0, 0.5, 1].every((s) => o[2] + u[2] * s + v[2] * s < south + 1e-6 && o[2] + u[2] * s + v[2] * s > north - 1e-6));
-    expect(new Set(inside.map(({ stuff }) => stuff))).toEqual(new Set(["floor", "wall", "gap", "ceiling"]));
+    expect(new Set(inside.map(({ stuff }) => stuff))).toEqual(new Set(["floor", "wall", "ceiling"]));
     expect(solid.strips.some(({ at }) => at[2] < south && at[2] > north)).toBe(false);
     // One sheet from mouth to mouth on either side: no seam shows on it, and at each mouth it starts right where the room's own wall is cut.
     for (const side of [-1, 1]) {
-      for (const y of [0.02, 1.3, h - 0.01]) {
+      for (const [y, thick] of [[0.02, SKIRT.thick], [1.3, 0], [h - 0.01, 0]]) {
         const hit = met(lit, [0, y, middle], [side, 0, 0])!;
         expect(hit.piece.stuff).toBe("wall");
-        expect(hit.far).toBeCloseTo(x / 2 - PROUD, 9);
-        expect(long(hit.piece.u)).toBeCloseTo(length, 9);
+        expect(hit.far).toBeCloseTo(half - thick, 9);
+        expect(long(hit.piece.u)).toBeCloseTo(length + 2 * thick, 9);
       }
-      const joint = met(lit, [0, 0.008, middle], [side, 0, 0])!;
-      expect([joint.piece.stuff, joint.far > x / 2]).toEqual(["gap", true]);
       for (const [z, way] of [[south + 0.4, -1], [north - 0.4, 1]]) {
-        expect(met(lit, [side * (x / 2 - PROUD + 0.001), 1.2, z], [0, 0, way])!.far).toBeCloseTo(0.4, 6);
-        expect(met(lit, [side * (x / 2 - PROUD - 0.001), 1.2, z], [0, 0, way])!.far).toBeGreaterThan(length);
+        expect(met(lit, [side * (half + 0.001), 1.2, z], [0, 0, way])!.far).toBeCloseTo(0.4, 6);
+        expect(met(lit, [side * (half - 0.001), 1.2, z], [0, 0, way])!.far).toBeGreaterThan(length);
       }
     }
     const over = met(lit, [0.3, 1.5, middle], [0, 1, 0])!;
@@ -195,7 +231,7 @@ describe("the room as solid things", () => {
       expect(solid.spots.filter((spot) => spot.work === i)).toHaveLength(Math.max(p.w, p.h) > 1.1 ? 2 : 1);
       expect(solid.spots[i].work).toBe(i);
     });
-    for (const { at: from, aim, work } of solid.spots) {
+    for (const { at: from, aim, work } of burning(solid)) {
       const { x, y, z } = plan.placements[work];
       const way = unit([x - from[0], y - from[1], z - from[2]]);
       const hit = met(lit, from, way)!;
@@ -209,7 +245,7 @@ describe("the room as solid things", () => {
 
   it("sets no two lamps alike, nor the same lamps in two showrooms, and none in another's way", () => {
     const [one, other] = [room(20), room(12)].map(({ plan, solid }) =>
-      solid.spots.map((spot) => {
+      burning(solid).map((spot) => {
         const { x, z, nx, nz } = plan.placements[spot.work];
         // How far along the wall it hangs beside its work.
         return { ...spot, beside: (spot.at[0] - x) * nz - (spot.at[2] - z) * nx };
@@ -240,11 +276,35 @@ describe("the room as solid things", () => {
     expect(Math.max(...wide) / Math.min(...wide)).toBeGreaterThan(1.9);
   });
 
+  it.each([6, 9, 11, 14, 20, 27, 30])("hangs no two lamps across each other in a corner of the track, and leaves two or three where they hung, switched off (%i works)", (count) => {
+    const { plan, solid } = room(count);
+    // Where each head hangs on its rail, and which way the work or the floor it is turned to lies.
+    const heads = solid.spots.map(({ at: from, aim, work }) => ({ x: from[0] - HEAD.light * aim[0], z: from[2] - HEAD.light * aim[2], room: plan.rooms.findIndex((one) => Math.abs(from[0] - one.cx) < one.x / 2 && Math.abs(from[2] - one.cz) < one.z / 2), work }));
+    const off = heads.slice(burning(solid).length);
+    expect(off).toHaveLength(plan.rooms.length + 1);
+    expect(off.every(({ work }) => work === -1)).toBe(true);
+    heads.forEach((a, i) => heads.slice(0, i).forEach((b) => {
+      if (a.room !== b.room) return;
+      const [p, q] = [a, b].map(({ work }) => plan.placements[work]);
+      if (!p || !q || p.nx !== q.nx || p.nz !== q.nz) expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.work} and ${b.work}`).toBeGreaterThan(0.4);
+    }));
+    for (const { x, z, room: k } of heads) {
+      const one = plan.rooms[k];
+      const [dx, dz] = [one.x / 2 - Math.abs(x - one.cx), one.z / 2 - Math.abs(z - one.cz)];
+      expect(Math.min(dx, dz)).toBeCloseTo(1.25, 6);
+    }
+    // One that is off has no lens that shines, and lights nothing.
+    const lit = litRoom(solid);
+    expect(lit.pieces.filter(({ stuff }) => stuff === "lens")).toHaveLength(burning(solid).length);
+    for (const piece of drawnPieces(lit, solid.works, plan.rooms))
+      for (const packed of piece.near.slice(0, 3)) for (const k of [0, 8, 16]) expect((packed >> k) & 255).toBeLessThanOrEqual(burning(solid).length);
+  });
+
   it("hangs one lamp, and not two in one place, over a large work that hangs beyond the rail's end", () => {
     for (const count of [6, 9, 11, 12]) {
       const hung = Array.from({ length: count }, (): SolidWork => ({ width: 0.6, height: 1.2, bare: false }));
       const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: 1 });
-      const { spots } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside" });
+      const spots = burning(solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside" }));
       expect(spots.length).toBeGreaterThan(count);
       spots.forEach((a, i) => spots.slice(0, i).forEach((b) => expect(long([a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]])).toBeGreaterThan(0.12)));
     }
@@ -257,7 +317,8 @@ describe("the room as solid things", () => {
       const at = [...[0, 1].flatMap((row) => [0, 1, 2].map((column) => ({ s: -2 + column * step, y: 1 + row * 0.8 }))), { s: 1.6, y: 1.1 }, { s: 1.6, y: 2 }];
       const plan = planHanging(hung.map(({ width, height }, i) => ({ w: width, h: height, pin: { room: 0, wall: "north" as const, ...at[i] } })), plaques === "below" ? HUNG_CLOSE : {});
       plan.placements.forEach((p, i) => expect([p.x, p.y]).toEqual([expect.closeTo(at[i].s, 9), at[i].y]));
-      const { spots, works } = solidRoom(plan, hung, { frames: "canvas", passage: "none", plaques });
+      const solid = solidRoom(plan, hung, { frames: "canvas", passage: "none", plaques });
+      const [spots, { works }] = [burning(solid), solid];
       expect(spots).toHaveLength(9);
       spots.forEach((a, i) => spots.slice(0, i).forEach((b) => expect(long([a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]])).toBeGreaterThan(0.12)));
       for (const spot of spots) expect(Math.abs(spot.at[0] - plan.placements[spot.work].x)).toBeLessThan(0.7);
@@ -349,11 +410,11 @@ describe("the room as solid things", () => {
     for (const one of plan.rooms) {
       const under: Triple = [one.cx + 0.62 - one.x / 2 + 0.01, 1.5, one.cz + 0.62 - one.z / 2 + 0.01];
       const over = met(lit, under, [0, 1, 0])!;
-      expect(over.piece.stuff).toBe("metal");
+      expect(over.piece.stuff).toBe("rubber");
       expect(1.5 + over.far).toBeCloseTo(one.h - 0.043, 6);
     }
     // From every lamp to its work the way is free: the camera hangs closer to the wall than the lamps, and higher than their light goes.
-    for (const spot of solid.spots) {
+    for (const spot of burning(solid)) {
       const { x, y, z } = plan.placements[spot.work];
       expect(["work", "mount"]).toContain(met(lit, spot.at, unit([x - spot.at[0], y - spot.at[1], z - spot.at[2]]))!.piece.stuff);
     }
@@ -499,7 +560,7 @@ describe("the room as solid things", () => {
   it("turns every lamp's lens to its work, and closes its head behind", () => {
     const { plan, solid } = room(12, "white", "slats");
     const lit = litRoom(solid);
-    solid.spots.forEach((spot) => {
+    burning(solid).forEach((spot) => {
       const { x, y, z, nx, nz } = plan.placements[spot.work];
       const from: Triple = [x + 0.12 * nx, y, z + 0.12 * nz];
       const lens = spot.at.map((v, k) => v - spot.aim[k] * (HEAD.light - HEAD.lens)) as Triple;
@@ -517,7 +578,7 @@ describe("the room as solid things", () => {
   it.each(["black", "oak", "white", "canvas"] as const)("hangs a plaque under a work clear of the shadow its %s frame throws, and off the floor", (frames) => {
     for (const count of [6, 20]) {
       const { plan, solid } = room(count, frames, undefined, "below");
-      for (const { at: [x, high, z], work } of solid.spots) {
+      for (const { at: [x, high, z], work } of burning(solid)) {
         const p = plan.placements[work];
         const [off, deep, low] = [(x - p.x) * p.nx + (z - p.z) * p.nz, STAND_OFF + FRAMES[frames].depth, p.y - p.h / 2];
         // How far under the work the light from the middle of its lamp comes past the frame's lower edge.

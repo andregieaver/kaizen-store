@@ -276,7 +276,7 @@ export const ownNumber = (measures: readonly number[]): [along: number, across: 
 
 /** The floors by the number the shader knows each by. */
 export const LAID = Object.keys(FLOORS) as FloorKey[];
-/** The picture each floor is drawn from, fetched only where that floor lies: of a mirror floor, what a week's visitors leave on it. `colour`: it holds the material's own colours, as a screen counts them. */
+/** The picture each floor is drawn from, fetched only where that floor lies: of a mirror floor, what lies on it a day after it was wiped: red the mop's film, green the marks. `colour`: it holds the material's own colours, as a screen counts them. */
 export const FLOOR_SCANS: Record<FloorKey, { file: string; colour: boolean }> = {
   concrete: { file: "floor.webp", colour: false },
   oak: { file: "boards.webp", colour: true },

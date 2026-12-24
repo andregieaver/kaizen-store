@@ -54,8 +54,8 @@ export const FLOOR = /* glsl */ `
 #endif
 // Which floor lies here (photo-look.ts, LAID) is told when the program is made: the others are left out of it, or it would take twice as long.
 const bool CONCRETE = ${laid("concrete")}, OAK = ${laid("oak")}, WOOD = OAK || ${laid("parquet")}, TILED = ${laid("tiles")}, MARBLE = ${laid("marble")}, SILVERED = ${laid("mirror")};
-// The small picture of dull mirrors (dull.ts) has only what a floor mirrors, soft: what is small on the floor itself is left out of its program.
-#ifdef DULL
+// The small picture of dull mirrors (dull.ts) has only what a floor mirrors, soft, and what is no floor shows one from afar: what is small on the floor itself is left out of their programs.
+#if defined(DULL) || defined(GLOSS) || defined(WORK) || defined(WALLS) || defined(THINGS)
 const bool SMALL = false;
 #else
 const bool SMALL = true;
@@ -122,11 +122,18 @@ vec3 tileOf(vec3 whole, float grain, bool pale) {
   return pale ? 2.0 * whole - stone : stone;
 }
 
-// How far off the skirting of the nearest wall of its room is. Where the passage opens there is none, nor before the service door, where its leaf and all who come through it keep the floor clean.
+// A passage that is lined has no skirting. One that is painted as the rooms are has theirs, right through.
+#if defined(LACQUER) || defined(SLATS)
+const bool LINED = true;
+#else
+const bool LINED = false;
+#endif
+// How far off the skirting of the nearest wall of its room is. Where a lined passage opens there is none, nor before the service door, where its leaf and all who come through it keep the floor clean.
 float toWall(vec2 q) {
   bool pair = uWalls[1].y > uWalls[1].x, further = pair && q.y < uWalls[1].w, open = pair && abs(q.x) < 1.1;
   vec4 room = uWalls[further ? 1 : 0];
   float far = min(min(q.x - room.x, room.y - q.x), min(open && !further ? 9.0 : q.y - room.z, open && further ? 9.0 : room.w - q.y));
+  if (!LINED && open && q.y < uWalls[0].z && q.y > uWalls[1].w) far = 1.1 - abs(q.x);
   vec2 on;
   float deep = atDoor(vec3(q.x, 0.0, q.y), on);
   return far < -0.02 ? 9.0 : far - ${f(SKIRT.thick)} + max(0.3 - deep, 0.0) * smoothstep(${f(LEAF.wide / 2 + LEAF.frame)}, ${f(LEAF.wide / 2 - 0.1)}, abs(on.x));
@@ -345,7 +352,15 @@ void laidFace(inout Face s, float grain, vec3 p, vec3 n, vec2 dx, vec2 dy, bool 
   vec2 line = strip(e, -gap, gap, w), mine = strip(e, gap, gap + bevel, w), next = strip(e, -gap - bevel, -gap, w);
   float seam = 1.0 - (1.0 - line.x) * (1.0 - line.y), side = min(1.0, max(mine.x + next.x, mine.y + next.y));
   if (SOILED && chip > 0.0 && out_ == turn) seam = max(seam, smoothstep(chip, 0.7 * chip, length(e)));
-  s.tone = mix(s.tone * (1.0 - 0.18 * side), WOOD ? mix(dirt, vec3(0.30, 0.28, 0.25), 0.6 * dull) : dirt * (1.25 - 0.4 * worn - 0.35 * way), seam);
+  float eased = 1.0 - 0.18 * side;
+  if (SMALL && near) {
+    // An eased edge faces the light from the middle of its room or away from it: one side of a joint is a hair lighter than the floor, and the other darker.
+    vec2 light = normalize(vec2(0.0, 0.5 * (p.z < uWalls[0].z ? uWalls[1].z + uWalls[1].w : uWalls[0].z + uWalls[0].w)) - p.xz + 1e-3);
+    eased = 1.0 - 0.10 * side + 0.32 * dot(out_ * (mine - next), vec2(dot(light, l.along), dot(light, across)));
+    // And the mop fills a joint in wood with dust here, and there it is open and dark.
+    if (WOOD) dirt = mix(dirt, vec3(0.26, 0.24, 0.21), 0.55 * smoothstep(0.35, 0.8, wave(dot(l.at, vec2(2.9, 31.0)) + 80.0 * some.y, l.one.x - l.one.y)));
+  }
+  s.tone = mix(s.tone * eased, WOOD ? mix(dirt, vec3(0.30, 0.28, 0.25), 0.6 * dull) : dirt * (1.25 - 0.4 * worn - 0.35 * way), seam);
   s.rough = mix(s.rough, 1.0, seam);
   s.f0 *= 1.0 - 0.9 * seam;
   // By the joints the mop leaves its grey behind, and the polish is worn off first.
