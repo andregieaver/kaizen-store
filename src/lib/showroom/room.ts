@@ -12,7 +12,7 @@ import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, GL
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, restraint, tooWeak } from "./pace";
-import { photoRoom } from "./photo-room";
+import { PHOTO_WAIT, photoRoom } from "./photo-room";
 import { begun } from "./programs";
 import type { Drawing } from "./programs";
 import { pictureLoader, sharpest } from "./pictures";
@@ -34,8 +34,6 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 const shortTurn = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 /** The photoreal picture at rest (D1080): the milliseconds it may take to finish, and how much longer one of its pictures takes than one on the move. */
 const PHOTO_REST = { time: 6000, dearer: 1.8 };
-/** How long a visitor at the door waits for the photoreal look once the ordinary one is there, in milliseconds: on some computers its programs take a minute. */
-const PHOTO_WAIT = 4000;
 // The door opens after a set time whatever is still to come (`showroom-room.tsx`), and never onto an empty page: a room nobody has seen yet is drawn
 // after so many milliseconds even where a program is not there, and the page stands still for that one.
 const MADE_WAIT = 9000;
@@ -484,6 +482,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     parts: () => (plan && labels ? { plan, shown, stickers, stickerMap, sign: labels.sign, signMap: letterMat.map, ink: lookOf(options).ink } : null),
     changed: () => invalidate(),
     first,
+    fresh: () => madeFrom === 0 && !glassAsked(),
     garden: { made: () => (gardenShown ? garden : null), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
     turning: () => {
       // What is on show is kept, for the other look to come in softly over it. Who does not see the room yet, is on the move or asked for less motion has that at once.
@@ -508,13 +507,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     },
     settled: () => readyIf(),
     walks: (picture) => {
-      if (options.quality !== "auto" || !drawable()) return true;
+      if (options.quality !== "auto" || (!photo.led() && !drawable())) return true;
       // With the fewest dots a walk has, which are a share of those at rest.
       const rest = ratioAt(LEVELS[photoRest()]) / renderer.getPixelRatio();
       const share = Math.min(1, paceFrom(0).share * rest);
       placeCamera();
       const took = quickestOf(renderer, () => picture(camera, eyeOpen, { share, thrift: true }));
-      draw(); // what the visitor sees goes on as it was
+      if (drawn) draw(); // what the visitor sees goes on as it was
       return !tooWeak(took, share / rest);
     },
     told: setup.onLight,
@@ -972,16 +971,17 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // the picture on show stays, and the page never stands still for them.
   let unmade = true; // something stands in the room that may have none yet
   let made: (() => boolean) | null = null; // whether those begun last are there
-  let madeFrom = 0; // when the first were begun: a garden that comes later must not put the first picture off again
+  let madeFrom = 0; // when the first were wanted: a garden that comes later must not put the first picture off again
   function begin() {
     unmade = false;
-    madeFrom ||= performance.now();
     if (aroundStale) paintSurroundings(); // a thing that reflects takes another program than one that does not
     made = begun(renderer, camera, drawings());
     for (const paints of unpainted.splice(0)) paints();
   }
   function drawable(): boolean {
     if (photo.on()) return true;
+    madeFrom ||= performance.now();
+    if (photo.leads()) return false;
     if (unmade) begin();
     if (made && !made() && (drawn || performance.now() - madeFrom < MADE_WAIT)) return false;
     made = null;
@@ -1109,7 +1109,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       const share = ratioAt(LEVELS[level]) / ratioAt(LEVELS[restLevel]);
       pace = paceFrom(share * Math.min(1, Math.sqrt(SMOOTH_DRAW / Math.max(1, took))));
       leaps = tooWeak(took, share);
-    }
+    } else if (tooWeak(alone * PHOTO_REST.dearer, ratioAt(LEVELS[level]) / ratioAt(LEVELS[photoRest()]))) photo.hopeless();
     if (garden) garden.group.visible = shown;
     recent = [];
     lastFrame = 0;
@@ -1514,7 +1514,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       whole = true;
       seenWhole();
       readyIf();
-      waited = window.setTimeout(() => readyIf(true), PHOTO_WAIT);
+      waited = window.setTimeout(() => readyIf(true), photo.led() ? 0 : PHOTO_WAIT); // it has been waited for already
     }
 
     // "Auto" gives up sharpness when the room stutters while it moves. When a step down does not make it

@@ -95,6 +95,8 @@ const ROUND_GAP = 250;
 const TURN = 40;
 const STANDS = 150;
 const WAITS = 1200;
+/** Whoever has the short programs of the look within so many milliseconds has its first long ones within some three seconds. */
+const QUICK = 500;
 /** The small picture of what a dull floor mirrors is written in whole numbers (glsl/dull.ts). */
 const PACKED = { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter } as const;
 
@@ -151,7 +153,7 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; options: RoomOptions; sharp: number; phone: boolean; calm: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Where the room has windows. */ garden: GardenSeen | null; /** Another light is on show already, and this one takes its place. */ again: boolean }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; options: RoomOptions; sharp: number; phone: boolean; calm: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Whether the room waits for this look, and nobody sees it meanwhile. */ leads: () => boolean; /** Where the room has windows. */ garden: GardenSeen | null; /** Another light is on show already, and this one takes its place. */ again: boolean }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
@@ -159,7 +161,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   };
   let gone = false;
   const plan = planFor(setup.phone);
-  const programs = keep(programsOf(renderer));
+  const programs = keep(programsOf(renderer, undefined, setup.leads));
 
   // ---------------------------------------------------------------- what every surface is drawn with
 
@@ -543,7 +545,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /**
    * Uses a program for the first time, for a single dot. Only then does the graphics card make its own code of it, and nothing new is shown
    * meanwhile: on a Mac for a second, when the look came on with all of its programs at once. So each is used by itself before the look needs
-   * it, and while the visitor stands still, if they do. The code is made for one kind of picture alone: this one is as the real ones are.
+   * it, and while the visitor stands still, if they do; who does not see the room yet need not be spared. The code is made for one kind of
+   * picture alone: this one is as the real ones are.
    */
   async function use(material: THREE.Material, lot: number) {
     const { DULL, STILL, MIRRORS } = (material as THREE.RawShaderMaterial).defines;
@@ -551,8 +554,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // What the room looks like from its middle has no smoothed edges (lookRound).
     for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [edges, 0] : [edges]) {
       const since = performance.now();
-      do await later(TURN);
-      while (!gone && performance.now() - walkedAt < STANDS && performance.now() - since < WAITS);
+      const stands = () => setup.leads() || performance.now() - walkedAt >= STANDS || performance.now() - since >= WAITS;
+      do await later(setup.leads() ? 0 : TURN);
+      while (!gone && !stands());
       if (gone) return;
       const into = new THREE.WebGLRenderTarget(1, 1, DULL ? PACKED : { type: THREE.HalfFloatType, samples });
       triangle.material = material;
@@ -561,7 +565,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       renderer.setRenderTarget(null);
       into.dispose();
       const done = fence(renderer);
-      while (!done()) await later(TURN / 2);
+      while (!done()) await later(setup.leads() ? 0 : TURN / 2);
     }
   }
   // One material for each program is kept for as long as the look is: whatever is hung later finds its own made.
@@ -1254,7 +1258,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       () => void (coming = null),
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
-  const passes = setup.first.then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const began = performance.now();
+  const passes = (setup.leads() ? Promise.resolve() : setup.first).then(() => programs.make([mix, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
+  const quick = Promise.race([passes.then(() => performance.now() - began < QUICK), later(QUICK).then(() => false)]);
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {
     const answer = await fetch(`${setup.light}/room.json`);
@@ -1266,12 +1273,17 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     kits.want(kind);
     return traced;
   }
-  const ready = (async () => {
+  const known = (async () => {
     // Light is added up in amounts finer than a screen's: without them there is no such look.
     if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float")) throw new Error("This graphics card cannot add light up");
-    const room = read();
+    return read();
+  })();
+  // A mirror floor or ceiling is half the room, and so is one polished till the room shows in it: the look waits for what is seen there, and has it from the first.
+  // So does a light that takes the place of another: what was mirrored does not go away for it.
+  const waits = () => setup.again || Boolean(kind.rays.floor || kind.rays.ceiling || kind.rays.walls);
+  const ready = (async () => {
     const lit = async () => {
-      const [{ size: side }] = await Promise.all([room, passes]);
+      const [{ size: side }] = await Promise.all([known, passes]);
       if (gone) return sizeKnown();
       // Over the sheet lies what each room looks like from its middle (lookRound): mixing the lights anew leaves that alone.
       mixed = keep(new THREE.WebGLRenderTarget(side, side + ROUND, { type: THREE.HalfFloatType, depthBuffer: false }));
@@ -1285,11 +1297,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       renderer.setRenderTarget(null);
       uniforms.uPlaster.value = bumps.texture;
     };
-    const walked = Promise.all([room, setup.first]).then(async () => {
+    const walked = Promise.all([known, setup.first]).then(async () => {
       await kits.made(kind, 0);
-      if (!setup.again && !kind.rays.floor && !kind.rays.ceiling && !kind.rays.walls) return;
-      // A mirror floor or ceiling is half the room, and so is one polished till the room shows in it: the look waits for what is seen there, and has it from the first.
-      // So does a light that takes the place of another: what was mirrored does not go away for it.
+      if (!waits()) return;
       await kits.made(kind, 1);
       there = 1;
       mirrored = () => 1;
@@ -1300,6 +1310,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   })();
 
   return {
+    /** Done once it is known which room the light was traced for (`fits`), which is long before it can be drawn. */
+    known,
+    quick,
+    /** Whether it is on only once it mirrors all it is to mirror, which takes programs that a computer is long about. */
+    waits,
     ready,
     /** Whether the room as it is hung now is the one this light was traced for. */
     fits: (room: LitRoom) => traced !== null && sameRoom(room, traced),
