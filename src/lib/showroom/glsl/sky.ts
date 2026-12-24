@@ -15,23 +15,10 @@ export const ASKEW = /* glsl */ `
 // No pane lies quite level, and the air shut in between two bends both, the one in and the other out: what they mirror bows towards their edges.
 vec3 askew(vec3 p, vec3 n, bool outer) {
   int i = abs(p.z - uRoof[1].y) < uRoof[1].w ? 1 : 0;
-  vec2 half_ = 0.5 * vec2(uRoof[i].z, i == 0 ? uPanes.x : uPanes.y), q = (p.xz - uRoof[i].xy + uRoof[i].zw) / half_, many = floor(0.5 * q);
-  q -= 2.0 * many + 1.0;
-  q = (outer ? 0.004 : -0.003) * q * (1.0 - q * q) / max(half_, 0.2) + 0.014 * specks(many, 20 + 2 * i + int(outer)) - 0.007;
+  vec2 size = vec2(uRoof[i].z, uPanes[i]), q = (p.xz - uRoof[i].xy + uRoof[i].zw) / size, many = floor(q);
+  q = 2.0 * (q - many) - 1.0;
+  q = (outer ? 0.008 : -0.006) * q * (1.0 - q * q) / size + 0.014 * specks(many, 20 + 2 * i + int(outer)) - 0.007;
   return normalize(n + vec3(q.x, 0.0, q.y));
-}
-`;
-
-/** What stands in the roof between the ceiling and the glass: the plaster of the well, and the metal of the bars. By day the light comes from over it all. */
-export const ALOFT = /* glsl */ `
-// The well is brightest at the glass, and loses half of that on the way down.
-void wellFace(inout Face s, vec3 p) { if (uSunLit.g > 0.0) s.tone *= 1.0 - 0.5 * smoothstep(0.06, 0.3, uHigh.x - p.y); }
-// Bars bought black are of anthracite paint, a little brown, with dust on it: one as black as the lamps under it would stand against the sky like a hole. Their sides are lit as the well is,
-// most of all the edge right under the glass; what looks down has only the light of the room.
-void barFace(inout Face s, vec3 p, vec3 n) {
-  if (s.tone.g < 0.3) s.tone = vec3(0.058, 0.052, 0.045);
-  float down = uHigh.x - p.y;
-  if (abs(n.y) < 0.5 && uSunLit.g > 0.0) s.tone *= 1.25 - 0.7 * smoothstep(0.01, 0.09, down) + 0.6 * step(down, 0.01);
 }
 `;
 
@@ -50,8 +37,7 @@ export const SKY = /* glsl */ `${LATE}
 vec3 skyAt(vec3 d) {
   if (uSunLit.g <= 0.0) return lateSky(d);
   vec2 at = normalize(d.xz + 1e-5) * min(acos(clamp(d.y, 0.0, 1.0)) * ${f((SKY_SIDE / 2 - 0.5) / SKY_WIDE)}, ${f(SKY_SIDE / 2 - 0.5)});
-  vec3 t = exp2(textureLod(uSkyLow, (at + vec2(${f(SKY_SIDE / 2)}, ${f(SHARED[1] - SKY_SIDE / 2)})) / vec2(${f(SHARED[0])}, ${f(SHARED[1])}), 0.0).rgb);
-  return mix(t, vec3(0.98, 1.0, 1.02) * dot(t, vec3(0.2126, 0.7152, 0.0722)), uHaze) * uSkyLit;
+  return exp2(textureLod(uSkyLow, (at + vec2(${f(SKY_SIDE / 2)}, ${f(SHARED[1] - SKY_SIDE / 2)})) / vec2(${f(SHARED[0])}, ${f(SHARED[1])}), 0.0).rgb) * uSkyLit;
 }
 `;
 
@@ -123,8 +109,7 @@ vec3 cloudySky(vec3 d) {
   // How much was measured by its colour. By day a cloud is twice as bright as the blue behind it, so where it looks half white it hides no more than a third.
   if (!late) much /= 2.0 - much;
   for (int k = 0; k < 2; k++) {
-    float a = k == 0 ? much.x : much.y, l = k == 0 ? light.x : light.y, h = k == 0 ? deep.x : deep.y;
-    if (a < 0.003) continue;
+    float a = much[k], l = light[k], h = deep[k];
     if (late) {
       vec3 cloud = to * (dot(uSkyLit, vec3(0.3333)) * vec3(0.86, 0.96, 1.18) * (0.7 + 0.55 * exp2(1.4 * l)) + uAfter * (0.05 + 0.22 * exp2(2.0 * l) * (1.0 - 0.8 * smoothstep(0.35, 0.95, h))));
       c = mix(c, cloud, 0.6 * a);
@@ -139,19 +124,18 @@ vec3 cloudySky(vec3 d) {
   if (late) return c * (1.0 - givesBack(d.y)) / 0.85;
   // The sun itself, and the haze it lights.
   float bare = (1.0 - much.x) * (1.0 - much.y);
-  c += vec3(1.0, 0.96, 0.88) * (2.0 * exp((toSun - 1.0) * 260.0 / (0.28 + 6.0 * uHazy)) + 1500.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);
+  c += vec3(1.0, 0.96, 0.88) * (2.0 * exp((toSun - 1.0) * 260.0 / (0.28 + 6.0 * uHazy)) + 110.0 * smoothstep(0.999985, 0.99999, toSun)) * (0.15 + 0.85 * bare);
   return c * uSkyLit;
 }
-// And by day as a photograph of the room has it, through a place on an opening. c: the sky there; at: where it is, from the opening's middle (0) to its edges (1).
+// And by day as a photograph of the room has it, through the glass. c: the sky there.
 // Two panes, four faces: a look that slants meets more of the room in them and less of the sky. What it meets is the well, bright with day; a steep one meets the floor.
 // A camera open for the room would show all of it as one white. Who photographs rooms lays a second picture into the roof, taken darker: the brighter the sky, the more it is held back. held: to how
-// much of what it was. And no opening is of one white: towards the sun the clouds are thinner and the dust on the glass lights up, and away from it there still is a little sky to be seen.
-vec3 daySeen(vec3 c, vec3 d, vec2 at, out float held) {
-  float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
-  c = min(c, vec3(200.0)) * uBare * past + max(1.5 - 1.2 * abs(d.y), 0.4) * (1.0 - past) * uUsual * vec3(1.0, 0.99, 0.96);
-  float bright = max(c.r, max(c.g, c.b)) * uShows / 0.8;
-  held = pow(1.0 + bright * bright, -0.3);
-  return c * held * exp2(0.3 + 1.3 * dot(at, normalize(uSunWay.xz)));
+// much of what it was.
+vec3 daySeen(vec3 c, vec3 d, out float held) {
+  float low = max(1.0 - d.y, 0.0), past = pow(1.0 - 0.96 * pow(low, 5.0), 4.0);
+  c = c * uBare * past + (0.3 + 1.2 * low) * (1.0 - past) * uUsual;
+  held = pow(1.0 + uShows * uShows * c.g * c.g / 0.64, -0.3);
+  return c * held * 1.23;
 }
 `;
 
@@ -264,8 +248,9 @@ ${ON_GLASS}void main() {
   bool day = uSunLit.g > 0.0;
   float held = 1.0;
   vec3 c = cloudySky(d);
-  // No pane lets through quite what the next one does: one was cleaned last week, and one is newer than the others.
-  if (day) c = daySeen(c, d, vAside / vHalf.xy, held) * mix(vec3(1.0), vec3(0.80, 0.83, 0.855), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), 23.0)));
+  // No opening is of one white: towards the sun the clouds are thinner and the dust on the glass lights up, and away from it there still is a little sky to be seen.
+  // And no pane lets through quite what the next one does: one was cleaned last week, and one is newer than the others.
+  if (day) c = daySeen(c, d, held) * exp2(1.3 * dot(vAside / vHalf.xy, normalize(uSunWay.xz))) * mix(vec3(1.0), vec3(0.80, 0.83, 0.855), speck(vec3(floor((vAside + vHalf.xy) / vHalf.xz), 23.0)));
   float room = uUsual * uHeld * uHeld;  // the light of the room that comes up here
   float wide = max(fwidth(vAside.x) + fwidth(vAside.y), 0.0005), leaf = leafAt(vAside, 0.5 * wide);
   // Lit from below they would be stripes across a dark sky.

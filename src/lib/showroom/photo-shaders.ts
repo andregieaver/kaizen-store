@@ -16,7 +16,7 @@ import { PAINT, RELIEF_STUFFS } from "./glsl/paint";
 import { PASSAGE } from "./glsl/passage";
 import { RAYS } from "./glsl/rays";
 import { ROUND_FRAGMENT as ROUNDED, ROUND_SEEN } from "./glsl/round";
-import { ALOFT, ASKEW, SKY } from "./glsl/sky";
+import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
@@ -50,6 +50,7 @@ uniform vec4 uRoof[2];               // the opening in each room's ceiling: its 
 uniform vec2 uPanes;                 // how long a pane of each is
 uniform vec4 uRim;                   // how much of each side of an opening the sun does not come past: left, right, far, near
 uniform vec4 uBars;                  // what the bar down its middle keeps from it, from and to, and what each bar across does
+uniform vec4 uAloft;                 // the bars' paint beside the lamps' metal, and how much more light their upper edge has
 uniform vec2 uHigh;                  // how high the roof's glass lies, and the ceiling
 uniform vec4 uWalls[2];              // each room's walls: left, right, far, near
 // Whether this is one of the pictures at rest or the walk's. Each has programs of its own: what only the other needs is left out before they are made.
@@ -97,7 +98,7 @@ ${RAYS}${WINDOWS}${DOOR}${STRAIGHT}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
 // How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
 vec3 bleach(vec3 tone) { return 0.4 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
-${FLOOR}${PAINT}${ROUND_SEEN}${WOOD}${HEADS_FACE}${CLOTH}${ALOFT}
+${FLOOR}${PAINT}${ROUND_SEEN}${WOOD}${HEADS_FACE}${CLOTH}
 // What a surface is by its colour, shine and glass alone.
 Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a, uFine[stuff].x, n); }
 // What a surface is made of, at a place on it. at: the place in its own pattern. wide: how much of it one look covers, in metres. near: it is looked at, not met by a ray, so its
@@ -110,10 +111,14 @@ Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   Face s = plainFace(stuff, n);
   if ((UNDER || MET) && stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
-  else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) { paintFace(s, stuff, p, n, wide); if (p.y > uHigh.y + 0.001) wellFace(s, p); }
+  else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) paintFace(s, stuff, p, n, wide);
   else if (MET && stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
   else if ((THING || MET) && stuff == ${id("plate")}) plateFace(s, at, wide);
-  else if ((THING || MET) && stuff == ${id("metal")}) { metalFace(s, p, n, at, wide); if (p.y > uHigh.y) barFace(s, p, n); }
+  else if ((THING || MET) && stuff == ${id("metal")}) {
+    // The bars under the roof's glass: by day the light comes from over them, and their edge right under it is the lightest.
+    if (p.y > uHigh.y) s.tone *= uAloft.rgb * (1.0 + uAloft.w * exp(30.0 * (p.y - uHigh.x)));
+    else metalFace(s, p, n, at, wide);
+  }
 #ifdef BENCHES
   else if ((THING || MET) && stuff == ${id("seat")}) seatFace(s, p, n, wide, near);
   else if ((THING || MET) && stuff == ${id("steel")}) steelFace(s, p);
@@ -533,7 +538,7 @@ void main() {
       vec3 beyond = vec3(0.0);
 #ifdef MIRRORS
       if (mirrored) {
-        if (stuff == ${id("pane")}) beyond = skySeen(q, d);
+        if (stuff == ${id("pane")}) beyond = skySeen(d);
 #ifdef GARDEN
         else beyond = gardenSeen(q, d, shown);
 #endif
