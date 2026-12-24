@@ -61,6 +61,9 @@ const float uRest = 1.0, uMirrored = 1.0;
 const float uRest = 0.0;
 uniform float uMirrored;             // how much of what a surface mirrors is seen in it, over the light around: the programs that look for it come later, and it comes in softly
 #endif
+#if defined(MIRRORS) && (defined(DULL) || defined(GLOSS) && !defined(STILL))
+#define BEADS                        // on a walk it shows a mirror ceiling, and in that the strips on the ledge (mirror.ts)
+#endif
 // A room is drawn by several programs, each for some of what it is made of (photo-kinds.ts). What only the others draw is ruled out here, and with it all that hangs on it falls away
 // before a program is made. MATT: no ray goes on from what it draws. On a walk that is most of a room, since what a dull thing mirrors is blurred to the light around it; and such a
 // program is made in a tenth of the time that one takes which follows rays.
@@ -548,6 +551,9 @@ void main() {
     vec3 q = vPlace, fn = faces, flat_ = N, light = L, got = vec3(0.0);
     int stuff = OF, work = own, next = -1;
     float cone = wide, most = 0.0, lost = 0.0;
+#ifdef BEADS
+    bool beads = false;  // it comes down on the ledge under a mirror ceiling, and has been told of the strips there
+#endif
 #ifndef MATT
     if (!first) {
       q = from + d * met.far;
@@ -566,6 +572,10 @@ void main() {
       // In a poured floor all is the paler the further it is from it, and bare metal has its veil.
       if (mirrored && shown < 2) lost = SILVERED && shown == 0 ? palesOf(met.far) : MILKY;
       if (mirrored) off = reach;
+#endif
+#ifdef BEADS
+      beads = mirrored && d.y < 0.0 && from.y > uHigh.y - 0.01 && (stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("strip")});
+      if (beads && !again) sum += through * stripsSeen(from, d, vec2(wide + (reach - met.far) * uDot, uDot));
 #endif
       fn = normalize(met.n);
       if (dot(fn, d) > 0.0) fn = -fn;
@@ -622,6 +632,9 @@ void main() {
       // A strip seen in lacquer is still many times as bright as paper, and glares through the lens as one that is seen itself does.
       if (stuff == ${id("strip")}) { got *= taped(met.st - 0.5, cone); if (!glass) lines += 5.0 * through.g * takes * (1.0 - dusty); }
       got = (1.0 - star) * mix(got, around, silver >= 0 ? 0.0 : max(lost, dusty));
+#ifdef BEADS
+      if (beads) got = around;
+#endif
       sum += through * takes * got;
       if (!by) break;
       there = false;
