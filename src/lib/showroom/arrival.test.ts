@@ -48,7 +48,7 @@ function first(plan: HangingPlan, on: Screen) {
   if (seen.roof > 0.01) out.push(`the roof window takes ${seen.roof.toFixed(3)}`);
   if (seen.ceiling > 0.16) out.push(`the ceiling takes ${seen.ceiling.toFixed(3)}`);
   if (seen.glass > 1 / 3) out.push(`the garden takes ${seen.glass.toFixed(3)}`);
-  return { ...seen, lead: look.lead, faults: out };
+  return { ...seen, lead: look.lead, off: Math.hypot(work.x - look.x, work.z - look.z), faults: out };
 }
 
 describe("what fills a picture", () => {
@@ -66,9 +66,12 @@ describe("what fills a picture", () => {
     expect(seen.floor).toBeCloseTo((810 - middle - HANGING.eyeHeight * metre) / 810, 4);
     expect(seen.ceiling).toBeCloseTo((middle - (4 - CEILING.edge - HANGING.eyeHeight) * metre) / 810, 4);
     expect(seen.works).toBeCloseTo((2 * metre * metre) / (1440 * 810), 2);
-    expect(seen).toMatchObject({ first: seen.works, cut: false, sides: false, roof: 0, way: 0, reveal: 0, glass: 0 });
+    expect(seen).toMatchObject({ first: seen.works, cut: false, sides: false, corner: false, roof: 0, way: 0, reveal: 0, glass: 0 });
     // Looking the other way the opening is overhead, from 5.34 m behind the wall seen to 3.34 m before it.
     expect(filled(plan, wide, { x: 0, z: -6.9, yaw: Math.PI }, WIDE).roof).toBeGreaterThan(0.02);
+    // The room's corner counts where it is seen to stand on the floor: from six metres, and not from two.
+    expect(filled(plan, wide, { x: 16, z: -1, yaw: -0.4 }, WIDE).corner).toBe(true);
+    expect(filled(plan, wide, { x: 18.8, z: -5, yaw: -0.4 }, WIDE).corner).toBe(false);
   });
 });
 
@@ -77,17 +80,25 @@ describe("what a visitor sees first (D1080)", () => {
     for (const on of [WIDE, PHONE]) {
       const seen = first(plan, on);
       expect(seen.faults).toEqual([]);
-      // Works take a twelfth of the picture, or not much less; where there are only two, one in each room, half of that.
-      expect(seen.works).toBeGreaterThan(name.startsWith("two") ? 0.04 : 0.06);
+      // Works take a twelfth of the picture, or not much less; small ones in a low room half of that, and one in each of two rooms a little less again.
+      expect(seen.works).toBeGreaterThan(name.startsWith("two") ? 0.02 : ["tiles", "below"].includes(name) ? 0.04 : 0.06);
+      // There is floor before the visitor, but where one small print hangs beside a passage: from as far off as that takes it is lost on its wall.
+      if (!name.startsWith("two small")) expect(seen.floor).toBeGreaterThan(0.025);
+      // On either side is something to look at.
+      expect(seen.sides || seen.corner).toBe(true);
     }
   });
 
   it("is, where each of two rooms has one work, the first beside the passage and the other one through it", () => {
     const plan = planHanging([{ w: 0.773, h: 1.14 }, { w: 0.773, h: 1.14 }], { rooms: 2 });
     const [wide, upright] = [first(plan, WIDE), first(plan, PHONE)];
-    expect(wide).toMatchObject({ lead: 0, sides: true, faults: [] }); // both whole
-    expect(upright).toMatchObject({ lead: 0, faults: [] }); // the first, and the way to the other
-    for (const seen of [wide, upright]) expect(seen.way).toBeGreaterThan(0.1);
+    expect(wide).toMatchObject({ lead: 0, sides: true, corner: true, faults: [] }); // both whole, and the room they are in
+    expect(wide.way).toBeGreaterThan(2 * wide.reveal); // the way through, and not the passage's sides
+    // An upright picture has no room for both: the first alone beside its corner, and nothing of the passage.
+    expect(upright).toMatchObject({ lead: 0, sides: false, corner: true, way: 0, reveal: 0, faults: [] });
+    for (const seen of [wide, upright]) expect(seen.floor).toBeGreaterThan(0.025);
+    expect(wide.off).toBeGreaterThan(5);
+    expect(upright.off).toBeGreaterThan(4);
     // Two too wide for that wall: the first hangs on another, and is seen alone.
     const large = planHanging([{ w: 1.64, h: 1.24 }, { w: 1.64, h: 1.24 }], { rooms: 2 });
     for (const on of [WIDE, PHONE]) expect(first(large, on)).toMatchObject({ lead: 0, faults: [] });

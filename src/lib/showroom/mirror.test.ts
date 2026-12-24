@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { SHOWROOM_WORKS_MAX } from "../showroom-choices";
-import { BOUNCES, MIRROR, PLATES, platesLaid, ROUGH, WAVES } from "./glsl/mirror";
+import { BOUNCES, FRAMED, LEAN, MIRROR, PLATES, platesLaid, ROUGH, WAVES } from "./glsl/mirror";
 import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom } from "./light-map";
@@ -100,10 +100,11 @@ describe("a mirror ceiling", () => {
   });
 });
 
-describe("the panes of a mirror ceiling", () => {
+describe("the cassettes of a mirror ceiling", () => {
   it("are laid out so that none is cut to a sliver at a wall", () => {
     const choices: RoomChoices = { frames: "black", passage: "none", floor: "mirror", ceiling: "mirror" };
-    for (const [works, rooms, least] of [[WORKS.slice(0, 1), 1, 0.6], [WORKS.slice(0, 3), 1, 0.6], [WORKS, 1, 0.6], [MANY, 2, 0.3]] as const) {
+    // The least that is left of one at a wall, as a share of its size: half of it, and a quarter where two rooms share the joints.
+    for (const [works, rooms, least] of [[WORKS.slice(0, 1), 1, 0.45], [WORKS.slice(0, 3), 1, 0.45], [WORKS, 1, 0.45], [MANY, 2, 0.24]] as const) {
       const { plan } = room({ ...choices, passage: rooms > 1 ? "slats" : "none" }, [...works]);
       expect(plan.rooms).toHaveLength(rooms);
       const { walls } = roofNumbers(plan.rooms, SUN_WAY);
@@ -112,11 +113,46 @@ describe("the panes of a mirror ceiling", () => {
         for (const wall of walls.slice(0, rooms)) {
           for (const [at, way] of [[wall[2 * axis], 1], [wall[2 * axis + 1], -1]]) {
             const joints = Array.from({ length: 200 }, (_, i) => laid[axis] + (i - 100) * PLATES[axis]);
-            expect(Math.min(...joints.map((one) => way * (one - at)).filter((off) => off > -1e-6))).toBeGreaterThan(least);
+            expect(Math.min(...joints.map((one) => way * (one - at)).filter((off) => off > -1e-6))).toBeGreaterThan(least * PLATES[axis]);
           }
         }
       });
     }
+  });
+});
+
+describe("polished metal overhead", () => {
+  // From a work's middle up to the ceiling, about.
+  const UP = 2;
+
+  it("breaks what is mirrored across a joint by a finger's breadth, and softens it until a label cannot be read", () => {
+    // Two cassettes side by side lean opposite ways: so far apart lie the two halves of a picture, at least and at most.
+    const [least, most] = [LEAN.least, LEAN.most].map((lean) => 2 * (2 * lean) * UP);
+    expect(least).toBeGreaterThan(0.008);
+    expect(most).toBeLessThan(0.03);
+    // A fifth of a degree is what a fitter leaves.
+    expect((Math.atan(LEAN.most) * 180) / Math.PI).toBeLessThan(0.25);
+    // No letter on a label is taller than four millimetres, no frame narrower than two centimetres: half of the light from there lies within so much on either side.
+    const soft = 2 * ROUGH.ceiling * UP;
+    expect(soft).toBeGreaterThan(2 * 0.004);
+    expect(soft).toBeLessThan(0.02);
+    // It is a mirror all the same: clearer than the floor, and broken by more than it is soft.
+    expect(ROUGH.ceiling).toBeLessThan(ROUGH.floor / 2);
+    expect(most).toBeGreaterThan(2 * soft);
+    // What hangs a hand's breadth under it is sharp.
+    expect(2 * ROUGH.ceiling * 0.1).toBeLessThan(0.001);
+  });
+
+  it("ends in a frame round the opening that is as wide as the paint knows it, and lies clear of all else that hangs there", () => {
+    const { plan } = room({ frames: "black", passage: "none", ceiling: "mirror" });
+    const [one] = plan.rooms;
+    const { roof, walls } = roofNumbers(plan.rooms, SUN_WAY);
+    expect(FRAMED).toBeGreaterThan(0.02);
+    // As far as the lamps' rail there is a mirror still.
+    expect(walls[0][1] - (roof[0][0] + roof[0][2] + FRAMED)).toBeGreaterThan(0.8);
+    // A second opening that is not there is told as one of no size, far outside: no frame lies about it in the room.
+    expect(roof[1]).toEqual([1000, 1000, 0, 0]);
+    expect(one.cx + one.x).toBeLessThan(900);
   });
 });
 

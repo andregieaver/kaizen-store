@@ -61,6 +61,9 @@ const float uRest = 1.0, uMirrored = 1.0;
 const float uRest = 0.0;
 uniform float uMirrored;             // how much of what a surface mirrors is seen in it, over the light around: the programs that look for it come later, and it comes in softly
 #endif
+#if defined(MIRRORS) && (defined(DULL) || defined(GLOSS) && !defined(STILL))
+#define BEADS                        // on a walk it shows a mirror ceiling, and in that the strips on the ledge (mirror.ts)
+#endif
 // A room is drawn by several programs, each for some of what it is made of (photo-kinds.ts). What only the others draw is ruled out here, and with it all that hangs on it falls away
 // before a program is made. MATT: no ray goes on from what it draws. On a walk that is most of a room, since what a dull thing mirrors is blurred to the light around it; and such a
 // program is made in a tenth of the time that one takes which follows rays.
@@ -68,6 +71,9 @@ uniform float uMirrored;             // how much of what a surface mirrors is se
 const bool SENDS = false;
 #else
 const bool SENDS = true;
+#endif
+#ifndef LAID
+#define LAID 0
 #endif
 #if defined(WALLS)
 const bool PAINTED = true, UNDER = false, HOLLOW = false, THING = false, GLOSSY = false, SILVERY = false, HUNG = false;
@@ -242,7 +248,6 @@ ${WORKS}
 ${BESIDE}
 #endif
 #if !defined(WORK) && defined(SLATS)
-uniform sampler2D uSlats;            // where the light of the passage's slats lies (rays.ts, farSlats)
 const float SLAT_WIDE = ${SLAT.wide.toFixed(4)}, SLAT_GAP = ${SLAT.gap.toFixed(4)}, SLAT_DEEP = ${SLAT.deep.toFixed(4)}, SLAT_NEXT = SLAT_WIDE + SLAT_GAP;
 // What part one of its dots has in what the slats' faces mirror, as far as they run together (much): the slats' sides and the cloth take as much of it
 // as the faces give up, so on the whole it stays the same from near to far.
@@ -250,20 +255,20 @@ float partOf(bool face, float much) { return (face ? 1.0 : much) * mix(1.0, SLAT
 // The passage's slats where several of them meet in one dot: what they come to together, or rings would run over them as the visitor walks.
 // How much of that is seen is returned; way: how the lining they make faces. L: the light on it.
 float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 way) {
-  bool over = p.y > uLining.z - 0.0005;
+  int lies = lining(p), k = int(slatOf(p)), side = 3 * lies;
+  bool over = lies == 2;
   way = over ? vec3(0.0, -1.0, 0.0) : vec3(p.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0);
   float slant = abs(V.z) / max(dot(V, way), 0.02), slats = wide * sqrt(1.0 + slant * slant) / SLAT_NEXT;
   float much = uRest > 0.5 ? smoothstep(0.42, 0.8, slats) : smoothstep(0.34, 0.52, slats);
   if (much <= 0.0) return 0.0;
-  int k = clamp(int(floor((p.z - uLining.x) / SLAT_NEXT + 0.5)), 0, int(uLining.w) - 1), side = over ? 6 : p.x > 0.0 ? 3 : 0;
-  float along = over ? 0.5 + 0.5 * p.x / (uLining.y + ${f(LIT.deep)}) : (p.y - ${f(LIT.high)}) / (uLining.z - ${f(2 * LIT.high)});
+  float along = clamp(over ? 0.5 + 0.5 * p.x / (uLining.y + ${f(LIT.deep)}) : (p.y - ${f(LIT.high)}) / (uLining.z - ${f(2 * LIT.high)}), 0.0, 1.0);
   vec4 front = texelFetch(uSlats, ivec2(k, side), 0), flank = texelFetch(uSlats, ivec2(k, side + (V.z > 0.0 ? 2 : 1)), 0);
   L = textureLod(uLight, front.xy + front.zw * along, 0.0).rgb;
   // The further round it is seen, the more of the slats' flanks and the less of the cloth between them.
   vec3 beside = textureLod(uLight, flank.xy + flank.zw * along, 0.0).rgb;
   // No slat is quite as light as the next, and by that a lining is known for wood from afar. A dot tells it as far as it does not hold too many of them.
-  float at = (p.z - uLining.x) / SLAT_NEXT, low = floor(at), far = over ? p.x + uLining.y : p.y;
-  vec3 own = mix(oakAfar(low, lining(p), far), oakAfar(low + 1.0, lining(p), far), clamp((at - low - 0.5) / slats + 0.5, 0.0, 1.0));
+  float at = (p.z - uLining.x) / SLAT_NEXT, low = floor(at), far = upSlat(p, lies);
+  vec3 own = mix(oakAfar(low, lies, far), oakAfar(low + 1.0, lies, far), clamp((at - low - 0.5) / slats + 0.5, 0.0, 1.0));
   sum = uTone[${id("slat")}].rgb * mix(textureLod(uOak, vec2(0.5), 12.0).rgb, own, 1.0 / max(slats, 1.0)) * (SLAT_WIDE * L + min(SLAT_DEEP * slant, SLAT_GAP) * beside) / SLAT_NEXT;
   return much;
 }
@@ -291,7 +296,7 @@ void main() {
   }
   bool window_ = ${is("window")}, pane = window_ || ${is("pane")};
   int silver = -1;
-  Plate plate = Plate(N, vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 0.0);
+  Plate plate = Plate(N, vec3(0.0), vec3(0.0), 0.0, 0.0);
   vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
   // What is looked at. Of a work its own parts tell what they are made of, below, and the small picture of dull mirrors is of the floor alone.
 #if defined(WORK) || defined(DULL)
@@ -307,9 +312,16 @@ void main() {
   Face s = Face(vec3(0.0), 0.0, 0.0, N);
   if (!SILVERY || silver < 0) {
     s = surface(OF, vPlace, N, vAt, wide, true);
+#ifdef MIRRORS
+    if (SILVERY && ${is("ceiling")} && uMirror[1].a > 0.5 && N.y < -0.5 && vPlace.y > uHigh.y - 0.002) framed(s, vPlace.xz, N, wide); else
+#endif
     if (${is("wall", "ceiling")}) paintNear(s, OF, vPlace, N, fwidth(vSpan), wide);
     else if (${is("floor")}) inAngle(s, vPlace.xz, wide);
     else if (${is("plate")}) plateNear(s, vPlace, N, vAt, wide);
+#ifdef SLATS
+    else if (${is("slat")}) slatNear(s, vPlace, N, vAt, wide);
+    if (${is("wall")}) beaded(s, vPlace, wide);
+#endif
 #ifdef BENCHES
     else if (${is("seat")}) seatNear(s, vPlace, N, wide);
     else if (${is("steel")}) steelNear(s, vPlace, N, wide);
@@ -457,7 +469,14 @@ void main() {
   if (${is("metal")}) others = inTube(OF, vPlace, N, vAt);
   if (${is("ceiling")}) others = overLamps(vPlace);
 #ifdef LACQUER
-  if (${is("lacquer")}) gloss = vec3(s.tone.g / uTone[OF].g);
+  if (${is("lacquer")}) {
+    gloss *= s.tone.g / uTone[OF].g;
+    // The walls' edges stand out before its panels by four millimetres, and those are seen in the last hand's breadth of each. That is less than a dot: a walk goes by before them, or black dashes would run
+    // along the end of the passage.
+#ifndef STILL
+    outward = 0.005;
+#endif
+  }
 #endif
 #ifdef SLATS
   vec3 whole = vec3(0.0);
@@ -511,7 +530,7 @@ void main() {
   if (!rays) return;
   outGleam = vec3(0.0);
 #endif
-  vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
+  vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
   float rough = max(s.rough, sqrt(plate.spreads)), f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
   // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it has a picture of the rooms. The passage's ceiling is satin, and never has one.
@@ -553,9 +572,12 @@ void main() {
 #endif
   {
     bool first = k == 0, there = !pane && !APART;  // there: something that light falls on
-    vec3 q = vPlace, fn = faces, flat_ = N, light = L, got = vec3(0.0);
+    vec3 q = vPlace, fn = faces, flat_ = ${is("slat")} ? faces : N, light = L, got = vec3(0.0);
     int stuff = OF, work = own, next = -1;
     float cone = wide, most = 0.0, lost = 0.0;
+#ifdef BEADS
+    bool beads = false;  // it comes down on the ledge under a mirror ceiling, and has been told of the strips there
+#endif
 #ifndef MATT
     if (!first) {
       q = from + d * met.far;
@@ -570,9 +592,14 @@ void main() {
       // On the move there is one straight ray: a dull surface's mirror picture is let go the further away what it shows is, towards the light around.
       lost = uRest < 0.5 && soft > 0.05 && !APART ? 1.0 - exp(-reach * soft * 7.0) : 0.0;
 #ifdef MIRRORS
-      // In a poured floor all is the paler the further it is from it.
-      if (SILVERED && mirrored && shown == 0) lost = palesOf(met.far);
+      if (k == 1 && plate.soft > 0.4) most = 0.6 * uUsual;
+      // In a poured floor all is the paler the further it is from it, and bare metal has its veil.
+      if (mirrored && shown < 2) lost = SILVERED && shown == 0 ? palesOf(met.far) : MILKY;
       if (mirrored) off = reach;
+#endif
+#ifdef BEADS
+      beads = mirrored && d.y < 0.0 && from.y > uHigh.y - 0.01 && (stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("strip")});
+      if (beads && !again) sum += through * stripsSeen(from, d, vec2(wide + (reach - met.far) * uDot, uDot));
 #endif
       fn = normalize(met.n);
       if (dot(fn, d) > 0.0) fn = -fn;
@@ -586,13 +613,16 @@ void main() {
         if (more >= 1.0 - takes) break;
       }
       // Black lacquer shows a room almost as sharp as a mirror does. Only another panel seen in it has edges nobody misses, and what that one mirrors would be lost there.
-      // At rest, too, a look by way of the floor takes in as much as lies between one of all the looks and the next: so what is soft in it is smooth, not a crowd of dots.
-      // On a walk the small picture of the floor is blurred as a whole, so there a look is as thin as a dot.
-      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (APART && SILVERED || uRest > 0.5 && !(SILVERED && mirrored) ? 0.0 : met.far * rough * rough * 1.6);
-      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && (uRest < 0.5 || SILVERED && mirrored) && !again && !uThrift ? insideOf(met, q, d, mirrored ? cone : wide + reach * uDot, past) : 1.0;
+      // At rest, too, a look by way of a mirror takes in as much as lies between one of all the looks and the next: so what is soft in it is smooth, not a crowd of dots.
+      // So does one in the small picture of a mirror floor, or its edges would shift when the visitor stops. In the ceiling they are as sharp on a walk as the dots are.
+      cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 && !mirrored ? 0.0 : met.far * rough * rough * (APART && SILVERED ? 0.8 : 1.6));
+#if defined(MIRRORS) || !defined(STILL)
+      // At rest a room without a mirror has two hundred looks for each edge, and no need to be told how much of a dot it takes.
+      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && (uRest < 0.5 || mirrored) && !again && !uThrift ? insideOf(met, q, d, mirrored && (APART || uRest > 0.5) ? cone : wide + reach * uDot, past) : 1.0;
       // What stands on a mirror ends in its own image: there is no going by between the two, nor back out from under it.
       if (met.far < 8.0 * (wide + reach * uDot) || abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
       by = takes < 1.0;
+#endif
       there = stuff != ${id("pane")} && stuff != ${id("window")};
     }
 #endif
@@ -629,6 +659,9 @@ void main() {
       // A strip seen in lacquer is still many times as bright as paper, and glares through the lens as one that is seen itself does.
       if (stuff == ${id("strip")}) { got *= taped(met.st - 0.5, cone); if (!glass) lines += 5.0 * through.g * takes * (1.0 - dusty); }
       got = (1.0 - star) * mix(got, around, silver >= 0 ? 0.0 : max(lost, dusty));
+#ifdef BEADS
+      if (beads) got = around;
+#endif
       sum += through * takes * got;
       if (!by) break;
       there = false;
@@ -713,13 +746,19 @@ void main() {
           bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
 #if defined(MIRRORS) || defined(LACQUER) && defined(GLOSS)
           // A dull floor in black lacquer or in a mirror shows on a walk, too, how light it is where its look goes: a single straight ray would find one spot of that.
-          bool laid = uRest < 0.5 && stuff == ${id("floor")} && o.rough > 0.1;
+          // Which of the two a floor has is told by what floor it is: by how it is polished here and there it had both, one beside the other, and dark dashes swam in the light one.
+          bool laid = uRest < 0.5 && stuff == ${id("floor")} && uTone[stuff].a > 0.1;
+          vec3 start_ = q, on_ = reflect(d, fn);
+#ifdef LACQUER
+          // Between black panels that look goes on to what stands beyond the passage's mouth. The light beside such a place is no measure for it: lit strips lie along its foot.
+          if (laid && q.z < uDoor.z && q.z > uDoor.w) start_.z = on_.z < 0.0 ? uDoor.w - 0.005 : uDoor.z + 0.005;
+#endif
 #ifdef MIRRORS
           // And matt paint has its faint bloom in a mirror as it has beside it.
-          vec3 on_ = laid ? d * vec3(1.0, -1.0, 1.0) : reflect(d, o.n) + 0.14 * o.n;
-          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(q, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, max(-dot(o.n, d), 0.0));
+          if (!laid) on_ = reflect(d, o.n) + 0.14 * o.n;
+          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(start_, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, max(-dot(o.n, d), 0.0));
 #else
-          if (laid) rad += roundSeen(q, d * vec3(1.0, -1.0, 1.0), 0.0, 0.7 * light) * sends(o.f0, o.rough, -d.y);
+          if (laid) rad += roundSeen(start_, on_, 0.0, 0.7 * light) * sends(o.f0, o.rough, -d.y);
 #endif
           plain = plain || laid;
 #endif
@@ -832,7 +871,7 @@ void main() {
       if (uRest > 0.5) h = facet(v, n, rough, r, w);
       d = reflect(-v, h);
       if (dot(d, n) <= 0.0) break;
-      // What is told round is built of flat pieces: no ray starts out into the one it leaves, where it would find nothing but the dark inside.
+      // What is told round is built of flat pieces: no ray starts out into the one it leaves, where it would find nothing but the dark inside. From the edge of a slat it may: there it goes down between two of them.
       d = normalize(d + flat_ * max(0.02 - dot(d, flat_), 0.0));
       if (!handed) through *= uRest > 0.5 ? fresnel(f0, max(dot(v, h), 0.0)) * w : vec3(sent);
 #endif
@@ -957,13 +996,12 @@ void main() {
 #ifdef MIRRORS
   float high = uIn == 0 ? 0.0 : uHigh.y;
   if (uIn >= 0) {
-    // As the mirror they are seen in lies there, and as much deeper as its glass is thick.
+    // As the mirror they are seen in lies there.
     vec3 n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), on = mix(uEye, vec3(p.x, 2.0 * high - p.y, p.z), (uEye.y - high) / (uEye.y + p.y - 2.0 * high));
     // At rest they stray from picture to picture as all else does that is seen in it (0: on the move).
     vec2 lean = slopeOf(uIn, on.xz) + strays(uFrame > 0.0 ? uIn == 0 ? ROUGH_FLOOR : ROUGH_CEILING : 0.0, alike(uFrame));
     vec3 leans = n + vec3(lean.x, 0.0, lean.y);
-    float c = abs(normalize(uEye - on).y);
-    p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans + aside(uIn, c) * c * n;
+    p.xyz -= 2.0 * dot(p.xyz - on, leans) * leans;
   }
 #endif
   gl_Position = projectionMatrix * viewMatrix * p;

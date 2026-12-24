@@ -103,13 +103,17 @@ designs come later.
   black (`LID` in `glsl/wood.ts`). As lacquer it showed whoever stood in a room the work on the far wall once more, upside down over itself, and looked like a house built wrong.
 - **The photoreal look's floors** (D1080, `src/lib/showroom/glsl/floor.ts`). Oak boards, herringbone (blocks of 7 by 42 cm), marble, dark limestone and
   chequered tiles are laid piece by piece in the shader: each board, slab or tile takes a place of its own in one scan, turned its own way, and has a shade of
-  its own, and nothing repeats in two rooms. One coat of finish lies over them all, on wood two fifths smoother than its
-  slider alone says: a doorway or a work stands in it so that one can name it, and since no two pieces lie quite level its edge is broken a hair at their joints. No two
+  its own, and nothing repeats in two rooms. One coat of finish lies over them all, on wood half as rough as its
+  slider alone says and on polished stone a little less rough: a doorway or a work stands in it so that one can name it, and since no two pieces lie quite level, and boards are cupped, its edge is broken a hair at their joints.
+  At rest all dots stray alike within a picture, but for a hair: each by its own chance they left the soft image like sandpaper, and shared out among sixteen neighbours like a weave. A floor seen flat is
+  veiled by what it mirrors, so from three metres on boards and grain keep more of their contrast than close by; measured in photographs, theirs is twice what ours was.
+  The marble has eight pictures of slabs, and one is met five times in a look, so each slab bends the veins its own way and has them at a size of its own. No two
   showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, a hue that wanders a little, a hairline
   crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls (how far off a wall is, `toWall()`, runs on across the opening in it: a step there drew a straight line over every floor); close by the clouds fade and, while the visitor
-  stands still, there are sand, a scratch or two and pores of one to four millimetres. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
+  stands still, there are sand and gravel, thick where the slab dried last, a net of hairline cracks, a scratch or two, pores of one to four millimetres and somewhere a spot of paint. Whatever is dealt
+  out by cells (a stone, an arc of the trowel) ends within its own cell: cut off at the border it drew a straight edge. Each of two rooms is poured by itself: its scan starts elsewhere and lies another way
   round, and its cuts share that room out. The walls, the dark panel of a passage and the works stand in every floor but the mirror as tall soft shapes: a finish lies
   in waves, so it strays what it mirrors about two times further up and down than aside (`TALL`, which the rays at rest, the lamps' gleam and the walk's gathering all go by). The
   tracer knows the floor's colour alone, so every pattern comes to 1 on average (`floor.test.ts`) and the owner's colour stays what bounces.
@@ -144,8 +148,9 @@ designs come later.
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
   look's garden: by day as bright as a camera set for the room has it, its leaves broken up into leaves of their true size, softer and paler the further off they stand.
 - **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from mirror to
-  mirror, up to seven times, and only in rooms that have one. The ceiling is clear silvered glass, 4 mm thick, whose upper face gives a second, faint image, in panes
-  laid so that none at a wall is a sliver (`platesLaid()`). The floor is dark stone poured in one go under a clear coat: people took one that threw back all it was shown for the room's own picture upside down, and
+  mirror, up to seven times, and only in rooms that have one. The ceiling is of cassettes of polished aluminium, 60 by 120 cm,
+  laid so that none at a wall is a sliver (`platesLaid()`), each a hair out of true and a little bent, so that a work mirrored across a joint is broken there as in a lift. They are wiped, not clear, and end in a flat white
+  frame round the roof's opening, painted by the shader (`framed()`): judges took the clear glass it was first for a fault, the image cut off in the air. The floor is dark stone poured in one go under a clear coat: people took one that threw back all it was shown for the room's own picture upside down, and
   one laid in slabs for a drawing, so it has no joints. It mirrors a third of the light at one's feet and nearly all of it far off (`coatOf()`, `COATED` in `photo-look.ts`), and under the coat lie the stone's own light,
   in soft clouds a step or two wide, and the shadows on it (`stoneOf()`). What stands on the floor is sharp and clear in it; all is softer and paler the further it is from it (`ROUGH`, `HAZE`), and what is straight swims a little (`WAVES`).
   At rest the dots of four rows and columns look aside sixteen ways, others in each picture, and each look takes in as much as lies between it and the next, so that softness shows neither as grain nor as strokes.
@@ -182,7 +187,8 @@ designs come later.
 - **The lens** (D1080, `lensFor()` in `hanging.ts`) is one for both looks, or the room would jump as one turns into the other: 42 degrees high on every
   wide screen, higher on an upright one, up to 72 on a phone's. Judges gave the same view of a white room 50 of 100 at 50 degrees and 88 at 42.
 - **What a visitor sees first** (D1080, `arrival.ts`) is a work near by with its wall running on, never the room square on from its middle. Places before every work are compared by what
-  fills the picture: works on both sides of it and the way to the second room are for a place; a roof window over a hundredth and a ceiling over a sixth rule it out.
+  fills the picture: works on both sides of it, or else a work and a corner of the room, floor before the visitor and, on a wide screen, the way to the second room are for a place, and so is
+  a metre of air round it; a passage's sides seen from near are against it. A roof window over a hundredth and a ceiling over a sixth rule it out. An upright picture has no room for a doorway beside a work.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
