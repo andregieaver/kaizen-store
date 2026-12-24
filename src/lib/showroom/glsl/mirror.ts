@@ -37,8 +37,8 @@ export const ROUGH = { floor: 0.003, ceiling: 0.0012 };
  */
 const WALKED = 0.003;
 /** How thick the film lies that a mop leaves, and how thick a mark: as the share of a look straight down that ends in it. The flatter one looks, the more of it there is in the way. */
-const FILM = 0.07;
-const MARKED = 0.3;
+const FILM = 0.11;
+const MARKED = 0.24;
 /** Up to a wall no mop goes: what is left there darkens the floor's last two fingers' breadths by so much at its edge. */
 const UNWIPED = 0.4;
 /** Half the joint between two plates, and how wide the edge beside it is ground off, in metres. Between slabs it is filled, and as wide as a tiler's cross. */
@@ -115,12 +115,13 @@ uniform vec4 uMirror[2];             // the mirror floor and the mirror ceiling:
 const int GOES = ${BOUNCES.mirror};  // how often a ray may go on
 
 ${PLATES_LIE}${SKY_IN_MIRROR}
-// The sky by way of a mirror: with its clouds, and past the two panes of the roof (sky.ts, PANE_FRAGMENT).
-vec3 skySeen(vec3 d) {
+// The sky by way of a mirror: with its clouds, and as the pane at p shows it (sky.ts).
+vec3 skySeen(vec3 p, vec3 d) {
   vec3 c = cloudySky(d);
   if (uSunLit.g <= 0.0) return c;
-  float past = pow(1.0 - 0.96 * pow(1.0 - min(abs(d.y), 1.0), 5.0), 4.0);
-  return c * uBare * past + 0.7 * (1.0 - past) * uUsual;
+  vec4 roof = uRoof[uDoor.x > 0.0 && p.z < uDoor.w ? 1 : 0];
+  float held;
+  return daySeen(c, d, (p.xz - roof.xy) / roof.zw, held);
 }
 
 #ifdef GARDEN
@@ -194,8 +195,9 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   float c = clamp(dot(v, n), 0.03, 1.0), face = faceOf(c), half_ = jointHalf(mirror);
   vec3 up = vec3(-v.x, 0.0, -v.z) * aside(mirror, c), worn = vec3(0.1 * field(p.xz * 1.1, 2.0), 0.0, 0.0);
   float off = toWall(p.xz + up.xz);
-  if (stone) worn = wornAt(p.xz, off);
   vec2 size = plateSize(mirror), q = inPlates(mirror, p.xz), on = mod(q, size), to = min(on, size - on), lean = slopeOf(mirror, q);
+  // Along the joints a mop leaves the dirt that it was to take up.
+  if (stone) worn = wornAt(p.xz, off) + vec3(0.6 * exp(-70.0 * min(to.x, to.y)), 0.0, 0.0);
   // At rest a dot is looked at in two hundred places: a joint thinner than the dot would still be a row of dashes, if each of them found all of it or nothing.
   vec2 line = onLine(to, half_, rest ? 0.35 * foot : foot), cut_ = rest ? step(half_, to) * step(to, vec2(half_ + ${f(GROUND)})) : onLine(to, half_ + ${f(GROUND)}, foot) - line;
   float seam = max(line.x, line.y), ground = min(max(cut_.x, cut_.y), 1.0 - seam);
@@ -221,9 +223,9 @@ Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   // What would come up under a wall is dark.
   made.leaves *= step(0.0, off) * (1.0 - veil) * (1.0 - seam) * mix(vec3(1.0), !rest ? vec3(0.0) : stone ? vec3(0.8) : vec3(${EDGE.leaves.map(f).join(", ")}), ground);
   // On the move no ray looks for what a ground edge shows: walls, most of all. Of two slabs the one lies a hair higher than the other: its edge is pale and that one's in the shade.
-  vec3 cut = (stone ? (0.6 + 1.8 * specks(q / size, 61).y) * made.dust : vec3(${EDGE.tone.map(f).join(", ")})) + (rest ? 0.0 : 0.45) * uTone[${id("wall")}].rgb;
+  vec3 cut = (stone ? (0.45 + 0.9 * specks(q / size, 61).y) * made.dust : vec3(${EDGE.tone.map(f).join(", ")})) + (rest ? 0.0 : 0.45) * uTone[${id("wall")}].rgb;
   // Between panes of glass there is nothing. Between slabs there is filler, clean here and there grey with what the mop left in it.
-  made.dust = mix(mix(made.dust, cut, ground), vec3(stone ? 0.05 + 0.2 * field(q * 2.7, 14.0) : 0.03), seam);
+  made.dust = mix(mix(made.dust, cut, ground), vec3(stone ? 0.04 + 0.3 * field(q * 2.7, 14.0) : 0.03), seam);
   if (stone) made.dust *= 1.0 - ${f(UNWIPED)} * exp(-max(off, 0.0) * 60.0);
   return made;
 }

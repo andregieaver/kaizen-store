@@ -16,7 +16,7 @@ import { PAINT, RELIEF_STUFFS } from "./glsl/paint";
 import { PASSAGE } from "./glsl/passage";
 import { RAYS } from "./glsl/rays";
 import { ROUND_FRAGMENT as ROUNDED, ROUND_SEEN } from "./glsl/round";
-import { ASKEW, SKY } from "./glsl/sky";
+import { ALOFT, ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, WINDOWS } from "./glsl/windows";
 import { WOOD } from "./glsl/wood";
@@ -96,7 +96,7 @@ ${RAYS}${WINDOWS}${DOOR}${STRAIGHT}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
 // How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
 vec3 bleach(vec3 tone) { return 0.4 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
-${FLOOR}${PAINT}${ROUND_SEEN}${WOOD}${HEADS_FACE}${CLOTH}
+${FLOOR}${PAINT}${ROUND_SEEN}${WOOD}${HEADS_FACE}${CLOTH}${ALOFT}
 // What a surface is by its colour, shine and glass alone.
 Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a, uFine[stuff].x, n); }
 // What a surface is made of, at a place on it. at: the place in its own pattern. wide: how much of it one look covers, in metres. near: it is looked at, not met by a ray, so its
@@ -109,10 +109,10 @@ Face plainFace(int stuff, vec3 n) { return Face(uTone[stuff].rgb, uTone[stuff].a
 Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
   Face s = plainFace(stuff, n);
   if ((UNDER || MET) && stuff == ${id("floor")}) floorFace(s, stuff, p, n, wide, near);
-  else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) paintFace(s, stuff, p, n, wide);
+  else if ((PAINTED || MET) && (stuff == ${id("wall")} || stuff == ${id("ceiling")})) { paintFace(s, stuff, p, n, wide); if (p.y > uHigh.y + 0.001) wellFace(s, p); }
   else if (MET && stuff == ${id("frame")}) frameFace(s, stuff, at, wide, near);
   else if ((THING || MET) && stuff == ${id("plate")}) plateFace(s, at, wide);
-  else if ((THING || MET) && stuff == ${id("metal")}) metalFace(s, p, n, at, wide);
+  else if ((THING || MET) && stuff == ${id("metal")}) { metalFace(s, p, n, at, wide); if (p.y > uHigh.y) barFace(s, p, n); }
 #ifdef BENCHES
   else if ((THING || MET) && stuff == ${id("seat")}) seatFace(s, p, n, wide, near);
   else if ((THING || MET) && stuff == ${id("steel")}) steelFace(s, p);
@@ -532,7 +532,7 @@ void main() {
       vec3 beyond = vec3(0.0);
 #ifdef MIRRORS
       if (mirrored) {
-        if (stuff == ${id("pane")}) beyond = skySeen(d);
+        if (stuff == ${id("pane")}) beyond = skySeen(q, d);
 #ifdef GARDEN
         else beyond = gardenSeen(q, d, shown);
 #endif
