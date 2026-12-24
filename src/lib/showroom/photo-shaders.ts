@@ -130,7 +130,7 @@ Face surface(int stuff, vec3 p, vec3 n, vec2 at, float wide, bool near) {
 }
 ${SKY}${ASKEW}
 vec3 fresnel(float f0, float c) { return vec3(f0 + (1.0 - f0) * pow(clamp(1.0 - c, 0.0, 1.0), 5.0)); }
-${PASSAGE}// How many times further than aside the surface a look is on just now strays it up and down.
+// How many times further than aside the surface a look is on just now strays it up and down.
 float upright = 1.0;
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
@@ -153,7 +153,7 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = c <= 0.0 ? 0.0 : 2.0 * c / (c + sqrt(c * c + dot(a, a)));
   return normalize(nh.x * t + nh.y * b + nh.z * n);
 }
-${LAMPS}${MIRROR}${PRESSED}`;
+${LAMPS}${MIRROR}${PRESSED}${PASSAGE}`;
 
 /** How far a piece reaches over the ones it meets, in dots. */
 export const OVER = 0.15;
@@ -273,8 +273,9 @@ void main() {
   float far = distance(uEye, vPlace), wide = far * uDot;
   if ((THING || HUNG) && shines(OF)) {
     // A lit strip is burnt out and no more: drawn as bright as it is its edge would be all steps. How much of the dot it fills is told below nothing in the fourth number, for its glow (film.ts).
-    vec3 lit = lampSeen(OF, -V, N);
-    if (${is("strip")}) outColor = vec4(pressed(held(lit, 2.0 * uUsual) * taped(vAt / vSize - 0.5, wide / vSize.x)), -1.0);
+    // What a dull thing shows of a lamp is reckoned by itself (gleams): in the round picture there is none.
+    vec3 lit = uRound ? vec3(0.0) : lampSeen(OF, -V, N);
+    if (${is("strip")}) outColor = vec4(pressed(held(lit, 2.0 * uUsual) * taped(vAt / vSize - 0.5, wide / vSize.x)), uRound ? 0.0 : -1.0);
     else outColor = vec4(pressed(held(lit, 1e3)), 0.0);
     return;
   }
@@ -301,7 +302,7 @@ void main() {
 #endif
   } else {
     // A mirror: what is seen of it itself is what lies on it.
-    plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)));
+    plate = mirrorAt(silver, vPlace, V, N, max(fwidth(vPlace.xz), vec2(wide)), turn);
     s.tone = plate.dust;
   }
 #endif
@@ -449,8 +450,8 @@ void main() {
   vec3 p = pane ? vPlace - V * (outward / max(dot(V, N), 0.1)) : vPlace + s.n * outward + plate.up, start = p, v = V, n = silver < 0 ? s.n : plate.n, through = gloss;
   float rough = max(s.rough, sqrt(plate.spreads)), f0 = s.f0, soft = max(s.rough, plate.soft), reach = 0.0;
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
-  // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it goes on showing what it did in the ordinary look.
-  bool lined = uPassageLit > 0.0 && ${is("lacquer")};
+  // Black lacquer without a room in it would look like a fault: until rays look for what it shows, it has a picture of the rooms.
+  bool lined = uLined && ${is("lacquer")};
   vec3 rooms_ = vec3(0.0);
   if (lined) rooms_ = passageSeen(p, reflect(-V, n));
 #endif
@@ -612,6 +613,9 @@ void main() {
 #endif
         {
           Face o = surface(stuff, q, fn, on, cone, false);
+#ifndef WORK
+          if (stuff == ${id("wall")}) wallMet(o, q, cone);
+#endif
           bool painted = stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5;  // the picture itself, or carried round a canvas's sides
           if (painted) {
             // Over a canvas's sides go the colours of its edge, in a mirror as beside it (clothSeen).
@@ -635,9 +639,17 @@ void main() {
 #endif
           if (stuff == ${id("wall")} && !counted) rad += falls * bleach(o.tone);
           bool dull = stuff == ${id("wall")} || stuff == ${id("ceiling")} || stuff == ${id("seat")} || stuff == ${id("slat")} || stuff == ${id("plate")};
-          // Matt paint has its faint bloom in a mirror as it has beside it.
+#if defined(MIRRORS) || defined(LACQUER) && defined(GLOSS)
+          // A dull floor in black lacquer or in a mirror shows on a walk, too, how light it is where its look goes: a single straight ray would find one spot of that.
+          bool laid = uRest < 0.5 && stuff == ${id("floor")} && o.rough > 0.1;
 #ifdef MIRRORS
-          if (mirrored && dull && o.rough >= 0.35) rad += roundSeen(q, reflect(d, o.n) + 0.14 * o.n, 0.8 * light) * bloom(o.f0, o.rough, max(-dot(o.n, d), 0.0));
+          // And matt paint has its faint bloom in a mirror as it has beside it.
+          vec3 on_ = laid ? d * vec3(1.0, -1.0, 1.0) : reflect(d, o.n) + 0.14 * o.n;
+          if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(q, on_, laid ? 0.0 : 1.0, 0.7 * light) * sends(o.f0, o.rough, max(-dot(o.n, d), 0.0));
+#else
+          if (laid) rad += roundSeen(q, d * vec3(1.0, -1.0, 1.0), 0.0, 0.7 * light) * sends(o.f0, o.rough, -d.y);
+#endif
+          plain = plain || laid;
 #endif
 #if defined(SLATS) && defined(MIRRORS) && !defined(WORK)
           if (mirrored && (stuff == ${id("slat")} || stuff == ${id("felt")})) {
@@ -666,7 +678,7 @@ void main() {
 #endif
       around = 0.62 * min(swapped ? instead : L, vec3(uUsual));
       // On a walk that is not all: what stands opposite is lighter or darker. A rough wall throws the look about, and a little steeper than it came.
-      if (uRest < 0.5 && !APART) opposite = roundSeen(p, reflect(-v, n) + (matt ? 0.14 : 0.0) * n, around); else opposite = around;
+      if (uRest < 0.5 && !APART) opposite = roundSeen(p, reflect(-v, n) + (matt ? 0.14 : 0.0) * n, 1.0, around); else opposite = around;
     }
     // And on from there: how much of what it mirrors is seen, and which way the ray goes.
 #ifdef MATT

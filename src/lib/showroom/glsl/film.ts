@@ -122,6 +122,18 @@ uniform float uShare;
 void main() { outColor = mix(texture(uBefore, vUv), clamp(texture(uNow, vUv), -1.0, 1.0), uShare); }`;
 
 /**
+ * By day a photograph opened for the room has a sky in its roof, or in a window, at ten to forty times what paper gives back. The picture shows it as white and no more,
+ * but of that much light a lens throws some about: what stands against it is eaten into, a bar's edge turns soft and grey, and a faint veil lies over the well's rim. So
+ * what is far brighter than paper glows more than its share, `uBeyond` times: all from the sky, next to nothing from a floor in the sun, and from a lamp no more than from the sky.
+ */
+export const DAZZLES = /* glsl */ `
+uniform float uOpen, uBeyond;
+vec3 dazzling(vec3 x) {
+  float b = max(x.r, max(x.g, x.b)) * exp2(uOpen);
+  return x * (1.0 + uBeyond * smoothstep(2.0, 8.0, b) * min(1.0, 25.0 / max(b, 1.0)));
+}`;
+
+/**
  * A picture half as large, for the glow round what is very bright: one after the other, down to a few dots across. The lit strips go along by
  * themselves, as the fourth number: how much of a dot one fills. Its light is far more than a picture that is added up pressed can tell.
  */
@@ -134,10 +146,10 @@ uniform sampler2D uFrom;
 uniform vec2 uStep;
 uniform vec4 uShare;
 uniform bool uPressed;
-${PRESSED}${OUTSIDE}
+${PRESSED}${OUTSIDE}${DAZZLES}
 void main() {
   vec4 s = vec4(0.0);
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? vec4(whole(c, at), max(-c.a, 0.0)) : c) * float((2 - abs(x)) * (2 - abs(y))); }
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 at = vUv + vec2(x, y) * uStep; vec4 c = texture(uFrom, at); s += (uPressed ? vec4(dazzling(whole(c, at)), max(-c.a, 0.0)) : c) * float((2 - abs(x)) * (2 - abs(y))); }
   outColor = s / 16.0 * uShare;
 }`;
 /**

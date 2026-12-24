@@ -4,12 +4,12 @@ import { id } from "./words";
 
 export const PASSAGE = /* glsl */ `
 #if defined(LACQUER) && (defined(THINGS) || defined(GLOSS))
-uniform samplerCube uPassage;        // the rooms from the middle of the passage, as the ordinary look saw them last: open where their glass is
-uniform float uPassageLit;           // how bright what is white in it is here (nothing: there is no such picture)
+uniform samplerCube uPassage;        // the rooms from the middle of the passage, as the programs draw them that follow no ray; its fourth number: how far they are open to the sky there
+uniform bool uLined;                 // there is such a picture
 // The ray goes through the passage, which is a plain box, from panel to panel, and by one of its mouths on to the walls, the floor or the ceiling of the room there, another box.
 // Where it ends is looked up from where the picture was taken, so things are seen where they are.
 vec3 passageSeen(vec3 p, vec3 way) {
-  vec3 low = vec3(-uDoor.x, 0.0, uDoor.w), high = uDoor.xyz, middle = 0.5 * (low + high), share = vec3(uPassageLit);
+  vec3 low = vec3(-uDoor.x, 0.0, uDoor.w), high = uDoor.xyz, middle = 0.5 * (low + high), share = vec3(1.0);
   way = mix(way, vec3(1e-5), lessThan(abs(way), vec3(1e-5)));
   for (int i = 0; i < 3; i++) {
     vec3 to = (mix(low, high, step(0.0, way)) - p) / way;
@@ -28,7 +28,7 @@ vec3 passageSeen(vec3 p, vec3 way) {
     way = reflect(way, panel);
   }
   vec4 rooms = textureLod(uPassage, p - middle, 0.0);
-  return share * (rooms.rgb + (1.0 - rooms.a) * (uSunLit.g > 0.0 ? vec3(1.0) : uAfter / uUsual));
+  return share * (released(rooms.rgb) + max(rooms.a, 0.0) * uSkyLit);
 }
 #endif
 `;

@@ -19,7 +19,7 @@ uniform bool uRound;                 // this is that picture
 uniform vec3 uMiddle[2], uReach[2];  // each room's middle, and how far off its bare walls are
 uniform vec4 uRoundAt[2];            // where on the sheet of light its picture lies: the middle of that, and half its size
 // What a matt surface at p mirrors along d. beside: the light around it, for the passage between the rooms has no such picture.
-vec3 roundSeen(vec3 p, vec3 d, vec3 beside) {
+vec3 roundSeen(vec3 p, vec3 d, float soft, vec3 beside) {
   int i = p.z < uDoor.w ? 1 : 0;
   vec3 q = p - uMiddle[i], ends = (uReach[i] - q * sign(d)) / abs(d);
   if (uRound || abs(q.z) > uReach[i].z + 0.01) return beside;
@@ -27,7 +27,7 @@ vec3 roundSeen(vec3 p, vec3 d, vec3 beside) {
   // corner the wall shows the corner, and not the floor that lies in the light.
   float far = min(ends.x, min(ends.y, ends.z));
   d = q + d * far;
-  far = clamp(1.3 * far / length(d) - 0.3, 0.0, 1.0);
+  far = soft * clamp(1.3 * far / length(d) - 0.3, 0.0, 1.0);
   d /= dot(abs(d), vec3(1.0));
   vec2 at = uRoundAt[i].xy + uRoundAt[i].zw * (d.y < 0.0 ? (1.0 - abs(d.zx)) * sign(d.xz + 1e-7) : d.xz);
   return mix(textureLod(uLight, at + vec2(uRoundAt[i].z * ${BESIDE}, 0.0), 0.0).rgb, textureLod(uLight, at, 0.0).rgb, far);
