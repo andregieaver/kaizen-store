@@ -55,8 +55,8 @@ export interface DevicePlan {
   keeps: number;
 }
 
-/** `phone`: a phone or a tablet, whatever is held in the hand. */
-export function planFor(phone: boolean): DevicePlan {
+/** `phone`: a phone or a tablet, whatever is held in the hand. `roomy`: one with memory to spare (`ample` in sharpness.ts). */
+export function planFor(phone: boolean, roomy = false): DevicePlan {
   const kind = phone ? "phone" : "computer";
   return {
     edges: (dots) => (dots > EDGES_MOST[kind] ? 2 : 4),
@@ -64,7 +64,7 @@ export function planFor(phone: boolean): DevicePlan {
     pictures: PICTURES[kind],
     gently: GENTLY,
     garden: GARDEN[kind],
-    mirrored: { ...MIRRORED[kind], rest: (dots, dull) => (dull && dots > MIRRORED[kind].dull ? 0 : 1) },
+    mirrored: { ...MIRRORED[kind], rest: (dots, dull) => (dull && !roomy && dots > MIRRORED[kind].dull ? 0 : 1) },
     sky: (dots) => (phone || dots > SKY_WHOLE ? 0.5 : 1),
     clouds: phone ? 576 : 1280,
     scan: (wide, high) => (phone && wide > 2048 ? [3 * Math.floor(wide / 6), 3 * Math.floor(high / 6)] : [wide, high]),

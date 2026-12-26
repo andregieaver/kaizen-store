@@ -2,8 +2,10 @@ import type * as THREE from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { arrival, leafOf, lookFrom } from "./arrival";
+import { ordinaryArrival } from "./arrival-ordinary";
 import { HANGING, lensFor } from "./hanging";
 import type { Room, SafeArea } from "./options";
+import { plaques } from "./textures";
 
 // Where a visitor stands and looks is tested, not what is drawn: the graphics card, the browser's pens and the photoreal look, which has the room here, are stood in for.
 const { anything } = vi.hoisted(() => {
@@ -17,9 +19,10 @@ const { anything } = vi.hoisted(() => {
   return { anything };
 });
 vi.mock("three", async (load) => ({ ...(await load<typeof THREE>()), WebGLRenderer: anything, PMREMGenerator: anything }));
+vi.mock("./textures", { spy: true });
 vi.mock("./photo-room", () => ({
   PHOTO_WAIT: 0,
-  photoRoom: () => ({ ...Object.fromEntries(["leads", "led", "due", "awaited", "making", "untimed", "still", "rest", "move", "over", "enough", "lives", "wait", "hung", "light", "changed", "dirty", "state", "dispose"].map((name) => [name, () => 0])), on: () => true }),
+  photoRoom: () => ({ ...Object.fromEntries(["leads", "led", "due", "awaited", "making", "untimed", "still", "rest", "move", "over", "enough", "lives", "wait", "hung", "light", "changed", "dirty", "state", "dispose"].map((name) => [name, () => 0])), on: () => true, aside: () => true }),
 }));
 
 let now = 0;
@@ -36,8 +39,8 @@ let hears: Record<string, (event: object) => void> = {};
 /** A finger comes down on the page there and goes up again. */
 const tap = (clientX: number, clientY: number) => ["pointerdown", "pointerup"].forEach((type) => hears[type]({ type, pointerId: 1, clientX, clientY }));
 const open: Room[] = [];
-/** A room with seven works on a page of that size. */
-async function opened(width: number, height: number) {
+/** A room with `count` works on a page of that size; `light`: its owner has the photoreal look on. */
+async function opened(width: number, height: number, count = 7, light: string | null = null) {
   [page, hears] = [{ width, height }, {}];
   const { createRoom } = await import("./room");
   const canvas = {
@@ -45,8 +48,8 @@ async function opened(width: number, height: number) {
     get clientHeight() { return page.height; },
     style: {}, addEventListener: (type: string, heard: (event: object) => void) => (hears[type] = heard), removeEventListener: () => undefined, getBoundingClientRect: () => ({ left: 0, top: 0, ...page }),
   };
-  const works = Array.from({ length: 7 }, (_, i) => ({ key: String(i), title: `Work ${i}`, width: 0.6, height: 0.8, sizes: [480], src: () => "", lines: [] }));
-  const room = createRoom(canvas as never, { works, name: "A shop", fonts: { display: "serif", body: "serif" }, options: { quality: "high" } });
+  const works = Array.from({ length: count }, (_, i) => ({ key: String(i), title: `Work ${i}`, width: 0.6, height: 0.8, sizes: [480], src: () => "", lines: [] }));
+  const room = createRoom(canvas as never, { works, name: "A shop", fonts: { display: "serif", body: "serif" }, options: { quality: "high" }, light });
   open.push(room);
   return room;
 }
@@ -63,10 +66,10 @@ function seen(room: Room) {
   return { x, z, yaw, pitch, across: ahead.x - page.width / 2, down: ahead.y - page.height / 2 };
 }
 /** The place `arrival.ts` finds for that screen in the room as it hangs. */
-function best(room: Room, width: number, corner?: boolean) {
+function best(room: Room, width: number, corner?: boolean, photoreal = false) {
   const { height } = page;
   const on = { width, height, focal: height / (2 * Math.tan((lensFor(page.width, height) * Math.PI) / 360)), corner };
-  const { x, z, yaw, pitch } = arrival(room.plan()!, on, undefined, leafOf(room.plan()!, "beside"));
+  const { x, z, yaw, pitch } = photoreal ? arrival(room.plan()!, on, undefined, leafOf(room.plan()!, "beside")) : ordinaryArrival(room.plan()!, on, (spot) => spot, "beside");
   return { x: expect.closeTo(x, 6), z: expect.closeTo(z, 6), yaw: expect.closeTo(yaw, 6), pitch: expect.closeTo(pitch, 6) };
 }
 
@@ -133,6 +136,27 @@ describe("what an open panel leaves of the page", () => {
     room.set({ frames: "oak" });
     expect(seen(room)).toMatchObject(best(room, 836, true));
     expect(seen(room)).not.toMatchObject(best(room, 836)); // the label along the whole foot of a phone as wide as that
+  });
+});
+
+describe("the photoreal look switched on and off", () => {
+  it("changes how a visitor comes in and how the labels are set at once, whether it is here yet or not, and moves nobody", async () => {
+    const asOrdinary = () => vi.mocked(plaques).mock.lastCall![2]!.ordinary;
+    const room = await opened(1024, 768, 14);
+    expect(asOrdinary()).toBe(true);
+    expect(seen(room)).toMatchObject(best(room, 1024));
+    expect(best(room, 1024)).not.toEqual(best(room, 1024, undefined, true));
+    const before = seen(room);
+    room.setLight("https://shop.example/light");
+    expect(asOrdinary()).toBe(false);
+    expect(seen(room)).toEqual(before);
+    void room.overview({ instant: true });
+    expect(seen(room)).toMatchObject(best(room, 1024, undefined, true));
+    room.setLight(null);
+    expect(asOrdinary()).toBe(true);
+    void room.overview({ instant: true });
+    expect(seen(room)).toMatchObject(best(room, 1024));
+    expect(seen(await opened(1024, 768, 14, "https://shop.example/light"))).toMatchObject(best(room, 1024, undefined, true));
   });
 });
 

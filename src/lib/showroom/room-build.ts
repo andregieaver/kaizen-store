@@ -491,7 +491,7 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[]
   const shadows = instanced(shadowShape, shadowMat, count + benches.length);
   shadows.renderOrder = 10;
 
-  const plaqueSheet = paint.plaques(shown.map((work) => ({ title: work.title, lines: work.lines })), setup.fonts);
+  const plaqueSheet = paint.plaques(shown.map((work) => ({ title: work.title, lines: work.lines })), setup.fonts, paint.painted(kit.seats === "none"));
   const plaqueMap = keep(textureOf(plaqueSheet.canvas, { aniso: Math.min(4, sharp) }));
   plaqueMat.map = plaqueMap;
   plaqueMat.emissiveMap = plaqueMap;

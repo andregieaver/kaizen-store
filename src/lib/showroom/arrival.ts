@@ -64,7 +64,7 @@ function shown([across, down]: [number, number], { width, height }: Screen, labe
 }
 
 /** Whether all of a work is in the picture, with a little of its wall, clear of the label and, in the other room, of the passage it is seen through: told from its four corners. */
-function whole(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, p: HungWork): boolean {
+export function whole(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, p: HungWork): boolean {
   if ((at.x - p.x) * p.nx + (at.z - p.z) * p.nz <= 0) return false;
   const label = labelOn(screen), gate = p.room === room.index ? null : plan.passage;
   for (const end of [-0.5, 0.5]) {
@@ -96,7 +96,7 @@ function behind(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, p: Hun
 }
 
 /** How much of the picture's width the service door takes: nothing where it is not all in it, or where the label hides its lever. */
-function doorway(at: LookOut, screen: Screen, { wall, at: along }: Leaf): number {
+export function doorway(at: LookOut, screen: Screen, { wall, at: along }: Leaf): number {
   if ((at.x - wall.ox) * wall.nx + (at.z - wall.oz) * wall.nz <= 0) return 0;
   const label = labelOn(screen);
   const across = [-0.5, 0.5].map((end) => {
@@ -106,19 +106,32 @@ function doorway(at: LookOut, screen: Screen, { wall, at: along }: Leaf): number
   return across[0] === null || across[1] === null ? 0 : Math.abs(across[1] - across[0]) / screen.width;
 }
 
+/** How high up and how far along the store's name is looked for in a picture. */
+const LETTERS = { ups: [NAME.high, ...NAME.reach], ends: Array.from({ length: 9 }, (_, i) => i / 8 - 0.5) };
 /**
  * Whether any of the store's name is in the picture; `low`: also over a label whose words fit in one line, which is 21 points lower. The name stands on
  * the wall a visitor comes in by, the first room's south one, where no work hangs.
  */
-function named(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, low: boolean): boolean {
+export function named(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, low: boolean, { ups, ends } = LETTERS): boolean {
   if (room.index !== 0 || plan.placements.some((p) => p.room === 0 && p.run === "south")) return false;
   const label = labelOn(screen), high = low && label.high !== 153 ? label.high - 21 : label.high;
-  return [NAME.high, ...NAME.reach].some((up) =>
-    [-0.5, -0.375, -0.25, -0.125, 0, 0.125, 0.25, 0.375, 0.5].some((part) => {
+  return ups.some((up) =>
+    ends.some((part) => {
       const place = placeOf(at, screen, label.down, room.cx + part * NAME.wide(room), up, room.cz + room.z / 2);
       return place !== null && shown(place, screen, { ...label, high }, 0);
     }),
   );
+}
+
+/** How much of a work the label stands before, as a share of it: told from 81 places on it. */
+export function covered(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, p: HungWork): number {
+  if ((at.x - p.x) * p.nx + (at.z - p.z) * p.nz <= 0) return 0;
+  const label = labelOn(screen), gate = p.room === room.index ? null : plan.passage, ninths = Array.from({ length: 9 }, (_, i) => (i + 0.5) / 9 - 0.5);
+  return ninths.flatMap((end) => ninths.map((side) => {
+    const [x, z] = [p.x + end * p.w * p.nz, p.z - end * p.w * p.nx], place = placeOf(at, screen, label.down, x, p.y + side * p.h, z);
+    return place && place[0] >= 0 && place[0] <= Math.min(label.wide, screen.width) && place[1] > screen.height - label.high && place[1] <= screen.height &&
+      (!gate || [gate.south, gate.north].every((wall) => Math.abs(at.x + ((x - at.x) * (wall - at.z)) / (z - at.z)) <= gate.x / 2));
+  })).filter(Boolean).length / 81;
 }
 
 /** What fills the picture of somebody who stands in `room` and looks that way. */
@@ -205,13 +218,13 @@ export function gaze(far: number, screen: Screen): number {
   return Math.max(0, Math.min(between(Math.PI / 6 - top, 0.08, 0.14), foot - Math.atan(HANGING.eyeHeight / far)));
 }
 
-const full = (share: number, from: number) => between(share / from, 0, 1); // a thing counts in full from so much of it on
+export const full = (share: number, from: number) => between(share / from, 0, 1); // a thing counts in full from so much of it on
 /**
  * What a picture is worth without the service door: whole works in it, as many as the place allows, large where it can be and never like a stamp on a far wall; the roof window over them; a
  * strip of floor, and a corner of the room that stands on it; walls far enough off to be a room, and seen aslant (`aslant`: by how much, in radians); the way through to another room.
  * Against it are much glass or ceiling, and a passage's sides from near, which are boards and nothing else.
  */
-function worth(f: Filled, aslant: number): number {
+export function worth(f: Filled, aslant: number): number {
   return 3 * (1 - 0.6 ** f.whole.length) + 6 * full(f.first, 0.0025) + 0.8 * full(f.first, 0.025) + 1.2 * full(f.works, 0.08) +
     2 * full(f.roof, 0.1) + 0.8 * full(f.floor, 0.025) + (f.corner ? 0.3 : 0) + full(f.near - 2, 3) + full(aslant, 0.35) + 0.5 * full(f.way - f.reveal, 0.06) -
     12 * Math.max(0, f.roof - 0.2) - 8 * Math.max(0, f.ceiling - 0.45) - 4 * Math.max(0, f.floor - 0.3) - 4 * f.reveal - 2 * f.glass;
@@ -220,7 +233,7 @@ function worth(f: Filled, aslant: number): number {
 const DOOR = 2;
 
 /** How far across the picture the corner a visitor looks into stands; every other one of these is enough to plan the door by. */
-const ACROSS = Array.from({ length: 17 }, (_, i) => 0.1 + i / 20);
+export const ACROSS = Array.from({ length: 17 }, (_, i) => 0.1 + i / 20);
 const FEWER = ACROSS.filter((_, i) => i % 2 === 0);
 /** So far aslant, in radians, whoever comes in sees every wall: fifteen degrees. */
 const ASLANT = Math.PI / 12;
@@ -228,14 +241,8 @@ const ASLANT = Math.PI / 12;
 const LOWER = Array.from({ length: 10 }, (_, i) => i / 50);
 const LOWEST = -0.05;
 
-/**
- * Where a visitor comes in, and the work they see first (`lead`): in the first room that has works. `clear` moves a place off whatever stands on the floor there. `doors` is where the
- * room has its service door, or may have it: for each of them the best place to come in, and what the picture from there is worth. A room without works is seen from its south wall.
- */
-function comingIn(plan: Rooms, screen: Screen, clear: (spot: Point) => Point, doors: readonly (Leaf | null)[], planning = false): { worth: number; look: LookOut & { lead: number | null } }[] {
-  const room = plan.rooms[plan.placements.length ? Math.min(...plan.placements.map((p) => p.room)) : 0];
-  const here = plan.placements.filter((p) => p.room === room.index);
-  if (!here.length) return doors.map(() => ({ worth: 0, look: { x: room.cx, z: room.cz + room.z / 2 - 1.1, yaw: 0, pitch: 0, lead: null } }));
+/** Where somebody may come in to a room, the corners they may look into, how they look from the one to the other (`across`: how far across the picture it stands), and their last resort. */
+export function looksIn(plan: Rooms, room: PlanRoom, screen: Screen, clear: (spot: Point) => Point) {
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => ({ x: room.cx + (x * room.x) / 2, z: room.cz + (z * room.z) / 2 }));
   // Four places along each wall, a metre from it: the last is where the next wall begins.
   const inside = (one: Point) => ({ x: one.x - Math.sign(one.x - room.cx), z: one.z - Math.sign(one.z - room.cz) });
@@ -243,23 +250,39 @@ function comingIn(plan: Rooms, screen: Screen, clear: (spot: Point) => Point, do
     const [from, to] = [inside(one), inside(corners[(side + 1) % 4])];
     return clear({ x: from.x + (to.x - from.x) * part, z: from.z + (to.z - from.z) * part });
   }));
-  /** The look from `spot` that has `into` so far across the picture. */
   const towards = (spot: Point, into: Point, across: number) => {
     const [dx, dz] = [into.x - spot.x, into.z - spot.z], aside = Math.atan(((2 * across - 1) * screen.width) / 2 / screen.focal), yaw = Math.atan2(-dx, -dz) + aside;
     return { ...spot, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), pitch: gaze(Math.hypot(dx, dz) * Math.cos(aside), screen) };
   };
+  // A very large work may be whole in no picture on a narrow screen: then they see their owner's first from as far off as the room allows, straight before them.
+  const lead = plan.placements.filter((p) => p.room === room.index).reduce((a, b) => (b.index < a.index ? b : a)), far = (spot: Point) => Math.hypot(spot.x - lead.x, spot.z - lead.z);
+  const last = { ...towards(spots.reduce((a, b) => (far(b) > far(a) ? b : a)), lead, 0.5), lead: lead.index };
+  /** Whether a corner is beside them rather than before them. */
+  const beside = (spot: Point, into: Point) => Math.hypot(into.x - spot.x, into.z - spot.z) < Math.min(room.x, room.z) * 0.8;
+  return { spots, corners, towards, beside, last };
+}
 
+/** The room a visitor comes in to: the first that has works. */
+export const cameInto = (plan: Rooms): PlanRoom => plan.rooms[plan.placements.length ? Math.min(...plan.placements.map((p) => p.room)) : 0];
+/** A room without works is seen from its south wall. */
+export const bare = (room: PlanRoom) => ({ x: room.cx, z: room.cz + room.z / 2 - 1.1, yaw: 0, pitch: 0, lead: null });
+
+/**
+ * Where a visitor comes in, and the work they see first (`lead`): in the first room that has works. `clear` moves a place off whatever stands on the floor there. `doors` is where the
+ * room has its service door, or may have it: for each of them the best place to come in, and what the picture from there is worth.
+ */
+function comingIn(plan: Rooms, screen: Screen, clear: (spot: Point) => Point, doors: readonly (Leaf | null)[], planning = false): { worth: number; look: LookOut & { lead: number | null } }[] {
+  const room = cameInto(plan), here = plan.placements.filter((p) => p.room === room.index);
+  if (!here.length) return doors.map(() => ({ worth: 0, look: bare(room) }));
+  const { spots, corners, towards, beside, last: resort } = looksIn(plan, room, screen, clear);
   const holds = (look: LookOut) => here.some((p) => whole(plan, room, look, screen, p));
   const hides = (look: LookOut) => plan.placements.some((p) => behind(plan, room, look, screen, p));
-
-  // A very large work may be whole in no picture on a narrow screen: then they see their owner's first from as far off as the room allows, straight before them.
-  const lead = here.reduce((a, b) => (b.index < a.index ? b : a)), far = (spot: Point) => Math.hypot(spot.x - lead.x, spot.z - lead.z);
-  const last = { worth: -100, look: { ...towards(spots.reduce((a, b) => (far(b) > far(a) ? b : a)), lead, 0.5), pitch: LOWEST, lead: lead.index } };
+  const last = { worth: -100, look: { ...resort, pitch: LOWEST } };
   const best = doors.map(() => last), indoors = room.index === 0; // the door is in the first room
   let least = 9; // how many things rule out the best pictures so far
   // Where every picture with a whole work in it is ruled out, or there is none, those are tried too that hold one only for somebody who looks less far up, or a little down.
   for (const more of planning ? [false] : [false, true]) for (const spot of least > 0 ? spots : []) for (const into of corners) {
-    if (Math.hypot(into.x - spot.x, into.z - spot.z) < Math.min(room.x, room.z) * 0.8) continue; // a corner beside them
+    if (beside(spot, into)) continue;
     for (const across of planning ? FEWER : ACROSS) {
       const up = towards(spot, into, across), aslant = Math.abs(Math.asin(Math.sin(2 * up.yaw))) / 2;
       // Three things rule a picture out while there is one without them. A wall seen square on is one.
@@ -296,6 +319,7 @@ function comingIn(plan: Rooms, screen: Screen, clear: (spot: Point) => Point, do
   return best;
 }
 
+/** For a room whose owner has the photoreal look switched on. The ordinary look's is `ordinaryArrival()`. */
 export const arrival = (plan: Rooms, screen: Screen, clear = (spot: Point) => spot, door: Leaf | null = null) => comingIn(plan, screen, clear, [door])[0].look;
 
 /**

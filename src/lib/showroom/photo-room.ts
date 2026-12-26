@@ -29,6 +29,8 @@ export interface PhotoHost {
   sharp: number;
   /** Whether the visitor asked for stillness: then the sky stands still too. */
   calm: () => boolean;
+  /** Whether the visitor is on their way. */
+  moves: () => boolean;
   fonts: Fonts;
   /** The store's name and the line under it, for the wall a visitor arrives by. */
   name: string;
@@ -195,7 +197,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     if (late()) return null;
     let go = () => {};
     const first = leading() ? Promise.race([room.first, new Promise<void>((yes) => (go = yes))]) : room.first;
-    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, options: room.options, sharp: room.sharp, phone, calm: room.calm, changed: room.changed, first, leads: leading, garden: look.glazed(room.options) ? room.garden : null, again: on });
+    const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, options: room.options, sharp: room.sharp, phone, calm: room.calm, moves: room.moves, changed: room.changed, first, leads: leading, garden: look.glazed(room.options) ? room.garden : null, again: on });
     coming = photo;
     const fits = ({ plan, shown }: PhotoParts) => {
       const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));

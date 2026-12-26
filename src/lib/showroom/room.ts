@@ -4,14 +4,16 @@
 
 import * as THREE from "three";
 import { arrival, leafOf, lookFrom } from "./arrival";
+import { ordinaryArrival } from "./arrival-ordinary";
 import { aroundBenches, benchesOf, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
-import type { Beside, Glazing, HangingPlan, Vec3, Work } from "./hanging";
+import type { Beside, Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
-import { paced, paceFrom, restraint, tooWeak } from "./pace";
+import { paceFrom, restraint, tooWeak } from "./pace";
+import { dotsTook, sharpness } from "./sharpness";
 import { PHOTO_WAIT, photoRoom } from "./photo-room";
 import { begun } from "./programs";
 import type { Drawing } from "./programs";
@@ -82,10 +84,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let pictureCamera: THREE.CubeCamera | null = null;
   let aroundTarget: THREE.WebGLRenderTarget | null = null;
 
-  // Only the glossy things (floor, frames, rails, benches) are given these surroundings, for their sheen.
-  // three.js would also light the matte walls from `scene.environment`, on top of the room's own light, so
-  // it is handed to those materials one by one instead. The room in it is kept dim and the skylight bright:
-  // it is there for highlights, not to light anything twice.
+  // Only the glossy things (floor, frames, rails, benches) are given these surroundings, for their sheen. three.js would also light the matte walls from `scene.environment`, on top of the room's own
+  // light, so it is handed to those materials one by one instead. The room in it is kept dim and the skylight bright: it is there for highlights, not to light anything twice.
   const glossy = [floorMat, frameMat, trackMat, headMat, benchTopMat, benchLegMat];
 
   // The finishes the owner chooses: walls, ceiling, works, floor, frames (`room-finish.ts`).
@@ -123,10 +123,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   const around2 = new THREE.Color(); // the light from all round: half sky, half ground
 
-  // The sky a roof window shows and the sun it lets in. With a garden outside both are the garden's own: the
-  // sky that hangs over it this season (deep blue in spring, white with cloud in winter), its sun, its wind
-  // and its clock, so the cloud that dims the terrace dims the floor in here. Without a garden the room has
-  // a summer's day of its own, and a clock of its own for its clouds.
+  // The sky a roof window shows and the sun it lets in. With a garden outside both are the garden's own: the sky that hangs over it this season (deep blue in spring, white with cloud in winter), its
+  // sun, its wind and its clock, so the cloud that dims the terrace dims the floor in here. Without a garden the room has a summer's day of its own, and a clock of its own for its clouds.
   let skyLook: Look | null = null;
   const skyOver = { value: new THREE.Color(1, 1, 1) };
   const skyCover = { value: -1 }; // how much of its sky the garden's clouds take; under 0 while it has not said
@@ -230,9 +228,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // What little light the lacquer's own black gives back; the rest of what it shows is mirrored.
     lacquer.uBody.value.set(LACQUER_COLOUR).multiply(look.ground).multiplyScalar(0.6 * fall);
 
-    // Daylight with a direction, and the colour each surface throws on the next: the floor's up the walls,
-    // the walls' onto the ceiling. Both are counted from the floor and the wall the room's light was set
-    // by, which throw back no colour to speak of.
+    // Daylight with a direction, and the colour each surface throws on the next: the floor's up the walls, the walls' onto the ceiling. Both are counted from the floor and the wall the room's light
+    // was set by, which throw back no colour to speak of.
     lamp.uDay.value = DAY_SHARE * look.day;
     const floorNow = floorTone(toned);
     floorKept.copy(floorNow);
@@ -480,9 +477,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   let seenWhole = () => {};
   const first = new Promise<void>((done) => (seenWhole = done)); // until the room has been drawn with everything that is in it
-  // The photoreal look (D1080): it draws the room in place of all below while it has a light traced for this very room.
-  const photo = photoRoom(renderer, {
+  const photo = photoRoom(renderer, { // the photoreal look (D1080): it draws the room in place of all below while it has a light traced for this very room
     sharp,
+    moves: () => glide !== null || pointer.held(),
     calm: () => setup.reducedMotion === true,
     fonts: setup.fonts,
     name: setup.name,
@@ -675,7 +672,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What an open panel leaves of the page; the label stands where the whole page has it.
   const pageLeft = () => ({ width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h });
   function viewOfArrival(): Eye {
-    const { x, z, yaw, pitch } = arrival(plan!, pageLeft(), (spot) => awayFromBenches(spot.x, spot.z), leafOf(plan!, options.plaques));
+    const clear = (spot: Point) => awayFromBenches(spot.x, spot.z);
+    // By the look its owner chose, and not by the one that is here yet: nobody is moved when the photoreal look comes in.
+    const { x, z, yaw, pitch } = seats === "none" ? arrival(plan!, pageLeft(), clear, leafOf(plan!, options.plaques)) : ordinaryArrival(plan!, pageLeft(), clear, options.plaques);
     return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 
@@ -873,7 +872,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let restLevel = 0; // the step that picture was drawn at
   let strode = false; // the last picture was one of a walk through the photoreal room
   let leaps = false; // this device is too weak to walk through the photoreal room: whoever goes somewhere is there at once
-  let pace = paceFrom(1); // how sharp the photoreal room's next picture of a walk is, beside the one at rest (`pace.ts`)
+  const fineness = sharpness(); // how sharp the photoreal room's next picture of a walk is, and the one at rest (`sharpness.ts`)
   let costs = { whole: 0, alone: 0 }; // milliseconds a picture takes at the step "Auto" settled on: of the heaviest thing on show, and of the room alone
   let restTimer = 0;
   let skyTimer = 0; // a room at rest is to be drawn again: the clouds over it have moved on
@@ -907,9 +906,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (!frameAsked && active) frameAsked = requestAnimationFrame(frame);
   }
 
-  // The room is ready once every work's first picture is drawn and, where it opens with glass on a garden, once the garden has come or
-  // is known not to: the walls are glass from the first look, never a wall that turns to glass a moment later. The same for its light
-  // (D1080): a photoreal room is so from the first look, where that takes no longer than `PHOTO_WAIT`.
+  // The room is ready once every work's first picture is drawn and, where it opens with glass on a garden, once the garden has come or is known not to: the walls are glass from the first look, never
+  // a wall that turns to glass a moment later. The same for its light (D1080): a photoreal room is so from the first look, where that takes no longer than `PHOTO_WAIT`.
   let gardenDue = false;
   let whole = false; // the room has been drawn with everything that is in it
   let waited = 0; // the timer of `PHOTO_WAIT`
@@ -986,11 +984,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const least = Math.min(1, top, Math.sqrt(LEAST_DOTS / points));
     return Math.max(least, top * step.share);
   }
+  const shareAt = (step: number) => ratioAt(LEVELS[step]) / ratioAt(LEVELS[0]);
 
   // Gives the picture its size, and the mirrors' pictures theirs: at rest (see `rest`) as sharp as it comes.
   function sizeDrawing() {
     // The photoreal look's page keeps the size it has at rest: a walk with fewer dots is made larger as it is shown, so neither starting nor stopping is seen.
-    const ratio = ratioAt(LEVELS[atRest || photo.on() ? restLevel : level]);
+    const ratio = ratioAt(LEVELS[atRest || photo.on() ? restLevel : level]) * (photo.on() && options.quality === "auto" ? fineness.finer() : 1);
     if (Math.abs(renderer.getPixelRatio() - ratio) < 0.001 && sized.w === view.w && sized.h === view.h) return;
     sized.w = view.w;
     sized.h = view.h;
@@ -1006,14 +1005,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     invalidate();
   }
 
-  // "Auto" does not guess what this device can do: it draws the room a few times at a step, waits for the
-  // graphics card to finish each, and takes a step down while one frame takes too long for a smooth walk.
-  // It looks at the heaviest thing on show, the garden when there is one, and it is asked again whenever
-  // what is on show changes much: the garden comes or goes, the rooms are built again, the page is resized.
-  // All of it happens between two frames, so the visitor sees none of the trial pictures, and the page
-  // stands still meanwhile: so the lowest step is tried first, and where even its quickest picture takes too
-  // long (a browser that draws without a graphics card) the room stays there. The sharper steps, each of
-  // which would hold the page still for as many times longer as it has dots, are then never drawn.
+  // "Auto" does not guess what this device can do: it draws the room a few times at a step, waits for the graphics card to finish each, and takes a step down while one frame takes too long for a
+  // smooth walk. It looks at the heaviest thing on show, the garden when there is one, and it is asked again whenever what is on show changes much: the garden comes or goes, the rooms are built
+  // again, the page is resized. All of it happens between two frames, so the visitor sees none of the trial pictures, and the page stands still meanwhile: so the lowest step is tried first, and where
+  // even its quickest picture takes too long (a browser that draws without a graphics card) the room stays there. The sharper steps, each of which would hold the page still for as many times longer
+  // as it has dots, are then never drawn.
   function tune() {
     tuneAsked = false;
     if (options.quality !== "auto" || !plan || measuring || gone) return;
@@ -1060,8 +1056,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     autoBefore = null;
     autoHeld = false;
     const trial = () => {
+      fineness.trial(shareAt(level));
       sizeDrawing();
-      pace = paceFrom(ratioAt(LEVELS[level]) / ratioAt(LEVELS[0]));
       garden?.setDetail(level, canvas.width * canvas.height);
       const took = Math.max(0, timed() - asking);
       tunedAt = { level: LEVELS[level].name, ms: took };
@@ -1069,11 +1065,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     };
     level = LEVELS.length - 1;
     let took = trial();
-    if (quickest - asking <= SMOOTH_DRAW) {
+    const small = quickest;
+    let same = asking; // what takes as long whatever is drawn is no picture's doing
+    if (quickest - asking <= SMOOTH_DRAW * (photo.on() ? 2 : 1)) {
       // This device draws the lowest step smoothly: the best step it does is found from the sharpest down.
       level = 0;
       for (;;) {
         took = trial();
+        if (photo.on() && level === 0 && shareAt(LEVELS.length - 1) < 1) same = quickest - dotsTook(small, quickest, shareAt(LEVELS.length - 1));
+        if (photo.on()) took = Math.max(0, quickest - same);
         if (took <= SMOOTH_DRAW || level >= LEVELS.length - 1) break;
         // A frame is mostly dots: a step with this share of them takes about this share of the time.
         let next = level + 1;
@@ -1089,7 +1089,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (garden && glassy()) {
       gardenShown = false;
       garden.group.visible = false;
-      alone = Math.max(0, timed() - asking);
+      alone = Math.min(took, Math.max(0, timed() - asking));
     }
     costs = { whole: took, alone };
     restCost = costAt(restStep(alone), alone);
@@ -1097,9 +1097,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       restLevel = photoRest();
       sizeDrawing();
       // Where even the lowest step takes too long, the walk goes below it.
-      const share = ratioAt(LEVELS[level]) / ratioAt(LEVELS[restLevel]);
-      pace = paceFrom(share * Math.min(1, Math.sqrt(SMOOTH_DRAW / Math.max(1, took))));
-      leaps = tooWeak(took, share);
+      fineness.timed(shareAt(level), took, shareAt(restLevel));
+      leaps = tooWeak(took, shareAt(level) / shareAt(restLevel));
       photo.timed(took < SMOOTH_DRAW / 3);
     } else if (tooWeak(alone * PHOTO_REST.dearer, ratioAt(LEVELS[level]) / ratioAt(LEVELS[photoRest()]))) photo.hopeless();
     if (garden) garden.group.visible = shown;
@@ -1134,11 +1133,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     draw();
   }
 
-  // A room at rest is still drawn again now and then while clouds drift over its roof glass: often enough
-  // for them to glide while the glass is in view, and otherwise only once a cloud has changed the sun's
-  // patch. Each of those pictures is as sharp as the one it takes the place of, and together they take no
-  // more than a quarter of the graphics card's time. Nothing moves for a visitor who asked for stillness,
-  // nor on a device that takes longer than `LIVE_MOST` over one such picture: its sky stands still.
+  // A room at rest is still drawn again now and then while clouds drift over its roof glass: often enough for them to glide while the glass is in view, and otherwise only once a cloud has changed the
+  // sun's patch. Each of those pictures is as sharp as the one it takes the place of, and together they take no more than a quarter of the graphics card's time. Nothing moves for a visitor who asked
+  // for stillness, nor on a device that takes longer than `LIVE_MOST` over one such picture: its sky stands still.
   function skyWait() {
     clearTimeout(skyTimer);
     skyTimer = 0;
@@ -1188,8 +1185,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // One more picture into the photoreal one at rest. False once it is finished.
   function addAtRest(): boolean {
     if (!atRest) {
+      // The walk may have been drawn quicker than the trial said.
+      costs.alone = Math.min(costs.alone, fineness.atMost() * shareAt(level) ** 2);
       restLevel = photoRest();
       atRest = true;
+      if (options.quality === "auto") fineness.stands(view.w * view.h, shareAt(restLevel));
       sizeDrawing();
     }
     return photo.rest(camera);
@@ -1201,9 +1201,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     sizeSharp();
   }
 
-  // Which mirror pictures this frame needs: the small blurred one of the room upside down for a floor with a
-  // shine, a sharp one from under the floor for a floor that is all mirror, a sharp one from over the ceiling
-  // for a mirror ceiling (also while it fades in or out). None on a phone that has stepped down for speed.
+  // Which mirror pictures this frame needs: the small blurred one of the room upside down for a floor with a shine, a sharp one from under the floor for a floor that is all mirror, a sharp one from
+  // over the ceiling for a mirror ceiling (also while it fades in or out). None on a phone that has stepped down for speed.
   function mirrorsNow() {
     const on = LEVELS[level].mirror && !photo.on();
     const allMirror = FLOORS[options.floor].mirror === true;
@@ -1224,10 +1223,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     return needed;
   }
 
-  // Takes the picture the lacquer mirrors: all six ways from the middle of the passage, with the panels
-  // themselves left plain black in it. The garden is not in it, and where a room's glass is the picture is
-  // left open (nothing drawn, and marked so): there the lacquer looks the garden up in the garden's own
-  // picture (GARDEN_SEEN), which need not be taken again each time a lamp is dimmed.
+  // Takes the picture the lacquer mirrors: all six ways from the middle of the passage, with the panels themselves left plain black in it. The garden is not in it, and where a room's glass is the
+  // picture is left open (nothing drawn, and marked so): there the lacquer looks the garden up in the garden's own picture (GARDEN_SEEN), which need not be taken again each time a lamp is dimmed.
   function takePassagePicture() {
     if (!pictureCamera || !passagePicture) return;
     const ringShown = ringMesh.visible;
@@ -1266,10 +1263,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (garden) garden.group.visible = gardenThere;
   }
 
-  // Takes the picture a sharp mirror shows: the room as an eye as far behind the mirror as the visitor's is
-  // in front of it sees it. The mirror lies flat at `height`; `hidden` is the mirror itself and whatever lies
-  // behind it, which that eye must look through. The picture comes out the other way up, and the surface
-  // that shows it reads it so.
+  // Takes the picture a sharp mirror shows: the room as an eye as far behind the mirror as the visitor's is in front of it sees it. The mirror lies flat at `height`; `hidden` is the mirror itself and
+  // whatever lies behind it, which that eye must look through. The picture comes out the other way up, and the surface that shows it reads it so.
   function takeBeyond(target: THREE.WebGLRenderTarget, height: number, hidden: THREE.Object3D[]) {
     beyond.fov = camera.fov;
     beyond.aspect = camera.aspect;
@@ -1293,16 +1288,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   function draw() {
     renderer.info.reset();
-    if (photo.on()) return photo.move(camera, eyeOpen, options.quality === "auto" ? pace : paceFrom(1));
+    if (photo.on()) return photo.move(camera, eyeOpen, options.quality === "auto" ? fineness.pace() : paceFrom(1));
     const needed = sizeSharp();
     const allMirror = FLOORS[options.floor].mirror === true;
     // In a picture taken for one mirror, any other mirror shows the room's plain tones: a mirror in a mirror
     // would go on for ever.
     mirrorOn.value = 0;
     ceil.uCeilPicture.value = 0;
-    // The garden: its sky hangs round the visitor's eye, and the sun's shadows are taken first. Its pool
-    // mirrors the picture the floor mirrors (the garden is in it, upside down), so that picture is taken
-    // while the garden shows even under a floor that mirrors nothing.
+    // The garden: its sky hangs round the visitor's eye, and the sun's shadows are taken first. Its pool mirrors the picture the floor mirrors (the garden is in it, upside down), so that picture is
+    // taken while the garden shows even under a floor that mirrors nothing.
     if (gardenShown && garden) {
       garden.follow(camera);
       garden.shadows();
@@ -1370,8 +1364,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       if (sizeDue) garden?.setDetail(level, canvas.width * canvas.height);
       sizeDue = false;
     }
-    // The photoreal look comes on without what the room mirrors: with that in it, and nobody on the way, it is timed again before its pictures at rest. A slow device would walk with too many dots.
-    if ((tuneAsked || (photo.untimed() && !glide && !pointer.held())) && firstDrawn) tune();
+    // The photoreal look comes on without what the room mirrors: with that in it, and nobody on the way, it is timed again before its pictures at rest. A slow device would walk with too many dots. A walk itself says how sharp it may be, and is not held up for that.
+    if (firstDrawn && (photo.on() ? (tuneAsked || photo.untimed()) && !glide && !pointer.held() : tuneAsked)) tune();
     // The clock is told whenever the room comes to rest, so a gap here is one frame after another. The smoothness reading has all of them.
     const gap = clock.next(now);
     if (measuring && gap > 0) measuring.frames.push(gap);
@@ -1448,9 +1442,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
     placeCamera();
     driftOn(now);
-    // The garden lives: while any of it is in view the room is drawn again and again, as it is on a walk, or only now and then (calm).
-    // Not on a device that takes longer than `LIVE_MOST` over one such picture: there the garden is drawn
-    // when the visitor moves, and stands still between.
+    // The garden lives: while any of it is in view the room is drawn again and again, as it is on a walk, or only now and then (calm). Not on a device that takes longer than `LIVE_MOST` over one such
+    // picture: there the garden is drawn when the visitor moves, and stands still between.
     let later = 0;
     if (garden && glassy()) {
       gardenShown = windowInView() && (cornerInView() || blindsLetSee());
@@ -1490,15 +1483,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       waited = window.setTimeout(() => readyIf(true), photo.led() ? 0 : PHOTO_WAIT); // it has been waited for already
     }
 
-    // "Auto" gives up sharpness when the room stutters while it moves. When a step down does not make it
-    // faster the limit is somewhere else (a phone saving power draws 30 frames a second whatever it is
-    // shown), so the step is taken back and "Auto" leaves the room alone.
-    // It waits for some forty frames of a smooth walk, and for no more than a second of a crawl.
+    // "Auto" gives up sharpness when the room stutters while it moves. When a step down does not make it faster the limit is somewhere else (a phone saving power draws 30 frames a second whatever it
+    // is shown), so the step is taken back and "Auto" leaves the room alone. It waits for some forty frames of a smooth walk, and for no more than a second of a crawl.
     const meanNow = recent.length >= 8 ? recent.reduce((sum, value) => sum + value, 0) / recent.length : 0;
     if (meanNow) walked = meanNow;
     // The time between two pictures of a walk, one after the other, says how sharp the next may be.
     const strides = photo.on() && !atRest;
-    if (strides && strode && !measuring && (moving || pointer.held())) pace = paced(pace, gap);
+    if (strides && strode && (moving || pointer.held())) fineness.walked(gap);
     strode = strides;
     if (!photo.on() && options.quality === "auto" && !autoHeld && !measuring && moving && recent.length >= clamp(Math.round(1200 / Math.max(meanNow, 1)), 8, 40)) {
       const mean = meanNow;

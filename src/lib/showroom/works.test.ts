@@ -6,7 +6,7 @@ import { BESIDE, CHIPPED, CURVED, DULLED, MOULDING, STROKE, WORKS } from "./glsl
 import { LABEL_FACE } from "./label-type";
 import { PLAQUE } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { costs, labelType, plaqueWide, plaqueWords, signType, spread } from "./textures";
+import { costs, labelType, ordinaryType, painted, plaqueWide, plaqueWords, signType, spread } from "./textures";
 
 /** A few lines of the shader's language made into the browser's own, one number where the shader has two. */
 function run(words: string, names: string[], gives: string): (...values: number[]) => number[] {
@@ -194,6 +194,20 @@ describe("the words on a plaque (D1080)", () => {
       // The title stands close under the name, and air parts the two of them from the rest.
       expect(fact.at - title.at).toBeGreaterThan(title.at - name.at + 4);
     }
+  });
+
+  it("are set in the ordinary look as they always were: the numbers are those of commit 145921f5c", () => {
+    const type = ordinaryType('"Fraunces", serif'), bold = '600 21.00px "Fraunces", serif', rest = '400 16.00px "Fraunces", serif';
+    const told = (title: string, lines: string[], wide: number) => (({ rows, high }) => [+high.toFixed(2), rows.map(({ text, font, from, at, ink }) => [text, font, from, +at.toFixed(2), ink])])(card(title, lines, wide, type));
+    const boats = ["Arthur Wesley Dow", "Oil on canvas, 1895", "66 \u00d7 91 cm", "kr 790"];
+    expect(told("Boats at Rest", boats, 210)).toEqual([185.44, [["Boats at Rest", bold, 21, 36.12, 0], ["Arthur Wesley Dow", rest, 21, 58.84, 1], ["Oil on canvas", rest, 21, 90.04, 1], ["1895", rest, 21, 110.84, 1], ["66 \u00d7 91 cm", rest, 21, 131.64, 1], ["kr 790", rest, 21, 162.84, 1]]]);
+    expect(told("Pitcher", ["kr 790"], 320)).toEqual([128, [["Pitcher", bold, 21, 36.12, 0], ["kr 790", rest, 21, 105.4, 1]]]);
+    expect(told("\u00abStille vann\u00bb", ["50 \u00d7 70 cm", "Fra 12\u00a0490,00\u00a0kr"], 210)).toEqual([123.04, [["\u00abStille vann\u00bb", bold, 10.5, 36.12, 0], ["50 \u00d7 70 cm", rest, 21, 69.24, 1], ["Fra 12 490,00 kr", rest, 21, 100.44, 1]]]);
+    const suite = { title: "Suite de Paysages: Landscape, Plate 1, remarque, A Fish", lines: ["Charles Marie Dulac", "Color lithograph", "\u20ac 240"] };
+    expect(card(suite.title, suite.lines, 210, type).high).toBeCloseTo(190.68, 2); // too many words for a narrow card: smaller
+    expect(plaqueWide(pen(), [{ title: "Boats at Rest", lines: boats }, { title: "Pitcher", lines: ["kr 790"] }, { title: "\u00abStille vann\u00bb", lines: ["50 \u00d7 70 cm", "Fra 12\u00a0490,00\u00a0kr"] }, suite], type)).toBe(246);
+    expect(painted(false)).toMatchObject({ paper: "#f6f3ec", inks: ["#1f1c18", "#4a433b", "#4a433b"], spreads: 0, wide: 320 });
+    expect(["sans-serif", "ui-sans-serif, system-ui", "ui-serif, Georgia"].map((body) => ordinaryType(body).family)).toEqual([labelType("sans-serif").family, labelType("sans-serif").family, "ui-serif, Georgia"]);
   });
 
   it("have a title without a maker first and larger: heavy, or in italics where the typeface has one weight only", () => {
