@@ -12,6 +12,7 @@ import {
   blindsHang,
   hasCornerWindow,
   hasWindowWall,
+  photographedOutside,
   hungAnew,
   withBlinds,
   SHOWROOM_AS_IT_COMES,
@@ -41,6 +42,7 @@ import {
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
   SHOWROOM_ROOFS,
+  SHOWROOM_OUTSIDES,
   SHOWROOM_SEASONS,
   SHOWROOM_SKYLIGHTS,
   SHOWROOM_SURFACES,
@@ -443,7 +445,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
    * One of the look's named choices as its pills take it: the room's own while it is unset, and unset again when the room's own is
    * chosen. `also` is what choosing takes away with it (a paint's own colour).
    */
-  const named = <K extends "mood" | "bench" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "roof" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "plaques" | "hanging" | "passage" | "season", U extends string>(
+  const named = <K extends "mood" | "bench" | "walls" | "ceiling" | "ceilingTint" | "skylight" | "roof" | "floor" | "floorTint" | "frames" | "surface" | "canvasEdge" | "plaques" | "hanging" | "passage" | "season" | "outside", U extends string>(
     key: K,
     usualName: U,
     also: Partial<ShowroomLook> = {},
@@ -702,7 +704,14 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                       ))}
                     </fieldset>
                   ))}
+                  {/* The photoreal look alone shows a photograph (D1080), and that has a season of its own: the one chosen for the drawn garden is kept meanwhile. */}
                   {SHOWROOM_GLASS.some((glass) => look[glass]) && (
+                    <>
+                      {look.photo && <Choices legend={w.outside} name="outside" options={SHOWROOM_OUTSIDES.map((value) => ({ value, label: w.outsides[value] }))} {...named("outside", "drawn")} />}
+                      <p>{look.photo ? w.outsideHint : w.outsideOff}</p>
+                    </>
+                  )}
+                  {SHOWROOM_GLASS.some((glass) => look[glass]) && !photographedOutside(look) && (
                     <Choices legend={w.season} name="season" options={SHOWROOM_SEASONS.map((value) => ({ value, label: w.seasons[value] }))} {...named("season", "summer")} />
                   )}
                   {/* Blinds hang at a window wall, and the corner windows have their own (D1072): each offered with its glass and turned by itself. */}

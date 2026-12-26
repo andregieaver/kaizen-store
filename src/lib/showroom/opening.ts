@@ -50,6 +50,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     corner2West: false,
     corner2East: false,
     season: "summer",
+    outside: "drawn",
     blinds: "none",
     blindTurn: BLIND_LOOK.turn,
     blindColour: BLIND_LOOK.colour,

@@ -17,6 +17,7 @@ import {
   isDrawing,
   isSold,
   mixColours,
+  photographedOutside,
   pictureSteps,
   plaquePrice,
   roomChoices,
@@ -57,6 +58,7 @@ import {
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
   SHOWROOM_ROOFS,
+  SHOWROOM_OUTSIDES,
   SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
   SHOWROOM_SKYLIGHTS,
@@ -92,6 +94,7 @@ import {
   lampChoices,
   LAMPS,
   MOODS,
+  OUTSIDES,
   PASSAGES,
   PLAQUE,
   plaquePlace,
@@ -130,7 +133,8 @@ describe("a showroom's names are the room's own (D1047)", () => {
     expect(sorted(SHOWROOM_BENCHES)).toEqual(keys(BENCHES));
     expect(sorted(SHOWROOM_SEASONS)).toEqual(keys(SEASONS));
     expect(sorted(SHOWROOM_BLINDS)).toEqual(keys(BLINDS));
-    expect(sorted([...SHOWROOM_GLASS, "season"])).toEqual(sorted(GARDEN_KEYS));
+    expect(sorted(SHOWROOM_OUTSIDES)).toEqual(keys(OUTSIDES));
+    expect(sorted([...SHOWROOM_GLASS, "season", "outside"])).toEqual(sorted(GARDEN_KEYS));
   });
 
   it("paints the still picture's walls and floors in the room's colours", () => {
@@ -209,6 +213,26 @@ describe("a showroom's names are the room's own (D1047)", () => {
   });
 });
 
+describe("which garden lies behind the glass (D1080)", () => {
+  it("is a photograph only in the photoreal look, and only where there is glass", () => {
+    const look: ShowroomLook = { photo: true, garden: true, outside: "court", season: "winter" };
+    expect(photographedOutside(look)).toBe("court");
+    expect(photographedOutside({ ...look, outside: "drawn" })).toBeNull();
+    expect(photographedOutside({ ...look, outside: undefined })).toBeNull();
+    expect(photographedOutside({ ...look, photo: undefined })).toBeNull();
+    expect(photographedOutside({ ...look, garden: undefined })).toBeNull();
+    expect(photographedOutside({ ...look, garden: undefined, corner2West: true })).toBe("court");
+    expect(photographedOutside(undefined)).toBeNull();
+  });
+
+  it("goes with the last piece of glass, and leaves the season as it was saved until then", () => {
+    const both = withGlass({ photo: true, outside: "lawn", season: "winter", garden: true, cornerEast: true }, "garden", false);
+    expect(both).toMatchObject({ outside: "lawn", season: "winter" });
+    const none = withGlass(both, "cornerEast", false);
+    expect([none.outside, none.season]).toEqual([undefined, undefined]);
+  });
+});
+
 describe("an open room set to another look (D1067: Customise inside the room)", () => {
   // A room's settings as `createRoom()` starts them, and what it takes of what it is handed, at its opening and at each `set()`: the
   // names it knows, then the lamps' and the finishes' own checks. A setting it is not handed stays as it was.
@@ -248,6 +272,7 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     corner2West: false,
     corner2East: false,
     season: "summer",
+    outside: "drawn",
     blinds: "none",
     blindTurn: BLIND_LOOK.turn,
     blindColour: BLIND_LOOK.colour,
@@ -299,6 +324,9 @@ describe("an open room set to another look (D1067: Customise inside the room)", 
     { photo: true, floor: "oak", bench: "oak" },
     { garden2: true, corner2West: true, blinds: "vertical", season: "autumn" },
     { garden: true, corner2East: true },
+    // A photograph behind the glass (D1080).
+    { photo: true, garden: true, season: "winter", outside: "lawn" },
+    { photo: true, corner2West: true, outside: "court" },
     { cornerWest: true, corner2East: true, cornerBlinds: "vertical", cornerBlindTurn: 0.35, blindColour: "#223344" },
     { garden: true, cornerEast: true, blinds: "vertical", blindTurn: 0.6, cornerBlinds: "vertical", cornerBlindTurn: 1, blindSheer: 0.1 },
   ];
@@ -531,6 +559,9 @@ describe("a showroom on a page", () => {
       expect(pageBlockSchema.safeParse({ ...block, look }).success).toBe(false);
     }
     expect(pageBlockSchema.safeParse({ ...block, look: { wallShine: 2 } }).success).toBe(false);
+    // Which garden lies behind it (D1080): one of three names.
+    for (const outside of SHOWROOM_OUTSIDES) expect(pageBlockSchema.parse({ ...block, look: { garden: true, outside } })).toEqual({ ...block, look: { garden: true, outside } });
+    expect(pageBlockSchema.safeParse({ ...block, look: { outside: "beach" } }).success).toBe(false);
     // How the roof's glass is divided (D1080) is kept only as one of its two names; a page saved before there were two says none, and has large panes.
     const narrow = { ...block, look: { roof: "narrow" } };
     expect(pageBlockSchema.parse(narrow)).toEqual(narrow);

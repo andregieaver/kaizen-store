@@ -20,6 +20,7 @@ import {
   blindsHang,
   hasCornerWindow,
   hasWindowWall,
+  photographedOutside,
   hungAnew,
   withBlinds,
   showroomRoomOf,
@@ -41,6 +42,7 @@ import {
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
   SHOWROOM_ROOFS,
+  SHOWROOM_OUTSIDES,
   SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
   SHOWROOM_SKYLIGHTS,
@@ -640,7 +642,16 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
                 ))}
               </fieldset>
             ))}
+            {/* The photoreal look alone shows a photograph (D1080), and that has a season of its own: the one chosen for the drawn garden is kept meanwhile. */}
             {SHOWROOM_GLASS.some((glass) => look[glass]) && (
+              <div className="flex flex-col gap-2">
+                {look.photo && (
+                  <Choices legend={w.outside} options={SHOWROOM_OUTSIDES.map((value) => ({ value, label: w.outsides[value] }))} value={look.outside ?? "drawn"} onChange={(value) => setLook({ outside: value === "drawn" ? undefined : value })} />
+                )}
+                <p className="text-xs text-muted">{look.photo ? w.outsideHint : w.outsideOff}</p>
+              </div>
+            )}
+            {SHOWROOM_GLASS.some((glass) => look[glass]) && !photographedOutside(look) && (
               <Choices legend={w.season} options={SHOWROOM_SEASONS.map((value) => ({ value, label: w.seasons[value] }))} value={look.season ?? "summer"} onChange={(value) => setLook({ season: value === "summer" ? undefined : value })} />
             )}
             {/* Blinds at a window wall, and the corner windows' own (D1072): each offered with its glass and turned by itself, in one cloth. */}

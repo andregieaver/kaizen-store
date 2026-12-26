@@ -8,7 +8,7 @@ import { aroundBenches, benchesOf, besideBenches, FRAMES, HANGING, inRoom, lensF
 import type { Garden } from "./garden";
 import type { Beside, Glazing, HangingPlan, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
 import { paced, paceFrom, restraint, tooWeak } from "./pace";
@@ -19,11 +19,11 @@ import { pictureLoader, sharpest } from "./pictures";
 import { cloudPass } from "./sky";
 import { COAST, carried, coasting, STEEPEST, stride, timeFor } from "./gait";
 import { pointerInput } from "./pointer";
-import { GARDEN_GLASS } from "./shaders";
 import { shapeTools } from "./shapes";
 import { roomBase } from "./room-base";
 import { buildHanging, buildShell, seatsFor } from "./room-build";
 import { gardenSite } from "./garden-site";
+import { roomGarden } from "./room-garden";
 import { roomFinish } from "./room-finish";
 import { roomGlass } from "./room-glass";
 import { cardName, pictureClock, quickestOf, smoothness, timedParts } from "./room-timed";
@@ -54,12 +54,11 @@ type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What the room is made of (`room-base.ts`).
   const base = roomBase(canvas, setup);
-  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, sharp, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
+  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, roomGlow, sharp, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
 
   // The garden outside the window wall, once its code and its pictures are here. Until then, and whenever
   // the owner has not asked for one, that wall is a wall.
   let garden: Garden | null = null;
-  let gardenAsked = false;
   let gardenShown = false; // whether any of it is in view this frame
   let blindRows: BlindRow[] = []; // where the blinds hang: a row for each window wall
   let gone = false; // the room has been closed
@@ -509,6 +508,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
         garden?.sun(null); // the garden has its own sun again
         unmade = true; // and what changed meanwhile was never drawn the ordinary way
       }
+      wantGarden(); // a photographed one is this look's alone
       // It costs the graphics card something else, and the lacquer's own picture was not kept up meanwhile.
       tuneAsked = true;
       if (!photo.on()) retakePassage();
@@ -536,7 +536,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       if (drawn) draw(); // what the visitor sees goes on as it was
       return !tooWeak(took, share / rest);
     },
-    told: setup.onLight,
+    told: (state) => {
+      wantGarden();
+      setup.onLight?.(state);
+    },
   });
 
   // ---------------------------------------------------------------- the glass on the garden
@@ -564,77 +567,45 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const site = gardenSite(plan!);
     win.uWinShadeOn.value.set(site.north, site.south);
     garden.layout(site.origin, site.length, site.height, site.house);
+    garden.look?.(plan!);
   }
 
-  // Fetches the garden when a room is first given one. The wall turns to glass once the garden is ready
-  // behind it, so nobody looks out on nothing.
-  function wantGarden() {
-    if (!glassAsked() || garden || gardenAsked) return;
-    gardenAsked = true;
-    setup.onGarden?.("coming");
-    import("./garden")
-      .then(async (code) => {
-        const made = code.createGarden(renderer, {
-          // The garden asks for each picture by its whole address: the folder is read against the page's own.
-          base: new URL(setup.gardenBase ?? GARDEN_BASE, document.baseURI).href,
-          inside: {
-            shade: win.uWinShade,
-            shadeSize: win.uWinShadeSize,
-            wind: win.uWinWind,
-            time: win.uWinTime,
-            sunWay: win.uWinSunWay,
-            sunLight: win.uWinSun,
-            skyLight: win.uWinSky,
-            groundLight: win.uWinGround,
-            seenHigh: seen.uSeenOutHigh,
-            seenLow: seen.uSeenOutLow,
-            veil: glassVeil,
-            glow: roomGlow,
-            over: skyOver,
-            cover: skyCover,
-            seen: seen.uSeenGarden,
-            seenAt: seen.uSeenGardenAt,
-          },
-          glass: { pars: GARDEN_GLASS, uniforms: { ...seen, uWindow: win.uWindow, uCorners: win.uCorners, uGlass2: win.uGlass2, uGlassVeil: glassVeil } },
-          season: options.season,
-          mood: options.mood,
-          // A page larger than a phone's: the garden's picture of itself is worth taking finer.
-          roomy: view.w * view.h > 600000,
-          onChange: invalidate,
-          // The garden has taken a new picture of itself: the passage's own picture has the garden in its floor.
-          onPicture: () => {
-            outStale = true;
-            photo.dirty();
-            retakePassage();
-            invalidate();
-          },
-        });
-        await made.ready;
-        if (gone) {
-          made.dispose();
-          return;
-        }
-        garden = made;
-        tuneAsked = true;
-        garden.setDetail(level, canvas.width * canvas.height);
-        garden.setSeason(options.season, true);
-        garden.setMood(options.mood, true);
-        if (setup.reducedMotion) garden.pause(true);
-        scene.add(garden.group);
-        setup.onGarden?.("here");
-        if (glassAsked()) rebuilt();
-      })
-      .catch((error) => {
-        gardenAsked = false;
-        for (const key of GLASS_KEYS) options[key] = false;
-        console.error("The garden did not come:", error);
-        setup.onGarden?.("failed", error);
-      })
-      .finally(() => {
-        gardenDue = false;
-        invalidate();
-      });
-  }
+  // Fetches the garden a room is given, and lays it behind the glass once it is ready (`room-garden.ts`).
+  const wantGarden = roomGarden(base, setup, {
+    asked: glassAsked,
+    photo: { on: () => photo.on(), coming: () => photo.due() || photo.on() || photo.making() },
+    has: () => garden,
+    gone: () => gone,
+    roomy: () => view.w * view.h > 600000,
+    sky: { over: skyOver, cover: skyCover },
+    // The garden has taken a new picture of itself: the passage's own picture has the garden in its floor.
+    pictured: () => {
+      outStale = true;
+      photo.dirty();
+      retakePassage();
+      invalidate();
+    },
+    changed: () => invalidate(),
+    here: (made) => {
+      const before = garden;
+      if (before) {
+        scene.remove(before.group);
+        before.dispose();
+      }
+      garden = made;
+      tuneAsked = true;
+      made.setDetail(level, canvas.width * canvas.height);
+      scene.add(made.group);
+      if (!glassAsked()) return;
+      if (!before) return rebuilt();
+      placeGarden();
+      photo.changed(true, false);
+    },
+    settled: () => {
+      gardenDue = false;
+      invalidate();
+    },
+  });
 
   // ---------------------------------------------------------------- the visitor
 
@@ -1733,6 +1704,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices({ hanging: options.hanging, ...asked }), blindChoices(asked), gardenChoices(asked));
     const changed = (key: keyof RoomOptions) => patch[key] !== undefined && patch[key] !== options[key];
     const regarden = GLASS_KEYS.some(changed);
+    const reoutside = changed("outside");
     const reseason = changed("season");
     const remood = changed("mood");
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
@@ -1758,8 +1730,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // lacquer mirrors (a window wall's are the lacquer's own lines), so that picture is taken again with them.
     if (reblind) applyBlinds();
     if (rehung || (reslat && cornerBlindsHung())) retakePassage();
+    if (regarden || reoutside) wantGarden();
     if (regarden) {
-      wantGarden();
       skyOverhead();
     }
     if (reseason) garden?.setSeason(options.season, setup.reducedMotion === true);
@@ -1906,9 +1878,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   placeCamera();
   for (const work of setup.works) want(pictureOf(work), 0);
   gardenDue = glassAsked();
-  wantGarden();
   sizeDrawing(); // the photoreal look may go first: it is made ready and timed at the size it is drawn in
   photo.light(setup.light ?? null);
+  wantGarden();
 
   return {
     ready,

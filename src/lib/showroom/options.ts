@@ -35,6 +35,7 @@ export type SkylightKey = keyof typeof SKYLIGHTS;
 export type RoofKey = keyof typeof ROOFS;
 export type BenchKey = keyof typeof BENCHES;
 export type SeasonKey = keyof typeof SEASONS;
+export type OutsideKey = keyof typeof OUTSIDES;
 export type BlindKey = keyof typeof BLINDS;
 export type SurfaceKey = keyof typeof SURFACES;
 export type CanvasEdgeKey = keyof typeof CANVAS_EDGES;
@@ -96,6 +97,8 @@ export type RoomOptions = LampSettings & {
   corner2West: boolean;
   corner2East: boolean;
   season: SeasonKey;
+  /** What lies behind the glass (D1080): the drawn garden, or a photograph, which the photoreal look alone shows. */
+  outside: OutsideKey;
   blinds: BlindKey;
   blindTurn: number;
   blindColour: string;
@@ -154,6 +157,8 @@ export interface RoomSetup {
   onGarden?: (state: "coming" | "here" | "failed", error?: unknown) => void;
   /** Where the garden's pictures lie, with the slash at its end; the platform's own folder when not given. */
   gardenBase?: string;
+  /** And the photographed gardens' (D1080). */
+  photographedBase?: string;
   /** Where this room's traced light lies (D1080), without a slash at its end: with it the room is drawn in its photoreal look, once that is here. */
   light?: string | null;
   /** What has become of that light (`Room.setLight()`). */
@@ -276,6 +281,12 @@ export const SEASONS = {
   autumn: { label: "Autumn" },
   winter: { label: "Winter" },
 } satisfies Record<string, Choice>;
+// What lies behind the glass (D1080): that garden, or a photograph of a real place (`photographed/`), which has the season it was taken in.
+export const OUTSIDES = {
+  drawn: { label: "Drawn garden" },
+  lawn: { label: "Lawn in autumn" },
+  court: { label: "Courtyard in summer" },
+} satisfies Record<string, Choice>;
 // The window wall: a pane about so wide between two mullions, each mullion so wide and so deep, a head
 // under the ceiling and a sill on the floor. `shadow` is half the width of the shadow a mullion throws: wider
 // than the mullion, because the sun comes at it from the side.
@@ -361,6 +372,7 @@ export const LAMP_NAMES = Object.keys(LAMPS) as LampKey[];
 export const HEX = /^#[0-9a-f]{6}$/i;
 /** Where the garden's pictures lie (D1069): the platform's own files, on whichever host the page is read from. */
 export const GARDEN_BASE = "/showroom/garden/";
+export const PHOTOGRAPHED_BASE = "/showroom/photographed/";
 /** And the photoreal look's (D1080). */
 export const PHOTO_BASE = "/showroom/photo/";
 /** And the typeface of its labels (`label-type.ts`). */
@@ -718,12 +730,13 @@ export function blindChoices(from: RoomChoices): RoomChoices {
   return found;
 }
 
-// The same for the glass to the garden (D1069): each room's window wall, each corner window by itself, and the season outside.
+// The same for the glass to the garden (D1069): each room's window wall, each corner window by itself, the season outside and which garden it is.
 export const GLASS_KEYS = ["garden", "cornerWest", "cornerEast", "garden2", "corner2West", "corner2East"] as const satisfies readonly GlassName[];
-export const GARDEN_KEYS: (keyof RoomOptions)[] = [...GLASS_KEYS, "season"];
+export const GARDEN_KEYS: (keyof RoomOptions)[] = [...GLASS_KEYS, "season", "outside"];
 export function gardenChoices(from: RoomChoices): RoomChoices {
   const found: RoomChoices = {};
   for (const key of GLASS_KEYS) if (typeof from[key] === "boolean") found[key] = from[key];
   if (typeof from.season === "string" && Object.hasOwn(SEASONS, from.season)) found.season = from.season;
+  if (typeof from.outside === "string" && Object.hasOwn(OUTSIDES, from.outside)) found.outside = from.outside;
   return found;
 }
