@@ -96,4 +96,10 @@ describe("the light a spot sends straight to a wall", () => {
     expect(tracer).toContain('job.get("baked", ())');
     expect(door.match(/\{part: job\[part\] for part in \((.*?)\) if part in job\}/)![1]).toContain('"baked"');
   });
+
+  it("asks for no other light for a bench that a small room has no space for", () => {
+    const groups: RoomChoices = { frames: "black", passage: "none", hanging: "groups" };
+    expect(jobOf(WORKS.slice(0, 6), { ...groups, bench: "leather" })).toEqual(jobOf(WORKS.slice(0, 6), groups));
+    expect(jobOf(WORKS, { frames: "black", passage: "none", bench: "leather" })).not.toEqual(jobOf(WORKS, { frames: "black", passage: "none" }));
+  });
 });

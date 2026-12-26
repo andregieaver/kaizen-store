@@ -74,7 +74,7 @@ export const showroomSettingsEn = {
   // The bench in it, offered while Photoreal is on.
   bench: "Bench",
   benches: { none: "None", leather: "Leather", oak: "Oak" },
-  benchHint: "Seen in the photoreal look.",
+  benchHint: "Seen in the photoreal look. A small room has no space for one.",
   walls: "Walls",
   wallKinds: { chalk: "Chalk", clay: "Clay", ink: "Ink" },
   ceiling: "Ceiling",

@@ -67,7 +67,7 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   },
   bench: "Benk",
   benches: { none: "Ingen", leather: "Skinn", oak: "Eik" },
-  benchHint: "Vises i det fotorealistiske utseendet.",
+  benchHint: "Vises i det fotorealistiske utseendet. I et lite rom er det ikke plass til en.",
   walls: "Vegger",
   wallKinds: { chalk: "Kalk", clay: "Leire", ink: "Blekk" },
   ceiling: "Tak",

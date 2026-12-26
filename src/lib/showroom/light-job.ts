@@ -7,6 +7,7 @@ import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import type { RoomChoices, RoomWork, Triple } from "./options";
 import { outsideOf } from "./outside-pieces";
 import type { OutsideRow } from "./outside-pieces";
+import { benchesOf } from "./hanging";
 import { COATED, mirrorsOf, tracedColours, tracedThrough } from "./photo-look";
 import type { Mirrors } from "./photo-look";
 import type { Stuff } from "./solid";
@@ -35,7 +36,8 @@ export function jobOf(works: readonly Shape[], choices: RoomChoices): LightJob {
   const baked = room.pieces.flatMap((piece, i) => (LIVE.includes(piece.stuff) && !litHere(piece, plan.rooms) ? [i] : []));
   return {
     room: writeRoom(room),
-    colours: tracedColours(options, blinds),
+    // Many a small room has no space for the bench that was chosen: it is told as one without, and keeps its light.
+    colours: tracedColours(benchesOf(plan).length > 0 ? options : { ...options, bench: "none" }, blinds),
     ...(outside.length > 0 ? { outside } : {}),
     ...(blinds ? { through: tracedThrough(options) } : {}),
     ...(mirrors.floor || mirrors.ceiling ? { mirrors } : {}),
