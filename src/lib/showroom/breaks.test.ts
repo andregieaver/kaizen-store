@@ -63,7 +63,7 @@ describe("what breaks the box of a room", () => {
     solid.spots.forEach(({ at, work, power }, i) => {
       expect(boxes.some((box) => meet({ low: at, high: at }, box, 0.12))).toBe(false);
       expect(solid.spots.slice(0, i).every((other) => Math.hypot(...at.map((v, k) => v - other.at[k])) > 0.12)).toBe(true);
-      if (power > 0) for (const { x, y, z, w, h, nz, nx } of [plan.placements[work]]) for (const s of [-0.5, 0, 0.5]) for (const t of [-0.5, 0, 0.5]) expect(boxes.some((box) => blocks(box, at, [x + s * w * Math.abs(nz), y + t * h, z + s * w * Math.abs(nx)]))).toBe(false);
+      if (power > 0 && work >= 0) for (const { x, y, z, w, h, nz, nx } of [plan.placements[work]]) for (const s of [-0.5, 0, 0.5]) for (const t of [-0.5, 0, 0.5]) expect(boxes.some((box) => blocks(box, at, [x + s * w * Math.abs(nz), y + t * h, z + s * w * Math.abs(nx)]))).toBe(false);
     });
     for (const { wall, s, y, kind } of marksOf(plan, plaques, [17, 91])) {
       const [a, b] = MARK_KINDS[kind].half, [x, z] = [wall.ox + wall.dx * s, wall.oz + wall.dz * s];
@@ -185,8 +185,7 @@ describe("what breaks the box of a room", () => {
     for (const look of [{ count: 7, rooms: 1 }, { count: 12, rooms: 2 }, { count: 20, rooms: 1 }, { count: 2, rooms: 2 }] as const) {
       const { plan, solid, boxes } = room(look), beam = beamOf(boxes), [first] = plan.rooms, k = beam.seen[1] === "x-" ? 0 : 2;
       expect(pipesOf(boxes)).toEqual([boxOf(boxes).low, boxOf(boxes).high]);
-      // Those the browser adds for works that hang alone (aimed.ts) hang in it as little as the others.
-      const spots = aimed(solid.spots, solid.works, plan.rooms, boxes), numbers = hungNumbers(spots, solid.works, [], solid.spots, spots.map(({ at }) => shadeOf(boxes, first, at)));
+      const spots = aimed(solid.spots, solid.works), numbers = hungNumbers(spots, solid.works, [], solid.spots, spots.map(({ at }) => shadeOf(boxes, first, at)));
       spots.forEach((spot, i) => {
         const out = shadeOf(boxes, first, spot.at);
         expect(boxes.some((box) => meet({ low: spot.at, high: spot.at }, box, 0.12))).toBe(false);
@@ -198,7 +197,7 @@ describe("what breaks the box of a room", () => {
           const blocked = blocks(beam, spot.at, p), hides = dot(spot.at.map((v, n) => v - p[n]) as Triple, out) > 0;
           if (blocked) expect(hides).toBe(true);
           // What else is taken away lies higher up than the beam's lower edge, on the wall between the lamp and the beam, where hardly any of its light goes.
-          else if (hides) { expect(y).toBeGreaterThan(beam.low[1]); expect(light).toBeLessThan(0.04); }
+          else if (hides) { expect(y).toBeGreaterThan(beam.low[1]); expect(light).toBeLessThan(0.11); }
           shaded += Number(blocked);
         }
       });

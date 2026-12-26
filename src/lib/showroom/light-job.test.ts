@@ -83,8 +83,10 @@ describe("the light a spot sends straight to a wall", () => {
     expect(through.reduce((sum, spot) => sum + spotAt(spot, p, facing(side)), 0)).toBeGreaterThan(LEAST);
   });
 
-  it("asks nothing new of the tracer for any other room, so every other light keeps its key", () => {
-    for (const choices of [{ frames: "black", passage: "black" }, { frames: "white", passage: "slats", walls: "clay" }] as RoomChoices[]) expect(jobOf(WORKS, choices)).not.toHaveProperty("baked");
+  it("asks nothing new of the tracer for any other room, but for the smoke detector over a passage of slats", () => {
+    expect(jobOf(WORKS, { frames: "black", passage: "black" })).not.toHaveProperty("baked");
+    const { room, baked } = jobOf(WORKS, { frames: "white", passage: "slats", walls: "clay" });
+    expect([...new Set(baked!.map((i) => room.stuffs[room.pieces[i][0]]))]).toEqual(["plate"]);
     expect(jobOf(WORKS, { frames: "black", passage: "none" })).not.toHaveProperty("baked");
   });
 

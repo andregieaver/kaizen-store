@@ -803,6 +803,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     // None hangs in a beam or right before one.
     const aside = clearOf(boxes, placeIn(p, beside, over - placement.y, RAIL_OFFSET), p.x, [-reach - along - beside, reach - along - beside]);
     if (aside) for (beside += aside; Math.abs(along + beside) < reach && !hangsFree(room, placeIn(p, beside, 0, RAIL_OFFSET), p.z); ) beside += 0.17 * Math.sign(aside);
+    // Two lamps before one work, a beam and a corner may leave none of those places: then it is the nearest there is.
+    const open = (by: number) => hangsFree(room, placeIn(p, by, 0, RAIL_OFFSET), p.z) && clearOf(boxes, placeIn(p, by, over - placement.y, RAIL_OFFSET), p.x) === 0;
+    if (!placement.rows && !open(beside)) beside = Array.from({ length: 80 }, (_, k) => beside + 0.05 * Math.ceil(k / 2) * (k % 2 ? 1 : -1)).find((by) => Math.abs(along + by) <= reach && open(by)) ?? beside;
     railed.push(along + beside);
     const at = placeIn(p, beside, over - placement.y, RAIL_OFFSET);
     heads.push({ room: room.index, at, way: p.z });
@@ -855,7 +858,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
           const by = (n: number) => lot(spots.length + hand, n), s = start + (bare * (k + 0.5)) / many + Math.min(0.5, (0.12 * bare) / many) * by(1);
           // On the rail, at the nearest place to it that is free.
           const ends = (x: number) => Math.min(middle + reach, Math.max(middle - reach, x));
-          const at = Array.from({ length: 25 }, (_, n) => placeIn(p, ends(ends(s) + 0.1 * Math.ceil(n / 2) * (n % 2 ? 1 : -1)), over, RAIL_OFFSET)).find((place) => hangsFree(room, place, p.z) && clearOf(boxes, place, p.x) === 0);
+          const at = Array.from({ length: 25 }, (_, n) => placeIn(p, ends(ends(s) + 0.1 * Math.ceil(n / 2) * (n % 2 ? 1 : -1)), over, RAIL_OFFSET)).find((place) => hangsFree(room, place, p.z, HEADS_APART) && clearOf(boxes, place, p.x) === 0);
           if (!at) continue;
           heads.push({ room: room.index, at, way: p.z });
           const aim = unit(add(placeIn(p, s + 0.15 * by(2), 1.25 + 0.2 * by(3), 0), times(at, -1)));
