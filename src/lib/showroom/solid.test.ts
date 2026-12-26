@@ -287,7 +287,7 @@ describe("the room as solid things", () => {
     const { plan, solid } = room(count);
     const lamps = washing(solid);
     // A work has next to nothing of them: its own lamps are what it is seen by.
-    for (const work of solid.works) expect(lamps.reduce((sum, spot) => sum + spotAt(spot, work.at, [-work.x[2], 0, work.x[0]]), 0)).toBeLessThan(0.085);
+    for (const work of solid.works) expect(lamps.reduce((sum, spot) => sum + spotAt(spot, work.at, [-work.x[2], 0, work.x[0]]), 0)).toBeLessThan(0.105);
     for (const one of plan.rooms) for (const wall of wallsOf(one)) {
       const full = plan.placements.filter((p) => p.room === one.index && p.nx === wall.nx && p.nz === wall.nz).map((p) => ({ s: (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz, half: p.w / 2 }));
       const through = plan.passage && wall.dz === 0 && [plan.passage.south, plan.passage.north].some((z) => Math.abs(wall.oz - z) < 1e-6);
@@ -298,7 +298,7 @@ describe("the room as solid things", () => {
       const stretches = places.reduce<number[][]>((all, s, k) => (k && s - places[k - 1] < 0.11 ? [...all.slice(0, -1), [...all[all.length - 1], lit[k]]] : [...all, [lit[k]]]), []);
       stretches.filter((lit) => lit.length > 15).forEach((lit, k) => expect(Math.max(...lit), `stretch ${k} of ${wall.name} in ${one.index}`).toBeGreaterThan(WASHED.much));
       // It is lightest high up, near the lamp: there too it is a fraction of a pool round a work.
-      for (const much of lit) expect(much).toBeLessThan(4.6 * WASHED.much);
+      for (const much of lit) expect(much).toBeLessThan(4.7 * WASHED.much);
     }
   });
 

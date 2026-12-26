@@ -858,7 +858,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
           const by = (n: number) => lot(spots.length + hand, n), s = start + (bare * (k + 0.5)) / many + Math.min(0.5, (0.12 * bare) / many) * by(1);
           // On the rail, at the nearest place to it that is free.
           const ends = (x: number) => Math.min(middle + reach, Math.max(middle - reach, x));
-          const at = Array.from({ length: 25 }, (_, n) => placeIn(p, ends(ends(s) + 0.1 * Math.ceil(n / 2) * (n % 2 ? 1 : -1)), over, RAIL_OFFSET)).find((place) => hangsFree(room, place, p.z, HEADS_APART) && clearOf(boxes, place, p.x) === 0);
+          const at = Array.from({ length: 90 }, (_, n) => placeIn(p, ends(ends(s) + 0.1 * Math.ceil(n / 2) * (n % 2 ? 1 : -1)), over, RAIL_OFFSET)).find((place) => hangsFree(room, place, p.z, HEADS_APART) && clearOf(boxes, place, p.x) === 0);
           if (!at) continue;
           heads.push({ room: room.index, at, way: p.z });
           const aim = unit(add(placeIn(p, s + 0.15 * by(2), 1.25 + 0.2 * by(3), 0), times(at, -1)));
