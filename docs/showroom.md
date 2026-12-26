@@ -232,7 +232,8 @@ designs come later.
   took the room for a photograph far more often (71 of 100 against 44 on a wide screen, 60 against 45 on an upright phone). Whatever hangs, a visitor is tried in every corner and along every
   wall, looking into each far corner, and comes in where the picture is best: whole works, as many as the place allows, told from their four corners, clear of the picture's edge and of the
   label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, the way to the second room and the service door. The store's name (`NAME`) stays behind them: a picture that cut its letters got 33. They look a
-  little up (`gaze()`): 4.6 degrees, on a wide screen up to 8, less where the strip of floor would be lost. Much ceiling and a passage's sides seen from near are against a place. The label counts
+  little up: at most as `gaze()` has it, 4.6 degrees, on a wide screen up to 8, less where the strip of floor would be lost, and less where a work would else stand behind the label
+  (`behind()`); a little down only where no other picture holds a whole work. Much ceiling and a passage's sides seen from near are against a place. The label counts
   by its real height (174 points at a phone's foot, 153 where its words fit on one line). Beside an open panel the place is chosen for what is left of the screen. Whoever turns their phone
   before they have taken a step comes in anew. The service door is planned with that view (`leafOf()`): of the places 35 cm from a corner that are clear of works, plaques, glass and the
   store's name (`leavesOf()`), it has the one that makes the best first pictures on a computer, a narrower screen and a phone together: one place for every screen, since the door is in the

@@ -78,6 +78,23 @@ function whole(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, p: Hung
   return true;
 }
 
+const ALONG = Array.from({ length: 21 }, (_, i) => i / 20 - 0.5);
+/**
+ * Whether a work stands behind the label with more than a sliver of it: with a seventh of its width. Told from its lower edge, as nothing of a work is lower in the picture. What the
+ * picture's edge cuts off does not count.
+ */
+function behind(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, p: HungWork): boolean {
+  if ((at.x - p.x) * p.nx + (at.z - p.z) * p.nz <= 0) return false;
+  const label = labelOn(screen), gate = p.room === room.index ? null : plan.passage, from = screen.height - label.high - 8;
+  const foot = (end: number) => placeOf(at, screen, label.down, p.x + end * p.w * p.nz, p.y - p.h / 2, p.z - end * p.w * p.nx);
+  if ([-0.5, 0.5].every((end) => (foot(end)?.[1] ?? Infinity) <= from)) return false; // the edge is a straight line in the picture: over the label with both its ends
+  return ALONG.filter((end) => {
+    const place = foot(end), [x, z] = [p.x + end * p.w * p.nz, p.z - end * p.w * p.nx];
+    if (!place || place[1] <= from || place[0] < 0 || place[0] > label.wide + 8) return false;
+    return !gate || [gate.south, gate.north].every((wall) => Math.abs(at.x + ((x - at.x) * (wall - at.z)) / (z - at.z)) <= gate.x / 2);
+  }).length > 2;
+}
+
 /** How much of the picture's width the service door takes: nothing where it is not all in it, or where the label hides its lever. */
 function doorway(at: LookOut, screen: Screen, { wall, at: along }: Leaf): number {
   if ((at.x - wall.ox) * wall.nx + (at.z - wall.oz) * wall.nz <= 0) return 0;
@@ -204,12 +221,15 @@ const ACROSS = Array.from({ length: 17 }, (_, i) => 0.1 + i / 20);
 const FEWER = ACROSS.filter((_, i) => i % 2 === 0);
 /** So far aslant, in radians, whoever comes in sees every wall: fifteen degrees. */
 const ASLANT = Math.PI / 12;
+/** So much less far up, in radians, a visitor looks where a picture asks for it, one after another: down to level, and to a little under it where no other picture will do. */
+const LOWER = Array.from({ length: 10 }, (_, i) => i / 50);
+const LOWEST = -0.05;
 
 /**
  * Where a visitor comes in, and the work they see first (`lead`): in the first room that has works. `clear` moves a place off whatever stands on the floor there. `doors` is where the
  * room has its service door, or may have it: for each of them the best place to come in, and what the picture from there is worth. A room without works is seen from its south wall.
  */
-function comingIn(plan: Rooms, screen: Screen, clear: (spot: Point) => Point, doors: readonly (Leaf | null)[], turns = ACROSS): { worth: number; look: LookOut & { lead: number | null } }[] {
+function comingIn(plan: Rooms, screen: Screen, clear: (spot: Point) => Point, doors: readonly (Leaf | null)[], planning = false): { worth: number; look: LookOut & { lead: number | null } }[] {
   const room = plan.rooms[plan.placements.length ? Math.min(...plan.placements.map((p) => p.room)) : 0];
   const here = plan.placements.filter((p) => p.room === room.index);
   if (!here.length) return doors.map(() => ({ worth: 0, look: { x: room.cx, z: room.cz + room.z / 2 - 1.1, yaw: 0, pitch: 0, lead: null } }));
@@ -226,25 +246,43 @@ function comingIn(plan: Rooms, screen: Screen, clear: (spot: Point) => Point, do
     return { ...spot, yaw: Math.atan2(Math.sin(yaw), Math.cos(yaw)), pitch: gaze(Math.hypot(dx, dz) * Math.cos(aside), screen) };
   };
 
-  // A very large work may be whole in no such picture on a narrow screen: then they see their owner's first from as far off as the room allows, straight before them.
+  const holds = (look: LookOut) => here.some((p) => whole(plan, room, look, screen, p));
+  const hides = (look: LookOut) => plan.placements.some((p) => behind(plan, room, look, screen, p));
+
+  // A very large work may be whole in no picture on a narrow screen: then they see their owner's first from as far off as the room allows, straight before them.
   const lead = here.reduce((a, b) => (b.index < a.index ? b : a)), far = (spot: Point) => Math.hypot(spot.x - lead.x, spot.z - lead.z);
-  const last = { worth: -100, look: { ...towards(spots.reduce((a, b) => (far(b) > far(a) ? b : a)), lead, 0.5), lead: lead.index } };
+  const last = { worth: -100, look: { ...towards(spots.reduce((a, b) => (far(b) > far(a) ? b : a)), lead, 0.5), pitch: LOWEST, lead: lead.index } };
   const best = doors.map(() => last), indoors = room.index === 0; // the door is in the first room
-  let least = 3; // how many things rule out the best pictures so far
-  for (const spot of spots) for (const into of corners) {
+  let least = 9; // how many things rule out the best pictures so far
+  // Where every picture with a whole work in it is ruled out, or there is none, those are tried too that hold one only for somebody who looks less far up, or a little down.
+  for (const more of planning ? [false] : [false, true]) for (const spot of least > 0 ? spots : []) for (const into of corners) {
     if (Math.hypot(into.x - spot.x, into.z - spot.z) < Math.min(room.x, room.z) * 0.8) continue; // a corner beside them
-    for (const across of turns) {
-      const look = towards(spot, into, across), aslant = Math.abs(Math.asin(Math.sin(2 * look.yaw))) / 2;
-      // Two things rule a picture out while there is one without them: a wall seen square on, and the store's name. A picture that cut its letters got 33 of 100, and all eight judges named them.
-      const against = Number(aslant < ASLANT) + Number(named(plan, room, look, screen));
-      if (against > least || !here.some((p) => whole(plan, room, look, screen, p))) continue;
+    for (const across of planning ? FEWER : ACROSS) {
+      const up = towards(spot, into, across), aslant = Math.abs(Math.asin(Math.sin(2 * up.yaw))) / 2;
+      // Three things rule a picture out while there is one without them. A wall seen square on is one.
+      let against = Number(aslant < ASLANT);
+      if (against > least || !(more || holds(up))) continue;
+      // A work behind the label is another: they look up only as far as leaves none there. The door stands where it does whatever the label hides.
+      let look: LookOut | null = null, free = planning;
+      for (const by of planning ? [0] : LOWER) {
+        const one = { ...up, pitch: Math.max(more ? LOWEST : 0, up.pitch - by) };
+        if (holds(one)) {
+          free ||= !hides(one);
+          if (free || !look) look = one;
+        }
+        if (free || one.pitch === (more ? LOWEST : 0)) break;
+      }
+      if (!look) continue;
+      // The third is the store's name: a picture that cut its letters got 33 of 100, and all eight judges named them.
+      against += Number(!free) + Number(named(plan, room, look, screen));
+      if (against > least) continue;
       const seen = filled(plan, room, look, screen);
       const largest = seen.whole.find((p) => p.room === room.index);
       if (!largest) continue;
       if (against < least) best.fill(last);
       least = against;
-      // The work its owner put first goes before one that makes as good a picture.
-      const found = worth(seen, aslant) + (seen.whole.some((p) => p.index === 0) ? 0.1 : 0);
+      // A look less far up may lose the roof window: a picture with it goes before one without. So does the work its owner put first before one that makes as good a picture.
+      const found = worth(seen, aslant) + (planning || seen.roof > 0.045 ? 1 : 0) + (seen.whole.some((p) => p.index === 0) ? 0.1 : 0);
       doors.forEach((door, i) => {
         const all = found + (door && indoors ? DOOR * full(doorway(look, screen, door), 0.045) : 0);
         // Of two as good the first, whatever the last digits say: they differ from browser to browser, and the door is where the server had its light worked out.
@@ -281,7 +319,7 @@ export function leafOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
   const kept = planned.get(plan) ?? new Map<PlaqueKey, Leaf | null>();
   planned.set(plan, kept);
   if (!kept.has(plaques)) {
-    const doors = leavesOf(plan, plaques), found = doors.length ? SCREENS.map((screen) => comingIn(plan, screen, (spot) => spot, doors, FEWER)) : [];
+    const doors = leavesOf(plan, plaques), found = doors.length ? SCREENS.map((screen) => comingIn(plan, screen, (spot) => spot, doors, true)) : [];
     const sums = doors.map((_, i) => found.reduce((sum, best) => sum + best[i].worth, 0));
     // The first of those as good, as above.
     kept.set(plaques, doors.find((_, i) => sums[i] > Math.max(...sums) - 1e-6) ?? null);
