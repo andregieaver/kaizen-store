@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { aimed } from "./aimed";
-import { BEAM, BOXED, CLEAR, clearOf, HATCH, LOWEST, PIPES, pipesOf, RUNS, shadeOf, type Block, type Boxed } from "./breaks";
+import { BEAM, BOXED, CLEAR, clearOf, HATCH, isBeam, LOWEST, PIPES, pipesOf, RUNS, shadeOf, type Block, type Boxed } from "./breaks";
 import { STRAIGHT } from "./glsl/straight";
 import { f } from "./glsl/words";
 import { FRAMES, HUNG_CLOSE, outerSize, planHanging, wallsOf, type HangingOptions, type Pin } from "./hanging";
 import { litRoom, type LitRoom, type Piece } from "./light-map";
 import { MARK_KINDS, marksOf } from "./marks";
-import type { PlaqueKey, Triple } from "./options";
+import { RAIL_OFFSET, type PlaqueKey, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { breaksOf, cross, dot, LEDGE, roofOf, SKIRT, solidRoom, type Sheet, type SolidChoices, type SolidWork } from "./solid";
 import { HUNG_DOTS, hungNumbers, LEAST, RINGS, spotAt } from "./straight";
@@ -23,7 +23,7 @@ function room({ count, rooms, plaques = "beside", glass = {}, pins, choices = {}
   return { plan, solid: solidRoom(plan, hung, all), plain: solidRoom(plan, hung, { ...all, broken: false }), boxes: breaksOf(plan, all), plaques };
 }
 const boxOf = (boxes: readonly Boxed[]) => boxes.find(({ stuff }) => stuff === "wall")!;
-const beamOf = (boxes: readonly Boxed[]) => boxes.find(({ stuff, seen }) => stuff === "ceiling" && seen.length === 3)!;
+const beamOf = (boxes: readonly Boxed[]) => boxes.find(isBeam)!;
 /** From the lowest corner of a sheet to its highest. */
 const spanOf = ({ o, u, v }: Pick<Sheet, "o" | "u" | "v">): Block => ({ low: o.map((x, k) => x + Math.min(0, u[k]) + Math.min(0, v[k])) as Triple, high: o.map((x, k) => x + Math.max(0, u[k]) + Math.max(0, v[k])) as Triple });
 /** Whether two things meet, or come nearer than so much to either side. */
@@ -175,6 +175,37 @@ describe("what breaks the box of a room", () => {
       expect(z + way * clearOf([beam], [2, hangs, z], [0, 0, way], way > 0 ? [-0.3, 9] : [-9, 0.3])).toBeCloseTo(high + 0.55, 9);
     }
     expect(clearOf([beam], [2, 1.5, low + 0.1], [0, 0, 1])).toBe(0);
+    // A beam along the whole of a rail leaves no place on it: the lamp stays between the rail's ends.
+    const along: Block = { low: [1.9, beam.low[1], -3], high: [2.1, beam.high[1], 3] };
+    for (const z of [-1, 0.2, 1.5]) expect(Math.abs(z + clearOf([along], [2, hangs, z], [0, 0, 1], [-1.7 - z, 1.7 - z]))).toBeLessThanOrEqual(1.7 + 1e-9);
+  });
+
+  it("has no beam where the lamps' rail runs in a narrow room: every rail is whole there, and every lamp hangs on one", () => {
+    let [narrow, beams] = [0, 0];
+    for (const [width, height] of [[1.2, 1.7], [1.4, 1.8], [1.6, 2.08], [1, 0.7]]) {
+      for (let count = 1; count <= 8; count += 1) {
+        const hung = Array.from({ length: count }, (): SolidWork => ({ width, height, bare: false }));
+        const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: 1, inGroups: true }), [first] = plan.rooms;
+        const choices: SolidChoices = { frames: "black", passage: "none", plaques: "beside", bench: "none" };
+        const solid = solidRoom(plan, hung, choices), beam = beamOf(breaksOf(plan, choices)), rail = [first.x, first.z].map((v) => v / 2 - RAIL_OFFSET);
+        if (first.x < 5.4 && first.h >= LOWEST) narrow += 1;
+        if (beam?.seen[1] === "x-") {
+          beams += 1;
+          expect(beam.low[0] - (first.cx - rail[0])).toBeGreaterThan(0.07);
+        }
+        for (const one of solid.sheets.filter(({ stuff }) => stuff === "metal")) {
+          const { low, high } = spanOf(one);
+          for (const [k, middle, size] of [[0, first.cx, first.x], [2, first.cz, first.z]]) expect(Math.max(middle - low[k], high[k] - middle)).toBeLessThan(size / 2);
+        }
+        for (const { at } of solid.spots) {
+          const [x, z] = [Math.abs(at[0] - first.cx), Math.abs(at[2] - first.cz)];
+          expect(Math.min(Math.abs(x - rail[0]), Math.abs(z - rail[1]))).toBeLessThan(0.08);
+          expect(x < rail[0] + 0.08 && z < rail[1] + 0.08).toBe(true);
+        }
+      }
+    }
+    expect(narrow).toBeGreaterThan(8);
+    expect(beams).toBeGreaterThan(2);
   });
 
   it("throws the shade that the shader reckons for each lamp, and none in a room without a beam or in the second one", () => {

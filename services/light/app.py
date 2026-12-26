@@ -101,7 +101,7 @@ def problem_of(job):
         return "not the store's own addresses"
     if room.get("size") not in (512, 1024, 2048) or not isinstance(room.get("stuffs"), list) or not all(isinstance(s, str) and len(s) < 20 for s in room["stuffs"]):
         return "not a room"
-    for name, least, most, count in (("pieces", 16, 20, 12000), ("shut", 9, 9, 400), ("touches", 9, 9, 800), ("spots", 13, 15, 80), ("strips", 13, 13, 400)):
+    for name, least, most, count in (("pieces", 16, 20, 12000), ("shut", 9, 9, 400), ("touches", 9, 9, 800), ("spots", 13, 15, 110), ("strips", 13, 13, 400)):
         rows = room.get(name)
         if not isinstance(rows, list) or len(rows) > count or not all(numbers(row, least, most) for row in rows):
             return f"{name} are not as they should be"

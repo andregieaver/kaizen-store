@@ -16,7 +16,7 @@ import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { raysOf } from "./rays";
 import { wordsInPlace } from "./shader-size-test-support";
-import { dot, LEDGE, solidRoom, STAND_OFF, STUFFS } from "./solid";
+import { dot, LEDGE, solidRoom, SPOTS_MOST, STAND_OFF, STUFFS } from "./solid";
 import { closesFor, drawnPieces, roofNumbers, type View } from "./straight";
 
 /**
@@ -51,6 +51,31 @@ describe("the job of a room", () => {
         expect(Math.max(...long), name).toBeLessThanOrEqual(most);
       }
     }
+  });
+
+  it("has no more lamps than the tracer takes and the browser's numbers can name, with as many large works in two rows or far apart", () => {
+    const [, taken] = readFileSync("services/light/app.py", "utf8").match(/\("spots", \d+, \d+, (\d+)\)/)!;
+    expect(Number(taken)).toBe(SPOTS_MOST);
+    // Three of them share one number of the look's programs, each in eight bits, and nought is none.
+    expect(SPOTS_MOST).toBeLessThan(255);
+    const large = Array.from({ length: SHOWROOM_WORKS_MAX }, () => ({ width: 1.5, height: 1 }));
+    const options = openingOptions({ works: large, options: { frames: "black", passage: "black" } }), { x, z } = hangingOf(hungWorks(large, options).items, options).rooms[0];
+    const walls = [[0, "west", z], [0, "east", z], [1, "west", z], [1, "east", z], [1, "north", x]] as const;
+    const most = ([[0.4, 2], [2.2, 1]] as const).map(([gap, rows]) => {
+      // As many on each wall, one beside the next, as go on it.
+      const hang = walls.flatMap(([room, wall, length]) => {
+        const each = rows === 1 ? 4 : Math.floor((length - 1.2) / (1.54 + gap));
+        return Array.from({ length: each * rows }, (_, i) => ({ pin: { room, wall, s: ((i % each) - (each - 1) / 2) * (1.54 + gap), y: rows === 1 ? 1.5 : i < each ? 0.95 : 2.1 } }));
+      }).slice(0, SHOWROOM_WORKS_MAX);
+      const { spots } = jobOf(large, { frames: "black", passage: "black", hang, atLeast: x }).room;
+      expect(spots.length).toBeLessThanOrEqual(SPOTS_MOST);
+      // Each work has its lamps, whatever else goes without.
+      expect(new Set(spots.map((row) => row[12]).filter((work) => work >= 0)).size).toBe(SHOWROOM_WORKS_MAX);
+      return spots.length;
+    });
+    // More than the eighty it once took; and in the longest rooms the last are held back.
+    expect(most[0]).toBeGreaterThan(80);
+    expect(most[1]).toBeGreaterThan(SPOTS_MOST - 4);
   });
 
   it("says nothing of mirrors where the room has none", () => {

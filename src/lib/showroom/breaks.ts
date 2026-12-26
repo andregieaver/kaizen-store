@@ -6,7 +6,7 @@
 
 import { wallsOf } from "./hanging";
 import type { HangingPlan, PlanRoom, Wall } from "./hanging";
-import { PLAQUE, plaquePlace, RAIL_OFFSET } from "./options";
+import { HEAD_BACK, HEAD_RADIUS, PLAQUE, plaquePlace, RAIL_OFFSET } from "./options";
 import type { Pair, PlaqueKey, Triple } from "./options";
 import type { Sheet } from "./solid";
 import { cross, dot, plus, times } from "./triples";
@@ -101,7 +101,9 @@ export function boxesOf(plan: HangingPlan, { plaques, mirrored, door }: { plaque
   const beam: Boxed = across
     ? { low: [x0, h - BEAM.high, near], high: [x1, h, near + BEAM.broad], seen: ["y-", "z-", "z+"], stuff: "ceiling" }
     : { low: [left - BEAM.broad, h - BEAM.high, z0], high: [left, h, z1], seen: ["y-", "x-", "x+"], stuff: "ceiling" };
-  const over: Boxed[] = free(beam) ? [beam] : [];
+  // In the narrowest rooms the lamps' rail itself runs there, or so near that their heads would turn into it: those have none.
+  const offRail = across || x0 + RAIL_OFFSET + Math.hypot(HEAD_BACK, HEAD_RADIUS) <= beam.low[0];
+  const over: Boxed[] = offRail && free(beam) ? [beam] : [];
   let from: number = PIPES.along;
   for (const [i, { deep, high, long }] of RUNS.entries()) {
     const run = beside(side, end, [from, from + long], deep, [h - high, h]);
@@ -207,13 +209,15 @@ export function pipesOf(boxes: readonly Boxed[]): [Triple, Triple] {
   const pipes = boxes.find(({ stuff }) => stuff === "wall");
   return [pipes?.low ?? [0, 1e5, 0], pipes?.high ?? [0, 1e5, 0]];
 }
+/** The beam is seen from below and from its two long sides; what runs along a wall shows one of its sides and an end. */
+export const isBeam = ({ stuff, seen }: Boxed): boolean => stuff === "ceiling" && seen.length === 3 && seen[1][0] === seen[2][0];
 /**
  * Where a lamp's light is shaded by the beam: over the slant that comes down from its head past the lower edge of the side it hangs before. Told as the way out of that slant, down and across the beam: along it
  * from a place to the lamp it is less than nothing in the light, and more in the shade. Nothing at all where there is no beam, as in the second room (`room`: the first one). Nothing else here can stand between a lamp and
  * what it lights: what runs under the ceiling along a wall lies higher, and the pipes' box is a corner.
  */
 export function shadeOf(boxes: readonly Boxed[], room: Pick<PlanRoom, "cz" | "z">, at: Triple): Triple {
-  const beam = boxes.find(({ stuff, seen }) => stuff === "ceiling" && seen.length === 3);
+  const beam = boxes.find(isBeam);
   if (!beam || Math.abs(at[2] - room.cz) > room.z / 2) return [0, 0, 0];
   const k = beam.seen[1] === "x-" ? 0 : 2, slant = (beam.low[1] - at[1]) / ((at[k] < beam.low[k] ? beam.low : beam.high)[k] - at[k]);
   return k ? [0, -1, slant] : [slant, -1, 0];
@@ -221,14 +225,16 @@ export function shadeOf(boxes: readonly Boxed[], room: Pick<PlanRoom, "cz" | "z"
 
 /**
  * How far along a rail a lamp has to move so that it does not hang in one of the boxes, nor so near before one that half of its light lies on that as a glaring patch: `p` is where it was to hang, `way` the way the rail
- * runs, and `within` how far it goes on there, back and on. The lamp goes to the nearer side that has a rail, and keeps so far off.
+ * runs, and `within` how far it goes on there, back and on. The lamp goes to the nearer side that has a rail, and keeps so far off;
+ * where neither has one it goes to the rail's end, never past it.
  */
 export function clearOf(boxes: readonly Block[], p: Triple, way: Triple, within: Pair = [-Infinity, Infinity], off = 0.55): number {
   const k = Math.abs(way[0]) > 0.5 ? 0 : 2, on = Math.sign(way[k]);
   for (const { low, high } of boxes) {
     if ([0, 1, 2].some((i) => p[i] <= low[i] - (i === k ? off : 0) || p[i] >= high[i] + (i === k ? off : 0))) continue;
     const ways = [low[k] - off - p[k], high[k] + off - p[k]].map((v) => v * on), there = ways.filter((v) => v > within[0] - 1e-6 && v < within[1] + 1e-6);
-    return (there.length > 0 ? there : ways).reduce((best, v) => (Math.abs(v) < Math.abs(best) ? v : best));
+    const nearest = (there.length > 0 ? there : ways).reduce((best, v) => (Math.abs(v) < Math.abs(best) ? v : best));
+    return Math.min(within[1], Math.max(within[0], nearest));
   }
   return 0;
 }

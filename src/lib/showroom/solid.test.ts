@@ -513,6 +513,40 @@ describe("the room as solid things", () => {
     }
   });
 
+  it("screws the smoke detector and the air slot to the ceiling, never into the lamps' rail, in the narrowest rooms too", () => {
+    const seen = new Set<number>();
+    for (let count = 1; count <= 12; count += 1) {
+      for (const [width, height] of [[0.5, 0.7], [1, 0.7], [1.4, 1.8]]) {
+        const hung = Array.from({ length: count }, (): SolidWork => ({ width, height, bare: false }));
+        const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: 1, inGroups: true }), [{ x, cx, h }] = plan.rooms;
+        const { sheets } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "beside", bench: "none" });
+        const overhead = sheets.filter((one) => ["plate", "slot"].includes(one.stuff) && one.o[1] > h - 0.05), opening = roofOf(plan.rooms[0]).half[0];
+        expect(overhead.length).toBeGreaterThan(10);
+        // The camera's foot is in a corner, beyond the rail.
+        const inside = overhead.flatMap((one) => [0, 1].map((k) => Math.abs(one.o[0] + k * (one.u[0] + one.v[0]) - cx))).filter((far) => far < x / 2 - 0.9);
+        expect(Math.min(...inside)).toBeGreaterThan(opening);
+        expect(inside.filter((far) => Math.abs(far - (x / 2 - RAIL_OFFSET)) < 0.018)).toEqual([]);
+        // Nor on both sides of it.
+        expect(Math.max(...inside) < x / 2 - RAIL_OFFSET || Math.min(...inside) > x / 2 - RAIL_OFFSET).toBe(true);
+        seen.add(x);
+      }
+    }
+    expect([...seen]).toEqual(expect.arrayContaining([5, 5.25]));
+  });
+
+  it("never turns two heads into each other in a corner, however many works hang in rows there", () => {
+    let rows = 0;
+    for (const [count, width, height, sizes] of [[16, 0.35, 0.5, 3], [20, 0.3, 0.5, 3], [20, 0.4, 0.35, 2], [24, 0.2, 0.5, 2], [24, 0.2, 0.65, 3], [30, 0.5, 0.35, 2]]) {
+      const hung = Array.from({ length: count }, (_, i): SolidWork => ({ width: width * (1 + (i % sizes) / 2), height, bare: false }));
+      const plan = planHanging(hung.map((work) => outerSize(work.width, work.height, FRAMES.black)), { rooms: 1, inGroups: true, ...HUNG_CLOSE });
+      const { spots } = solidRoom(plan, hung, { frames: "black", passage: "none", plaques: "below", bench: "none" });
+      rows += plan.placements.filter((one) => one.rows).length;
+      const heads = spots.map(({ at: from, aim }) => from.map((v, k) => v - HEAD.light * aim[k]) as Triple);
+      for (const [i, a] of heads.entries()) for (const b of heads.slice(0, i)) expect(Math.hypot(a[0] - b[0], a[2] - b[2])).toBeGreaterThan(0.149);
+    }
+    expect(rows).toBeGreaterThan(20);
+  });
+
   it("puts no sockets on both sides of a corner", () => {
     for (const [count, plaques] of [[1, "beside"], [2, "beside"], [4, "beside"], [6, "below"], [9, "beside"], [16, "below"]] as const) {
       const middles = fronts(room(count, "black", "none", plaques).solid.sheets, "socket").map((one) => at(one, 0.5, 0.5));
