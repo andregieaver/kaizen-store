@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { benchesOf, FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, type FrameKey, type HangingPlan } from "./hanging";
+import { benchesOf, FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionOf, wallsOf, type FrameKey, type HangingPlan } from "./hanging";
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
 import { PLAQUE, PROUD, RAIL_OFFSET, STICKER, type PassageKey, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { FAR_ROWS, farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
 import { PARTS } from "./slats";
-import { BACKING, beam, BENCH, benchPlace, CARD, CLIMATE, cross, dot, HANDLE, HEAD, HEADS, JAMB, joined, LEAF, leafOf, LEDGE, LEVER, long, MOUNT, PIN, PLATES, roofOf, SIGN, SKIRT, SLAT, SLOT, solidRoom, STAND_OFF, STUFFS, times, unit, type Solid, type SolidWork } from "./solid";
-import { drawnPieces, lightPlace } from "./straight";
+import { BACKING, beam, BENCH, benchPlace, CARD, CLIMATE, cross, dot, HANDLE, HEAD, HEADS, JAMB, joined, LEAF, leafOf, LEDGE, LEVER, long, MOUNT, PIN, PLATES, roofOf, SIGN, SKIRT, SLAT, SLOT, solidRoom, STAND_OFF, STUFFS, times, unit, WASHED, type Solid, type SolidWork } from "./solid";
+import { drawnPieces, lightPlace, spotAt } from "./straight";
 
 /**
  * The photoreal room's promises (D1080): the same shapes for the tracer and the browser, every sheet turned to the side a visitor sees it
@@ -26,7 +26,9 @@ function room(count: number, frames: FrameKey = "black", passage: PassageKey = c
 }
 
 /** The lamps that light something: after them come those that are switched off. */
-const burning = ({ spots }: Pick<Solid, "spots">) => spots.filter(({ power }) => power > 0);
+const burning = ({ spots }: Pick<Solid, "spots">) => spots.filter(({ power, work }) => power > 0 && work >= 0);
+/** Those that light a bare stretch of wall. */
+const washing = ({ spots }: Pick<Solid, "spots">) => spots.filter(({ power, work }) => power > 0 && work < 0);
 
 const at = (p: Pick<Piece, "o" | "u" | "v">, s: number, t: number): Triple => [0, 1, 2].map((i) => p.o[i] + p.u[i] * s + p.v[i] * t) as Triple;
 
@@ -224,13 +226,13 @@ describe("the room as solid things", () => {
     expect([over.piece.stuff, over.far]).toEqual(["ceiling", expect.closeTo(h - PROUD - 1.5, 9)]);
   });
 
-  it("aims a spot at every work with nothing in its way, two at a large one, and lights the wall behind each", () => {
+  it("aims a spot at every work with nothing in its way, two at a large one and at one that hangs alone, and lights the wall behind each", () => {
     const { plan, solid } = room(20);
     const lit = litRoom(solid);
     expect(solid.strips.filter((strip) => strip.group === "halo")).toHaveLength(80);
     plan.placements.forEach((p, i) => {
       expect(p.index).toBe(i);
-      expect(solid.spots.filter((spot) => spot.work === i)).toHaveLength(Math.max(p.w, p.h) > 1.1 ? 2 : 1);
+      expect(solid.spots.filter((spot) => spot.work === i)).toHaveLength(Math.max(p.w, p.h) > 1.1 || solid.works[i].free! > 1.5 ? 2 : 1);
       expect(solid.spots[i].work).toBe(i);
     });
     for (const { at: from, aim, work } of burning(solid)) {
@@ -252,15 +254,52 @@ describe("the room as solid things", () => {
         // How far along the wall it hangs beside its work.
         return { ...spot, beside: (spot.at[0] - x) * nz - (spot.at[2] - z) * nx };
       }));
-    for (const lamps of [one, other]) {
+    for (const [lamps, count] of [[one, 20], [other, 12]] as const) {
       const beside = lamps.map((lamp) => lamp.beside);
       expect(Math.min(...beside)).toBeLessThan(-0.15);
       expect(Math.max(...beside)).toBeGreaterThan(0.15);
-      expect(Math.max(...beside.map(Math.abs))).toBeLessThan(0.45);
+      // But for the second one of a work that hangs alone.
+      expect(Math.max(...beside.slice(0, count).map(Math.abs))).toBeLessThan(0.45);
+      expect(Math.max(...beside.map(Math.abs))).toBeLessThan(1.36);
       expect(new Set(lamps.map(({ wide }) => wide[0].toFixed(4))).size).toBe(lamps.length);
       lamps.forEach((a, i) => lamps.slice(0, i).forEach((b) => expect(long([a.at[0] - b.at[0], a.at[1] - b.at[1], a.at[2] - b.at[2]])).toBeGreaterThan(0.12)));
     }
     expect(one.slice(0, 5).every((lamp, i) => Math.abs(lamp.beside - other[i].beside) < 0.02)).toBe(false);
+  });
+
+  it("lights a work that hangs alone from its left and its right, so that it throws two shadows", () => {
+    let pairs = 0;
+    for (const count of [1, 4, 7, 12, 22]) {
+      const { plan, solid } = room(count);
+      solid.works.forEach((work, i) => {
+        const lamps = burning(solid).filter((spot) => spot.work === i).map((spot) => dot([spot.at[0] - work.at[0], 0, spot.at[2] - work.at[2]], work.x));
+        const { w, h } = plan.placements[i];
+        if (Math.max(w, h) > 1.1 || !(work.free! > 1.5)) return;
+        pairs += 1;
+        expect(lamps).toHaveLength(2);
+        expect(Math.abs(lamps[0] - lamps[1])).toBeGreaterThan(0.6);
+      });
+    }
+    expect(pairs).toBeGreaterThan(5);
+  });
+
+  it.each([1, 3, 6, 9, 14, 20, 30])("leaves no wall in the dark that is bare for a stretch, and lights none of it like a work (%i works)", (count) => {
+    const { plan, solid } = room(count);
+    const lamps = washing(solid);
+    // A work has next to nothing of them: its own lamps are what it is seen by.
+    for (const work of solid.works) expect(lamps.reduce((sum, spot) => sum + spotAt(spot, work.at, [-work.x[2], 0, work.x[0]]), 0)).toBeLessThan(0.07);
+    for (const one of plan.rooms) for (const wall of wallsOf(one)) {
+      const full = plan.placements.filter((p) => p.room === one.index && p.nx === wall.nx && p.nz === wall.nz).map((p) => ({ s: (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz, half: p.w / 2 }));
+      const through = plan.passage && wall.dz === 0 && [plan.passage.south, plan.passage.north].some((z) => Math.abs(wall.oz - z) < 1e-6);
+      if (through) full.push({ s: wall.length / 2, half: plan.passage!.x / 2 - 0.4 });
+      const places = Array.from({ length: Math.floor(wall.length / 0.1) }, (_, k) => 0.05 + k * 0.1).filter((s) => full.every((it) => Math.abs(s - it.s) > it.half + WASHED.clear));
+      const lit = places.map((s) => Math.max(...[1.2, 1.6, 2, 2.4].map((y) => lamps.reduce((sum, spot) => (Math.abs(spot.at[2] - one.cz) < one.z / 2 ? sum + spotAt(spot, [wall.ox + wall.dx * s, y, wall.oz + wall.dz * s], [wall.nx, 0, wall.nz]) : sum), 0))));
+      // Whatever is bare for a metre and a half in one piece has a lamp that points at it.
+      const stretches = places.reduce<number[][]>((all, s, k) => (k && s - places[k - 1] < 0.11 ? [...all.slice(0, -1), [...all[all.length - 1], lit[k]]] : [...all, [lit[k]]]), []);
+      stretches.filter((lit) => lit.length > 15).forEach((lit, k) => expect(Math.max(...lit), `stretch ${k} of ${wall.name} in ${one.index}`).toBeGreaterThan(WASHED.much));
+      // It is lightest high up, near the lamp: there too it is a fraction of a pool round a work.
+      for (const much of lit) expect(much).toBeLessThan(4.5 * WASHED.much);
+    }
   });
 
   it("has lamps of five sorts, all of them among any five that hang side by side", () => {
@@ -282,7 +321,7 @@ describe("the room as solid things", () => {
     const { plan, solid } = room(count);
     // Where each head hangs on its rail, and which way the work or the floor it is turned to lies.
     const heads = solid.spots.map(({ at: from, aim, work }) => ({ x: from[0] - HEAD.light * aim[0], z: from[2] - HEAD.light * aim[2], room: plan.rooms.findIndex((one) => Math.abs(from[0] - one.cx) < one.x / 2 && Math.abs(from[2] - one.cz) < one.z / 2), work }));
-    const off = heads.slice(burning(solid).length);
+    const lit_ = burning(solid).length + washing(solid).length, off = heads.slice(lit_);
     expect(off).toHaveLength(plan.rooms.length + 1);
     expect(off.every(({ work }) => work === -1)).toBe(true);
     heads.forEach((a, i) => heads.slice(0, i).forEach((b) => {
@@ -297,9 +336,9 @@ describe("the room as solid things", () => {
     }
     // One that is off has no lens that shines, and lights nothing.
     const lit = litRoom(solid);
-    expect(lit.pieces.filter(({ stuff }) => stuff === "lens")).toHaveLength(burning(solid).length);
+    expect(lit.pieces.filter(({ stuff }) => stuff === "lens")).toHaveLength(lit_);
     for (const piece of drawnPieces(lit, solid.works, plan.rooms))
-      for (const packed of piece.near.slice(0, 3)) for (const k of [0, 8, 16]) expect((packed >> k) & 255).toBeLessThanOrEqual(burning(solid).length);
+      for (const packed of piece.near.slice(0, 3)) for (const k of [0, 8, 16]) expect((packed >> k) & 255).toBeLessThanOrEqual(lit_);
   });
 
   it("hangs one lamp, and not two in one place, over a large work that hangs beyond the rail's end", () => {

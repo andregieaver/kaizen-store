@@ -241,7 +241,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uLining: { value: new THREE.Vector4() },
     uHaze: { value: 0 },
     uUsual: { value: 1 },
-    uMany: { value: [0, 0, 0] },
+    uMany: { value: [0, 0] },
     uFrame: { value: 0 },
     uThrift: { value: false },
     uRound: { value: false },
@@ -510,7 +510,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     drawn = [];
     dressed = [];
     const cut = cutCards(traced.pieces, room.boxes, room.works.map(({ cell }) => cell.size), options.plaques);
-    const broken = breaksOf(room.plan, options), spots = aimed(traced.spots, cut.works, room.plan.rooms, broken);
+    const broken = breaksOf(room.plan, options), spots = aimed(traced.spots, cut.works);
     const pieces = drawnPieces({ ...traced, pieces: cut.pieces, spots }, cut.works, room.plan.rooms);
     // What stands on a label is looked up by the piece a mirror's ray meets: so that one says where on the sheet of labels its own lies.
     const rays = raysOf(pieces.map((piece) => (piece.stuff === "card" && piece.at[2] > 0 ? { ...piece, at: labelAt(room.works[piece.work].cell) } : piece)));
@@ -521,7 +521,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const told = hungNumbers(spots, cut.works.map(asDrawn), strips, traced.spots, spots.map((spot) => shadeOf(broken, room.plan.rooms[0], spot.at)));
     const lamps = Math.max(room.boxes.length, spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
-    uniforms.uMany.value = [lamps, strips.length, traced.spots.length];
+    uniforms.uMany.value = [lamps, strips.length];
     glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(traced.spots.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
     roof = roofNumbers(room.plan.rooms, SUN_WAY, options.roof);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));

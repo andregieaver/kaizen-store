@@ -105,7 +105,7 @@ const bool PAINTED = false, UNDER = true, HOLLOW = true, THING = true, GLOSSY = 
 const bool VEILED = PAINTED || SILVERY || HUNG;  // whether it draws what the lamps lay a soft veil over (spotsAt)
 uniform float uFrame, uDot, uHaze, uUsual, uHeld;  // uUsual: the light that comes out as a well lit white wall, which is what the works hang in, or less among dark walls; uHeld: how much of it counts on them (cameraFor)
 uniform bool uThrift;                // the device is slow even with the fewest dots: no mirror in a mirror on the move, and one lamp looked for
-uniform ivec3 uMany;                 // how many lamps uHung tells of, the works beside them; after them how many lit strips; and how many of the lamps have a head
+uniform ivec2 uMany;                 // how many lamps uHung tells of, the works beside them, and after them how many lit strips
 uniform vec3 uEye;
 const float PI = 3.14159265;
 const float FAR = 1e6;
