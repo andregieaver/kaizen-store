@@ -195,7 +195,7 @@ designs come later.
   tracks of dried rain, silt along its lower edges and a leaf or two (`ON_GLASS`). Reflections show a smooth average sky. The sun's patch is
   drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
   looked up wherever the sun can fall. Off the second room's roof a taller house next door keeps it: the same slanting patch in both was taken for a copy, and half of one
-  for a stage. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or two it comes out for less than one
+  for a stage. The ordinary look has it so only while it waits for this one; without Photoreal the sun falls into both rooms. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or two it comes out for less than one
   (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40).
   Floor and walls throw a fifth of the sun's light about on a veiled day and all of it in the sun (`thrownMore`). A picture at rest goes with the clouds: while the sun comes
   or goes, new pictures join the mean it is made of (`strays`), and then it rests again. Windows on the garden are traced like the rest of the room: panes, frames

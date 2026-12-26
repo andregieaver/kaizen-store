@@ -40,6 +40,11 @@ export type Building = RoomBase & ReturnType<typeof shapeTools> & {
 export const seatsFor = (light: boolean): Building["seats"] => (light ? "none" : "planks");
 /** How light the rails, the lamps and the bars in the roof are beside black metal. Where the photoreal look is to take over they are white from the start if it paints them so: nothing changes its paint before a visitor's eyes. */
 const fittedShade = ({ seats, options }: Building): number => (seats !== "planks" && whiteMetal(options) ? 8.4 : 1);
+/**
+ * Which of the rooms the sun comes into, for `roofSun` in `shaders.ts`: from where on a place is lit from the second room (told once the sun's side is known), the middle of that room, half a room's depth, and 1 where
+ * no sun comes into it. That is so only where the photoreal look is to take over: a room of the ordinary look keeps its sun in both.
+ */
+export const roofRooms = ({ rooms }: Pick<HangingPlan, "rooms">, seats: Building["seats"]): [number, number, number, number] => [-1e5, rooms[1] ? rooms[1].cz : 0, rooms[0].z / 2, seats === "none" ? 1 : 0];
 /** What is made once and kept from one build to the next: the passage's slats, and the picture its lacquer mirrors with the eye that takes it. */
 export interface ShellKept { slatMap: THREE.CanvasTexture | null; passagePicture: THREE.WebGLCubeRenderTarget | null; pictureCamera: THREE.CubeCamera | null }
 
@@ -67,7 +72,7 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   roof.uRoofGlass.value.set(glassX, glassZ, first.h, WELL_DEEP);
   roof.uRoofBars.value.x = (2 * glassZ) / panesAlong(first.z, options.roof);
   roof.uRoofBars.value.w = ROOFS[options.roof].edge;
-  roof.uRoofRooms.value.set(-1e5, first.z / 2);
+  roof.uRoofRooms.value.set(...roofRooms(plan, kit.seats));
   roof.uRoofDoor.value.set(passage ? passage.x / 2 : 0, passage ? passage.h : 0);
 
   // Benches, for a sense of the rooms' size: a wooden seat on two thin steel frames, with an LED strip

@@ -3,7 +3,8 @@
 // cloud is before the sun. The floor, the walls and all that stands in the room look it up there: one look, whatever there is on the roof.
 // Into the second room comes no sun: a house next door, taller than this one, keeps it off that roof. With the slanting patch of the first room it was taken for a copy of it, and
 // with half of one for a stage, since who stands there sees no window to account for it. So behind the sunlit room lies a cooler one. Whatever else tells of the roof's sun knows it, too:
-// `shaded` and `burnt` in straight.ts, `sunAlong` in paint.ts, and `roofSun` in shaders.ts for the ordinary look.
+// `shaded` and `burnt` in straight.ts, `sunAlong` in paint.ts, and `roofSun` in shaders.ts for the ordinary look while it waits for this one.
+// A room that never gets this look has its sun in both, as it always had.
 
 import { CHANCE, ON_GLASS, SHARED, SKY_SIDE } from "./sky";
 import { f } from "./words";

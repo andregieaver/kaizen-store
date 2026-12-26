@@ -260,6 +260,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uCast: { value: new THREE.Vector3(1, 1, 1) },
   };
   let traced: LitRoom | null = null;
+  let sunless: ReturnType<typeof shaded> | null = null; // what of it the sun lights less than it was traced: reckoned once, for a slider mixes the lights anew at every step
   let laid = setup.options.floor; // the floor that is drawn
   let kind: Kind = { words: {}, rays: {} }; // the room as the programs in use know it, and what of it is drawn by itself: known once its pieces are
   let groups: Group[] = [];
@@ -408,11 +409,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uWeight.value.set(...onSheet(name, lights[name], setup.felt[name]));
       uSuns.value = name === "sun" ? 1 : 0;
       run(mix, mixed);
-      const less = name === "sun" ? shaded(traced!.pieces, ceilingOf(traced!.pieces)) : null;
+      const less = name === "sun" ? (sunless ??= shaded(traced!.pieces, ceilingOf(traced!.pieces))) : null;
       uRound.value = true;
-      // The lamps of the second room have none of the sun's to share.
-      const dark = new Set(less?.cells.map(({ piece }) => piece));
-      correct(less ? "round in the sun" : "round", () => roundOf(traced!.pieces.filter((piece) => !dark.has(piece)), side));
+      correct(less ? "round in the sun" : "round", () => {
+        // The lamps of the second room have none of the sun's to share.
+        const dark = new Set(less?.cells.map(({ piece }) => piece));
+        return roundOf(traced!.pieces.filter((piece) => !dark.has(piece)), side);
+      });
       uRound.value = false;
       if (less) {
         uNext.value.set(...less.run);
