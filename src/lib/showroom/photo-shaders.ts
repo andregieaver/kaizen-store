@@ -306,8 +306,9 @@ void main() {
     // A lit strip is burnt out and no more: drawn as bright as it is its edge would be all steps. How much of the dot it fills is told below nothing in the fourth number, for its glow (film.ts).
     // What a dull thing shows of a lamp is reckoned by itself (gleams): in the round picture there is none.
     vec3 lit = uRound ? vec3(0.0) : lampSeen(OF, -V, N);
-    if (${is("strip")}) outColor = vec4(pressed(held(lit, 2.0 * uUsual) * taped(vAt / vSize - 0.5, wide / vSize.x)), uRound ? 0.0 : -1.0);
-    else outColor = vec4(pressed(held(lit, 1e3)), 0.0);
+    lit = held(lit, ${is("strip")} ? 2.0 * uUsual : 1e3);
+    if (${is("strip")}) lit *= taped(vAt / vSize - 0.5, wide / vSize.x);
+    outColor = vec4(pressed(lit), ${is("strip")} && !uRound ? -1.0 : 0.0);
     return;
   }
   bool window_ = ${is("window")}, pane = window_ || ${is("pane")};

@@ -121,19 +121,20 @@ float nearest(vec3 run, float reach, vec3 w, vec3 back) {
 // How much of lamp or lit strip i a dull surface sends on along v, were nothing in between but the wall to the other room. It is asked at one place, r: on a lens anywhere
 // (spread) or its middle, on a strip most often where the surface mirrors it most. d: from p to that place; lit: how bright it is there.
 float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec2 r, bool spread, out vec3 d, out vec3 lit) {
-  float a = rough * rough, much;
+  float a = rough * rough, much, far;
   vec4 at = texelFetch(uHung, ivec2(0, i), 0), one = texelFetch(uHung, ivec2(1, i), 0), two = texelFetch(uHung, ivec2(2, i), 0);
   if (i < uMany.x) {
     vec3 up = cross(two.xyz, one.xyz);
     float turned = 6.2831853 * r.y;
     lit = uLensLit;
     d = at.xyz - p + (spread ? ${f(LENS)} * sqrt(r.x) * (cos(turned) * two.xyz + sin(turned) * up) : vec3(0.0));
-    float far2 = dot(d, d), far = sqrt(far2);
+    float far2 = dot(d, d);
+    far = sqrt(far2);
     vec3 w = d / far;
     float z = -dot(w, one.xyz);
     if (z <= 0.0 || at.w <= 0.0) return 0.0;
     vec2 q = vec2(dot(w, two.xyz) / one.w, dot(w, up) / two.w) / z;
-    much = PI * at.w * ${BEAM} / far2 * reckoned(rough, far, false);
+    much = PI * at.w * ${BEAM} / far2;
   } else {
 #ifdef STILL
     // Where along it: near the place the ray straight back from the surface passes it, and as far about that as the surface spreads its mirror.
@@ -141,15 +142,15 @@ float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec
     vec3 run = one.xyz / reach, w = p - at.xyz;
     float t = nearest(run, reach, w, back);
     vec3 q = t * run - w;
-    float far = length(q), aside = length(q - back * max(dot(q, back), 0.0)), wide = sqrt(aside * aside + 4.0 * a * a * far * far) + 1e-4;
+    float away = length(q), aside = length(q - back * max(dot(q, back), 0.0)), wide = sqrt(aside * aside + 4.0 * a * a * away * away) + 1e-4;
     float from = atan((-reach - t) / wide), to = atan((reach - t) / wide), x = wide * tan(mix(from, to, r.y));
     lit = held(uStripLit[1], 60.0);
     d = q + x * run + (spread ? (fract(5.3 * r.x + 0.41) - 0.5) * at.w * cross(run, two.xyz) : vec3(0.0));
-    float far2 = dot(d, d);
-    much = at.w * max(-dot(two.xyz, d), 0.0) / (far2 * sqrt(far2)) * (to - from) * (wide * wide + x * x) / wide * reckoned(rough, sqrt(far2), true);
+    far = length(d);
+    much = at.w * max(-dot(two.xyz, d), 0.0) / (far * far * far) * (to - from) * (wide * wide + x * x) / wide;
 #endif
   }
-  return openTo(p, d) ? much * sheen(v, normalize(d), n, a, f0) * lit.g : 0.0;
+  return openTo(p, d) ? much * reckoned(rough, far, i >= uMany.x) * sheen(v, normalize(d), n, a, f0) * lit.g : 0.0;
 }
 // The lamps and the lit strips as a dull surface mirrors them. A ray would find one of them once in a hundred times, and leave sparkle. So all
 // of them are reckoned together, and let through by one ray to one of them, each as often as it counts.
@@ -170,11 +171,11 @@ vec3 gleam(vec3 p, vec3 v, vec3 n, float rough, float f0, vec2 r) {
 }
 // A lamp's own face, as it is seen from a direction d (towards it).
 vec3 lampSeen(int stuff, vec3 d, vec3 n) {
-  // Those on a ledge shine out into the room, and those in the passage up and down.
-  if (stuff == ${id("strip")}) return held(uStripLit[abs(n.y) > 0.6 ? 1 : 0], 60.0);
+  // Of the lit strips those on a ledge shine out into the room, and those in the passage up and down.
+  bool strip = stuff == ${id("strip")};
   // A spot's lens: as bright from inside its beam as nothing else in the room, and from beside it still far brighter than any wall.
   float straight = clamp(-dot(d, n), 0.0, 1.0);
-  return held(uLensLit * (8.0 * straight + 90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), 120.0);
+  return held(strip ? uStripLit[abs(n.y) > 0.6 ? 1 : 0] : uLensLit * (8.0 * straight + 90.0 * straight * straight * straight + 4000.0 * smoothstep(0.90, 0.99, straight)), strip ? 60.0 : 120.0);
 }
 // A breath of each lamp's light gets out beside its lens, and lies on the ceiling above it.
 vec3 overLamps(vec3 p) {

@@ -37,7 +37,16 @@ float field(vec2 p, float k) {
   vec2 i = floor(p), f = p - i;
   f *= f * (3.0 - 2.0 * f);
   vec4 v = drawn(ivec2(i), int(k));
-  return mix(mix(v.x, v.y, f.x), mix(v.z, v.w, f.x), f.y);
+  v.xy = mix(v.xz, v.yw, f.x);
+  return mix(v.x, v.y, f.y);
 }
-float noise(vec3 p) { float i = floor(p.z), f = p.z - i; return mix(field(p.xy, i), field(p.xy, i + 1.0), f * f * (3.0 - 2.0 * f)); }
+// From one plane to the next the four numbers themselves are mixed: that comes to the same as mixing what each plane has there, and is written out once, not twice, wherever it is asked for.
+float noise(vec3 p) {
+  vec3 i = floor(p), f = p - i;
+  f *= f * (3.0 - 2.0 * f);
+  ivec3 at = ivec3(i);
+  vec4 v = mix(drawn(at.xy, at.z), drawn(at.xy, at.z + 1), f.z);
+  v.xy = mix(v.xz, v.yw, f.x);
+  return mix(v.x, v.y, f.y);
+}
 `;

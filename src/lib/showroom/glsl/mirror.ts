@@ -175,10 +175,14 @@ uniform mat4 uGardenSees[2];         // where in it a place is
 uniform vec2 uGardenEnd;             // and how much of it is drawn: nothing on a phone, on the move
 // The garden along a ray that a mirror sent out of the room at p. by: the mirror, if it was one alone.
 vec3 gardenSeen(vec3 p, vec3 d, int by) {
-  if (by > 1 || uGardenEnd.x <= 0.0) return gardenShown(gardenAt(p, d, uDot));
-  // What stands far off is seen where its direction is: so the plates' lean and waves show in it.
-  vec4 at = uGardenSees[by] * vec4(p + 40.0 * d, 1.0);
-  return gardenShown(outdoors(textureLod(uGardenIn, clamp(at.xy / at.w, vec2(0.0), uGardenEnd), 0.0).rgb, uGardenLit));
+  vec3 c;
+  if (by > 1 || uGardenEnd.x <= 0.0) c = gardenAt(p, d, uDot);
+  else {
+    // What stands far off is seen where its direction is: so the plates' lean and waves show in it.
+    vec4 at = uGardenSees[by] * vec4(p + 40.0 * d, 1.0);
+    c = outdoors(textureLod(uGardenIn, clamp(at.xy / at.w, vec2(0.0), uGardenEnd), 0.0).rgb, uGardenLit);
+  }
+  return gardenShown(c);
 }
 #endif
 #endif
