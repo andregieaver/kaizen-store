@@ -15,8 +15,8 @@ const scans = await Promise.all(
 
 describe("what the photoreal room takes of a device's memory", () => {
   /** With whichever floor takes the most of it. */
-  const taken = (phone: boolean, page: number, share: number, works: number, garden = false, mirror?: "floor" | "ceiling") => {
-    const plan = planFor(phone);
+  const taken = (phone: boolean, page: number, share: number, works: number, garden = false, mirror?: "floor" | "ceiling", roomy = false) => {
+    const plan = planFor(phone, roomy);
     const sizes = scans.filter(({ floor }) => (floor === "mirror") === (mirror === "floor")).map(({ wide, high }) => plan.scan(wide, high));
     const floor = sizes.reduce((most, size) => (size[0] * size[1] > most[0] * most[1] ? size : most));
     const walk = page * share * share;
@@ -34,6 +34,15 @@ describe("what the photoreal room takes of a device's memory", () => {
       expect(taken(true, page * 4, share, 12, true), `${on}, with a garden`).toBeLessThan(232); // the clouds' picture is counted in it
       for (const mirror of ["floor", "ceiling"] as const) expect(taken(true, page * 4, share, 12, true, mirror), `${on}, with a garden and a mirror ${mirror}`).toBeLessThan(232);
     }
+  });
+
+  it("takes some hundred megabytes more where a phone has eight gigabytes and is drawn as fine as its screen", () => {
+    for (const share of [1, 0.71, 0.45]) {
+      expect(taken(true, 2.4e6, share, 12, false, undefined, true)).toBeLessThan(270);
+      for (const mirror of [undefined, "floor", "ceiling"] as const) expect(taken(true, 2.4e6, share, 12, true, mirror, true), `at ${share}, with a garden and a mirror ${mirror}`).toBeLessThan(330);
+    }
+    // And has the garden in its mirrors as any other has.
+    expect(planFor(true, true).mirrored.rest(2.4e6, true)).toBe(1);
   });
 
   it("holds the marble's slabs whole on a phone, each half as large", () => {

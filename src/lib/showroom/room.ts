@@ -12,7 +12,8 @@ import { lookOf, mixLooks } from "./look";
 import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
 import { glazingOf, hangingOf, hungWorks } from "./opening";
-import { paced, paceFrom, restraint, tooWeak } from "./pace";
+import { paceFrom, restraint, tooWeak } from "./pace";
+import { dotsTook, sharpness } from "./sharpness";
 import { PHOTO_WAIT, photoRoom } from "./photo-room";
 import { begun } from "./programs";
 import type { Drawing } from "./programs";
@@ -482,9 +483,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   let seenWhole = () => {};
   const first = new Promise<void>((done) => (seenWhole = done)); // until the room has been drawn with everything that is in it
-  // The photoreal look (D1080): it draws the room in place of all below while it has a light traced for this very room.
-  const photo = photoRoom(renderer, {
+  const photo = photoRoom(renderer, { // the photoreal look (D1080): it draws the room in place of all below while it has a light traced for this very room
     sharp,
+    moves: () => glide !== null || pointer.held(),
     calm: () => setup.reducedMotion === true,
     fonts: setup.fonts,
     name: setup.name,
@@ -905,7 +906,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   let restLevel = 0; // the step that picture was drawn at
   let strode = false; // the last picture was one of a walk through the photoreal room
   let leaps = false; // this device is too weak to walk through the photoreal room: whoever goes somewhere is there at once
-  let pace = paceFrom(1); // how sharp the photoreal room's next picture of a walk is, beside the one at rest (`pace.ts`)
+  const fineness = sharpness(); // how sharp the photoreal room's next picture of a walk is, and the one at rest (`sharpness.ts`)
   let costs = { whole: 0, alone: 0 }; // milliseconds a picture takes at the step "Auto" settled on: of the heaviest thing on show, and of the room alone
   let restTimer = 0;
   let skyTimer = 0; // a room at rest is to be drawn again: the clouds over it have moved on
@@ -1018,11 +1019,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     const least = Math.min(1, top, Math.sqrt(LEAST_DOTS / points));
     return Math.max(least, top * step.share);
   }
+  const shareAt = (step: number) => ratioAt(LEVELS[step]) / ratioAt(LEVELS[0]);
 
   // Gives the picture its size, and the mirrors' pictures theirs: at rest (see `rest`) as sharp as it comes.
   function sizeDrawing() {
     // The photoreal look's page keeps the size it has at rest: a walk with fewer dots is made larger as it is shown, so neither starting nor stopping is seen.
-    const ratio = ratioAt(LEVELS[atRest || photo.on() ? restLevel : level]);
+    const ratio = ratioAt(LEVELS[atRest || photo.on() ? restLevel : level]) * (photo.on() && options.quality === "auto" ? fineness.finer() : 1);
     if (Math.abs(renderer.getPixelRatio() - ratio) < 0.001 && sized.w === view.w && sized.h === view.h) return;
     sized.w = view.w;
     sized.h = view.h;
@@ -1092,8 +1094,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     autoBefore = null;
     autoHeld = false;
     const trial = () => {
+      fineness.trial(shareAt(level));
       sizeDrawing();
-      pace = paceFrom(ratioAt(LEVELS[level]) / ratioAt(LEVELS[0]));
       garden?.setDetail(level, canvas.width * canvas.height);
       const took = Math.max(0, timed() - asking);
       tunedAt = { level: LEVELS[level].name, ms: took };
@@ -1101,11 +1103,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     };
     level = LEVELS.length - 1;
     let took = trial();
-    if (quickest - asking <= SMOOTH_DRAW) {
+    const small = quickest;
+    let same = asking; // what takes as long whatever is drawn is no picture's doing
+    if (quickest - asking <= SMOOTH_DRAW * (photo.on() ? 2 : 1)) {
       // This device draws the lowest step smoothly: the best step it does is found from the sharpest down.
       level = 0;
       for (;;) {
         took = trial();
+        if (photo.on() && level === 0 && shareAt(LEVELS.length - 1) < 1) same = quickest - dotsTook(small, quickest, shareAt(LEVELS.length - 1));
+        if (photo.on()) took = Math.max(0, quickest - same);
         if (took <= SMOOTH_DRAW || level >= LEVELS.length - 1) break;
         // A frame is mostly dots: a step with this share of them takes about this share of the time.
         let next = level + 1;
@@ -1121,7 +1127,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (garden && glassy()) {
       gardenShown = false;
       garden.group.visible = false;
-      alone = Math.max(0, timed() - asking);
+      alone = Math.min(took, Math.max(0, timed() - asking));
     }
     costs = { whole: took, alone };
     restCost = costAt(restStep(alone), alone);
@@ -1129,9 +1135,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       restLevel = photoRest();
       sizeDrawing();
       // Where even the lowest step takes too long, the walk goes below it.
-      const share = ratioAt(LEVELS[level]) / ratioAt(LEVELS[restLevel]);
-      pace = paceFrom(share * Math.min(1, Math.sqrt(SMOOTH_DRAW / Math.max(1, took))));
-      leaps = tooWeak(took, share);
+      fineness.timed(shareAt(level), took, shareAt(restLevel));
+      leaps = tooWeak(took, shareAt(level) / shareAt(restLevel));
       photo.timed(took < SMOOTH_DRAW / 3);
     } else if (tooWeak(alone * PHOTO_REST.dearer, ratioAt(LEVELS[level]) / ratioAt(LEVELS[photoRest()]))) photo.hopeless();
     if (garden) garden.group.visible = shown;
@@ -1220,8 +1225,11 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // One more picture into the photoreal one at rest. False once it is finished.
   function addAtRest(): boolean {
     if (!atRest) {
+      // The walk may have been drawn quicker than the trial said.
+      costs.alone = Math.min(costs.alone, fineness.atMost() * shareAt(level) ** 2);
       restLevel = photoRest();
       atRest = true;
+      if (options.quality === "auto") fineness.stands(view.w * view.h, shareAt(restLevel));
       sizeDrawing();
     }
     return photo.rest(camera);
@@ -1325,7 +1333,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   function draw() {
     renderer.info.reset();
-    if (photo.on()) return photo.move(camera, eyeOpen, options.quality === "auto" ? pace : paceFrom(1));
+    if (photo.on()) return photo.move(camera, eyeOpen, options.quality === "auto" ? fineness.pace() : paceFrom(1));
     const needed = sizeSharp();
     const allMirror = FLOORS[options.floor].mirror === true;
     // In a picture taken for one mirror, any other mirror shows the room's plain tones: a mirror in a mirror
@@ -1402,8 +1410,8 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       if (sizeDue) garden?.setDetail(level, canvas.width * canvas.height);
       sizeDue = false;
     }
-    // The photoreal look comes on without what the room mirrors: with that in it, and nobody on the way, it is timed again before its pictures at rest. A slow device would walk with too many dots.
-    if ((tuneAsked || (photo.untimed() && !glide && !pointer.held())) && firstDrawn) tune();
+    // The photoreal look comes on without what the room mirrors: with that in it, and nobody on the way, it is timed again before its pictures at rest. A slow device would walk with too many dots. A walk itself says how sharp it may be, and is not held up for that.
+    if (firstDrawn && (photo.on() ? (tuneAsked || photo.untimed()) && !glide && !pointer.held() : tuneAsked)) tune();
     // The clock is told whenever the room comes to rest, so a gap here is one frame after another. The smoothness reading has all of them.
     const gap = clock.next(now);
     if (measuring && gap > 0) measuring.frames.push(gap);
@@ -1530,7 +1538,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     if (meanNow) walked = meanNow;
     // The time between two pictures of a walk, one after the other, says how sharp the next may be.
     const strides = photo.on() && !atRest;
-    if (strides && strode && !measuring && (moving || pointer.held())) pace = paced(pace, gap);
+    if (strides && strode && (moving || pointer.held())) fineness.walked(gap);
     strode = strides;
     if (!photo.on() && options.quality === "auto" && !autoHeld && !measuring && moving && recent.length >= clamp(Math.round(1200 / Math.max(meanNow, 1)), 8, 40)) {
       const mean = meanNow;

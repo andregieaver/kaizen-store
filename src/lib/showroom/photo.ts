@@ -42,6 +42,7 @@ import type { Group, Kind, Words } from "./photo-kinds";
 import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
+import { ample, thisDevice } from "./sharpness";
 import * as S from "./photo-shaders";
 import { roofSky, strays, straysIn, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
@@ -166,14 +167,14 @@ export function sameRoom(now: LitRoom, traced: LitRoom): boolean {
   });
 }
 
-export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; options: RoomOptions; sharp: number; phone: boolean; calm: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Whether the room waits for this look, and nobody sees it meanwhile. */ leads: () => boolean; /** Where the room has windows. */ garden: GardenSeen | null; /** Another light is on show already, and this one takes its place. */ again: boolean }) {
+export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: string; light: string; felt: Felt; options: RoomOptions; sharp: number; phone: boolean; calm: () => boolean; /** Whether the visitor is on their way, in whichever look. */ moves: () => boolean; changed: () => void; /** Until the ordinary look has all it is drawn with. */ first: Promise<unknown>; /** Whether the room waits for this look, and nobody sees it meanwhile. */ leads: () => boolean; /** Where the room has windows. */ garden: GardenSeen | null; /** Another light is on show already, and this one takes its place. */ again: boolean }) {
   const made: { dispose(): void }[] = [];
   const keep = <T extends { dispose(): void }>(thing: T): T => {
     made.push(thing);
     return thing;
   };
   let gone = false;
-  const plan = planFor(setup.phone);
+  const plan = planFor(setup.phone, ample(thisDevice()));
   const programs = keep(programsOf(renderer, undefined, setup.leads));
   const card = cardName(renderer);
   const page = new THREE.Vector2();
@@ -682,7 +683,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   }
   let stickers: { many: THREE.InstancedMesh; mesh: THREE.InstancedMesh }[] = [];
 
-  let walkedAt = -Infinity; // when the visitor moved last
+  let walkedAt = -Infinity; // when the visitor was last found on their way
   const triangle = keep(new THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>(keep(new THREE.BufferGeometry()), nearMaterial, 1));
   triangle.frustumCulled = false;
   triangle.setMatrixAt(0, new THREE.Matrix4());
@@ -704,7 +705,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // What the room looks like from its middle has no smoothed edges (lookRound).
     for (const samples of DULL || STILL ? [0] : lot === 0 || MIRRORS ? [walks, 0] : [walks]) {
       const since = performance.now();
-      const stands = () => setup.leads() || performance.now() - walkedAt >= STANDS || performance.now() - since >= WAITS;
+      // Those of the picture at rest are for who stands: whoever walks on and on is not held up for them. And who walks is asked for: by the last picture of the walk alone, one that took long would
+      // have it that they stand.
+      const stands = () => {
+        const at = performance.now();
+        if (setup.moves()) walkedAt = at;
+        return setup.leads() || at - walkedAt >= STANDS || (lot < 2 && at - since >= WAITS);
+      };
       do await later(setup.leads() ? 0 : TURN);
       while (!gone && !stands());
       if (gone) return;
@@ -1564,10 +1571,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     paint,
     wear,
     picture,
-    move(...how: Parameters<typeof move>) {
-      walkedAt = performance.now();
-      move(...how);
-    },
+    move,
     /** A walk's picture for nobody to see: it is timed (`walks` in `photo-room.ts`), so no more programs are begun beside it. */
     tried(...how: Parameters<typeof move>) {
       trying = true;
