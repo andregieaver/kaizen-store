@@ -103,10 +103,10 @@ function first(plan: HangingPlan, on: Screen, plaques: "beside" | "below" = "bes
 }
 
 /** Whether something is in the picture, clear of the label: `up` metres over the floor above `x`, `z`. */
-function visible(look: LookOut, on: Screen, x: number, up: number, z: number): boolean {
+function visible(look: LookOut, on: Screen, x: number, up: number, z: number, lower = 0): boolean {
   if ((look.x - x) * Math.sin(look.yaw) + (look.z - z) * Math.cos(look.yaw) < 0.1) return false; // behind them
   const [across, down] = placed(look, on, x, up, z);
-  return across > 0 && across < on.width && down > 0 && down < on.height && (across > labelled(on).wide || down < on.height - labelled(on).high);
+  return across > 0 && across < on.width && down > 0 && down < on.height && (across > labelled(on).wide || down < on.height - labelled(on).high + lower);
 }
 
 describe("what fills a picture", () => {
@@ -242,13 +242,16 @@ describe("what a visitor sees first (D1080)", () => {
 
   it("never has the store's name in it, which stands on the wall behind them where no work hangs", () => {
     let bare = 0;
-    for (const [name, plan] of Object.entries(ROOMS)) {
+    const garden = Object.fromEntries([[0.8, 1], [0.5, 0.7], [0.6, 0.6]].map(([width, height]) => [`six of ${width} by ${height} with a garden`, opened(Array(6).fill({ width, height }), { passage: "slats", garden: true })]));
+    for (const [name, plan] of Object.entries({ ...ROOMS, ...garden })) {
       const [room] = plan.rooms;
       if (plan.placements.some((p) => p.room === 0 && p.run === "south")) continue;
       bare += 1;
-      for (const on of [WIDE, screen(1200, 800), PHONE, screen(1280, 640), screen(1366, 650), ...OTHERS]) {
+      for (const on of [WIDE, screen(1200, 800), PHONE, screen(1280, 577), screen(1366, 600), ...LAPTOPS, ...OTHERS]) {
         const { look } = first(plan, on, name === "below" ? "below" : "beside");
-        const seen = [NAME.high, ...NAME.reach].some((up) => [-0.5, -0.2, 0, 0.2, 0.5].some((end) => visible(look, on, room.cx + end * NAME.wide(room), up, room.cz + room.z / 2)));
+        // The words of a label that fit in one line leave it 21 points lower.
+        const lower = labelled(on).high === 153 ? 0 : 21;
+        const seen = Array.from({ length: 12 }, (_, i) => 1.5 + i * 0.05).some((up) => Array.from({ length: 21 }, (_, i) => i / 20 - 0.5).some((end) => visible(look, on, room.cx + end * NAME.wide(room), up, room.cz + room.z / 2, lower)));
         expect(seen, `${name}, ${on.width} by ${on.height}`).toBe(false);
       }
     }

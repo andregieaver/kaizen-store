@@ -38,7 +38,7 @@ designs come later.
   ordinary look. *Bench* (none as it comes, leather or oak), under the switch, is this look's alone.
 - **The visitor.** On the page: a still picture of the room with the first works, the heading, *Enter the showroom*, and the same works
   as an ordinary product list under it (or, where the owner switched the list off, a link on the door that shows it, D1077). In the room: a walk from work to work (arrow keys, a tap on a work or the floor, or *Start with
-  the first*), a look around by dragging, and beside the work in front its label: title, size and frame, price, stock (or a sold
+  the first*), a look around by dragging, a closer one with the wheel or two fingers (it holds what lies under them, and on bare wall the nearest work: `meant()` in `pointer.ts`), and beside the work in front its label: title, size and frame, price, stock (or a sold
   work's sticker), *Add to cart* or *View product*, *Copy link*. Escape steps back from a work, then leaves. They walk at 2.3 metres a second at most, no walk takes
   longer than six seconds, and the look goes on for a moment after the finger that turned it (`gait.ts`); whoever asked for less motion is there at once. No walk ends before
   bare walls: whoever would see nothing there with the look they had turns to the nearest work as they go (`lookFrom()` in `arrival.ts`). None ends in a bench either, and one that a bench in the middle of a room stands in the way of goes round it, 45 cm off, while the look turns as on a straight one (`aroundBenches()` in `hanging.ts`).
@@ -251,7 +251,7 @@ designs come later.
   more open a second through a passage, unless the owner chose.
 - **The lens** (D1080, `lensFor()` in `hanging.ts`) is one for both looks, or the room would jump as one turns into the other: 42 degrees high on every
   wide screen, higher on an upright one, up to 72 on a phone's. Judges took the same view of a white room for a photograph far more often at 42 degrees than at 50.
-- **What a visitor sees first** (D1080, `arrival.ts`) is the room from across it, in both looks: every wall at least fifteen degrees aslant, and never one work from near by. Eight judges a picture
+- **What a visitor sees first** (D1080, `arrival.ts`) is the room from across it, in both looks: every wall at least fifteen degrees aslant wherever a whole work can be seen so, and never one work from near by. Eight judges a picture
   took the room for a photograph far more often (71 of 100 against 44 on a wide screen, 60 against 45 on an upright phone). Whatever hangs, a visitor is tried in every corner and along every
   wall, looking into each far corner, and comes in where the picture is best: whole works, as many as the place allows, told from their four corners, clear of the picture's edge and of the
   label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, the way to the second room and the service door. The store's name (`NAME`) stays behind them: a picture that cut its letters got 33. They look a

@@ -13,6 +13,8 @@ const { clamp, degToRad } = THREE.MathUtils;
 /** A finger's speed as it lets go is that of its last so many milliseconds, and it had none if it rested for so many before it was lifted. */
 const LAST = 60;
 const RESTED = 50;
+/** Whoever closes in on bare wall means the work beside it, if it is no further off than this share of the page's height. */
+const BESIDE_IT = 0.35;
 /** The milliseconds from one picture to the next. */
 const PICTURE = 17;
 
@@ -53,9 +55,33 @@ export function pointerInput(
   let turned: { time: number; yaw: number; pitch: number }[] = []; // where the look was in the last moments of a drag
   let pinch: { apart: number; zoom: number } | null = null;
 
+  /**
+   * What somebody means who closes in at this place of the page, in points from its middle: the place itself where a work is, and else the middle of the nearest work. A visitor comes in
+   * looking a little up, so the middle of their page is bare wall over the works: closing in on that, they lost every work out of the picture.
+   */
+  function meant(clientX: number, clientY: number): [number, number] {
+    const box = canvas.getBoundingClientRect(), [x, y] = [clientX - box.left - box.width / 2, clientY - box.top - box.height / 2];
+    let place: [number, number] = [x, y], least = BESIDE_IT * box.height;
+    if (aimAt(clientX, clientY).work !== undefined) return place;
+    const plan = room.plan()!;
+    for (const p of plan.placements) {
+      const to = { x: p.x - camera.position.x, y: p.y - camera.position.y, z: p.z - camera.position.z };
+      if (workAt(plan, camera.position, to)?.index !== p.index) continue; // behind a wall, or its back to them
+      const [middle, ...corners] = [[0, 0], [-0.5, -0.5], [-0.5, 0.5], [0.5, -0.5], [0.5, 0.5]].map(([end, side]) => {
+        const at = new THREE.Vector3(p.x + end * p.w * p.nz, p.y + side * p.h, p.z - end * p.w * p.nx).project(camera);
+        return { x: (at.x * box.width) / 2, y: (-at.y * box.height) / 2, before: at.z < 1 };
+      });
+      if (![middle, ...corners].every((one) => one.before) || Math.abs(middle.x) > box.width / 2 || Math.abs(middle.y) > box.height / 2) continue;
+      const [across, down] = [corners.map((one) => one.x), corners.map((one) => one.y)];
+      const off = Math.hypot(Math.max(Math.min(...across) - x, 0, x - Math.max(...across)), Math.max(Math.min(...down) - y, 0, y - Math.max(...down)));
+      if (off < least) [place, least] = [[middle.x, middle.y], off];
+    }
+    return place;
+  }
+
   function closeIn(clientX: number, clientY: number, zoom: number) {
-    const box = canvas.getBoundingClientRect();
-    Object.assign(eye, closer(eye, view, clientX - box.left - box.width / 2 - eye.ox, clientY - box.top - box.height / 2 - eye.oy, zoom));
+    const [x, y] = meant(clientX, clientY);
+    Object.assign(eye, closer(eye, view, x - eye.ox, y - eye.oy, zoom));
     placeCamera();
     invalidate();
   }

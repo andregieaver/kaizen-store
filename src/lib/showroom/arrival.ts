@@ -106,14 +106,17 @@ function doorway(at: LookOut, screen: Screen, { wall, at: along }: Leaf): number
   return across[0] === null || across[1] === null ? 0 : Math.abs(across[1] - across[0]) / screen.width;
 }
 
-/** Whether any of the store's name is in the picture. It stands on the wall a visitor comes in by, the first room's south one, where no work hangs. */
-function named(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen): boolean {
+/**
+ * Whether any of the store's name is in the picture; `low`: also over a label whose words fit in one line, which is 21 points lower. The name stands on
+ * the wall a visitor comes in by, the first room's south one, where no work hangs.
+ */
+function named(plan: Rooms, room: PlanRoom, at: LookOut, screen: Screen, low: boolean): boolean {
   if (room.index !== 0 || plan.placements.some((p) => p.room === 0 && p.run === "south")) return false;
-  const label = labelOn(screen);
+  const label = labelOn(screen), high = low && label.high !== 153 ? label.high - 21 : label.high;
   return [NAME.high, ...NAME.reach].some((up) =>
     [-0.5, -0.375, -0.25, -0.125, 0, 0.125, 0.25, 0.375, 0.5].some((part) => {
       const place = placeOf(at, screen, label.down, room.cx + part * NAME.wide(room), up, room.cz + room.z / 2);
-      return place !== null && shown(place, screen, label, 0);
+      return place !== null && shown(place, screen, { ...label, high }, 0);
     }),
   );
 }
@@ -274,7 +277,7 @@ function comingIn(plan: Rooms, screen: Screen, clear: (spot: Point) => Point, do
       }
       if (!look) continue;
       // The third is the store's name: a picture that cut its letters got 33 of 100, and all eight judges named them.
-      against += Number(!free) + Number(named(plan, room, look, screen));
+      against += Number(!free) + Number(named(plan, room, look, screen, !planning));
       if (against > least) continue;
       const seen = filled(plan, room, look, screen);
       const largest = seen.whole.find((p) => p.room === room.index);
