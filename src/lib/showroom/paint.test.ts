@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { MIRROR } from "./glsl/mirror";
 import { FRAMES, outerSize, planHanging } from "./hanging";
-import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
+import { SUN_WAY } from "./photo-look";
+import { BENCH_FRAGMENT, LETTERS_FRAGMENT, OAK_FRAGMENT, PHOTO_FRAGMENT, WORN_FRAGMENT } from "./photo-shaders";
 import { LEDGE, SKIRT, solidRoom, STUFFS } from "./solid";
-import { doorNumbers } from "./straight";
+import { doorNumbers, roofNumbers, roomsRound } from "./straight";
 
 /**
  * Where paint and what goes with it is told by a place alone (D1080): the walls the rooms share a line with, the painted passage's, and the joint under the ledge.
@@ -106,6 +107,18 @@ describe("the opening in the roof, as matt paint shows it", () => {
     for (const z of [-3, 3]) expect(over(z, { y: 0, w: 0 })).toBe(false);
   });
 
+  it("is left out of both pictures the walls look themselves up in, where there is one room too: the second is of that room as well, for the further half of its walls", () => {
+    for (const count of [3, 6, 8, 20]) {
+      const { rooms } = planHanging(Array.from({ length: count }, () => outerSize(0.5, 0.75, FRAMES.black)), { rooms: count > 8 ? 2 : 1 });
+      const seen = roomsRound(roofNumbers(rooms, SUN_WAY));
+      expect(seen).toHaveLength(2);
+      for (const { walls: [left, right, far, near], hole: [x, z, wide, long] } of seen) {
+        expect([wide > 0.1, long > 0.1, x - wide > left, x + wide < right, z - long > far, z + long < near], `${count} works`).toEqual(Array(6).fill(true));
+      }
+      expect(seen[0].walls[2] === seen[1].walls[2]).toBe(rooms.length === 1);
+    }
+  });
+
   it("is left out of the pictures a wall of any shine looks its room up in: it is reckoned by itself, and would be there twice", () => {
     const shut = run(/roundSeen\(at_, to, [^;]+ \? (mix\(0\.01, [^?:]+\)) : 0\.0\), part\)/);
     const mix = (a: number, b: number, t: number) => a + (b - a) * t, smoothstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -131,8 +144,12 @@ describe("the roller's grain, for whoever stands right before a wall", () => {
 
 describe("a power", () => {
   // Two ways that are the same have a product that is a hair over one, and a card may reckon a power by way of a logarithm: of less than nothing that is no number, and a glow spreads it over the picture.
-  it.each([["the room", PHOTO_FRAGMENT], ["the lettering", LETTERS_FRAGMENT]])("is taken of nothing that can be below nought (%s)", (_, text) => {
+  it.each([["the room", PHOTO_FRAGMENT], ["the lettering", LETTERS_FRAGMENT], ["the benches", BENCH_FRAGMENT + OAK_FRAGMENT], ["the walls' traces", WORN_FRAGMENT]])("is taken of nothing that can be below nought (%s)", (_, text) => {
     for (const words of [/pow\(1\.0 - (\w+)\(/g, /\bsends\([^;{]*?(\w+)\(-?dot\(/g]) expect([...text.matchAll(words)].map(([, name]) => name).filter((name) => name !== "clamp")).toEqual([]);
     expect(text).not.toMatch(/pow\(\(/);
+    // A square is multiplied out, but for one of what has no sign.
+    expect([...text.matchAll(/\bpow\(([^;]*?), 2\.0\)/g)].map(([, base]) => base).filter((base) => !/^(abs\(|0\.0016 \+)/.test(base))).toEqual([]);
+    // What is handed on as such a product is held at one from above, and not from below alone.
+    expect(text).not.toMatch(/\bc = max\(dot\(back|\bc = dot\([^;]*? \/ far;|\bsends\([^;]*?, -d\.y\)/);
   });
 });

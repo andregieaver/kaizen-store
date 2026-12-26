@@ -213,7 +213,8 @@ void main() {${BEGUN}
     }
     // Everybody brushes against the same corner: there the black is rubbed off its cord, and off the leather just under it.
     if (vPart == ${PARTS.side} || vPart == ${PARTS.cord}) {
-      float rub = exp(-pow((vOn.x - ${f(RUBBED)}) / 0.04, 2.0) - (vPart == ${PARTS.side} ? pow((vOn.y - ${f(TOP.under)}) / 0.014, 2.0) : 0.0)) * smoothstep(0.35, 0.6, texture(uPlaster, q * 2.3 + 0.17).b);
+      vec2 by = vec2((vOn.x - ${f(RUBBED)}) / 0.04, vPart == ${PARTS.side} ? (vOn.y - ${f(TOP.under)}) / 0.014 : 0.0);
+      float rub = exp(-dot(by, by)) * smoothstep(0.35, 0.6, texture(uPlaster, q * 2.3 + 0.17).b);
       tone += vec3(0.075, 0.062, 0.05) * rub;
       rough += 0.15 * rub;
     }

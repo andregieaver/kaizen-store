@@ -114,14 +114,14 @@ designs come later.
   there are walls, a floor, a ceiling and lamps. The plan says so (`hangingOf()` in `opening.ts`), and whatever draws a detail asks the plan: the service door and with it its sign (`leavesOf()`), the beam and the pipes
   (`breaksOf()`), what is screwed to walls and ceiling (`fittings` in `solid.ts`), the loose thing on a wall (`looseOf()`), and the lids in the ceiling and the boxes in the floor, which are only drawn (`uFitted`).
   The lamps' rail, the skirting and the roof window stay. A new detail asks the plan too. It is another room, so it has a light of its own.
-- **The photoreal look's bench** (D1080, `ShowroomLook.bench`, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`). A cushion of black leather sewn down in 4 by 13 squares, on a rounded edge of steel and
+- **The photoreal look's bench** (D1080, `ShowroomLook.bench`, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`) is the owner's choice: none as it comes, one of black leather or one of oak. The first is a cushion sewn down in 4 by 13 squares, on a rounded edge of steel and
   four round legs: a design of our own, no maker's. The light, the rays and every mirror know it as 27 flat pieces, so its shadow on the floor is the traced one, made as dark under it and round each foot as
   photographs have it (`standing()` in `glsl/wood.ts`), and floors, lacquer and mirrors show it. What is looked at is a round mesh in their place, made when the room opens and drawn by a program of its own, which a room
-  without a bench never fetches. The other is two thick oak boards on two slabs (`OAK_BENCH`, 20 pieces, `bench-oak.ts`), every edge of it rounded as a hand does it, and no board quite straight. How the leather lies was found by letting a sheet of it settle over foam (`services/light/leather`, 29 kB as `bench.webp`): no two squares alike, small folds across the seams, and its spring lost where people sit. By day the camera is open for dark walls, and
+  without a bench never fetches. The oak one is two thick boards on two slabs (`OAK_BENCH`, 20 pieces, `bench-oak.ts`), every edge of it rounded as a hand does it, and no board quite straight. How the leather lies was found by letting a sheet of it settle over foam (`services/light/leather`, 29 kB as `bench.webp`): no two squares alike, small folds across the seams, and its spring lost where people sit. By day the camera is open for dark walls, and
   there the leather is held back as the works are (`uBlack`), or the roof in it made silver of black.
   It finds its own place (`benchesOf()` in `hanging.ts`), as in a museum: in the middle of each room and along it, some two degrees askew. Where a passage leads on it stands 1.1 m beside the way through, on the
   side where it is less in the way of whoever looks at a work. It is never nearer than a metre and a half to a work, one hung by hand too, and a room too small for that has none. A walk goes round it. It is a piece of the room: with another bench,
-  or a change of `BENCH`, the room's light is made anew. Until this look takes the room over nothing stands in its place, and a room without this look keeps its plain wooden seats.
+  or a change of `BENCH`, the room's light is made anew. Until this look takes the room over nothing stands in its place. A room without this look has plain wooden seats, and no choice of a bench.
 - **The photoreal look's passage of oak slats** (D1080, `JAMB`, `SLAT` and `SLOT` in `solid.ts`, `slats.ts`, `glsl/wood.ts`). At each mouth stands a jamb of solid oak, two boards and one across,
   a little proud of the plaster; between the two the slats stand on dark felt, a finger's breadth over the floor. They come in panels of twelve, and no fitter gets two of those quite level: each panel, and each slat on it, is a
   little off its place, its height, its breadth and its tone; one in five is of two lengths, a few are new, and a crate once caught a few at the height of a knee (`ownSlats()`). The light is traced with every slat plumb and
@@ -139,7 +139,8 @@ designs come later.
   the walls have been through since they were built is placed by `worn.ts`, one thing for about three metres of wall, never two of a kind in one picture, and each beside what left it there: a joint between
   two boards, the two holes of a work that was wider or hung higher, a closed socket with the slot of its cable, a place by a work that was gone over with a small roller, a scuff beside a way in or under a
   work's corner, the grey of hands beside an opening; and on dark paint the lanes of the roller. Each is a flat piece a hair before its wall that takes a share of whatever light is there, by one short program
-  (`glsl/worn.ts`), so the room's long programs know nothing of them. How much there is of all this, the mended places too, is the look's `worn`: 1 as it comes, 0 as if painted this morning. Judges took soft
+  (`glsl/worn.ts`), so the room's long programs know nothing of them. How much there is of all this, the mended places too, is the look's `worn`: 1 as it comes, 0 as if painted this morning. What the walls' own program draws of it (scuffs, filled holes, knocks and the grey of hands at an opening's edge, dust and mop's
+  haze on the skirting, the service door's grey edge) is multiplied by the same number, `uYears`: a new sign of use has to be, too (`worn.test.ts`). Judges took soft
   clouds over every wall, a crack and dark scuffs for a picture made by a computer, and a smear by itself on a wall for something put there. All of it is
   drawn, not built, so none of it needs new light. The sides of the well under the roof's glass are drawn 28 % darker than the ceiling's paint (`wellNear`), as if dusty: in the
   ceiling's own white a camera would press them flat by day. The stored light is not told of it. A passage lined with lacquer mirrors with its sides alone: its ceiling is satin
@@ -180,7 +181,7 @@ designs come later.
   what a week leaves (`soilAt()`): the mop's strokes, dust and the marks of shoes, seen only in what the floor mirrors. A few tiles have lost a corner, and that was filled, and one stone in a dozen has cracked right through. Over wood something was dragged
   here and there. Into the floor of each room two boxes are let for a lamp's plug, with lids of brushed steel a hand wide (`boxIn()`): on either side of the middle and a fifth of the room's length from one of its ends,
   clear of wherever a bench may stand, and in no two showrooms at the same place. A mirror floor has none.
-- **Where the floors' pictures come from** (all CC0 or our own; a visitor fetches only the one of the floor that lies there, 270 to 385 kB):
+- **Where the floors' pictures come from** (all CC0 or our own; a visitor fetches only the one of the floor that lies there, 210 to 385 kB):
   `floor.webp` (concrete) is Poly Haven's `brushed_concrete_2` with the sweeps of `brushed_concrete`. `boards.webp` (eight oak boards, for both wooden floors and the oak bench)
   is Poly Haven's `wood_floor`. `limestone.webp` is our own, made by a script from noise. `marble.webp` (marble and tiles) is one photograph of a slab of Carrara,
   `Stone-3392.jpg` of texture.ninja (CC0: "Public domain … No account, no attribution required", read on 23 December 2026): the photograph's own light was divided out

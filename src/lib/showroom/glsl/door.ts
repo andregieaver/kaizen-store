@@ -65,7 +65,7 @@ void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, floa
     float seal = (top ? 0.0046 : side > 0.0 ? 0.0027 : 0.0036) + 0.009 * max(textureLod(uPlaster, vec2(top ? on.x : on.y, 0.2 + 0.3 * side) / 2.3, 3.0).a - 0.5, -0.1);
     // Hands that take it by its edge, over the handle, have left a grey that comes and goes there, and rubbed it shiny.
     vec2 bar = (on - vec2(${f(BAR)}, ${f(LEAF.lever - 0.042)})) / vec2(0.075, 0.034), plate = vec2(on.x - ${f(HALF - LEAF.in)}, abs(on.y - ${f(LEAF.lever - HANDLE.lock / 2 - 0.002)}) - ${f(HANDLE.lock / 2)});
-    float above = (on.y - 1.25) / 0.14, rubs = step(0.0, side) * exp(-above * above - rim / 0.034) * smoothstep(0.30, 0.74, textureLod(uPlaster, on / vec2(0.31, 0.62), 2.0).b + 0.5 * (texture(uPlaster, on / vec2(0.7, 2.1)).g - 0.5));
+    float above = (on.y - 1.25) / 0.14, rubs = uYears * step(0.0, side) * exp(-above * above - rim / 0.034) * smoothstep(0.30, 0.74, textureLod(uPlaster, on / vec2(0.31, 0.62), 2.0).b + 0.5 * (texture(uPlaster, on / vec2(0.7, 2.1)).g - 0.5));
     s.tone *= 1.0 - vec3(0.30, 0.31, 0.34) * rubs;
     s.rough -= 0.1 * rubs;
     // What the handle and its plates keep from the leaf of the light that comes from all over: the stored light knows it by two centimetres, and these are smaller.
@@ -79,7 +79,7 @@ void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, floa
     lean -= way * (0.6 * (line(${f(LEAF.frame)} + rim, 0.0022, blur) - inner) - 0.05 - ${f(0.1 / LEAF.frame)} * rim);
     float slit = abs(in_.x - in_.y) * 0.71 - 0.0009 * max(texture(uPlaster, vec2(in_.x / 2.1, 0.7)).r - 0.45, 0.0);
     s.tone *= 1.0 - 0.7 * (1.0 - smoothstep(0.0, 0.0002 + thin.x, slit)) * step(max(in_.x, in_.y), 0.0) * step(0.0, side) * min(1.0, 0.0006 / max(thin.x, 0.0006));
-    s.tone = mix(s.tone, rubOff(s.tone), 0.6 * inner * smoothstep(0.78, 0.88, texture(uPlaster, vec2(on.y / 8.0, 0.31 * side)).r) * smoothstep(1.3, 0.9, on.y));
+    s.tone = mix(s.tone, rubOff(s.tone), 0.6 * uYears * inner * smoothstep(0.78, 0.88, texture(uPlaster, vec2(on.y / 8.0, 0.31 * side)).r) * smoothstep(1.3, 0.9, on.y));
     // Its hinges are pieces of their own, of steel (PIN in solid.ts): here is only the shade they lay on the frame behind them.
     s.tone *= 1.0 - 0.5 * exp(-max(max(hinge.x, hinge.y), 0.0) / 0.0016);
   }

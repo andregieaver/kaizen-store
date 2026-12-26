@@ -215,7 +215,12 @@ export function allAlong(plan: HangingPlan, plaques: PlaqueKey, own: readonly [n
 }
 
 /** So far before its wall a trace is drawn, or before the skirting, or over it. */
-const BEFORE = 0.0008;
+export const BEFORE = 0.0008;
+/**
+ * How far the graphics card pulls a trace to the eye besides, in how much deeper a wall lies from one dot to the next. A corner of the trace is not rounded as its wall's is, and that is all it has to make up for. A whole dot
+ * of it would be more than a label is thick, on a wall seen at a slant from three metres on: then the traces under labels lay over them.
+ */
+export const PULLED = 0.03;
 /** Light comes to a wall from over it, and by so much for each metre from the side where its room's middle is (`comes` in `glsl/paint.ts`). */
 const ASIDE = 0.12;
 /**

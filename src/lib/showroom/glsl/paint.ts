@@ -15,6 +15,7 @@ const COVE = { under: LEDGE.under - 0.009, off: 0.04 };
 export const PAINT = /* glsl */ `
 uniform vec4 uDoor;                  // the opening to the passage: half its width, its height, and the two walls it is in (no width: there is none)
 
+uniform float uYears;                // how much of what its years left there is on a wall: 1 as it comes, 0 as if painted this morning
 uniform vec4 uMarks[${MARKS + 2}];         // what was mended on the walls (marks.ts): where the middle of each is, and its kind with a chance number of its own after the point; and what runs up a wall in each room
 vec4 wallsAt(vec3 p) { return uDoor.x > 0.0 && p.z < uDoor.w + 0.07 ? uWalls[1] : uWalls[0]; }
 // How far a place is from the four corners of its room, and the way the wall there faces: the nearest one. before: how far it stands out from its own wall.
@@ -268,7 +269,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide, 
 #endif
   // Marks are where people pass, by the opening and by the door, and most of all at that one's foot, which shoes and trolleys hold open. Anywhere else there are one or two on a wall, a hand or two over the floor.
   if (!over && p.y < 1.04) {
-    float often = leaf ? 0.5 * smoothstep(0.6, 0.12, p.y) : board ? 0.16 : (0.03 + 0.12 * smoothstep(0.6, 0.15, p.y) + 0.5 * max(exp(-door / 0.4), exp(-4.0 * beside_))) * smoothstep(1.05, 0.3, p.y);
+    float often = uYears * (leaf ? 0.5 * smoothstep(0.6, 0.12, p.y) : board ? 0.16 : (0.03 + 0.12 * smoothstep(0.6, 0.15, p.y) + 0.5 * max(exp(-door / 0.4), exp(-4.0 * beside_))) * smoothstep(1.05, 0.3, p.y));
     // The door's are the same in every room, and dark: two strokes of one sole, a spot, and over them the edge of a trolley.
     vec2 left = scuffed(leaf ? on : q, leaf ? vec2(0.46, 0.13) : board ? vec2(0.47, 0.035) : vec2(1.1, 0.26), often, leaf ? 53 : 54 + int(side), wide);
     s.tone = mix(s.tone, rubOff(s.tone), (leaf ? 0.75 : 0.28) * left.x);
@@ -327,7 +328,7 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide, 
   lean += 0.036 * roll * grainy * (1.0 - 0.7 * near_) * (texture(uPlaster, q / 2.3 + 0.41 * side).rg - 0.5);
   // No wall is plane: over a metre or two it swells by a millimetre or two, more so where the roller was full. That is what the edge of a lamp's pool shows from across the room.
   lean += (0.010 + 0.015 * full) * (textureLod(uPlaster, q.yx / 7.3 + 0.23 * side, 3.0).ba - 0.5);
-  if (near_ > 0.0) specked(s, q, side, near_, wide);
+  if (near_ > 0.0) specked(s, q, side, uYears * near_, wide);
   s.n = n - lean.x * a - lean.y * b;
   s.tone *= 1.0 - 0.008 * brushed * roll;
   s.rough *= 1.0 - 0.04 * brushed * roll + 0.05 * laid * roll;
@@ -360,16 +361,16 @@ void paintNear(inout Face s, int stuff, vec3 p, vec3 n, vec3 steps, float wide, 
     s.tone *= 1.0 + eased * (0.22 + 0.9 * near_ * (textureLod(uPlaster, vec2(p.x + p.y + p.z, 0.37) / 1.9, 3.0).a - 0.5));
     // What shows there is the filler, but on a dark wall never much paler than the paint: in the sun it would be a white dash.
     vec2 knock = vec2(330.0 * door, 60.0 * (fract(k) - luck - 0.1)) * (0.7 + luck);
-    if (luck < 0.7 && k < 3.0) s.tone = mix(s.tone, min(vec3(0.4), 1.5 * s.tone), 0.6 * eased * smoothstep(1.2, 0.5, length(knock) + 0.2 * sin(5.0 * knock.y + knock.x)));
+    if (luck < 0.7 && k < 3.0) s.tone = mix(s.tone, min(vec3(0.4), 1.5 * s.tone), 0.6 * uYears * eased * smoothstep(1.2, 0.5, length(knock) + 0.2 * sin(5.0 * knock.y + knock.x)));
   }
   // Hands and bags leave a breath of grey beside an opening, up to where an elbow is, and dark paint shining.
   if (door < 9.0) {
-    float above = max(p.y - 1.0, 0.0), hands = exp(-door / 0.06 - 14.0 * above * above) * (0.4 + 6.0 * abs(cloud.x));
+    float above = max(p.y - 1.0, 0.0), hands = uYears * exp(-door / 0.06 - 14.0 * above * above) * (0.4 + 6.0 * abs(cloud.x));
     s.rough *= 1.0 - 0.30 * hands * (1.0 - s.tone.g);
     s.tone *= 1.0 - 0.07 * hands;
   }
   // The foot of a wall is where mops and shoes come: a breath darker.
-  s.tone *= 1.0 - (0.03 + 0.05 * abs(cloud.y)) * exp(-p.y / 0.09) - (0.012 + 0.016 * full) * exp(-p.y / 0.5);
+  s.tone *= 1.0 - uYears * ((0.03 + 0.05 * abs(cloud.y)) * exp(-p.y / 0.09) + (0.012 + 0.016 * full) * exp(-p.y / 0.5));
   // Over the skirting it is a little in the shade of the filler there.
   if (!(LINED && jamb)) s.tone *= 1.0 - 0.25 * line(p.y - SKIRT_HIGH, 0.002, thin.y);
   vec4 run = uMarks[${MARKS} + int(side > 14.5)];  // the further room's sides are told by 15 and more (onWall)

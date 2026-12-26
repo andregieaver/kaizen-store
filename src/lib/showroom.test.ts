@@ -765,6 +765,13 @@ describe("the photoreal look (D1080)", () => {
     expect(startFrom("evening", { photo: true, bench: "oak" })).toEqual({ ...SHOWROOM_ROOMS.evening, photo: true, bench: "oak" });
   });
 
+  it("leaves nothing behind that hides which room it is: what it alone draws counts only while it is on", () => {
+    for (const alone of [{ worn: 0.4 }, { building: false }] as const) {
+      expect(showroomRoomOf({ ...SHOWROOM_ROOMS.dark, ...alone, photo: true })).toBeNull();
+      expect(showroomRoomOf({ ...SHOWROOM_ROOMS.dark, ...alone })).toBe("dark");
+    }
+  });
+
   it("is kept by a page only when it is on", () => {
     let next = 0;
     const kept = (look: unknown) => (pageBlockSchema.parse({ ...newBlock("showroom", () => `n${(next += 1)}`), look }) as ShowroomBlock).look;

@@ -51,10 +51,10 @@ import { outerCorners, trianglesOf } from "./seams";
 import { SHINES, signOf } from "./signs";
 import { breaksOf, BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, roundOf, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, roofNumbers, roomsRound, roundOf, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 import type { PlaqueCell } from "./textures";
-import { allAlong, tracePieces, tracesOf } from "./worn";
+import { allAlong, PULLED, tracePieces, tracesOf } from "./worn";
 
 /** Whoever walks on takes it along until what is two metres off has moved by so many dots. */
 const LEAVES = 2.5;
@@ -237,6 +237,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uLeaf: { value: new THREE.Vector4(...leafNumbers(null)) },
     uPipes: { value: pipesOf([]).map((one) => new THREE.Vector3(...one)) },
+    uYears: { value: 1 },
     uMarks: { value: markNumbers([]).map((one) => new THREE.Vector4(...one)) },
     uLining: { value: new THREE.Vector4() },
     uHaze: { value: 0 },
@@ -285,14 +286,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   // What the walls have been through since they were built (worn.ts): each trace takes its share of whatever light is there, and the stickers lie over it.
   const worn = new THREE.Mesh(
     undefined,
-    keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.WORN_VERTEX, fragmentShader: S.WORN_FRAGMENT, uniforms: { uPaint: { value: new THREE.Vector3(1, 1, 1) }, uWorn: { value: 1 } }, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
+    keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.WORN_VERTEX, fragmentShader: S.WORN_FRAGMENT, uniforms: { uPaint: { value: new THREE.Vector3(1, 1, 1) }, uWorn: { value: 1 } }, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -PULLED, polygonOffsetUnits: -1 })),
   );
   worn.matrixAutoUpdate = worn.frustumCulled = false;
   worn.renderOrder = -1;
   let marks: { mended: ReturnType<typeof marksOf>; loose: ReturnType<typeof looseOf> } = { mended: [], loose: [] };
-  /** How much of what a room's years left on its walls there is, from 0 to 1. Of the places that were mended there are fewer then; a duct stays, for that was put there. */
+  /** How much of what a room's years left on its walls there is, from 0 to 1: the traces, and what the walls' own program draws of them (`uYears`). Of the places that were mended there are fewer then; a duct stays, for that was put there. */
   function age(much: number) {
-    worn.material.uniforms.uWorn.value = much;
+    worn.material.uniforms.uWorn.value = uniforms.uYears.value = much;
     worn.visible = much > 0;
     markNumbers(marks.mended.filter(({ lot }) => lot <= much), marks.loose).forEach((one, i) => uniforms.uMarks.value[i].set(...one));
   }
@@ -1015,13 +1016,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.getClearColor(cleared);
     const alpha = renderer.getClearAlpha();
     renderer.setClearColor(0x000000, 0);
-    const [one, other] = roof.walls, high = uniforms.uHigh.value.y / 2;
-    // Where there is only one room both are that.
-    [one, other[1] > other[0] ? other : one].forEach(([left, right, far, near], i) => {
+    const high = uniforms.uHigh.value.y / 2;
+    roomsRound(roof).forEach(({ walls: [left, right, far, near], hole: [across, along, wide, long] }, i) => {
       uniforms.uMiddle.value[i].copy(look(box, (left + right) / 2, high, (far + near) / 2));
       uniforms.uReach.value[i].set((right - left) / 2, high, (near - far) / 2);
       uniforms.uRoundAt.value[i].set(((i + 0.5) * ROUND) / side, (side + ROUND / 2) / mixed!.height, (ROUND / 2 - 1) / side, (ROUND / 2 - 1) / mixed!.height);
-      const { x: across, y: along, z: wide, w: long } = uniforms.uRoof.value[i];
       laidOut.uniforms.uHole.value.set(across - (left + right) / 2, along - (far + near) / 2, wide, long);
       laidOut.uniforms.uUp.value = high;
       for (let k = 0; k < 4; k += 1) {

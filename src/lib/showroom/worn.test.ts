@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { arrival } from "./arrival";
@@ -5,8 +7,9 @@ import { FRAMES, lensFor, outerSize, planHanging, wallsOf } from "./hanging";
 import type { HangingPlan, Wall } from "./hanging";
 import { looseOf, MARK_KINDS, marksOf, seenStretch } from "./marks";
 import { PLAQUE, plaquePlace } from "./options";
+import { PHOTO_FRAGMENT, WORN_FRAGMENT } from "./photo-shaders";
 import { CARD, LEAF, leafOf, LEDGE, SKIRT } from "./solid";
-import { ACROSS, allAlong, CLEAR, HOLD, HOOKS, LENGTH, tracePieces, TRACES, tracesOf } from "./worn";
+import { ACROSS, allAlong, BEFORE, CLEAR, HOLD, HOOKS, LENGTH, PULLED, tracePieces, TRACES, tracesOf } from "./worn";
 import type { Trace } from "./worn";
 
 /** What the walls have been through (D1080). Judges took these for a photograph's as long as they were faint, few, no two alike in a picture, and beside whatever had left them there. */
@@ -277,5 +280,56 @@ describe("what the walls have been through", () => {
         expect((u[1] * v[2] - u[2] * v[1]) * wall.nx + (u[0] * v[1] - u[1] * v[0]) * wall.nz).toBeGreaterThan(0);
       }
     });
+  });
+});
+
+describe("how much of all that there is", () => {
+  /** A number a shader reckons, worked out here with every picture, hump and step at a half: what is asked is only what the owner's slider does to it. */
+  const half = () => 0.5, all = { r: 0.5, g: 0.5, b: 0.5, a: 0.5 };
+  const given = {
+    exp: half, smoothstep: half, step: half, max: Math.max, abs: Math.abs, length: half, sin: half, vec2: () => 0, texture: () => all, textureLod: () => all, uPlaster: 0,
+    p: { y: 0.1 }, on: { x: 0.1, y: 0.1 }, cloud: { x: 0.1, y: 0.1 }, knock: { x: 0, y: 0 }, rubbed: all, door: 0.1, beside_: 0.1, above: 0.1, side: 1, rim: 0.1, inner: 0.5, near_: 0.5, eased: 0.5, full: 0.5, dirt: 0.5,
+  };
+  const signs: [string, RegExp][] = [
+    ["scuffs on wall, skirting and service door", /float often = ([^;]+);/],
+    ["filled holes", /specked\(s, q, side, ([^,;]+), wide\);/],
+    ["knocks in an opening's edge", /min\(vec3\(0\.4\), 1\.5 \* s\.tone\), ([^;]+)\);/],
+    ["the grey of hands beside it", /hands = ([^;]+);/],
+    ["the grey at a wall's foot", /s\.tone \*= 1\.0 - (uYears[^;]+);/],
+    ["the grey of hands on the service door", /rubs = ([^;]+);/],
+    ["the chips in its frame", /rubOff\(s\.tone\), (0\.6[^;]+)\);/],
+    ["dust on the skirting", /1\.5 \* s\.tone \+ 0\.012\), ([^;]+?)\) \* \(1\.0 - 0\.4 \* line/],
+    ["the mop's haze over the floor", /1\.3 \* s\.tone\), ([^;]+)\);/],
+  ];
+
+  it.each(signs)("is the owner's to say: at nothing there are none of the walls' own marks either, and as it comes all of them (%s)", (_, words) => {
+    const told = words.exec(PHOTO_FRAGMENT)![1];
+    const much = (uYears: number) => ["leaf", "board", ""].map((where) => {
+      const names = { ...given, uYears, leaf: where === "leaf", board: where === "board" };
+      return Number(new Function(...Object.keys(names), `return ${told};`)(...Object.values(names)));
+    });
+    expect(much(0).map(Math.abs)).toEqual([0, 0, 0]);
+    much(1).forEach((one, i) => {
+      expect(one).toBeGreaterThan(0);
+      expect(much(0.5)[i]).toBeCloseTo(one / 2, 9);
+    });
+  });
+
+  it("leaves no scuff where it is nothing, and takes nothing of the light with a trace either", () => {
+    expect(PHOTO_FRAGMENT).toContain("float there = smoothstep(0.0, 0.06, often - luck.x);\n  if (there <= 0.0) return vec2(0.0);");
+    expect(WORN_FRAGMENT).toContain("outColor = vec4((1.0 + uWorn * much) * (1.0 - uWorn * min(full * gap, 0.8)), 1.0);");
+    // One slider for both programs, and for the places that were mended.
+    const age = /function age\(much: number\) \{([\s\S]*?)\n {2}\}/.exec(readFileSync("src/lib/showroom/photo.ts", "utf8"))![1];
+    expect(age).toContain("worn.material.uniforms.uWorn.value = uniforms.uYears.value = much;");
+    expect(age).toContain("lot <= much");
+  });
+
+  it("lies under a label however far off and aslant that is seen", () => {
+    // A wall gets deeper from one dot to the next by as much as that dot spans across the look, and a trace is pulled so far to the eye: told straight off the wall, at the worst slant, on a walk's small picture.
+    const [fov, high, far] = [50, 360, 18], dot = (2 * Math.tan((fov * Math.PI) / 360)) / high;
+    // And by one step of the depths the card tells apart: 24 bits of them from a quarter of a metre on.
+    const pulled = PULLED * far * dot + far ** 2 / 0.25 / 2 ** 24;
+    expect(BEFORE + pulled).toBeLessThan(CARD.thick - 0.0005);
+    expect(PULLED).toBeGreaterThan(0);
   });
 });

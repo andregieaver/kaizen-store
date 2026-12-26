@@ -811,7 +811,7 @@ void main() {
           if (!laid) on_ = reflect(d, o.n) + 0.14 * o.n;
           if (laid || mirrored && dull && o.rough >= 0.35) rad += roundSeen(start_, on_, laid ? 0.0 : 1.0, 0.7 * light, laid ? 0.0 : ${BLURS.toFixed(1)}) * sends(o.f0, o.rough, clamp(-dot(o.n, d), 0.0, 1.0));
 #else
-          if (laid) rad += roundSeen(start_, on_, 0.0, 0.7 * light, 0.0) * sends(o.f0, o.rough, -d.y);
+          if (laid) rad += roundSeen(start_, on_, 0.0, 0.7 * light, 0.0) * sends(o.f0, o.rough, min(-d.y, 1.0));
 #endif
           plain = plain || laid;
 #endif
@@ -1138,13 +1138,13 @@ void main() {
     // In a mirror: from where it is met, the way on to the wall has to be free. And where the ceiling is open there is none: they stood in the sky there.
     float high = uIn == 0 ? 0.0 : uHigh.y, down = abs(uEye.y - high) + abs(vPlace.y - high);
     vec3 on = mix(uEye, vec3(vPlace.x, 2.0 * high - vPlace.y, vPlace.z), abs(uEye.y - high) / down), n = vec3(0.0, uIn == 0 ? 1.0 : -1.0, 0.0), d = vPlace - on;
-    float far = length(d), c = dot(d, n) / far;
+    float far = length(d), c = clamp(dot(d, n) / far, 0.03, 1.0);
     if (uIn == 1 && mirrorOf(${id("ceiling")}, on, n) < 0 || meets(on + n * 0.0006, d / far, far - 0.01, true, met)) discard;
     wide = (distance(uEye, on) + far) * uDot;
-    leaves = leavesOf(uIn, on.xz, max(c, 0.03), max(fwidth(on.xz), vec2(wide)));
+    leaves = leavesOf(uIn, on.xz, c, max(fwidth(on.xz), vec2(wide)));
     // As pale as the wall they lie on is there, and over a poured floor's own stone, as a ray finds it (PHOTO_FRAGMENT): with neither they stood in it as if cut out of it.
     pale = MILKY;
-    if (SILVERED && uIn == 0) { pale = palesOf(far); stone = vec3(0.006) + stoneOf(on.xz, max(c, 0.03)); }
+    if (SILVERED && uIn == 0) { pale = palesOf(far); stone = vec3(0.006) + stoneOf(on.xz, c); }
   }
 #endif
   if (meets(vPlace + vWay * 0.004, -vWay, 0.06, false, met)) {

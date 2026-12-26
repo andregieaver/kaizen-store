@@ -41,11 +41,11 @@ void skirtNear(inout Face s, vec3 p, vec3 n, vec3 to, float far, vec2 blur) {
   s.n.y += 0.06 * (texture(uPlaster, q / vec2(2.7, 0.06) + 0.11 * side).r - 0.5);
   if (top) {
     // Dust lies on it, grey on white paint and hardly paler than the paint on dark: it gets the most light there is, and would glow. Against the wall is a bead of filler, thick here and thin there.
-    s.tone = mix(s.tone, min(sqrt(vec3(0.30, 0.29, 0.27) * s.tone), 1.5 * s.tone + 0.012), 0.08 + 0.32 * rubbed.g) * (1.0 - 0.4 * line(far, 0.0008 + 0.0025 * rubbed.a, blur.y));
+    s.tone = mix(s.tone, min(sqrt(vec3(0.30, 0.29, 0.27) * s.tone), 1.5 * s.tone + 0.012), uYears * (0.08 + 0.32 * rubbed.g)) * (1.0 - 0.4 * line(far, 0.0008 + 0.0025 * rubbed.a, blur.y));
   } else {
     // Mops leave a grey haze along the floor, more of it here than there. The marks of shoes and hoovers are on it before this is asked (paintNear).
     float dirt = smoothstep(0.42, 0.60, textureLod(uPlaster, vec2(q.x / 2.7, 0.21 + 0.1 * side), 4.0).a);
-    s.tone = mix(s.tone, min(vec3(0.24, 0.225, 0.20), 1.3 * s.tone), (0.08 + 0.40 * dirt) * exp(-p.y / (0.005 + 0.010 * dirt)));
+    s.tone = mix(s.tone, min(vec3(0.24, 0.225, 0.20), 1.3 * s.tone), uYears * (0.08 + 0.40 * dirt) * exp(-p.y / (0.005 + 0.010 * dirt)));
   }
   s.n = normalize(s.n);
 }

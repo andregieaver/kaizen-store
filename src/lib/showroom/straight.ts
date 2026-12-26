@@ -308,6 +308,9 @@ export function roofNumbers(rooms: readonly PlanRoom[], way: Triple, kind: RoofK
   };
 }
 
+/** The two rooms whose looks all round matt paint mirrors on a walk (`lookRound` in `photo.ts`): the walls of each, and the opening in the roof over it. Where there is only one room both are that, its roof too: the further half of its walls looks itself up in the second. */
+export const roomsRound = ({ walls, roof }: Pick<RoofNumbers, "walls" | "roof">): { walls: Four; hole: Four }[] => [0, walls[1][1] > walls[1][0] ? 1 : 0].map((i) => ({ walls: walls[i], hole: roof[i] }));
+
 /** The opening between the rooms as the paint knows it: half its width and its height, where the plaster ends, and the two walls it is in; nothing where there is none. */
 export const doorNumbers = (passage: HangingPlan["passage"]): Four => (passage ? [passage.x / 2 - PROUD, passage.h - PROUD, passage.south, passage.north] : [0, 0, 0, 0]);
 

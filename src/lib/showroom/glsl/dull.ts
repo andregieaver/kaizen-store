@@ -72,7 +72,7 @@ float sends(float f0, float rough, float c) {
 float inStrip(int i, vec3 p, vec3 back, vec3 n, float rough, float f0, float wide, out vec3 q) {
   vec4 at = texelFetch(uHung, ivec2(0, i), 0);
   vec3 run = texelFetch(uHung, ivec2(1, i), 0).xyz, w = p - at.xyz;
-  float reach = length(run), c = max(dot(back, n), 0.03);
+  float reach = length(run), c = clamp(dot(back, n), 0.03, 1.0);
   run /= reach;
   float t = nearest(run, reach, w, back);
   q = t * run - w;

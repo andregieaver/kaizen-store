@@ -58,8 +58,10 @@ export type ShowroomRoomKey = keyof typeof SHOWROOM_ROOMS;
 
 /** The room a look is, when it is one of the three as they come; null for a look of the owner's own. */
 export function showroomRoomOf(look: ShowroomLook | undefined): ShowroomRoomKey | null {
-  // How the room is drawn, and the bench that is in it then (`photo`, `bench`, D1080), is not which room it is.
-  const own = Object.entries(look ?? {}).filter(([name, value]) => name !== "photo" && name !== "bench" && value !== undefined);
+  // How the room is drawn, and the bench that is in it then (`photo`, `bench`, D1080), is not which room it is. And what the photoreal look alone draws and offers counts only while that is on: a look keeps it
+  // for when it is switched on again, but nobody would see why the room is not the one it looks like.
+  const aside = ["photo", "bench", ...(look?.photo ? [] : ["worn", "building"])];
+  const own = Object.entries(look ?? {}).filter(([name, value]) => !aside.includes(name) && value !== undefined);
   for (const key of Object.keys(SHOWROOM_ROOMS) as ShowroomRoomKey[]) {
     const room = Object.entries(SHOWROOM_ROOMS[key]);
     if (room.length === own.length && room.every(([name, value]) => (look as Record<string, unknown>)[name] === value)) return key;

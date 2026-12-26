@@ -37,6 +37,8 @@ float told(int i, uint seed) { return float(pcg(uint(i) * 73856093u + pcg(seed *
 float hills(float x, uint seed) { float i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); return 2.0 * mix(told(int(i), seed), told(int(i) + 1, seed), f) - 1.0; }
 float breaks(float x, uint seed) { float i = floor(x); return 2.0 * mix(told(int(i), seed), told(int(i) + 1, seed), x - i) - 1.0; }
 float clouds(vec2 x, uint seed) { float i = floor(x.y), f = x.y - i; return mix(hills(x.x, seed + 31u * uint(int(i) + 400)), hills(x.x, seed + 31u * uint(int(i) + 401)), f * f * (3.0 - 2.0 * f)); }
+// A hump with soft sides, 1 in its middle. Multiplied out: a card may reckon pow() by way of a logarithm, and of less than nothing that is no number.
+float hump(float x) { return exp(-x * x); }
 // How much of a dot is filled by a line that is so far off. broad: half of its width; dot_: how much of the wall the dot covers.
 float line(float off, float broad, float dot_) { float w = max(broad, 0.5 * dot_); return (1.0 - smoothstep(w - 0.5 * dot_, w + 0.5 * dot_, abs(off))) * min(1.0, 2.0 * broad / dot_); }
 void main() {
@@ -55,7 +57,7 @@ void main() {
     // Paint dries otherwise on what was filled over a joint than on the boards beside it: a band a hand wide, a shade off, that stands out by a millimetre. One sees it where light falls along the wall,
     // for a stretch, and then has lost it. In places its tape shows, by two edges close beside each other: one is lit and one in shade, and only what dust lies between them is dark by itself.
     float off = q.y + 0.004 * hills(q.x * 3.0, own + 1u), t = off / 0.05;
-    float shows = clamp(0.12 + 0.3 * hills(q.x * 1.4, own + 2u) + exp(-pow((up - 0.62 - 0.2 * told(2, own)) / 0.2, 2.0)), 0.0, 1.0);
+    float shows = clamp(0.12 + 0.3 * hills(q.x * 1.4, own + 2u) + hump((up - 0.62 - 0.2 * told(2, own)) / 0.2), 0.0, 1.0);
     soft = 2.2 * (told(0, own) < 0.5 ? -1.0 : 1.0) * (1.0 - smoothstep(0.75, 1.35, abs(t))) + 2.4 * right * t * exp(0.5 - 0.5 * t * t);
     float edge = off - 0.026 - 0.0008 * breaks(q.x * 31.0, own + 5u);
     soft = shows * (soft + 7.0 * (right < 0.0 ? -1.0 : 1.0) * smoothstep(-0.3, 0.2, hills(q.x * 2.1, own + 3u)) * (line(edge - 0.0012, 0.0012, dot_.y) - line(edge + 0.0012, 0.0012, dot_.y)));
@@ -68,7 +70,7 @@ void main() {
     int two = int(floor(lane + 0.5));
     float off = (lane - float(two)) * 0.225 + 0.08 * (told(two, own + 6u) - 0.5) + 0.003 * hills(q.y * 9.0, own + uint(two + 60));
     shine = 1.7 * ends * (1.0 - smoothstep(0.25, 1.0, under / (half_.y * (0.7 + 1.3 * told(two, own + 4u))))) * max(0.0, 1.8 * told(two, own + 5u) - 0.2) * (1.0 - smoothstep(0.004, 0.022, abs(off)));
-    soft = ends * (2.4 * exp(-pow((over - 0.006) / 0.007, 2.0)) - 3.2 * (1.0 - smoothstep(-0.014, 0.014, over)));
+    soft = ends * (2.4 * hump((over - 0.006) / 0.007) - 3.2 * (1.0 - smoothstep(-0.014, 0.014, over)));
   } else if (${kindIs("filled")}) {
     // Filled with a fingertip, wiped smooth, and gone over with a brush as small as that, which is never set down right on the middle. One of the two was done with less care.
     int hole = q.x > 0.0 ? 1 : 0;
@@ -86,7 +88,7 @@ void main() {
     float off = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 0.008, lit = clamp(p.y / 0.036, -1.0, 1.0);
     soft = 1.2 * (1.0 - smoothstep(-0.002, 0.002, off)) + (lit > 0.0 ? 9.0 : 15.0) * lit * abs(lit) * line(off, 0.0012, wide) - 6.0 * max(-lit, 0.0) * step(0.0, off) * exp(-off / 0.005);
     float side = q.y + 0.003 * hills(q.x * 2.3, own + 1u), edge = abs(side) - 0.017 - 0.0012 * hills(q.x * 23.0, own + 2u);
-    float shows = step(0.041, p.y) * clamp(0.4 + 0.5 * hills(q.x * 1.9, own + 3u) + exp(-pow((up - 0.3 - 0.35 * told(4, own)) / 0.22, 2.0)), 0.0, 1.0);
+    float shows = step(0.041, p.y) * clamp(0.4 + 0.5 * hills(q.x * 1.9, own + 3u) + hump((up - 0.3 - 0.35 * told(4, own)) / 0.22), 0.0, 1.0);
     soft += shows * (2.0 * (1.0 - smoothstep(-0.003, 0.002, edge)) + 4.5 * (side * (right < 0.0 ? -1.0 : 1.0) > 0.0 ? 1.0 : -1.0) * line(edge, 0.0014, dot_.y));
   } else if (${kindIs("touched")}) {
     // Two or three lanes of a small roller, each begun and ended elsewhere, with a hair of paint along the outer edges.
