@@ -252,7 +252,7 @@ designs come later.
   more open a second through a passage, unless the owner chose.
 - **The lens** (D1080, `lensFor()` in `hanging.ts`) is one for both looks, or the room would jump as one turns into the other: 42 degrees high on every
   wide screen, higher on an upright one, up to 72 on a phone's. Judges took the same view of a white room for a photograph far more often at 42 degrees than at 50.
-- **What a visitor sees first** (D1080, `arrival.ts`) is the room from across it, in both looks: every wall at least fifteen degrees aslant wherever a whole work can be seen so, and never one work from near by. Eight judges a picture
+- **What a visitor sees first** (D1080, `arrival.ts`) is the room from across it: every wall at least fifteen degrees aslant wherever a whole work can be seen so, and never one work from near by. Eight judges a picture
   took the room for a photograph far more often (71 of 100 against 44 on a wide screen, 60 against 45 on an upright phone). Whatever hangs, a visitor is tried in every corner and along every
   wall, looking into each far corner, and comes in where the picture is best: whole works, as many as the place allows, told from their four corners, clear of the picture's edge and of the
   label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, the way to the second room and the service door. The store's name (`NAME`) stays behind them: a picture that cut its letters got 33. They look a
@@ -261,7 +261,10 @@ designs come later.
   by its real height (174 points at a phone's foot, 153 where its words fit on one line). Beside an open panel the place is chosen for what is left of the screen. Whoever turns their phone
   before they have taken a step comes in anew. The service door is planned with that view (`leafOf()`): of the places 35 cm from a corner that are clear of works, plaques, glass and the
   store's name (`leavesOf()`), it has the one that makes the best first pictures on a computer, a narrower screen and a phone together: one place for every screen, since the door is in the
-  room's light. Eight judges of eight named it first in the best of our pictures. Only the photoreal look draws it, and both looks have the same first view.
+  room's light. Eight judges of eight named it first in the best of our pictures. Only the photoreal look draws it.
+  All this holds where the owner has Photoreal switched on, from the first moment, whether that look has come in yet or not. **Without it the first view is what it was before**
+  (`ordinaryArrival()`, `arrival-ordinary.ts`): chosen by the same worth with a door counted for a point where it stood then, and the next best only where the label stands before more than half of a work
+  or some of the store's name is in the picture.
 - **Where they hang.** `src/lib/showroom/hanging.ts`, pure arithmetic in metres: the works' centre line at 1.5 m, the
   visitor's eyes at 1.6 (as high as the works, the horizon would run through every one's middle), at least 1.1 m of
   wall between two, the rooms grown until every wall fits its works. A work hangs in its picture's own shape, never stretched
@@ -300,7 +303,9 @@ designs come later.
 - **What a plaque is printed in** (`labelType()`, `label-type.ts`): the store's own typeface (without a bold of its own its heavy line gets more ink: `lacksBold()`); without one the photoreal
   look's, EB Garamond (EB Garamond Project Authors, SIL Open Font License 1.1, `public/showroom/type/OFL.txt`; npm `@fontsource/eb-garamond` 5.3.1, cut to the letters of the languages written in
   Latin ones), upright and italic, 39 kB, and 20 kB more for Polish, Czech, Hungarian, Romanian and Turkish. It is fetched from our own host with that look alone, and the room does not wait for it
-  longer than four seconds: until it is there, in the ordinary look, and for words in letters it does not have (Greek, Cyrillic), the device's Helvetica or its twin.
+  longer than four seconds: until it is there, and for words in letters it does not have (Greek, Cyrillic), the device's Helvetica or its twin. Without Photoreal labels are set as they were
+  before it (`setOrdinary()`, D1080): the title first and heavy, then the maker, the work and its price, all of one size and ink. The owner's setting decides (`painted()`), and the labels are
+  made anew when it is switched.
 - **A work that is sold (D1052)** is one the store's stock calls sold out (`isSold()`). It keeps hanging, with a red sticker
   (`SHOWROOM_STICKER_RED`) under it on the still picture, over its plaque in the room (`Room.setSold()`, one draw for all of them) and
   on its label in place of the stock's sentence. The words are `stickerWords()`: the owner's (`ShowroomBlock.stickerText`, translated
@@ -357,7 +362,7 @@ designs come later.
 |---|---|
 | `src/lib/showroom-choices.ts` | Pure: what a page keeps (`ShowroomLook`, the names its settings take, its limits) and `showroomList()` |
 | `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
-| `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `arrival.ts` (where a visitor comes in), `gait.ts` (how a visitor moves), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
+| `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `arrival.ts` and `arrival-ordinary.ts` (where a visitor comes in), `gait.ts` (how a visitor moves), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
 | `src/lib/showroom/solid.ts`, `leaf.ts`, `breaks.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, where its service door may be and what breaks its plain box, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
 | `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
 | `src/lib/showroom/photo-kinds.ts`, `programs.ts` | What the look's graphics programs are made for (a room without slats gets none that knows them), which of its pieces are drawn with which (`groupOf`, `paintsOf`), and their making beside the page: what the look needs first, what follows mirrors next, those of the pictures at rest last. `photo-kinds.test.ts` holds how long they may be, `programs.test.ts` their order |

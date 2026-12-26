@@ -1034,9 +1034,11 @@ function setLines(g: Pick<CanvasRenderingContext2D, "measureText">, text: string
   return from(0, length - 1).lines;
 }
 
-/** How a label is painted: so many dots across a card, its paper, a line round it, the ink of what comes first, of the rest and of a price, how far that ink spreads, and whether our own typeface is there. */
-export interface PlaqueStyle { wide: number; paper: string; rim: string | null; inks: readonly [string, string, string]; spreads: number; ours: boolean }
-const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", inks: ["#1f1c18", "#4a433b", "#5e564c"], spreads: 0, ours: false };
+/** How a label is painted: so many dots across a card, its paper, a line round it, the ink of what comes first, of the rest and of a price, how far that ink spreads, whether our own typeface is there, and whether it is for the ordinary look. */
+export interface PlaqueStyle { wide: number; paper: string; rim: string | null; inks: readonly [string, string, string]; spreads: number; ours: boolean; ordinary?: boolean }
+const PAINTED: PlaqueStyle = { wide: 320, paper: "#f6f3ec", rim: "rgba(60,52,44,0.25)", inks: ["#1f1c18", "#4a433b", "#4a433b"], spreads: 0, ours: false, ordinary: true };
+/** In a room whose owner has the photoreal look on they are set as that has them from the start: no word changes its place when it comes in. */
+export const painted = (photoreal: boolean): PlaqueStyle => (photoreal ? { ...PAINTED, inks: ["#1f1c18", "#4a433b", "#5e564c"], ordinary: false } : PAINTED);
 /** For the photoreal look (D1080). Finer the fewer there are; the light gives the card its edge. Its white is not the wall's, and a printer's black on it is a dark grey. */
 export const printed = (count: number, ours: boolean): PlaqueStyle => ({ wide: count > 40 ? 320 : count > 16 ? 480 : 640, paper: "#f8f6f1", rim: null, inks: ["#2a2623", "#322e2a", "#4d4741"], spreads: 0.55, ours });
 
@@ -1044,9 +1046,10 @@ export const printed = (count: number, ours: boolean): PlaqueStyle => ({ wide: c
 const PLAIN = '"Helvetica Neue", Helvetica, Arial, sans-serif';
 /**
  * What a room's labels are set in. `heavy`: how heavy the line is that comes first, and `inked`: how much more ink it has, in sizes of its type, where the typeface has one weight only, in which a
- * title that comes first is in italics instead; `slants`: whether it has these; `grows`: how much larger it is set than a grotesque, to be read from as far, where its small letters are lower.
+ * title that comes first is in italics instead; `slants`: whether it has these; `grows`: how much larger it is set than a grotesque, to be read from as far, where its small letters are lower;
+ * `ordinary`: for the ordinary look, whose labels are set as they always were (`setOrdinary()`).
  */
-export interface LabelType { family: string; heavy: number; inked: number; slants: boolean; grows: number }
+export interface LabelType { family: string; heavy: number; inked: number; slants: boolean; grows: number; ordinary?: boolean }
 /**
  * A store's own typeface, or without one the photoreal look's (`ours`, `label-type.ts`): a museum's face that no computer has as its default, by which every other label is known for a computer's.
  * Where that is not there, `PLAIN`. `light`: the store's has no bold.
@@ -1057,6 +1060,9 @@ export const labelType = (body: string, ours = false, light = false): LabelType 
       ? { family: `"${LABEL_FACE}", Georgia, serif`, heavy: 400, inked: 0.016, slants: true, grows: 1.2 }
       : { family: PLAIN, heavy: 600, inked: 0, slants: true, grows: 1 }
     : { family: body, heavy: light ? 400 : 600, inked: light ? 0.016 : 0, slants: false, grows: 1 };
+/** The ordinary look's, which owners were promised stays as it is: the store's own typeface, its title in whatever stands for a bold, or the plain grotesque. */
+export const ordinaryType = (body: string): LabelType =>
+  ({ family: /^\s*["']?(sans-serif|system-ui|ui-sans-serif|-apple-system|arial|helvetica)["']?\s*(,|$)/i.test(body) ? PLAIN : body, heavy: 600, inked: 0, slants: false, grows: 1, ordinary: true });
 
 /**
  * A label's card, in parts of which 320 make the widest (`PLAQUE.wide`): the widths a house cuts its cards in, how high one may be, and how low for its width; and how far in from its edge the
@@ -1088,8 +1094,46 @@ function plaqueGroups(lines: readonly string[]): { name: string[]; year: string;
   return { name: facts.length > 1 && !/\d/.test(facts[0]) ? facts.splice(0, 1) : [], year, facts, price: lines.filter(costs) };
 }
 
+/** What a label set on a card comes to: `setPlaque()`. */
+interface PlaqueSet { rows: PlaqueLine[]; high: number; broken: number; fits: boolean }
+/** Its type in the ordinary look, as in `TYPE`; `name`: how far a name stands off the title. */
+const ORDINARY = { title: 21, line: 16, leads: [1.16, 1.3], name: 0.12, air: 0.65 } as const;
+/** The same for the ordinary look: the title first, heavy, then a maker's name, what the work is with its year by itself, and what it costs, all of one size and ink. */
+function setOrdinary(g: Pen, { title, lines }: PlaqueEntry, { family, heavy }: LabelType, wide: number, share: number): PlaqueSet {
+  const rows: PlaqueLine[] = [], most = wide - 2 * CARD.edge, small = ORDINARY.line * share;
+  let at = CARD.edge, broken = 0, fits = true;
+  const write = (words: string[], ink: 0 | 1) => {
+    const size = ink ? small : ORDINARY.title * share, font = `${ink ? 400 : heavy} ${size.toFixed(2)}px ${family}`;
+    g.font = font;
+    // A number, such as a price, stays with the word before it.
+    const parts = words.flatMap((line) => setLines(g, line.trim().replace(/\s+/g, " ").replace(/ (?=[\d.,\u2013/-]+$)/, "\u00a0"), most)).map((part) => part.replaceAll("\u00a0", " "));
+    broken += parts.length - words.length;
+    for (const text of parts) {
+      // A mark that opens a line stands in the margin, and its letters under the others.
+      const mark = /^["'(\u00ab\u2018\u201c\u201e\u2039]+/.exec(text)?.[0];
+      at += size * (rows.length ? ORDINARY.leads[ink] : 0.72);
+      rows.push({ text, font, size, ink, from: CARD.edge - (mark ? g.measureText(mark).width : 0), at });
+      fits &&= g.measureText(text).width <= most;
+    }
+  };
+  const facts = lines.filter((line) => !costs(line)).flatMap((line) => line.split(YEAR)), price = lines.filter(costs);
+  const name = facts.length > 1 && !/\d/.test(facts[0]) ? facts.splice(0, 1) : [];
+  write([title], 0);
+  at += ORDINARY.name * small;
+  write(name, 1);
+  if (facts.length > 0) at += ORDINARY.air * small;
+  write(facts, 1);
+  const last = rows.length;
+  if (price.length > 0) at += ORDINARY.air * small;
+  write(price, 1);
+  const foot = CARD.edge + 0.1 * small, high = Math.max(at + foot, CARD.least * wide);
+  for (const row of rows.slice(last)) row.at += high - at - foot;
+  return { rows, high: Math.min(high, CARD.high), broken, fits: fits && high <= CARD.high };
+}
+
 /** A label set in type of one size on a card so wide: its words, how high the card is cut for them, how many lines there are only because one was broken, and whether the card holds them all. */
-function setPlaque(g: Pen, { title, lines }: PlaqueEntry, type: LabelType, wide: number, share: number): { rows: PlaqueLine[]; high: number; broken: number; fits: boolean } {
+function setPlaque(g: Pen, { title, lines }: PlaqueEntry, type: LabelType, wide: number, share: number): PlaqueSet {
+  if (type.ordinary) return setOrdinary(g, { title, lines }, type, wide, share);
   const { name, year, facts, price } = plaqueGroups(lines);
   const rows: PlaqueLine[] = [], most = wide - 2 * CARD.edge, small = TYPE.line * share * type.grows;
   let at = CARD.edge, broken = 0, fits = true;
@@ -1159,7 +1203,7 @@ export function plaques(entries: readonly PlaqueEntry[], fonts: Pick<Fonts, "bod
   const columns = Math.min(4, Math.max(1, entries.length));
   const rows = Math.ceil(entries.length / columns);
   const canvas = canvasOf(columns * cellW * fine, rows * cellH * fine);
-  const g = canvas.getContext("2d")!, type = labelType(fonts.body, style.ours, lacksBold(fonts.body)), wide = plaqueWide(g, entries, type);
+  const g = canvas.getContext("2d")!, type = style.ordinary ? ordinaryType(fonts.body) : labelType(fonts.body, style.ours, lacksBold(fonts.body)), wide = plaqueWide(g, entries, type);
   g.scale(fine, fine);
   const cells = entries.map((entry, i): PlaqueCell => {
     const x = (i % columns) * cellW;

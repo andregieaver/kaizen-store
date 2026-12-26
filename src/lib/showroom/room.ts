@@ -4,9 +4,10 @@
 
 import * as THREE from "three";
 import { arrival, leafOf, lookFrom } from "./arrival";
+import { ordinaryArrival } from "./arrival-ordinary";
 import { aroundBenches, benchesOf, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
-import type { Beside, Glazing, HangingPlan, Vec3, Work } from "./hanging";
+import type { Beside, Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
@@ -704,7 +705,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What an open panel leaves of the page; the label stands where the whole page has it.
   const pageLeft = () => ({ width: view.w + 2 * centred().ox, height: view.h, focal: focal(), corner: view.w >= 900 && view.w >= view.h });
   function viewOfArrival(): Eye {
-    const { x, z, yaw, pitch } = arrival(plan!, pageLeft(), (spot) => awayFromBenches(spot.x, spot.z), leafOf(plan!, options.plaques));
+    const clear = (spot: Point) => awayFromBenches(spot.x, spot.z);
+    // By the look its owner chose, and not by the one that is here yet: nobody is moved when the photoreal look comes in.
+    const { x, z, yaw, pitch } = seats === "none" ? arrival(plan!, pageLeft(), clear, leafOf(plan!, options.plaques)) : ordinaryArrival(plan!, pageLeft(), clear, options.plaques);
     return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 
