@@ -178,7 +178,8 @@ describe("the photoreal look's camera", () => {
     expect(lit(LAMPS.halo.level)).toBe(0);
     expect(lit(LAMPS.halo.level / 2)).toBe(0);
     expect(lit(1)).toBeGreaterThan(0);
-    expect(lit(1)).toBeLessThan(0.1 * photoLook(room({ mood })).lens[1]);
+    // By day a lamp starts out at half of what it had: against that the lights behind the frames, all the way up, are an eighth.
+    expect(lit(1)).toBeLessThan(0.13 * photoLook(room({ mood })).lens[1]);
   });
 
   it("lays most of its glow close round what is bright, in a picture of any size, and next to none over what is black", () => {

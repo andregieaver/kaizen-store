@@ -235,7 +235,8 @@ describe("the job of a room", () => {
   it("says nothing of glass, cloth or a garden where there is none, so the light it has stays its own", () => {
     for (const choices of [{ frames: "black", passage: "none" }, { frames: "oak", passage: "slats", garden: false, blinds: "vertical" }] as RoomChoices[]) {
       const made = job(choices);
-      expect(Object.keys(made).sort()).toEqual(["colours", "room"]);
+      // Between oak slats a smoke detector hangs where no lamp of a room is reckoned with (`light-job.test.ts`).
+      expect(Object.keys(made).sort()).toEqual([...(choices.passage === "slats" ? ["baked"] : []), "colours", "room"]);
       expect(made.room.stuffs).toEqual(STUFFS.slice(0, 22));
       expect(Object.keys(made.colours)).not.toContain("blind");
     }
