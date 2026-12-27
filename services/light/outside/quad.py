@@ -1,8 +1,8 @@
-# quad.py <folder with the cut photograph, light.npy> <out folder> : the sunny quadrangle cut into two: the lawn and the houses round it, and the pleached limes before them. Everything stands on upright walls and on level ground, so nothing can bend, tear or stretch.
+# quad.py <folder with the cut photograph, light.npy> <out folder> : the sunny quadrangle on level ground and upright walls, which stand where its pleached limes do, so nothing can bend, tear or stretch. The houses, the far tree and the sky stand there too: they are 4 to 8 m further off, but what the limes hide of them no photograph has, and all that was made up for it (mirrored, or drawn on from beside) showed as a smear to whoever stood aside of the camera's place. So every dot is the photograph's own.
 import sys, os; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import numpy as np, bend, time
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates, binary_dilation, binary_erosion, uniform_filter, distance_transform_edt, zoom, maximum_filter, minimum_filter1d, median_filter
+from scipy.ndimage import gaussian_filter, map_coordinates, uniform_filter, distance_transform_edt, zoom
 F,O=sys.argv[1:3]; os.makedirs(O,exist_ok=True); T0=time.time(); r=np.radians
 def said(*a): print('%5.1f'%(time.time()-T0),*a,flush=True)
 OPEN=float(os.environ.get('OPEN','1.8')); K=float(os.environ.get('LARGER','1')); EYE=np.array([.4,1.6,0.]); GAIN=np.array([3.2,2.98,2.54],np.float32); KNEE,LETS=.3,.5; HIGH=1.6
@@ -61,42 +61,15 @@ inski=np.maximum(np.clip(np.minimum(hA+43.0,-38.0-hA)/.5+.5,0,1),np.clip(np.mini
 sl=SKY**2; shut=np.clip((sl[...,2]-lin[...,2])/np.maximum(sl[...,2]-.045,.05),0,1); shut=np.clip((shut-.12)/.74,0,1)*np.clip((3.6+sd)/.6,0,1); crown=crown*(1-inski)+inski*np.where(sd>1.3,np.maximum(crown*np.clip((sd-1.3)/.5,0,1),shut),shut); chimney=(hA>62.6)&(hA<67.6)&(hP>21.9); crown=np.where(chimney,np.where(hP>22.6,0,crown),crown)
 stem=poly([[(a-w*.8,.4),(a+w*.8,.4),(a+w*.8,-p*.55),(a+w*1.02,-p+.12),(a+w*.7,-p),(a-w*.7,-p),(a-w*1.02,-p+.12),(a-w*.8,-p*.55)] for a,p,w in trunks],4); t_=np.clip((np.clip(guided(stem,3,1e-4),0,1)-.25)/.5,0,1); stem=np.where(gaussian_filter(stem,1.5)>.02,np.maximum(t_,np.clip(stem*1.2-.2,0,1)*.9),0)
 m1=np.maximum(crown,stem); said('cut')
-# --- what lies behind them
-hole=gaussian_filter((m1>.02).astype(np.float32),2.0)>.08; B=half.copy(); clear=~hole
-def pingpong(x,w): t=np.mod(x,2*w); return np.where(t>w,2*w-t,t)
-# behind the crowns what one sees over them goes on downward, mirrored at an even edge
-up_=hole&(hP>1); first=np.where(up_.any(0),up_.argmax(0),hH//2); edge=gaussian_filter1d(minimum_filter1d(first.astype(np.float32),21),7)-2; pe=np.interp(edge,np.arange(hH),ph)
-src=pe[None]+pingpong(np.maximum(pe[None]-hP,0),4.5); over=np.stack([at_(half[...,k],hA,src) for k in range(3)],-1); isky=gaussian_filter(np.where(at_(gaussian_filter((blue&clear).astype(np.float32),(4,12)),hA,np.broadcast_to(pe[None]+1.2,hA.shape))>.75,1.,0.).astype(np.float32),6)[...,None]; over=over*(1-isky)+SKY*isky
-dark=np.stack([gaussian_filter(np.where(hP>0,half[...,k],0),(10,25)) for k in range(3)],-1)*.55
-w=np.clip((pe[None]-hP-6)/3,0,1)[...,None]; crownfill=over*(1-w)+dark*w; v_=np.interp(hA,[-95,-34,-28,14,24,130],[-2.2,-1.9,-1.45,-1.45,-1.5,-1.7]); FROM=(hole&(hP>v_)); w=np.clip((pe[None]-hP)/2,0,1)[...,None]; B=np.where((hole&(hP>low-.2))[...,None],crownfill,B)
-# the porch with its clock is the same on both sides of its middle
-AX=83.95; g_=np.clip(1-np.abs(hA-AX)/7.5,0,1); two=2*AX-hA; free=at_(clear.astype(np.float32),two,hP)>.99; use=hole&(np.abs(hA-AX)<7.5)&free&(hP<24)&(hP>-6)
-other=np.stack([at_(half[...,k],two,hP) for k in range(3)],-1); B=np.where(use[...,None],other,B)
-# where both sides are hidden: the wall beside, mirrored again and again, row by row
-known=(clear|use)&(np.abs(hA-AX)<7.5)
-for side in (-1,1):
-    zone=hole&~use&(side*(hA-AX)>0)&(np.abs(hA-AX)<13)&(hP>low-.2)&(hP<23)
-    if not zone.any(): continue
-    k_=known&(side*(hA-AX)>=0); lim=np.where(k_.any(1),np.max(np.where(k_,side*(hA-AX),-1),1),1.); lim=np.maximum(gaussian_filter1d(-maximum_filter(-lim,31),8)-.25,.8)[:,None]; d_=side*(hA-AX); s_=AX+side*(lim-pingpong(np.maximum(d_-lim,0),np.minimum(lim*.9,2.6))); t_=np.stack([at_(B[...,k],s_,hP) for k in range(3)],-1); calm=np.stack([gaussian_filter(t_[...,k],(9,30)) for k in range(3)],-1); u=np.clip((d_-lim)/1.6,0,1)[...,None]; t_=t_*(1-u)+calm*u; w=np.clip((13-np.abs(hA-AX))/2,0,1)[...,None]; B=np.where(zone[...,None],t_*w+B*(1-w),B)
-# below the crowns, and behind the trunks: from both sides, row by row
-low_=hole&(hP<=v_+.02)
-for y in np.nonzero(low_.any(1))[0]:
-    x=np.nonzero(low_[y])[0]; cut=np.nonzero(np.diff(x)>1)[0]; starts=np.r_[x[0],x[cut+1]]; ends=np.r_[x[cut],x[-1]]
-    for a_,b_ in zip(starts,ends):
-        i=np.arange(a_,b_+1); n=b_-a_+1; before=a_-1-((i-a_)%max(min(n,a_-1,60),1)); after=b_+1+((b_-i)%max(min(n,hW-b_-2,60),1)); inb,ina=before>=0,after<hW; before,after=np.clip(before,0,hW-1),np.clip(after,0,hW-1); okb,oka=clear[y,before]&inb,clear[y,after]&ina; u=(i-a_+.5)/n; u=np.clip((u-.5)/.14+.5,0,1); wb=np.where(okb,1-u,0)+1e-4; wa=np.where(oka,u,0)+1e-4; B[y,i]=(half[y,before]*wb[:,None]+half[y,after]*wa[:,None])/(wa+wb)[:,None]
-# and what one sees under the crowns goes on upward behind them
-gap=np.clip((np.abs(hA-AX)-9)/2,0,1); w=(np.clip((3.6-hP)/1.2,0,1)*gap*FROM)[...,None]; t_=np.stack([at_(B[...,k],hA,v_-pingpong(np.maximum(hP-v_,0),1.15)) for k in range(3)],-1); B=B*(1-w)+t_*w
-soft=np.stack([gaussian_filter(B[...,k],(.35,.5)) for k in range(3)],-1); w=gaussian_filter((low_).astype(np.float32),1.5)[...,None]; B=np.where(low_[...,None],soft*w+B*(1-w),B); said('behind')
-# --- the nets: walls and ground, a corner in each corner
+# --- the net: walls and ground, a corner in each corner
 def at3(R,a,y): X=np.stack([EYE[0]+K*R*np.cos(r(a)),EYE[1]+K*y,EYE[2]+K*R*np.sin(r(a))],-1); return X
-c0,c1=corner(houses[0],houses[1]),corner(houses[1],houses[2]); a=np.unique(np.r_[np.linspace(-95,c0,12),np.linspace(c0,c1,12),np.linspace(c1,130,18)]); R=1/near(houses,a); ups=np.r_[74.,60.,46.]; rows=[]
+c0,c1=corner(limes[0],limes[1]),corner(limes[1],limes[2]); a=np.unique(np.r_[np.linspace(-95,c0,24),np.linspace(c0,c1,24),np.linspace(c1,130,36)]); R=1/near(limes,a); ups=np.r_[74.,60.,46.]; rows=[]
 for p in ups: rows.append(at3(R,a,R*np.tan(r(p))))
 for f in np.linspace(1,0,8)[1:]: rows.append(at3(R,a,-HIGH+f*(R*np.tan(r(46.))+HIGH)))
 for f in (.75,.5,.3,.18,.1,.05,.02): rows.append(at3(R*f,a,np.full_like(R,-HIGH)))
 V0=np.stack(rows); nr=len(rows); V0=V0.reshape(-1,3)
-b0,b1=corner(limes[0],limes[1]),corner(limes[1],limes[2]); a1=np.unique(np.r_[np.arange(-95,b0,1.2),b0,np.arange(b0+1.2,b1,1.2),b1,np.arange(b1+1.2,130.01,1.2)]); p1=np.arange(28,-9.5,-1.2); GA,GP=np.meshgrid(a1,p1); R1=1/near(limes,GA); V1=at3(R1,GA,R1*np.tan(r(GP))).reshape(-1,3); w1=maximum_filter(m1,size=31); w=at_(w1,GA,GP).reshape(-1)>.004; c=len(a1); j=(np.arange(len(p1)-1)[:,None]*c+np.arange(c-1)).reshape(-1); T=np.stack([j,j+c,j+1,j+1,j+c,j+c+1],-1).reshape(-1,3); T=T[w[T].any(1)]; used=np.unique(T); to=np.zeros(len(V1),int); to[used]=np.arange(len(used)); V1,T1=V1[used],to[T]
-V=np.round(np.concatenate([V0,V1])*100).clip(-32767,32767).astype(np.int16).reshape(-1); V=np.concatenate([V,np.zeros(len(V)%2,np.int16)]); head=np.array([3,len(a),nr,len(V1),T1.size,0,0]+[round(v*100) for v in EYE]+[round(v*10) for v in(bend.ACROSS.lo,bend.ACROSS.hi,bend.ACROSS.s,bend.UP.lo,bend.UP.hi,bend.UP.s)],np.int32)
-open(f'{O}/shape.bin','wb').write(head.tobytes()+V.tobytes()+T1.astype(np.uint16).tobytes()); said('triangles',2*(len(a)-1)*(nr-1),len(T1),'corners at',c0,c1,b0,b1)
+V=np.round(V0*100).clip(-32767,32767).astype(np.int16).reshape(-1); V=np.concatenate([V,np.zeros(len(V)%2,np.int16)]); head=np.array([3,len(a),nr,0,0,0,0]+[round(v*100) for v in EYE]+[round(v*10) for v in(bend.ACROSS.lo,bend.ACROSS.hi,bend.ACROSS.s,bend.UP.lo,bend.UP.hi,bend.UP.s)],np.int32)
+open(f'{O}/shape.bin','wb').write(head.tobytes()+V.tobytes()); said('triangles',2*(len(a)-1)*(nr-1),'corners at',c0,c1)
 def b(z): return (np.clip(z,0,1)*255+.5).astype(np.uint8)
 # All of the cutting was done in a developed picture, in which walls, leaves and sky lie closer together. What is handed over is the light as it was, times 3 OPEN, and nothing else.
 def straight(s):
@@ -109,8 +82,8 @@ def housed(a,p,high=3.9,low=.14,z0=.3):
 # the house stands on that lawn now: in the sun it takes from it only some of the sky's share, which is a quarter
 def shaded(s,h,w):
     a_,p_=bend.angles(w,h); a_,p_=np.meshgrid(a_,p_); on=np.clip((-np.degrees(np.arctan(HIGH*near(houses,a_)))-p_)/.4,0,1); f=1-.35*on*(1-housed(a_,p_)); x=s*s; c=x/np.maximum(1-x.max(-1,keepdims=True),1e-3)*f[...,None]; return np.sqrt(c/(1+c.max(-1,keepdims=True)))
-q=shaded(straight(q),H,W); B=shaded(straight(B),hH,hW)
-sway=gaussian_filter(crown*np.clip((hP-.5)/2,0,1),2); Image.fromarray(b(np.stack([m1,0*m1,sway],-1))).save(f'{O}/mattes.webp',quality=82,method=5); Image.fromarray(kept(B)).save(f'{O}/behind.avif',quality=int(os.environ.get('QB','64')),speed=6); Image.fromarray(kept(q)).save(f'{O}/colour.avif',quality=int(os.environ.get('Q','76')),speed=6,subsampling='4:2:0')
-np.save(f'{F}/half.npy',half.astype(np.float16)); np.save(f'{F}/m1.npy',m1.astype(np.float16)); Image.fromarray(b(np.sqrt(B))).save(f'{F}/behind-look.jpg'); Image.fromarray(b(np.stack([m1,llr*.125+.5,sway],-1))).save(f'{F}/mattes-look.jpg'); t=0
+q=shaded(straight(q),H,W)
+sway=gaussian_filter(crown*np.clip((hP-.5)/2,0,1),2); Image.fromarray(b(np.stack([0*m1,0*m1,sway],-1))).save(f'{O}/mattes.webp',quality=82,method=5); Image.fromarray(kept(q[::128,::128])).save(f'{O}/behind.avif'); Image.fromarray(kept(q)).save(f'{O}/colour.avif',quality=int(os.environ.get('Q','76')),speed=6,subsampling='4:2:0')
+np.save(f'{F}/half.npy',half.astype(np.float16)); np.save(f'{F}/m1.npy',m1.astype(np.float16)); Image.fromarray(b(np.stack([m1,llr*.125+.5,sway],-1))).save(f'{F}/mattes-look.jpg'); t=0
 for f in ('colour.avif','behind.avif','mattes.webp','shape.bin'): z=os.path.getsize(f'{O}/{f}'); t+=z; print(f,z)
 said('together',t)

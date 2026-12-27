@@ -13,7 +13,7 @@ import type { MoodKey, OutsideKey, SeasonKey } from "./options";
 import type { GardenSeen, Outside } from "./photo";
 import { SUN_WAY } from "./photo-look";
 import { isPhotographed, type Photographed } from "./photographed/garden";
-import { aside, LOOKS, over } from "./photographed/pane";
+import { aside, LOOKS, over, PANE_VERTEX } from "./photographed/pane";
 import { LATE, PLACES } from "./photographed/places";
 import { type GardenView, viewAt, viewsOf } from "./photographed/views";
 
@@ -41,19 +41,6 @@ const GRAINS = [0.12, 0.06, 0.03];
 /** How far aside, as an angle, a mirror's plates show the garden at most: they lean, wave and belly (`glsl/mirror.ts`). */
 const ASIDE = 0.015;
 
-const VERTEX = /* glsl */ `
-in vec3 position;
-out vec3 vPlace;
-out float vFar;
-uniform mat4 projectionMatrix, viewMatrix, modelMatrix;
-void main() {
-  vec4 place = modelMatrix * vec4(position, 1.0);
-  vPlace = place.xyz;
-  gl_Position = projectionMatrix * viewMatrix * place;
-  vFar = gl_Position.w;
-  // Nobody asks how deep a pane lies, and one that is nearer than a mirror must not be cut off by it.
-  gl_Position.z = 0.0;
-}`;
 /**
  * What a pane shows: the garden as it was drawn, as bright as this look has it. What the glass mirrors away the garden has taken off itself. For
  * a mirror (`uRaw`) the garden's light is left as it is: the room's own shader sees to that (`gardenSeen` in `glsl/mirror.ts`).
@@ -143,7 +130,7 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
   const shows = { value: 1 };
   const nothing = { value: null as THREE.Texture | null };
   const uniforms = { uLit: lit, uShows: shows, uFrom: { ...nothing }, uDepth: { ...nothing }, uStep: { value: new THREE.Vector2() }, uSees: { value: new THREE.Vector2() }, uPart: { value: new THREE.Vector2(1, 1) }, uRange: { value: new THREE.Vector4() }, uFromEye: { value: new THREE.Vector3() }, uRaw: { value: false } };
-  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: GARDEN_FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: PANE_VERTEX, fragmentShader: GARDEN_FRAGMENT, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   let own: THREE.WebGLRenderTarget | null = null;
   function drop() {
     own?.depthTexture?.dispose();
@@ -366,9 +353,9 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     /** How much of the sun the clouds let by, over the roof and out there alike. */
     share,
     light(mood: MoodKey, season: SeasonKey, photograph: OutsideKey) {
-      // A photograph has its evening in its own pane, and the camera nothing of it to hold back: so no light is said to flood it.
+      // A photograph has its evening in its own pane, and the camera nothing of it to hold back: so no light is said to flood it, and a hair less than none tells the shaders which of the two it is.
       if (photograph === "drawn") lit.value.set(...gardenLit(mood, season));
-      else lit.value.set(...(mood === "daylight" ? PLACES[photograph].lit : LATE), 0);
+      else lit.value.set(...(mood === "daylight" ? PLACES[photograph].lit : LATE), -1e-6);
     },
     /** The room's windows have these panes now. */
     glaze(pieces: readonly Piece[], plan: HangingPlan) {

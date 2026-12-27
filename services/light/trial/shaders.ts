@@ -13,6 +13,8 @@ const all: [string, string, string, string][] = [
   ["room at rest, all", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define STILL 1\n#define LAID 6\n#define GARDEN 1\n#define MIRRORS 1\n#define SLATS 1\n#define BLINDS 1\n#define BENCHES 1\n"], ["work at rest, all", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define STILL 1\n#define WORK 1\n#define LAID 1\n#define GARDEN 1\n#define MIRRORS 1\n#define LACQUER 1\n#define BLINDS 1\n#define BENCHES 1\n"], ["room at rest, lacquer", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define STILL 1\n#define LAID 0\n#define LACQUER 1\n#define BENCHES 1\n"],
   ["room, all", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define LAID 6\n#define GARDEN 1\n#define MIRRORS 1\n#define SLATS 1\n#define BLINDS 1\n#define BENCHES 1\n"], ["work, all", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define WORK 1\n#define LAID 1\n#define GARDEN 1\n#define MIRRORS 1\n#define SLATS 1\n#define BLINDS 1\n#define BENCHES 1\n"],
   ["dull, all", S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define DULL 1\n#define LAID 5\n#define GARDEN 1\n#define MIRRORS 1\n#define LACQUER 1\n#define BLINDS 1\n#define BENCHES 1\n"], ["letters, all", S.LETTERS_VERTEX, S.LETTERS_FRAGMENT, "#define LAID 2\n#define GARDEN 1\n#define MIRRORS 1\n#define BLINDS 1\n"],
+  // Frames that suit each work: two programs for a work.
+  ...["SHEETS", "BARS"].flatMap((part) => ["", "#define MATT 1\n", "#define STILL 1\n#define LAID 6\n#define GARDEN 1\n#define MIRRORS 1\n"].map((more, i) => ["work, own frames, " + part.toLowerCase() + " " + i, S.PHOTO_VERTEX, S.PHOTO_FRAGMENT, "#define WORK 1\n#define SUITED 1\n#define " + part + " 1\n" + more] as [string, string, string, string])),
   // The benches: a program of its own for each kind, on a walk and at rest.
   ["bench", S.BENCH_VERTEX, S.BENCH_FRAGMENT, "#define BENCHES 1\n#define LAID 1\n"], ["bench at rest", S.BENCH_VERTEX, S.BENCH_FRAGMENT, "#define STILL 1\n#define BENCHES 1\n#define LAID 0\n#define LACQUER 1\n"],
   ...["", "#define STILL 1\n"].map((still) => ["bench, all" + (still && " at rest"), S.BENCH_VERTEX, S.BENCH_FRAGMENT, still + "#define BENCHES 1\n#define LAID 6\n#define GARDEN 1\n#define MIRRORS 1\n#define SLATS 1\n#define BLINDS 1\n"]) as [string, string, string, string][],
@@ -22,7 +24,7 @@ const all: [string, string, string, string][] = [
   ...((S as any).CLOUDS_FRAGMENT ? [["cloudy", S.FLAT_VERTEX, (S as any).CLOUDS_FRAGMENT, ""]] : []) as [string, string, string, string][],
 
   ...((S as any).SPREAD_FRAGMENT ? [["spread", S.FLAT_VERTEX, (S as any).SPREAD_FRAGMENT, ""]] : []) as [string, string, string, string][],
-  ...((S as any).WIDER_FRAGMENT ? [["wider", S.FLAT_VERTEX, (S as any).WIDER_FRAGMENT, ""], ["glare", (S as any).GLARE_VERTEX, (S as any).GLARE_FRAGMENT, ""]] : []) as [string, string, string, string][],
+  ...((S as any).WIDER_FRAGMENT ? [["wider", S.FLAT_VERTEX, (S as any).WIDER_FRAGMENT, ""], ["glare", (S as any).GLARE_VERTEX, (S as any).GLARE_FRAGMENT, ""], ["edge", (S as any).EDGE_VERTEX, (S as any).EDGE_FRAGMENT, ""]] : []) as [string, string, string, string][],
 ];
 (window as any).tried = () => {
   const gl = document.createElement("canvas").getContext("webgl2")!; const told: string[] = [];

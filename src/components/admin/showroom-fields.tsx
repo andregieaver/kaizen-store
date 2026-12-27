@@ -554,6 +554,7 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
 
           <Choices
             legend={w.frames}
+            hint={look.frames === "suited" ? w.framesHint : undefined}
             options={SHOWROOM_FRAMES.map((value) => ({ value, label: w.frameKinds[value] }))}
             value={look.frames ?? "black"}
             onChange={(value) => setLook({ frames: value === "black" ? undefined : value })}

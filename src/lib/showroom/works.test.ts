@@ -381,6 +381,15 @@ describe("what shines on a work (D1080)", () => {
 });
 
 describe("the frames of a room (D1080)", () => {
+  it("are never paler than a dark grey where they are black, and no two as black", () => {
+    const [, least, more] = /s\.tone \*= \(([\d.]+) \+ ([\d.]+) \* batch\) \* \(0\.85/.exec(WORKS)!.map(Number);
+    const blacks = Array.from({ length: 30 }, (_, work) => least + more * batchOf(work));
+    expect(Math.max(...blacks)).toBeLessThanOrEqual(1.5);
+    expect(Math.max(...blacks) / Math.min(...blacks)).toBeGreaterThan(2);
+    // What they mirror of the lit wall beside them is held back, or their sides are as light as wood.
+    expect(PHOTO_FRAGMENT).toMatch(/uWood < 0\.5 && s\.tone\.g < 0\.1\) gloss = vec3\(0\.4\)/);
+  });
+
   it("are cut from three mouldings, and no two side by side from the same", () => {
     const told = new Function("batch", "fract", `return Math.floor(${MOULDING});`), kinds = Array.from({ length: 60 }, (_, work) => told(batchOf(work), fract) as number);
     for (let i = 0; i + 8 <= kinds.length; i += 1) expect(new Set(kinds.slice(i, i + 8)).size).toBe(3);
@@ -427,7 +436,7 @@ describe("a frame painted white (D1080)", () => {
     expect(from).toBeGreaterThan(0);
     // The nearest branch before it is the one for frames that are not of wood.
     expect(WORKS.slice(WORKS.lastIndexOf("if (wood) {", from), from)).toContain("} else {");
-    expect(rule).toContain("!lip && vAt.y < 0.0");
+    expect(rule).toContain("painted && !lip && vAt.y < 0.0");
     expect(drawn).toMatch(/s\.tone = mix\(.*off/);
   });
 });

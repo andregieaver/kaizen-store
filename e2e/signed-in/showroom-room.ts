@@ -100,13 +100,16 @@ export async function outlineOf(page: Page): Promise<Spot[]> {
 /** The same once the room has stopped moving: a walk up to a work, or the walls hung again. */
 export async function steadyOutline(page: Page): Promise<Spot[]> {
   // The room says while it walks to the chosen work: a slow machine draws the same picture twice in the middle of a walk.
-  await expect(page.locator("[data-showroom-arrange][data-walking]")).toHaveCount(0, { timeout: ROOM_MS });
+  const walking = page.locator("[data-showroom-arrange][data-walking]");
+  await expect(walking).toHaveCount(0, { timeout: ROOM_MS });
   let before = "";
   await expect
     .poll(
       async () => {
+        // Such a machine can take longer over one picture than lies between two looks: only what was drawn anew since the last look can tell that nothing moved.
+        await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
         const now = JSON.stringify(await outlineOf(page));
-        const still = now !== "[]" && now === before;
+        const still = now !== "[]" && now === before && (await walking.count()) === 0;
         before = now;
         return still;
       },
