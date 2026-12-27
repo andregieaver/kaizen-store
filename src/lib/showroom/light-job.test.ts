@@ -103,3 +103,24 @@ describe("the light a spot sends straight to a wall", () => {
     expect(jobOf(WORKS, { frames: "black", passage: "none", bench: "leather" })).not.toEqual(jobOf(WORKS, { frames: "black", passage: "none" }));
   });
 });
+
+describe("what the tracer is told of the garden", () => {
+  const asked = (choices: RoomChoices) => JSON.stringify(jobOf(WORKS, choices));
+
+  it("is the same as ever for a room that has no photograph behind its glass, or no glass: it keeps the light it has", () => {
+    for (const choices of [{}, { garden: true }, { cornerEast: true, garden2: true, season: "winter" }] as const) expect(asked({ ...choices, outside: "drawn" })).toBe(asked(choices));
+    for (const outside of ["lawn", "court"] as const) expect(asked({ outside })).toBe(asked({}));
+  });
+
+  it("is the place the photograph was taken of, whatever the season of the drawn garden is", () => {
+    const [drawn, lawn, court] = (["drawn", "lawn", "court"] as const).map((outside) => jobOf(WORKS, { garden: true, outside }));
+    expect(new Set([drawn, lawn, court].map(({ outside }) => JSON.stringify(outside))).size).toBe(3);
+    // Nothing else of the room changes, or its pieces would not be the ones on show.
+    for (const one of [lawn, court]) expect({ ...one, outside: null }).toEqual({ ...drawn, outside: null });
+    expect(asked({ garden: true, outside: "lawn", season: "winter" })).toBe(asked({ garden: true, outside: "lawn", season: "summer" }));
+    for (const row of [...lawn.outside!, ...court.outside!]) {
+      expect(row).toHaveLength(12);
+      for (const v of row.slice(0, 3)) expect(v > 0 && v < 0.6).toBe(true);
+    }
+  });
+});

@@ -56,6 +56,11 @@ export const SHOWROOM_ROOFS = ["large", "narrow"] as const;
 export const SHOWROOM_BENCHES = ["none", "leather", "oak"] as const;
 /** The season in the garden outside (D1069): summer as it comes. */
 export const SHOWROOM_SEASONS = ["spring", "summer", "autumn", "winter"] as const;
+/**
+ * What lies behind the glass (D1080): the drawn garden as it comes, or a photograph of a real place. Only the photoreal look can show those: any other shows the
+ * drawn garden, whatever is kept here.
+ */
+export const SHOWROOM_OUTSIDES = ["drawn", "lawn", "court"] as const;
 /** What hangs before a window wall (D1069): nothing as it comes. */
 export const SHOWROOM_BLINDS = ["none", "vertical"] as const;
 
@@ -131,6 +136,8 @@ export type ShowroomLook = {
   corner2West?: true;
   corner2East?: true;
   season?: (typeof SHOWROOM_SEASONS)[number];
+  /** Which garden it is; a photographed one has a season of its own, and `season` waits for the drawn one. */
+  outside?: (typeof SHOWROOM_OUTSIDES)[number];
   /** Blinds before the window wall: how far their slats are turned (0 open, 1 shut), their cloth's colour and how much light it lets through. */
   blinds?: (typeof SHOWROOM_BLINDS)[number];
   blindTurn?: number;

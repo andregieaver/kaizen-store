@@ -1183,6 +1183,19 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   itself keeps to these. The browser tests of the glass keep a small page and few steps (software draws by the dot), and
   the signed-in one is alone in its file: no room opens in a browser that has just drawn a garden.
 
+## Showroom: a photographed garden (D1081, `outside`, `src/lib/showroom/photographed/`, `room-garden.ts`, `services/light/outside`, `docs/showroom.md` S18)
+
+Behind the glass lies the drawn garden, or a photograph the owner chose, which only the photoreal look shows.
+
+- **One place decides.** `room-garden.ts` fetches: no file of a photograph unless it is chosen and that look is on or may come
+  (`photo.comes()`), and the drawn garden when it fails or the look does not come (`room-garden.test.ts`, `photo-room.test.ts`).
+- **The light is that of the garden that is there** (`asSeen()`), never of the one chosen: a photograph may be on its way.
+- **The choice** is offered only with glass on a garden and *Photoreal* on; without Photoreal one line says where it is. A photograph
+  hides the season and keeps its saved value. A room without one keeps its light's key (`light-job.test.ts`).
+- **Photographs are CC0**, their sources in `services/light/outside/photographs.txt`.
+- **How much of a dot is sky** is the last channel of the garden's picture, which dusk replaces: whatever is built before it writes 0 there.
+- **No picture is asked for its size in a branch** or after `discard`: take `dFdx()` first and use `textureGrad()` (`there.test.ts`).
+
 ## Showroom: blinds at the glass (D1072, `withBlinds()`, `blindsHang()`, `hasCornerWindow()`, `src/lib/showroom/room-glass.ts`, `docs/showroom.md` S12)
 
 - Two kinds of blinds, each a switch and a turn of its own in a look: the window wall's (`blinds`, `blindTurn`) and the corner

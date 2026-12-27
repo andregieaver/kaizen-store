@@ -71,6 +71,12 @@ const THROWN = 0.2;
 /** And what of the sky's own light it lets in: `SKY` times the same glass. */
 const SKY: Triple = [1.35, 1.38, 1.365];
 
+/**
+ * The rooms' light was traced under a clear sky without its sun, whose light is blue: a white thing lying under it gives back 0.89, 1 and 1.22 of the three. Under an even white sky it gives back 0.96, 1 and 1.07.
+ * With the clear sky's, floor and wall by the glass turned blue where a white sky and yellow trees looked in.
+ */
+export const OVERCAST: Triple = [1.076, 0.991, 0.869];
+
 export interface PhotoLook {
   /** What each kind of light on the sheets is multiplied by, and in place of the strips' what lies in the passage has from its own. */
   lights: Record<LightName, Triple>;
@@ -129,15 +135,17 @@ export function photoLook(options: RoomOptions): PhotoLook {
   };
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
   const passage = options.passage === "slats" ? lamp("strips", mood.passage) : options.passage === "black" ? lamp("strips", [0, mood.lamps.strips[1]]) : strips;
-  const sky = by(by(mood.sky, tone), roof.pass);
-  const sun = by(by(mood.sun, tone), roof.sun);
+  // Behind the glass may be a photograph taken under an even white sky (`photographed/`): the roof has that sky too, and no sun comes in. Not quite none, or it would be taken for night.
+  const white = options.outside === "lawn" && mood.sun[1] > 0 && glazed(options);
+  const sky = by(by(by(mood.sky, tone), roof.pass), white ? OVERCAST : 1);
+  const sun = by(by(by(mood.sun, tone), roof.sun), white ? 1e-6 : 1);
   return {
     lights: { sky, sun: by(sun, THROWN), spots, strips, halo },
     passage,
     beside: options.passage === "slats" ? "halo" : "strips",
     sun: by(sun, SUN),
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
-    haze: mood.haze,
+    haze: white ? 1 : mood.haze,
     afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),
     bare: typeof mood.seen === "number" ? mood.seen : 1,
     strip: [by(strips, 60), by(passage, 60)],
@@ -460,3 +468,6 @@ export function tracedColours(options: RoomOptions, blinds = false): Partial<Rec
     ...(blinds ? { blind: whole(clothOf(options).back) } : {}),
   };
 }
+
+/** The room as its owner chose it, but with the garden that is there: a photograph may still be on its way, or not have come, and the sky over the room and the light its panes are drawn in are that garden's own. */
+export const asSeen = (options: RoomOptions, garden: { outside: () => RoomOptions["outside"] } | null): RoomOptions => (garden ? { ...options, outside: garden.outside() } : options);

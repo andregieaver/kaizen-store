@@ -374,7 +374,7 @@ void main() {
   int own = -1;
   bool glass = false;  // it lies behind a pane of its own
   float outward = 0.0;  // and that so far before it
-  bool outer = false;   // the look goes by way of the roof's upper pane
+  bool outer = false;   // the look goes by way of the further of two panes
   float reached = 1.0;  // how much of the lamps' light comes past what stands close before it
 #ifdef WORK
   float brightest = 2.0;  // the most a ray may bring to what is dull, in well lit white walls
@@ -561,11 +561,18 @@ void main() {
 #endif
   if (GLOSSY && pane) {
     // Seen from a lit room at night, the glass in the roof is a mirror, and shows all twice: two panes with air between them, each a little askew.
-    outer = !window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.6180339887) > 0.5;
+    outer = uRest * fract(shift.x + uFrame * 0.6180339887) > 0.5;
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
     // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts).
     s.f0 = window_ ? 0.075 : 0.15 + 0.34 * pow(abs(1.0 - dot(V, N)), 2.0);
+#ifdef GARDEN
+    // A photographed garden is shown some two stops darker than a camera set for the room has it by day, or it would be white. What its pane gives back of the room is held back with it.
+    if (window_ && uGardenLit.w < 0.0) {
+      outer = false;
+      if (uSunLit.g > 0.0) s.f0 = 0.03;
+    }
+#endif
   }
   bool matt = plaster || afar || ${is("slat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif
@@ -986,9 +993,9 @@ void main() {
     if (max(through.x, max(through.y, through.z)) < 0.002) break;
     mirrored = clear && silver >= 0;
     if (!again) from = p + n * 0.0006;
-    // The two panes of a window lie apart, and so do the roof's: every other ray comes back from the further one, a little aside. It starts on the nearer all the same: from between the two it
-    // would meet that one first, and go out by it.
-    if (first && (outer || window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.5) < 0.5)) from += (d - n * dot(d, n)) * 0.045 / max(dot(d, n), 0.1);
+    // The two panes of a window lie apart, and so do the roof's: every other ray comes back from the further one, a little aside. It starts on the nearer all the same: from between the two it would meet that one first,
+    // and go out by it. Those before a photographed garden are told as one: who walks has a single ray for each dot, and what the glass shows must not turn double as they stop.
+    if (first && outer) from += (d - n * dot(d, n)) * 0.045 / max(dot(d, n), 0.1);
     if (!meets(from, d, 60.0, false, met)) break;
 #endif
   }
