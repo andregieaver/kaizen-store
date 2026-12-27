@@ -882,6 +882,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   /** The lamps, the sky and the camera as the owner has them. `customising`: they are likely to change again. */
   function wear(options: RoomOptions, customising: boolean): Promise<void> {
+    const was = look?.clear;
     options = asSeen(options, setup.garden);
     look = photoLook(options);
     layeredFrom.elements.fill(0); // what is outside is looked at anew, in this light
@@ -897,8 +898,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSkyLit.value.set(...look.seenSky);
     uniforms.uAfter.value.set(...look.afterglow);
     sky.uniforms.uBare.value = inMirror.uBare.value = look.bare;
-    // Whoever comes in by day, or makes the evening one, has the first of the clouds before the sun.
-    if (look.sun[1] > 0 && uniforms.uSunLit.value.y <= 0) [came, shone] = [performance.timeOrigin + performance.now(), -1];
+    // Whoever comes in by day, or makes the evening one, has the first of the clouds before the sun, and in a garden photographed in the sun has that.
+    if (look.sun[1] > 0 && (uniforms.uSunLit.value.y <= 0 || look.clear !== was)) [came, shone] = [performance.timeOrigin + performance.now(), -1];
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uAloft.value.set(...barsOf(look.sun[1] > 0, whiteMetal(options)));
     uniforms.uRails.value.set(...railsOf(whiteMetal(options)));
@@ -1299,7 +1300,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
    */
   function shines() {
     const now = since();
-    const [wanted, step] = [sunBy(now), Math.min(Math.max(now - shone, 0), 0.1)];
+    const [wanted, step] = [sunBy(now, look!.clear), Math.min(Math.max(now - shone, 0), 0.1)];
     through = shone < 0 ? wanted : through + Math.min(Math.max(wanted - through, -0.12 * step), 0.12 * step);
     passed += step;
     shone = Math.max(now, 0);
@@ -1375,7 +1376,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // As soon as it is clean the clouds go on over it, until the sun in it is the sun behind the glass. Where there are two sums every other one lies in the other. The garden in a mirror, a
     // picture of its own, is drawn anew once the sun has come to rest.
     const went = following;
-    following = look!.sun[1] > 0 && count > plan.keeps && strays(held, sunBy(since()), following);
+    following = look!.sun[1] > 0 && count > plan.keeps && strays(held, sunBy(since(), look!.clear), following);
     if (following) {
       count = plan.keeps + ((count - plan.keeps) % 2);
       shines();
@@ -1636,7 +1637,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       if (setup.calm()) return 0;
       if (outside.some((one) => one.moves() && one.seen(camera))) return plan.outside(battery);
       // The sun shines on where no glass is in view, too.
-      return look && look.sun[1] > 0 && count > plan.keeps ? 1000 * Math.max(straysIn(since(), held), 0.2) : 0;
+      return look && look.sun[1] > 0 && count > plan.keeps ? 1000 * Math.max(straysIn(since(), held, look.clear), 0.2) : 0;
     },
     /** How many pictures the one at rest is made of: fewer where each takes long, and none where a clean one would never come. */
     enough: (pictures: number) => {

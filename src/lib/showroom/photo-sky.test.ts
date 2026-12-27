@@ -55,6 +55,16 @@ describe("the sun behind the clouds", () => {
     expect([sunBy(95), sunBy(110), sunBy(135)]).toEqual([1, 1, 1]);
   });
 
+  it("is out from the first moment in a garden photographed in the sun, and seldom goes", () => {
+    const clear = Array.from({ length: 4 * 3600 }, (_, since) => sunBy(since, true));
+    expect(clear.slice(0, 90).every((v) => v === 1)).toBe(true);
+    expect(sunBy(-30, true)).toBe(1);
+    expect(clear.filter((v) => v === 1).length / clear.length).toBeGreaterThan(0.6);
+    expect(Math.min(...clear)).toBeLessThan(0.1);
+    for (let k = 1; k < clear.length; k += 1) expect(Math.abs(clear[k] - clear[k - 1])).toBeLessThan(0.126);
+    expect(straysIn(0, 1, true)).toBe(60);
+  });
+
   it("is told at once, however long ago the clock says they came in", () => {
     const began = performance.now();
     expect(sunBy(1_798_108_000)).toBeGreaterThan(0.02);

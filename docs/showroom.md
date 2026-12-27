@@ -204,7 +204,8 @@ designs come later.
   drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
   looked up wherever the sun can fall. Off the second room's roof a taller house next door keeps it: the same slanting patch in both was taken for a copy, and half of one
   for a stage. The ordinary look has it so only while it waits for this one; without Photoreal the sun falls into both rooms. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or two it comes out for less than one
-  (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40).
+  (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40). The courtyard is the other way round: its photograph was taken at noon in the sun, so
+  that is out in the room from the first moment and mostly stays (`clear` in `photo-look.ts`), twice as strong as in the room's own day (`NOON`), and falls on the floor with the posts' shadows.
   Floor and walls throw a fifth of the sun's light about on a veiled day and all of it in the sun (`thrownMore`). A picture at rest goes with the clouds: while the sun comes
   or goes, new pictures join the mean it is made of (`strays`), and then it rests again. Windows on the garden are traced like the rest of the room: panes, frames
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`). A frame is a real one (`PROFILE`): posts of black tube 66 mm deep, rails between them with the
