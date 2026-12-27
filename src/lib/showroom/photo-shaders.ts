@@ -34,7 +34,7 @@ export { OAK_VERTEX } from "./glsl/bench-oak";
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, MIX_VERTEX, WIDER_FRAGMENT } from "./glsl/film";
 export { FLANK_FRAGMENT, FLANK_VERTEX } from "./glsl/flanks";
-export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
+export { EDGE_FRAGMENT, EDGE_VERTEX, GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
 export { SIGN_FRAGMENT } from "./glsl/sign";
 export { LETS_FRAGMENT, LETS_SIDE, PATCH, PATCH_FRAGMENT } from "./glsl/patch";

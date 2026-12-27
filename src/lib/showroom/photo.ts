@@ -972,6 +972,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   glares.frustumCulled = false;
   const dazzle = new THREE.Scene();
   dazzle.add(glares);
+  // And the lit edge of the pane in each lamp's mouth, for the glow.
+  const edge = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.EDGE_VERTEX, fragmentShader: S.EDGE_FRAGMENT, uniforms: { uHung, uLensLit, uEye, uFrom: glare.uniforms.uFrom, uMoving, uMoves, uSeen: glare.uniforms.uSeen, uDots: { value: new THREE.Vector2() }, uShare: { value: 1 } }, side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
   let moving: THREE.WebGLRenderTarget | null = null;
   let layer: THREE.WebGLRenderTarget | null = null; // what is seen through the glass
   let layered = 0; // when that was drawn last
@@ -1159,6 +1161,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const shares = glasses.length && look!.sun[1] > 0 ? veilOf(height, halves.length) : glowOf(height, halves.length - 1, look!.close);
     const used = halves.slice(0, shares.length);
     let [from, w, h] = [picture, width, height];
+    glare.uniforms.uSeen.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
     for (const [k, target] of used.entries()) {
       const [a, b] = [Math.max(1, w >> 1), Math.max(1, h >> 1)];
       const share = shares[k] / (shares[k - 1] ?? 1);
@@ -1168,6 +1171,12 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       half.uniforms.uShare.value.set(share, share, share, k === 0 ? 1 / used.length : 1);
       half.uniforms.uStep.value.set(1 / w, 1 / h);
       run(half, target);
+      // By day the lamps burn at a twelfth, and what their edges scatter is lost in the light of the sky.
+      if (k === 0 && look!.lens[1] > 0 && !(look!.sun[1] > 0)) {
+        edge.uniforms.uDots.value.set(a / 2, b / 2);
+        edge.uniforms.uShare.value = shares[0] * look!.glow * glare.uniforms.uShare.value;
+        run(edge, target, true, glares.geometry);
+      }
       [from, w, h] = [target.texture, a, b];
     }
     const clears = renderer.autoClear;
@@ -1180,7 +1189,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (look!.lens[1] > 0) {
       const p = camera.projectionMatrix.elements;
       glare.uniforms.uFrom.value = picture;
-      glare.uniforms.uSeen.value.copy(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
       glare.uniforms.uTall.value.set(1 / p[0], 1 / p[5]);
       renderer.render(dazzle, flatCamera);
     }
@@ -1511,7 +1519,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
   const begun = setup.leads() ? Promise.resolve() : setup.first;
-  const passes = begun.then(() => programs.make([mix, sign, flanks, worn.material, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = begun.then(() => programs.make([mix, sign, flanks, worn.material, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, edge, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
     const since = performance.now();

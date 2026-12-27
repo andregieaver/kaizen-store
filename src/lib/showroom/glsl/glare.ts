@@ -1,9 +1,20 @@
 // What a lamp does to the eye it shines into (D1080): a glare round its lens, far stronger from inside its beam than from beside it. The picture
 // alone cannot tell: it holds no more than some hundred times white, and such a lens is several thousand times as bright.
 
-import { HEAD } from "../solid";
+import { HEAD_RADIUS } from "../options";
+import { FALLS, HEAD } from "../solid";
 import { BEAM } from "./straight";
 import { f } from "./words";
+
+/** How bright the picture is at a place, as it holds its light: pressed. */
+const THERE = /* glsl */ `
+uniform sampler2D uFrom, uMoving;
+uniform float uMoves;                // so much of the moving picture is shown over the other
+float there(vec2 at) {
+  vec3 c = textureLod(uFrom, at, 0.0).rgb;
+  if (uMoves > 0.0 && uMoves < 1.0) c = mix(c, textureLod(uMoving, at, 0.0).rgb, uMoves);
+  return max(c.r, max(c.g, c.b));
+}`;
 
 /**
  * One square a lamp, as large as its glare can be seen. How much light reaches the eye follows from the lamp's beam, from how far off it hangs and
@@ -15,8 +26,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 in vec3 position;                    // the corner of its square, and which lamp it is of
-uniform sampler2D uHung, uFrom, uMoving;
-uniform float uMoves;                // so much of the moving picture is shown over the other
+uniform sampler2D uHung;${THERE}
 uniform mat4 uSeen;
 uniform vec3 uEye, uLensLit;
 uniform vec2 uTall;                  // half the picture's width and height, a metre off
@@ -48,9 +58,7 @@ void main() {
   float seen = 0.0;
   for (int k = 0; k < 5; k++) {
     vec2 at_ = uv + round_ * (k == 0 ? vec2(0.0) : k == 1 ? vec2(1.0, 0.0) : k == 2 ? vec2(-1.0, 0.0) : k == 3 ? vec2(0.0, 1.0) : vec2(0.0, -1.0));
-    vec3 c = textureLod(uFrom, at_, 0.0).rgb;
-    if (uMoves > 0.0 && uMoves < 1.0) c = mix(c, textureLod(uMoving, at_, 0.0).rgb, uMoves);
-    seen += 0.2 * smoothstep(0.62, 0.74, max(c.r, max(c.g, c.b)));
+    seen += 0.2 * smoothstep(0.62, 0.74, there(at_));
   }
   vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
   float much = at.w * (${BEAM} * share + 0.12 * z) / (far * far) * seen * smoothstep(0.0, 0.04, min(in_.x, in_.y));
@@ -76,4 +84,69 @@ void main() {
   float round_ = atan(vOff.y, vOff.x), ray = pow(abs(cos(round_ - 0.7)), 30.0) * (0.75 + 0.25 * cos(round_)) + 0.2 * pow(abs(cos(3.0 * round_ + 0.9)), 20.0);
   float far = max(r - 0.6 * vSize.x, 0.0) + 0.6 * vSize.x;
   outColor = vec4(vLit * uShare * ${f(0.00055)} / (far * far) * (1.0 + vSize.z * ray * smoothstep(0.7, 2.0, r / vSize.x)) * rest * rest, 0.0);
+}`;
+
+/** Of a lamp's light so much runs along inside the pane in its mouth and comes out at its edge: glass without a coating mirrors a twelfth of what goes through, and about half of that finds no other way out. */
+const EDGE = 0.04;
+/** All that a lamp of strength 1 sends out, its beam as wide as it is high, over what each metre of such an edge sends on as seen from straight before it. */
+const ROUND = (Math.PI * (Math.PI / FALLS)) / Math.sin(Math.PI / FALLS) / (2 * Math.PI * HEAD_RADIUS);
+/**
+ * The edge of the pane in a lamp's mouth, for the glow alone. From behind and from aside it is all that is seen of a burning lamp: a line thinner than a dot and many times as bright as paper. In the picture it is
+ * no more than white, for that holds its light pressed, and a dot shared with a dark ring keeps next to nothing of it; so the glow was given a tenth at most of what a camera's lens gets. Here the line is drawn once more with
+ * all its light, into the first and finest of the pictures the glow is made of, and spreads from there as all else does. It lies on the near half of the mouth, which is seen as half an ellipse.
+ */
+export const EDGE_VERTEX = /* glsl */ `
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+in vec3 position;                    // the corner of its square, and which lamp it is of
+uniform sampler2D uHung;${THERE}
+uniform mat4 uSeen;
+uniform vec3 uEye, uLensLit;
+uniform vec2 uDots;                  // half as many dots as the glow's first picture has each way
+uniform float uShare;                // how much of all light that picture is given
+out vec2 vOn;                        // where on the mouth: along its broad side, in half breadths, and forwards from its middle, in dots
+flat out vec3 vLit;
+flat out vec2 vSize;                 // half its breadth in dots, and how far the near side of it lies forward
+vec2 dots(vec3 p) { vec4 at = uSeen * vec4(p, 1.0); return at.w < 0.1 ? vec2(1e5) : at.xy / at.w * uDots; }
+void main() {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  vOn = vec2(0.0);
+  vLit = vec3(0.0);
+  vSize = vec2(1.0);
+  int i = int(position.z + 0.5);
+  vec4 at = texelFetch(uHung, ivec2(0, i), 0), aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
+  vec3 middle = at.xyz - ${f(HEAD.light - HEAD.front)} * aim.xyz, d = normalize(uEye - middle);
+  float z = dot(d, aim.xyz), slant = sqrt(max(1.0 - z * z, 0.0));
+  // From nearly behind, its own head hides it; and from nearly before it the lens itself dazzles.
+  float much = smoothstep(0.55, 0.75, slant);
+  if (much <= 0.0 || at.w <= 0.0) return;
+  vec3 near = (d - z * aim.xyz) / slant, broad = cross(near, aim.xyz);
+  vec2 on = dots(middle), along = dots(middle + ${f(HEAD_RADIUS)} * broad) - on, ahead = dots(middle + ${f(HEAD_RADIUS)} * aim.xyz) - on;
+  float wide = length(along), deep = length(ahead);
+  if (max(abs(on.x / uDots.x), abs(on.y / uDots.y)) > 1.2 || wide < 0.2 || deep < 0.2) return;
+  // Whether anything stands before it is asked of the picture, at five places along it, and across it at three, for it is thin.
+  float seen = 0.0;
+  for (int k = 0; k < 5; k++) {
+    float u = 0.4 * float(k) - 0.8, most = 0.0;
+    for (int j = -1; j <= 1; j++) most = max(most, there((dots(middle + ${f(HEAD_RADIUS)} * (u * broad + sqrt(1.0 - u * u) * near)) + 0.4 * float(j) * ahead / deep) / uDots * 0.5 + 0.5));
+    seen += 0.2 * smoothstep(0.35, 0.6, most);
+  }
+  // What each half breadth of it sends here, over as many dots as that is.
+  vLit = uShare * ${f(EDGE * ROUND)} * at.w * aim.w * side.w * uLensLit * much * seen * slant * wide / ${f(HEAD_RADIUS)};
+  vSize = vec2(wide, -z / slant * deep);
+  vec2 reach = vec2(1.0 + 3.0 / wide, abs(vSize.y) + 4.0);
+  vOn = position.xy * reach;
+  gl_Position = vec4((on + vOn.x * along + vOn.y * ahead / deep) / uDots, 0.0, 1.0);
+}`;
+/** A line a dot and a half wide: as thin as it can be drawn without its light coming and going as it moves over the dots. */
+export const EDGE_FRAGMENT = /* glsl */ `
+precision highp float;
+in vec2 vOn;
+flat in vec3 vLit;
+flat in vec2 vSize;
+out vec4 outColor;
+void main() {
+  float off = (vOn.y - vSize.y * sqrt(max(1.0 - vOn.x * vOn.x, 0.0))) / 0.7;
+  outColor = vec4(vLit * 0.57 * exp(-0.5 * off * off) * clamp((1.0 - abs(vOn.x)) * vSize.x + 0.5, 0.0, 1.0), 0.0);
 }`;
