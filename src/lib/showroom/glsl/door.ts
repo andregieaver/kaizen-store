@@ -7,6 +7,18 @@ const [HALF, HIGH, BROAD, OVER] = [LEAF.wide / 2, LEAF.high, LEAF.wide / 2 + LEA
 /** The middle of the handle's bar, from the leaf's middle towards the lock (`doorHandle` in `solid.ts`). */
 const BAR = HALF - LEAF.in - HANDLE.long / 2;
 
+/**
+ * What shoes, a trolley and things carried through have left low on its leaf, the same in every room: where a stroke begins and how thick half of it is, how far it goes, and how much of the
+ * place it takes. One is broad and faint, the others are small and of different kinds, most of them in the lock's corner, where a foot holds the door open: marks of one size at even
+ * distances looked placed on purpose.
+ */
+export const LEFT = [
+  [-0.15, 0.214, 0.013, 0.37, 0.017, 0.13],
+  [0.288, 0.046, 0.002, 0.036, 0.03, 0.7],
+  [0.309, 0.03, 0.0014, 0.012, 0.009, 0.5],
+  [-0.251, 0.583, 0.0006, 0.011, -0.088, 0.5],
+] as const;
+
 export const DOOR = /* glsl */ `
 uniform vec4 uLeaf;                  // the service door: the middle of its leaf at the foot of its wall, and the way from there to its lever (leafNumbers; none: far off)
 
@@ -45,6 +57,7 @@ export const DOOR_NEAR = /* glsl */ `
 // How much of what a dot shows of a piece is taken by a line along the piece's edge. off: how far inside of it the dot's middle is; w: the line's breadth; blur: the dot's.
 // A dot on the edge shows only a part of the piece, and the smaller that is, the more of it is line: told without that, a line thinner than a dot is a row of dashes on the move.
 float line(float off, float w, float blur) { float half_ = 0.5 * blur + 1e-5; return max(min(w, off + half_) - max(off - half_, 0.0), 0.0) / (min(abs(off), half_) + half_); }
+const mat2x3 LEFT[${LEFT.length}] = mat2x3[${LEFT.length}](${LEFT.map((one) => `mat2x3(${one.map(f).join(",")})`).join(",")});
 // Sheet steel, painted where it stands: smoother than the wall, glossier and a shade off. Its paint is one even satin, as on photographs of such doors: strokes or clouds in it, however faint, look
 // like a picture laid over it. on, deep: as atDoor tells them; thin: how broad a dot is, along the wall and up it.
 void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, float wide) {
@@ -64,22 +77,27 @@ void doorNear(inout Face s, vec3 p, vec3 n, vec2 on, float deep, vec2 thin, floa
     // It hangs in its frame as doors do, with more air over it than beside it, and least at the lock. There a seal of black rubber shows, pressed flatter here than there, and the leaf's edge is round.
     float seal = (top ? 0.0046 : side > 0.0 ? 0.0027 : 0.0036) + 0.009 * max(textureLod(uPlaster, vec2(top ? on.x : on.y, 0.2 + 0.3 * side) / 2.3, 3.0).a - 0.5, -0.1);
     // Hands that take it by its edge, over the handle, have left a grey that comes and goes there, and rubbed it shiny.
+    vec4 worn = textureLod(uPlaster, on / vec2(0.31, 0.62), 2.0);
     vec2 bar = (on - vec2(${f(BAR)}, ${f(LEAF.lever - 0.042)})) / vec2(0.075, 0.034), plate = vec2(on.x - ${f(HALF - LEAF.in)}, abs(on.y - ${f(LEAF.lever - HANDLE.lock / 2 - 0.002)}) - ${f(HANDLE.lock / 2)});
-    float above = (on.y - 1.25) / 0.14, rubs = uYears * step(0.0, side) * exp(-above * above - rim / 0.034) * smoothstep(0.30, 0.74, textureLod(uPlaster, on / vec2(0.31, 0.62), 2.0).b + 0.5 * (texture(uPlaster, on / vec2(0.7, 2.1)).g - 0.5));
+    float above = (on.y - 1.25) / 0.14, rubs = uYears * step(0.0, side) * exp(-above * above - rim / 0.034) * smoothstep(0.30, 0.74, worn.b + 0.5 * (texture(uPlaster, on / vec2(0.7, 2.1)).g - 0.5));
     s.tone *= 1.0 - vec3(0.30, 0.31, 0.34) * rubs;
     s.rough -= 0.1 * rubs;
     // What the handle and its plates keep from the leaf of the light that comes from all over: the stored light knows it by two centimetres, and these are smaller.
     s.tone *= 1.0 - 0.14 * exp(-dot(bar * bar, bar * bar)) - 0.4 * exp(-max(length(plate) - ${f(HANDLE.plate)}, 0.0) / 0.004);
+    // What was left low on it (LEFT).
+    for (int i = 0; i < ${LEFT.length} && on.y < 0.7; i++) {
+      vec2 q = on - LEFT[i][0].xy, d = LEFT[i][1].xy;
+      float thick = LEFT[i][0].z, t = dot(q, d) / dot(d, d);
+      s.tone = mix(s.tone, rubOff(s.tone), min(uYears * LEFT[i][1].z, 1.0) * clamp(3.0 * worn.r - 0.9, 0.05, 1.0) * smoothstep(-0.1, 0.3, min(t, 1.0 - t)) * smoothstep(thick + wide, 0.5 * thick, length(q - d * t)) * min(1.0, 2.0 * thick / wide));
+    }
     lean -= 0.6 * way * line(rim - seal, 0.0018, blur);
     s.tone *= 1.0 - 0.94 * line(rim, seal, blur);
   } else {
-    // The frame's face: folded round at both its edges, a little hollow between them, and welded on the slant in its corners: in one of them the paint has cracked. What was carried through has chipped it.
+    // The frame's face: folded round at both its edges, a little hollow between them. What was carried through has chipped it on the lock's side.
     vec2 hinge = abs(vec2(-on.x - ${f(HALF + PIN.out)}, abs(on.y - ${f(HIGH / 2)}) - ${f(HIGH / 2 - PIN.from)})) - vec2(${f(PIN.round)}, ${f(PIN.half)});
     float inner = line(-rim, 0.0022, blur);
     lean -= way * (0.6 * (line(${f(LEAF.frame)} + rim, 0.0022, blur) - inner) - 0.05 - ${f(0.1 / LEAF.frame)} * rim);
-    float slit = abs(in_.x - in_.y) * 0.71 - 0.0009 * max(texture(uPlaster, vec2(in_.x / 2.1, 0.7)).r - 0.45, 0.0);
-    s.tone *= 1.0 - 0.7 * (1.0 - smoothstep(0.0, 0.0002 + thin.x, slit)) * step(max(in_.x, in_.y), 0.0) * step(0.0, side) * min(1.0, 0.0006 / max(thin.x, 0.0006));
-    s.tone = mix(s.tone, rubOff(s.tone), 0.6 * uYears * inner * smoothstep(0.78, 0.88, texture(uPlaster, vec2(on.y / 8.0, 0.31 * side)).r) * smoothstep(1.3, 0.9, on.y));
+    s.tone = mix(s.tone, rubOff(s.tone), 0.6 * uYears * inner * step(0.0, side) * smoothstep(1.0, 0.6, min(abs(on.y - 0.243) / 0.011, abs(on.y - 0.264) / 0.0025)));
     // Its hinges are pieces of their own, of steel (PIN in solid.ts): here is only the shade they lay on the frame behind them.
     s.tone *= 1.0 - 0.5 * exp(-max(max(hinge.x, hinge.y), 0.0) / 0.0016);
   }
