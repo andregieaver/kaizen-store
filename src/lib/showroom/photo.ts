@@ -24,14 +24,15 @@ import type { Glass } from "./glass-pieces";
 import { DICE_SIDE, dice } from "./glsl/dice";
 import { DULL_FROM, PRESSES, waysFrom } from "./glsl/dull";
 import { TALL } from "./glsl/floor";
+import { CUTS } from "./glsl/frames";
 import { platesLaid } from "./glsl/mirror";
 import { ROUND, ROUND_BOX } from "./glsl/round";
-import { benchesOf, FRAMES } from "./hanging";
+import { benchesOf } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
-import { CANVAS_EDGES, whiteMetal } from "./options";
-import type { RoomOptions, Triple } from "./options";
+import { CANVAS_EDGES, whiteMetal, YELLOW } from "./options";
+import type { HungFrame, RoomOptions, Triple } from "./options";
 import { FADED, FIRST, lingers } from "./pace";
 import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
@@ -39,7 +40,7 @@ import { pipesOf, shadeOf } from "./breaks";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
+import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SCANNED, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import { ample, thisDevice } from "./sharpness";
@@ -48,6 +49,7 @@ import { roofSky, strays, straysIn, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
 import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
+import { flanksOf } from "./slats";
 import { outerCorners, trianglesOf } from "./seams";
 import { SHINES, signOf } from "./signs";
 import { breaksOf, BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
@@ -68,10 +70,10 @@ const unseen = ({ stuff, at }: Pick<DrawnPiece, "stuff" | "at">) => stuff === "b
 /** The side of the picture of how a painted wall leans. */
 const PLASTER = 1024;
 
-export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques, and its card's size. */ cell: PlaqueCell }
+export interface PhotoWork { key: string; frame: HungFrame; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques, and its card's size. */ cell: PlaqueCell }
 /** What hangs flat on a wall over its paint: a sold work's sticker, the store's name. */
 export interface PhotoDecal { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; map: THREE.Texture; tint: Triple }
-export interface PhotoRoom { plan: HangingPlan; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
+export interface PhotoRoom { plan: HangingPlan; /** What its own numbers come from (`measuresOf()`). */ measures: readonly number[]; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
 
 /**
  * Something seen through the room's glass: the sky, the garden. Each draws what comes through its own panes into one layer, in the look's own
@@ -266,7 +268,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let laid = setup.options.floor; // the floor that is drawn
   let kind: Kind = { words: {}, rays: {} }; // the room as the programs in use know it, and what of it is drawn by itself: known once its pieces are
   let groups: Group[] = [];
-  const kindFor = (options: RoomOptions): Kind => ({ words: kindsOf(traced?.pieces ?? [], { floor: options.floor, mirrors: hasMirror(options), garden: garden !== null }), rays: raysIn(options) });
+  const kindFor = (options: RoomOptions): Kind => ({ words: kindsOf(traced?.pieces ?? [], { floor: options.floor, mirrors: hasMirror(options), garden: garden !== null, suited: options.workFrames.some((one) => one !== null && one !== "canvas") }), rays: raysIn(options) });
   const silvered = () => kind.words.MIRRORS === 1;
   const seenDull = { uDull: { value: null as THREE.Texture | null }, uDullDot: { value: new THREE.Vector2(1, 1) } };
   // The clouds as a mirror shows them stand still with its picture: those behind the roof's panes go on.
@@ -356,6 +358,20 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   );
   /** The sign over the service door is lit from within: what it has of that, and the wall close round it, is added to the sheet as well. */
   const sign = adding(pass(S.SIGN_FRAGMENT, { uShines: { value: 0 }, uSign: { value: new THREE.Vector3() }, uAlong: { value: new THREE.Vector3() } }, S.MIX_VERTEX));
+  /** The flanks of a passage's slats, whose light was traced with a step at half their height. */
+  const flanks = adding(pass(S.FLANK_FRAGMENT, { uLow: mix.uniforms.uLow, uFull: mix.uniforms.uFull, uWeight: { value: new THREE.Vector3() }, uSuns: mix.uniforms.uSuns }, S.FLANK_VERTEX));
+  let flanked: THREE.BufferGeometry | null = null;
+  /** Evens one kind of light there, which lies on the sheet with that weight. */
+  function evenFlanks(weight: Triple) {
+    if (!flanked) {
+      const drawn = flanksOf(traced!.pieces, mixed!.width);
+      flanked = keep(new THREE.BufferGeometry());
+      for (const [name, n] of [["position", 3], ["own", 4], ["front", 4], ["up", 1]] as const) flanked.setAttribute(name, new THREE.BufferAttribute(drawn[name], n));
+    }
+    if (!flanked.attributes.position.count) return;
+    flanks.uniforms.uWeight.value.set(...weight);
+    run(flanks, mixed, false, flanked);
+  }
   const corrections = new Map<LightName | "round" | "round in the sun" | "sign", THREE.BufferGeometry>();
   /** What of the room is drawn on a light's sheet once more, by itself: some of the light is taken back there, or other light put in its place. */
   function correct(name: LightName | "round" | "round in the sun" | "sign", drawing: () => ReturnType<typeof squaresOf>, by = mix) {
@@ -432,6 +448,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         correct(name, () => squaresOf(cells, side));
         uRun.value.set(0, 0, 0);
       }
+      evenFlanks(onSheet(name, name === beside ? passage : lights[name], setup.felt[name]));
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
     });
     const shone = signOf(traced!.pieces);
@@ -539,7 +556,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
     uniforms.uLaid.value.set(...platesLaid(roof.walls));
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
-    if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
+    if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber(room.measures));
     balance(options);
     [boxes, door] = [cut.works, doorNumbers(room.plan.passage)];
     uniforms.uDoor.value.set(...door);
@@ -651,6 +668,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         uBar: { value: 0 },
         uGlassy: { value: 0 },
         uWood: { value: 0 },
+        uStain: { value: new THREE.Vector4() },
+        uCut: { value: new THREE.Vector4() },
+        uGilt: { value: new THREE.Vector4() },
         uSides: { value: new THREE.Vector4() },
         uPainted: { value: 0 },
       };
@@ -815,7 +835,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uTone.value[i].set(...tone, rough);
       uniforms.uFine.value[i].set(mirrors, grain);
     });
-    const frame = FRAMES[options.frames];
     const edge = CANVAS_EDGES[options.canvasEdge].colour;
     // The sides of a canvas as a mirror shows them: in their own colour, or the picture carried round.
     const side = STUFFS.indexOf("side");
@@ -824,10 +843,22 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // And a label as grey as it is on a dark wall.
     uniforms.uTone.value[STUFFS.indexOf("card")].set(...labelTone(stuffs), stuffs.card.rough);
     for (const { work, own } of hung) {
-      const canvas = work.bare || !frame.bar;
-      own.uBar.value = canvas ? 0 : frame.bar;
+      const { frame } = work;
+      own.uBar.value = frame.bar;
       own.uGlassy.value = behindGlass(options.surface, frame, work) ? 1 : 0;
-      own.uWood.value = options.frames === "oak" ? 1 : 0;
+      const cut = "make" in frame ? frame : null;
+      own.uWood.value = frame.key === "oak" || cut?.wood ? 1 : 0;
+      if (cut) {
+        // The program lays the scan of oak over it, which has a tone of its own.
+        own.uStain.value.set(...(cut.wood ? (cut.tone.map((v, k) => v / SCANNED[k]) as Triple) : cut.tone), cut.rough);
+        own.uCut.value.set(CUTS[cut.make], cut.gap || cut.slip || 0, cut.lot, cut.sunk);
+        own.uGilt.value.set(...(cut.leaf ?? YELLOW), cut.leaf ? 1 : 0);
+      } else {
+        // The room's programs may know such frames from before: then this one is the room's again.
+        own.uStain.value.set(...stuffs.frame.tone, stuffs.frame.rough);
+        own.uCut.value.set(0, 0, 0, 0);
+        own.uGilt.value.set(0, 0, 0, 0);
+      }
       if (edge) own.uSides.value.set(...amounts(edge), 1);
       else own.uSides.value.set(0, 0, 0, 0);
     }
@@ -1485,7 +1516,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
   const begun = setup.leads() ? Promise.resolve() : setup.first;
-  const passes = begun.then(() => programs.make([mix, sign, worn.material, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = begun.then(() => programs.make([mix, sign, flanks, worn.material, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
     const since = performance.now();

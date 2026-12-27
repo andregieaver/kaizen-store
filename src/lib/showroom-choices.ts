@@ -25,8 +25,11 @@ export const SHOWROOM_WALLS = ["chalk", "clay", "ink"] as const;
 export const SHOWROOM_CEILINGS = ["white", "clay", "ink", "mirror"] as const;
 export const SHOWROOM_FLOORS = ["concrete", "oak", "stone", "marble", "tiles", "parquet", "mirror"] as const;
 export const SHOWROOM_TINTS = ["clear", "smoke", "amber", "gold"] as const;
-/** What holds a work (D1074): a frame, or `canvas` for none, where every work hangs as a canvas on its stretcher and no glass lies over it. */
-export const SHOWROOM_FRAMES = ["black", "oak", "white", "canvas"] as const;
+/**
+ * What holds a work (D1074): a frame, or `canvas` for none, where every work hangs as a canvas on its stretcher and no glass lies over it. `suited` (D1080): each work has the frame that suits it,
+ * by what its product says it is made of, how old and how large it is.
+ */
+export const SHOWROOM_FRAMES = ["black", "oak", "white", "canvas", "suited"] as const;
 /**
  * What a work is seen through (D1080): as it suits each work (a painting in oil without glass, a print behind it), or glass over every
  * framed one, or none. The first is the room's own: a page keeps the key only where it says another.

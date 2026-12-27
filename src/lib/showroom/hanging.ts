@@ -61,14 +61,14 @@ const HAIR = 0.002;
 
 // What a frame adds around a work. `mat` is the width of the card border inside the frame.
 export const FRAMES = {
-  black: { label: "Black", bar: 0.02, depth: 0.034, mat: 0 },
-  oak: { label: "Oak", bar: 0.034, depth: 0.04, mat: 0 },
-  white: { label: "White, with mount", bar: 0.022, depth: 0.034, mat: 0.07 },
+  black: { key: "black", label: "Black", bar: 0.02, depth: 0.034, mat: 0 },
+  oak: { key: "oak", label: "Oak", bar: 0.034, depth: 0.04, mat: 0 },
+  white: { key: "white", label: "White, with mount", bar: 0.022, depth: 0.034, mat: 0.07 },
   // No frame at all (D1074): every work is a canvas on a deep stretcher, its picture carried on round its edges.
-  canvas: { label: "Frameless canvas", bar: 0, depth: 0.038, mat: 0 },
-} satisfies Record<string, Frame>;
+  canvas: { key: "canvas", label: "Frameless canvas", bar: 0, depth: 0.038, mat: 0 },
+} satisfies Record<FrameKey, Frame & { label: string }>;
 /** A work sold without a frame (D1050) hangs as it is, whatever frame the room gives the others: a canvas on its stretcher, 2 cm deep. */
-export const BARE: Frame = { label: "", bar: 0, depth: 0.02, mat: 0 };
+export const BARE: Frame = { bar: 0, depth: 0.02, mat: 0 };
 
 export type HangingSettings = typeof HANGING;
 /** What a work hung by hand is kept within on its wall, as one plan was made: by whoever moves a work on that plan's walls. */
@@ -86,8 +86,9 @@ export interface Glazing extends RoomGlass { second?: RoomGlass | null }
 /** `inGroups`: the works nobody hung by hand hang in groups, with the wall between the groups bare (`grouping.ts`), in place of one by one and evenly. */
 export type HangingOptions = Partial<HangingSettings> & Glazing & { rooms?: 1 | 2; atLeast?: number; inGroups?: boolean };
 type Laid = HangingSettings & Glazing & { inGroups?: boolean };
-export interface Frame { label: string; bar: number; depth: number; mat: number }
-export type FrameKey = keyof typeof FRAMES;
+/** `key`: which of the room's own four it is (`FRAMES`), where it is one of them. `sunk`: how far behind its face the work lies, where that is not `FRAME_SINK`. */
+export interface Frame { bar: number; depth: number; mat: number; key?: FrameKey; sunk?: number }
+export type FrameKey = "black" | "oak" | "white" | "canvas";
 /**
  * Where the owner hung a work by hand (D1068): the wall, by its room and its name, the work's middle along it in metres from the wall's
  * own middle (to the right as a visitor faces the wall), and how high its middle hangs. A wall that is not there (the rooms became one,

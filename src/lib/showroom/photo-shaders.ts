@@ -22,6 +22,7 @@ import { BLURS, ROUND_FRAGMENT as ROUNDED, ROUND_SEEN, SKYWARD } from "./glsl/ro
 import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
 import { CLOTH, FRAME, WINDOWS } from "./glsl/windows";
+import { OWN_FRAME } from "./glsl/frames";
 import { LID, WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
@@ -33,6 +34,7 @@ export { BENCH_VERTEX } from "./glsl/bench";
 export { OAK_VERTEX } from "./glsl/bench-oak";
 export { GATHER_FRAGMENT, SPREAD_FRAGMENT } from "./glsl/dull";
 export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGMENT, MIX_VERTEX, WIDER_FRAGMENT } from "./glsl/film";
+export { FLANK_FRAGMENT, FLANK_VERTEX } from "./glsl/flanks";
 export { GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
 export { SIGN_FRAGMENT } from "./glsl/sign";
@@ -261,7 +263,18 @@ uniform vec3 uFacing;                // the way it faces
 uniform float uBar, uGlassy, uWood;
 uniform vec4 uSides;                 // a canvas's sides: their colour, and whether they have one
 uniform float uPainted;              // how far its picture is a painting (pictures.ts)
+#ifdef SUITED
+${OWN_FRAME}
+#endif
 ${WORKS}
+// Where works have frames of their own there is more to a frame than to all the rest of a work: there two programs draw a work, one what lies in its frame and one all else (paintsOf).
+#if defined(SHEETS)
+const bool BAR = false, SHEET = true;
+#elif defined(BARS)
+const bool BAR = true, SHEET = false;
+#else
+const bool BAR = true, SHEET = true;
+#endif
 #else
 ${BESIDE}
 #endif
@@ -376,8 +389,18 @@ void main() {
   // How high the frame's face stands over what hangs in it, as both are drawn; on which side the room's middle is; and how much of the light that is not told by itself comes from over there.
   float high = max(texelFetch(uHung, ivec2(5, uWork), 0).y - texelFetch(uHung, ivec2(4, uWork), 0).w - dot(vPlace - uEye + to, uFacing), 0.001),
     side = sign(dot(X, uMiddle[uDoor.x > 0.0 && vPlace.z < uDoor.w ? 1 : 0] - vPlace)), under = uSunLit.g > 0.0 ? 0.5 : 0.3;
-  if (framed) barSeen(s, N, X, uHalf - abs(vAt), V, wide);
-  else if (OF == ${id("side")}) {
+#if defined(SUITED) && !defined(SHEETS)
+  if (framed) { s.tone = uStain.rgb; s.rough = uStain.a; }
+#endif
+  if (BAR && framed) {
+    // In a photograph of a room its black frames are the darkest of all that is in it, darker than any print's black. What an open grain mirrors of a lit wall beside it is lost between its fibres.
+    if (uWood < 0.5 && s.tone.g < 0.1) gloss = vec3(0.4);
+    barSeen(s, N, X, uHalf - abs(vAt), V, wide);
+#ifdef SUITED
+    gloss *= barGloss;
+    reached = barLit;
+#endif
+  } else if (BAR && OF == ${id("side")}) {
     vec2 in_ = (1.0 - abs(2.0 * vAt - 1.0)) * uHalf;
     bool over = abs(N.y) > 0.5;
     mine = clothSeen(s, mine, vAt, 2.0 * uHalf, over ? in_.y : in_.x, over ? in_.x : in_.y, wide);
@@ -388,7 +411,7 @@ void main() {
     float bend = turnsAt(over ? in_.y : in_.x, roundOf(over ? q.x : q.y, hand), wide);
     s.n = normalize(N + uFacing * bend);
     L *= 1.0 + bend;
-  } else if (picture) {
+  } else if (SHEET && picture) {
     vec2 q = (vAt - 0.5) * vSize, in_ = 0.5 * vSize - abs(q);
     // Behind glass a painting has its strokes, too: the lamp shines on them through the pane.
     if (glass && uPainted < 0.5) paperSeen(s, X, vAt, vSize);
@@ -410,7 +433,7 @@ void main() {
       L *= shadeInside(lip) * (1.0 - 0.7 * uPainted * (1.0 - smoothstep(-0.0005, 0.0007, min(free.x, free.y))));
       L *= shadeUnder(q, side, high, under);
     }
-  } else if (mount) {
+  } else if (SHEET && mount) {
     // Museum board: a cold white in one frame, in the next as warm as its paper. A pane takes a twelfth of the light on its way in and again on its way out, so a mount is no more than three quarters as
     // white as the wall beside it. Were it more, the film would burn it out, and nobody would see how the light falls over it. It is white through and through, and whitest where its window is cut.
     s.tone *= mix(vec3(0.8, 0.765, 0.7), vec3(0.74, 0.75, 0.75), fract(0.618034 * float(uWork) + 0.6));
@@ -420,7 +443,7 @@ void main() {
       L *= shadeInside(uHalf - uBar - abs(vAt)) * shadeUnder(vAt, side, high, under);
       paperSeen(s, X, vAt, vec2(1.0));
     }
-  } else if (OF == ${id("card")} && dot(N, uFacing) > 0.9) {
+  } else if (BAR && OF == ${id("card")} && dot(N, uFacing) > 0.9) {
     // A label is never quite flat: each leans its own way, and one corner of it bends out of its wall, so its light changes from side to side.
     float loose = looseAt(uWork);
     vec2 q = 2.0 * vAt - 1.0, bow = 0.06 * (specks(vec2(float(uWork), 3.0), 9) - 0.5) + 0.05 * q + 0.025 * (loose * q.x - q.y) * vec2(-loose, 1.0);
@@ -483,7 +506,7 @@ void main() {
   bool swapped = false;
 #ifdef WORK
   float dusty = 0.0;  // how much of the light on its pane is thrown back by what lies there
-  if (glass) {
+  if (SHEET && glass) {
     // The pane, a finger's breadth of air before print and card alike. No frame hangs quite straight: its top stands a little further out than its foot, each its own way. And no pane so thin
     // is flat: it bows by a millimetre or two, and so shows a little more of the room than a mirror would.
     outward = 0.0022;
@@ -937,6 +960,10 @@ void main() {
         if (uRest > 0.5) lamps = gleam(p, v, n, spreads, f0, fract(r.yx + 0.29)); else lamps = gleams(p, v, n, spreads, f0, cone);
         // A frame shines under its lamp, but its bars are narrow: few rays from a dull floor find them, and each would stay as a speck.
         if (k > passed) lamps = held(lamps, uUsual * mix(60.0, 0.35, smoothstep(0.03, 0.08, s.rough)));
+#ifdef BARS
+        // Gold leaf is laid in squares and rubbed by hand, so a lamp's gleam on it breaks up: an even round would burn along half its length.
+        if (k == passed && s.f0 > 0.3) lamps = held(lamps, 5.0 * uUsual);
+#endif
         if (dust > 0.0) dusted = held(dust * lamps, 0.06 * uUsual);
 #ifdef DULL
         else if (handed) outGleam = min(lamps / max(sent, 0.01), vec3(400.0));
@@ -977,7 +1004,7 @@ void main() {
   // What is looked at itself, in the light that was found for it.
   if (STRAYS) upright = OF == ${id("floor")} ? TALL : 1.0;
 #ifdef WORK
-  if (OF == ${id("card")}) {
+  if (BAR && OF == ${id("card")}) {
     // Print is never sharper than the lens that looks at it, and from close by no lens has a letter's edge quite sharp. From some metres off its lines are finer than a dot, and what is left of so
     // little ink is hardly seen: a photograph has them as grey lines still. Nor is a printer's black ever black, or laid on quite evenly: two lines further on a letter is a little paler.
     vec3 print = texture(uCard, uCell.xy + vAt * uCell.zw, 0.1 - 0.45 * smoothstep(0.0009, 0.0022, wide)).rgb;
@@ -1013,6 +1040,10 @@ void main() {
 #ifdef SLATS
   if (much > 0.0) itself = mix(itself, whole, much);
 #endif
+#endif
+#if defined(BARS) && defined(MATT)
+  // Gold is seen by what it mirrors alone, and here no ray looks for that: it has the room's usual light in its place, and more of it where it leans up.
+  if (s.f0 > 0.3) itself += uUsual * s.f0 * gloss * (0.9 + 0.6 * s.n.y);
 #endif
   // Matt paint mirrors so little, and so blurred, that it shows no more than how light it is there.
   if (plaster && !uRound && !(SENDS && rays)) itself += hazy;

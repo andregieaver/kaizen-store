@@ -3,8 +3,8 @@
 
 import * as THREE from "three";
 
-import type { Frame } from "./hanging";
-import type { FetchJob, Picture, RoomWork, SurfaceKey } from "./options";
+import { GLASS_SHARE } from "./options";
+import type { FetchJob, HungFrame, Picture, RoomWork, ShownWork, SurfaceKey } from "./options";
 import { ROOF_PARS, ROOM_SEEN, WORK_PARS, WORK_PLACE, WORK_SURFACE } from "./shaders";
 
 /** How many works the visitor is not at may be held at their sharpest beside the one they are at: a large file takes some 14 MB of the graphics card's memory. */
@@ -39,27 +39,28 @@ export function painted(dots: ArrayLike<number>): number {
   return Math.min(1, Math.max(0, (apart - 0.016) / 0.022));
 }
 
-// How such words begin, and how they end, in the languages of most stores here ("Leinwanddruck", "lerretstrykk"). No "impression": painters call their paintings that.
-const BEGINS = "photo|foto|poster|plak[aá]t|affiche|juliste|valokuv|gicl[eé]e|litho|litogra|s[eé]rigra|estampe|stampa|tirage|aquatint|akvatint|etching|radier|etsning|woodcut|woodblock|holzschnitt|tresnitt|träsnitt|watercolo|aquarel|akvarel|akwarel|acquerel|acuarel|a[ck]r[yi]l(?:ic)?[ -]?glas|verre acryl";
-const ENDS = "prints?|printed|drucke?|trykk|tryk|tryck|druk|tisk";
-const FLAT = new RegExp(`(^|[^\\p{L}])(${BEGINS})|(${ENDS})($|[^\\p{L}])`, "iu");
-/**
- * Whether a work's title or label says that it was printed, photographed or laid on thinly in water: then it gets no strokes of a brush, however many hues it has. Who
- * buys a print on canvas is not to be shown paint that lies thick.
- */
-export const saysFlat = (words: readonly string[]): boolean => words.some((line) => FLAT.test(line));
-
-const THICK = /(^|[^\p{L}])(oils?(?!\p{L}|[ -](?:rig|platform|field|tanker|well|lamp|drum|refiner))|acr[yií]l|akr[yi]l|tempera(?!t|ment|n)|huile|[oó]leo|olio(?!\p{L})|olej|ol[ji]e(?!\p{L})|ol[ji]e(?:m[aå]l|bil[dl]|f[aä]r[gv]|verf|schild|skis|stud)|olja|öljy|öl(?!\p{L})|öl(farb|gem|bild))/iu;
-/** Whether they say that it was painted in oil or the like: then it has strokes and varnish though it be all in one hue. */
-export const saysPainted = (words: readonly string[]): boolean => !saysFlat(words) && words.some((line) => THICK.test(line));
 /**
  * Whether a framed work hangs behind a pane. As it suits the work: glass is for paper, and what is painted in oil hangs without it, as framers have it, but for one that lies on a card within a
- * mount. An owner can have every work behind glass, or none.
+ * mount. An owner can have every work behind glass, or none; but over a canvas that stands free in its frame there is none to lay.
  */
-export const behindGlass = (surface: SurfaceKey, frame: Pick<Frame, "bar" | "mat">, work: { bare: boolean; oil?: boolean }): boolean =>
-  surface !== "canvas" && frame.bar > 0 && !work.bare && (surface === "glass" || frame.mat > 0 || !work.oil);
-/** The ordinary look has one glass for a whole room: it lies over framed works unless the owner has none behind glass. A room that says nothing about it has one. */
-export const glassInOrdinary = (surface: SurfaceKey, frame: Pick<Frame, "bar">): boolean => surface !== "canvas" && frame.bar > 0;
+export function behindGlass(surface: SurfaceKey, frame: HungFrame, { oil = false }: { oil?: boolean } = {}): boolean {
+  if (surface === "canvas" || !frame.bar) return false;
+  if ("make" in frame) return frame.make !== "floating" && (surface === "glass" || frame.glass === true);
+  return surface === "glass" || frame.mat > 0 || !oil;
+}
+/** How far the shade of the frame's lip falls on a work, in metres: wide along the top, a hairline at the sides and the foot. Round a mount it is the mount that takes it, and the work only has the edge of the card's window. No frame, no lip. */
+const lipOf = ({ bar, mat }: HungFrame): [number, number, number] => (!bar ? [1e-6, 1e-6, 1e-6] : mat ? [0.0035, 0.0018, 0.0015] : [0.013, 0.0045, 0.003]);
+/**
+ * A picture as its work hangs now, in the ordinary look: its size on the wall, what its frame shades of it, and glass or cloth. Without a frame a work is a canvas, whatever the room says a work is
+ * seen through; and in one of the room's own frames it has glass over it, painted in oil or not, unless the owner has none behind glass.
+ */
+export function dressed({ its }: Pick<Picture, "its">, { width, height, frame }: Pick<ShownWork, "width" | "height" | "frame">, surface: SurfaceKey): void {
+  const glass = behindGlass(surface, frame);
+  its.uWorkSize.value.set(width, height);
+  its.uLip.value.set(...lipOf(frame));
+  its.uGlass.value.set(glass ? GLASS_SHARE[0] : 0, glass ? GLASS_SHARE[1] : 0);
+  its.uCanvas.value = glass ? 0 : 1;
+}
 
 export function pictureLoader({
   pictures,
@@ -71,7 +72,7 @@ export function pictureLoader({
 }: {
   /** key -> a work's picture: the room keeps the list, and lets every picture go when it closes. */
   pictures: Map<string, Picture>;
-  /** The uniforms a work's surface is drawn with, beside its own size. */
+  /** The uniforms a work's surface is drawn with, beside its own (`dressed()`). */
   uniforms: Record<string, THREE.IUniform>[];
   /** The finest filtering the graphics card offers. */
   sharp: number;
@@ -84,8 +85,6 @@ export function pictureLoader({
 }) {
   const fetching: FetchJob[] = [];
   let fetchingNow = 0;
-  // A work hung without a frame has no lip to shade its edges and no glass over it, whatever the room gives the others: it is a canvas.
-  const bare = { uLip: { value: new THREE.Vector4(1, 1, 1, 0) }, uGlass: { value: new THREE.Vector2(0, 0) }, uCanvas: { value: 1 } };
   // A work hangs with a white picture until its own is here: so it is drawn with one and the same program all along.
   const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
   blank.needsUpdate = true;
@@ -114,9 +113,9 @@ export function pictureLoader({
     let picture = pictures.get(work.key);
     if (!picture) {
       const material = new THREE.MeshBasicMaterial({ toneMapped: false, map: blank });
-      const size = { value: new THREE.Vector2(work.width, work.height) };
+      const its = { uWorkSize: { value: new THREE.Vector2(work.width, work.height) }, uLip: { value: new THREE.Vector3(1, 1, 1) }, uGlass: { value: new THREE.Vector2(0, 0) }, uCanvas: { value: 0 } };
       material.onBeforeCompile = (shader) => {
-        Object.assign(shader.uniforms, ...uniforms, { uWorkSize: size }, work.bare ? bare : null);
+        Object.assign(shader.uniforms, ...uniforms, its);
         shader.vertexShader = shader.vertexShader
           .replace("#include <common>", "#include <common>\nvarying vec3 vWorkAt;\nvarying vec3 vWorkMiddle;\nvarying vec3 vWorkFace;\nvarying vec2 vWorkUv;\nvarying vec2 vWorkEdge;")
           .replace("#include <project_vertex>", `#include <project_vertex>\n${WORK_PLACE}`);
@@ -125,7 +124,7 @@ export function pictureLoader({
           .replace("#include <opaque_fragment>", `${WORK_SURFACE}\n#include <opaque_fragment>`);
       };
       material.customProgramCacheKey = () => "a work's surface";
-      picture = { work, material, textures: new Map(), loading: new Set(), want: 0, shown: -1, top: Math.max(0, work.sizes.length - 1) };
+      picture = { work, material, its, textures: new Map(), loading: new Set(), want: 0, shown: -1, top: Math.max(0, work.sizes.length - 1) };
       pictures.set(work.key, picture);
     }
     return picture;

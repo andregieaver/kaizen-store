@@ -5,19 +5,19 @@
 import * as THREE from "three";
 import { arrival, leafOf, lookFrom } from "./arrival";
 import { ordinaryArrival } from "./arrival-ordinary";
-import { aroundBenches, benchesOf, besideBenches, FRAMES, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
+import { aroundBenches, benchesOf, besideBenches, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
 import type { Beside, Glazing, HangingPlan, Point, Vec3, Work } from "./hanging";
 import { lookOf, mixLooks } from "./look";
-import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, FRAME_LOOKS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
-import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, Triple } from "./options";
-import { glazingOf, hangingOf, hungWorks } from "./opening";
+import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
+import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, ShownWork, Triple } from "./options";
+import { glazingOf, hangingOf, hungWorks, measuresOf } from "./opening";
 import { paceFrom, restraint, tooWeak } from "./pace";
 import { dotsTook, sharpness } from "./sharpness";
 import { PHOTO_WAIT, photoRoom } from "./photo-room";
 import { begun } from "./programs";
 import type { Drawing } from "./programs";
-import { pictureLoader, sharpest } from "./pictures";
+import { dressed, pictureLoader, sharpest } from "./pictures";
 import { cloudPass } from "./sky";
 import { COAST, carried, coasting, STEEPEST, stride, timeFor } from "./gait";
 import { pointerInput } from "./pointer";
@@ -56,7 +56,7 @@ type SkyTone = "high" | "rim" | "lit" | "dark" | "disc" | "glow";
 export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // What the room is made of (`room-base.ts`).
   const base = roomBase(canvas, setup);
-  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, sharp, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMat, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
+  const { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, roomGlowFull, glassVeil, roomGlow, sharp, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, skyGlass, trackMat, headGlow, headMat, frameMats, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, benchLegMat, letterMat, ringMat, stripMat, lacquer, shadowStrength, shadowShare, ringMesh, pmrem, around, aroundMats } = base;
 
   // The garden outside the window wall, once its code and its pictures are here. Until then, and whenever
   // the owner has not asked for one, that wall is a wall.
@@ -87,10 +87,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   // Only the glossy things (floor, frames, rails, benches) are given these surroundings, for their sheen. three.js would also light the matte walls from `scene.environment`, on top of the room's own
   // light, so it is handed to those materials one by one instead. The room in it is kept dim and the skylight bright: it is there for highlights, not to light anything twice.
-  const glossy = [floorMat, frameMat, trackMat, headMat, benchTopMat, benchLegMat];
+  const glossy = [floorMat, frameMats.plain, frameMats.grained, trackMat, headMat, benchTopMat, benchLegMat];
 
-  // The finishes the owner chooses: walls, ceiling, works, floor, frames (`room-finish.ts`).
-  const { floorTone, applyFinish, applyFloor, applyFloorFinish, applyFrames } = roomFinish(base, { glare: () => glareMesh, stale: () => retakePassage() });
+  // The finishes the owner chooses: walls, ceiling, works, floor (`room-finish.ts`).
+  const { floorTone, applyFinish, applyFloor, applyFloorFinish } = roomFinish(base, { glare: () => glareMesh, dress: () => dressWorks(), stale: () => retakePassage() });
 
   // Painted when the ordinary look is next drawn, and never while the photoreal one is: that looks for its reflections itself.
   function paintSurroundings() {
@@ -251,7 +251,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       .multiplyScalar(fall)
       .lerp(toned.copy(seen.uSeenFloor.value).lerp(mirrorWall, 0.4).multiply(look.ceilTint), look.ceilMirror);
     // A single spot throws a harder shadow from the frame's lip than light from all round does.
-    surface.uLip.value.w = 0.3 + 0.35 * look.glow;
+    surface.uLipDark.value = 0.3 + 0.35 * look.glow;
     applyLamps(look);
   }
 
@@ -326,8 +326,10 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       .add(mixing.copy(haloNow).multiplyScalar(powerOf("halo") * LAMP_POWER.halo * 0.12));
     stickerMat.emissiveIntensity = 1;
     stickerMat.emissive.copy(plaqueMat.emissive);
-    frameMat.emissive.set(FRAME_LOOKS[options.frames].colour).multiply(spotTint);
-    frameMat.emissiveIntensity = look.glow * 0.5 * lift;
+    for (const bars of [frameMats.plain, frameMats.grained]) {
+      bars.emissive.copy(spotTint);
+      bars.emissiveIntensity = look.glow * 0.5 * lift;
+    }
     // A work is a photograph, not a lit surface: it is given the share of its light that comes from the room
     // and the share that comes from its spot, counted from what it is with every lamp as it starts out.
     const lit = Math.max(look.glow, 0.12);
@@ -384,7 +386,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // ---------------------------------------------------------------- building the room from the plan
 
   let plan: HangingPlan | null = null;
-  let shown: RoomWork[] = [];
+  let shown: ShownWork[] = [];
   let benches: RoomBench[] = [];
   let photoBenches: RoomBench[] = []; // the photoreal look's own, which the ordinary one does not draw
   let seats = seatsFor(Boolean(setup.light));
@@ -441,10 +443,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     mesh.instanceMatrix.needsUpdate = true;
   }
 
+  /** Tells every work's picture how large it hangs, and what its frame and the owner's choice lay over it. */
+  const dressWorks = () => shown.forEach((work) => dressed(pictureOf(work), work, options.surface));
+
   function build() {
     const { shown: hungNow, items } = hungWorks(setup.works, options);
     shown = hungNow;
-    const frame = FRAMES[options.frames];
+    dressWorks();
     plan = hangingOf(items, options, glazing());
     photoBenches = options.bench === "none" ? [] : benchesOf(plan);
     clearBuild();
@@ -465,7 +470,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     };
     ({ benches, blindRows, floorMesh, overCeiling, slatMap, passagePicture, pictureCamera } = buildShell(kit, plan, { slatMap, passagePicture, pictureCamera }));
     outStale = true;
-    const hung = buildHanging(kit, plan, shown, benches, items, frame);
+    const hung = buildHanging(kit, plan, shown, benches, items);
     ({ glareMesh, stickers, outer, cards } = hung);
     ordinary = cards;
     labels = hung;
@@ -488,7 +493,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     ring: ringMesh,
     options,
     pictures,
-    parts: () => (plan && labels ? { plan, shown, stickers, stickerMap, sign: labels.sign, ink: lookOf(options).ink } : null),
+    parts: () => (plan && labels ? { plan, measures: measuresOf(plan, setup.works, options), shown, stickers, stickerMap, sign: labels.sign, ink: lookOf(options).ink } : null),
     changed: () => invalidate(),
     first,
     fresh: () => madeFrom === 0 && !glassAsked(),
@@ -1719,6 +1724,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     // The same for the colour and finish of the walls, the ceiling and the floor, the works' surface and the glow.
     for (const key of FINISH_KEYS) delete patch[key];
     delete patch.hang;
+    delete patch.workFrames;
     delete patch.atLeast;
     delete patch.side;
     delete patch.plaques;
@@ -1726,14 +1732,15 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     for (const key of [...BLIND_KEYS, ...GARDEN_KEYS]) delete patch[key];
     Object.assign(patch, lampChoices(asked), finishChoices(asked), hangChoices({ hanging: options.hanging, ...asked }), blindChoices(asked), gardenChoices(asked));
     const changed = (key: keyof RoomOptions) => patch[key] !== undefined && patch[key] !== options[key];
+    const relisted = (key: "hang" | "workFrames") => patch[key] !== undefined && JSON.stringify(patch[key]) !== JSON.stringify(options[key]);
     const regarden = GLASS_KEYS.some(changed);
     const reseason = changed("season");
     const remood = changed("mood");
     // A garden asked for the first time has to be fetched: the wall stays a wall until it is here.
     // Another way to hang the works (D1080) hangs them all anew: whoever stood before one stands before it again.
     const rebuild = changed("count") || changed("frames") || changed("passage") || changed("hanging") || (regarden && garden !== null);
-    // The works hung another way (D1068), the roof divided another way, another bench, the details of a real building switched on or off: the room is built again round a visitor who stays where they stand.
-    const rehang = !rebuild && ((patch.hang !== undefined && JSON.stringify(patch.hang) !== JSON.stringify(options.hang)) || changed("atLeast") || changed("side") || changed("plaques") || changed("roof") || changed("bench") || changed("building"));
+    // The works hung another way (D1068) or in other frames of their own, the roof divided another way, another bench, the details of a real building switched on or off: the room is built again round a visitor who stays where they stand.
+    const rehang = !rebuild && (relisted("hang") || relisted("workFrames") || changed("atLeast") || changed("side") || changed("plaques") || changed("roof") || changed("bench") || changed("building"));
     // Another paint, another light, a mirror or another tint for it fades in. A colour set by hand is being
     // dragged: it follows the finger.
     const relight = changed("mood") || changed("walls") || changed("ceiling") || changed("ceilingTint") || changed("skylight");
@@ -1796,7 +1803,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // The rooms built again for other works, other frames, another passage or a garden: the visitor is stood
   // where they were, before the same work or at the door.
   function rebuilt() {
-    applyFrames();
     stopGlide();
     build();
     tuneAsked = true;
@@ -1892,7 +1898,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
 
   resize();
   applyFloor();
-  applyFrames();
   build();
   applyFinish();
   applyLook(lookNow);

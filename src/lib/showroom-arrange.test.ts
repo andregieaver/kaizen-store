@@ -86,7 +86,7 @@ describe("what the page keeps of a hanging", () => {
 
   it("hands an open room a look and the places that change with it in one breath, so it is built once", () => {
     const set = vi.fn();
-    const scene = { room: { set }, works: IDS.map((id) => ({ id })) } as unknown as ArrangeScene;
+    const scene = { room: { set }, works: IDS.map((id) => ({ id })), all: IDS.map((id) => ({ id, size: null, aspect: 0.8 })) } as unknown as ArrangeScene;
     hangRoom(scene, null, { mood: "evening", hanging: "groups" });
     expect(set).toHaveBeenCalledTimes(1);
     expect(set.mock.lastCall![0]).toMatchObject({ mood: "evening", hanging: "groups", hang: IDS.map(() => null), atLeast: 0, side: 0 });
