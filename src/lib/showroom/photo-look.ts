@@ -74,6 +74,7 @@ const SKY: Triple = [1.35, 1.38, 1.365];
 /**
  * The rooms' light was traced under a clear sky without its sun, whose light is blue: a white thing lying under it gives back 0.89, 1 and 1.22 of the three. Under an even white sky it gives back 0.96, 1 and 1.07.
  * With the clear sky's, floor and wall by the glass turned blue where a white sky and yellow trees looked in.
+ * The camera has to know of it (`cameraFor`): it took this mending for a warm light, and by taking that for white made the walls as cold again.
  */
 export const OVERCAST: Triple = [1.076, 0.991, 0.869];
 /**
@@ -103,6 +104,8 @@ export interface PhotoLook {
   lines: Triple;
   lens: Triple;
   white: number;
+  /** Whether its sky is made white (`OVERCAST`). */
+  overcast: boolean;
   bright: number;
   deep: number;
   glow: number;
@@ -155,6 +158,7 @@ export function photoLook(options: RoomOptions): PhotoLook {
     sun: by(sun, SUN),
     clear,
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
+    overcast: white,
     haze: white ? 1 : mood.haze,
     afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),
     bare: typeof mood.seen === "number" ? mood.seen : 1,
@@ -267,7 +271,7 @@ export function cameraFor(options: RoomOptions, look: PhotoLook, there: Felt, ow
   const colours = Object.fromEntries(LAMP_NAMES.map((key) => [`${key}Colour`, LAMPS[key].colour])) as Partial<RoomOptions>;
   const levels = Object.fromEntries(LAMP_NAMES.map((key) => [key, LAMPS[key].level])) as Partial<RoomOptions>;
   const day = look.sun[1] > 0;
-  const felt: Felt = { ...there, sky: plainly("sky", there.sky), sun: plainly("sun", there.sun), strips: day ? plainly("strips", there.strips) : there.strips };
+  const felt: Felt = { ...there, sky: by(plainly("sky", there.sky), look.overcast ? (OVERCAST.map((c) => 1 / c) as Triple) : 1), sun: plainly("sun", there.sun), strips: day ? plainly("strips", there.strips) : there.strips };
   const now = hangsIn(look, felt);
   const plain = hangsIn(photoLook({ ...options, ...colours }), felt);
   const [light, white, start] = [now, plain, hangsIn(photoLook({ ...options, ...colours, ...levels }), felt)].map(brightness);
