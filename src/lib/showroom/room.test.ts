@@ -1,6 +1,8 @@
 import type * as THREE from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { roomHanging } from "../showroom";
+import { hangingOf } from "../showroom-arrange";
 import { arrival, leafOf, lookFrom } from "./arrival";
 import { ordinaryArrival } from "./arrival-ordinary";
 import { HANGING, lensFor } from "./hanging";
@@ -223,5 +225,19 @@ describe("works that are hung another way (D1080)", () => {
     // It did hang elsewhere in between, and came back.
     expect(places[1]).not.toBe(places[0]);
     expect(places[2]).toBe(places[0]);
+  });
+
+  it("move nobody who hangs them from the middle of the room, though a bench stands there", async () => {
+    const room = await opened(1440, 900, 3);
+    room.set({ passage: "none" });
+    const { cx: x, cz: z } = room.plan()!.rooms[0];
+    void room.stand({ x, z, yaw: 0.4, pitch: 0 }, { instant: true });
+    const before = seen(room);
+    const { y } = room.plan()!.placements[0];
+    const ids = ["a", "b", "c"];
+    const { hang, ...sizes } = roomHanging(hangingOf(room.plan()!, ids, [1, 1, 1]), ids);
+    room.set({ ...sizes, hang: hang.map((one) => one?.pin ? { pin: { ...one.pin, y: one.pin.y + 0.2 } } : one) });
+    expect(room.plan()!.placements[0].y).toBeCloseTo(y + 0.2, 2);
+    expect(seen(room)).toEqual(before);
   });
 });
