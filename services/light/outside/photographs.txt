@@ -11,7 +11,8 @@ PavingStones112  ambientCG                           https://ambientcg.com/get?f
 LeafSet030       ambientCG                           https://ambientcg.com/get?file=LeafSet030_2K-PNG.zip       51a10e96bbf06a508a8252f20725ec30  red oak leaves
 LeafSet012       ambientCG                           https://ambientcg.com/get?file=LeafSet012_2K-PNG.zip       a4d8f7638ae7b91a4306f63be4d32386  oak leaves
 LeafSet015       ambientCG                           https://ambientcg.com/get?file=LeafSet015_2K-PNG.zip       809617445ff14a1ad25e3167a3a20698  beech leaves
-grass_medium_01  Rob Tuytel, Rico Cilliers           https://polyhaven.com/a/grass_medium_01                    (its 1k textures)                 the tufts at the kerb
+grass_medium_01  Rob Tuytel, Rico Cilliers           https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/grass_medium_01/grass_medium_01_diff_1k.jpg   6b18ed50d776fd20c1304d9994bd764e  the tufts at the kerb
+grass_medium_01  the same scan: what is blade        https://dl.polyhaven.org/file/ph-assets/Models/png/1k/grass_medium_01/grass_medium_01_alpha_1k.png  6b5b251ef1ca9a69ab9f49def66d758a
 #
 # The part of a panorama that is seen, light as it is; then the four files of a garden (colour.avif, behind.avif, mattes.webp, shape.bin):
 #   python3 -I cut.py <the .hdr> <straight out> <mirrored> 4096 1536 <folder>/light.npy
