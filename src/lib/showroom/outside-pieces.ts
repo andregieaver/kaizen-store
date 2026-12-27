@@ -23,11 +23,11 @@ const YEAR: Record<SeasonKey, Partial<Record<Ground, Triple>>> = {
 };
 
 /**
- * The photographed places: the slabs before the glass, the lawn past them, and what stands round it, so far off and so high. An autumn wood lets
- * the sky through between its leaves: measured on the photograph beside its lawn, it is as bright as that up to 8 degrees, more than twice as bright up to 16, and sky above 20. A lawn full of leaves throws back more red than green; the court's limes are cut like a hedge, with a college's brick over them.
+ * The photographed places: the slabs before the glass, the lawn past them, and what stands round it, so far off and so high. An autumn wood keeps most of its light
+ * to itself, and a lawn full of leaves throws back more red than green; the court's limes are cut like a hedge, with a college's brick over them.
  */
 const PLACES: Record<Exclude<OutsideKey, "drawn">, { slabs: Triple; lawn: Triple; stands: { far: number; from: number; to: number; colour: Triple }[] }> = {
-  lawn: { slabs: [0.3, 0.29, 0.26], lawn: [0.16, 0.15, 0.055], stands: [{ far: 24, from: 0, to: 10.5, colour: [0.28, 0.26, 0.2] }] },
+  lawn: { slabs: [0.3, 0.29, 0.26], lawn: [0.16, 0.15, 0.055], stands: [{ far: 24, from: 0, to: 15, colour: [0.07, 0.075, 0.03] }] },
   court: { slabs: [0.42, 0.39, 0.34], lawn: [0.11, 0.15, 0.045], stands: [{ far: 22, from: 0, to: 5.5, colour: [0.05, 0.085, 0.025] }, { far: 34, from: 0, to: 9, colour: [0.24, 0.17, 0.12] }] },
 };
 /** How far the slabs reach out from the glass, and how far under the floor they and the lawn lie (`photographed/outdoors.ts`). */

@@ -12,8 +12,6 @@ import { majorAmount } from "@/lib/shop-events";
 import { marketPath } from "@/lib/paths";
 import { plaquePrice, resized, sizeWords, type ShowroomSet, type ShowroomWork } from "@/lib/showroom";
 import { borrowedWorks, showroomList } from "@/lib/showroom-choices";
-import { suitedFrames } from "@/lib/showroom-frames";
-import type { Made } from "@/lib/showroom/made";
 import { showroomText } from "@/lib/showroom-text";
 import { featureOn } from "@/lib/store-features";
 
@@ -125,12 +123,8 @@ export async function showroomHung(block: ShowroomBlock, place: GridPlace) {
     pictured.map((item) => item.id),
   );
   const pictures = facts.open ? pictured.flatMap((item) => workOf(item, facts, tagged, m, s, data.locale) ?? []) : [];
-  // A photoreal room (D1080) is worked out beforehand, so every picture's shape is known here and not first in the browser; and so are frames that are cut for each work.
-  const suited = block.look?.frames === "suited";
-  const shaped = block.look?.photo || suited ? await shapedWorks(store.id, pictures) : pictures;
-  // What the works are made of stays here: the page of every visitor would carry it, and only who changes the look needs it (`showroomMade()`).
-  const frames = suitedFrames(block.look, suited ? shaped.map((work) => ({ ...work, made: facts.made[work.id] })) : [], block.sideCm);
-  const works = suited ? shaped.map((work) => ({ ...work, frame: frames[work.id] })) : shaped;
+  // A photoreal room (D1080) is worked out beforehand, so every picture's shape is known here and not first in the browser.
+  const works = block.look?.photo ? await shapedWorks(store.id, pictures) : pictures;
   const sized = works.every((work) => work.size !== null && !resized(block.hang, work.id));
   // The bundles that sell its works together (D1078), as the catalogue's cards say them: one not offered in this market is not among them.
   // Kaizena Flow's own page sells nothing, so it offers none.
@@ -152,13 +146,7 @@ export async function showroomHung(block: ShowroomBlock, place: GridPlace) {
       ...(tagged ? { sku: set.tagId } : {}),
     }),
   );
-  return { store, own, list, data, m, s, pictured, tagged, works, sized, sets, setCards: offered.map(({ card }) => card), made: facts.made };
-}
-
-/** What a showroom's works are made of (D1080), by product id, for the person who may change its look: *Customise* shows them the frame that suits each work before anything is saved. */
-export async function showroomMade(block: ShowroomBlock, place: GridPlace): Promise<Record<string, Made>> {
-  const home = await showroomHome(block, place);
-  return (await showroomHung(block, home ? { pageId: place.pageId, owner: null, lang: home.lang } : place))?.made ?? {};
+  return { store, own, list, data, m, s, pictured, tagged, works, sized, sets, setCards: offered.map(({ card }) => card) };
 }
 
 /** The room's words in the page's language: the showroom's own, and the site's for a product's link, the cart and Add to cart. */

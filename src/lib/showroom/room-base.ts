@@ -199,11 +199,13 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
       .replace("#include <common>", `#include <common>\nvarying vec3 vSunAt;\nvarying vec3 vSunFace;\n${ROOF_PARS}`)
       .replace("#include <aomap_fragment>", `#include <aomap_fragment>\n${SUN_ON}`);
   }
-  // What is the same of every work's surface (its own is `dressed()` in `pictures.ts`): the sides of a canvas,
-  // how dark the shade of a frame's lip is, the sheen of its spot, and how far the eye has opened up.
+  // A work's surface, the same for every work: the glass or the canvas, the shade of the frame's lip, the
+  // sheen of its spot, and how far the eye has opened up.
   const surface = {
+    uGlass: { value: new THREE.Vector2(0, 0) },
+    uCanvas: { value: 0 },
     uEdge: { value: new THREE.Vector4(0, 0, 0, 0) }, // the colour a canvas's sides are painted, and (w) whether they are
-    uLipDark: { value: 0.4 },
+    uLip: { value: new THREE.Vector4(0.012, 0.004, 0.003, 0.4) },
     uSheen: { value: new THREE.Color(0, 0, 0) },
     uWorkGain: { value: 1 },
     uWorkOn: { value: 1 },
@@ -309,7 +311,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   };
   const glassMat = new THREE.ShaderMaterial({ uniforms: { ...seen, ...skyGlass }, vertexShader: GLASS_VERTEX, fragmentShader: GLASS_FRAGMENT });
   // The lamp rails and the spots, a skylight's glazing bars, a frame's bars and a mount, and what stands in a window on the garden (`materials.ts`).
-  const { trackMat, headGlow, headMat, barMat, frameMats, mountMat } = fittingMaterials(lamp.uStrip, sunlit, { uBarSky: skyWell, uRoofSun: roof.uRoofSun, uRoofSunWay: roof.uRoofSunWay }, grainMap);
+  const { trackMat, headGlow, headMat, barMat, frameMat, frameJoint, mountMat } = fittingMaterials(lamp.uStrip, sunlit, { uBarSky: skyWell, uRoofSun: roof.uRoofSun, uRoofSunWay: roof.uRoofSunWay });
   const { glassEdgeMat, blindMat, cornerBlindMat, cornerTurn, railMat, wandShape } = windowMaterials(win);
   const plaqueMat = new THREE.MeshLambertMaterial({ emissive: "#ffffff", emissiveIntensity: 0 });
   plaqueMat.onBeforeCompile = sunlit;
@@ -400,7 +402,7 @@ export function roomBase(canvas: HTMLCanvasElement, setup: RoomSetup) {
   aroundGlass.rotation.x = Math.PI / 2;
   around.add(aroundBox, aroundGlass);
 
-  return { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, cornerTurn, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBoxes, gapBox, inView, seenThrough, sharp, textureOf, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, wallMaterial, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, glassMat, barMat, trackMat, headGlow, headMat, frameMats, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, glareMat, benchLegMat, letterMat, ringMat, stripMat, slatMat, pictureOptions, lacquer, lacquerMat, lacquerMatBelow, shadowStrength, shadowShare, shadowMat, unitPlane, unitBox, headShape, ringMesh, pmrem, around, aroundMats, aroundBox, aroundGlass };
+  return { options, renderer, scene, camera, hemisphere, shell, hanging, below, mirror, mirrorWall, roomDark, overhead, underfoot, beyond, mirrorSize, blindParts, cornerBlindParts, cornerBlindMat, cornerTurn, roomGlowFull, cornerBoxes, glassVeil, roomGlow, windowBoxes, gapBox, inView, seenThrough, sharp, textureOf, unpainted, plasterMap, grainMap, plankMap, detailMap, ringMap, floorMaps, lamp, blind, seen, win, roof, surface, ceil, wallMats, wallMaterial, skyWell, ceilingMat, floorMat, gloss, mirrorOn, floorLook, floorCloud, skyGlass, glassMat, barMat, trackMat, headGlow, headMat, frameMat, frameJoint, mountMat, glassEdgeMat, blindMat, railMat, wandShape, plaqueMat, stickerPicture, stickerMap, stickerMat, benchTopMat, revealMat, lidMat, glare, glareMat, benchLegMat, letterMat, ringMat, stripMat, slatMat, pictureOptions, lacquer, lacquerMat, lacquerMatBelow, shadowStrength, shadowShare, shadowMat, unitPlane, unitBox, headShape, ringMesh, pmrem, around, aroundMats, aroundBox, aroundGlass };
 }
 /** What a room is made of, by name. */
 export type RoomBase = ReturnType<typeof roomBase>;

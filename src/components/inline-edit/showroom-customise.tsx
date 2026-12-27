@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 
 import { hasSessionCookie } from "@/lib/admin-return";
 import { forgetEditPass, grantUrl, rememberEditAim, showroomAim } from "@/lib/edit-link";
-import { hangKey, hangRoom, toldOf, type ArrangeScene } from "@/lib/showroom-arrange";
+import { hangKey, hangRoom, type ArrangeScene } from "@/lib/showroom-arrange";
 import {
   fillWords,
   blindsHang,
@@ -52,9 +52,7 @@ import {
   type ShowroomHangingName,
   type ShowroomLook,
 } from "@/lib/showroom-choices";
-import { suitedFrames } from "@/lib/showroom-frames";
 import type { ShowroomLiveWords } from "@/lib/showroom-live-words";
-import type { Made } from "@/lib/showroom/made";
 import type { LightState } from "@/lib/showroom/options";
 
 import { STAFF_EVENT } from "../back-to-admin";
@@ -85,7 +83,7 @@ export type ShowroomCustomiseProps = {
   /** Where the chip goes: beside Leave, at the top of the room. */
   chips: HTMLElement | null;
   /** The look as it is being chosen: the room is set to it at once. */
-  onLook: (look: ShowroomLook, frames: ReturnType<typeof suitedFrames>) => void;
+  onLook: (look: ShowroomLook) => void;
   /** How the light of its photoreal look stands (D1080), and what shows the look on a device that is too weak for it. */
   light: LightState;
   onLightAnyway: () => void;
@@ -100,7 +98,7 @@ export type ShowroomCustomiseProps = {
 const ENDPOINT = "/api/platform/editor/showroom";
 
 type Answer =
-  | { ok: true; look: ShowroomLook; hang: ShowroomHanging | null; rev: string; words: ShowroomLiveWords; /** What the works are made of, for the frames that suit them. */ made?: Record<string, Made> }
+  | { ok: true; look: ShowroomLook; hang: ShowroomHanging | null; rev: string; words: ShowroomLiveWords }
   | { ok: false; code?: string; message?: string; words?: ShowroomLiveWords };
 type Saved = { ok: true; look: ShowroomLook; hang: ShowroomHanging | null; rev: string; draftKept: boolean } | { ok: false; message?: string };
 
@@ -308,19 +306,15 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   const [view, setView] = useState<"room" | "works">("room");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "done" | "problem"; text: string } | null>(null);
-  const { store, page, block, market } = at;
-  // What the works are made of, which comes with the answer and is needed in the same breath: the look as saved is shown at once.
-  const made = useRef<Record<string, Made>>({});
-  /** The room in a look, with the frame that suits each work where the look asks for that (D1080). */
-  const wear = (next: ShowroomLook) => onLook(next, scene ? suitedFrames(next, toldOf(scene, made.current).all, scene.sideCm) : {});
+  const { store, page, block } = at;
   /** The room hung as a hanging says (and in the look that changes with it), and that hanging kept as the one being chosen. */
   const rehang = (next: ShowroomHanging | null, worn?: ShowroomLook) => {
-    if (scene) hangRoom(toldOf(scene, made.current), next, worn);
+    if (scene) hangRoom(scene, next, worn);
     setHangState(next);
     onHang(next);
   };
   const show = useEffectEvent((next: ShowroomLook, hung: ShowroomHanging | null) => {
-    wear(next);
+    onLook(next);
     rehang(hung);
   });
 
@@ -328,7 +322,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   useEffect(() => {
     if (staff !== "ask") return;
     const controller = new AbortController();
-    const query = new URLSearchParams({ page, block, ...(store ? { store } : {}), ...(market ? { market } : {}) });
+    const query = new URLSearchParams({ page, block, ...(store ? { store } : {}) });
     fetch(`${ENDPOINT}?${query}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response): Promise<Answer> => {
         const body = (await response.json().catch(() => null)) as Answer | null;
@@ -337,7 +331,6 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
       .then((body) => {
         setAnswer(body);
         if (body.ok) {
-          made.current = body.made ?? {};
           setSaved(body.look);
           setRev(body.rev);
           setLookState(body.look);
@@ -352,7 +345,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [staff, store, page, block, market]);
+  }, [staff, store, page, block]);
 
   const words = answer?.words ?? null;
   const shown = open && words !== null;
@@ -412,7 +405,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
     setAsked(null);
     setLookState(clean);
     setNotice(null);
-    wear(clean);
+    onLook(clean);
   };
   const change = (patch: Partial<ShowroomLook>) => setLook({ ...look, ...patch });
 
@@ -431,7 +424,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
         setSaved(body.look);
         setRev(body.rev);
         setLookState(body.look);
-        wear(body.look);
+        onLook(body.look);
         setSavedHang(body.hang);
         rehang(body.hang);
         setLetGo(null);
@@ -489,8 +482,8 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
               ? "other"
               : "working";
   // A canvas's sides (D1076) are a choice while a work hangs without a frame: every work in a room without frames, else a product that
-  // comes unframed (the open room knows), or one that suits no frame. One already made stays in reach.
-  const canvasHangs = look.frames === "canvas" || look.frames === "suited" || look.canvasEdge !== undefined || !scene || scene.works.some((work) => work.bare);
+  // comes unframed (the open room knows). One already made stays in reach.
+  const canvasHangs = look.frames === "canvas" || look.canvasEdge !== undefined || !scene || scene.works.some((work) => work.bare);
 
   return (
     <>
@@ -639,7 +632,6 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
 
                 <Part name="frames" title={w.frames}>
                   <Choices quiet legend={w.frames} name="frames" options={SHOWROOM_FRAMES.map((value) => ({ value, label: w.frameKinds[value] }))} {...named("frames", "black")} />
-                  {look.frames === "suited" && <p>{w.framesHint}</p>}
                   {/* A canvas without a frame has no glass to choose (D1074). */}
                   {look.frames !== "canvas" && (
                     <>

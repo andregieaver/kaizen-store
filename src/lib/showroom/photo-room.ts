@@ -7,20 +7,18 @@ import * as THREE from "three";
 import type { HangingPlan } from "./hanging";
 import { labelsCome, typeHere } from "./label-type";
 import { PHOTO_BASE } from "./options";
-import type { LightState, Pair, Picture, RoomOptions, ShownWork, Triple } from "./options";
+import type { LightState, Pair, Picture, RoomOptions, RoomWork, Triple } from "./options";
 import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
+import { saysFlat, saysPainted } from "./pictures";
 import { hasCard } from "./room-timed";
-import { saysFlat, saysPainted } from "./said";
 import type { HungBox } from "./solid";
 import { lettering, plaques, printed } from "./textures";
 import type { Fonts } from "./textures";
 
 export interface PhotoParts {
   plan: HangingPlan;
-  /** What the showroom's own numbers come from (`measuresOf()`). */
-  measures: readonly number[];
-  shown: readonly ShownWork[];
+  shown: readonly RoomWork[];
   stickers: THREE.InstancedMesh | null;
   stickerMap: THREE.Texture | null;
   sign: THREE.Mesh | null;
@@ -122,12 +120,14 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   }
 
   function tell(next: LightState) {
-    const fresh = next !== state, known = due && next !== "coming";
+    const fresh = next !== state;
     state = next;
-    // Whoever is told may ask at once whether the look is still to come, and nobody tells them again.
-    if (known) [due, leads] = [false, 0];
     if (fresh) room.told?.(next);
-    if (known) room.settled();
+    if (due && next !== "coming") {
+      due = false;
+      leads = 0;
+      room.settled();
+    }
   }
   function take(next: boolean) {
     if (next !== on) {
@@ -162,8 +162,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       held.photo.build(
         {
           plan: parts.plan,
-          measures: parts.measures,
-          works: parts.shown.map((work, i) => ({ key: work.key, frame: work.frame, flat: saysFlat([work.title, ...work.lines]), oil: saysPainted([work.title, ...work.lines]), cell: cells[i] })),
+          works: parts.shown.map((work, i) => ({ key: work.key, bare: work.bare === true, flat: saysFlat([work.title, ...work.lines]), oil: saysPainted([work.title, ...work.lines]), cell: cells[i] })),
           boxes,
           plaques: canvas,
           sticker: parts.stickers && parts.stickerMap ? { mesh: parts.stickers, map: parts.stickerMap } : null,
@@ -201,7 +200,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, options: room.options, sharp: room.sharp, phone, calm: room.calm, moves: room.moves, changed: room.changed, first, leads: leading, garden: look.glazed(room.options) ? room.garden : null, again: on });
     coming = photo;
     const fits = ({ plan, shown }: PhotoParts) => {
-      const things = solid.solidRoom(plan, shown, room.options);
+      const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
+      const things = solid.solidRoom(plan, works, room.options);
       return photo.fits(map.litRoom(things)) ? things.works : null;
     };
     // Before its long programs are begun it is found out whether the light is this room's, and whether the look can be there soon: where not, the ordinary one goes first after all.
@@ -325,10 +325,6 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     led: () => leads > 0,
     /** Whether programs of the look are still being made: before it is on, and then those for what the room mirrors and for its pictures at rest. */
     making: () => due || state === "coming" || (on && held!.photo.making()),
-    /**
-     * Whether it draws the room, or may soon. `windows`: whether the room has all its glass by now. Until it has a garden its windows are walls, and its light seems another room's: that is not known before.
-     */
-    comes: (windows: boolean) => due || on || state === "coming" || (state === "other" && !windows),
     /** The paints or the lamps have changed. `lamps`: only those. */
     changed(lamps: boolean, dragged: boolean) {
       customising ||= dragged;

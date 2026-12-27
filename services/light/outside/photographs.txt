@@ -4,7 +4,7 @@
 tiergarten        Greg Zaal       https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/16k%2B/tiergarten_16k.hdr        7db258bc06eb3bdb6276a8d8e6d90467  -74 0  park.py  (lawn)
 quadrangle_sunny  Savva Zakharov  https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/16k%2B/quadrangle_sunny_16k.hdr  9e88650aaa190d723a34d7f1ee3812e4  81  1  quad.py  (court)
 #
-# The sky in the court: sky.py <folder>, on the finished WebP files. Its behind.webp is one small picture nobody sees: nothing lies behind its limes (quad.py).
+# The sky in the court: gap.py <folder>, then sky.py <folder>, on the finished WebP files.
 #
 # Scans: name there, who made it, file, md5
 PavingStones112  ambientCG                           https://ambientcg.com/get?file=PavingStones112_2K-JPG.zip  d0e63a32e96d8304cd952fb83ac404ae  the slabs
