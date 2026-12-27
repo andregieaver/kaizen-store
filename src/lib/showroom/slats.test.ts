@@ -4,8 +4,9 @@ import { FRAMES, outerSize, planHanging } from "./hanging";
 import type { Pair, Triple } from "./options";
 import { farSlats } from "./rays";
 import { litRoom } from "./light-map";
-import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { asHung, JOINT, OFF, ownSlats, PANEL, PARTS, slatsAmong } from "./slats";
+import { HALVES } from "./glsl/flanks";
+import { FLANK_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
+import { asHung, flanksOf, JOINT, OFF, ownSlats, PANEL, PARTS, slatsAmong } from "./slats";
 import { JAMB, SKIRT, SLAT, SLOT, solidRoom } from "./solid";
 import type { Sheet } from "./solid";
 
@@ -267,6 +268,42 @@ describe("the passage's oak slats", () => {
     // A dot is a millimetre broad from as far off as the passage lets one stand, and two from the rooms.
     expect(0.001 / (least + more)).toBeLessThan(whole);
     expect(0.0035 / (least + more)).toBeGreaterThan(gone);
+  });
+
+  it("have flanks whose light goes on over half their height without the step it was traced with, and keeps what their fronts have there too", () => {
+    // The shader's own words, with one number for a colour.
+    const words = /vec3 evened\([^)]*\) \{([\s\S]+?)\n\}/.exec(FLANK_FRAGMENT)![1].replace("vec3 off", "let off").replace(/vec3\(/, "(");
+    const smoothstep = (a: number, b: number, v: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (v - a) / (b - a)))), clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+    const evened = new Function("clamp", "pow", "smoothstep", "under", "over", "frontUnder", "frontOver", "up", words).bind(null, clamp, Math.pow, smoothstep) as (...given: number[]) => number;
+    for (const [falls, step] of [[0, 0.25], [0, 4], [1.5, 2.5], [-0.8, 0.8], [2, 1]]) {
+      // A front's light that rises evenly, and a flank's that has a third of it and the step, which the smoothing drew out over a few samples.
+      const front = (up: number) => 0.1 * Math.exp(falls * up), flank = (up: number) => (front(up) / 3) * step ** smoothstep(HALVES.from, HALVES.to, up);
+      const mended = Array.from({ length: 201 }, (_, i) => i / 200).map((up) => flank(up) * evened(flank(HALVES.under), flank(HALVES.over), front(HALVES.under), front(HALVES.over), up));
+      mended.forEach((v, i) => expect(v / front(i / 200)).toBeCloseTo((step ** 0.5) / 3, 2));
+    }
+  });
+
+  it("have flanks that are read on the sheet of light where they lie, each beside its own front, and no jamb among them", () => {
+    const lit = litRoom(roomWith("slats").solid), side = lit.size, oak = lit.pieces.filter(({ stuff }) => stuff === "slat"), { position, own, front, up } = flanksOf(lit.pieces, side), count = slatsAmong(oak);
+    expect(up).toHaveLength((count - 2) * 4 * 6);
+    // Where in the room a place on a piece's samples is.
+    const placeOn = ({ o, u, v, rect }: (typeof oak)[number], x: number, y: number) => [0, 1, 2].map((c) => o[c] + (u[c] * (x * side - rect![0] - 0.5)) / (rect![2] - 1) + (v[c] * (y * side - rect![1] - 0.5)) / (rect![3] - 1)) as Triple;
+    const flanks = oak.slice(PARTS, (count - 1) * PARTS).flatMap((piece, i) => (i % 3 ? [{ piece, face: oak[PARTS + i - (i % 3)] }] : []));
+    flanks.forEach(({ piece, face }, i) => {
+      expect(Math.abs(piece.u[2]) + Math.abs(piece.v[2])).toBeLessThan(1e-9);
+      for (let corner = 6 * i; corner < 6 * i + 6; corner += 5) {
+        const [x, y] = [0, 1].map((c) => (position[3 * corner + c] + 1) / 2), here = placeOn(piece, x, y);
+        expect(here[1]).toBeCloseTo(SLAT.clear + up[corner] * (face.u[1] + face.v[1] < 0 ? -1 : 1) * (face.u[1] + face.v[1]), 3);
+        [HALVES.under, HALVES.over].forEach((share, k) => {
+          const [mine, its] = [placeOn(piece, own[4 * corner + 2 * k], own[4 * corner + 2 * k + 1]), placeOn(face, front[4 * corner + 2 * k], front[4 * corner + 2 * k + 1])];
+          const high = SLAT.clear + share * Math.abs(face.u[1] + face.v[1]);
+          expect([mine[1], its[1]]).toEqual([expect.closeTo(high, 3), expect.closeTo(high, 3)]);
+          // The same column of the flank, and the middle of the front.
+          expect(mine[0]).toBeCloseTo(here[0], 4);
+          expect(its[2]).toBeCloseTo(face.o[2] + (face.u[2] + face.v[2]) / 2, 3);
+        });
+      }
+    });
   });
 
   it("have knots no larger than a pea on their faces, and between them screws that a gap has room for", () => {

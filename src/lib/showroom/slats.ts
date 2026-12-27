@@ -3,6 +3,8 @@
 // like the one beside it. What is each slat's own is worked out here once, so that the same slat looks the same from near, from afar, in a mirror and to every visitor.
 
 import type { Pair, Triple } from "./options";
+import { HALVES } from "./glsl/flanks";
+import type { Piece } from "./light-map";
 import { add, SLAT, times } from "./solid";
 import type { Sheet } from "./solid";
 
@@ -114,4 +116,33 @@ export function asHung<P extends Pick<Sheet, "stuff" | "o" | "u" | "v">>(pieces:
     const o = placed(piece.o), beside = (edge: Triple) => add(placed(add(piece.o, edge)), times(o, -1));
     return { ...piece, o, u: beside(piece.u), v: beside(piece.v) };
   });
+}
+
+/**
+ * The flanks of the slats as they lie on a sheet of light `side` samples wide, for `FLANK_VERTEX`: two triangles for each. Of every corner: where its column of the flank is read under the middle and over it, the
+ * same on the slat's front, and how far up the slat it lies. The jambs are deeper, and their light has no step.
+ */
+export function flanksOf(pieces: readonly Pick<Piece, "stuff" | "u" | "v" | "rect">[], side: number) {
+  const oak = pieces.filter(({ stuff }) => stuff === "slat"), count = slatsAmong(oak);
+  const position: number[] = [], own: number[] = [], front: number[] = [], up: number[] = [];
+  // From the floor up: along which edge of its rectangle a piece runs so, and from which end. The outermost samples lie on a piece's edges, half a sample inside.
+  const runs = ({ u, v, rect }: (typeof oak)[number]) => {
+    const long_ = Math.abs(u[1]) > Math.abs(v[1]), [x, y, w, h] = rect!, back = (long_ ? u[1] : v[1]) < 0, [from, many] = long_ ? [x, w] : [y, h];
+    return { long_, x, y, w, h, at: (share: number) => (from + 0.5 + (back ? 1 - share : share) * (many - 1)) / side, share: (place: number) => ((s) => (back ? 1 - s : s))((place - from - 0.5) / (many - 1)) };
+  };
+  for (let i = PARTS; i < (count - 1) * PARTS; i += 1) {
+    if (i % 3 === 0 || !oak[i].rect) continue;
+    const flank = runs(oak[i]), face = runs(oak[i - (i % 3)]), { x, y, w, h, long_ } = flank;
+    const middle = (face.long_ ? face.y + face.h / 2 : face.x + face.w / 2) / side;
+    for (const [a, b] of [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]]) {
+      const [px, py] = [x + a * w, y + b * h];
+      position.push((2 * px) / side - 1, (2 * py) / side - 1, 0);
+      for (const share of [HALVES.under, HALVES.over]) {
+        own.push(...(long_ ? [flank.at(share), py / side] : [px / side, flank.at(share)]));
+        front.push(...(face.long_ ? [face.at(share), middle] : [middle, face.at(share)]));
+      }
+      up.push(flank.share(long_ ? px : py));
+    }
+  }
+  return { position: new Float32Array(position), own: new Float32Array(own), front: new Float32Array(front), up: new Float32Array(up) };
 }

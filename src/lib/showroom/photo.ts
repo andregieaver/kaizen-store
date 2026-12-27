@@ -48,6 +48,7 @@ import { roofSky, strays, straysIn, sunBy } from "./photo-sky";
 import { fence, kitsOf, programsOf } from "./programs";
 import { FAR_ROWS, farSlats, RAY_WIDTH, raysOf } from "./rays";
 import { cardName } from "./room-timed";
+import { flanksOf } from "./slats";
 import { outerCorners, trianglesOf } from "./seams";
 import { SHINES, signOf } from "./signs";
 import { breaksOf, BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
@@ -356,6 +357,20 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   );
   /** The sign over the service door is lit from within: what it has of that, and the wall close round it, is added to the sheet as well. */
   const sign = adding(pass(S.SIGN_FRAGMENT, { uShines: { value: 0 }, uSign: { value: new THREE.Vector3() }, uAlong: { value: new THREE.Vector3() } }, S.MIX_VERTEX));
+  /** The flanks of a passage's slats, whose light was traced with a step at half their height. */
+  const flanks = adding(pass(S.FLANK_FRAGMENT, { uLow: mix.uniforms.uLow, uFull: mix.uniforms.uFull, uWeight: { value: new THREE.Vector3() }, uSuns: mix.uniforms.uSuns }, S.FLANK_VERTEX));
+  let flanked: THREE.BufferGeometry | null = null;
+  /** Evens one kind of light there, which lies on the sheet with that weight. */
+  function evenFlanks(weight: Triple) {
+    if (!flanked) {
+      const drawn = flanksOf(traced!.pieces, mixed!.width);
+      flanked = keep(new THREE.BufferGeometry());
+      for (const [name, n] of [["position", 3], ["own", 4], ["front", 4], ["up", 1]] as const) flanked.setAttribute(name, new THREE.BufferAttribute(drawn[name], n));
+    }
+    if (!flanked.attributes.position.count) return;
+    flanks.uniforms.uWeight.value.set(...weight);
+    run(flanks, mixed, false, flanked);
+  }
   const corrections = new Map<LightName | "round" | "round in the sun" | "sign", THREE.BufferGeometry>();
   /** What of the room is drawn on a light's sheet once more, by itself: some of the light is taken back there, or other light put in its place. */
   function correct(name: LightName | "round" | "round in the sun" | "sign", drawing: () => ReturnType<typeof squaresOf>, by = mix) {
@@ -432,6 +447,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         correct(name, () => squaresOf(cells, side));
         uRun.value.set(0, 0, 0);
       }
+      evenFlanks(onSheet(name, name === beside ? passage : lights[name], setup.felt[name]));
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
     });
     const shone = signOf(traced!.pieces);
@@ -1485,7 +1501,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
   const begun = setup.leads() ? Promise.resolve() : setup.first;
-  const passes = begun.then(() => programs.make([mix, sign, worn.material, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = begun.then(() => programs.make([mix, sign, flanks, worn.material, plaster, cloudy, nearMaterial, laidOut, spread, gather, film, half, wider, glare, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
     const since = performance.now();
