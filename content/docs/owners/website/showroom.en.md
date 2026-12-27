@@ -108,6 +108,15 @@ corner windows, or both the same. The garden outside is one garden: it lies alon
 With any of them you choose the **season in the garden**. Works that hung where the glass now is move to the walls that are left.
 Under **Ceiling**, the **glass in the roof** is clear, or tinted to keep most of the sun out.
 
+With **Photoreal** on you also choose what is **behind the glass**:
+
+- **Drawn garden**: the living garden, in the season you pick, with its birds and its pool.
+- **Lawn in autumn**: a photograph of a park with old oaks under a white sky. No sun comes into the room.
+- **Courtyard in the sun**: a photograph of a courtyard with clipped trees and the first fallen leaves.
+
+A photograph has its own season. In it the trees near the glass and the grass move in the wind; there are no birds. In the evening
+and under spotlights it lies in dusk or in the dark. Save the room after choosing: its light is worked out again for the new garden.
+
 You can set the same from inside the room on your own site: signed in to the admin, open the room and press **Customise**.
 
 ## Sell from it

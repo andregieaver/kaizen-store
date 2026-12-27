@@ -142,6 +142,11 @@ export const showroomSettingsEn = {
   },
   season: "Season in the garden",
   seasons: { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" },
+  // What lies behind the glass (D1080): the photographs are the photoreal look's alone.
+  outside: "Behind the glass",
+  outsides: { drawn: "Drawn garden", lawn: "Lawn in autumn", court: "Courtyard in the sun" },
+  outsideHint: "The lawn and the courtyard are photographs of real places. The leaves move in the wind; there are no birds, and the season is the photograph's own.",
+  outsideOff: "With Photoreal on, you can have a photographed garden outside instead.",
   blinds: "Blinds",
   blindsOn: "Vertical blinds at the window wall",
   blindTurn: "Blinds: how far shut",

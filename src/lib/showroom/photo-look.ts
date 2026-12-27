@@ -130,14 +130,16 @@ export function photoLook(options: RoomOptions): PhotoLook {
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
   const passage = options.passage === "slats" ? lamp("strips", mood.passage) : options.passage === "black" ? lamp("strips", [0, mood.lamps.strips[1]]) : strips;
   const sky = by(by(mood.sky, tone), roof.pass);
-  const sun = by(by(mood.sun, tone), roof.sun);
+  // Behind the glass may be a photograph taken under an even white sky (`photographed/`): the roof has that sky too, and no sun comes in. Not quite none, or it would be taken for night.
+  const white = options.outside === "lawn" && mood.sun[1] > 0 && glazed(options);
+  const sun = by(by(by(mood.sun, tone), roof.sun), white ? 1e-6 : 1);
   return {
     lights: { sky, sun: by(sun, THROWN), spots, strips, halo },
     passage,
     beside: options.passage === "slats" ? "halo" : "strips",
     sun: by(sun, SUN),
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
-    haze: mood.haze,
+    haze: white ? 1 : mood.haze,
     afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),
     bare: typeof mood.seen === "number" ? mood.seen : 1,
     strip: [by(strips, 60), by(passage, 60)],

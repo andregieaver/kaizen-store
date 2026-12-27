@@ -22,7 +22,11 @@ vec3 askew(vec3 p, vec3 n, bool outer) {
 }
 `;
 
+/** By day the sun gives far more than this; less means that the sky is one even white (`photoLook`). */
+const NO_SUN = "0.001";
+
 const LATE = /* glsl */ `
+vec3 whiteSky(vec3 d) { return uSkyLit * (0.88 + 0.16 * max(d.y, 0.0)); }
 // After sunset: deepest straight up, twice as light at the slant a visitor sees most of it, violet lower down all round, and what is left of the day where the sun went. toGlow: how near to that a look goes, from 0 to 1. The sun
 // went on to the left since the day's pictures, so a room seen from its near end has the roof's one side darker than the other.
 float toGlow(vec3 d) { float to = 0.5 + 0.5 * dot(normalize(d.xz + 1e-4), vec2(-0.94, -0.34)); return to * to; }
@@ -36,6 +40,7 @@ export const SKY = /* glsl */ `${LATE}
 // The sky's light by the way it comes from, without its clouds' edges: by day a disc round the point straight up, in stops.
 vec3 skyAt(vec3 d) {
   if (uSunLit.g <= 0.0) return lateSky(d);
+  if (uSunLit.g < ${NO_SUN}) return whiteSky(d);
   vec2 at = normalize(d.xz + 1e-5) * min(acos(clamp(d.y, 0.0, 1.0)) * ${f((SKY_SIDE / 2 - 0.5) / SKY_WIDE)}, ${f(SKY_SIDE / 2 - 0.5)});
   return exp2(textureLod(uSkyLow, (at + vec2(${f(SKY_SIDE / 2)}, ${f(SHARED[1] - SKY_SIDE / 2)})) / vec2(${f(SHARED[0])}, ${f(SHARED[1])}), 0.0).rgb) * uSkyLit;
 }
@@ -92,6 +97,7 @@ float givesBack(float c) { float a = 1.0 - clamp(c, 0.0, 1.0); return 0.15 + 0.8
 // The sky with its clouds. After sunset they are the same ones in another light, and drawn out into soft banks as the air lies still. What is high still has the sun then, from
 // under the horizon: it is paler than the sky, and a little warm. The heaps are below that already, grey against the blue, and paler only where they are thin or turned to where the sun went.
 vec3 cloudySky(vec3 d) {
+  if (uSunLit.g > 0.0 && uSunLit.g < ${NO_SUN}) return whiteSky(d) * (1.0 - givesBack(d.y)) / 0.85;
   bool late = uSunLit.g <= 0.0;
   // Read as soft at dusk whatever the picture's size is: in the last light nobody sees where a cloud ends.
   float soft = late ? log2(float(textureSize(uClouds, 0).x)) - 6.4 : 0.0;

@@ -109,6 +109,9 @@ export type ShowroomGlass = (typeof SHOWROOM_GLASS)[number];
 export const hasWindowWall = (look: ShowroomLook | undefined): boolean => Boolean(look?.garden || look?.garden2);
 /** Whether a look has a corner window, in either room: those have blinds of their own (D1072). */
 export const hasCornerWindow = (look: ShowroomLook | undefined): boolean => Boolean(look?.cornerWest || look?.cornerEast || look?.corner2West || look?.corner2East);
+/** Which photographed garden lies behind a look's glass (D1080), or null: it has none, or draws its garden. The photoreal look alone shows one. */
+export const photographedOutside = (look: ShowroomLook | undefined): "lawn" | "court" | null =>
+  look?.photo && look.outside && look.outside !== "drawn" && SHOWROOM_GLASS.some((one) => look[one]) ? look.outside : null;
 /** Whether any blinds hang in a look: their cloth (colour, light through it) is one setting for both kinds. */
 export const blindsHang = (look: ShowroomLook | undefined): boolean =>
   (hasWindowWall(look) && look?.blinds === "vertical") || (hasCornerWindow(look) && look?.cornerBlinds === "vertical");
@@ -124,11 +127,11 @@ function withoutIdleBlinds(look: ShowroomLook): ShowroomLook {
 
 /**
  * A look with one piece of glass switched on or off (D1069). What only that glass shows goes with it: the blinds with the last window
- * wall they hang at, the corner windows' own with the last corner window, and the season with the last piece of glass.
+ * wall they hang at, the corner windows' own with the last corner window, and the season and the photograph outside with the last piece of glass.
  */
 export function withGlass(look: ShowroomLook, glass: ShowroomGlass, on: boolean): ShowroomLook {
   const next = withoutIdleBlinds({ ...look, [glass]: on ? true : undefined });
-  if (!SHOWROOM_GLASS.some((one) => next[one])) next.season = undefined;
+  if (!SHOWROOM_GLASS.some((one) => next[one])) Object.assign(next, { season: undefined, outside: undefined });
   return next;
 }
 
@@ -181,6 +184,7 @@ export function roomSettings(look: ShowroomLook | undefined, works: number) {
     corner2West: false,
     corner2East: false,
     season: "summer",
+    outside: "drawn",
     blinds: "none",
     blindTurn: usual.blinds.turn,
     blindColour: usual.blinds.colour,

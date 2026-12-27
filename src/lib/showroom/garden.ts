@@ -16,6 +16,7 @@ import type { CardsHow, Card, Laid, PartName, Quad } from "./garden-layout";
 import { GARDEN_DEEP, GROUNDS, halvesFor } from "./garden-site";
 import type { GardenHouse } from "./garden-site";
 import { clamp, ease, lerp } from "./garden-plants";
+import type { HangingPlan } from "./hanging";
 import type { Pair, Triple } from "./options";
 import { cloudPass } from "./sky";
 
@@ -171,6 +172,8 @@ export interface Garden {
    * ends of the house that have one, and its west: a terrace, lawns, a bed, hedges and trees.
    */
   layout(origin: { x: number; y: number; z: number }, length: number, height: number, house?: GardenHouse | null): void;
+  /** For a garden that lies otherwise behind each room's window, as a photographed one does (D1080): the rooms, once they are built. */
+  look?(plan: HangingPlan): void;
   /** The layer each part of the garden is on, round a house; and how far from the middle of the glass wall, along it, the part before it stands. */
   parts: { east: number; round: number };
   reach(side?: number): number;

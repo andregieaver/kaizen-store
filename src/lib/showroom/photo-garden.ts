@@ -1,15 +1,21 @@
 // The garden behind the photoreal room's windows (D1080). It is the same living garden the ordinary look has (`garden.ts`), drawn through the
 // windows' panes into the layer that lies under the room's own picture (`Outside` in `photo.ts`), in the look's measure of light: by day so much
-// brighter than the room that a camera set for the works has little more of it than white, and in the evening the dusk with its lamps.
+// brighter than the room that a camera set for the works has little more of it than white, and in the evening the dusk with its lamps. Where the owner chose a photograph
+// of a garden (`photographed/`), it is drawn into the same layer, through panes of its own.
 
 import * as THREE from "three";
 
 import { BURNT_OUT, OUTDOORS } from "./glsl/windows";
 import type { Piece } from "./light-map";
 import { before, behindMirror, horizonOf, rangeOf } from "./mirrored-eye";
-import type { MoodKey, SeasonKey } from "./options";
+import type { HangingPlan } from "./hanging";
+import type { MoodKey, OutsideKey, SeasonKey } from "./options";
 import type { GardenSeen, Outside } from "./photo";
 import { SUN_WAY } from "./photo-look";
+import { isPhotographed, type Photographed } from "./photographed/garden";
+import { aside, LOOKS, over } from "./photographed/pane";
+import { LATE, PLACES } from "./photographed/places";
+import { type GardenView, viewAt, viewsOf } from "./photographed/views";
 
 /**
  * What the garden's own measure of light, in which white stone in the sun is just short of 1, comes to in this look's, and how much light lies
@@ -127,7 +133,7 @@ void main() {
   outColor = vec4(c, times);
 }`;
 
-interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3 }
+interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.Vector3; view?: GardenView }
 interface Dots { width: number; height: number }
 
 /** `edges`: with how many looks at each dot the garden is drawn, for a picture of so many dots; `fine`: how its picture for a mirror is kept (`photo-plan.ts`). */
@@ -176,6 +182,49 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
   const inView = new THREE.Frustum();
   const size = new THREE.Vector4();
   const corner = new THREE.Vector4();
+  let views: readonly GardenView[] = [];
+  /** The garden, if it is a photograph. */
+  function photographed(): Photographed | null {
+    const made = garden();
+    if (!made || !isPhotographed(made)) return null;
+    const { uLit, uShare } = made.pane.uniforms;
+    uLit.value.copy(lit.value);
+    // Under a white sky no cloud goes before a sun.
+    uShare.value = made.sunny ? share.value : 1;
+    return made;
+  }
+  /** Which of the panes in view show it as this window of the room has it: all others are left out until the end of `then`. */
+  function onlyOf(view: GardenView, with_: THREE.Material, then: () => void) {
+    const others = panes.filter((one) => one.mesh.visible && one.view !== view);
+    for (const { mesh } of others) mesh.visible = false;
+    for (const { mesh, view: own } of panes) if (own === view) mesh.material = with_;
+    then();
+    for (const { mesh, view: own } of panes) if (own === view) mesh.material = material;
+    for (const { mesh } of others) mesh.visible = true;
+  }
+  const inSight = () => views.filter((view) => panes.some((one) => one.mesh.visible && one.view === view));
+  const beside = new THREE.PerspectiveCamera();
+  /** The photograph as each of the windows in view has it, one after the other. `look`: which of the looks it is put together of while the visitor stands still. */
+  function drawPhotographed(real: Photographed, from: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, look: number, of: number) {
+    const eye = look % LOOKS === 0 ? from : aside(from, look % LOOKS, target, beside);
+    for (const view of inSight()) {
+      onlyOf(view, real.pane.material, () => {
+        const { x, y, z: w, w: h } = stretch(eye, target);
+        if (w < 1 || h < 1) return;
+        const mine = ownFor(target);
+        mine.viewport.set(0, 0, target.width, target.height);
+        mine.scissor.set(x, y, w, h);
+        mine.scissorTest = true;
+        renderer.setRenderTarget(mine);
+        real.behind(eye, view);
+        real.pane.reads(mine, eye, target);
+        over(real.pane.material, of);
+        renderer.setRenderTarget(target);
+        renderer.render(scene, eye);
+        over(real.pane.material, 0);
+      });
+    }
+  }
   const clear = () => {
     for (const { mesh } of panes.splice(0)) mesh.geometry.dispose();
     scene.clear();
@@ -221,12 +270,36 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
   whole.matrixAutoUpdate = false;
   whole.frustumCulled = false;
 
-  const outside: Outside = {
+  /** The photograph for a mirror: past the edges of its panes too, but where another window stands in the same picture that has its own. */
+  function mirrorPhotographed(real: Photographed, into: THREE.WebGLRenderTarget, mine: THREE.WebGLRenderTarget, dots: Dots) {
+    const { uRaw } = real.pane.uniforms;
+    uRaw.value = true;
+    inSight().forEach((view, i) =>
+      onlyOf(view, real.pane.material, () => {
+        mine.viewport.set(0, 0, dots.width, dots.height);
+        mine.scissor.copy(into.scissor);
+        mine.scissorTest = true;
+        renderer.setRenderTarget(mine);
+        real.behind(behind, view);
+        real.pane.reads(mine, behind, dots);
+        whole.material = real.pane.material;
+        renderer.setRenderTarget(into);
+        renderer.render(i === 0 ? whole : scene, behind);
+        whole.material = material;
+      }),
+    );
+    uRaw.value = false;
+  }
+
+  const outside: Outside & { photographed: () => boolean } = {
+    photographed: () => photographed() !== null,
     fine: true,
     seen: (camera) => garden() !== null && looksOut(camera),
     moves: () => lively() || garden()?.fading() === true,
-    draw(camera, target) {
+    draw(camera, target, _, look = 0, of = 0) {
       if (!garden()) return;
+      const real = photographed();
+      if (real) return drawPhotographed(real, camera, target, look, of);
       const { x, y, z: w, w: h } = stretch(camera, target);
       if (w < 1 || h < 1) return;
       drawInto(ownFor(target), camera, target, x, y, w, h);
@@ -268,16 +341,20 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
           held.scissorTest = true;
           mirrored.uGardenIn.value = held.texture;
         }
-        // The window's own picture is lent for it, and is drawn anew after this one: the edges are smoothed there.
-        drawInto(ownFor(now), behind, dots, x, foot, w, top - foot);
         before(behind, whole.matrix);
         whole.updateMatrixWorld(true);
         held.viewport.set(0, 0, dots.width, dots.height);
         held.scissor.set(x, foot, w, top - foot);
-        renderer.setRenderTarget(held);
-        uniforms.uRaw.value = true;
-        renderer.render(whole, behind);
-        uniforms.uRaw.value = false;
+        // The window's own picture is lent for it, and is drawn anew after this one: the edges are smoothed there.
+        const real = photographed();
+        if (real) mirrorPhotographed(real, held, ownFor(now), dots);
+        else {
+          drawInto(ownFor(now), behind, dots, x, foot, w, top - foot);
+          renderer.setRenderTarget(held);
+          uniforms.uRaw.value = true;
+          renderer.render(whole, behind);
+          uniforms.uRaw.value = false;
+        }
         const [a, b] = [dots.width / held.width, dots.height / held.height];
         mirrored.uGardenSees.value[i].set(0.5 * a, 0, 0, 0.5 * a, 0, 0.5 * b, 0, 0.5 * b, 0, 0, 1, 0, 0, 0, 0, 1).multiply(placed);
         mirrored.uGardenEnd.value.set(a - 0.5 / held.width, b - 0.5 / held.height);
@@ -288,12 +365,15 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     lit,
     /** How much of the sun the clouds let by, over the roof and out there alike. */
     share,
-    light(mood: MoodKey, season: SeasonKey) {
-      lit.value.set(...gardenLit(mood, season));
+    light(mood: MoodKey, season: SeasonKey, photograph: OutsideKey) {
+      // A photograph has its evening in its own pane, and the camera nothing of it to hold back: so no light is said to flood it.
+      if (photograph === "drawn") lit.value.set(...gardenLit(mood, season));
+      else lit.value.set(...(mood === "daylight" ? PLACES[photograph].lit : LATE), 0);
     },
     /** The room's windows have these panes now. */
-    glaze(pieces: readonly Piece[]) {
+    glaze(pieces: readonly Piece[], plan: HangingPlan) {
       clear();
+      views = viewsOf(plan);
       for (const { o, u, v } of pieces) {
         const place = new Float32Array([[0, 0], [1, 0], [0, 1], [1, 1]].flatMap(([s, t]) => [0, 1, 2].map((k) => o[k] + u[k] * s + v[k] * t)));
         const geometry = new THREE.BufferGeometry();
@@ -305,7 +385,8 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
         mesh.matrixAutoUpdate = false;
         mesh.frustumCulled = false;
         scene.add(mesh);
-        panes.push({ mesh, box: geometry.boundingBox!.expandByScalar(0.001), n, at: new THREE.Vector3(...o) });
+        const middle = o.map((c, k) => c + (u[k] + v[k]) / 2) as [number, number, number];
+        panes.push({ mesh, box: geometry.boundingBox!.expandByScalar(0.001), n, at: new THREE.Vector3(...o), view: viewAt(views, middle) });
       }
     },
     dispose() {

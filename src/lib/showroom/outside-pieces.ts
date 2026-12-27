@@ -1,10 +1,11 @@
 // What lies outside a room's glass, for the tracer alone (D1080): the ground, the hedges and the rows of trees where the drawn garden has
 // them (`garden-layout.ts`), as plain sheets of one colour each. They hide the lower part of the sky and throw its light and the sun's back
-// up into the room: green from the lawn, warm from the stone, and white from below when snow lies.
+// up into the room: green from the lawn, warm from the stone, and white from below when snow lies. A photographed garden (`photographed/`)
+// has the sheets of the place it was taken of.
 
 import { GARDEN_DEEP, gardenSite, GROUNDS, halvesFor } from "./garden-site";
 import type { HangingPlan } from "./hanging";
-import type { SeasonKey, Triple } from "./options";
+import type { OutsideKey, SeasonKey, Triple } from "./options";
 
 /** A sheet outside: what it throws back of each colour, and its corner and edges. */
 export type OutsideRow = number[];
@@ -21,9 +22,21 @@ const YEAR: Record<SeasonKey, Partial<Record<Ground, Triple>>> = {
   winter: { stone: SNOW, gravel: SNOW, lawn: SNOW, meadow: SNOW, water: [0.6, 0.65, 0.7], hedge: [0.2, 0.18, 0.17], far: [0.45, 0.47, 0.5] },
 };
 
+/**
+ * The photographed places: the slabs before the glass, the lawn past them, and what stands round it, so far off and so high. An autumn wood keeps most of its light
+ * to itself, and a lawn full of leaves throws back more red than green; the court's limes are cut like a hedge, with a college's brick over them.
+ */
+const PLACES: Record<Exclude<OutsideKey, "drawn">, { slabs: Triple; lawn: Triple; stands: { far: number; from: number; to: number; colour: Triple }[] }> = {
+  lawn: { slabs: [0.3, 0.29, 0.26], lawn: [0.16, 0.15, 0.055], stands: [{ far: 24, from: 0, to: 15, colour: [0.07, 0.075, 0.03] }] },
+  court: { slabs: [0.42, 0.39, 0.34], lawn: [0.11, 0.15, 0.045], stands: [{ far: 22, from: 0, to: 5.5, colour: [0.05, 0.085, 0.025] }, { far: 34, from: 0, to: 9, colour: [0.24, 0.17, 0.12] }] },
+};
+/** How far the slabs reach out from the glass, and how far under the floor they and the lawn lie (`photographed/outdoors.ts`). */
+const [SLABS, SLABS_LOW, LAWN_LOW] = [2.56, -0.09, -0.14];
+
 /** The sheets outside a room's glass; none where it has no glass. */
-export function outsideOf(plan: Pick<HangingPlan, "rooms" | "windows" | "corners">, season: SeasonKey): OutsideRow[] {
+export function outsideOf(plan: Pick<HangingPlan, "rooms" | "windows" | "corners">, season: SeasonKey, outside: OutsideKey = "drawn"): OutsideRow[] {
   if (plan.windows.length + plan.corners.length === 0) return [];
+  if (outside !== "drawn") return placeOf(plan, outside);
   const { origin, length, house } = gardenSite(plan);
   const halves = halvesFor(length, house);
   const colour = { ...SUMMER, ...YEAR[season] };
@@ -74,5 +87,24 @@ export function outsideOf(plan: Pick<HangingPlan, "rooms" | "windows" | "corners
   }
   // The woods and hills at the edge of what is seen.
   for (const [o, u] of [[[150, 0, -150], [0, 0, 300]], [[-150, 0, 150], [0, 0, -300]], [[-150, 0, -150], [300, 0, 0]], [[150, 0, 150], [-300, 0, 0]]] as [Triple, Triple][]) sheet("far", o, u, [0, 9, 0]);
+  return rows;
+}
+
+/** A photographed place lies round the whole house: each room that has glass looks at it from its own window. */
+function placeOf({ rooms }: Pick<HangingPlan, "rooms">, outside: Exclude<OutsideKey, "drawn">): OutsideRow[] {
+  const { slabs, lawn, stands } = PLACES[outside], rows: OutsideRow[] = [];
+  const [x0, x1] = [Math.min(...rooms.map((room) => room.cx - room.x / 2)), Math.max(...rooms.map((room) => room.cx + room.x / 2))];
+  const [z0, z1] = [Math.min(...rooms.map((room) => room.cz - room.z / 2)), Math.max(...rooms.map((room) => room.cz + room.z / 2))];
+  const sheet = (colour: Triple, o: Triple, u: Triple, v: Triple) => rows.push([...colour, ...o, ...u, ...v].map((n) => Math.round(n * 1e4) / 1e4 || 0));
+  const flat = (colour: Triple, a: number, b: number, c: number, d: number, y: number) => sheet(colour, [a, y, d], [b - a, 0, 0], [0, 0, c - d]);
+  flat(lawn, -160, 160, -160, 160, LAWN_LOW);
+  flat(slabs, x0 - SLABS, x1 + SLABS, z0 - SLABS, z1 + SLABS, SLABS_LOW);
+  for (const { far, from, to, colour } of stands) {
+    const [a, b, c, d] = [x0 - far, x1 + far, z0 - far, z1 + far], up: Triple = [0, to - from, 0];
+    sheet(colour, [b, from, c], [0, 0, d - c], up);
+    sheet(colour, [a, from, d], [0, 0, c - d], up);
+    sheet(colour, [a, from, c], [b - a, 0, 0], up);
+    sheet(colour, [b, from, d], [a - b, 0, 0], up);
+  }
   return rows;
 }

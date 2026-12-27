@@ -996,6 +996,12 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   the room's tables (`src/lib/showroom/options.ts`), `ShowroomLook`, the schema (`page-content.ts`) and the settings together;
   `showroom.test.ts` holds them to the room's. The room cleans what it is
   handed (`createRoom()`): never remove a name a saved page may hold without mapping it.
+- **The garden behind the glass** (D1080, `outside`): drawn, or a photograph (`src/lib/showroom/photographed/`), which only the photoreal
+  look shows. `room-garden.ts` alone decides and fetches: no file of a photograph unless it is chosen and that look is on or coming, and
+  the drawn garden when it fails (`room-garden.test.ts`). The choice is offered only with glass on a garden and *Photoreal* on; a photograph hides
+  the season and keeps its saved value. A room without one keeps its light's key (`light-job.test.ts`). Photographs are CC0, their sources
+  in `services/light/outside/photographs.txt`; the last channel of the garden's picture is how much of a dot is sky, which dusk replaces,
+  so whatever is built before it writes 0 there.
 - **A work's size and frame** (D1050) are its product's, stated where every variant on sale shares them. `hungSize()` never
   stretches a work; one that comes without a frame hangs bare (`BARE`).
 - **A drawing** (an SVG address, `isDrawing()`) is given room on the still and a size in the room (`sizedDrawing()`).
