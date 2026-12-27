@@ -166,7 +166,8 @@ designs come later.
   gone, and its lacquer is clearer, and worn dull where people walk (`walked()`). Boards under that lacquer were believed less than before: their images looked smeared.
   At rest the scan is looked at once a picture, as fine as a dot is wide (`seenAt()`), for the pictures lie a little beside each other and gather by themselves: the renderer of our test machines reckons
   a slanted filter from neighbouring dots, whatever it is told, and smeared the colours along every joint. No two
-  showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
+  showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works in the
+  room's one frame (`ownNumber()`, `measuresOf()`): frames that suit each work leave them alone, and the walls' tone with them. Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, a hue that wanders a little, a hairline
   crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls (how far off a wall is, `toWall()`, runs on across the opening in it: a step there drew a straight line over every floor; and on every floor the strip thins out without an edge, `dustBy()`: one that went in and out by a hand stood as a row of dark teeth in what a floor seen flat mirrors); close by the clouds fade and, while the visitor

@@ -10,7 +10,6 @@ import { formatMoney } from "./money";
 import type { ShowroomBlock } from "./page-content";
 import type { PriceView } from "./pricing";
 import type { TileFact } from "./shop-tiles";
-import type { Made } from "./showroom/made";
 import type { GivenFrame } from "./showroom/options";
 import {
   SHOWROOM_SIDE_CM,
@@ -285,8 +284,6 @@ export type ShowroomWork = {
   sizeText: string;
   /** Its product says it comes without a frame: it hangs bare, in the room and on the still picture, whatever frame the look gives the others. */
   bare?: true;
-  /** What its product says of how it is made, where it says anything (D1080): the frame that suits it goes by that. */
-  made?: Made;
   /** The frame that suits it, in a showroom where each work has its own (`suitedFrames()`). */
   frame?: Exclude<GivenFrame, null>;
   plaque: string[];
@@ -321,7 +318,7 @@ export function setsOf(sets: readonly ShowroomSet[], workId: string): ShowroomSe
  * addresses name it (none for Kaizena Flow's own pages), the page, the showroom's id in it, and where the admin is (empty on its own
  * host). The same for every visitor; who may change it is asked in the browser (`/api/platform/editor/showroom`).
  */
-export type ShowroomEditAt = { store: string | null; page: string; block: string; admin: string };
+export type ShowroomEditAt = { store: string | null; page: string; block: string; admin: string; /** The market the page is for, where it is one of a store's: its works are read as they hang there. */ market?: string };
 
 /** The widths the room asks a work's pictures by, small to large: the known ones, else 480, 800 and 1,600 as the library makes them. */
 export function pictureSteps(pictures: ShowroomWork["pictures"]): number[] {

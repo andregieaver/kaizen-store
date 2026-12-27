@@ -323,7 +323,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
             room: made,
             stage: canvas,
             works: hanging.map(({ work, drawing }) => ({ id: work.id, title: work.title, picture: drawing ?? work.pictures[0].url, bare: work.bare })),
-            all: works.map(({ id, made: told, size, aspect }) => ({ id, made: told, size, aspect: measured.get(id) ?? aspect })),
+            all: works.map(({ id, size, aspect }) => ({ id, size, aspect: measured.get(id) ?? aspect })),
             sideCm,
           });
         }

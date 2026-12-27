@@ -18,6 +18,8 @@ import type { Fonts } from "./textures";
 
 export interface PhotoParts {
   plan: HangingPlan;
+  /** What the showroom's own numbers come from (`measuresOf()`). */
+  measures: readonly number[];
   shown: readonly ShownWork[];
   stickers: THREE.InstancedMesh | null;
   stickerMap: THREE.Texture | null;
@@ -162,6 +164,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       held.photo.build(
         {
           plan: parts.plan,
+          measures: parts.measures,
           works: parts.shown.map((work, i) => ({ key: work.key, frame: work.frame, flat: saysFlat([work.title, ...work.lines]), oil: saysPainted([work.title, ...work.lines]), cell: cells[i] })),
           boxes,
           plaques: canvas,

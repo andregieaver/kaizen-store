@@ -1249,9 +1249,12 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   description in the store's first language, on the server (`showroomFacts().made`). `framesFor()` (`framing.ts`) picks from that, the size
   and the product's id, over all the page's works, also those for other shoppers. `showroomHung()` writes the answer on
   `ShowroomWork.frame`, and the engine takes it as `workFrames`; only the server and staff's *Customise* load the rules
-  (`showroom-frames.ts`), never a visitor's room. `frameFor()` is the one place that says what a work hangs in: a product sold without a
+  (`showroom-frames.ts`), never a visitor's room, and the page carries no `made`: *Customise* gets it with its answer (`showroomMade()`,
+  `/api/platform/editor/showroom`). `frameFor()` is the one place that says what a work hangs in: a product sold without a
   frame first, then its own, then the room's. A rule that changes a frame gives every room with this choice other light: change them
   seldom, and never `TRACER` for it. Rooms with one frame for all keep their light's keys (`showroom-light.test.ts` holds them).
+- A showroom's own numbers (`measuresOf()`, `opening.ts`: its floor's boards, its traces, and how warm its camera leaves the lamplight) go by
+  its works in the room's one frame, never by the frames that suit them, or the walls would change from white to cream with the frames.
 
 ## Showroom sold by auction (D1055, D1058, D1059, D1060, D1061, D1062, `docs/showroom.md` S7, `commerce.auction_lots`, `commerce.auction_bids`, `commerce.auction_bidders`, `src/server/auction-bidders.ts`, `src/db/auction.test.ts`)
 

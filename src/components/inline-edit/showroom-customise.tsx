@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 
 import { hasSessionCookie } from "@/lib/admin-return";
 import { forgetEditPass, grantUrl, rememberEditAim, showroomAim } from "@/lib/edit-link";
-import { hangKey, hangRoom, type ArrangeScene } from "@/lib/showroom-arrange";
+import { hangKey, hangRoom, toldOf, type ArrangeScene } from "@/lib/showroom-arrange";
 import {
   fillWords,
   blindsHang,
@@ -52,6 +52,7 @@ import {
 } from "@/lib/showroom-choices";
 import { suitedFrames } from "@/lib/showroom-frames";
 import type { ShowroomLiveWords } from "@/lib/showroom-live-words";
+import type { Made } from "@/lib/showroom/made";
 import type { LightState } from "@/lib/showroom/options";
 
 import { STAFF_EVENT } from "../back-to-admin";
@@ -97,7 +98,7 @@ export type ShowroomCustomiseProps = {
 const ENDPOINT = "/api/platform/editor/showroom";
 
 type Answer =
-  | { ok: true; look: ShowroomLook; hang: ShowroomHanging | null; rev: string; words: ShowroomLiveWords }
+  | { ok: true; look: ShowroomLook; hang: ShowroomHanging | null; rev: string; words: ShowroomLiveWords; /** What the works are made of, for the frames that suit them. */ made?: Record<string, Made> }
   | { ok: false; code?: string; message?: string; words?: ShowroomLiveWords };
 type Saved = { ok: true; look: ShowroomLook; hang: ShowroomHanging | null; rev: string; draftKept: boolean } | { ok: false; message?: string };
 
@@ -305,12 +306,14 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   const [view, setView] = useState<"room" | "works">("room");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "done" | "problem"; text: string } | null>(null);
-  const { store, page, block } = at;
+  const { store, page, block, market } = at;
+  // What the works are made of, which comes with the answer and is needed in the same breath: the look as saved is shown at once.
+  const made = useRef<Record<string, Made>>({});
   /** The room in a look, with the frame that suits each work where the look asks for that (D1080). */
-  const wear = (next: ShowroomLook) => onLook(next, scene ? suitedFrames(next, scene.all, scene.sideCm) : {});
+  const wear = (next: ShowroomLook) => onLook(next, scene ? suitedFrames(next, toldOf(scene, made.current).all, scene.sideCm) : {});
   /** The room hung as a hanging says (and in the look that changes with it), and that hanging kept as the one being chosen. */
   const rehang = (next: ShowroomHanging | null, worn?: ShowroomLook) => {
-    if (scene) hangRoom(scene, next, worn);
+    if (scene) hangRoom(toldOf(scene, made.current), next, worn);
     setHangState(next);
     onHang(next);
   };
@@ -323,7 +326,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   useEffect(() => {
     if (staff !== "ask") return;
     const controller = new AbortController();
-    const query = new URLSearchParams({ page, block, ...(store ? { store } : {}) });
+    const query = new URLSearchParams({ page, block, ...(store ? { store } : {}), ...(market ? { market } : {}) });
     fetch(`${ENDPOINT}?${query}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response): Promise<Answer> => {
         const body = (await response.json().catch(() => null)) as Answer | null;
@@ -332,6 +335,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
       .then((body) => {
         setAnswer(body);
         if (body.ok) {
+          made.current = body.made ?? {};
           setSaved(body.look);
           setRev(body.rev);
           setLookState(body.look);
@@ -346,7 +350,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [staff, store, page, block]);
+  }, [staff, store, page, block, market]);
 
   const words = answer?.words ?? null;
   const shown = open && words !== null;

@@ -12,7 +12,8 @@ import type { GivenFrame, Room } from "./showroom/options";
 export type ScreenPoint = { x: number; y: number };
 /**
  * A room that is open, for whoever hangs its works by hand: the room, the canvas it is drawn on, and the works it hangs, in its order,
- * each with its product's id, its title and its smallest picture. `all`: every work of the page, also those this browser is not shown, for the frames that suit them.
+ * each with its product's id, its title and its smallest picture. `all`: every work of the page, also those this browser is not shown, for the frames that suit them; what they are
+ * made of is told to who may change the look alone (`toldOf()`).
  */
 export type ArrangeScene = { room: Room; stage: HTMLCanvasElement; works: readonly { id: string; title: string; picture: string; bare?: boolean }[]; all: readonly FramedWork[]; sideCm?: number };
 /** A place on a wall: how far along it from its left end as a visitor faces it, and how high. */
@@ -66,6 +67,9 @@ export function hangingOf(plan: HangingPlan, ids: readonly string[], scales: rea
 /** Each work's size beside the size it comes in, in the works' order, as a hanging says it. */
 export const scalesOf = (hang: ShowroomHanging | null | undefined, ids: readonly string[]): number[] =>
   ids.map((id) => (hang && Object.hasOwn(hang.works, id) ? hang.works[id].scale : undefined) ?? 1);
+
+/** An open room that knows what its works are made of, as the server tells who may change its look: a visitor's page does not carry it. */
+export const toldOf = (scene: ArrangeScene, made: Readonly<Record<string, FramedWork["made"]>>): ArrangeScene => ({ ...scene, all: scene.all.map((work) => ({ ...work, made: made[work.id] })) });
 
 /** The frames an open room's works hang in by a look (D1080), as the server gives them once it is saved; none where one frame is for all. */
 export function framesIn(scene: ArrangeScene, look: ShowroomLook): GivenFrame[] {

@@ -79,7 +79,7 @@ describe("the light of a room", () => {
     expect(suited({})).toBe(key({}));
     expect(suited({ frames: "oak" })).toBe(key({ frames: "oak" }));
     // What a product says of its work counts, for its frame goes by that.
-    expect(suited({ frames: "suited" }, [work(1, { made: { on: "canvas", year: 1870 } }), ...works.slice(1)])).not.toBe(suited({ frames: "suited" }));
+    expect(suited({ frames: "suited" }, [{ ...work(1), made: { on: "canvas", year: 1870 } }, ...works.slice(1)])).not.toBe(suited({ frames: "suited" }));
   });
 
   it("stays the same while lamps, hours, shine and grain are changed: those are drawn at once", () => {

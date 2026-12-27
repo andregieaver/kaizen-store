@@ -11,7 +11,7 @@ import type { Beside, Glazing, HangingPlan, Point, Vec3, Work } from "./hanging"
 import { lookOf, mixLooks } from "./look";
 import { BOUNCE, DAY_SHARE, EYE_LIFT, FINISH_KEYS, finishChoices, GLASS_KEYS, FLOOR_REFERENCE, hangChoices, FLOORS, LACQUER_COLOUR, LAMP_NAMES, LAMP_POWER, lampChoices, LAMPS, LEVELS, LIVE_MOST, PASSAGE_PICTURE, LOOK_AHEAD, MOUNT_COLOUR, PASSAGES, PICTURE_GAP, PLAQUE, cardPlace, plaquePlace, SEEN_BRIGHT, SHARP_SHARE, STICKER, BLIND_KEYS, blindChoices, GARDEN_KEYS, gardenChoices, LEAST_DOTS, MOST_DOTS, REST_MOST, REST_WAIT, ROOFS, ROOF_SKIES, ROOF_SUN, SMOOTH_DRAW, TOP_RATIO, GARDEN_BASE } from "./options";
 import type { Disposable, Eye, Glide, LampKey, Look, LookFade, Motion, MoveOptions, Pair, Picture, Room, RoomBench, RoomChoices, RoomMeasure, RoomOptions, RoomSetup, RoomStats, RoomWork, SafeArea, ShownWork, Triple } from "./options";
-import { glazingOf, hangingOf, hungWorks } from "./opening";
+import { glazingOf, hangingOf, hungWorks, measuresOf } from "./opening";
 import { paceFrom, restraint, tooWeak } from "./pace";
 import { dotsTook, sharpness } from "./sharpness";
 import { PHOTO_WAIT, photoRoom } from "./photo-room";
@@ -493,7 +493,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     ring: ringMesh,
     options,
     pictures,
-    parts: () => (plan && labels ? { plan, shown, stickers, stickerMap, sign: labels.sign, ink: lookOf(options).ink } : null),
+    parts: () => (plan && labels ? { plan, measures: measuresOf(plan, setup.works, options), shown, stickers, stickerMap, sign: labels.sign, ink: lookOf(options).ink } : null),
     changed: () => invalidate(),
     first,
     fresh: () => madeFrom === 0 && !glassAsked(),

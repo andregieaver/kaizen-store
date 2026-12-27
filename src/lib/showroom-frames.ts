@@ -5,10 +5,11 @@
 import { hungSize, type ShowroomWork } from "./showroom";
 import type { ShowroomLook } from "./showroom-choices";
 import { framesFor } from "./showroom/framing";
+import type { Made } from "./showroom/made";
 import type { GivenFrame } from "./showroom/options";
 
 /** What of a work its frame goes by. */
-export type FramedWork = Pick<ShowroomWork, "id" | "made" | "size" | "aspect">;
+export type FramedWork = Pick<ShowroomWork, "id" | "size" | "aspect"> & { /** What its product says of how it is made, where it says anything. */ made?: Made };
 
 /**
  * The frame that suits each work, by its product's id; empty in a room with one frame for all. Asked with all the works of the page, also those only some shoppers are shown: what hangs beside a work

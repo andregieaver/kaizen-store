@@ -72,7 +72,7 @@ const PLASTER = 1024;
 export interface PhotoWork { key: string; frame: HungFrame; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques, and its card's size. */ cell: PlaqueCell }
 /** What hangs flat on a wall over its paint: a sold work's sticker, the store's name. */
 export interface PhotoDecal { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; map: THREE.Texture; tint: Triple }
-export interface PhotoRoom { plan: HangingPlan; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
+export interface PhotoRoom { plan: HangingPlan; /** What its own numbers come from (`measuresOf()`). */ measures: readonly number[]; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
 
 /**
  * Something seen through the room's glass: the sky, the garden. Each draws what comes through its own panes into one layer, in the look's own
@@ -540,7 +540,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
     uniforms.uLaid.value.set(...platesLaid(roof.walls));
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
-    if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
+    if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber(room.measures));
     balance(options);
     [boxes, door] = [cut.works, doorNumbers(room.plan.passage)];
     uniforms.uDoor.value.set(...door);

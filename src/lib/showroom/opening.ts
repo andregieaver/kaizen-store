@@ -117,3 +117,14 @@ export const hangingOf = (items: readonly Work[], options: RoomOptions, glass: G
   ...planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glass, ...(options.plaques === "below" ? HUNG_CLOSE : {}), inGroups: options.hanging === "groups" }),
   ...(options.building ? {} : { building: false }),
 });
+
+/**
+ * The measures a showroom has its own numbers from (`ownNumber()`): its rooms', and those of what hangs in them with its frame. They say which boards lie on its floor, where its walls are worn, and
+ * how warm its camera leaves the lamplight. Where each work has the frame that suits it, they are what they were with the room's one frame round all: other frames are no other room, and its walls
+ * would turn from white to cream with them.
+ */
+export function measuresOf(plan: HangingPlan, works: readonly Pick<RoomWork, "width" | "height" | "bare" | "unsized">[], options: RoomOptions): number[] {
+  const plain = { ...options, workFrames: [] };
+  const { rooms, placements } = options.workFrames.some(Boolean) ? hangingOf(hungWorks(works, plain).items, plain, glazingOf(plain)) : plan;
+  return [...rooms.flatMap(({ x, z, h }) => [x, z, h]), ...placements.flatMap(({ w, h }) => [w, h])];
+}
