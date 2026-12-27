@@ -4,11 +4,10 @@
 // `shapes.ts` cuts; `room.ts` calls these two each time the room is built again and keeps what they give back.
 
 import * as THREE from "three";
-import { ringsOf } from "./frame-rings";
-import { builtStretch, lampBeside, matWidth, planksOf, wallSegments, wallsOf } from "./hanging";
-import type { HangingPlan, Work } from "./hanging";
+import { BARE, builtStretch, lampBeside, matWidth, planksOf, wallSegments, wallsOf } from "./hanging";
+import type { Frame, HangingPlan, Work } from "./hanging";
 import { BLIND, cardPlace, CORNER_BLIND, FRAME_SINK, HEAD_BACK, HEAD_RADIUS, MOUNT_CARD, NAME, openingIn, panesAlong, PASSAGE_PICTURE, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP, whiteMetal, WINDOW } from "./options";
-import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork, ShownWork } from "./options";
+import type { Disposable, Picture, RoomBench, RoomSetup, RoomWork } from "./options";
 import { shapeTools } from "./shapes";
 import * as paint from "./textures";
 import type { WallSkylight } from "./textures";
@@ -455,12 +454,9 @@ export function buildShell(kit: Building, plan: HangingPlan, kept: ShellKept) {
   return { benches, blindRows, floorMesh: floor, overCeiling, slatMap, passagePicture, pictureCamera };
 }
 
-/** What each corner of a frame's bars carries (`frameBars()`), and how many numbers that is. */
-const FRAME_CORNERS = { aMitre: 2, aLit: 1, aFinish: 2, color: 3 };
-
 /** Hangs the works. Gives back the glare of the lamps' lenses, the stickers of the works that are sold (null where the room has no sticker), each work with its frame as it was hung, and how wide and high its plaque is. */
-export function buildHanging(kit: Building, plan: HangingPlan, shown: ShownWork[], benches: RoomBench[], items: Work[]) {
-  const { at, band, below, frameBars, frameMats, gathered, glareMat, hanging, headMat, headShape, instanced, keep, letterMat, local, mountMat, noTurn, options, pictureOf, placed, plaqueMat, quarterRound, setup, shadowMat, sharp, size, spot, stickerMat, stickerPicture, stretched, textureOf, trackMat, turn, unitBox, unitPlane } = kit;
+export function buildHanging(kit: Building, plan: HangingPlan, shown: RoomWork[], benches: RoomBench[], items: Work[], frame: Frame) {
+  const { at, band, below, frameBars, frameMat, gathered, glareMat, hanging, headMat, headShape, instanced, keep, letterMat, local, mountMat, noTurn, options, pictureOf, placed, plaqueMat, quarterRound, setup, shadowMat, sharp, size, spot, stickerMat, stickerPicture, stretched, textureOf, trackMat, turn, unitBox, unitPlane } = kit;
 
   const { rooms, placements } = plan;
   const first = rooms[0];
@@ -468,11 +464,12 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: ShownWork[
   const hungSouth = placements.some((p) => p.room === first.index && p.run === "south");
   const lampsFirst = 8 * rooms.length; // each room's four rails and their slots come before what the lamps hang by
 
-  // The bars of all frames, those with a wood's grain apart from the others.
-  const bars = { plain: gathered(FRAME_CORNERS), grained: gathered(FRAME_CORNERS) }, some = { plain: false, grained: false };
+  const bars = gathered({ aMitre: 2, aLit: 1 });
   // Every mount's card is one shape of painted card.
   const card = gathered({ color: 3 });
-  let mounted = false; // whether any work has a mount
+  const framedSunk = frame.depth - FRAME_SINK; // how far off the wall a framed work lies, or the face of its mount
+  let framed = false; // whether any work has a frame's bars round it
+  let mounted = false; // and whether any has a mount
   const toLamp = new THREE.Vector3();
   const glareAt = new Float32Array(count * 3);
   const glareAim = new Float32Array(count * 3);
@@ -512,11 +509,10 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: ShownWork[
   placements.forEach((p, i) => {
     const work = shown[i];
     const item = items[i];
-    const { frame } = work;
-    // A canvas: its product is sold without a frame (D1050), or the room hangs it without one (D1074).
-    const canvas = !frame.bar;
-    const mat = matWidth(work.width, work.height, frame);
-    const sunk = canvas ? frame.depth : frame.depth - (frame.sunk ?? FRAME_SINK); // how far off the wall it lies, or the face of its mount
+    // A canvas: its product is sold without a frame (D1050), or the room hangs every work without one (D1074).
+    const canvas = work.bare || !frame.bar;
+    const mat = canvas ? 0 : matWidth(work.width, work.height, frame);
+    const sunk = !canvas ? framedSunk : frame.bar ? BARE.depth : frame.depth;
     placed.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
     const room = rooms[p.room];
     const hy = room.h - 0.21; // the height of the lamp over this work
@@ -524,12 +520,10 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: ShownWork[
     // The frame: four bars cut on the mitre, each face shaded by how it lies to the lamp.
     const b = frame.bar;
     toLamp.set(0, hy - p.y, RAIL_OFFSET).normalize();
-    const rings = ringsOf(frame);
-    rings.forEach((ring, n) => {
-      const kind = ring.grain ? "grained" : "plain";
-      some[kind] = true;
-      frameBars(bars[kind], item.w - 2 * ring.inset, item.h - 2 * ring.inset, ring, n < rings.length - 1 ? rings[n + 1].depth : Math.min(sunk, ring.depth), toLamp, i);
-    });
+    if (!canvas) {
+      framed = true;
+      frameBars(bars, item.w, item.h, frame, sunk, toLamp, i);
+    }
 
     // The mount: card with a window cut on the slant. The frame's lip shades its edge, most along the top;
     // the slant shows the card's white core, lit from above.
@@ -547,7 +541,7 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: ShownWork[
     // The picture itself, with a copy under the floor. A canvas is the work as it is on its stretcher: the
     // picture goes on round its four sides (`stretched`).
     const picture = pictureOf(work);
-    const face = canvas || ("make" in frame && frame.make === "floating") ? stretched(work.width, work.height, sunk) : unitPlane;
+    const face = canvas ? stretched(work.width, work.height, sunk) : unitPlane;
     for (const group of [hanging, below]) {
       const mesh = new THREE.Mesh(face, picture.material);
       at(0, 0, mat ? sunk - MOUNT_CARD : sunk, work.width, work.height, 1).decompose(mesh.position, mesh.quaternion, mesh.scale);
@@ -635,11 +629,11 @@ export function buildHanging(kit: Building, plan: HangingPlan, shown: ShownWork[
   plaqueShape.setAttribute("uv", new THREE.BufferAttribute(plaqueUv, 2));
   plaqueShape.setIndex(plaqueIndex);
 
-  // All frames of a kind are one shape and all the card another, each drawn once in the room and once under the floor.
-  for (const kind of ["plain", "grained"] as const) {
-    if (!some[kind]) continue;
-    const barsShape = bars[kind].shape();
-    for (const group of [hanging, below]) group.add(new THREE.Mesh(barsShape, frameMats[kind]));
+  // Every frame is one shape and all the card another, each drawn once in the room and once under the floor.
+  if (framed) {
+    const barsShape = bars.shape();
+    hanging.add(new THREE.Mesh(barsShape, frameMat));
+    below.add(new THREE.Mesh(barsShape, frameMat));
   }
   if (mounted) {
     const cardShape = card.shape();

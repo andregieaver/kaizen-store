@@ -3,10 +3,9 @@
 // tables in a unit test (`src/lib/showroom.test.ts`).
 
 import type * as THREE from "three";
-import type { OwnFrame } from "./framing";
-import { BARE, FRAMES } from "./hanging";
+import { FRAMES } from "./hanging";
 import type { Garden } from "./garden";
-import type { FloorHit, Frame, FrameKey, GlassName, HangingPlan, Pin, RoundedPath, Vec3 } from "./hanging";
+import type { FloorHit, FrameKey, GlassName, HangingPlan, Pin, RoundedPath, Vec3 } from "./hanging";
 import type { Bench, Fonts } from "./textures";
 
 export { FRAMES };
@@ -36,6 +35,7 @@ export type SkylightKey = keyof typeof SKYLIGHTS;
 export type RoofKey = keyof typeof ROOFS;
 export type BenchKey = keyof typeof BENCHES;
 export type SeasonKey = keyof typeof SEASONS;
+export type OutsideKey = keyof typeof OUTSIDES;
 export type BlindKey = keyof typeof BLINDS;
 export type SurfaceKey = keyof typeof SURFACES;
 export type CanvasEdgeKey = keyof typeof CANVAS_EDGES;
@@ -68,8 +68,6 @@ export type RoomOptions = LampSettings & {
   floorGrain: number;
   floorTint: TintKey;
   frames: FrameKey;
-  /** The frame each work is given for itself (D1080), in the works' own order: one of the room's four, or one of its own (`framing.ts`); a work without one hangs in the room's (`frames`). */
-  workFrames: readonly GivenFrame[];
   surface: SurfaceKey;
   canvasEdge: CanvasEdgeKey;
   passage: PassageKey;
@@ -99,6 +97,8 @@ export type RoomOptions = LampSettings & {
   corner2West: boolean;
   corner2East: boolean;
   season: SeasonKey;
+  /** What lies behind the glass (D1080): the drawn garden, or a photograph, which the photoreal look alone shows. */
+  outside: OutsideKey;
   blinds: BlindKey;
   blindTurn: number;
   blindColour: string;
@@ -107,18 +107,6 @@ export type RoomOptions = LampSettings & {
   cornerBlinds: BlindKey;
   cornerBlindTurn: number;
 };
-/** The colour that old gold mirrors in. */
-export const YELLOW: Triple = [1, 0.72, 0.34];
-/** What one work is told to hang in, or null for what the room hangs all of them in. `canvas`: in no frame. */
-export type GivenFrame = OwnFrame | "canvas" | null;
-/** A frame as a work hangs in it: one of the room's four, or one of the work's own. */
-export type HungFrame = Frame | OwnFrame;
-/** The frame one of the works hangs in (`index`: its place among them): the one given to it, else the room's. A work sold without a frame (`bare`, D1050) has none, whatever it is told. */
-export function frameFor({ frames, workFrames }: Pick<RoomOptions, "frames" | "workFrames">, index: number, bare = false): HungFrame {
-  const given = workFrames[index] ?? frames;
-  const frame: HungFrame = typeof given === "string" ? FRAMES[given] : given;
-  return bare && frame.bar ? BARE : frame;
-}
 /** One work hung by hand: where its middle is (`Pin`), and its size beside the size it comes in (1 is as it comes). */
 export interface RoomHang { pin?: Pin; scale?: number }
 /** The least and the most a work's size is multiplied by. */
@@ -126,8 +114,6 @@ export const HANG_SCALE = { min: 0.25, max: 4 };
 export type RoomChoices = Partial<RoomOptions>;
 /** One work to hang. `bare`: it is sold without a frame, and hangs without the room's. */
 export interface RoomWork { key: string; title: string; width: number; height: number; sizes: number[]; src: (px: number) => string; lines: string[]; bare?: boolean; /** Nobody gave it a size (D1080): it comes with a longest side of 0.7 m, and hangs as large as suits the walls (`hungWorks()`). */ unsized?: boolean }
-/** A work as it hangs: at its size on the wall, in its frame (`hungWorks()`). */
-export type ShownWork = RoomWork & { frame: HungFrame };
 export interface RoomStats {
   fps: number | null;
   ratio: number;
@@ -171,6 +157,8 @@ export interface RoomSetup {
   onGarden?: (state: "coming" | "here" | "failed", error?: unknown) => void;
   /** Where the garden's pictures lie, with the slash at its end; the platform's own folder when not given. */
   gardenBase?: string;
+  /** And the photographed gardens' (D1080). */
+  photographedBase?: string;
   /** Where this room's traced light lies (D1080), without a slash at its end: with it the room is drawn in its photoreal look, once that is here. */
   light?: string | null;
   /** What has become of that light (`Room.setLight()`). */
@@ -266,8 +254,7 @@ export interface Gatherer {
 }
 export interface Box { l: number; r: number; b: number; t: number; z: number }
 export type BandSide = "top" | "foot" | "side";
-/** `its`: what a work's surface is drawn with that is its own (`dressed()` in `pictures.ts`). */
-export interface Picture { work: RoomWork; material: THREE.MeshBasicMaterial; its: { uWorkSize: { value: THREE.Vector2 }; uLip: { value: THREE.Vector3 }; uGlass: { value: THREE.Vector2 }; uCanvas: { value: number } }; textures: Map<number, THREE.Texture>; loading: Set<number>; want: number; shown: number; top: number }
+export interface Picture { work: RoomWork; material: THREE.MeshBasicMaterial; textures: Map<number, THREE.Texture>; loading: Set<number>; want: number; shown: number; top: number }
 export interface FetchJob { url: string; done: (image: HTMLImageElement | null) => void }
 export interface RoomBench extends Bench { inTheWay: boolean }
 export interface Disposable { dispose(): void }
@@ -293,6 +280,12 @@ export const SEASONS = {
   summer: { label: "Summer" },
   autumn: { label: "Autumn" },
   winter: { label: "Winter" },
+} satisfies Record<string, Choice>;
+// What lies behind the glass (D1080): that garden, or a photograph of a real place (`photographed/`), which has the season it was taken in.
+export const OUTSIDES = {
+  drawn: { label: "Drawn garden" },
+  lawn: { label: "Lawn in autumn" },
+  court: { label: "Courtyard in the sun" },
 } satisfies Record<string, Choice>;
 // The window wall: a pane about so wide between two mullions, each mullion so wide and so deep, a head
 // under the ceiling and a sill on the floor. `shadow` is half the width of the shadow a mullion throws: wider
@@ -379,6 +372,7 @@ export const LAMP_NAMES = Object.keys(LAMPS) as LampKey[];
 export const HEX = /^#[0-9a-f]{6}$/i;
 /** Where the garden's pictures lie (D1069): the platform's own files, on whichever host the page is read from. */
 export const GARDEN_BASE = "/showroom/garden/";
+export const PHOTOGRAPHED_BASE = "/showroom/photographed/";
 /** And the photoreal look's (D1080). */
 export const PHOTO_BASE = "/showroom/photo/";
 /** And the typeface of its labels (`label-type.ts`). */
@@ -675,10 +669,6 @@ export function hangChoices(from: RoomChoices): RoomChoices {
       return { ...(placed ? { pin: { room: pin.room, wall: pin.wall, s: pin.s, y: pin.y } } : {}), ...(scale !== 1 ? { scale } : {}) };
     });
   }
-  // A frame of a work's own comes from the page's own server and is kept nowhere: it is only looked at whether it is one.
-  if (Array.isArray(from.workFrames)) {
-    found.workFrames = from.workFrames.slice(0, 60).map((one: GivenFrame): GivenFrame => (one === "canvas" ? one : one && [one.bar, one.depth, one.mat, one.sunk].every(number) ? one : null));
-  }
   if (number(from.atLeast)) found.atLeast = clamp(from.atLeast, 0, 60);
   if (number(from.side)) found.side = clamp(from.side, 0, 3);
   if (typeof from.plaques === "string" && Object.hasOwn(PLAQUES, from.plaques)) found.plaques = from.plaques;
@@ -740,12 +730,13 @@ export function blindChoices(from: RoomChoices): RoomChoices {
   return found;
 }
 
-// The same for the glass to the garden (D1069): each room's window wall, each corner window by itself, and the season outside.
+// The same for the glass to the garden (D1069): each room's window wall, each corner window by itself, the season outside and which garden it is.
 export const GLASS_KEYS = ["garden", "cornerWest", "cornerEast", "garden2", "corner2West", "corner2East"] as const satisfies readonly GlassName[];
-export const GARDEN_KEYS: (keyof RoomOptions)[] = [...GLASS_KEYS, "season"];
+export const GARDEN_KEYS: (keyof RoomOptions)[] = [...GLASS_KEYS, "season", "outside"];
 export function gardenChoices(from: RoomChoices): RoomChoices {
   const found: RoomChoices = {};
   for (const key of GLASS_KEYS) if (typeof from[key] === "boolean") found[key] = from[key];
   if (typeof from.season === "string" && Object.hasOwn(SEASONS, from.season)) found.season = from.season;
+  if (typeof from.outside === "string" && Object.hasOwn(OUTSIDES, from.outside)) found.outside = from.outside;
   return found;
 }
