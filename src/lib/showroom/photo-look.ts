@@ -2,7 +2,7 @@
 // for it, and what the paints and woods are. Numbers only, so the tracer's colours, the key a room's light is kept under and the picture
 // itself all come from this one place.
 
-import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS, TINTS } from "./options";
+import { CEILING_COLOUR, FLOORS, FRAME_LOOKS, frameFor, LAMP_NAMES, LAMPS, MOUNT_COLOUR, PASSAGES, SKYLIGHTS, TINTS } from "./options";
 import type { FloorKey, LampKey, MoodKey, Pair, RoomOptions, Triple } from "./options";
 import { STUFFS } from "./solid";
 import type { Stuff } from "./solid";
@@ -130,16 +130,14 @@ export function photoLook(options: RoomOptions): PhotoLook {
   const [spots, strips, halo] = [lamp("spots"), lamp("strips"), lamp("halo")];
   const passage = options.passage === "slats" ? lamp("strips", mood.passage) : options.passage === "black" ? lamp("strips", [0, mood.lamps.strips[1]]) : strips;
   const sky = by(by(mood.sky, tone), roof.pass);
-  // Behind the glass may be a photograph taken under an even white sky (`photographed/`): the roof has that sky too, and no sun comes in. Not quite none, or it would be taken for night.
-  const white = options.outside === "lawn" && mood.sun[1] > 0 && glazed(options);
-  const sun = by(by(by(mood.sun, tone), roof.sun), white ? 1e-6 : 1);
+  const sun = by(by(mood.sun, tone), roof.sun);
   return {
     lights: { sky, sun: by(sun, THROWN), spots, strips, halo },
     passage,
     beside: options.passage === "slats" ? "halo" : "strips",
     sun: by(sun, SUN),
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
-    haze: white ? 1 : mood.haze,
+    haze: mood.haze,
     afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),
     bare: typeof mood.seen === "number" ? mood.seen : 1,
     strip: [by(strips, 60), by(passage, 60)],
@@ -388,6 +386,25 @@ export function labelTone({ card, wall }: Record<Stuff, Made>): Triple {
   return ([0.66, 0.64, 0.61] as const).map((grey, i) => card.tone[i] * (grey + (1 - grey) * pale)) as Triple;
 }
 
+/** How much of the room a gilded or a metal frame gives back, taken as a whole: some of what it mirrors is dark, and some of its bars look at the floor. */
+const LEAFED = 0.4;
+/**
+ * What a room's frames come to together, where some works have one of their own: each counts as much as its bars are wide. The light and the mirrors know one colour of all frames. `oak`: what the
+ * room's own oak counts as. Null: every work hangs in the room's.
+ */
+function framesTogether(options: RoomOptions, oak: Triple): Made | null {
+  if (!options.workFrames.some(Boolean)) return null;
+  let [wide, rough] = [0, 0], tone: Triple = [0, 0, 0];
+  options.workFrames.forEach((_, i) => {
+    const frame = frameFor(options, i), usual = FRAME_LOOKS[frame.key ?? "canvas"];
+    const own: Pick<Made, "tone" | "rough"> = "make" in frame ? { tone: frame.leaf ? plus(frame.tone, by(frame.leaf, LEAFED)) : frame.tone, rough: frame.rough } : { tone: usual.grain ? oak : amounts(usual.colour), rough: 0.8 * usual.rough };
+    tone = plus(tone, by(own.tone, frame.bar));
+    rough += own.rough * frame.bar;
+    wide += frame.bar;
+  });
+  return wide > 0 ? plain(by(tone, 1 / wide), rough / wide) : null;
+}
+
 export function madeOf(options: RoomOptions): Record<Stuff, Made> {
   const cloth = clothOf(options);
   const frame = FRAME_LOOKS[options.frames];
@@ -406,7 +423,7 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     steel: plain([0.02, 0.019, 0.018], 0.38, 0.05),
     // A bench as mirrors have it; its own program knows it better (glsl/bench.ts, glsl/bench-oak.ts).
     seat: options.bench === "oak" ? plain([0.3, 0.188, 0.098], 0.45) : plain([0.015, 0.013, 0.0112], 0.4, 0.05),
-    frame: plain(frame.grain ? [1, 1, 1] : amounts(frame.colour), 0.8 * frame.rough),
+    frame: framesTogether(options, SCANNED) ?? plain(frame.grain ? [1, 1, 1] : amounts(frame.colour), 0.8 * frame.rough),
     mount: plain(amounts(MOUNT_COLOUR), 0.9, 0),
     work: plain([0.4, 0.38, 0.35], 0, 0.0222),
     side: plain([0.6, 0.58, 0.55], 0.7),
@@ -432,9 +449,9 @@ export const tracedThrough = (options: RoomOptions): Partial<Record<Stuff, Tripl
 
 /** The colours the light is traced with: what every stuff throws back at the room. `blinds`: whether any hang in it. */
 export function tracedColours(options: RoomOptions, blinds = false): Partial<Record<Stuff, Triple>> {
-  const made = madeOf(options);
+  const made = madeOf(options), frames = framesTogether(options, OAK);
   // In a room without a bench its seat is told as the oak it once was, and slats where there are none: light is kept by all it was asked with, and nobody is to make it anew for what is not there.
-  const wooden: Partial<Record<Stuff, Triple>> = { slat: options.passage === "slats" ? OILED : OAK, ...(options.bench === "none" ? { seat: OAK } : {}), ...(FRAME_LOOKS[options.frames].grain ? { frame: OAK } : {}) };
+  const wooden: Partial<Record<Stuff, Triple>> = { slat: options.passage === "slats" ? OILED : OAK, ...(options.bench === "none" ? { seat: OAK } : {}), ...(frames ? { frame: frames.tone } : FRAME_LOOKS[options.frames].grain ? { frame: OAK } : {}) };
   const unlit = new Set<Stuff>(["strip", "lens", "pane", "window", "joint", "blind"]);
   const lit = STUFFS.filter((stuff) => !unlit.has(stuff));
   // No paint throws back more than this, whatever its colour is written as.

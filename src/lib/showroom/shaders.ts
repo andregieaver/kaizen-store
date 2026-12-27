@@ -944,7 +944,8 @@ uniform vec2 uWorkSize;
 uniform vec2 uGlass;
 uniform float uCanvas;
 uniform vec4 uEdge;
-uniform vec4 uLip;
+uniform vec3 uLip;
+uniform float uLipDark;
 uniform vec3 uSheen;
 uniform float uWorkGain;
 uniform float uWorkOn;
@@ -975,7 +976,7 @@ export const WORK_SURFACE = `
   float lipTop = 1.0 - clamp( workTop / uLip.x, 0.0, 1.0 );
   float lipSide = 1.0 - clamp( workEdge / uLip.y, 0.0, 1.0 );
   float lipFoot = 1.0 - clamp( workFoot / uLip.z, 0.0, 1.0 );
-  outgoingLight *= 1.0 - uLip.w * max( lipTop * lipTop, max( 0.7 * lipSide * lipSide, 0.45 * lipFoot * lipFoot ) );
+  outgoingLight *= 1.0 - uLipDark * max( lipTop * lipTop, max( 0.7 * lipSide * lipSide, 0.45 * lipFoot * lipFoot ) );
   // Round the edge of a canvas the picture goes on, unless its sides are left white or painted black; darker
   // the nearer the wall: no light gets in behind it.
   if ( uEdge.w > 0.5 && vWorkEdge.y < 0.99 ) outgoingLight = diffuse * uEdge.rgb;
@@ -1015,11 +1016,11 @@ export const WORK_SURFACE = `
 
 // A frame is four bars cut on the mitre. Where two meet a hairline shows, and each face of a bar catches
 // its own share of the spot over the work: most on what faces up, next to nothing underneath.
-export const FRAME_PLACE = "vMitre = aMitre;\nvFrameLit = aLit;";
+export const FRAME_PLACE = "vMitre = aMitre;\nvFrameLit = aLit;\nvFinish = aFinish;";
 export const FRAME_JOINT = `
 float mitre = min( vMitre.x, vMitre.y );
 float mitrePixel = max( fwidth( mitre ), 0.00001 );
-diffuseColor.rgb *= 1.0 - uJoint * clamp( ( 0.0004 - mitre ) / mitrePixel + 0.5, 0.0, 1.0 ) * min( 1.0, 0.0012 / mitrePixel );`;
+diffuseColor.rgb *= 1.0 - vFinish.y * clamp( ( 0.0004 - mitre ) / mitrePixel + 0.5, 0.0, 1.0 ) * min( 1.0, 0.0012 / mitrePixel );`;
 
 // The glare a lens draws round a lamp that shines into it: one soft disc for each spot, turned to the
 // visitor, and only there when the lamp's own lens is.
