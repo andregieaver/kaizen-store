@@ -127,8 +127,11 @@ const NOT_DEMO_PLAN = sql`not exists (select 1 from commerce.stores d where d.id
 export async function platformSnapshot(now = new Date(), options: { house?: boolean } = {}): Promise<PlatformSnapshot> {
   const today = localNow(now, OSLO).date;
   const month = monthOf(today);
-  const lastMonth = monthOf(new Date(Date.parse(`${month}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10));
-  const sameDayLastMonth = `${lastMonth.slice(0, 8)}${today.slice(8, 10)}`;
+  const lastMonthEnd = new Date(Date.parse(`${month}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  const lastMonth = monthOf(lastMonthEnd);
+  // On the 31st the month before may have had no such day, and a database refuses a date that never was: then it is compared with all of that month.
+  const sameDay = `${lastMonth.slice(0, 8)}${today.slice(8, 10)}`;
+  const sameDayLastMonth = sameDay < lastMonthEnd ? sameDay : lastMonthEnd;
   const figuresRead = typedRow(
     FIGURES,
     sql`select
@@ -160,7 +163,7 @@ export async function platformSnapshot(now = new Date(), options: { house?: bool
       z.object({ currency: col.currency, this_month: col.minor, last_month: col.minor }),
       sql`select currency,
                  coalesce(sum(net_minor) filter (where (paid_at at time zone ${OSLO})::date >= ${month}::date), 0) as this_month,
-                 coalesce(sum(net_minor) filter (where (paid_at at time zone ${OSLO})::date between ${lastMonth}::date and least(${sameDayLastMonth}::date, (${month}::date - 1))), 0) as last_month
+                 coalesce(sum(net_minor) filter (where (paid_at at time zone ${OSLO})::date between ${lastMonth}::date and ${sameDayLastMonth}::date), 0) as last_month
             from commerce.platform_sales where mode = 'live' and (paid_at at time zone ${OSLO})::date >= ${lastMonth}::date
              and not exists (select 1 from commerce.stores d where d.id = platform_sales.buyer_store_id and d.demo)
            group by currency`,

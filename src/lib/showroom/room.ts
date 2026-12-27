@@ -1668,10 +1668,13 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   /** Builds the room again round a visitor who stays where they stand. */
   function buildAround() {
     stopGlide();
+    const beside = awayFromBenches(eye.x, eye.z), clear = beside.x === eye.x && beside.z === eye.z;
     build();
     // The rooms may have grown or shrunk under them.
     Object.assign(eye, onFloor(eye.x, eye.z, plan!));
-    clearOfBenches();
+    // A bench may have come where they stood. Whoever hangs works looks from the middle of the room, bench or no bench, and is not moved by each work that is let go.
+    if (clear) clearOfBenches();
+    else placeCamera();
     applyLook(lookNow);
     aroundStale = true;
     settle();

@@ -208,6 +208,8 @@ const POOLS: Triple = [0.42, 0.68, 1];
 const SORTS = ["plain", "flood", "knocked", "flap", "old"] as const;
 /** Two heads on different rails hang at least so far apart: in a corner they would cross like an X. */
 const HEADS_APART = 0.42;
+/** Nearer than this two heads can turn into each other. */
+const HEADS_TOUCH = 0.15;
 /** A work this long or high has two lamps. */
 const LARGE = 1.1;
 /** So has one with so much bare wall on all its sides, in metres: a lamp by itself would throw all of its shadow to one side. */
@@ -217,6 +219,10 @@ const ALONE = 1.5;
  * where it points, a little under the height of the eyes, it gives so much of what a work gets: nobody leaves a wall of a gallery in the dark, nor lights it like a work.
  */
 export const WASHED = { least: 1.5, clear: 0.7, each: 5, wide: 0.69, much: 0.08 };
+/** So many lamps the tracer takes for a showroom, dark ones as well (`services/light/app.py`). Where works hang far apart in long rooms the last bare stretches of wall go without one. */
+export const SPOTS_MOST = 110;
+/** So many of them are never lit: in the first room, and in the second. */
+const SPARES = [2, 1];
 /** How fast a spot's beam falls off, and what it spills all round, as a share of what it sends where it points. */
 export const FALLS = 1.45;
 export const SPILL = 0.006;
@@ -492,7 +498,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     const [deep, wide]: Pair[] = [[-rz - w, rz + w], [w - rx, rx - w]];
     const lengths = (k: 0 | 2, beside: number, [a, b]: Pair): Pair[] => {
       const c = p.o[k], beam = boxes.find(({ low, high }) => low[2 - k] < p.o[2 - k] + beside && high[2 - k] > p.o[2 - k] + beside && high[k] > a + c && low[k] < b + c);
-      return beam ? [[a, beam.low[k] - c - RAIL_ENDS], [beam.high[k] - c + RAIL_ENDS, b]] : [[a, b]];
+      // Where a beam lies on the rail's end nothing is left of it there.
+      return (beam ? [[a, beam.low[k] - c - RAIL_ENDS], [beam.high[k] - c + RAIL_ENDS, b]] : [[a, b]]).filter((part): part is Pair => part[1] > part[0]);
     };
     for (const s of [-1, 1]) {
       for (const [a, b] of lengths(2, s * rx, deep)) {
@@ -806,6 +813,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     // Two lamps before one work, a beam and a corner may leave none of those places: then it is the nearest there is.
     const open = (by: number) => hangsFree(room, placeIn(p, by, 0, RAIL_OFFSET), p.z) && clearOf(boxes, placeIn(p, by, over - placement.y, RAIL_OFFSET), p.x) === 0;
     if (!placement.rows && !open(beside)) beside = Array.from({ length: 80 }, (_, k) => beside + 0.05 * Math.ceil(k / 2) * (k % 2 ? 1 : -1)).find((by) => Math.abs(along + by) <= reach && open(by)) ?? beside;
+    // In rows they hang closer than that, but never one in another round the corner.
+    const apart = (by: number) => hangsFree(room, placeIn(p, by, 0, RAIL_OFFSET), p.z, 0.155, HEADS_TOUCH) && clearOf(boxes, placeIn(p, by, over - placement.y, RAIL_OFFSET), p.x) === 0;
+    if (placement.rows && !hangsFree(room, placeIn(p, beside, 0, RAIL_OFFSET), p.z, 0, HEADS_TOUCH)) beside = Array.from({ length: 80 }, (_, k) => beside + 0.05 * Math.ceil(k / 2) * (k % 2 ? 1 : -1)).find((by) => Math.abs(along + by) <= reach && apart(by)) ?? beside;
     railed.push(along + beside);
     const at = placeIn(p, beside, over - placement.y, RAIL_OFFSET);
     heads.push({ room: room.index, at, way: p.z });
@@ -836,9 +846,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
     spots.push({ at: from, aim, side: a, wide, power: ((far * far) / (facing * middling)) * share * strong, work: i, cut, warm: sort === "old" ? 0.085 : 0 });
   }
 
-  // Whether a head may hang there: an arm's length from any on another rail, and clear of its neighbours on its own.
-  function hangsFree(room: PlanRoom, at: Triple, way: Triple, least = 0.155) {
-    return heads.every((head) => head.room !== room.index || Math.hypot(head.at[0] - at[0], head.at[2] - at[2]) > (dot(head.way, way) > 0.5 ? least : HEADS_APART));
+  // Whether a head may hang there: an arm's length from any on another rail (`other`), and clear of its neighbours on its own.
+  function hangsFree(room: PlanRoom, at: Triple, way: Triple, least = 0.155, other = HEADS_APART) {
+    return heads.every((head) => head.room !== room.index || Math.hypot(head.at[0] - at[0], head.at[2] - at[2]) > (dot(head.way, way) > 0.5 ? least : other));
   }
 
   // The lamps before bare stretches of wall. They were set by hand as well: one shines a little higher than the next, or more to one side.
@@ -854,7 +864,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       let start = from;
       for (const [left, right] of [...full.map(([s, half]): Pair => [s - half, s + half]).sort(([a], [b]) => a - b), [to, to]]) {
         const bare = left - start, many = bare < WASHED.least ? 0 : Math.ceil(bare / WASHED.each);
-        for (let k = 0; k < many; k += 1) {
+        for (let k = 0; k < many && spots.length < SPOTS_MOST - SPARES[0] - SPARES[1]; k += 1) {
           const by = (n: number) => lot(spots.length + hand, n), s = start + (bare * (k + 0.5)) / many + Math.min(0.5, (0.12 * bare) / many) * by(1);
           // On the rail, at the nearest place to it that is free.
           const ends = (x: number) => Math.min(middle + reach, Math.max(middle - reach, x));
@@ -877,7 +887,7 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   // A rail has more lamps than works: what the last show needed stays where it hung, switched off, and points at nothing much. Two in the first room and one in the next, where there is
   // room for them.
   function spares(room: PlanRoom) {
-    for (let k = 0; k < (room.index === 0 ? 2 : 1); k += 1) {
+    for (let k = 0; k < SPARES[room.index]; k += 1) {
       const by = (n: number) => lot(hand + 31 * room.index + 7 * k, n);
       const from = RAIL_OFFSET + 0.5;
       const places = wallsOf(room).flatMap((wall) => {
@@ -936,7 +946,9 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   // that keeps an eye on how damp the air is. Each only where nothing hangs.
   function fittings(room: PlanRoom) {
     const top: Place = { o: [room.cx, room.h, room.cz], x: [1, 0, 0], y: [0, 0, 1], z: [0, -1, 0] };
-    const clear = roofOf(room).half[0] + 0.4;
+    // So far beside the opening, but where the lamps' rail runs right there, as in the narrowest rooms: then half way to it.
+    const [edge] = roofOf(room).half, rail = room.x / 2 - RAIL_OFFSET, usual = edge + 0.4;
+    const clear = Math.abs(rail - usual) < SMOKE[0][0] + RAIL_WIDE / 2 + 0.01 ? (edge + rail) / 2 : usual;
     drum({ ...top, o: placeIn(top, clear, room.z * 0.13, 0) }, SMOKE);
     // A camera in the corner to the left of whoever comes in, or to their right where the pipes are in that one: a white foot and its dark dome.
     const corner: Pair = [0.62 - room.x / 2, 0.62 - room.z / 2];
