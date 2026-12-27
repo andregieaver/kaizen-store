@@ -882,7 +882,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   /** The lamps, the sky and the camera as the owner has them. `customising`: they are likely to change again. */
   function wear(options: RoomOptions, customising: boolean): Promise<void> {
-    const was = look?.clear;
     options = asSeen(options, setup.garden);
     look = photoLook(options);
     layeredFrom.elements.fill(0); // what is outside is looked at anew, in this light
@@ -898,8 +897,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uSkyLit.value.set(...look.seenSky);
     uniforms.uAfter.value.set(...look.afterglow);
     sky.uniforms.uBare.value = inMirror.uBare.value = look.bare;
-    // Whoever comes in by day, or makes the evening one, has the first of the clouds before the sun, and in a garden photographed in the sun has that.
-    if (look.sun[1] > 0 && (uniforms.uSunLit.value.y <= 0 || look.clear !== was)) [came, shone] = [performance.timeOrigin + performance.now(), -1];
+    // Whoever comes in by day, or makes the evening one, has the first of the clouds before the sun.
+    if (look.sun[1] > 0 && uniforms.uSunLit.value.y <= 0) [came, shone] = [performance.timeOrigin + performance.now(), -1];
     uniforms.uSunLit.value.set(...look.sun);
     uniforms.uAloft.value.set(...barsOf(look.sun[1] > 0, whiteMetal(options)));
     uniforms.uRails.value.set(...railsOf(whiteMetal(options)));
