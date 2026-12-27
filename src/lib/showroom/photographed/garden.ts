@@ -99,7 +99,7 @@ vec2 seen_(vec2 p, float down) { return of(degrees(vec2(atan(p.y, p.x), atan(dow
 // What the photograph has there. A little wider than the masks: no leaf may stay behind on what lies behind it. That stands still, whatever the leaves before it do.
 vec3 there_(vec2 at, vec2 still, vec2 right, vec2 down) {
   vec2 round_ = textureLod(uMattes, still, 3.0).rg;
-  return mix(textureGrad(uColour, at, right, down).rgb, textureGrad(uBehind, (still - uPart.xy) * uPart.zw, right * uPart.zw, down * uPart.zw).rgb, smoothstep(0.02, 0.14, max(round_.r, round_.g)));
+  return mix(textureGrad(uColour, at, right, down).rgb, textureGrad(uBehind, (still - uPart.xy) * uPart.zw, right * uPart.zw, down * uPart.zw).rgb, smoothstep(0.02, 0.14, max(round_.r, uWhite ? round_.g : 0.0)));
 }` : ""}
 void main() {
   vec3 d = vPlace - uEye;
@@ -184,8 +184,8 @@ ${part === 0 ? /* glsl */ `
   float most = max(c.r, max(c.g, c.b)), over_ = max(most - ${HELD.from.toFixed(2)}, 0.0);
   c *= (most - over_ + over_ / (1.0 + over_ / ${HELD.by.toFixed(2)})) / max(most, 1e-4);
   c /= 1.0 + max(c.r, max(c.g, c.b));` : part === 1 ? /* glsl */ `
-  // What stands nearest hides its foot; that lies filled in 45 degrees higher up in the same picture, where nothing else is wanted.
-  float hidden = smoothstep(0.02, 0.14, textureLod(uMattes, at, 3.0).g) * step(ways.y, -3.5);
+  // Under the white sky what stands nearest hides its foot; that lies filled in 45 degrees higher up in the same picture, where nothing else is wanted.
+  float hidden = smoothstep(0.02, 0.14, textureLod(uMattes, at, 3.0).g) * step(ways.y, -3.5) * float(uWhite);
   if (hidden > 0.0) c = mix(c, behind_(of(ways + vec2(0.0, 45.0))), hidden);
   float edge = smoothstep(0.02, 0.98, mattes.r);
   if (uWhite) {
@@ -407,6 +407,9 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     seen.texture.generateMipmaps = false;
     (round.children as THREE.PerspectiveCamera[]).forEach((from, face) => {
       from.updateMatrixWorld(true);
+      // Each from before its own window: from before the first one, another window's garden would be seen from metres behind the place it was taken at, and there the court's limes stand.
+      from.matrixWorld.setPosition(...outOfGarden(sides[face], SEEN_AT));
+      from.matrixWorldInverse.copy(from.matrixWorld).invert();
       renderer.setRenderTarget(side);
       behind(from, sides[face]);
       pane.reads(side, from, { width: SEEN, height: SEEN });
