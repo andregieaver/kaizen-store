@@ -259,7 +259,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   } else if (black) {
     // Ash stained black and waxed: the stain went deeper into one stick than into the next, on one the grain still shows and on another hardly, and no two frames are of the same black.
     float vein = grain.g / 0.193;
-    s.tone *= (0.8 + 2.3 * batch) * (0.85 + 0.3 * board) * mix(1.0, vein * vein * vein, 0.15 + 0.4 * fract(5.0 * board)) * (1.0 - 0.4 * pore) * mix(vec3(1.18, 1.0, 0.82), vec3(0.92, 1.0, 1.12), fract(9.0 * batch));
+    s.tone *= (0.4 + 1.1 * batch) * (0.85 + 0.3 * board) * mix(1.0, vein * vein * vein, 0.15 + 0.4 * fract(5.0 * board)) * (1.0 - 0.4 * pore) * mix(vec3(1.18, 1.0, 0.82), vec3(0.92, 1.0, 1.12), fract(9.0 * batch));
     s.rough = clamp(0.3 + 0.1 * (board - 0.5) + 0.35 * (1.0 - vein) + 0.2 * pore, 0.2, 0.42);
     s.f0 *= 0.4 + 0.9 * fract(17.0 * batch);  // one is waxed, the next quite matt
     // Its fibres lie along the stick and throw light across it: so a bar that lies shines under its lamp, and one that stands does not, and where the two meet one sees the mitre.

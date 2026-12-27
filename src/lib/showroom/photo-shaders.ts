@@ -376,8 +376,11 @@ void main() {
   // How high the frame's face stands over what hangs in it, as both are drawn; on which side the room's middle is; and how much of the light that is not told by itself comes from over there.
   float high = max(texelFetch(uHung, ivec2(5, uWork), 0).y - texelFetch(uHung, ivec2(4, uWork), 0).w - dot(vPlace - uEye + to, uFacing), 0.001),
     side = sign(dot(X, uMiddle[uDoor.x > 0.0 && vPlace.z < uDoor.w ? 1 : 0] - vPlace)), under = uSunLit.g > 0.0 ? 0.5 : 0.3;
-  if (framed) barSeen(s, N, X, uHalf - abs(vAt), V, wide);
-  else if (OF == ${id("side")}) {
+  if (framed) {
+    // In a photograph of a room its black frames are the darkest of all that is in it, darker than any print's black. What an open grain mirrors of a lit wall beside it is lost between its fibres.
+    if (uWood < 0.5 && s.tone.g < 0.1) gloss = vec3(0.4);
+    barSeen(s, N, X, uHalf - abs(vAt), V, wide);
+  } else if (OF == ${id("side")}) {
     vec2 in_ = (1.0 - abs(2.0 * vAt - 1.0)) * uHalf;
     bool over = abs(N.y) > 0.5;
     mine = clothSeen(s, mine, vAt, 2.0 * uHalf, over ? in_.y : in_.x, over ? in_.x : in_.y, wide);
