@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { readDb } from "@/db/client";
 import { extensionLife, storeExtensionOn } from "@/lib/extensions";
+import { madeOf, type Made } from "@/lib/showroom/made";
 
 import { catalogTag } from "./catalog";
 import { owned } from "./owned";
@@ -25,6 +26,8 @@ export type ShowroomFacts = {
   sizes: Record<string, { widthMm: number; heightMm: number }>;
   /** Whether a product comes framed, by product id, where every variant on sale says the same. */
   framed: Record<string, boolean>;
+  /** What a product says of how its work is made, by product id (D1080): the frame that suits it goes by that. */
+  made: Record<string, Made>;
   /** The bundles its works are sold in (D1078), oldest first. */
   sets: ShowroomSetFacts[];
 };
@@ -32,7 +35,7 @@ export type ShowroomFacts = {
 /** A bundle that sells works of the room together: the works of the room in it, how many goods it holds in all, and whether they are sold only so. */
 export type ShowroomSetFacts = { id: string; works: string[]; units: number; only: boolean; tagId: string };
 
-const CLOSED: ShowroomFacts = { open: false, shapes: {}, tagIds: {}, sizes: {}, framed: {}, sets: [] };
+const CLOSED: ShowroomFacts = { open: false, shapes: {}, tagIds: {}, sizes: {}, framed: {}, made: {}, sets: [] };
 /** The most bundles a room asks about: with its works, no more than one ask of `/api/shop/tiles` may name (`TILE_FACTS_MAX`). */
 const SETS_MAX = 24;
 /** The `hours` cache profile's revalidate, in seconds. */
@@ -54,6 +57,8 @@ const HOUR_SECONDS = 3600;
  * - `sizes` and `framed` (D1050), from the same read of the products' variants on sale: the size the room hangs a work at and names on
  *   its label, and whether it comes framed. A product whose variants differ (a print in three sizes) states neither: the room hangs it by
  *   its picture's shape, and its own page says which size is which.
+ * - `made` (D1080): what a work is made of, how old it is and what it comes framed in, as far as its standard category (D327), its title and the beginning of its description say, in the store's
+ *   first language: the same for every shopper, whatever language they read in.
  * - `sets` (D1078): the active bundles (D322) with at least two of the works in them, or whose goods are sold only together, which a work's
  *   label offers beside the work or in its place. Whether one can be bought now is asked with the works' stock, never kept.
  *
@@ -79,7 +84,7 @@ export async function showroomFacts(storeId: string, gated: boolean, urls: reado
   else cacheLife("hours");
   const asked = [...new Set(urls)].filter(Boolean);
   const ids = [...new Set(productIds)];
-  const [media, variants, sets] = await Promise.all([
+  const [media, variants, told, sets] = await Promise.all([
     asked.length === 0
       ? []
       : typedRows(
@@ -121,6 +126,24 @@ export async function showroomFacts(storeId: string, gated: boolean, urls: reado
     ids.length === 0
       ? []
       : typedRows(
+          z.object({ id: col.uuid, category: col.textOrNull, attributes: z.record(z.string(), z.array(z.number())).catch({}), title: col.text, words: col.text }),
+          sql`
+            select p.id, p.standard_category as category, p.standard_attributes as attributes, t.title, left(t.description, 600) as words
+              from commerce.products p
+              join lateral (
+                select t.title, t.description from commerce.product_translations t
+                 where t.store_id = p.store_id and t.product_id = p.id
+                 order by t.locale = (select s.locales[1] from commerce.stores s where s.id = p.store_id) desc, t.locale
+                 limit 1
+              ) t on true
+             where p.store_id = ${storeId}::uuid and p.id = any(${uuidList(ids)})
+             order by p.id
+          `,
+          readDb(),
+        ),
+    ids.length === 0
+      ? []
+      : typedRows(
           z.object({ id: col.uuid, only: col.bool, tag_id: col.text, units: col.int, works: z.array(z.string()) }),
           sql`
             select b.id, b.bundle_together as only, coalesce(nullif(min(bv.sku), ''), min(bv.id::text)) as tag_id, sum(bc.quantity)::int as units,
@@ -138,6 +161,7 @@ export async function showroomFacts(storeId: string, gated: boolean, urls: reado
           readDb(),
         ),
   ]);
+  const made = madeOf(told.map((row) => ({ ...row, words: row.words.replace(/<[^>]*>?/g, " ") })));
   return {
     open: true,
     shapes: Object.fromEntries(media.map((row) => [row.url, row.width / row.height])),
@@ -146,6 +170,7 @@ export async function showroomFacts(storeId: string, gated: boolean, urls: reado
       variants.flatMap((row) => (row.width_mm !== null && row.height_mm !== null ? [[row.product_id, { widthMm: row.width_mm, heightMm: row.height_mm }]] : [])),
     ),
     framed: Object.fromEntries(variants.flatMap((row) => (row.framed === null ? [] : [[row.product_id, row.framed]]))),
+    made: Object.fromEntries(told.flatMap((row, i) => (made[i] ? [[row.id, made[i]]] : []))),
     sets: sets.map((row) => ({ id: row.id, works: row.works, units: row.units, only: row.only, tagId: row.tag_id })),
   };
 }
