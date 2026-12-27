@@ -89,8 +89,8 @@ void main() {
     float hue = c.b / max(c.r, 1e-3), sky = max(smoothstep(0.38, 0.62, c.b) * smoothstep(0.75, 0.95, hue), smoothstep(0.1, 0.18, c.b) * smoothstep(1.35, 1.7, hue)) * smoothstep(-0.02, 0.03, d.y);
     vec2 out_ = vec2(uInto.z, uInto.w) * (there.xz - uInto.xy);
     float off = max(max(out_.x, out_.y), 0.0);
-    // What the lamps throw out comes by the glass, which is as high as the house is there: near it is lit from all of it, and what lies farther off by less and less.
-    c = mix(mix(vec3(light), c, uRoom.w) * pow(light / ${GRASS.toFixed(2)}, uSky.w - 1.0) * uSky.rgb + c * uRoom.rgb * (1.0 - off / sqrt(off * off + ${((HOUSE * HOUSE) / 4).toFixed(2)})), mix(uLow, uHigh, smoothstep(0.0, 0.6, d.y)), sky);
+    // A puddle is as bright as the sky it mirrors, and no lamp makes it so: of that no more is taken than dry stone has. What the lamps throw out comes by the glass, which is as high as the house is there: near it is lit from all of it, and what lies farther off by less and less.
+    c = mix(mix(vec3(light), c, uRoom.w) * pow(light / ${GRASS.toFixed(2)}, uSky.w - 1.0) * uSky.rgb + min(c, 0.3) * uRoom.rgb * (1.0 - off / sqrt(off * off + ${((HOUSE * HOUSE) / 4).toFixed(2)})), mix(uLow, uHigh, smoothstep(0.0, 0.6, d.y)), sky);
     was = 1.0;
   } else {
     // As a cloud goes by, its sun and its shades go together, and under a white sky the clouds are seldom of one thickness: broad patches of a little less light drift over the lawn.
