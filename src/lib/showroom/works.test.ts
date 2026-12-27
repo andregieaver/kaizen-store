@@ -436,7 +436,7 @@ describe("a frame painted white (D1080)", () => {
     expect(from).toBeGreaterThan(0);
     // The nearest branch before it is the one for frames that are not of wood.
     expect(WORKS.slice(WORKS.lastIndexOf("if (wood) {", from), from)).toContain("} else {");
-    expect(rule).toContain("!lip && vAt.y < 0.0");
+    expect(rule).toContain("painted && !lip && vAt.y < 0.0");
     expect(drawn).toMatch(/s\.tone = mix\(.*off/);
   });
 });

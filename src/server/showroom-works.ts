@@ -12,6 +12,7 @@ import { majorAmount } from "@/lib/shop-events";
 import { marketPath } from "@/lib/paths";
 import { plaquePrice, resized, sizeWords, type ShowroomSet, type ShowroomWork } from "@/lib/showroom";
 import { borrowedWorks, showroomList } from "@/lib/showroom-choices";
+import { suitedFrames } from "@/lib/showroom-frames";
 import { showroomText } from "@/lib/showroom-text";
 import { featureOn } from "@/lib/store-features";
 
@@ -74,6 +75,7 @@ function workOf(item: GridItem, facts: ShowroomFacts, tagged: boolean, m: Messag
     size,
     sizeText: [sized, frame === true ? s.framed : frame === false ? s.unframed : ""].filter(Boolean).join(" · "),
     ...(frame === false ? { bare: true as const } : {}),
+    ...(facts.made[item.id] ? { made: facts.made[item.id] } : {}),
     plaque,
     ...(only === "for-private" || only === "for-business" ? { only } : {}),
     ...(together ? { together: true as const } : {}),
@@ -123,8 +125,11 @@ export async function showroomHung(block: ShowroomBlock, place: GridPlace) {
     pictured.map((item) => item.id),
   );
   const pictures = facts.open ? pictured.flatMap((item) => workOf(item, facts, tagged, m, s, data.locale) ?? []) : [];
-  // A photoreal room (D1080) is worked out beforehand, so every picture's shape is known here and not first in the browser.
-  const works = block.look?.photo ? await shapedWorks(store.id, pictures) : pictures;
+  // A photoreal room (D1080) is worked out beforehand, so every picture's shape is known here and not first in the browser; and so are frames that are cut for each work.
+  const suited = block.look?.frames === "suited";
+  const shaped = block.look?.photo || suited ? await shapedWorks(store.id, pictures) : pictures;
+  const frames = suitedFrames(block.look, shaped, block.sideCm);
+  const works = suited ? shaped.map((work) => ({ ...work, frame: frames[work.id] })) : shaped;
   const sized = works.every((work) => work.size !== null && !resized(block.hang, work.id));
   // The bundles that sell its works together (D1078), as the catalogue's cards say them: one not offered in this market is not among them.
   // Kaizena Flow's own page sells nothing, so it offers none.

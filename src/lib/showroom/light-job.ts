@@ -28,7 +28,7 @@ export function jobOf(works: readonly Shape[], choices: RoomChoices): LightJob {
   const options = openingOptions({ works, options: choices });
   const { shown, items } = hungWorks(works, options);
   const plan = hangingOf(items, options, glazingOf(options));
-  const solid = solidRoom(plan, shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true })), options);
+  const solid = solidRoom(plan, shown, options);
   const blinds = solid.sheets.some((sheet) => sheet.stuff === "blind");
   const outside = outsideOf(plan, options.season);
   const mirrors = mirrorsOf(options);

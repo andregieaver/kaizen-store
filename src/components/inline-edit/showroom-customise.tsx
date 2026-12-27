@@ -50,6 +50,7 @@ import {
   type ShowroomHangingName,
   type ShowroomLook,
 } from "@/lib/showroom-choices";
+import { suitedFrames } from "@/lib/showroom-frames";
 import type { ShowroomLiveWords } from "@/lib/showroom-live-words";
 import type { LightState } from "@/lib/showroom/options";
 
@@ -81,7 +82,7 @@ export type ShowroomCustomiseProps = {
   /** Where the chip goes: beside Leave, at the top of the room. */
   chips: HTMLElement | null;
   /** The look as it is being chosen: the room is set to it at once. */
-  onLook: (look: ShowroomLook) => void;
+  onLook: (look: ShowroomLook, frames: ReturnType<typeof suitedFrames>) => void;
   /** How the light of its photoreal look stands (D1080), and what shows the look on a device that is too weak for it. */
   light: LightState;
   onLightAnyway: () => void;
@@ -305,6 +306,8 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "done" | "problem"; text: string } | null>(null);
   const { store, page, block } = at;
+  /** The room in a look, with the frame that suits each work where the look asks for that (D1080). */
+  const wear = (next: ShowroomLook) => onLook(next, scene ? suitedFrames(next, scene.all, scene.sideCm) : {});
   /** The room hung as a hanging says (and in the look that changes with it), and that hanging kept as the one being chosen. */
   const rehang = (next: ShowroomHanging | null, worn?: ShowroomLook) => {
     if (scene) hangRoom(scene, next, worn);
@@ -312,7 +315,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
     onHang(next);
   };
   const show = useEffectEvent((next: ShowroomLook, hung: ShowroomHanging | null) => {
-    onLook(next);
+    wear(next);
     rehang(hung);
   });
 
@@ -403,7 +406,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
     setAsked(null);
     setLookState(clean);
     setNotice(null);
-    onLook(clean);
+    wear(clean);
   };
   const change = (patch: Partial<ShowroomLook>) => setLook({ ...look, ...patch });
 
@@ -422,7 +425,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
         setSaved(body.look);
         setRev(body.rev);
         setLookState(body.look);
-        onLook(body.look);
+        wear(body.look);
         setSavedHang(body.hang);
         rehang(body.hang);
         setLetGo(null);
@@ -480,8 +483,8 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
               ? "other"
               : "working";
   // A canvas's sides (D1076) are a choice while a work hangs without a frame: every work in a room without frames, else a product that
-  // comes unframed (the open room knows). One already made stays in reach.
-  const canvasHangs = look.frames === "canvas" || look.canvasEdge !== undefined || !scene || scene.works.some((work) => work.bare);
+  // comes unframed (the open room knows), or one that suits no frame. One already made stays in reach.
+  const canvasHangs = look.frames === "canvas" || look.frames === "suited" || look.canvasEdge !== undefined || !scene || scene.works.some((work) => work.bare);
 
   return (
     <>
@@ -630,6 +633,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
 
                 <Part name="frames" title={w.frames}>
                   <Choices quiet legend={w.frames} name="frames" options={SHOWROOM_FRAMES.map((value) => ({ value, label: w.frameKinds[value] }))} {...named("frames", "black")} />
+                  {look.frames === "suited" && <p>{w.framesHint}</p>}
                   {/* A canvas without a frame has no glass to choose (D1074). */}
                   {look.frames !== "canvas" && (
                     <>

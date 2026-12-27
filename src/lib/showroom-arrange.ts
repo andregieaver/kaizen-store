@@ -4,16 +4,17 @@
  * (`src/components/inline-edit/showroom-arrange.tsx`), never by a visitor's room.
  */
 import { roomHanging, roomSettings } from "./showroom";
+import { suitedFrames, type FramedWork } from "./showroom-frames";
 import { SHOWROOM_HUNG_MAX, SHOWROOM_SCALE, SHOWROOM_SIDE_CM, type ShowroomHanging, type ShowroomHung, type ShowroomLook } from "./showroom-choices";
 import { handWall, HANGING, sees, stretchAt, type HandLimits, type HangingPlan, type HangingRun, type HungWork, type Vec3 } from "./showroom/hanging";
-import type { Room } from "./showroom/options";
+import type { GivenFrame, Room } from "./showroom/options";
 
 export type ScreenPoint = { x: number; y: number };
 /**
  * A room that is open, for whoever hangs its works by hand: the room, the canvas it is drawn on, and the works it hangs, in its order,
- * each with its product's id, its title and its smallest picture.
+ * each with its product's id, its title and its smallest picture. `all`: every work of the page, also those this browser is not shown, for the frames that suit them.
  */
-export type ArrangeScene = { room: Room; stage: HTMLCanvasElement; works: readonly { id: string; title: string; picture: string; bare?: boolean }[] };
+export type ArrangeScene = { room: Room; stage: HTMLCanvasElement; works: readonly { id: string; title: string; picture: string; bare?: boolean }[]; all: readonly FramedWork[]; sideCm?: number };
 /** A place on a wall: how far along it from its left end as a visitor faces it, and how high. */
 export type WallPlace = { s: number; y: number };
 
@@ -66,12 +67,18 @@ export function hangingOf(plan: HangingPlan, ids: readonly string[], scales: rea
 export const scalesOf = (hang: ShowroomHanging | null | undefined, ids: readonly string[]): number[] =>
   ids.map((id) => (hang && Object.hasOwn(hang.works, id) ? hang.works[id].scale : undefined) ?? 1);
 
+/** The frames an open room's works hang in by a look (D1080), as the server gives them once it is saved; none where one frame is for all. */
+export function framesIn(scene: ArrangeScene, look: ShowroomLook): GivenFrame[] {
+  const frames = suitedFrames(look, scene.all, scene.sideCm);
+  return look.frames === "suited" ? scene.works.map((work) => frames[work.id] ?? null) : [];
+}
+
 /**
  * Hangs an open room as a hanging says, at once; none: the room hangs its works by the plan again. `look`: the look that changes with it, in the same breath, or
  * the room would be built twice.
  */
 export function hangRoom(scene: ArrangeScene, hang: ShowroomHanging | null, look?: ShowroomLook): void {
-  scene.room.set({ ...(look ? roomSettings(look, scene.works.length) : {}), ...roomHanging(hang ?? undefined, scene.works.map((work) => work.id)) });
+  scene.room.set({ ...(look ? { ...roomSettings(look, scene.works.length), workFrames: framesIn(scene, look) } : {}), ...roomHanging(hang ?? undefined, scene.works.map((work) => work.id)) });
 }
 
 /** A hanging read in one order, so two that hang the same works the same way read the same; empty for none. */

@@ -11,6 +11,7 @@ import type { TileFact, TileFactsAnswer } from "@/lib/shop-tiles";
 import { fillWords, hungSize, isDrawing, isSold, pictureSteps, roomChoices, roomHanging, roomSettings, setsOf, SHOWROOM_GLASS, SHOWROOM_HASH, type ShowroomEditAt, type ShowroomGlass, type ShowroomSet, type ShowroomWork } from "@/lib/showroom";
 import type { ArrangeScene } from "@/lib/showroom-arrange";
 import { SHOWROOM_STICKER_RED, type ShowroomHanging, type ShowroomLook } from "@/lib/showroom-choices";
+import type { suitedFrames } from "@/lib/showroom-frames";
 import type { LightState, Room } from "@/lib/showroom/options";
 
 import { AddToCart, type AddToCartLabels } from "./add-to-cart";
@@ -222,6 +223,8 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
   // The works as staff hang them by hand (D1068), which the room then has in place of the page's (null: by the plan again), and the
   // open room with its works, which their tool moves them in.
   const [ownHang, setOwnHang] = useState<ShowroomHanging | null | undefined>(undefined);
+  // The frames that suit the works, by their products' ids, once staff have changed the look: before that they are the page's own.
+  const ownFrames = useRef<ReturnType<typeof suitedFrames> | null>(null);
   const [scene, setScene] = useState<ArrangeScene | null>(null);
   const [chips, setChips] = useState<HTMLElement | null>(null);
   const [panel, setPanel] = useState<HTMLElement | null>(null);
@@ -304,7 +307,7 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
           fonts,
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           sticker: sticker ? { text: sticker, colour: SHOWROOM_STICKER_RED } : undefined,
-          options: { ...roomChoices(look, hanging.length), ...roomHanging(ownHang === undefined ? pageHang : (ownHang ?? undefined), hanging.map(({ work }) => work.id)) },
+          options: { ...roomChoices(look, hanging.length), workFrames: hanging.map(({ work }) => (ownFrames.current ? ownFrames.current[work.id] : work.frame) ?? null), ...roomHanging(ownHang === undefined ? pageHang : (ownHang ?? undefined), hanging.map(({ work }) => work.id)) },
           onFocus: (index, shown) => setFront(index !== null && shown ? { index, key: shown.key } : null),
           onLost: () => lost(),
           light: lightAt,
@@ -313,7 +316,17 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
         });
         room.current = made;
         setHung(hanging);
-        if (edit || tool) setScene({ room: made, stage: canvas, works: hanging.map(({ work, drawing }) => ({ id: work.id, title: work.title, picture: drawing ?? work.pictures[0].url, bare: work.bare })) });
+        if (edit || tool) {
+          // A picture's shape as it was measured here, where the library does not know it: the server measures it too before it says what frame suits the work.
+          const measured = new Map(hanging.map(({ work, aspect }) => [work.id, aspect]));
+          setScene({
+            room: made,
+            stage: canvas,
+            works: hanging.map(({ work, drawing }) => ({ id: work.id, title: work.title, picture: drawing ?? work.pictures[0].url, bare: work.bare })),
+            all: works.map(({ id, made: told, size, aspect }) => ({ id, made: told, size, aspect: measured.get(id) ?? aspect })),
+            sideCm,
+          });
+        }
         setRooms(made.rooms());
       } else {
         made.setActive(true);
@@ -417,12 +430,13 @@ export function ShowroomRoom({ open, start, works, sets = NO_SETS, prices, look:
     if (lifted && changes) room.current?.prepare();
   }, [lifted, changes]);
 
-  // The look as staff change it: the room is set to it at once, every setting said, so one taken away goes back to the room's own.
-  const setLook = (next: ShowroomLook) => {
+  // The look as staff change it, with the frame of each work where each has its own: the room is set to it at once, every setting said, so one taken away goes back to the room's own.
+  const setLook = (next: ShowroomLook, frames: ReturnType<typeof suitedFrames>) => {
     setOwnLook(next);
+    ownFrames.current = frames;
     const made = room.current;
     if (!made) return;
-    made.set(roomSettings(next, made.count()));
+    made.set({ ...roomSettings(next, made.count()), workFrames: hung.map(({ work }) => frames[work.id] ?? null) });
     setRooms(made.rooms());
     lookingAt.current = SHOWROOM_GLASS.find((glass) => next[glass] && !look?.[glass]) ?? null;
     lookOut();

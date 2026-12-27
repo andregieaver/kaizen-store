@@ -40,7 +40,7 @@ describe("works nobody gave a size", () => {
   it("keep their shape, and leave a work with a size as it is", () => {
     const own = hungSize({ widthCm: 40, heightCm: 50 }, 0.8);
     const { shown } = hang([own, ...comes(2, 2 / 3)]);
-    expect(shown[0]).toBe(own);
+    expect(shown[0]).toMatchObject(own);
     for (const work of shown.slice(1)) expect(work.width / work.height).toBeCloseTo(2 / 3);
   });
 

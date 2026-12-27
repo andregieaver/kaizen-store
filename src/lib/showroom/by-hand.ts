@@ -100,11 +100,12 @@ function bowed({ half, deep }: HungBox, index: number, right: number, high: numb
 }
 
 /** What is wider about its frame than the light was reckoned with, how much further out the frame's face stands, how much further off the wall the work hangs, and its top once more. */
-function built({ half, open, free = Infinity }: HungBox, index: number) {
+function built({ half, open, own, free = Infinity }: HungBox, index: number) {
   const large = Math.min(Math.max((2 * Math.max(...half) - GROWS.from) / (GROWS.to - GROWS.from), 0), 1), bar = open === null ? 0 : half[0] - open.half[0];
   return {
-    more: open ? Math.min(WIDER * bar * lot(index, 7) + Math.max(GROWS.wide - bar, 0) * large, TAKES * free) : 0,
-    face: open ? DEEPER * lot(index, 8) : 0,
+    // One that was cut for its work stays as it was cut.
+    more: open && !own ? Math.min(WIDER * bar * lot(index, 7) + Math.max(GROWS.wide - bar, 0) * large, TAKES * free) : 0,
+    face: open && !own ? DEEPER * lot(index, 8) : 0,
     off: OFF * lot(index, 6),
     top: Math.min(2 * half[1] * LEANS, TOP) * (0.3 + 0.7 * lot(index, 3)),
   };

@@ -3,6 +3,7 @@
 // it leans there, and in the end its own colour. What only the nose can see fades out before a dot is too wide to show it.
 
 import { BACKING, MOUNT } from "../solid";
+import { MOULDINGS } from "./frames";
 import { f, id } from "./words";
 
 /** How wide a thread of a canvas is, in metres. */
@@ -192,6 +193,9 @@ vec3 clothSeen(inout Face s, vec3 own, vec2 at, vec2 size, float deep, float ove
 // sideways and up.
 float onPane(vec2 q, vec2 lip) { return 0.02 * exp(-(lip.x + lip.y) / 0.011) + (q.y < 0.0 ? 0.014 * exp(-lip.y / 0.0035) : 0.0); }
 
+#ifdef SUITED
+${MOULDINGS}
+#endif
 // One of a frame's bars. in_: how far in from the frame's outer edges, sideways and up; run: the same across this bar, from its outer side (under 0)
 // over its front to the lip inside (over uBar).
 void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
@@ -208,6 +212,15 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   float bar = uBar, foot = 1.0, ends = ${f(LIP.wide)} * (0.75 + 0.65 * used), left = ${f(LIP.deep)} * (0.8 + 0.6 * fract(3.0 * batch)) - (front ? 0.0 : run - uBar), past = min(run, uBar) - uBar + ends;
   if (uRest > 0.5) past += 0.0011 * (uneven(vec2(along * 10.0, 13.0 * board), 2.0) - 0.5);
   int part = 0;
+#ifdef SUITED
+  // In a floating frame the lip is the tray that the canvas stands in, so wide and three centimetres deep.
+  bool floats = uCut.x > 0.5 && uCut.x < 1.5, metal = uCut.x > 2.5, shaped = uCut.x > 1.5 && !metal, leafed = uGilt.w > 0.5, slip = shaped && !leafed && run > uBar - uCut.y;
+  if (floats) { ends = uCut.y; left = 0.03 - (front ? 0.0 : run - uBar); past = min(run, uBar) - uBar + ends; }
+  // A moulding and a bar of metal have no step; and neither is stained.
+  if (uCut.x > 1.5) left = 0.0;
+  if (metal || leafed) black = wood = false;
+  vec3 cut = shaped ? cutAt(run, front, lying && vAt.y > 0.0, aside, V, wide) : vec3(0.0);
+#endif
   if (wood && run > 0.0 && left > 0.0) {
     if (past > 0.0) {
       float lean = left * dot(V, aside) / max(dot(V, uFacing), 0.2), deep = 0.0;
@@ -226,6 +239,10 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
       s.n = part == 1 ? -aside : uFacing;
       // The lamp hangs over the work: the upper bar's step takes it from the lip under it. And in the corner at its foot it is always darker.
       foot = part == 1 ? 0.8 : part == 3 ? 0.12 : mix((lying && vAt.y > 0.0 ? 0.42 : 0.92) * (1.0 - 0.45 * exp(-run / 0.0016)), 0.12, deep);
+#ifdef SUITED
+      // Down there it is all but dark, and past it one sees the canvas's own side.
+      if (floats) foot = part == 1 ? 0.45 : part == 2 ? mix(0.10, 0.5, deep) : 0.5;
+#endif
     } else bar -= ends;
   }
   // Its edges were taken off by hand, here more and there less, and what was sanded is never flat to its very edge. arris: how far off the next edge is, the outer one or the lip's.
@@ -240,7 +257,11 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   float bends = part == 1 ? 0.0 : turnsAt(arris, round_, sharp);
   // Its face was planed to one of three mouldings: flat, with a broad bevel down to the picture; hollowed out behind its outer edge; or round like a cushion. So each of its four sides, and each part
   // of it, faces the light its own way.
-  if (front) s.n += aside * ((lip ? -bends : bends) + (part > 0 ? -0.1 : kind < 1.0 ? -0.55 * smoothstep(0.6, 0.7, over) : kind < 2.0 ? -0.75 * smoothstep(0.1, 0.24, over) * (1.0 - over) : (uWood > 0.5 ? 0.5 : 1.0) * (0.4 - 0.8 * over)));
+  float leans = part > 0 ? -0.1 : kind < 1.0 ? -0.55 * smoothstep(0.6, 0.7, over) : kind < 2.0 ? -0.75 * smoothstep(0.1, 0.24, over) * (1.0 - over) : (uWood > 0.5 ? 0.5 : 1.0) * (0.4 - 0.8 * over);
+#ifdef SUITED
+  if (uCut.x > 1.5) leans = cut.x / sqrt(1.0 - cut.x * cut.x);
+#endif
+  if (front) s.n += aside * ((lip ? -bends : bends) + leans);
   else if (part == 0) s.n += uFacing * bends;
   // One bar in eight has a knot, and the grain goes round it. Nor does it run true with the bar: it wanders, comes in at one edge and goes out at the other.
   vec2 knot = vec2(run - 0.6 * bar, (along - 0.5 * fract(37.0 * board) + 0.25) * 0.6) / 0.0042;
@@ -251,6 +272,14 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
   // Pores: short dark lines along the grain, open where the wood was sanded across them.
   float close = 1.0 - smoothstep(0.0003, 0.0009, wide), pore = close <= 0.0 || uWood < 0.5 && !black ? 0.0
     : close * smoothstep(0.62, 0.86, uneven(vec2((run + 0.41 * board) * 2300.0, along * 95.0 + 9.0 * board), 4.0)) * smoothstep(0.35, 0.6, uneven(vec2(run * 260.0, along * 14.0), 7.0));
+  bool painted = !wood;
+#ifdef SUITED
+  if (metal || leafed || slip) {
+    painted = false;
+    if (metal) brushed(s, run, along, board, aside, wide);
+    else gilded(s, cut, slip, run, along, board, aside, lying ? X : vec3(0.0, 1.0, 0.0), wide);
+  } else
+#endif
   if (uWood > 0.5) {
     // The four bars of one frame were picked to go together, and yet one is a shade darker than the next; and the next frame was made another year: lighter or darker, redder or greyer, oiled or waxed.
     // Oiled fibres throw the light across themselves: a bar that lies is lighter under a lamp over it than one that stands. Hands have darkened it where they take hold of it: along its sides, half way up.
@@ -303,13 +332,18 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
       // White paint chips off one frame here and there, and there once: a millimetre or two, a finger's breadth from one of its lower corners. One sees the grey primer, and only in the middle of it a little of
       // the wood.
       float room = fract(17.0 * dot(texelFetch(uHung, ivec2(3, 0), 0), vec4(1.0)));
-      if (${CHIPPED} && !lip && vAt.y < 0.0 && lying == (used > 0.5) && (vAt.x > 0.0) == (figure > 0.5)) {
+      if (${CHIPPED} && painted && !lip && vAt.y < 0.0 && lying == (used > 0.5) && (vAt.x > 0.0) == (figure > 0.5)) {
         float off = length(vec2(arris / 0.0011, ((lying ? in_.x : in_.y) - 0.014 - 0.02 * figure) / 0.0019)) + 0.7 * (uneven(vec2(along, run) * 700.0, 3.0) - 0.5), soft = 0.25 + 0.5 * wide / 0.0011;
         s.tone = mix(mix(s.tone, vec3(0.4, 0.34, 0.27), 0.6 * fine * (1.0 - smoothstep(0.35 - soft, 0.35 + soft, off))), 0.82 * s.tone, fine * smoothstep(0.35 - soft, 0.35 + soft, off) * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, off)));
       }
     }
   }
   s.n = normalize(s.n);
+#ifdef SUITED
+  // Leaf and metal do not wear like wood; and what lies deep in a stained moulding sees less of the room.
+  if (metal || leafed || slip) worn = 0.0;
+  else if (shaped) { float dim = 1.0 - 0.42 * smoothstep(0.2, 0.95, cut.y); s.tone *= dim; barGloss *= dim; }
+#endif
   s.tone = mix(s.tone, black ? vec3(0.16, 0.128, 0.1) : wood ? 1.3 * s.tone + 0.02 : 0.88 * s.tone, min(0.6 * worn, 0.9));
   s.rough -= 0.07 * worn;
   // The sheet of light knows a bar as flat. Most of a room's light comes from over its middle: what leans that way gets more of it, and what leans off gets less.
@@ -319,6 +353,9 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     s.tone *= max(1.0 + 0.7 * dot(s.n - (part > 1 ? uFacing : N), from) / max(dot(uFacing, from), 0.4), 0.3);
   }
   s.tone *= foot;
+#ifdef SUITED
+  if (floats && part == 3) s.tone = vec3(0.2, 0.185, 0.15);
+#endif
   // Dust lies on what faces up.
   if (N.y > 0.5) s.tone += black ? 0.025 : 0.01;
   if (front && max(in_.x, in_.y) < uBar) {

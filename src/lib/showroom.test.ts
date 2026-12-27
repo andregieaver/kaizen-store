@@ -38,6 +38,7 @@ import {
   stickerWords,
   STILL_FLOORS,
   STILL_WALLS,
+  stillFrame,
   stillOf,
   withBlinds,
   withGlass,
@@ -73,6 +74,7 @@ import {
   type ShowroomLook,
 } from "./showroom-choices";
 import { SHOWROOM_CSS } from "./showroom-css";
+import { suitedFrames } from "./showroom-frames";
 import {
   BENCHES,
   BLIND_LOOK,
@@ -117,7 +119,9 @@ describe("a showroom's names are the room's own (D1047)", () => {
     expect(sorted(SHOWROOM_CEILINGS)).toEqual(keys(CEILINGS));
     expect(sorted(SHOWROOM_FLOORS)).toEqual(keys(FLOORS));
     expect(sorted(SHOWROOM_TINTS)).toEqual(keys(TINTS));
-    expect(sorted(SHOWROOM_FRAMES)).toEqual(keys(FRAMES));
+    // The room is never told `suited`: each work has a frame of its own then (`suitedFrames()`).
+    expect(sorted(SHOWROOM_FRAMES.filter((name) => name !== "suited"))).toEqual(keys(FRAMES));
+    expect(roomChoices({ frames: "suited", walls: "ink" }, 4)).toEqual(roomChoices({ walls: "ink" }, 4));
     expect(sorted(SHOWROOM_SURFACES)).toEqual(keys(SURFACES));
     expect(sorted(SHOWROOM_CANVAS_EDGES)).toEqual(keys(CANVAS_EDGES));
     expect(sorted(SHOWROOM_PLAQUES)).toEqual(keys(PLAQUES));
@@ -482,6 +486,12 @@ describe("the still picture", () => {
     // A room of frameless canvases (D1074) paints no frame and no mount round a work.
     expect(stillOf({ frames: "canvas" })).toMatchObject({ frameless: true, mount: false });
     expect(stillOf({ frames: "oak" }).frameless).toBe(false);
+    // Each work in the frame that suits it: a few colours in turn until it is known which, and then its own.
+    expect(new Set(stillOf({ frames: "suited" }).frames).size).toBeGreaterThan(2);
+    expect(stillOf({ frames: "oak" }).frames).toBeUndefined();
+    const frames = suitedFrames({ frames: "suited" }, [1, 2, 3].map((n) => ({ id: `w${n}`, size: null, aspect: 0.8, made: { on: "canvas" as const, year: 1850 + 30 * n } })));
+    for (const frame of Object.values(frames)) expect(stillFrame(frame) ?? "#000000").toMatch(/^#[0-9a-f]{6}$/);
+    expect(stillFrame("canvas")).toBeNull();
   });
 
   it("mixes two colours by a share", () => {
