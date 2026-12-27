@@ -543,6 +543,10 @@ void main() {
     s.n = window_ ? N : askew(vPlace, N, outer);
     // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts).
     s.f0 = window_ ? 0.075 : 0.15 + 0.34 * pow(abs(1.0 - dot(V, N)), 2.0);
+#ifdef GARDEN
+    // A photographed garden is shown some two stops darker than a camera set for the room has it by day, or it would be white. What its pane gives back of the room is held back with it.
+    if (window_ && uSunLit.g > 0.0 && uGardenLit.w <= 0.0) s.f0 = 0.02;
+#endif
   }
   bool matt = plaster || afar || ${is("slat")};  // paint and oak, and the cloth behind far slats: what they mirror is all blurred
 #endif

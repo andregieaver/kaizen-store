@@ -29,6 +29,8 @@ export interface Place {
   swept: number;
   /** How much of its light broad patches of thicker cloud take as they drift over it: under a white sky alone, for with a sun the look's own clouds do. */
   drifts: number;
+  /** How much of what its green has over its other colours is taken from it. */
+  calm: number;
   /** What the sky is where nothing was photographed, straight overhead, as the pictures hold it. */
   over: Triple;
   hours: Record<Exclude<MoodKey, "daylight">, Hour>;
@@ -40,17 +42,17 @@ export const LATE: Triple = [3, 3, 3];
 export const PLACES: Record<PhotographedKey, Place> = {
   /** A wide lawn in autumn before a wood, under an even white sky. */
   lawn: {
-    stand: [0.4, 1.46, 0.3], eaves: 1.25, large: true, lit: [3.8, 3.55, 3.05], rays: 0.7, depth: 1.5, shade: 0.72, swept: 0.85, drifts: 0.12, over: [0.56, 0.62, 0.84],
+    stand: [0.4, 1.46, 0.3], eaves: 1.25, large: true, lit: [3.8, 3.55, 3.05], rays: 0.7, depth: 1.5, shade: 0.72, swept: 0.85, drifts: 0.12, calm: 0.45, over: [0.56, 0.62, 0.84],
     hours: {
-      evening: { sky: [0.06, 0.085, 0.125], flat: 1, colour: 0.45, room: [0.17, 0.11, 0.06], high: [0.02, 0.045, 0.1], low: [0.06, 0.082, 0.112] },
+      evening: { sky: [0.06, 0.085, 0.125], flat: 1, colour: 0.45, room: [0.14, 0.09, 0.05], high: [0.026, 0.042, 0.078], low: [0.083, 0.092, 0.11] },
       spotlight: { sky: [0.0193, 0.0273, 0.0383], flat: 1, colour: 0.4, room: [0.1133, 0.0733, 0.04], high: [0.01, 0.015, 0.03], low: [0.025, 0.0227, 0.025] },
     },
   },
-  /** The quadrangle of a college in summer, about noon. */
+  /** The quadrangle of a college on a sunny noon late in summer, its first leaves down. */
   court: {
-    stand: [0.4, 1.46, 0.3], eaves: 0, large: false, lit: [4.2, 3.9, 3.35], rays: 1, depth: 1, shade: 1, swept: 0, drifts: 0, over: [0.3, 0.42, 0.62],
+    stand: [0.4, 1.46, 0.3], eaves: 0, large: false, lit: [4.2, 3.9, 3.35], rays: 1, depth: 1, shade: 1, swept: 0, drifts: 0, calm: 0.15, over: [0.3, 0.42, 0.62],
     hours: {
-      evening: { sky: [0.042, 0.06, 0.088], flat: 0.5, colour: 0.45, room: [0.09, 0.06, 0.032], high: [0.02, 0.045, 0.1], low: [0.06, 0.082, 0.112] },
+      evening: { sky: [0.042, 0.06, 0.088], flat: 0.5, colour: 0.45, room: [0.09, 0.06, 0.032], high: [0.026, 0.042, 0.078], low: [0.083, 0.092, 0.11] },
       spotlight: { sky: [0.0193, 0.0273, 0.0383], flat: 0.6, colour: 0.4, room: [0.0567, 0.0367, 0.02], high: [0.01, 0.015, 0.03], low: [0.025, 0.0227, 0.025] },
     },
   },

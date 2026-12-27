@@ -70,7 +70,7 @@ void main() {
     c = vec3(0.30, 0.31, 0.32) * (0.72 + 0.5 * dull) * (1.0 - 0.45 * smoothstep(0.3, 0.6, run) * smoothstep(-0.4, 0.5, round_)) * (1.0 - 0.75 * max(line(abs(strap) - 0.0135, 0.0011), 0.0)) * mix(1.0, 0.8, held);
     c *= uBelow * (0.35 + 0.65 * max(-o.y, 0.0)) + uSky * (0.05 + 0.34 * max(o.x, 0.0)) * (0.5 + 0.5 * o.y);
     c += uSky * 0.22 * (0.04 + 0.96 * pow(1.0 - clamp(-dot(n, v), 0.0, 1.0), 4.0)) * smoothstep(-0.6, 0.4, o.x) * (0.75 + 0.5 * dull);
-    outColor = vec4(c / (1.0 + max(c.r, max(c.g, c.b))), 1.0);
+    outColor = vec4(c / (1.0 + max(c.r, max(c.g, c.b))), 0.0);
     return;
   }
   if (vPlace.y > ${(HIGH - 0.002).toFixed(4)}) {
@@ -86,7 +86,7 @@ void main() {
     c = vec3(0.05, 0.051, 0.053) * (0.8 + 0.4 * even(vec2(along * 3.0, vPlace.y * 60.0))) + vec3(0.12) * smoothstep(${(HIGH - LIP + 0.005).toFixed(4)}, ${(HIGH - LIP).toFixed(4)}, vPlace.y);
   }
   c *= light;
-  outColor = vec4(c / (1.0 + max(c.r, max(c.g, c.b))), 1.0);
+  outColor = vec4(c / (1.0 + max(c.r, max(c.g, c.b))), 0.0);
 }`;
 
 /** Its corners, four to a sheet, and how they make triangles: the underside before each glass, the folded sheet's inner face and its foot. */

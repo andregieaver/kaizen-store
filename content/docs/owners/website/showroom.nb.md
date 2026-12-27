@@ -104,7 +104,7 @@ Med **Fotorealistisk** på velger du også hva som er **utenfor glasset**:
 
 - **Tegnet hage**: den levende hagen, i årstiden du velger, med fugler og vannspeil.
 - **Plen om høsten**: et fotografi av en park med gamle eiker under en hvit himmel. Det kommer ikke sol inn i rommet.
-- **Gårdsrom om sommeren**: et fotografi av et gårdsrom med klipte trær i sol.
+- **Gårdsrom i sol**: et fotografi av et gårdsrom med klipte trær og de første falne bladene.
 
 Et fotografi har sin egen årstid. Der beveger trærne nær glasset og gresset seg i vinden, og det er ingen fugler. Om kvelden og i
 spotlys ligger det i skumring eller mørke. Lagre rommet når du har valgt: lyset regnes ut på nytt for den nye hagen.

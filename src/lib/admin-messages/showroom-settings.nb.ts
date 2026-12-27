@@ -132,7 +132,7 @@ export const showroomSettingsNb: ShowroomSettingsMessages = {
   season: "Årstid i hagen",
   seasons: { spring: "Vår", summer: "Sommer", autumn: "Høst", winter: "Vinter" },
   outside: "Utenfor glasset",
-  outsides: { drawn: "Tegnet hage", lawn: "Plen om høsten", court: "Gårdsrom om sommeren" },
+  outsides: { drawn: "Tegnet hage", lawn: "Plen om høsten", court: "Gårdsrom i sol" },
   outsideHint: "Plenen og gårdsrommet er fotografier av virkelige steder. Løvet beveger seg i vinden; det er ingen fugler der, og årstiden er fotografiets egen.",
   outsideOff: "Med Fotorealistisk på kan du ha en fotografert hage utenfor i stedet.",
   blinds: "Gardiner",

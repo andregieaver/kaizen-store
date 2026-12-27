@@ -59,7 +59,7 @@ uniform bool uLate;                  // no day any more: what is left of its lig
 uniform vec4 uSky;                   // what the sky gives, and how far the shades are opened
 uniform vec4 uRoom;                  // what the room's lamps throw out, and how much of its colours an eye still tells
 uniform vec3 uHigh, uLow;
-uniform float uRays, uContrast, uShare;
+uniform float uRays, uContrast, uShare, uCalm;
 uniform vec2 uDrift;                 // how much thicker clouds keep back, and how far they have gone
 vec3 at_(vec2 at) { return texture(uFrom, min(at, 1.0 - 0.5 * uStep) * uPart).rgb; }
 float chance_(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -85,14 +85,14 @@ void main() {
   float light = max(dot(c, vec3(0.25, 0.65, 0.1)), 1e-4), far = uRange.w / min(dot(uRange.xyz, vec3(at, 1.0)) + texture(uDepth, at * uPart).r, uRange.w / 480.0);
   vec3 there = uFromEye + (vPlace - uFromEye) * far / vFar, d = normalize(there - uFromEye);
   if (uLate) {
-    // The sky is what is pale and no warmer than white over the trees, or bluer than anything that grows.
-    float hue = c.b / max(c.r, 1e-3), sky = max(smoothstep(0.38, 0.62, c.b) * smoothstep(0.75, 0.95, hue), smoothstep(0.1, 0.18, c.b) * smoothstep(1.35, 1.7, hue)) * smoothstep(-0.02, 0.03, d.y);
     vec2 out_ = vec2(uInto.z, uInto.w) * (there.xz - uInto.xy);
     float off = max(max(out_.x, out_.y), 0.0);
-    // A puddle is as bright as the sky it mirrors, and no lamp makes it so: of that no more is taken than dry stone has. What the lamps throw out comes by the glass, which is as high as the house is there: near it is lit from all of it, and what lies farther off by less and less.
-    c = mix(mix(vec3(light), c, uRoom.w) * pow(light / ${GRASS.toFixed(2)}, uSky.w - 1.0) * uSky.rgb + min(c, 0.3) * uRoom.rgb * (1.0 - off / sqrt(off * off + ${((HOUSE * HOUSE) / 4).toFixed(2)})), mix(uLow, uHigh, smoothstep(0.0, 0.6, d.y)), sky);
+    // A carpet of leaves and pale stone would stand out of the dusk as if something lit them: what is brighter than a crown comes nearer to one. A puddle is as bright as the sky it mirrors, and no lamp makes it so: of that no more is taken than dry stone has. What the lamps throw out comes by the glass, which is as high as the house is there: near it is lit from all of it, and what lies farther off by less and less.
+    c = mix(mix(vec3(light), c, uRoom.w) * pow(light / ${GRASS.toFixed(2)}, uSky.w - 1.0) * pow(max(light / ${(GRASS / 2).toFixed(2)}, 1.0), -0.55) * uSky.rgb + min(c, 0.3) * uRoom.rgb * (1.0 - off / sqrt(off * off + ${((HOUSE * HOUSE) / 9).toFixed(2)})), mix(uLow, uHigh, pow(clamp(d.y / 0.75, 0.0, 1.0), 0.7)), texture(uFrom, min(at, 1.0 - 0.5 * uStep) * uPart).a);
     was = 1.0;
   } else {
+    // A sensor has wet grass greener than an eye does.
+    c.g -= uCalm * max(c.g - max(c.r, c.b), 0.0);
     // As a cloud goes by, its sun and its shades go together, and under a white sky the clouds are seldom of one thickness: broad patches of a little less light drift over the lawn.
     c *= pow(light / ${GRASS.toFixed(2)}, 0.3 * (uShare - 1.0)) * mix(0.85, 1.0, uShare);
     c *= 1.0 - uDrift.x * smoothstep(0.35, 0.75, even(there.xz * 0.055 + uDrift.y));
@@ -133,7 +133,7 @@ export function paneOf(place: Place) {
     uFrom: { value: null as THREE.Texture | null }, uDepth: { value: null as THREE.Texture | null }, uLit: { value: new THREE.Vector4(1, 1, 1, 0) }, uRange: { value: new THREE.Vector4() },
     uStep: { value: new THREE.Vector2() }, uPart: { value: new THREE.Vector2(1, 1) }, uFromEye: { value: new THREE.Vector3() }, uInto: { value: new THREE.Vector4(GLASS.x, GLASS.z, 1, 1) },
     uRaw: { value: false }, uLate: { value: false }, uSky: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector4() }, uHigh: { value: new THREE.Vector3() }, uLow: { value: new THREE.Vector3() },
-    uRays: { value: place.rays }, uContrast: { value: place.depth }, uShare: { value: 1 }, uDrift: { value: new THREE.Vector2(place.drifts, 0) },
+    uRays: { value: place.rays }, uContrast: { value: place.depth }, uShare: { value: 1 }, uCalm: { value: place.calm }, uDrift: { value: new THREE.Vector2(place.drifts, 0) },
   };
   const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: PANE, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   return {

@@ -285,7 +285,7 @@ export const SEASONS = {
 export const OUTSIDES = {
   drawn: { label: "Drawn garden" },
   lawn: { label: "Lawn in autumn" },
-  court: { label: "Courtyard in summer" },
+  court: { label: "Courtyard in the sun" },
 } satisfies Record<string, Choice>;
 // The window wall: a pane about so wide between two mullions, each mullion so wide and so deep, a head
 // under the ceiling and a sill on the floor. `shadow` is half the width of the shadow a mullion throws: wider

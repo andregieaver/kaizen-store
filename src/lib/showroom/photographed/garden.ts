@@ -106,6 +106,8 @@ void main() {
   vec2 ways = degrees(vec2(atan(d.z, d.x), atan(d.y, length(d.xz)))), at = of(ways);
   vec2 still = at;
   vec3 mattes = texture(uMattes, at).rgb;
+  // Of the garden itself, how much of the dot is sky, which the pane gives another one later in the day. Under a white sky that is what is white; before a blue one it lies ready beside the masks (sky.py).
+  float a = 1.0;
   // Leaves tremble and boughs swing: where the photograph is read moves a little, in gusts that travel, and only where something grows.
   float t = uWind.w, gust = 0.55 + 0.45 * noise(vec2(ways.x * 0.05 - t * 0.35, t * 0.11)), much = uWind.z * mattes.b * gust;
   if (much > 0.002) {
@@ -164,8 +166,8 @@ ${part === 0 ? /* glsl */ `
   vec3 c = texture(uColour, at, -0.6).rgb;`}
   // The panorama's own lens threw a little of the white sky over its darkest places, and the room's lens does so once more: the first is taken off, or the wood would have no depth.
   c = max(c - vec3(0.010, 0.010, 0.012), 0.3 * c);
-  float a = 1.0;
 ${part === 0 ? /* glsl */ `
+  a = uWhite ? clamp((c.b - 0.1) / 0.72, 0.0, 1.0) * smoothstep(-0.02, 0.03, ways.y / 57.3) : texture(uMattes, at).a;
   // As light, and not pressed together. The pictures have the house's shade on the lawn already, but not that of its eaves.
   c /= max(1.0 - max(c.r, max(c.g, c.b)), 0.01);
   vec3 room = uStand + d;
@@ -275,7 +277,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
   const scene = new THREE.Scene();
   const add = (geometry: THREE.BufferGeometry, part: 0 | 1 | 2) => {
     const through = part > 0;
-    const how: THREE.ShaderMaterialParameters = through ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } : { blending: THREE.NoBlending };
+    const how: THREE.ShaderMaterialParameters = through ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor } : { blending: THREE.NoBlending };
     const mesh = new THREE.Mesh(keep(geometry), keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: fragment(part), uniforms: { ...U, uNearer: { value: 1 - 0.03 * part } }, side: THREE.DoubleSide, transparent: true, ...how })));
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;

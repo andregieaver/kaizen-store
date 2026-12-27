@@ -54,7 +54,7 @@ void main() {
     if (uWet) {
       for (int k = 0; k < ${POOLS.length}; k++) deep = max(deep, 1.0 - length((p - POOLS[k].xy) / POOLS[k].zw));
       deep += 0.9 * (even(p * 2.9 + 11.0) - 0.5) + 0.4 * (even(p * 8.0) - 0.5) + 0.5 * (0.6 - high) + 0.25 * (tone - 0.5);
-      water = smoothstep(0.04, 0.16, deep);
+      water = smoothstep(0.02, 0.4, deep);
     }
     damp = max(smoothstep(0.0, 1.0, (uDamp - 0.5) * 2.2 + 0.4 + (patches - 0.5) * 2.4 + (0.62 - high) * 1.1 + (tone - 0.5) * 0.5 + 0.7 * exp(-length(foot) / 0.05)), smoothstep(-0.55, 0.05, deep));
   }
@@ -75,6 +75,8 @@ void main() {
     vec3 back = normalize(vec3(v.x + 0.004 * (even(vPlace.xz * 9.0) - 0.5), -v.y, v.z + 0.004 * (even(vPlace.zx * 9.0) - 0.5))), to = vPlace + back * 24.0 - uStand.xyz;
     vec2 bench = through(vPlace, back);
     vec3 there = garden(degrees(vec2(atan(to.z, to.x), atan(to.y, length(to.xz)))), 0.8);
+    // As a camera set for the room has it, a sky that lies in a puddle is pale and no more: as bright as it is, it was a white hole in the slabs.
+    there /= 1.0 + 2.2 * max(there.r, max(there.g, there.b));
     light += mix(there, uBench * uSky * 0.3, smoothstep(0.0, 0.02, bench.y - bench.x)) * grazing * water;
   }
   // The grating at the glass: bars across it, a frame along both its sides.
@@ -89,7 +91,7 @@ void main() {
   // Its outer edge is a little worn, and has the sky on it.
   float rim_ = min(${EDGE.x.toFixed(4)} - vPlace.x, ${EDGE.z.toFixed(4)} - vPlace.z);
   light *= 1.0 + 0.35 * smoothstep(0.012, 0.004, rim_);
-  outColor = vec4(pressed(light), 1.0);
+  outColor = vec4(pressed(light), 0.0);
 }`;
 /** The bench: cast in one piece, its edges a little worn, its foot damp. Its corners are all it has; which way a dot faces follows from where it is. */
 const BENCHES = /* glsl */ `${HEAD}
@@ -130,7 +132,7 @@ void main() {
   float light = faces.y > 0.0 ? faces.y * open : 0.0;
   light += (1.0 - abs(faces.y)) * mix(0.55, 1.0, low) * (faces.x < 0.0 ? mix(0.36, 0.2, -faces.x) : mix(0.36, 0.52, faces.x));
   vec3 out_ = c * (uSky * light + uSunny * (max(dot(faces, uSun), 0.0) + 0.12 * uSun.y * (1.0 - abs(faces.y)) * mix(0.3, 1.0, low)));
-  outColor = vec4(pressed(out_), 1.0);
+  outColor = vec4(pressed(out_), 0.0);
 }`;
 const LEAF_VERTEX = /* glsl */ `
 precision highp float;
