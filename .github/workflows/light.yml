@@ -44,12 +44,6 @@ on:
       system:
         description: "What draws: ubuntu-latest, windows-latest, where the shaders go to Direct3D, or macos-latest, where they go to Metal"
         default: ubuntu-latest
-      trial:
-        description: "Parts of a trial to make, a machine for each, as a JSON list of words"
-        default: ""
-      check:
-        description: "What a change has to hold, a machine for each, as a JSON list of: types, lint, tests, shaders, or a test file's name"
-        default: ""
       mark:
         description: A word to know the run by
         default: ""
@@ -83,10 +77,6 @@ jobs:
           case "$MODAL_TOKEN_ID" in ak-*) ;; *) echo "::error::MODAL_TOKEN_ID does not begin with ak-"; missing=1 ;; esac
           case "$MODAL_TOKEN_SECRET" in as-*) ;; *) echo "::error::MODAL_TOKEN_SECRET does not begin with as-"; missing=1 ;; esac
           exit "${missing:-0}"
-      - if: inputs.patch != ''
-        env:
-          PATCH: ${{ inputs.patch }}
-        run: printf '%s' "$PATCH" | base64 -d | gunzip | git apply
       - run: pip install modal==1.7.1 numpy==2.5.5 pillow==13.0.0
       - run: python services/light/pack_test.py
       - if: github.event_name == 'push'
@@ -189,19 +179,11 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then 7z x -y -opage page.zip > /dev/null; else unzip -qo page.zip -d page; fi
       # The labels are set in what a phone or a computer has. This machine's own typeface is made after Arial, which neither would take.
       - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-roboto-unhinted mesa-vulkan-drivers > /dev/null
-          # Mesa's renderer works on eight dots at a time where the browser's own takes four, so a picture is there in half the time. A second browser is told of it.
-          sudo cp -a /opt/google/chrome /opt/google/mesa
-          echo '{"file_format_version": "1.0.0", "ICD": {"library_path": "/usr/lib/x86_64-linux-gnu/libvulkan_lvp.so", "api_version": "1.4.0"}}' | sudo tee /opt/google/mesa/vk_swiftshader_icd.json > /dev/null
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends fonts-roboto-unhinted > /dev/null
       - env:
           VIEWS: ${{ matrix.view }}
         run: |
-          for view in $VIEWS; do
-            # A view that names what draws it ("angle") gets that.
-            if [ "$RUNNER_OS" = Linux ] && [ "$(jq -r ".[$view].angle" page/views.json)" = null ]; then export CHROMIUM=/opt/google/mesa/chrome; else unset CHROMIUM; fi
-            date +%T; node page/draw.mjs page page/views.json "$view" drawn || wrong=1; date +%T
-          done
+          for view in $VIEWS; do node page/draw.mjs page page/views.json "$view" drawn || wrong=1; done
           exit "${wrong:-0}"
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
@@ -209,90 +191,3 @@ jobs:
           name: drawn-${{ strategy.job-index }}
           path: drawn
           retention-days: 7
-
-  # A trial of what is not in the store yet: the garden with scanned plants, until the owner has seen it and said yes or no. It goes away with the trial.
-  plants:
-    if: inputs.trial != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - if: inputs.patch != ''
-        env:
-          PATCH: ${{ inputs.patch }}
-        run: printf '%s' "$PATCH" | base64 -d | gunzip | git apply
-      - id: kept
-        uses: actions/cache@v4
-        with:
-          path: plants
-          key: plants-${{ hashFiles('services/light/trial/plants.txt') }}
-      - if: steps.kept.outputs.cache-hit != 'true'
-        run: python3 services/light/trial/fetch.py services/light/trial/plants.txt plants
-
-  trial:
-    needs: plants
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(inputs.machines) }}
-      matrix:
-        part: ${{ fromJSON(inputs.trial || '[]') }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-      - if: inputs.patch != ''
-        env:
-          PATCH: ${{ inputs.patch }}
-        run: printf '%s' "$PATCH" | base64 -d | gunzip | git apply
-      - uses: actions/cache@v4
-        with:
-          path: plants
-          key: plants-${{ hashFiles('services/light/trial/plants.txt') }}
-      - run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libx11-6 libxrender1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libxext6 > /dev/null
-          pip install -q bpy==5.3.1 numpy==2.5.5 pillow==13.0.0
-      - env:
-          PART: ${{ matrix.part }}
-        run: mkdir -p made && python services/light/trial/make.py "$PART" plants made
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: trial-${{ strategy.job-index }}
-          path: made
-          retention-days: 7
-
-  # What a change has to hold before it is joined: types, style, the shaders and the room's tests, a machine for each, so that many builders need not wait for one.
-  check:
-    if: inputs.check != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ${{ fromJSON(inputs.check || '[]') }}
-    steps:
-      - uses: actions/checkout@v7
-      - if: inputs.patch != ''
-        env:
-          PATCH: ${{ inputs.patch }}
-        run: printf '%s' "$PATCH" | base64 -d | gunzip | git apply
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile > /dev/null
-      - env:
-          PART: ${{ matrix.part }}
-          NODE_OPTIONS: --max-old-space-size=12288
-        run: |
-          case "$PART" in
-            types) pnpm typecheck ;;
-            lint) pnpm exec eslint src/lib/showroom services/light src/components src/server ;;
-            tests) pnpm exec vitest run --project unit src/lib/showroom src/lib/showroom src/server/showroom-light.test.ts src/server/ratchet.scan.test.ts src/lib/copies.scan.test.ts src/lib/docs-budget.scan.test.ts src/lib/page-content --testTimeout 60000 ;;
-            shaders) "$(ls -d node_modules/.pnpm/esbuild@0.28*/node_modules/esbuild/bin/esbuild | tail -n 1)" services/light/trial/shaders.ts --bundle --format=iife --outfile="$RUNNER_TEMP/shaders.js" --tsconfig=tsconfig.json --log-level=warning && node services/light/trial/shaders.mjs "$RUNNER_TEMP/shaders.js" ;;
-            *) pnpm exec vitest run --project unit "$PART" --testTimeout 60000 ;;
-          esac
