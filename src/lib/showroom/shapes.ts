@@ -3,8 +3,7 @@
 
 import * as THREE from "three";
 
-import type { Ring } from "./frame-rings";
-import type { HangingPlan } from "./hanging";
+import type { Frame, HangingPlan } from "./hanging";
 import { GASKET_SHADE, openingIn, panesAlong, PROUD, REVEAL, ROOFS, WELL_DEEP } from "./options";
 import type { BandSide, Box, Disposable, Gatherer, Pair, RoofKey, Triple } from "./options";
 
@@ -62,7 +61,6 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
   const turn = new THREE.Quaternion();
   const size = new THREE.Vector3();
   const noTurn = new THREE.Quaternion();
-  const painted = new THREE.Color();
   const quarterRound = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
 
   // The place of something that belongs to a work: given in the work's own left-right, up-down, off-the-wall.
@@ -126,18 +124,16 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
   // bevel and down to the work, so each of the five faces catches the light in its own way. The grain runs
   // the length of each bar and turns the corner with it. Each corner also carries how far it is from the
   // two mitre cuts at the bar's ends (for the hairline there) and how much of the spot's light its face
-  // takes, counted from what the front of the frame takes; and the bar's own colour, how rough it is and how
-  // dark that hairline is.
+  // takes, counted from what the front of the frame takes.
   const BARS = [
     { tx: 1, ty: 0, ox: 0, oy: 1 }, // along the top, left to right
     { tx: -1, ty: 0, ox: 0, oy: -1 }, // along the foot
     { tx: 0, ty: 1, ox: -1, oy: 0 }, // up the left
     { tx: 0, ty: -1, ox: 1, oy: 0 }, // down the right
   ];
-  function frameBars(into: Gatherer, w: number, h: number, ring: Ring, sunk: number, toLamp: THREE.Vector3, seed: number) {
-    const [b, d] = [ring.bar, ring.depth];
-    const finish = [ring.rough, ring.joint], { r, g, b: blue } = typeof ring.colour === "string" ? painted.set(ring.colour) : painted.setRGB(...ring.colour);
-    const colour = [r, g, blue];
+  function frameBars(into: Gatherer, w: number, h: number, frame: Frame, sunk: number, toLamp: THREE.Vector3, seed: number) {
+    const b = frame.bar;
+    const d = frame.depth;
     const c = Math.min(0.003, b * 0.16);
     const section: Pair[] = [[0, 0], [0, d - c], [c, d], [b - c, d], [b, d - c], [b, sunk - 0.002]];
     const front = Math.max(0.05, toLamp.z);
@@ -166,8 +162,6 @@ export function shapeTools(keep: <T extends Disposable>(thing: T) => T) {
           {
             aMitre: [[0, reach0 * Math.SQRT2], [reach0 * Math.SQRT2, 0], [reach1 * Math.SQRT2, 0], [0, reach1 * Math.SQRT2]],
             aLit: [lit, lit, lit, lit],
-            aFinish: [finish, finish, finish, finish],
-            color: [colour, colour, colour, colour],
           },
         );
         round += wide;
