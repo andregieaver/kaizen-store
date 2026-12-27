@@ -24,7 +24,7 @@ const all: [string, string, string, string][] = [
   ...((S as any).CLOUDS_FRAGMENT ? [["cloudy", S.FLAT_VERTEX, (S as any).CLOUDS_FRAGMENT, ""]] : []) as [string, string, string, string][],
 
   ...((S as any).SPREAD_FRAGMENT ? [["spread", S.FLAT_VERTEX, (S as any).SPREAD_FRAGMENT, ""]] : []) as [string, string, string, string][],
-  ...((S as any).WIDER_FRAGMENT ? [["wider", S.FLAT_VERTEX, (S as any).WIDER_FRAGMENT, ""], ["glare", (S as any).GLARE_VERTEX, (S as any).GLARE_FRAGMENT, ""]] : []) as [string, string, string, string][],
+  ...((S as any).WIDER_FRAGMENT ? [["wider", S.FLAT_VERTEX, (S as any).WIDER_FRAGMENT, ""], ["glare", (S as any).GLARE_VERTEX, (S as any).GLARE_FRAGMENT, ""], ["edge", (S as any).EDGE_VERTEX, (S as any).EDGE_FRAGMENT, ""]] : []) as [string, string, string, string][],
 ];
 (window as any).tried = () => {
   const gl = document.createElement("canvas").getContext("webgl2")!; const told: string[] = [];
