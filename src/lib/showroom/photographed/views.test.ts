@@ -5,7 +5,7 @@ import type { Triple } from "../options";
 import { GLASS } from "./outdoors";
 import { intoGarden, outOfGarden, viewAt, viewsOf } from "./views";
 
-const works = (many: number) => Array.from({ length: many }, () => ({ width: 0.7, height: 0.5 }));
+const works = (many: number) => Array.from({ length: many }, () => ({ w: 0.7, h: 0.5 }));
 const all = { garden: true, corners: { east: true, west: true } };
 
 describe("how a photographed garden lies round the house", () => {

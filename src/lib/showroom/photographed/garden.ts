@@ -301,6 +301,8 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     map.needsUpdate = true;
     return map;
   };
+  const eye = new THREE.PerspectiveCamera(), into = new THREE.Matrix4();
+  eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false;
   let there = false, gone = false;
   const ready = (async () => {
     // The small one of the photograph first: it is there soonest, and by the time the room has opened the fine one is as well.
@@ -356,8 +358,6 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     setup.onChange();
   }
 
-  const eye = new THREE.PerspectiveCamera(), into = new THREE.Matrix4();
-  eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false;
   const [over, was] = [new THREE.Color(...place.over), new THREE.Color()];
   function behind(from: THREE.PerspectiveCamera, view: GardenView) {
     // The garden stays where it is, and the eye is put before it as it stands before this window.
