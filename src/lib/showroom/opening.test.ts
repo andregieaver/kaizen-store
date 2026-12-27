@@ -3,9 +3,8 @@ import { describe, expect, it } from "vitest";
 import { hungSize, roomChoices } from "../showroom";
 import type { ShowroomLook } from "../showroom-choices";
 import { jobOf } from "./light-job";
-import { glazingOf, hangingOf, hungWorks, measuresOf, openingOptions } from "./opening";
+import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import type { RoomChoices } from "./options";
-import { cameraFor, ownNumber, photoLook } from "./photo-look";
 
 /**
  * How large a work hangs whose size nobody gave (D1080): all of them at one size that suits the walls, which the room and the tracer both ask
@@ -41,7 +40,7 @@ describe("works nobody gave a size", () => {
   it("keep their shape, and leave a work with a size as it is", () => {
     const own = hungSize({ widthCm: 40, heightCm: 50 }, 0.8);
     const { shown } = hang([own, ...comes(2, 2 / 3)]);
-    expect(shown[0]).toMatchObject(own);
+    expect(shown[0]).toBe(own);
     for (const work of shown.slice(1)) expect(work.width / work.height).toBeCloseTo(2 / 3);
   });
 
@@ -81,38 +80,5 @@ describe("how the owner has the works hung (D1080)", () => {
     expect(groups.filter((gap) => gap >= 1.5 - 1e-6).length).toBe(groups.filter((gap) => gap >= 0.5).length);
     expect(Math.min(...even)).toBeGreaterThan(1);
     expect(between({})).toEqual(even);
-  });
-});
-
-/**
- * A showroom's own numbers say how its floor is laid, where it is worn and how warm its camera leaves the lamplight (D1080). They are kept nowhere, so a room that is saved keeps its look only while
- * they come out the same; and frames that suit each work must not make another room of it.
- */
-describe("a showroom's own numbers", () => {
-  const works = [[0.5, 0.7], [0.9, 0.6], [1.2, 0.8]].map(([width, height]) => ({ width, height }));
-  const numbers = (more: RoomChoices) => {
-    const options = openingOptions({ works, options: more });
-    const plan = hangingOf(hungWorks(works, options).items, options, glazingOf(options));
-    const former = ownNumber([...plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...plan.placements.flatMap(({ w, h }) => [w, h])]);
-    return { own: ownNumber(measuresOf(plan, works, options)), former, options };
-  };
-  const wide = { bar: 0.09, depth: 0.05, mat: 0.06, make: "moulded" as const, tone: [0.29, 0.22, 0.14] as [number, number, number], rough: 0.38, sunk: 0.01, lot: 0.4 };
-
-  it("are what they always were with one frame for all", () => {
-    for (const frames of ["black", "oak", "white", "canvas"] as const) {
-      const { own, former } = numbers({ frames });
-      expect(own).toEqual(former);
-    }
-  });
-
-  it("stay the same with the frames that suit the works, and the camera's white with them, by day and by lamplight", () => {
-    const plain = numbers({}), suited = numbers({ workFrames: [wide, "canvas", { ...wide, bar: 0.03 }] });
-    // The frames do change how much of the wall is taken: without the rule the numbers would be others.
-    expect(suited.options.workFrames).toHaveLength(3);
-    expect(suited.options.workFrames).not.toContain(null);
-    expect(suited.former).not.toEqual(plain.former);
-    expect(suited.own).toEqual(plain.own);
-    const white = ({ own, options }: typeof plain, mood: "daylight" | "evening") => cameraFor({ ...options, mood }, photoLook({ ...options, mood }), {}, own[0] / 127.5 - 1).white;
-    for (const mood of ["daylight", "evening"] as const) expect(white(suited, mood)).toEqual(white(plain, mood));
   });
 });

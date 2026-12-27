@@ -34,7 +34,7 @@ vi.mock("./photo-room", () => {
   return {
     PHOTO_WAIT: 0,
     photoRoom: () => ({
-      ...Object.fromEntries(["leads", "led", "due", "comes", "awaited", "making", "over", "lives", "wait", "hung", "light", "changed", "dirty", "state", "dispose", "aside", "hopeless"].map((name) => [name, () => 0])),
+      ...Object.fromEntries(["leads", "led", "due", "awaited", "making", "over", "lives", "wait", "hung", "light", "changed", "dirty", "state", "dispose", "aside", "hopeless"].map((name) => [name, () => 0])),
       on: () => true,
       untimed: () => !card.timed,
       timed: () => void (card.timed = true),

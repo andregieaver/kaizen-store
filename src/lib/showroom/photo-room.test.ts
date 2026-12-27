@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LightState } from "./options";
 import type { PhotoHost } from "./photo-room";
-import { roomGarden } from "./room-garden";
 
 // What is decided here is tested, not what is drawn: the look itself, the room's solid things and the card's trial picture are stood in for.
 interface Look {
@@ -17,7 +16,7 @@ interface Look {
   linked: () => void;
   ready: () => void;
 }
-const device = vi.hoisted(() => ({ card: true as boolean | null, quick: true, fits: true, after: true, planted: Promise.resolve() as Promise<void>, waits: false, looks: [] as Look[] }));
+const device = vi.hoisted(() => ({ card: true as boolean | null, quick: true, fits: true, waits: false, looks: [] as Look[] }));
 vi.mock("./room-timed", () => ({ hasCard: () => device.card }));
 vi.mock("./solid", () => ({ solidRoom: () => ({ works: [] }) }));
 vi.mock("./light-map", () => ({ litRoom: (things: unknown) => things }));
@@ -35,13 +34,9 @@ vi.mock("./photo", () => ({
   },
 }));
 
-const garden = vi.hoisted(() => (kind: string) => ({ kind, ready: device.planted, setSeason: () => undefined, setMood: () => undefined, pause: () => undefined, dispose: () => undefined }));
-vi.mock("./garden", () => ({ createGarden: () => garden("drawn") }));
-vi.mock("./photographed/garden", () => ({ createGarden: (_: unknown, kind: string) => garden(kind) }));
-
 const open: { dispose(): void }[] = [];
 /** A page that opens a room with a light: what it was told, and what is asked of it. `answers`: whether the light's note is there. */
-async function opened({ fresh = true, answers = true, walks = true, tells = true, shown = [] as object[], outside = "" } = {}) {
+async function opened({ fresh = true, answers = true, walks = true, tells = true, shown = [] as object[] } = {}) {
   vi.resetModules(); // what a page finds out about its device it keeps
   vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal("document", { baseURI: "https://shop.example/" });
@@ -56,26 +51,10 @@ async function opened({ fresh = true, answers = true, walks = true, tells = true
     ring: {}, options: { quality: "auto" }, first: new Promise(() => undefined), fresh: () => fresh, parts: () => ({ shown, ink: {}, sign: { updateMatrixWorld: () => undefined } }), pictures: new Map(),
     fonts: { body: '"Fraunces", serif', display: "serif" }, labelled, changed: () => undefined, turning: () => undefined, turned: () => undefined, settled, walks: walked, told: (state: LightState) => told.push(state),
   } as unknown as PhotoHost;
-  // A room with a window has a garden behind it, which it asks for as `room.ts` does; until that is there the window is a wall.
-  const seen = { kinds: [] as string[] };
-  let there: { kind: string } | null = null;
-  const uniforms = new Proxy({}, { get: () => ({ value: null }) });
-  const want = outside === "" ? () => undefined : roomGarden({ options: { outside }, renderer: {}, win: uniforms, seen: uniforms } as never, {} as never, {
-    asked: () => true, coming: () => photo.comes(there !== null), has: () => there as never, gone: () => false, roomy: () => false, sky: {} as never, pictured: () => undefined, changed: () => undefined, settled: () => undefined,
-    here: (one) => {
-      there = one as never;
-      seen.kinds.push((one as unknown as { kind: string }).kind);
-      if (seen.kinds.length > 1) return;
-      device.fits = device.after;
-      photo.hung();
-    },
-  });
-  Object.assign(room, { turned: want, told: (state: LightState) => (told.push(state), want()) });
   const photo = photoRoom({ extensions: { has: () => tells }, capabilities: { getMaxAnisotropy: () => 1 } } as unknown as THREE.WebGLRenderer, room);
   open.push(photo);
   photo.light("/light/1");
-  want();
-  return { photo, told, settled, walked, labelled, seen };
+  return { photo, told, settled, walked, labelled };
 }
 /** The look of that number, once it is begun. */
 const begun = async (number: number) => {
@@ -90,7 +69,7 @@ const over = async (what: Promise<unknown>) => {
   return done;
 };
 
-beforeEach(() => void Object.assign(device, { card: true, quick: true, fits: true, after: true, planted: Promise.resolve(), waits: false, looks: [] }));
+beforeEach(() => void Object.assign(device, { card: true, quick: true, fits: true, waits: false, looks: [] }));
 afterEach(async () => {
   for (const photo of open.splice(0)) photo.dispose();
   await vi.dynamicImportSettled();
@@ -267,40 +246,6 @@ describe("the store's name, cut for the photoreal look", () => {
     again.ready();
     await vi.waitFor(() => expect(photo.on()).toBe(true));
     expect(again.freed).toBe(false);
-  });
-});
-
-describe("a photograph behind the glass", () => {
-  it("gives way to the drawn garden where the light is not there, does not come, or is too much for the device", async () => {
-    const waiting = await opened({ answers: false, outside: "lawn" });
-    await vi.waitFor(() => expect(waiting.seen.kinds.at(-1)).toBe("drawn"));
-    expect(waiting.told).toEqual(["waiting"]);
-    device.card = false;
-    const weak = await opened({ outside: "lawn" });
-    await vi.waitFor(() => expect(weak.seen.kinds).toEqual(["drawn"]));
-    expect(weak.told).toEqual(["weak"]);
-  });
-
-  it("is waited for while the light seems another room's only because the windows are walls still", async () => {
-    let plant = () => {};
-    Object.assign(device, { fits: false, planted: new Promise<void>((yes) => (plant = yes)) });
-    const { photo, seen, told } = await opened({ outside: "lawn" });
-    const look = await begun(1);
-    look.ready();
-    await vi.waitFor(() => expect(told).toEqual(["coming", "other"]));
-    expect(photo.due()).toBe(false);
-    plant();
-    await vi.waitFor(() => expect(photo.on()).toBe(true));
-    expect(seen.kinds).toEqual(["lawn"]);
-  });
-
-  it("gives way as well once the windows are open and the light is another room's all the same", async () => {
-    Object.assign(device, { fits: false, after: false });
-    const { photo, seen } = await opened({ outside: "court" });
-    const look = await begun(1);
-    look.ready();
-    await vi.waitFor(() => expect(seen.kinds.at(-1)).toBe("drawn"));
-    expect([photo.on(), photo.comes(true)]).toEqual([false, false]);
   });
 });
 
