@@ -25,11 +25,8 @@ export const SHOWROOM_WALLS = ["chalk", "clay", "ink"] as const;
 export const SHOWROOM_CEILINGS = ["white", "clay", "ink", "mirror"] as const;
 export const SHOWROOM_FLOORS = ["concrete", "oak", "stone", "marble", "tiles", "parquet", "mirror"] as const;
 export const SHOWROOM_TINTS = ["clear", "smoke", "amber", "gold"] as const;
-/**
- * What holds a work (D1074): a frame, or `canvas` for none, where every work hangs as a canvas on its stretcher and no glass lies over it. `suited` (D1080): each work has the frame that suits it,
- * by what its product says it is made of, how old and how large it is.
- */
-export const SHOWROOM_FRAMES = ["black", "oak", "white", "canvas", "suited"] as const;
+/** What holds a work (D1074): a frame, or `canvas` for none, where every work hangs as a canvas on its stretcher and no glass lies over it. */
+export const SHOWROOM_FRAMES = ["black", "oak", "white", "canvas"] as const;
 /**
  * What a work is seen through (D1080): as it suits each work (a painting in oil without glass, a print behind it), or glass over every
  * framed one, or none. The first is the room's own: a page keeps the key only where it says another.
@@ -56,6 +53,11 @@ export const SHOWROOM_ROOFS = ["large", "narrow"] as const;
 export const SHOWROOM_BENCHES = ["none", "leather", "oak"] as const;
 /** The season in the garden outside (D1069): summer as it comes. */
 export const SHOWROOM_SEASONS = ["spring", "summer", "autumn", "winter"] as const;
+/**
+ * What lies behind the glass (D1080): the drawn garden as it comes, or a photograph of a real place. Only the photoreal look can show those: any other shows the
+ * drawn garden, whatever is kept here.
+ */
+export const SHOWROOM_OUTSIDES = ["drawn", "lawn", "court"] as const;
 /** What hangs before a window wall (D1069): nothing as it comes. */
 export const SHOWROOM_BLINDS = ["none", "vertical"] as const;
 
@@ -131,6 +133,8 @@ export type ShowroomLook = {
   corner2West?: true;
   corner2East?: true;
   season?: (typeof SHOWROOM_SEASONS)[number];
+  /** Which garden it is; a photographed one has a season of its own, and `season` waits for the drawn one. */
+  outside?: (typeof SHOWROOM_OUTSIDES)[number];
   /** Blinds before the window wall: how far their slats are turned (0 open, 1 shut), their cloth's colour and how much light it lets through. */
   blinds?: (typeof SHOWROOM_BLINDS)[number];
   blindTurn?: number;

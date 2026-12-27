@@ -1,0 +1,30 @@
+# The photographs and scans behind the showroom's glass (D1080), all of them CC0, and how each file of public/showroom/photographed is made of them. Python with numpy, scipy and Pillow, and ffmpeg.
+#
+# Photographs (panoramas, Poly Haven): name there, who took it, file, md5; which way of it is straight out of the window wall (degrees, 0 its middle, right positive); mirrored or not; the tool that cuts it
+tiergarten        Greg Zaal       https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/16k%2B/tiergarten_16k.hdr        7db258bc06eb3bdb6276a8d8e6d90467  -74 0  park.py  (lawn)
+quadrangle_sunny  Savva Zakharov  https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/16k%2B/quadrangle_sunny_16k.hdr  9e88650aaa190d723a34d7f1ee3812e4  81  1  quad.py  (court)
+#
+# The sky in the court: gap.py <folder>, then sky.py <folder>, on the finished WebP files.
+#
+# Scans: name there, who made it, file, md5
+PavingStones112  ambientCG                           https://ambientcg.com/get?file=PavingStones112_2K-JPG.zip  d0e63a32e96d8304cd952fb83ac404ae  the slabs
+LeafSet030       ambientCG                           https://ambientcg.com/get?file=LeafSet030_2K-PNG.zip       51a10e96bbf06a508a8252f20725ec30  red oak leaves
+LeafSet012       ambientCG                           https://ambientcg.com/get?file=LeafSet012_2K-PNG.zip       a4d8f7638ae7b91a4306f63be4d32386  oak leaves
+LeafSet015       ambientCG                           https://ambientcg.com/get?file=LeafSet015_2K-PNG.zip       809617445ff14a1ad25e3167a3a20698  beech leaves
+grass_medium_01  Rob Tuytel, Rico Cilliers           https://polyhaven.com/a/grass_medium_01                    (its 1k textures)                 the tufts at the kerb
+#
+# The part of a panorama that is seen, light as it is; then the four files of a garden (colour.avif, behind.avif, mattes.webp, shape.bin):
+#   python3 -I cut.py <the .hdr> <straight out> <mirrored> 4096 1536 <folder>/light.npy
+#   python3 -I wood.py <tiergarten's .hdr> -74 0 110 151 -5 28 <folder>/wood.npy         real wood that nobody sees from the room, for behind the near oak
+#   python3 -I park.py <folder> <out>        or quad.py
+# The lawn's first metres (terrace/lawn.avif), out of the same photograph, seen from straight above; and what `seam.ts` has to know of it:
+#   python3 -I ground.py <tiergarten's .hdr> 1.6 3 300 above.npy above.jpg 2.6
+#   python3 -I foot.py above.npy 300 -0.46 2.75 lawn.avif look.jpg 1 50
+#   python3 -I leaves.py <lawn> lawn.avif
+# The terrace (slabs.avif, slabs-h.webp, leaves.webp, shades.webp) and the tufts (grass.webp):
+#   python3 -I terrace.py <folder with the four ambientCG folders> <out>
+#   python3 -I grass.py <folder with the scan's textures> grass.webp look.png
+# A piece of a cut photograph with a net of angles over it, to measure in:
+#   python3 -I net.py <folder>/light.npy 1.8 piece.png -30 30 -10 20 24
+# What they write as .avif is served as WebP: the scripts are run with .png in its place, and then
+#   node webp.mjs <in.png> <out.webp> 62        (large.webp at 6144 dots across, the small set at 2048)

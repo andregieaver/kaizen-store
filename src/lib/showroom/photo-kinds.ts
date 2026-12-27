@@ -7,7 +7,7 @@ import { FRAMES } from "./hanging";
 import { facing } from "./light-map";
 import type { Piece } from "./light-map";
 import { LAID, madeOf, photoLook } from "./photo-look";
-import { FLOORS, frameFor } from "./options";
+import { FLOORS } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { BRIGHT, LEDGE } from "./solid";
 import type { Stuff } from "./solid";
@@ -21,7 +21,7 @@ const PARTS: Record<string, Stuff> = { BENCHES: "seat", SLATS: "slat", LACQUER: 
 const oaken = (pieces: readonly Pick<Piece, "stuff" | "at">[]) => pieces.some(({ stuff }) => stuff === "seat") && !pieces.some(({ stuff, at }) => stuff === "steel" && at[0] === BRIGHT);
 
 /** The words all of a room's programs are made with: by its pieces, by the floor that lies in it, and by whether it has a mirror or a garden. */
-export function kindsOf(pieces: readonly Pick<Piece, "stuff" | "at">[], room: { floor: FloorKey; mirrors: boolean; garden: boolean; suited?: boolean }): Words {
+export function kindsOf(pieces: readonly Pick<Piece, "stuff" | "at">[], room: { floor: FloorKey; mirrors: boolean; garden: boolean }): Words {
   const has = new Set(pieces.map(({ stuff }) => stuff));
   return {
     LAID: LAID.indexOf(room.floor),
@@ -29,8 +29,6 @@ export function kindsOf(pieces: readonly Pick<Piece, "stuff" | "at">[], room: { 
     ...(oaken(pieces) ? { OAKEN: 1 } : {}),
     ...(room.mirrors ? { MIRRORS: 1 } : {}),
     ...(room.garden ? { GARDEN: 1 } : {}),
-    // Its works have frames of their own.
-    ...(room.suited ? { SUITED: 1 } : {}),
   };
 }
 
@@ -111,7 +109,7 @@ export function raysIn(options: RoomOptions): Rays {
   else if (floor.rough < DULL_FROM) rays.floor = "shine";
   // By day the glass in the roof is brighter than all it could mirror.
   if (!day) rays.pane = "mirror";
-  if (options.surface !== "canvas" && (FRAMES[options.frames].bar > 0 || options.workFrames.some((_, i) => frameFor(options, i).bar > 0))) rays.glazed = "mirror";
+  if (options.surface !== "canvas" && FRAMES[options.frames].bar > 0) rays.glazed = "mirror";
   return rays;
 }
 
@@ -126,15 +124,13 @@ type Paint = readonly string[];
  * room, and the look waits for it. A mirror floor blurs what it shows by how far off that is, so on a walk it has it from the small picture
  * that a dull floor has its own from, and follows no rays itself (`DULL`).
  */
-export function paintsOf(group: Group, { words, rays }: Kind): Record<"early" | "walked" | "still", Paint> {
+export function paintsOf(group: Group, { rays }: Kind): Record<"early" | "walked" | "still", Paint> {
   const own = OWN[group];
-  // Works with frames of their own take two programs, one for their pictures and one for all else: together they would be longer than Direct3D's compiler is given.
-  const part = own === "WORK" && words.SUITED ? [group === "glazed" ? "SHEETS" : "BARS"] : [];
-  const [matt, sent] = [[own, ...part, "MATT"], rays[group] === "mirror" && own !== "WORK" ? ["GLOSS"] : [own, ...part]];
+  const [matt, sent] = [[own, "MATT"], rays[group] === "mirror" && own !== "WORK" ? ["GLOSS"] : [own]];
   return {
     early: rays[group] === "mirror" && group === "ceiling" ? sent : matt,
     walked: rays[group] && rays[group] !== "day" && !(rays[group] === "mirror" && group === "floor") ? sent : matt,
-    still: own === "WORK" ? [own, ...part, "STILL"] : own === "WALLS" && rays[group] !== "mirror" ? [own, "STILL", ...(rays[group] ? [] : ["MATT"])] : ["STILL"],
+    still: own === "WORK" ? [own, "STILL"] : own === "WALLS" && rays[group] !== "mirror" ? [own, "STILL", ...(rays[group] ? [] : ["MATT"])] : ["STILL"],
   };
 }
 /** The word that says what of a room a program draws (`photo-shaders.ts`). */

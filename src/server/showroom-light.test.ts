@@ -17,7 +17,6 @@ import { SHOWROOM_GLASS } from "@/lib/showroom";
 import type { ShowroomWork } from "@/lib/showroom";
 import { SHOWROOM_CEILINGS, SHOWROOM_FLOORS, SHOWROOM_PASSAGES } from "@/lib/showroom-choices";
 import type { ShowroomLook } from "@/lib/showroom-choices";
-import { suitedFrames, type FramedWork } from "@/lib/showroom-frames";
 
 import { lightAddress, roomLight, shapedWorks } from "./showroom-light";
 
@@ -58,28 +57,6 @@ describe("the light of a room", () => {
     expect(key({}, told)).toBe(own);
     const written = JSON.stringify(roomLight({ look: { photo: true }, hang: undefined, sideCm: undefined }, works)!.job);
     for (const word of ["Work", "work-", "pictures.example", "kr", "00000000-0000"]) expect(written).not.toContain(word);
-  });
-
-  // Light that is already worked out is found by these names. A change that moves one has every room traced again: hours of it, and for what an owner did not ask for.
-  it("has the name it was saved under before frames could suit each work", () => {
-    expect(
-      [{}, { frames: "oak" }, { frames: "white", surface: "glass" }, { frames: "canvas" }, { hanging: "groups", plaques: "below" }].map((look) => key(look as ShowroomLook)),
-    ).toEqual(["6b0b06a14a4c50bf3555c0b359336794", "eb380320d35b4b4abf96f48d26efbb97", "65150b5cc0b5165452503f9168a2ca9e", "09361ed77b4251a3af82d5a3c88611e6", "c03fbd7a642afb880a040302b579b9d0"]);
-    expect(key({ frames: "oak" }, [work(1, { bare: true }), ...works.slice(1)])).toBe("d7e49f08532da83047a5be789c1a6521");
-  });
-
-  it("is another once each work has the frame that suits it, and the old one again with one frame for all", () => {
-    const suited = (look: ShowroomLook, all: (ShowroomWork & Pick<FramedWork, "made">)[] = works) => {
-      const frames = suitedFrames(look, all);
-      return key(look, all.map((one) => ({ ...one, ...(frames[one.id] ? { frame: frames[one.id] } : {}) })));
-    };
-    expect(suited({ frames: "suited" })).toMatch(/^[0-9a-f]{32}$/);
-    expect(suited({ frames: "suited" })).toBe(suited({ frames: "suited", mood: "evening", strips: 0.2 }));
-    expect([key({}), key({ frames: "oak" }), key({ frames: "canvas" })]).not.toContain(suited({ frames: "suited" }));
-    expect(suited({})).toBe(key({}));
-    expect(suited({ frames: "oak" })).toBe(key({ frames: "oak" }));
-    // What a product says of its work counts, for its frame goes by that.
-    expect(suited({ frames: "suited" }, [{ ...work(1), made: { on: "canvas", year: 1870 } }, ...works.slice(1)])).not.toBe(suited({ frames: "suited" }));
   });
 
   it("stays the same while lamps, hours, shine and grain are changed: those are drawn at once", () => {

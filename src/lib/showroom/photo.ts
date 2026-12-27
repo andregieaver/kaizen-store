@@ -24,23 +24,23 @@ import type { Glass } from "./glass-pieces";
 import { DICE_SIDE, dice } from "./glsl/dice";
 import { DULL_FROM, PRESSES, waysFrom } from "./glsl/dull";
 import { TALL } from "./glsl/floor";
-import { CUTS } from "./glsl/frames";
 import { platesLaid } from "./glsl/mirror";
 import { ROUND, ROUND_BOX } from "./glsl/round";
-import { benchesOf } from "./hanging";
+import { benchesOf, FRAMES } from "./hanging";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
-import { CANVAS_EDGES, whiteMetal, YELLOW } from "./options";
-import type { HungFrame, RoomOptions, Triple } from "./options";
+import { CANVAS_EDGES, whiteMetal } from "./options";
+import type { RoomOptions, Triple } from "./options";
 import { FADED, FIRST, lingers } from "./pace";
 import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
+import { LOOKS, WINDY } from "./photographed/pane";
 import { pipesOf, shadeOf } from "./breaks";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SCANNED, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
+import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import { ample, thisDevice } from "./sharpness";
@@ -70,10 +70,10 @@ const unseen = ({ stuff, at }: Pick<DrawnPiece, "stuff" | "at">) => stuff === "b
 /** The side of the picture of how a painted wall leans. */
 const PLASTER = 1024;
 
-export interface PhotoWork { key: string; frame: HungFrame; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques, and its card's size. */ cell: PlaqueCell }
+export interface PhotoWork { key: string; bare: boolean; /** Its own words say that no brush made it; or that it was painted in oil or the like. */ flat?: boolean; oil?: boolean; /** The plaque's place on the sheet of plaques, and its card's size. */ cell: PlaqueCell }
 /** What hangs flat on a wall over its paint: a sold work's sticker, the store's name. */
 export interface PhotoDecal { geometry: THREE.BufferGeometry; matrix: THREE.Matrix4; map: THREE.Texture; tint: Triple }
-export interface PhotoRoom { plan: HangingPlan; /** What its own numbers come from (`measuresOf()`). */ measures: readonly number[]; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
+export interface PhotoRoom { plan: HangingPlan; works: PhotoWork[]; /** The same works as things in the way of the light. */ boxes: readonly HungBox[]; plaques: HTMLCanvasElement; sticker: { mesh: THREE.InstancedMesh; map: THREE.Texture } | null; decals: PhotoDecal[] }
 
 /**
  * Something seen through the room's glass: the sky, the garden. Each draws what comes through its own panes into one layer, in the look's own
@@ -87,8 +87,8 @@ export interface Outside {
   seen(camera: THREE.PerspectiveCamera): boolean;
   /** Whether it changes by itself just now. */
   moves(): boolean;
-  /** Draws it into the layer, which is the renderer's target already. `clock`: seconds, which stand still for who asked for stillness. */
-  draw(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, clock: number): void;
+  /** Draws it into the layer, which is the renderer's target already. `clock`: seconds, which stand still for who asked for stillness. `look`, `of`: a photographed garden is put together of several looks; which one this is, and how many of those before it count. */
+  draw(camera: THREE.PerspectiveCamera, target: THREE.WebGLRenderTarget, clock: number, look?: number, of?: number): void;
 }
 /** The garden before the room's windows, as the room holds it, and its picture of itself for what mirrors it (`garden.ts`). */
 export interface GardenSeen {
@@ -212,6 +212,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uSkyLow: { value: null as THREE.Texture | null },
     uPlaster: { value: null as THREE.Texture | null },
     uSmall: { value: null as THREE.Texture | null },
+    // Each work has its own. The one program they share is tried before any hangs, and a picture it was never told of would be looked for where another kind of picture lies: a strict browser draws black then.
+    uPicture: { value: nothing as THREE.Texture },
     uCard: { value: nothing as THREE.Texture },
     uCardFine: { value: 1 },
     uMirror: { value: [new THREE.Vector4(), new THREE.Vector4()] },
@@ -268,7 +270,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let laid = setup.options.floor; // the floor that is drawn
   let kind: Kind = { words: {}, rays: {} }; // the room as the programs in use know it, and what of it is drawn by itself: known once its pieces are
   let groups: Group[] = [];
-  const kindFor = (options: RoomOptions): Kind => ({ words: kindsOf(traced?.pieces ?? [], { floor: options.floor, mirrors: hasMirror(options), garden: garden !== null, suited: options.workFrames.some((one) => one !== null && one !== "canvas") }), rays: raysIn(options) });
+  const kindFor = (options: RoomOptions): Kind => ({ words: kindsOf(traced?.pieces ?? [], { floor: options.floor, mirrors: hasMirror(options), garden: garden !== null }), rays: raysIn(options) });
   const silvered = () => kind.words.MIRRORS === 1;
   const seenDull = { uDull: { value: null as THREE.Texture | null }, uDullDot: { value: new THREE.Vector2(1, 1) } };
   // The clouds as a mirror shows them stand still with its picture: those behind the roof's panes go on.
@@ -556,7 +558,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     roof.walls.forEach((one, i) => uniforms.uWalls.value[i].set(...one));
     uniforms.uLaid.value.set(...platesLaid(roof.walls));
     // Kept while the page is open: a work the owner moves or scales must not change the floor under it.
-    if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber(room.measures));
+    if (uniforms.uOwn.value.x < 0) uniforms.uOwn.value.set(...ownNumber([...room.plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...room.plan.placements.flatMap(({ w, h }) => [w, h])]));
     balance(options);
     [boxes, door] = [cut.works, doorNumbers(room.plan.passage)];
     uniforms.uDoor.value.set(...door);
@@ -577,7 +579,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     glasses = garden ? glassOf(room.plan, options) : [];
     const glass = glassNumbers(glasses, SUN_WAY);
     for (const [name, rows] of [["uGlassAt", glass.at], ["uGlassWay", glass.way], ["uGlassBars", glass.bars], ["uGlassRow", glass.row]] as const) rows.forEach((row, i) => uniforms[name].value[i].set(...row));
-    garden?.glaze(traced.pieces.filter((p) => p.stuff === "window"));
+    garden?.glaze(traced.pieces.filter((p) => p.stuff === "window"), room.plan);
     const slats = farSlats(traced);
     lining.uSlats.value = slats ? numbers(slats.values, FAR_ROWS, slats.count) : nothing;
     if (slats) uniforms.uLining.value.set(slats.first, slats.half, slats.high, slats.count);
@@ -668,9 +670,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         uBar: { value: 0 },
         uGlassy: { value: 0 },
         uWood: { value: 0 },
-        uStain: { value: new THREE.Vector4() },
-        uCut: { value: new THREE.Vector4() },
-        uGilt: { value: new THREE.Vector4() },
         uSides: { value: new THREE.Vector4() },
         uPainted: { value: 0 },
       };
@@ -835,6 +834,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       uniforms.uTone.value[i].set(...tone, rough);
       uniforms.uFine.value[i].set(mirrors, grain);
     });
+    const frame = FRAMES[options.frames];
     const edge = CANVAS_EDGES[options.canvasEdge].colour;
     // The sides of a canvas as a mirror shows them: in their own colour, or the picture carried round.
     const side = STUFFS.indexOf("side");
@@ -843,22 +843,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // And a label as grey as it is on a dark wall.
     uniforms.uTone.value[STUFFS.indexOf("card")].set(...labelTone(stuffs), stuffs.card.rough);
     for (const { work, own } of hung) {
-      const { frame } = work;
-      own.uBar.value = frame.bar;
+      const canvas = work.bare || !frame.bar;
+      own.uBar.value = canvas ? 0 : frame.bar;
       own.uGlassy.value = behindGlass(options.surface, frame, work) ? 1 : 0;
-      const cut = "make" in frame ? frame : null;
-      own.uWood.value = frame.key === "oak" || cut?.wood ? 1 : 0;
-      if (cut) {
-        // The program lays the scan of oak over it, which has a tone of its own.
-        own.uStain.value.set(...(cut.wood ? (cut.tone.map((v, k) => v / SCANNED[k]) as Triple) : cut.tone), cut.rough);
-        own.uCut.value.set(CUTS[cut.make], cut.gap || cut.slip || 0, cut.lot, cut.sunk);
-        own.uGilt.value.set(...(cut.leaf ?? YELLOW), cut.leaf ? 1 : 0);
-      } else {
-        // The room's programs may know such frames from before: then this one is the room's again.
-        own.uStain.value.set(...stuffs.frame.tone, stuffs.frame.rough);
-        own.uCut.value.set(0, 0, 0, 0);
-        own.uGilt.value.set(0, 0, 0, 0);
-      }
+      own.uWood.value = options.frames === "oak" ? 1 : 0;
       if (edge) own.uSides.value.set(...amounts(edge), 1);
       else own.uSides.value.set(0, 0, 0, 0);
     }
@@ -878,6 +866,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** The lamps, the sky and the camera as the owner has them. `customising`: they are likely to change again. */
   function wear(options: RoomOptions, customising: boolean): Promise<void> {
     look = photoLook(options);
+    layeredFrom.elements.fill(0); // what is outside is looked at anew, in this light
     if (customising !== keepSheets) {
       keepSheets = customising;
       if (!customising) {
@@ -896,7 +885,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uAloft.value.set(...barsOf(look.sun[1] > 0, whiteMetal(options)));
     uniforms.uRails.value.set(...railsOf(whiteMetal(options)));
     uniforms.uHaze.value = look.haze;
-    garden?.light(options.mood, options.season);
+    garden?.light(options.mood, options.season, options.outside);
     const { open, usual, deep, dim, works } = cameraFor(options, look, setup.felt);
     opened = open;
     deepened = deep;
@@ -987,6 +976,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let layer: THREE.WebGLRenderTarget | null = null; // what is seen through the glass
   let layered = 0; // when that was drawn last
   const layeredFrom = new THREE.Matrix4(); // and from where
+  let looks = 0; // and, of a photographed garden, the how many-th look from there
   let glowed = 0; // when the glow was
   let shot: THREE.WebGLRenderTarget | null = null;
   let sums: THREE.WebGLRenderTarget[] = [];
@@ -1130,7 +1120,11 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     camera.updateMatrixWorld();
     const seen = outside.filter((one) => one.seen(camera));
     // A garden that stands still, on a device it is too much for, is drawn once for each place it is seen from.
-    if (atRest && garden && seen.includes(garden.outside) && !garden.outside.moves() && layeredFrom.equals(seenFrom)) return;
+    // A photographed one is drawn so many times, each a part of a dot aside, and they are put together. While the wind blows each look is of another moment, and only the last few count.
+    const [there, same] = [garden !== null && seen.includes(garden.outside), atRest && layeredFrom.equals(seenFrom)], stands = there && (!garden!.outside.moves() || (garden!.outside.photographed() && setup.calm()));
+    const put = there && garden!.outside.photographed() ? LOOKS : 1;
+    if (same && stands && looks >= put - 1) return;
+    looks = same && put > 1 ? looks + 1 : 0;
     layeredFrom.copy(seenFrom);
     layered = now;
     outer.uOuts.value = seen.length > 0;
@@ -1143,6 +1137,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (!layer || !fits(layer, w, h)) {
       layer?.dispose();
       layer = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false });
+      looks = 0;
     }
     outer.uOuter.value = layer.texture;
     uniforms.uEye.value.setFromMatrixPosition(camera.matrixWorld);
@@ -1152,10 +1147,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     renderer.getClearColor(cleared);
     const alpha = renderer.getClearAlpha();
     renderer.setClearColor(0x000000, 0);
-    renderer.clear();
+    if (looks === 0) renderer.clear();
     renderer.setClearColor(cleared, alpha);
     const time = clock();
-    for (const one of seen) one.draw(camera, layer, time);
+    for (const one of seen) one.draw(camera, layer, time, looks, stands ? looks : Math.min(looks, WINDY));
     renderer.autoClear = clears;
   }
 
