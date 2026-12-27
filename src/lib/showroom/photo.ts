@@ -31,7 +31,7 @@ import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
 import { CANVAS_EDGES, whiteMetal } from "./options";
-import type { RoomOptions, Triple } from "./options";
+import type { OutsideKey, RoomOptions, Triple } from "./options";
 import { FADED, FIRST, lingers } from "./pace";
 import { behindGlass, painted } from "./pictures";
 import { photoGarden } from "./photo-garden";
@@ -40,7 +40,7 @@ import { pipesOf, shadeOf } from "./breaks";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, groupOf, kindsOf, lotsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
+import { asSeen, amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import { ample, thisDevice } from "./sharpness";
@@ -94,6 +94,8 @@ export interface Outside {
 export interface GardenSeen {
   /** None while none of the room's glass is in view. */
   made: () => Garden | null;
+  /** Which garden is there, whatever the owner has chosen: a photograph may still be on its way, or not have come. */
+  outside: () => OutsideKey;
   /** Whether this device draws it often enough for it to move while the visitor stands still. */
   lively: () => boolean;
   picture: THREE.IUniform<THREE.Texture | null>;
@@ -857,7 +859,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   /** The camera's white. It goes by a number of the showroom's own as well, which is known only when the room is. */
   function balance(options: RoomOptions) {
     if (!look) return;
-    const { white, cast } = cameraFor(options, look, setup.felt, uniforms.uOwn.value.x / 127.5 - 1);
+    const { white, cast } = cameraFor(asSeen(options, setup.garden), look, setup.felt, uniforms.uOwn.value.x / 127.5 - 1);
     uniforms.uCast.value.set(...cast);
     uniforms.uBalance.value.copy(whiteBalance(white));
     uniforms.uUnbalance.value.copy(uniforms.uBalance.value).invert();
@@ -865,6 +867,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
 
   /** The lamps, the sky and the camera as the owner has them. `customising`: they are likely to change again. */
   function wear(options: RoomOptions, customising: boolean): Promise<void> {
+    options = asSeen(options, setup.garden);
     look = photoLook(options);
     layeredFrom.elements.fill(0); // what is outside is looked at anew, in this light
     if (customising !== keepSheets) {
@@ -1628,6 +1631,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     wait: (battery: boolean) => (following ? plan.follow(battery) : count > FADED && movesNow() <= 0 && (setup.phone || battery) ? plan.gently : 0),
     dirty: () => {
       stale = true;
+      layeredFrom.elements.fill(0); // and so is what is seen through the glass
     },
     making: () => there < (most > 0 ? 2 : 1),
     state: () => ({ samples: count === 0 ? 0 : Math.min(turn, most), of: most, mirrored: uniforms.uMirrored.value }),

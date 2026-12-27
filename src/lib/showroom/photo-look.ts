@@ -443,3 +443,6 @@ export function tracedColours(options: RoomOptions, blinds = false): Partial<Rec
     ...(blinds ? { blind: whole(clothOf(options).back) } : {}),
   };
 }
+
+/** The room as its owner chose it, but with the garden that is there: a photograph may still be on its way, or not have come, and the sky over the room and the light its panes are drawn in are that garden's own. */
+export const asSeen = (options: RoomOptions, garden: { outside: () => RoomOptions["outside"] } | null): RoomOptions => (garden ? { ...options, outside: garden.outside() } : options);

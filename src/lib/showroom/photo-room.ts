@@ -120,14 +120,12 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
   }
 
   function tell(next: LightState) {
-    const fresh = next !== state;
+    const fresh = next !== state, known = due && next !== "coming";
     state = next;
+    // Whoever is told may ask at once whether the look is still to come, and nobody tells them again.
+    if (known) [due, leads] = [false, 0];
     if (fresh) room.told?.(next);
-    if (due && next !== "coming") {
-      due = false;
-      leads = 0;
-      room.settled();
-    }
+    if (known) room.settled();
   }
   function take(next: boolean) {
     if (next !== on) {
@@ -325,6 +323,10 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     led: () => leads > 0,
     /** Whether programs of the look are still being made: before it is on, and then those for what the room mirrors and for its pictures at rest. */
     making: () => due || state === "coming" || (on && held!.photo.making()),
+    /**
+     * Whether it draws the room, or may soon. `windows`: whether the room has all its glass by now. Until it has a garden its windows are walls, and its light seems another room's: that is not known before.
+     */
+    comes: (windows: boolean) => due || on || state === "coming" || (state === "other" && !windows),
     /** The paints or the lamps have changed. `lamps`: only those. */
     changed(lamps: boolean, dragged: boolean) {
       customising ||= dragged;
