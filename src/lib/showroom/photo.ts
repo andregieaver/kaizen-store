@@ -28,6 +28,7 @@ import { CUTS } from "./glsl/frames";
 import { platesLaid } from "./glsl/mirror";
 import { ROUND, ROUND_BOX } from "./glsl/round";
 import { benchesOf } from "./hanging";
+import { glareOf, lampSquares } from "./photo-glare";
 import type { HangingPlan } from "./hanging";
 import { readRoom } from "./light-map";
 import type { LitRoom, WrittenRoom } from "./light-map";
@@ -549,7 +550,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const lamps = Math.max(room.boxes.length, spots.length);
     uniforms.uHung.value = numbers(told, Math.max(1, lamps + strips.length), HUNG_DOTS);
     uniforms.uMany.value = [lamps, strips.length];
-    glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", new THREE.BufferAttribute(new Float32Array(traced.spots.flatMap((_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i]))), 3));
+    glares.geometry = once(new THREE.BufferGeometry()).setAttribute("position", lampSquares(traced.spots.length));
     roof = roofNumbers(room.plan.rooms, SUN_WAY, options.roof);
     roof.roof.forEach((one, i) => uniforms.uRoof.value[i].set(...one));
     uniforms.uPanes.value.set(...roof.panes);
@@ -985,13 +986,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const halves = [0, 1, 2, 3, 4, 5, 6, 7].map(() => keep(new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, depthBuffer: false })));
   film.uniforms.uAround.value = halves[0].texture;
   const { uEye, uHung, uLensLit } = uniforms;
-  const glare = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.GLARE_VERTEX, fragmentShader: S.GLARE_FRAGMENT, uniforms: { uHung, uLensLit, uOpen: { value: 0 }, uEye, uFrom: half.uniforms.uFrom, uMoving, uMoves, uSeen: { value: new THREE.Matrix4() }, uTall: { value: new THREE.Vector2() }, uShare: { value: 1 } }, depthTest: false, depthWrite: false })));
-  const glares = new THREE.Mesh(whole, glare);
-  glares.frustumCulled = false;
-  const dazzle = new THREE.Scene();
-  dazzle.add(glares);
-  // And the lit edge of the pane in each lamp's mouth, for the glow.
-  const edge = keep(adding(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: S.EDGE_VERTEX, fragmentShader: S.EDGE_FRAGMENT, uniforms: { uHung, uLensLit, uEye, uFrom: glare.uniforms.uFrom, uMoving, uMoves, uSeen: glare.uniforms.uSeen, uDots: { value: new THREE.Vector2() }, uShare: { value: 1 } }, side: THREE.DoubleSide, depthTest: false, depthWrite: false })));
+  const { glare, edge, glares, dazzle } = glareOf(whole, { uHung, uLensLit, uEye, uFrom: half.uniforms.uFrom, uMoving, uMoves });
+  keep(adding(glare));
+  keep(adding(edge)); // the lit edge of the pane in each lamp's mouth, for the glow
   let moving: THREE.WebGLRenderTarget | null = null;
   let layer: THREE.WebGLRenderTarget | null = null; // what is seen through the glass
   let layered = 0; // when that was drawn last
