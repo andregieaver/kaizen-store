@@ -100,6 +100,15 @@ hjørnevinduer, eller begge det samme. Hagen utenfor er én hage: den ligger lan
 Med ett av dem velger du **årstiden i hagen**. Verk som hang der glasset nå er, flyttes til veggene som er igjen. Under **Tak** er
 **glasset i taket** klart, eller tonet for å holde det meste av solen ute.
 
+Med **Fotorealistisk** på velger du også hva som er **utenfor glasset**:
+
+- **Tegnet hage**: den levende hagen, i årstiden du velger, med fugler og vannspeil.
+- **Plen om høsten**: et fotografi av en park med gamle eiker under en hvit himmel. Det kommer ikke sol inn i rommet.
+- **Gårdsrom om sommeren**: et fotografi av et gårdsrom med klipte trær i sol.
+
+Et fotografi har sin egen årstid. Der beveger trærne nær glasset og gresset seg i vinden, og det er ingen fugler. Om kvelden og i
+spotlys ligger det i skumring eller mørke. Lagre rommet når du har valgt: lyset regnes ut på nytt for den nye hagen.
+
 Du kan stille inn det samme fra inne i rommet på ditt eget nettsted: logget inn i adminen åpner du rommet og trykker **Tilpass**.
 
 ## Selg fra det

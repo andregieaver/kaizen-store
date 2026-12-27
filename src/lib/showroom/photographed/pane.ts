@@ -94,7 +94,7 @@ void main() {
     was = 1.0;
   } else {
     // As a cloud goes by, its sun and its shades go together, and under a white sky the clouds are seldom of one thickness: broad patches of a little less light drift over the lawn.
-    c *= pow(light / ${GRASS.toFixed(2)}, 0.3 * (uShare - 1.0)) * mix(0.72, 1.0, uShare);
+    c *= pow(light / ${GRASS.toFixed(2)}, 0.3 * (uShare - 1.0)) * mix(0.85, 1.0, uShare);
     c *= 1.0 - uDrift.x * smoothstep(0.35, 0.75, even(there.xz * 0.055 + uDrift.y));
   }
   if (uRaw) {

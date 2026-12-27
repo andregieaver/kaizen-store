@@ -959,9 +959,9 @@ void main() {
     if (max(through.x, max(through.y, through.z)) < 0.002) break;
     mirrored = clear && silver >= 0;
     if (!again) from = p + n * 0.0006;
-    // The two panes of a window lie apart, and so do the roof's: every other ray comes back from the further one, a little aside. It starts on the nearer all the same: from between the two it
-    // would meet that one first, and go out by it.
-    if (first && (outer || window_ && uRest > 0.5 && fract(shift.x + uFrame * 0.5) < 0.5)) from += (d - n * dot(d, n)) * 0.045 / max(dot(d, n), 0.1);
+    // The two panes of the roof lie apart: every other ray comes back from the further one, a little aside. It starts on the nearer all the same: from between the two it would meet that one first,
+    // and go out by it. A window's are told as one: who walks has a single ray for each dot, and what the glass shows must not turn double as they stop.
+    if (first && outer) from += (d - n * dot(d, n)) * 0.045 / max(dot(d, n), 0.1);
     if (!meets(from, d, 60.0, false, met)) break;
 #endif
   }

@@ -48,7 +48,7 @@ export const PLACES: Record<PhotographedKey, Place> = {
   },
   /** The quadrangle of a college in summer, about noon. */
   court: {
-    stand: [0.4, 1.46, 0.3], eaves: 0, large: false, lit: [3.2, 2.98, 2.54], rays: 1, depth: 1, shade: 1, swept: 0, drifts: 0, over: [0.3, 0.42, 0.62],
+    stand: [0.4, 1.46, 0.3], eaves: 0, large: false, lit: [4.2, 3.9, 3.35], rays: 1, depth: 1, shade: 1, swept: 0, drifts: 0, over: [0.3, 0.42, 0.62],
     hours: {
       evening: { sky: [0.1167, 0.1667, 0.2333], flat: 0.5, colour: 0.45, room: [0.12, 0.08, 0.0433], high: [0.22, 0.36, 0.68], low: [0.68, 0.6133, 0.66] },
       spotlight: { sky: [0.0193, 0.0273, 0.0383], flat: 0.6, colour: 0.4, room: [0.0567, 0.0367, 0.02], high: [0.01, 0.015, 0.03], low: [0.025, 0.0227, 0.025] },
