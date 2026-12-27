@@ -548,7 +548,7 @@ void main() {
     // A photographed garden is shown some two stops darker than a camera set for the room has it by day, or it would be white. What its pane gives back of the room is held back with it.
     if (window_ && uGardenLit.w < 0.0) {
       outer = false;
-      if (uSunLit.g > 0.0) s.f0 = 0.02;
+      if (uSunLit.g > 0.0) s.f0 = 0.03;
     }
 #endif
   }

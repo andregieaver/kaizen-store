@@ -26,6 +26,15 @@ describe("the light of a room whose garden is another than its owner chose", () 
     expect(asSeen(chosen, null)).toBe(chosen);
   });
 
+  it("is white under a white sky, and not the clear one's blue it was traced in", () => {
+    const [clear, white] = [photoLook({ ...room, outside: "court" }), photoLook({ ...room, outside: "lawn" })].map(({ lights }) => lights.sky);
+    // What a white thing lying under the tracer's own sky gives back (`services/light/sky.hdr`).
+    const lit = [0.885, 1, 1.22].map((c, i) => (c * white[i]) / clear[i]);
+    expect(lit[2] / lit[0]).toBeGreaterThan(1.05);
+    expect(lit[2] / lit[0]).toBeLessThan(1.15);
+    expect(0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2]).toBeCloseTo(0.2126 * clear[0] + 0.7152 * clear[1] + 0.0722 * clear[2], 1);
+  });
+
   it("tells a photograph from the drawn garden by its kind", () => {
     expect(kindOf({} as Garden)).toBe("drawn");
     expect(kindOf({ kind: "court" } as never)).toBe("court");
@@ -54,7 +63,7 @@ describe("the panes before a photograph", () => {
       }
     }
     expect(PHOTO_FRAGMENT).toContain("outer = uRest * fract(shift.x + uFrame * 0.6180339887) > 0.5;");
-    expect(PHOTO_FRAGMENT).toMatch(/if \(window_ && uGardenLit\.w < 0\.0\) \{\n\s*outer = false;\n\s*if \(uSunLit\.g > 0\.0\) s\.f0 = 0\.02;/);
+    expect(PHOTO_FRAGMENT).toMatch(/if \(window_ && uGardenLit\.w < 0\.0\) \{\n\s*outer = false;\n\s*if \(uSunLit\.g > 0\.0\) s\.f0 = 0\.03;/);
   });
 });
 
