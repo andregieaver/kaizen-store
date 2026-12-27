@@ -25,7 +25,7 @@ import { shapeTools } from "./shapes";
 import { roomBase } from "./room-base";
 import { buildHanging, buildShell, seatsFor } from "./room-build";
 import { gardenSite } from "./garden-site";
-import { roomGarden } from "./room-garden";
+import { kindOf, roomGarden } from "./room-garden";
 import { roomFinish } from "./room-finish";
 import { roomGlass } from "./room-glass";
 import { cardName, pictureClock, quickestOf, smoothness, timedParts } from "./room-timed";
@@ -491,7 +491,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     changed: () => invalidate(),
     first,
     fresh: () => madeFrom === 0 && !glassAsked(),
-    garden: { made: () => (gardenShown ? garden : null), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
+    garden: { made: () => (gardenShown ? garden : null), outside: () => (garden ? kindOf(garden) : options.outside), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
     turning: () => {
       // What is on show is kept, for the other look to come in softly over it. Who does not see the room yet, is on the move or asked for less motion has that at once.
       if (!entered || glide || pointer.held() || setup.reducedMotion || sizeDue || !drawable()) return;
@@ -570,7 +570,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // Fetches the garden a room is given, and lays it behind the glass once it is ready (`room-garden.ts`).
   const wantGarden = roomGarden(base, setup, {
     asked: glassAsked,
-    photo: { on: () => photo.on(), coming: () => photo.due() || photo.on() || photo.making() },
+    coming: () => photo.comes(garden !== null),
     has: () => garden,
     gone: () => gone,
     roomy: () => view.w * view.h > 600000,
@@ -594,9 +594,9 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       made.setDetail(level, canvas.width * canvas.height);
       scene.add(made.group);
       if (!glassAsked()) return;
+      photo.changed(true, false); // it has its light and its sky from the garden that is there
       if (!before) return rebuilt();
       placeGarden();
-      photo.changed(true, false);
     },
     settled: () => {
       gardenDue = false;

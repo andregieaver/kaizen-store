@@ -70,7 +70,7 @@ float within(float way) { return way > 129.5 ? 259.0 - way : way < -94.5 ? -189.
 // From what lies there in the room to where it lies in the photograph, and back.
 vec2 turnedBy(vec2 p, float by) { return vec2(p.x * cos(by) - p.y * sin(by), p.x * sin(by) + p.y * cos(by)); }
 vec2 of(vec2 ways) { return vec2(bent(within(ways.x), uAcross), 1.0 - bent(ways.y, uUp)); }
-vec3 behind_(vec2 at) { return texture(uBehind, (at - uPart.xy) * uPart.zw).rgb; }
+vec3 behind_(vec2 at, vec2 right, vec2 down) { return textureGrad(uBehind, (at - uPart.xy) * uPart.zw, right * uPart.zw, down * uPart.zw).rgb; }
 float chance(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // An even noise from -1 to 1.
 float noise(vec2 p) {
@@ -104,7 +104,8 @@ vec3 there_(vec2 at, vec2 still, vec2 right, vec2 down) {
 void main() {
   vec3 d = vPlace - uEye;
   vec2 ways = degrees(vec2(atan(d.z, d.x), atan(d.y, length(d.xz)))), at = of(ways);
-  vec2 still = at;
+  // How much of the picture a dot takes is asked for here, once for all: inside a branch some graphics cards answer that with nonsense.
+  vec2 still = at, toRight = dFdx(at), toFoot = dFdy(at);
   vec3 mattes = texture(uMattes, at).rgb;
   // Of the garden itself, how much of the dot is sky, which the pane gives another one later in the day. Under a white sky that is what is white; before a blue one it lies ready beside the masks (sky.py).
   float a = 1.0;
@@ -115,7 +116,7 @@ void main() {
     vec2 leaf = vec2(noise(ways * 2.6 + vec2(t * 1.9, t * 0.7)), noise(ways * 2.6 + vec2(11.0 - t * 1.1, t * 1.6)));
     ways += much * (bough * vec2(0.085, 0.04) + leaf * vec2(0.032, 0.026));
     at = of(ways);
-    mattes = texture(uMattes, at).rgb;
+    mattes = textureGrad(uMattes, at, toRight, toFoot).rgb;
   }
 ${part === 0 ? /* glsl */ `
   // It is put together of many looks, each a part of a dot aside (pane.ts), so each may be sharper than one alone.
@@ -186,7 +187,7 @@ ${part === 0 ? /* glsl */ `
   c /= 1.0 + max(c.r, max(c.g, c.b));` : part === 1 ? /* glsl */ `
   // Under the white sky what stands nearest hides its foot; that lies filled in 45 degrees higher up in the same picture, where nothing else is wanted.
   float hidden = smoothstep(0.02, 0.14, textureLod(uMattes, at, 3.0).g) * step(ways.y, -3.5) * float(uWhite);
-  if (hidden > 0.0) c = mix(c, behind_(of(ways + vec2(0.0, 45.0))), hidden);
+  if (hidden > 0.0) c = mix(c, behind_(of(ways + vec2(0.0, 45.0)), toRight, toFoot), hidden);
   float edge = smoothstep(0.02, 0.98, mattes.r);
   if (uWhite) {
     // Between its leaves the photograph has the sky, whatever lies behind it now: as much of a dot as is white lets through, and is taken off, so that from the camera's own place the photograph is what it was.
@@ -195,7 +196,7 @@ ${part === 0 ? /* glsl */ `
     c = max(c - through * CLOUD, 0.0) * edge * (1.0 - smoothstep(0.9, 1.0, through));
   } else {
     // Before a blue sky and a house that is told by what lies behind: as much as is bright between the leaves.
-    vec3 behind = behind_(at);
+    vec3 behind = behind_(at, toRight, toFoot);
     a = edge * mix(1.0, smoothstep(0.03, 0.9, clamp((behind.b - c.b) / max(behind.b - 0.1, 0.05), 0.0, 1.0)), smoothstep(0.2, 0.32, behind.b) * smoothstep(-2.0, 1.0, ways.y));
     c = clamp(c - (1.0 - a) * behind, 0.0, 1.0);
   }
@@ -219,6 +220,7 @@ function goesOn({ x, y, z }: THREE.Vector3): THREE.BufferGeometry {
 
 /** A photographed garden, for the look that draws it (`photo-garden.ts`): the panes it is seen through, and how it is drawn for one of the room's windows. */
 export interface Photographed extends Garden {
+  kind: PhotographedKey;
   pane: ReturnType<typeof paneOf>;
   /** Whether it was taken with the sun out. */
   sunny: boolean;
@@ -357,6 +359,8 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     const fine = await picture(place.large && !hand && renderer.capabilities.maxTextureSize >= 8192 ? "large.webp" : "colour.webp");
     if (gone) return fine.dispose();
     shows(fine);
+    // Whoever stands still, or has a device that draws the garden once for each place, would keep the picture made of the coarse one.
+    setup.onPicture?.();
     setup.onChange();
   }
 
@@ -442,6 +446,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
   const nothing = () => {};
   return {
     group: afar,
+    kind: key,
     pane,
     sunny: day.sun !== null,
     look(plan) {
