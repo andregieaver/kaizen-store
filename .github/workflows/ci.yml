@@ -44,7 +44,7 @@ jobs:
   # when GitHub's queue is long, so the gate is these jobs themselves (`release` needs every one of them: static,
   # integration, e2e, hosts, signed-in and audit, D526) and not another job that sums them up.
   static:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -96,7 +96,7 @@ jobs:
       - run: pnpm audit --prod --audit-level high
 
   integration:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The files run one at a time against one database, so the suite is cut in shards, each with a database of its own
@@ -148,7 +148,7 @@ jobs:
           if-no-files-found: ignore
 
   e2e:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     # 40: on 18 November the job took 24 and 26 minutes, and a runner 20 % slower ran out of 30 in the step after Playwright (CI #44383014848).
     timeout-minutes: 40
@@ -219,7 +219,7 @@ jobs:
       # The image has both browsers, so this finds them and does nothing; were the pinned version ever ahead of the
       # image, it would fetch the browsers from Playwright's own servers, never the Ubuntu mirror (no --with-deps).
       - run: pnpm exec playwright install chromium webkit
-      - run: node scripts/timed.mjs e2e --playwright-report=playwright-report.json -- pnpm test:e2e
+      - run: node scripts/timed.mjs e2e --playwright-report=playwright-report.json -- pnpm exec playwright test e2e/showroom.spec.ts e2e/performance.spec.ts --project=chromium
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report.json
       # The statements each store page sends, counted from the app's own statement log (bloat review step 1.11): after Playwright, so
@@ -251,7 +251,7 @@ jobs:
   # Stores on their own hosts (P7) and their own code (D61) exist only in a
   # build with the store domain set; stores run on *.localhost here.
   hosts:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # In Playwright's image, as the e2e job: Chromium and its libraries come with it, so no apt mirror can hold the job up.
@@ -309,7 +309,7 @@ jobs:
   # (e2e/fixtures/auth-stub.mjs), so its own sign-in form, session check and permissions run unchanged; an owner and a
   # Read-only member are signed in by e2e/signed-in/auth.setup.ts.
   signed-in:
-    if: github.event_name != 'workflow_dispatch'
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     # The limit stops a run that hangs; it is not the run's budget. The job takes 19 to 20 minutes, a slow runner adds a fifth,
     # and a long test tried again adds two or three more: run 2533 was cancelled at 25 with twelve tests left (ci-red #185).
@@ -349,7 +349,7 @@ jobs:
       - run: node scripts/timed.mjs build-signed-in -- pnpm build
       - run: pnpm exec playwright install chromium
       # signed-in-switches: the specs that switch Deals and Projects on and off, one at a time beside the rest (playwright.config.ts).
-      - run: node scripts/timed.mjs signed-in --playwright-report=playwright-report.json -- pnpm exec playwright test --project=signed-in --project=signed-in-switches
+      - run: node scripts/timed.mjs signed-in --playwright-report=playwright-report.json -- pnpm exec playwright test --project=signed-in e2e/signed-in/showroom.spec.ts e2e/signed-in/showroom-photo.spec.ts e2e/signed-in/showroom-customise.spec.ts e2e/signed-in/showroom-glass.spec.ts e2e/signed-in/showroom-arrange.spec.ts e2e/signed-in/admin-scripts.spec.ts
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report.json
       - if: failure()

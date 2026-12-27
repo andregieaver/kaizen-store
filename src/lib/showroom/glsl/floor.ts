@@ -197,8 +197,16 @@ float atFoot = 9.0;
 // there, like a film whose edge goes in and out, with a crumb of paint in it now and then. It is too fine to be seen as grains: drawn as such it was a net of little worms.
 void inAngle(inout Face s, vec2 q, float wide) {
   if (atFoot > 0.08) return;
+  float off = atFoot;
+#ifdef SLATS
+  // Along a passage's slats there is no skirting and no such angle: they end over the floor. That film lay as a black strip with teeth before them for whoever looks along their foot, where a floor shines most and
+  // the film does not. There it is gone a finger's breadth in from the mouth, and what is left is the thin soft shade of what stands so close over the floor.
+  float within = min(uWalls[0].z - q.y, q.y - uWalls[1].w), clear = 1.1 - abs(q.x), broad = 0.009 + 0.5 * wide;
+  off += 4.0 * max(within, 0.0);
+  s.tone *= 1.0 - 0.55 * smoothstep(-0.015, 0.0, within) * min(1.0, 0.009 / broad * exp(-max(clear, 0.0) / broad));
+#endif
   vec4 grit = texture(uPlaster, q / 1.3) - 0.5;
-  float much = clamp(4.0 * textureLod(uPlaster, q / 2.7, 4.0).a - 1.6, 0.0, 1.0), lies = 0.75 * exp(-max(atFoot, 0.0) / ((0.004 + 0.016 * much) * exp2(4.0 * grit.b) + 0.5 * wide));
+  float much = clamp(4.0 * textureLod(uPlaster, q / 2.7, 4.0).a - 1.6, 0.0, 1.0), lies = 0.75 * exp(-max(off, 0.0) / ((0.004 + 0.016 * much) * exp2(4.0 * grit.b) + 0.5 * wide));
   s.tone = mix(mix(s.tone, vec3(0.07, 0.065, 0.057), (0.35 + 0.4 * much) * lies), vec3(0.45), 0.7 * much * smoothstep(0.17, 0.2, grit.r * grit.g));
   s.rough = mix(s.rough, 0.7, lies);
 }
