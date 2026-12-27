@@ -84,6 +84,8 @@ void main() {
   float most = max(c.r, max(c.g, c.b)), over_ = max(most - ${HELD.from.toFixed(2)}, 0.0), was = over_ > 0.0 ? (most - over_ + over_ / max(1.0 - over_ / ${HELD.by.toFixed(2)}, 0.05)) / most : 1.0;
   float light = max(dot(c, vec3(0.25, 0.65, 0.1)), 1e-4), far = uRange.w / min(dot(uRange.xyz, vec3(at, 1.0)) + texture(uDepth, at * uPart).r, uRange.w / 480.0);
   vec3 there = uFromEye + (vPlace - uFromEye) * far / vFar, d = normalize(there - uFromEye);
+  // A sensor has wet grass greener than an eye does. In the dusk an eye tells hardly any green, and the lamps' light on the grass by the glass brought all of it back.
+  c.g -= (uLate ? 0.85 : uCalm) * max(c.g - max(c.r, c.b), 0.0);
   if (uLate) {
     vec2 out_ = vec2(uInto.z, uInto.w) * (there.xz - uInto.xy);
     float off = max(max(out_.x, out_.y), 0.0);
@@ -91,8 +93,6 @@ void main() {
     c = mix(mix(vec3(light), c, uRoom.w) * pow(light / ${GRASS.toFixed(2)}, uSky.w - 1.0) * pow(max(light / ${(GRASS / 2).toFixed(2)}, 1.0), -0.55) * uSky.rgb + min(c, 0.3) * uRoom.rgb * (1.0 - off / sqrt(off * off + ${((HOUSE * HOUSE) / 9).toFixed(2)})), mix(uLow, uHigh, pow(clamp(d.y / 0.75, 0.0, 1.0), 0.7)), texture(uFrom, min(at, 1.0 - 0.5 * uStep) * uPart).a);
     was = 1.0;
   } else {
-    // A sensor has wet grass greener than an eye does.
-    c.g -= uCalm * max(c.g - max(c.r, c.b), 0.0);
     // As a cloud goes by, its sun and its shades go together, and under a white sky the clouds are seldom of one thickness: broad patches of a little less light drift over the lawn.
     c *= pow(light / ${GRASS.toFixed(2)}, 0.3 * (uShare - 1.0)) * mix(0.85, 1.0, uShare);
     c *= 1.0 - uDrift.x * smoothstep(0.35, 0.75, even(there.xz * 0.055 + uDrift.y));
@@ -113,7 +113,8 @@ void main() {
   outColor = vec4(c, was);
 }`;
 
-const VERTEX = /* glsl */ `
+/** Where a pane lies, for either garden's. */
+export const PANE_VERTEX = /* glsl */ `
 in vec3 position;
 out vec3 vPlace;
 out float vFar;
@@ -135,7 +136,7 @@ export function paneOf(place: Place) {
     uRaw: { value: false }, uLate: { value: false }, uSky: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector4() }, uHigh: { value: new THREE.Vector3() }, uLow: { value: new THREE.Vector3() },
     uRays: { value: place.rays }, uContrast: { value: place.depth }, uShare: { value: 1 }, uCalm: { value: place.calm }, uDrift: { value: new THREE.Vector2(place.drifts, 0) },
   };
-  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: PANE, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: PANE_VERTEX, fragmentShader: PANE, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   return {
     material,
     uniforms,

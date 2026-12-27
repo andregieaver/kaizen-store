@@ -24,7 +24,7 @@ vi.mock("three", async (load) => ({ ...(await load<typeof THREE>()), WebGLRender
 vi.mock("./textures", { spy: true });
 vi.mock("./photo-room", () => ({
   PHOTO_WAIT: 0,
-  photoRoom: () => ({ ...Object.fromEntries(["leads", "led", "due", "awaited", "making", "untimed", "still", "rest", "move", "over", "enough", "lives", "wait", "hung", "light", "changed", "dirty", "state", "dispose"].map((name) => [name, () => 0])), on: () => true, aside: () => true }),
+  photoRoom: () => ({ ...Object.fromEntries(["leads", "led", "due", "comes", "awaited", "making", "untimed", "still", "rest", "move", "over", "enough", "lives", "wait", "hung", "light", "changed", "dirty", "state", "dispose"].map((name) => [name, () => 0])), on: () => true, aside: () => true }),
 }));
 
 let now = 0;

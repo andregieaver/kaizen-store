@@ -5,14 +5,15 @@ import * as THREE from "three";
 
 import type { Garden } from "./garden";
 import { GARDEN_BASE, GLASS_KEYS, type OutsideKey, PHOTOGRAPHED_BASE, type RoomSetup } from "./options";
+import type { Photographed } from "./photographed/garden";
 import type { roomBase } from "./room-base";
 import { GARDEN_GLASS } from "./shaders";
 
 interface GardenHost {
   /** Whether the room has any glass on a garden. */
   asked: () => boolean;
-  /** The photoreal look: whether it draws the room, and whether it may soon. */
-  photo: { on: () => boolean; coming: () => boolean };
+  /** Whether the photoreal look draws the room, or may soon. */
+  coming: () => boolean;
   has: () => Garden | null;
   /** Whether the room has been closed. */
   gone: () => boolean;
@@ -26,6 +27,9 @@ interface GardenHost {
   /** It is here, or will not come. */
   settled: () => void;
 }
+
+/** Which garden this one is. */
+export const kindOf = (garden: Garden): OutsideKey => ("kind" in garden ? (garden as Photographed).kind : "drawn");
 
 /**
  * Fetches the garden the room is to have now, whenever it is asked and has not got it. The one before it stays until the new one is ready, and a wall turns to glass only then, so nobody
@@ -65,7 +69,7 @@ export function roomGarden(base: ReturnType<typeof roomBase>, setup: RoomSetup, 
       roomy: host.roomy(),
     });
   };
-  const wanted = (): OutsideKey => (host.photo.coming() ? options.outside : "drawn");
+  const wanted = (): OutsideKey => (host.coming() ? options.outside : "drawn");
   let there: OutsideKey | null = null; // the one the room has
   let coming: OutsideKey | null = null; // and the one that is being fetched
 
@@ -90,6 +94,8 @@ export function roomGarden(base: ReturnType<typeof roomBase>, setup: RoomSetup, 
         host.here(garden);
         setup.onGarden?.("here");
         host.settled();
+        // Only now that its windows are open is it known whether the room's light is its own: where not, no photograph is wanted any more.
+        want();
       })
       .catch((error) => {
         made?.dispose();

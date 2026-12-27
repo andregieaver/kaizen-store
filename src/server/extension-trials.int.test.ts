@@ -83,7 +83,7 @@ describe("an extension's trial (D748 E5)", () => {
     const [store] = await db().execute<Row>(sql`select id from commerce.stores where slug = ${`trial-${run}`}`);
     const storeId = String(store.id);
     // Extensions are sold and this account has not got it: the page shows the works as a product grid, and nothing more is read.
-    expect(await showroomFacts(storeId, true, [], [])).toEqual({ open: false, shapes: {}, tagIds: {}, sizes: {}, framed: {}, sets: [] });
+    expect(await showroomFacts(storeId, true, [], [])).toEqual({ open: false, shapes: {}, tagIds: {}, sizes: {}, framed: {}, made: {}, sets: [] });
     // A page of Kaizena Flow's own hangs a store's works and asks for no extension.
     expect((await showroomFacts(storeId, false, [], [])).open).toBe(true);
 
@@ -102,6 +102,7 @@ describe("an extension's trial (D748 E5)", () => {
         tagIds: {},
         sizes: {},
         framed: {},
+        made: {},
         sets: [],
       });
     } finally {

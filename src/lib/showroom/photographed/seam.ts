@@ -20,7 +20,8 @@ const mat2 TURN = mat2(-0.737, 0.676, -0.676, -0.737);
 // Leaves are yellow to brown, and grass never is.
 float leafy(vec3 c) { return smoothstep(0.96, 1.12, c.r / max(c.g, 0.001)); }
 void main() {
-  vec2 p = vPlace.xz, q = p / 4.0;
+  // How much of its picture a dot takes is asked for before anything is left out: after that, and inside a branch, some graphics cards answer with nonsense.
+  vec2 p = vPlace.xz, q = p / 4.0, right = dFdx(q), down = dFdy(q);
   float past = max(p.x - ${EDGE.x.toFixed(3)}, p.y - ${EDGE.z.toFixed(3)}), off = from_glass(p);
   vec3 to = vec3(p.x, ${LAWN.toFixed(3)}, p.y) - uStand.xyz;
   vec2 ways = degrees(vec2(atan(to.z, to.x), atan(to.y, length(to.xz))));
@@ -34,14 +35,14 @@ void main() {
   float bare = swept(p), heap = smoothstep(0.6, 1.0, drifts(p.x, p.y));
   share = mix(share, min(share + 0.3, 0.8), heap) * (1.0 - bare);
   // Laid twice, the second time turned round and moved on, in patches of some two metres: nobody shall find a leaf again.
-  vec3 c = mix(texture(uLawn, q).rgb, texture(uLawn, vec2(q.y, -q.x) + vec2(0.37, 0.61)).rgb, smoothstep(0.47, 0.53, 0.65 * even(p * 0.55 + 3.0) + 0.35 * even(p * 2.1 + 9.0)));
+  vec3 c = mix(textureGrad(uLawn, q, right, down).rgb, textureGrad(uLawn, vec2(q.y, -q.x) + vec2(0.37, 0.61), vec2(right.y, -right.x), vec2(down.y, -down.x)).rgb, smoothstep(0.47, 0.53, 0.65 * even(p * 0.55 + 3.0) + 0.35 * even(p * 2.1 + 9.0)));
   // A sixth of it is leaves. Where the photograph has more, those of other places in the same picture lie on it, each with its shade on what is under it; a layer covers an eighth of what is still bare.
   if (bare > 0.01) {
     // There each dot of a leaf is given to the greenest place beside it.
     vec3 best = c;
     float good = -9.0;
     for (int k = 0; k < 6; k++) {
-      vec3 beside = k == 0 ? c : texture(uLawn, q + (0.012 + 0.007 * float(k)) * vec2(cos(2.4 * float(k)), sin(2.4 * float(k)))).rgb;
+      vec3 beside = k == 0 ? c : textureGrad(uLawn, q + (0.012 + 0.007 * float(k)) * vec2(cos(2.4 * float(k)), sin(2.4 * float(k))), right, down).rgb;
       float is = min(beside.g / max(beside.r, 1e-3), 1.5) - 0.6 * max(0.8 - beside.g / BLADES.g, 0.0);
       if (is > good) { good = is; best = beside; }
     }
@@ -54,11 +55,14 @@ void main() {
   c = mix(c, FALLEN * (0.15 + 0.3 * dot(c, SEEN) / dot(BLADES, SEEN)), thick * (1.0 - leaf));
   for (int k = 0; k < 5; k++) {
     // Turned and moved on each time, and every other one a little larger.
-    q = TURN * q * (k % 2 == 0 ? 0.8 : 1.25) + vec2(0.31, 0.77);
+    mat2 turned = TURN * (k % 2 == 0 ? 0.8 : 1.25);
+    q = turned * q + vec2(0.31, 0.77);
+    right = turned * right;
+    down = turned * down;
     float on = smoothstep(-0.08, 0.08, want - float(k) - even(p * 1.9 + 17.0 * float(k)));
-    vec3 more = texture(uLawn, q).rgb;
+    vec3 more = textureGrad(uLawn, q, right, down).rgb;
     float it = on * leafy(more);
-    c = mix(c * (1.0 - 0.5 * on * leafy(texture(uLawn, q, 2.5).rgb)), more, it);
+    c = mix(c * (1.0 - 0.5 * on * leafy(textureGrad(uLawn, q, 5.7 * right, 5.7 * down).rgb)), more, it);
     leaf = max(leaf, it);
   }
   // The grass gives way first, and the leaves on it a metre farther out.

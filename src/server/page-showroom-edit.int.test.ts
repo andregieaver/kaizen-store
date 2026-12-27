@@ -360,7 +360,7 @@ describe("who may change it, and where", () => {
     asked.member = { account: admin, store: { id: store.id, slug: store.slug } };
 
     const read = await edit.readShowroomLook({ store: store.slug, page: id, block: "showroom-1" });
-    expect(read).toMatchObject({ ok: true, look: {}, account: { id: admin.id } });
+    expect(read).toMatchObject({ ok: true, look: {}, made: {}, account: { id: admin.id } });
     const saved = await edit.saveShowroomLook({ store: store.slug, page: id, block: "showroom-1", rev: edit.lookRevision({}), look: { mood: "spotlight" } });
     expect(saved).toMatchObject({ ok: true, draftKept: false });
     expect(lookOf((await stored(id)).published)).toEqual({ mood: "spotlight" });

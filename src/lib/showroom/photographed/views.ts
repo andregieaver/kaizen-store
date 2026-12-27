@@ -51,6 +51,5 @@ export function viewAt(views: readonly GardenView[], at: Triple): GardenView | u
   return views.filter((view) => along(view) > -0.3 && along(view) < view.deep + 0.3).sort((a, b) => far(a) - far(b))[0];
 }
 
-/** A place in the room as the garden's own measure has it, and back. */
-export const intoGarden = (view: GardenView, [x, y, z]: Triple): Triple => [GLASS.x + view.sx * (x - view.x), y, GLASS.z + view.sz * (z - view.z)];
+/** A place in the garden's own measure as the room has it. */
 export const outOfGarden = (view: GardenView, [x, y, z]: Triple): Triple => [view.x + view.sx * (x - GLASS.x), y, view.z + view.sz * (z - GLASS.z)];
