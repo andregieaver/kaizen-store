@@ -52,6 +52,13 @@ gjør: to til fire naboer i listen din tett sammen, hvert med etiketten under, e
 Med få verk er rommet mindre. **Ett og ett** fordeler dem jevnt langs veggene igjen. Begge valgene henger alle verkene på nytt. Har du
 plassert noen selv, blir du spurt først: de plassene går tapt hvis du ikke bytter tilbake før du lagrer.
 
+**En ramme til hvert verk.** Under **Tilpass**, **Rammer**, velger du **Slik det passer hvert verk**. Da henger ikke verkene lenger i én og
+samme ramme. Et gammelt maleri får gull eller mørkt tre, et nytt en tynn ramme det står fritt i, eller ingen, og et trykk eller et fotografi
+en smal ramme, noen med passepartout. Rommet går etter størrelsen, produktets kategori og detaljer, og det tittelen og
+beskrivelsen sier, for eksempel *Olje på lerret, 1889*. Sier produktet hva rammen er laget av, henger det i en slik. Verk i samme serie får den
+samme, og et produkt som selges uten ramme, henger uten. Du ser valget i rommet med en gang. Med **Fotorealistisk** på regnes lyset ut
+på nytt når du har lagret, for rammene kaster andre skygger.
+
 **Listen under døren.** De samme produktene står i en liste under rommet. Fjern haken ved **Vis verkene i en liste under døren**
 for å vise bare døren: en liten lenke, *Se verkene som liste*, åpner listen for den som foretrekker det, og en nettleser som ikke
 kan vise rommet, får listen av seg selv.

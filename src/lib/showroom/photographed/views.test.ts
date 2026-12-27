@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import { planHanging } from "../hanging";
 import type { Triple } from "../options";
 import { GLASS } from "./outdoors";
-import { intoGarden, outOfGarden, viewAt, viewsOf } from "./views";
+import { type GardenView, outOfGarden, viewAt, viewsOf } from "./views";
 
 const works = (many: number) => Array.from({ length: many }, () => ({ w: 0.7, h: 0.5 }));
 const all = { garden: true, corners: { east: true, west: true } };
+
+/** The way back: a place in the room as the garden's own measure has it. */
+const intoGarden = (view: GardenView, [x, y, z]: Triple): Triple => [GLASS.x + view.sx * (x - view.x), y, GLASS.z + view.sz * (z - view.z)];
 
 describe("how a photographed garden lies round the house", () => {
   const plan = planHanging(works(10), { rooms: 2, ...all, second: all }), views = viewsOf(plan);

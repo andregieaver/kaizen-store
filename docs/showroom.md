@@ -26,6 +26,10 @@ designs come later.
   through, each lamp's dimmer and colour, the glow, the camera's lens, and *Back to the room as it comes*. *Frames* has *None: a
   stretched canvas* (D1074) for paintings: every work hangs as a canvas on its stretcher, with no frame and no glass. *A canvas's
   sides show* (D1076) the picture carried round them, white or black, for every work that hangs without a frame.
+  *As it suits each work* (D1080) gives each work a frame of its own: a painting before 1900 a gilded or dark moulding, one before 1945 a
+  flat one in pale gold, walnut or oak, a new one a floating frame or none, a sheet of paper a narrow one behind glass. It goes by what the
+  product says and by the size, has three kinds of frame at most, and never two alike side by side but in a set. The ordinary look shows it
+  at once; a photoreal room is traced once more after the save, and has its old light back at once if the owner goes back to one frame.
 - **Windows and a garden** (D1069), under *Windows and garden* in *Customise*: the first room's right-hand wall as a window from
   floor to ceiling, a corner window by the door on the left and one on the right, each switched on by itself. Outside is a living
   garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider, and the corner windows blinds of their own (D1072). The roof's glass is clear, or
@@ -163,7 +167,8 @@ designs come later.
   gone, and its lacquer is clearer, and worn dull where people walk (`walked()`). Boards under that lacquer were believed less than before: their images looked smeared.
   At rest the scan is looked at once a picture, as fine as a dot is wide (`seenAt()`), for the pictures lie a little beside each other and gather by themselves: the renderer of our test machines reckons
   a slanted filter from neighbouring dots, whatever it is told, and smeared the colours along every joint. No two
-  showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
+  showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works in the
+  room's one frame (`ownNumber()`, `measuresOf()`): frames that suit each work leave them alone, and the walls' tone with them. Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, a hue that wanders a little, a hairline
   crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls (how far off a wall is, `toWall()`, runs on across the opening in it: a step there drew a straight line over every floor; and on every floor the strip thins out without an edge, `dustBy()`: one that went in and out by a hand stood as a row of dark teeth in what a floor seen flat mirrors); close by the clouds fade and, while the visitor
@@ -211,7 +216,7 @@ designs come later.
   whole, a drawn garden was what judges named first; each step brighter was taken for a photograph more often. The camera closes for a window by up to 1.3 stops (`COUNTS` in `glass-light.ts`), so the walls beside it are
   light grey and not white, and by day its light lies over the whole picture as a thin veil from the lens, less of it with every step from the glass, with no ring of glow round the posts (`veilOf` in `photo-look.ts`).
   Under a cloud the garden has the light the cloud spreads, not the sun's shadows. Its leaves are broken up into leaves of their true size, softer and paler the further off they stand.
-- **The photographed gardens** (D1080, `src/lib/showroom/photographed/`). A panorama is thrown back onto the ground, the walls and the trees it was taken of, from the place its camera stood
+- **The photographed gardens** (D1081, `src/lib/showroom/photographed/`). A panorama is thrown back onto the ground, the walls and the trees it was taken of, from the place its camera stood
   at, put about where one stands before the glass: near things move against far ones as one walks. What lies between the glass and the photograph (slabs, leaves, grass over their edge, the
   roof's edge over a white sky) is built. `room-garden.ts` decides which garden a room has: the drawn one, unless a photograph is chosen **and** the photoreal look has the room or is on its way;
   a device too weak for that look, or a room whose light is another's, gets the drawn garden. No file of a photograph is fetched otherwise. Until the look is there, the ordinary one shows the photograph's own coarse picture of itself.
@@ -391,6 +396,7 @@ designs come later.
 | `services/light/`, `.github/workflows/light.yml` | The light tracer: Blender's Cycles in a function on Modal, installed by CI, which also traces three of the rooms of `looks.json` with it. Run by hand on a branch, the workflow installs nothing: it traces the rooms it is told with that branch's tracer (artifact `light-sample`) and draws the views it is given with that branch's code, a machine for each (`page/`, artifacts `drawn-*`): how the look is held against photographs |
 | `src/server/showroom-light.ts`, `showroom-light-jobs.ts` | Which light a page's room has, and having it worked out, followed and dropped |
 | `src/lib/showroom/room-finish.ts`, `room-timed.ts` | The owner's finishes on the room's materials (walls, ceiling, works, floor, frames); the smoothness reading's own timings |
+| `src/lib/showroom/made.ts`, `framing.ts`, `frame-rings.ts`, `glsl/frames.ts`, `src/lib/showroom-frames.ts` | *As it suits each work*: what a product says of its work, the frame that suits it, and that frame drawn in the ordinary look and in the photoreal one |
 | `src/lib/showroom/room-glass.ts` | What a room's glass asks of it (D1070): where the garden lies (`gardenSite()`), which of it is in view, and the blinds |
 | `src/lib/showroom/room-garden.ts`, `photographed/`, `public/showroom/photographed/`, `services/light/outside/` | Which garden a room has and how it comes; the photographed ones (D1080), a chunk of their own; their pictures; and how those are made |
 | `src/lib/showroom/garden.ts`, `garden-layout.ts`, `garden-plants.ts`, `garden-birds.ts`, `garden-shaders.ts`, `public/showroom/garden/` | The garden outside (D1069) and its pictures: a chunk of its own, fetched only by a room with glass |

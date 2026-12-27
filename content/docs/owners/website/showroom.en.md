@@ -53,6 +53,13 @@ does: two to four neighbours in your list close together, each with its label be
 groups. With few works the room is smaller. **One by one** spreads them evenly along the walls again. Either choice hangs all works anew.
 If you placed any yourself, it asks first: those places are lost, unless you switch back before you save.
 
+**A frame for each work.** Under **Customise**, **Frames**, choose **As it suits each work**, and the works no longer hang in one and the
+same frame. An old painting gets gold or dark wood, a new one a thin frame it stands free in or none at all, and a print or a photograph a
+narrow frame, some with a mount. The room goes by the size, by the product's category and its details, and by what the title and the
+description say, such as *Oil on canvas, 1889*. If the product says what its frame is made of, it hangs in such a frame. Works of one series get the same,
+and a product sold without a frame hangs without one. You see the choice in the room at once. With **Photoreal** on, the light is worked
+out again after you save, as the frames throw other shadows.
+
 **The list under the door.** The same products are listed under the room. Untick **List the works under the door** to show the
 door alone: a small link, *See the works as a list*, opens the list for whoever prefers it, and a browser that cannot show the room
 gets the list by itself.
