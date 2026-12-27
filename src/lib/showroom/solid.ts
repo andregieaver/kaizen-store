@@ -6,10 +6,10 @@
 // A sheet is a flat four-sided piece: a corner (`o`) and its two edges (`u` and `v`), seen from the side `u × v` points to. A place on it
 // is told as (s, t), each from 0 to 1 along those edges.
 
-import { BENCH_HALF, benchesOf, builtStretch, freeOnRail, matWidth, onRail, wallsOf } from "./hanging";
-import type { FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
-import { FRAME_SINK, frameFor, HEAD_BACK, HEAD_RADIUS, openingIn, openingShare, panesAlong, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP } from "./options";
-import type { BenchKey, CeilingKey, HungFrame, Pair, PassageKey, PlaqueKey, RoofKey, RoomBench, Triple } from "./options";
+import { BARE, BENCH_HALF, benchesOf, builtStretch, FRAMES, freeOnRail, matWidth, onRail, wallsOf } from "./hanging";
+import type { Frame, FrameKey, HangingPlan, HungWork, PlanRoom, Wall } from "./hanging";
+import { FRAME_SINK, HEAD_BACK, HEAD_RADIUS, openingIn, openingShare, panesAlong, PASSAGES, PLAQUE, plaquePlace, PROUD, RAIL_HIGH, RAIL_OFFSET, RAIL_WIDE, REVEAL, ROOFS, WELL_DEEP } from "./options";
+import type { BenchKey, CeilingKey, Pair, PassageKey, PlaqueKey, RoofKey, RoomBench, Triple } from "./options";
 import { besideBoxes, boxesOf, breakSheets, clearOf, isClear } from "./breaks";
 import type { Boxed } from "./breaks";
 import { allGlass, glassOf, glassSheets } from "./glass-pieces";
@@ -90,9 +90,9 @@ export interface StripLamp { at: Triple; half: Triple; wide: number; way: Triple
  * `free`: how much of the wall is bare between it and the nearest other work there, beside it or over it. `moved`: how much further out all of it is drawn, its
  * picture with its frame, than it was reckoned (`asDrawn()`).
  */
-export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; cut: Pair; sheet: Pair; /** Its frame was cut for it (`framing.ts`). */ own?: true; free?: number; moved?: number }
-/** The work as the solid room needs it: the size of its picture on the wall, and its frame. Without one it hangs in the room's, or in none (`bare`). */
-export interface SolidWork { width: number; height: number; bare?: boolean; frame?: HungFrame }
+export interface HungBox { at: Triple; x: Triple; half: Pair; deep: Pair; open: { half: Pair; sunk: number } | null; card: Pair; cut: Pair; sheet: Pair; free?: number; moved?: number }
+/** The work as the solid room needs it: the size of its picture on the wall, and whether it hangs without the room's frame. */
+export interface SolidWork { width: number; height: number; bare: boolean }
 export interface SolidChoices extends BlindsAsked {
   frames: FrameKey; passage: PassageKey; plaques: PlaqueKey; ceiling?: CeilingKey; roof?: RoofKey; bench?: BenchKey;
   /** Whether pipes are boxed in and a beam comes down in it, where there is a place for them (`breaks.ts`): as in every room of this look, unless it is told. */
@@ -686,14 +686,14 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
   function hang(placement: HungWork, i: number) {
     const work = works[i];
     const room = rooms[placement.room];
-    const frame = work.frame ?? frameFor({ frames: choices.frames, workFrames: [] }, 0, work.bare);
-    const canvas = !frame.bar;
+    const frame: Frame = FRAMES[choices.frames];
+    const canvas = work.bare || !frame.bar;
     const p: Place = { o: [placement.x, placement.y, placement.z], x: [Math.cos(placement.yaw), 0, -Math.sin(placement.yaw)], y: [0, 1, 0], z: [placement.nx, 0, placement.nz] };
     const mine = { work: i };
     const [w, h] = [placement.w / 2, placement.h / 2];
     const [pw, ph] = [work.width / 2, work.height / 2];
     const label = plaquePlace(choices.plaques, placement.w, placement.h, placement.y, CARD.high, placement.rows);
-    const [deep, sink] = [frame.depth, frame.sunk ?? FRAME_SINK];
+    const deep = canvas ? (frame.bar ? BARE.depth : frame.depth) : frame.depth;
     const apart = (q: HungWork) => Math.max(Math.abs(q.s - placement.s) - (q.w + placement.w) / 2, Math.abs(q.y - placement.y) - (q.h + placement.h) / 2);
     const free = plan.placements.reduce((least, q, k) => (k !== i && q.room === placement.room && q.run === placement.run ? Math.min(least, Math.max(apart(q), 0)) : least), Infinity);
     hungBoxes.push({
@@ -701,11 +701,10 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       x: p.x,
       half: [w, h],
       deep: [STAND_OFF, STAND_OFF + deep],
-      open: canvas ? null : { half: [w - frame.bar, h - frame.bar], sunk: STAND_OFF + deep - sink },
+      open: canvas ? null : { half: [w - frame.bar, h - frame.bar], sunk: STAND_OFF + deep - FRAME_SINK },
       card: [label.x, label.y],
       cut: [PLAQUE.wide / 2, CARD.high / 2],
       sheet: [pw, ph],
-      ...("make" in frame ? { own: true as const } : {}),
       free,
     });
     const picture = (z: number) => sheet("work", placeIn(p, -pw, -ph, z), times(p.x, 2 * pw), [0, 2 * ph, 0], FINE.work, { ...mine, at: [0, 0, 1, 1] });
@@ -721,8 +720,8 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       wrap(placeIn(p, -pw, -ph, z0), times(p.x, 2 * pw), times(p.z, deep), [0, sv, 1, -sv]);
     } else {
       const b = frame.bar;
-      const [z0, z1] = [STAND_OFF, STAND_OFF + deep];
-      const sunk = z1 - sink;
+      const [z0, z1] = [STAND_OFF, STAND_OFF + frame.depth];
+      const sunk = z1 - FRAME_SINK;
       const mat = matWidth(work.width, work.height, frame);
       // Every bar's pattern is told from the work's own middle: the shader finds the mitre by it, and which way the grain runs.
       const bar = (x: Pair, y: Pair) => sheet("frame", placeIn(p, x[0], y[0], z1), times(p.x, x[1] - x[0]), [0, y[1] - y[0], 0], FINE.frame, { ...mine, at: [x[0], y[0], x[1] - x[0], y[1] - y[0]] });
@@ -731,14 +730,14 @@ export function solidRoom(plan: HangingPlan, works: readonly SolidWork[], choice
       bar([-w, -w + b], [-h + b, h - b]);
       bar([w - b, w], [-h + b, h - b]);
       const flank = (o: Triple, u: Triple, v: Triple, at: Sheet["at"]) => sheet("frame", o, u, v, FINE.frame, { ...mine, at });
-      const d = deep;
+      const d = frame.depth;
       // Its outer sides, then the lip down to the glass.
       flank(placeIn(p, -w, -h, z0), times(p.z, d), [0, 2 * h, 0], [-w - d, -h, d, 2 * h]);
       flank(placeIn(p, w, -h, z1), times(p.z, -d), [0, 2 * h, 0], [w, -h, d, 2 * h]);
       flank(placeIn(p, -w, h, z1), times(p.x, 2 * w), times(p.z, -d), [-w, h, 2 * w, d]);
       flank(placeIn(p, -w, -h, z0), times(p.x, 2 * w), times(p.z, d), [-w, -h - d, 2 * w, d]);
       const [iw, ih] = [w - b, h - b];
-      const s = sink;
+      const s = FRAME_SINK;
       flank(placeIn(p, -iw, -ih, z1), times(p.z, -s), [0, 2 * ih, 0], [-iw, -ih, s, 2 * ih]);
       flank(placeIn(p, iw, -ih, sunk), times(p.z, s), [0, 2 * ih, 0], [iw - s, -ih, s, 2 * ih]);
       flank(placeIn(p, -iw, ih, sunk), times(p.x, 2 * iw), times(p.z, s), [-iw, ih - s, 2 * iw, s]);

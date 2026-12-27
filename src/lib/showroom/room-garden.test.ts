@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Garden } from "./garden";
 import type { OutsideKey } from "./options";
-import { kindOf, roomGarden } from "./room-garden";
+import { roomGarden } from "./room-garden";
 
 const made = vi.hoisted(() => ({ asked: [] as string[], fails: "" }));
 const garden = vi.hoisted(() => (kind: string) => {
@@ -24,7 +24,7 @@ function room(outside: OutsideKey, how: { glass?: boolean; photo?: boolean; stil
   const said: string[] = [];
   const want = roomGarden({ options, renderer: {}, win: uniforms, seen: uniforms, glassVeil: {}, roomGlow: {} } as never, { reducedMotion: how.still, onGarden: (word: string) => said.push(word) } as never, {
     asked: () => state.glass,
-    coming: () => state.photo,
+    photo: { on: () => state.photo, coming: () => state.photo },
     has: () => state.has,
     gone: () => state.gone,
     roomy: () => false,
@@ -94,15 +94,6 @@ describe("which garden a room fetches", () => {
     expect(options.outside).toBe("drawn");
     expect(state.has?.kind).toBe("drawn");
     expect(said).not.toContain("failed");
-  });
-
-  it("asks again once a photograph is there, for the light may turn out to be another room's only then", async () => {
-    const { want, state } = room("lawn");
-    want();
-    state.photo = false;
-    await drained();
-    expect(made.asked).toEqual(["lawn", "drawn"]);
-    expect(kindOf(state.has!)).toBe("drawn");
   });
 
   it("holds the wind still for a visitor who asked for less motion", async () => {

@@ -32,7 +32,7 @@ export type RoomLight = { key: string; job: LightJob };
  * that work hangs is then found out only in the browser. A work for business buyers alone is left out, as it is from the room everyone else
  * enters.
  */
-export function roomLight(block: Pick<ShowroomBlock, "look" | "hang" | "sideCm">, all: readonly Pick<ShowroomWork, "id" | "size" | "aspect" | "bare" | "frame" | "only">[]): RoomLight | null {
+export function roomLight(block: Pick<ShowroomBlock, "look" | "hang" | "sideCm">, all: readonly Pick<ShowroomWork, "id" | "size" | "aspect" | "bare" | "only">[]): RoomLight | null {
   if (!block.look?.photo) return null;
   const works = all.filter((work) => work.only !== "for-business");
   if (works.length === 0 || works.some((work) => work.aspect === null)) return null;
@@ -40,7 +40,6 @@ export function roomLight(block: Pick<ShowroomBlock, "look" | "hang" | "sideCm">
     works.map((work) => ({ ...hungSize(work.size, work.aspect, block.sideCm), bare: work.bare })),
     {
       ...roomChoices(block.look, works.length),
-      workFrames: works.map((work) => work.frame ?? null),
       ...roomHanging(
         block.hang,
         works.map((work) => work.id),

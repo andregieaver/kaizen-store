@@ -113,8 +113,7 @@ void main() {
   outColor = vec4(c, was);
 }`;
 
-/** Where a pane lies, for either garden's. */
-export const PANE_VERTEX = /* glsl */ `
+const VERTEX = /* glsl */ `
 in vec3 position;
 out vec3 vPlace;
 out float vFar;
@@ -136,7 +135,7 @@ export function paneOf(place: Place) {
     uRaw: { value: false }, uLate: { value: false }, uSky: { value: new THREE.Vector4() }, uRoom: { value: new THREE.Vector4() }, uHigh: { value: new THREE.Vector3() }, uLow: { value: new THREE.Vector3() },
     uRays: { value: place.rays }, uContrast: { value: place.depth }, uShare: { value: 1 }, uCalm: { value: place.calm }, uDrift: { value: new THREE.Vector2(place.drifts, 0) },
   };
-  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: PANE_VERTEX, fragmentShader: PANE, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const material = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: PANE, uniforms, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
   return {
     material,
     uniforms,

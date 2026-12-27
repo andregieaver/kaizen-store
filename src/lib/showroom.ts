@@ -10,7 +10,6 @@ import { formatMoney } from "./money";
 import type { ShowroomBlock } from "./page-content";
 import type { PriceView } from "./pricing";
 import type { TileFact } from "./shop-tiles";
-import type { GivenFrame } from "./showroom/options";
 import {
   SHOWROOM_SIDE_CM,
   type SHOWROOM_CEILINGS,
@@ -87,10 +86,10 @@ export const showroomPassage = (look: ShowroomLook | undefined, works: number): 
 
 /**
  * A look as the room takes it (`createRoom()`'s options) for this many works: the owner's own keys, the way to a second room, and every
- * work hung. `photo` (D1080) is left out: the room is told by the light it is handed; and so is a frame that suits each work, for each work has its own (`ShowroomWork.frame`).
+ * work hung. `photo` (D1080) is left out: the room is told by the light it is handed.
  */
 export function roomChoices(look: ShowroomLook | undefined, works: number) {
-  const own = Object.fromEntries(Object.entries(look ?? {}).filter(([key, value]) => key !== "photo" && value !== undefined && value !== "suited")) as Omit<ShowroomLook, "photo" | "lens" | "glow" | "passage" | "frames"> & { frames?: Exclude<ShowroomLook["frames"], "suited"> };
+  const own = Object.fromEntries(Object.entries(look ?? {}).filter(([key, value]) => key !== "photo" && value !== undefined)) as Omit<ShowroomLook, "photo" | "lens" | "glow" | "passage">;
   return { ...own, glow: look?.glow !== false, lens: look?.lens !== false, passage: showroomPassage(look, works), count: works, stats: false };
 }
 
@@ -288,8 +287,6 @@ export type ShowroomWork = {
   sizeText: string;
   /** Its product says it comes without a frame: it hangs bare, in the room and on the still picture, whatever frame the look gives the others. */
   bare?: true;
-  /** The frame that suits it, in a showroom where each work has its own (`suitedFrames()`). */
-  frame?: Exclude<GivenFrame, null>;
   plaque: string[];
   /** In a store that sells to people and to businesses: the one kind of buyer it is for (the page's `for-private`, `for-business`). */
   only?: "for-private" | "for-business";
@@ -322,7 +319,7 @@ export function setsOf(sets: readonly ShowroomSet[], workId: string): ShowroomSe
  * addresses name it (none for Kaizena Flow's own pages), the page, the showroom's id in it, and where the admin is (empty on its own
  * host). The same for every visitor; who may change it is asked in the browser (`/api/platform/editor/showroom`).
  */
-export type ShowroomEditAt = { store: string | null; page: string; block: string; admin: string; /** The market the page is for, where it is one of a store's: its works are read as they hang there. */ market?: string };
+export type ShowroomEditAt = { store: string | null; page: string; block: string; admin: string };
 
 /** The widths the room asks a work's pictures by, small to large: the known ones, else 480, 800 and 1,600 as the library makes them. */
 export function pictureSteps(pictures: ShowroomWork["pictures"]): number[] {
@@ -379,9 +376,7 @@ export const STILL_FLOORS: Record<(typeof SHOWROOM_FLOORS)[number], string> = {
   parquet: "#b99670",
   mirror: "#b8b8b4",
 };
-const STILL_FRAMES: Record<Exclude<(typeof SHOWROOM_FRAMES)[number], "suited">, string> = { black: "#161514", oak: "#a98556", white: "#f1eee8", canvas: "#e2dccf" };
-/** Where each work has the frame that suits it and it is not known which: a few of them in turn, on the builder's canvas and on the little picture of a room. */
-const STILL_SUITED = ["#8a6a34", "#161514", "#a98556", "#3f291b"] as const;
+const STILL_FRAMES: Record<(typeof SHOWROOM_FRAMES)[number], string> = { black: "#161514", oak: "#a98556", white: "#f1eee8", canvas: "#e2dccf" };
 
 /**
  * The room as it comes, for the settings that show what an unset key is (`showroom.test.ts` holds each to the room's own tables): a
@@ -431,8 +426,6 @@ export type ShowroomStill = {
   wall: string;
   floor: string;
   frame: string;
-  /** Where each work has its own frame: their colours, taken in turn. */
-  frames?: readonly string[];
   /** The frames hold a mount round each work (the white ones). */
   mount: boolean;
   /** No work has a frame (D1074): each hangs as a canvas, as one sold without a frame does in any room. */
@@ -452,22 +445,12 @@ export function stillOf(look: ShowroomLook | undefined): ShowroomStill {
   return {
     wall: mixColours(own(look?.wallColour, STILL_WALLS[look?.walls ?? "chalk"]), STILL_DARK, 1 - light.wall),
     floor: mixColours(own(look?.floorColour, STILL_FLOORS[look?.floor ?? "concrete"]), STILL_DARK, (1 - light.wall) * 0.8),
-    ...(frames === "suited" ? { frame: STILL_SUITED[0], frames: STILL_SUITED } : { frame: STILL_FRAMES[frames] }),
+    frame: STILL_FRAMES[frames],
     mount: frames === "white",
     frameless: frames === "canvas",
     pool: Math.min(1, light.pool * spots),
     lamp: own(look?.spotsColour, "#ffe6cc"),
   };
-}
-
-/** A work's own frame as its still picture is painted: its colour, with what gold or metal mirrors of a room; null for a canvas without one. */
-export function stillFrame(frame: Exclude<GivenFrame, null>): string | null {
-  if (frame === "canvas") return null;
-  const parts = frame.tone.map((tone, i) => {
-    const light = Math.min(1, tone + 0.18 * (frame.leaf?.[i] ?? 0));
-    return Math.round(255 * (light <= 0.0031308 ? 12.92 * light : 1.055 * light ** (1 / 2.4) - 0.055));
-  });
-  return `#${parts.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** How many works a still picture hangs at most; a narrower page shows fewer of them. */

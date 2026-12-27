@@ -29,7 +29,6 @@ export const SHOWROOM_LIVE_KEYS = [
   "buildingHint",
   "frames",
   "frameKinds",
-  "framesHint",
   "surface",
   "surfaceHint",
   "surfaces",

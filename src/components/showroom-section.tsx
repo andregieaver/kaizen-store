@@ -75,7 +75,7 @@ export async function ShowroomSection({
     typeof edit === "object"
       ? edit
       : edit && place.pageId
-        ? { store: own ? store.slug : null, page: place.pageId, block: block.id, admin: own ? adminOrigin(store.slug) : "", ...(own && place.market ? { market: place.market } : {}) }
+        ? { store: own ? store.slug : null, page: place.pageId, block: block.id, admin: own ? adminOrigin(store.slug) : "" }
         : null;
   const under = (
     <>

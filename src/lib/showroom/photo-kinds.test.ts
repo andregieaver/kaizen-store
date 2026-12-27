@@ -29,14 +29,6 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(kinds("mirror", ["lacquer", "window", "blind"], true)).toEqual({ LAID: 6, BENCHES: 1, LACQUER: 1, BLINDS: 1, MIRRORS: 1, GARDEN: 1 });
   });
 
-  it("draw a room whose works have their own frames with two for a work, and a room with one frame for all as before", () => {
-    const suited = { words: { SUITED: 1 }, rays: { glazed: "mirror" as const } }, plain = { words: {}, rays: { glazed: "mirror" as const } };
-    expect(paintsOf("glazed", suited)).toEqual({ early: ["WORK", "SHEETS", "MATT"], walked: ["WORK", "SHEETS"], still: ["WORK", "SHEETS", "STILL"] });
-    expect(paintsOf("rest", suited)).toEqual({ early: ["WORK", "BARS", "MATT"], walked: ["WORK", "BARS", "MATT"], still: ["WORK", "BARS", "STILL"] });
-    expect(paintsOf("glazed", plain)).toEqual({ early: ["WORK", "MATT"], walked: ["WORK"], still: ["WORK", "STILL"] });
-    expect(kindsOf([piece("wall")], { floor: "concrete", mirrors: false, garden: false, suited: true })).toEqual({ LAID: 0, SUITED: 1 });
-  });
-
   // Written out in place the longest had 208,000 words before they were counted, and Windows took a minute and a half over each of the three. The numbers only fall.
   it("are short enough for a visitor to wait for", () => {
     const plain = (Object.keys(FLOORS) as FloorKey[]).filter((floor) => floor !== "mirror").map((floor) => kinds(floor, ["lacquer"]));
@@ -64,16 +56,6 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     expect(longest(plain, { DULL: 1 })).toBeLessThan(23_900);
     expect(longest(all, { GLOSS: 1 })).toBeLessThan(32_700);
     expect(longest(all, { WORK: 1 })).toBeLessThan(31_900);
-    // Frames of their own, within what a room with one frame for all may take.
-    for (const part of ["SHEETS", "BARS"]) {
-      const own = { WORK: 1, SUITED: 1, [part]: 1 };
-      expect(longest(plain, { ...own, MATT: 1 })).toBeLessThan(17_800);
-      expect(longest(all, { ...own, MATT: 1 })).toBeLessThan(19_500);
-      expect(longest(plain, own)).toBeLessThan(28_000);
-      expect(longest(all, own)).toBeLessThan(31_900);
-      expect(longest(plain, { ...own, STILL: 1 })).toBeLessThan(29_300);
-      expect(longest(all, { ...own, STILL: 1 })).toBeLessThan(33_300);
-    }
     // The pictures at rest: made after all of the walk's, while the visitor looks round.
     expect(longest(plain, { ...walls, STILL: 1 })).toBeLessThan(16_800);
     expect(longest(plain, { WALLS: 1, STILL: 1 })).toBeLessThan(37_400);
