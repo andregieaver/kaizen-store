@@ -81,6 +81,10 @@ describe("the panes before a photograph", () => {
 });
 
 describe("the pictures of a photographed garden", () => {
+  it("lie on a concrete floor without an edge where that is a little smoother", () => {
+    expect(PHOTO_FRAGMENT).toContain("even = even || below && uGardenLit.w < -1e-5;");
+  });
+
   it("are shown anew to whoever stands still once the finer one is there", () => {
     expect(read("garden.ts")).toMatch(/shows\(fine\);\n[^\n]*\n\s*setup\.onPicture\?\.\(\);/);
     expect(read("../photo.ts")).toMatch(/dirty: \(\) => \{\n\s*stale = true;\n\s*layeredFrom\.elements\.fill\(0\);/);

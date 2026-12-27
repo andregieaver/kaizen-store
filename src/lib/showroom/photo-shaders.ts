@@ -951,7 +951,12 @@ void main() {
       bool below = UNDER && dullFloor(OF);
       vec3 all = vec3(0.0);
       if (!APART && first) {
-        even = uRest > 0.5 && rough > 0.15;
+        even = rough > 0.15;
+#ifdef GARDEN
+        // A concrete floor is rougher here and smoother there. Added up in two ways, what is bright in it had a ragged edge along that line, as if water stood on it: before a photographed garden all of it is added up in one.
+        even = even || below && uGardenLit.w < -1e-5;
+#endif
+        even = even && uRest > 0.5;
         plain = !SENDS || lid || uRest < 0.5 && (rough > 0.3 || below);
 #ifdef WORK
         // One straight look laid the edge of a wall across a painting's varnish as if that were a pane, until the visitor stood still.
