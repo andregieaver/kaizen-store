@@ -211,6 +211,8 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uSkyLow: { value: null as THREE.Texture | null },
     uPlaster: { value: null as THREE.Texture | null },
     uSmall: { value: null as THREE.Texture | null },
+    // Each work has its own. The one program they share is tried before any hangs, and a picture it was never told of would be looked for where another kind of picture lies: a strict browser draws black then.
+    uPicture: { value: nothing as THREE.Texture },
     uCard: { value: nothing as THREE.Texture },
     uCardFine: { value: 1 },
     uMirror: { value: [new THREE.Vector4(), new THREE.Vector4()] },

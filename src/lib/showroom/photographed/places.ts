@@ -42,7 +42,7 @@ export const PLACES: Record<PhotographedKey, Place> = {
   lawn: {
     stand: [0.4, 1.46, 0.3], eaves: 1.25, large: true, lit: [6, 5.6, 4.8], rays: 0.7, depth: 1.5, shade: 0.72, swept: 0.85, drifts: 0.12, over: [0.56, 0.62, 0.84],
     hours: {
-      evening: { sky: [0.1, 0.14, 0.2], flat: 1, colour: 0.45, room: [0.24, 0.16, 0.085], high: [0.08, 0.13, 0.25], low: [0.29, 0.25, 0.27] },
+      evening: { sky: [0.06, 0.085, 0.125], flat: 1, colour: 0.45, room: [0.17, 0.11, 0.06], high: [0.025, 0.045, 0.1], low: [0.09, 0.085, 0.11] },
       spotlight: { sky: [0.0193, 0.0273, 0.0383], flat: 1, colour: 0.4, room: [0.1133, 0.0733, 0.04], high: [0.01, 0.015, 0.03], low: [0.025, 0.0227, 0.025] },
     },
   },
@@ -50,7 +50,7 @@ export const PLACES: Record<PhotographedKey, Place> = {
   court: {
     stand: [0.4, 1.46, 0.3], eaves: 0, large: false, lit: [4.2, 3.9, 3.35], rays: 1, depth: 1, shade: 1, swept: 0, drifts: 0, over: [0.3, 0.42, 0.62],
     hours: {
-      evening: { sky: [0.07, 0.1, 0.14], flat: 0.5, colour: 0.45, room: [0.13, 0.085, 0.045], high: [0.08, 0.13, 0.25], low: [0.29, 0.25, 0.27] },
+      evening: { sky: [0.042, 0.06, 0.088], flat: 0.5, colour: 0.45, room: [0.09, 0.06, 0.032], high: [0.025, 0.045, 0.1], low: [0.09, 0.085, 0.11] },
       spotlight: { sky: [0.0193, 0.0273, 0.0383], flat: 0.6, colour: 0.4, room: [0.0567, 0.0367, 0.02], high: [0.01, 0.015, 0.03], low: [0.025, 0.0227, 0.025] },
     },
   },
