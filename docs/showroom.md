@@ -225,7 +225,8 @@ designs come later.
   either. The programs of the room hold nothing new for it: the garden comes in the same two pictures the drawn one has.
 - **Where the photographed gardens come from** (all CC0): the lawn is Poly Haven's `tiergarten` (Greg Zaal), the courtyard `quadrangle_sunny` (Savva Zakharov); the slabs are ambientCG's
   `PavingStones112`, the leaves its `LeafSet030`, `012` and `015`, the grass Poly Haven's `grass_medium_01` (Rob Tuytel, Rico Cilliers). Addresses, checksums and how each file is made of them:
-  `services/light/outside/photographs.txt`. A phone fetches about 0.4 MB of photograph, a tablet 1.0 MB, a computer 1.7 MB for the lawn and 1.1 MB for the courtyard; the terrace is 0.7 MB for all.
+  `services/light/outside/photographs.txt`. With the terrace, a phone fetches 1.1 MB for the
+  lawn and 0.8 MB for the courtyard, a tablet 2.1 and 1.6 MB, a computer 2.5 and 1.6 MB.
 - **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from mirror to
   mirror, up to seven times, and only in rooms that have one. The ceiling is of cassettes of polished aluminium, 60 by 120 cm,
   laid so that none at a wall is a sliver (`platesLaid()`), each a hair out of true, buckled a little by the folding of its edges (`BUCKLED`) and a breath lighter or darker than the next, so that a work mirrored across a joint is broken there as in a lift. They are wiped, not clear, and end in a dark gap and a flat white
