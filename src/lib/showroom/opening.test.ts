@@ -96,7 +96,7 @@ describe("a showroom's own numbers", () => {
     const former = ownNumber([...plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...plan.placements.flatMap(({ w, h }) => [w, h])]);
     return { own: ownNumber(measuresOf(plan, works, options)), former, options };
   };
-  const wide = { bar: 0.09, depth: 0.05, mat: 0.06, make: "moulded" as const, tone: [0.29, 0.22, 0.14] as [number, number, number], rough: 0.38 };
+  const wide = { bar: 0.09, depth: 0.05, mat: 0.06, make: "moulded" as const, tone: [0.29, 0.22, 0.14] as [number, number, number], rough: 0.38, sunk: 0.01, lot: 0.4 };
 
   it("are what they always were with one frame for all", () => {
     for (const frames of ["black", "oak", "white", "canvas"] as const) {
@@ -108,6 +108,8 @@ describe("a showroom's own numbers", () => {
   it("stay the same with the frames that suit the works, and the camera's white with them, by day and by lamplight", () => {
     const plain = numbers({}), suited = numbers({ workFrames: [wide, "canvas", { ...wide, bar: 0.03 }] });
     // The frames do change how much of the wall is taken: without the rule the numbers would be others.
+    expect(suited.options.workFrames).toHaveLength(3);
+    expect(suited.options.workFrames).not.toContain(null);
     expect(suited.former).not.toEqual(plain.former);
     expect(suited.own).toEqual(plain.own);
     const white = ({ own, options }: typeof plain, mood: "daylight" | "evening") => cameraFor({ ...options, mood }, photoLook({ ...options, mood }), {}, own[0] / 127.5 - 1).white;
