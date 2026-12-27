@@ -131,6 +131,7 @@ designs come later.
   The ceiling between is plaster with a smoke detector, and it ends 6 cm before the slats on each side. In that slot, painted as the ceiling is, lies the one lit strip of such a passage, behind the ceiling's edge where nobody sees it: it washes down
   over the wood and dies away long before the floor, by the dimmer and the colour of the strips. Its light is on the sheet of the lamps behind the frames, which do not reach into the passage (`beside`, `within()`), so it is
   no file more, but a room with such a passage fetches that sheet as long as its strips are on (0.2 to 0.3 MB). As a real strip it is not quite even (`washed()` in `film.ts`).
+  The dirt that dries in a skirting's angle (`inAngle` in `glsl/floor.ts`) stops at the mouths: there is no such angle under slats, and along their foot it lay as a black strip with teeth. What is there is a thin soft shade.
 - **The photoreal look's walls** (D1080, `glsl/paint.ts`, `glsl/plaster.ts`). Paint is drawn from one small pattern made when the room opens: a roller's stipple up to the
   middle of *Wall grain*, a wall laid on by hand at its end. What paint mirrors is taken off its own colour, so its mean stays the owner's, which is all the stored light knows. How
   much a wall varies is measured on plain gallery walls in photographs: hardly at all, near by as little as from across the room. Within three metres there is the roller's stipple, seen
