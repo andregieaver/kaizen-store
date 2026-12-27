@@ -27,7 +27,8 @@ const where = {
   page: z.uuid(),
   block: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
 };
-const readInput = z.object(where);
+/** `market`: the one the page is for, so the works are read as they hang there. */
+const readInput = z.object({ ...where, market: z.string().regex(/^[a-z0-9-]{1,40}$/).optional() });
 // The look and the hanging are checked as the page builder's save checks them (`pageInput`, in `saveShowroomLook()`): here only their
 // shape. A hanging left out leaves the works as they hang; `null` hangs them by the plan again. Whatever `ShowroomHanging` holds must be
 // named here, for a key that is not is dropped without a word: the works nobody gave a size would shrink as they are saved.
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
   if (!sameSite(request)) return reply({ ok: false, code: "forbidden", message: "You cannot edit this page." }, 403);
   await connection();
   const params = new URL(request.url).searchParams;
-  const parsed = readInput.safeParse({ store: params.get("store") || null, page: params.get("page"), block: params.get("block") });
+  const parsed = readInput.safeParse({ store: params.get("store") || null, page: params.get("page"), block: params.get("block"), market: params.get("market") ?? undefined });
   if (!parsed.success) return invalid();
   const { account, ...result } = await readShowroomLook(parsed.data);
   // Someone who may not change the page is told that and nothing more: no words, so no button.

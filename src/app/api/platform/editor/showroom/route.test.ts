@@ -60,18 +60,18 @@ afterEach(() => {
 
 describe("reading a showroom's look for the person who may change it", () => {
   it("answers the look, its fingerprint and the panel's words in the person's admin language, never who they are", async () => {
-    asked.read = { ok: true, look: { walls: "ink" }, rev: REV, account: { id: "a1", email: "owner@example.com", adminLocale: "nb-NO" } };
-    const response = await get(`store=min-butikk&page=${PAGE}&block=showroom-1`);
+    asked.read = { ok: true, look: { walls: "ink" }, rev: REV, made: { w1: { on: "canvas" } }, account: { id: "a1", email: "owner@example.com", adminLocale: "nb-NO" } };
+    const response = await get(`store=min-butikk&page=${PAGE}&block=showroom-1&market=no`);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     const body = await response.json();
-    expect(body).toMatchObject({ ok: true, look: { walls: "ink" }, rev: REV, words: { lang: "nb", customise: "Tilpass", live: { save: "Lagre" } } });
+    expect(body).toMatchObject({ ok: true, look: { walls: "ink" }, rev: REV, made: { w1: { on: "canvas" } }, words: { lang: "nb", customise: "Tilpass", live: { save: "Lagre" } } });
     expect(JSON.stringify(body)).not.toContain("owner@example.com");
     expect(body).not.toHaveProperty("account");
     // The words of selling and of the builder's own fields stay in the admin.
     expect(body.words).not.toHaveProperty("auction");
     expect(body.words).not.toHaveProperty("intro");
-    expect(asked.reads).toEqual([{ store: "min-butikk", page: PAGE, block: "showroom-1" }]);
+    expect(asked.reads).toEqual([{ store: "min-butikk", page: PAGE, block: "showroom-1", market: "no" }]);
     expect(asked.langs).toEqual(["nb"]);
   });
 

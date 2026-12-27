@@ -4,12 +4,14 @@ import { pageTag } from "@/lib/cache-tags";
 import { isSharedBlock, locateBlock } from "@/lib/inline-edit";
 import { pageInput, type PageBlock, type PageContent } from "@/lib/page-content";
 import type { ShowroomHanging, ShowroomLook } from "@/lib/showroom-choices";
+import type { Made } from "@/lib/showroom/made";
 
 import { audit, type Account } from "./auth";
 import { runningTestOf } from "./experiment-admin";
 import { mayLockLayout } from "./page-css-edit";
 import { authorise, changeLivePage, livePage, pageFailure as fail, pageRow, revisionOf, type PageTextFailure } from "./page-text-edit";
 import { refreshTagNow } from "./refresh";
+import { showroomMade } from "./showroom-works";
 
 /**
  * A showroom's look changed on the live site (D1067): signed-in staff who may change the website open *Customise* inside the room they
@@ -103,7 +105,7 @@ const roomOf = (content: PageContent, blockId: string): { look: Record<string, u
   return block?.type === "showroom" ? { look: keptLook(block.look), hang: keptHang(block.hang) } : { look: {}, hang: null };
 };
 
-export type ShowroomLookRead = { ok: true; look: ShowroomLook; hang: ShowroomHanging | null; rev: string; account: Account };
+export type ShowroomLookRead = { ok: true; look: ShowroomLook; hang: ShowroomHanging | null; rev: string; /** What its works are made of, by product id, for the frames that suit them (D1080): the page itself does not carry it. */ made: Record<string, Made>; account: Account };
 
 /** Why not, for someone who may change the page: who they are comes with it, so the reason is said in the panel they opened. */
 export type ShowroomLookRefusal = PageTextFailure & { account?: Account };
@@ -113,7 +115,7 @@ export type ShowroomLookRefusal = PageTextFailure & { account?: Account };
  * reason it cannot be changed now (a running test, a locked layout, a showroom shared with other pages) is told before anything is
  * chosen, not after, and names the person too; someone who may not change the page is told nothing more.
  */
-export async function readShowroomLook(input: { store: string | null; page: string; block: string }): Promise<ShowroomLookRead | ShowroomLookRefusal> {
+export async function readShowroomLook(input: { store: string | null; page: string; block: string; market?: string }): Promise<ShowroomLookRead | ShowroomLookRefusal> {
   const row = await pageRow(input.page);
   if (!row) return GONE;
   const who = await authorise(input.store, row);
@@ -127,7 +129,9 @@ export async function readShowroomLook(input: { store: string | null; page: stri
   if (problem) return { ...problem, account };
   if ((published.layoutLocked || draftLocked) && !(await mayLockLayout(input.store, account))) return { ...LOCKED, account };
   const { look, hang } = roomOf(published, input.block);
-  return { ok: true, look: look as ShowroomLook, hang, rev: lookRevision(look, hang), account };
+  const block = locateBlock(published.rows, input.block)?.block;
+  const made = block?.type === "showroom" ? await showroomMade(block, { pageId: input.page, owner: who.owner, ...(input.market ? { market: input.market } : {}) }) : {};
+  return { ok: true, look: look as ShowroomLook, hang, rev: lookRevision(look, hang), made, account };
 }
 
 /**

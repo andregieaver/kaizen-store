@@ -190,6 +190,10 @@ describe("works sold together (D1078)", () => {
     expect(await changeLine(shop(), work.variantId, 1, "add")).toMatchObject({ outcome: "added" });
     const both = await showroomFacts(fx.storeId, false, [], [work.productId, mug.productId]);
     expect(both.sets).toEqual([{ id: set.productId, works: [work.productId, mug.productId].sort(), units: 3, only: false, tagId: expect.any(String) }]);
+    // What a product says of how its work is made (D1080): in its category's numbers, and in the words of the store's first language, whatever tags they are set in.
+    await db().execute(sql`update commerce.products set standard_category = 'hg-3-4-2-4', standard_attributes = '{"4":[605]}'::jsonb where id = ${work.productId}::uuid`);
+    await db().execute(sql`update commerce.product_translations set description = '<p>Oil, painted in <b>1889</b></p>' where product_id = ${work.productId}::uuid`);
+    expect((await showroomFacts(fx.storeId, false, [], [work.productId, mug.productId])).made[work.productId]).toEqual({ on: "canvas", year: 1889 });
     // One of its works alone in the room is no set to offer there.
     expect((await showroomFacts(fx.storeId, false, [], [work.productId])).sets).toEqual([]);
     expect(await togetherSaid(fx.storeId, no, [work.productId])).toEqual(new Map());
