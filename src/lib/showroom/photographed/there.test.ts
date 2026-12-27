@@ -85,3 +85,10 @@ describe("the pictures of a photographed garden", () => {
     }
   });
 });
+
+describe("the court", () => {
+  it("has nothing behind its limes that a step aside would uncover: all of it was made up", () => {
+    const [, across, rows, near, nearEnds, nearest] = new Int32Array(new Uint8Array(readFileSync("public/showroom/photographed/court/shape.bin")).buffer, 0, 16);
+    expect([across * rows > 0, near, nearEnds, nearest]).toEqual([true, 0, 0, 0]);
+  });
+});

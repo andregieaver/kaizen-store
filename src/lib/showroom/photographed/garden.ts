@@ -178,8 +178,8 @@ ${part === 0 ? /* glsl */ `
   // The terrace's step keeps some of the sky from the grass at its foot.
   float past = max(room.x - ${EDGE.x.toFixed(3)}, room.z - ${EDGE.z.toFixed(3)});
   if (uStep) c *= 1.0 - 0.45 * exp(-max(past, 0.0) / 0.11) * smoothstep(0.3, 0.0, room.y);
-  // The air before it: what stands far off is a little paler and softer than what stands near, the sky as it is.
-  c = mix(c, AIR, 1.0 - exp(-length(room - cameraPosition) / 3000.0));
+  // The air before a damp wood: what stands far off is a little paler and softer than what stands near, the sky as it is. A clear noon has none.
+  if (uWhite) c = mix(c, AIR, 1.0 - exp(-length(room - cameraPosition) / 3000.0));
   // The sky behind the crowns is fifteen times as bright as they are: of a dot that is a quarter sky nothing else was left, so every twig went and every edge before it had steps.
   // It is held back to just white, as a second picture taken darker would have it; the pane knows how bright it was, for that glares in the lens.
   float most = max(c.r, max(c.g, c.b)), over_ = max(most - ${HELD.from.toFixed(2)}, 0.0);
@@ -189,17 +189,10 @@ ${part === 0 ? /* glsl */ `
   float hidden = smoothstep(0.02, 0.14, textureLod(uMattes, at, 3.0).g) * step(ways.y, -3.5) * float(uWhite);
   if (hidden > 0.0) c = mix(c, behind_(of(ways + vec2(0.0, 45.0)), toRight, toFoot), hidden);
   float edge = smoothstep(0.02, 0.98, mattes.r);
-  if (uWhite) {
-    // Between its leaves the photograph has the sky, whatever lies behind it now: as much of a dot as is white lets through, and is taken off, so that from the camera's own place the photograph is what it was.
-    float through = clamp((c.b - 0.1) / 0.72, 0.0, 1.0);
-    a = edge * (1.0 - through);
-    c = max(c - through * CLOUD, 0.0) * edge * (1.0 - smoothstep(0.9, 1.0, through));
-  } else {
-    // Before a blue sky and a house that is told by what lies behind: as much as is bright between the leaves.
-    vec3 behind = behind_(at, toRight, toFoot);
-    a = edge * mix(1.0, smoothstep(0.03, 0.9, clamp((behind.b - c.b) / max(behind.b - 0.1, 0.05), 0.0, 1.0)), smoothstep(0.2, 0.32, behind.b) * smoothstep(-2.0, 1.0, ways.y));
-    c = clamp(c - (1.0 - a) * behind, 0.0, 1.0);
-  }
+  // Between its leaves the photograph has the sky, whatever lies behind it now: as much of a dot as is white lets through, and is taken off, so that from the camera's own place the photograph is what it was.
+  float through = clamp((c.b - 0.1) / 0.72, 0.0, 1.0);
+  a = edge * (1.0 - through);
+  c = max(c - through * CLOUD, 0.0) * edge * (1.0 - smoothstep(0.9, 1.0, through));
   if (a < 0.012) discard;` : /* glsl */ `
   a = smoothstep(0.02, 0.98, mattes.g);
   if (a < 0.012) discard;
