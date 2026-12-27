@@ -85,8 +85,8 @@ void main() {
   float light = max(dot(c, vec3(0.25, 0.65, 0.1)), 1e-4), far = uRange.w / min(dot(uRange.xyz, vec3(at, 1.0)) + texture(uDepth, at * uPart).r, uRange.w / 480.0);
   vec3 there = uFromEye + (vPlace - uFromEye) * far / vFar, d = normalize(there - uFromEye);
   if (uLate) {
-    // The sky is what is pale and no warmer than white over the trees.
-    float sky = smoothstep(0.38, 0.62, c.b) * smoothstep(0.75, 0.95, c.b / max(c.r, 1e-3)) * smoothstep(-0.02, 0.03, d.y);
+    // The sky is what is pale and no warmer than white over the trees, or bluer than anything that grows.
+    float hue = c.b / max(c.r, 1e-3), sky = max(smoothstep(0.38, 0.62, c.b) * smoothstep(0.75, 0.95, hue), smoothstep(0.1, 0.18, c.b) * smoothstep(1.35, 1.7, hue)) * smoothstep(-0.02, 0.03, d.y);
     vec2 out_ = vec2(uInto.z, uInto.w) * (there.xz - uInto.xy);
     float off = max(max(out_.x, out_.y), 0.0);
     // What the lamps throw out comes by the glass, which is as high as the house is there: near it is lit from all of it, and what lies farther off by less and less.
