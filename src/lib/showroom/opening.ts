@@ -1,10 +1,10 @@
 // What a room is before anything is drawn: the choices it opens with, and where its works hang. Apart from the drawing, for the server works
 // out the same room to have its light traced (`light-job.ts`, D1080): the two must agree to the millimetre, so both ask here. No three.js.
 
-import { BARE, FRAMES, HUNG_CLOSE, outerSize, planHanging } from "./hanging";
+import { FRAMES, HUNG_CLOSE, outerSize, planHanging } from "./hanging";
 import type { Glazing, HangingPlan, Work } from "./hanging";
-import { BLIND_LOOK, blindChoices, CEILING_FINISH, CEILINGS, finishChoices, FLOOR_GRAIN, FLOORS, gardenChoices, hangChoices, LAMP_NAMES, lampChoices, LAMPS, MOODS, PASSAGES, WALL_FINISH, WALLS } from "./options";
-import type { Choice, LampColourKey, LampKey, OpeningKey, RoomOptions, RoomSetup, RoomWork } from "./options";
+import { BLIND_LOOK, blindChoices, CEILING_FINISH, CEILINGS, finishChoices, FLOOR_GRAIN, FLOORS, frameFor, gardenChoices, hangChoices, LAMP_NAMES, lampChoices, LAMPS, MOODS, PASSAGES, WALL_FINISH, WALLS } from "./options";
+import type { Choice, HungFrame, LampColourKey, LampKey, OpeningKey, RoomOptions, RoomSetup, RoomWork } from "./options";
 
 /** The choices a room opens with: its own, and over them those it is handed. */
 export function openingOptions(setup: { works: readonly unknown[]; options?: RoomSetup["options"] }): RoomOptions {
@@ -30,6 +30,7 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
     floorGrain: FLOOR_GRAIN,
     floorTint: "clear",
     frames: "black",
+    workFrames: [] as RoomOptions["workFrames"],
     surface: "suits",
     canvasEdge: "picture",
     passage: "black",
@@ -81,21 +82,20 @@ export function openingOptions(setup: { works: readonly unknown[]; options?: Roo
 export const UNSIZED = { comes: 0.7, larger: [1.1, 1.05, 1, 0.95, 0.9, 0.85, 0.8, 0.75] };
 
 /**
- * The works as a room hangs them, one by one, and what holds each on its wall. A work the owner made larger or smaller (D1068) is that size from here on.
+ * The works as a room hangs them, one by one, each in its frame, and what each takes of its wall. A work the owner made larger or smaller (D1068) is that size from here on.
  *
  * Works nobody gave a size (`unsized`) all hang at one size that suits the walls (D1080): the largest that leaves the rooms as small as they are with the works as
  * they come. So a few hold a long wall, where 0.7 m is lost on it, and on full walls they are as they come. Works hung by hand keep the size they had then (`side`).
  */
-export function hungWorks<W extends Pick<RoomWork, "width" | "height" | "bare" | "unsized">>(works: readonly W[], options: RoomOptions): { shown: W[]; items: Work[] } {
+export function hungWorks<W extends Pick<RoomWork, "width" | "height" | "bare" | "unsized">>(works: readonly W[], options: RoomOptions): { shown: (W & { frame: HungFrame })[]; items: Work[] } {
   const hungBy = (i: number) => options.hang[i % works.length] ?? null;
-  const frame = FRAMES[options.frames];
   const at = (side: number) => {
     const shown = Array.from({ length: options.count }, (_, i) => {
       const work = works[i % works.length];
       const scale = (hungBy(i)?.scale ?? 1) * (work.unsized ? side / UNSIZED.comes : 1);
-      return scale === 1 ? work : { ...work, width: work.width * scale, height: work.height * scale };
+      return { ...work, width: work.width * scale, height: work.height * scale, frame: frameFor(options, i % works.length, work.bare) };
     });
-    return { shown, items: shown.map((work, i) => ({ ...outerSize(work.width, work.height, work.bare ? BARE : frame), pin: hungBy(i)?.pin })) };
+    return { shown, items: shown.map((work, i) => ({ ...outerSize(work.width, work.height, work.frame), pin: hungBy(i)?.pin })) };
   };
   const comes = at(options.side || UNSIZED.comes);
   const byHand = options.atLeast > 0 || options.hang.some(Boolean);
@@ -118,3 +118,14 @@ export const hangingOf = (items: readonly Work[], options: RoomOptions, glass: G
   ...planHanging(items, { rooms: PASSAGES[options.passage].rooms, atLeast: options.atLeast, ...glass, ...(options.plaques === "below" ? HUNG_CLOSE : {}), inGroups: options.hanging === "groups" }),
   ...(options.building ? {} : { building: false }),
 });
+
+/**
+ * The measures a showroom has its own numbers from (`ownNumber()`): its rooms', and those of what hangs in them with its frame. They say which boards lie on its floor, where its walls are worn, and
+ * how warm its camera leaves the lamplight. Where each work has the frame that suits it, they are what they were with the room's one frame round all: other frames are no other room, and its walls
+ * would turn from white to cream with them.
+ */
+export function measuresOf(plan: HangingPlan, works: readonly Pick<RoomWork, "width" | "height" | "bare" | "unsized">[], options: RoomOptions): number[] {
+  const plain = { ...options, workFrames: [] };
+  const { rooms, placements } = options.workFrames.some(Boolean) ? hangingOf(hungWorks(works, plain).items, plain, glazingOf(plain)) : plan;
+  return [...rooms.flatMap(({ x, z, h }) => [x, z, h]), ...placements.flatMap(({ w, h }) => [w, h])];
+}
