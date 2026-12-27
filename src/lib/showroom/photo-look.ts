@@ -76,6 +76,11 @@ const SKY: Triple = [1.35, 1.38, 1.365];
  * With the clear sky's, floor and wall by the glass turned blue where a white sky and yellow trees looked in.
  */
 export const OVERCAST: Triple = [1.076, 0.991, 0.869];
+/**
+ * And so much stronger is the sun in a garden photographed at noon, beside the same sky. In the photograph it gives nearly four times what its sky does, in the room's own day six tenths: with that the
+ * patch on the floor was duller than the slabs outside the glass, and with twice as much the two are alike.
+ */
+const NOON = 2;
 
 export interface PhotoLook {
   /** What each kind of light on the sheets is multiplied by, and in place of the strips' what lies in the passage has from its own. */
@@ -85,6 +90,8 @@ export interface PhotoLook {
   beside: LightName;
   /** What falls straight from the sun, on what faces it; the spots' own is as `lights` has it. */
   sun: Triple;
+  /** Whether it is out from the first moment on. */
+  clear: boolean;
   /** What is seen of the sky through the roof's glass, and its haze. */
   seenSky: Triple;
   haze: number;
@@ -137,13 +144,16 @@ export function photoLook(options: RoomOptions): PhotoLook {
   const passage = options.passage === "slats" ? lamp("strips", mood.passage) : options.passage === "black" ? lamp("strips", [0, mood.lamps.strips[1]]) : strips;
   // Behind the glass may be a photograph taken under an even white sky (`photographed/`): the roof has that sky too, and no sun comes in. Not quite none, or it would be taken for night.
   const white = options.outside === "lawn" && mood.sun[1] > 0 && glazed(options);
+  // Or one taken at noon in the sun: that is out in the room as well (`sunBy` in photo-sky.ts).
+  const clear = options.outside === "court" && mood.sun[1] > 0 && glazed(options);
   const sky = by(by(by(mood.sky, tone), roof.pass), white ? OVERCAST : 1);
-  const sun = by(by(by(mood.sun, tone), roof.sun), white ? 1e-6 : 1);
+  const sun = by(by(by(mood.sun, tone), roof.sun), white ? 1e-6 : clear ? NOON : 1);
   return {
     lights: { sky, sun: by(sun, THROWN), spots, strips, halo },
     passage,
     beside: options.passage === "slats" ? "halo" : "strips",
     sun: by(sun, SUN),
+    clear,
     seenSky: typeof mood.seen === "number" ? by(sky, SKY) : by(by(mood.seen.up, tone), roof.pass),
     haze: white ? 1 : mood.haze,
     afterglow: typeof mood.seen === "number" ? [0, 0, 0] : by(by(mood.seen.low, tone), roof.pass),

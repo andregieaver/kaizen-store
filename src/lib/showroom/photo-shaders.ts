@@ -5,7 +5,7 @@
 //
 // The parts lie in `glsl/`: the rays, the straight light, what each surface is made of, the sky, the lamps, and the camera.
 
-import { FRAME_AT } from "./glass-pieces";
+import { FRAME_AT, PROFILE } from "./glass-pieces";
 import { benchFragment } from "./glsl/bench";
 import { oakFragment } from "./glsl/bench-oak";
 import { DICE } from "./glsl/dice";
@@ -21,12 +21,12 @@ import { RAYS } from "./glsl/rays";
 import { BLURS, ROUND_FRAGMENT as ROUNDED, ROUND_SEEN, SKYWARD } from "./glsl/round";
 import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
-import { CLOTH, FRAME, WINDOWS } from "./glsl/windows";
+import { CLOTH, FRAME, SASH, WINDOWS } from "./glsl/windows";
 import { OWN_FRAME } from "./glsl/frames";
 import { LID, WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
-import { STICKER } from "./options";
+import { STICKER, WINDOW } from "./options";
 import { LAID } from "./photo-look";
 import { BACKING, BRIGHT, LEVER, SLAT, STUFFS } from "./solid";
 
@@ -465,10 +465,14 @@ void main() {
 #ifdef SLATS
     if (${is("slat")} && jambAt(slatOf(vPlace))) round_ = 0.003;  // a joiner takes more off a solid board
 #endif
-    float reach = uRest > 0.5 ? round_ : max(round_, wide);
+    vec2 reach = vec2(uRest > 0.5 ? round_ : max(round_, wide));
+#ifdef GARDEN
+    // On the move a window's frame has its edge told over a dot and a half of what is seen so flat: over less, a line of dashes ran along its foot.
+    if (uRest < 0.5 && ${is("metal")}) reach = max(vec2(round_), 0.75 * fwidth(vDisc) * vSize);
+#endif
     // Which way the piece's first edge runs is told by how its place changes over the screen, and the other one stands across that.
     vec3 a = normalize(dFdx(vSpan) * dFdy(vDisc.y) - dFdy(vSpan) * dFdx(vDisc.y)), b = cross(N, a);
-    vec2 off = (1.0 - smoothstep(vec2(0.0), vec2(reach), in_)) * step(vec2(0.02), vSize) * min(1.0, 1.2 * round_ / reach);
+    vec2 off = (1.0 - smoothstep(vec2(0.0), reach, in_)) * step(vec2(0.02), vSize) * min(vec2(1.0), 1.2 * round_ / reach);
     vec2 turns = sign(vDisc) * off;
     if (${is("plate")} && vAt.x > ${f(10 * LEVER - 5)}) {
       // A door's handle and hinges are round, whatever the flat strips are that they are built of: eight about a bar, and sixteen about a plate, with its edge turned round. Where the bar bends its strips
@@ -682,6 +686,12 @@ void main() {
       if (dot(fn, d) > 0.0) fn = -fn;
       flat_ = fn;
       next = mirrorOf(stuff, q, fn);
+#if defined(GARDEN) && !defined(STILL)
+      // The skirting's upper side and the dark under the service door are thinner than a dot all along a wall: the few rays from a pane that met them lay there as a row of dots. What stands
+      // beside them takes their part, and knows of both (wallMet).
+      bool sliver = uRest < 0.5 && (stuff == ${id("gap")} || stuff == ${id("wall")} && fn.y > 0.5 && abs(q.y - SKIRT_HIGH) < 0.001) && 0.008 < 1.5 * (wide + reach * uDot);
+      if (sliver && again && takes > 0.0) { sum += nearer * (1.0 - takes); break; }
+#endif
       float beyond_ = met.far - shares.z, hair = 3.0 * (wide + reach * uDot);
       if (again) {
         // The next piece goes on where that one ends, so they share the dot by where its middle lies. Only against what is further off is an edge seen alone.
@@ -697,7 +707,10 @@ void main() {
       cone = wide + (mirrored || uRest < 0.5 ? reach * uDot : 0.0) + (uRest > 0.5 && !mirrored ? 0.0 : met.far * rough * rough * (APART && SILVERED ? 0.8 : 1.6));
 #if defined(MIRRORS) || !defined(STILL)
       // At rest a room without a mirror has two hundred looks for each edge, and no need to be told how much of a dot it takes.
-      takes = (mirrored || k == 1 && OF == ${id("lacquer")} && stuff != ${id("lacquer")}) && next < 0 && (uRest < 0.5 || mirrored) && !again && !uThrift ? insideOf(met, stuff, work, q, d, mirrored && (APART || uRest > 0.5) ? cone : wide + reach * uDot, past, shares) : 1.0;
+      takes = (mirrored || k == 1 && (window_ || OF == ${id("lacquer")} && stuff != ${id("lacquer")})) && next < 0 && (uRest < 0.5 || mirrored) && !again && !uThrift ? insideOf(met, stuff, work, q, d, mirrored && (APART || uRest > 0.5) ? cone : wide + reach * uDot, past, shares) : 1.0;
+#if defined(GARDEN) && !defined(STILL)
+      if (sliver && !again && next < 0 && !uThrift && (mirrored || k == 1)) { takes = 0.0; past = q + vec3(0.0, max(wide + reach * uDot, 0.015), 0.0); shares = vec3(0.0); }
+#endif
       // What stands on a mirror ends in its own image: there is no going by between the two, nor back out from under it.
       if (met.far < 8.0 * (wide + reach * uDot) || abs(past.y - from.y) < 0.6 * abs(q.y - from.y)) takes = 1.0;
       by = takes < 1.0;
@@ -938,7 +951,12 @@ void main() {
       bool below = UNDER && dullFloor(OF);
       vec3 all = vec3(0.0);
       if (!APART && first) {
-        even = uRest > 0.5 && rough > 0.15;
+        even = rough > 0.15;
+#ifdef GARDEN
+        // A concrete floor is rougher here and smoother there. Added up in two ways, what is bright in it had a ragged edge along that line, as if water stood on it: before a photographed garden all of it is added up in one.
+        even = even || below && uGardenLit.w < -1e-5;
+#endif
+        even = even && uRest > 0.5;
         plain = !SENDS || lid || uRest < 0.5 && (rough > 0.3 || below);
 #ifdef WORK
         // One straight look laid the edge of a wall across a painting's varnish as if that were a pane, until the visitor stood still.
@@ -1068,6 +1086,14 @@ void main() {
   vec3 all = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
   // The fourth number: how much of the dot looks out through glass, and below nothing how much of a lit strip is in it.
   outColor = vec4(all, pane ? 1.0 : -min(lines, 1.0));
+#if defined(GARDEN) && !defined(WORK) && !defined(WALLS) && !defined(MIRRORS)
+  if (window_ && uGardenLit.w < 0.0) {
+    // The second pane from the far wall is the one that opens. A mirror would show the window without it, so a room with one has none.
+    // How light its metal is the garden's fourth number tells, as many millionths (photo-garden.ts).
+    vec2 bar = sashAt(0.5 * vDisc * vSize, V.zy / -V.x, 0.5 * vSize - vec2(${f(WINDOW.wide / 2)}, ${f(PROFILE.foot + PROFILE.step)}), floor((vPlace.z - uWalls[0].z) / vSize.x) == 1.0 ? ${f(SASH.wide)} : 0.0, wide);
+    outColor = mix(outColor, vec4(pressed(vec3(-1e4 * uGardenLit.w * uUsual * bar.y)), 0.0), bar.x);
+  }
+#endif
 #endif
 }`;
 

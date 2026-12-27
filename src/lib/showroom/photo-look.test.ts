@@ -19,6 +19,15 @@ const all = (level: number) => Object.fromEntries(LAMP_NAMES.map((key) => [key, 
 const tilt = ([r, g, b]: Triple) => [r / g, b / g];
 
 describe("the photoreal look's camera", () => {
+  it("has a garden photographed at noon lit by that sun: out at once, and twice as strong, in a room with glass on it by day alone", () => {
+    const court = (change: Partial<RoomOptions>) => photoLook(room({ mood: "daylight", garden: true, outside: "court", ...change }));
+    const [there, drawn] = [court({}), court({ outside: "drawn" })];
+    expect([there.clear, drawn.clear, court({ outside: "lawn" }).clear, court({ mood: "evening" }).clear, court({ garden: false }).clear]).toEqual([true, false, false, false, false]);
+    there.sun.forEach((c, i) => expect(c / drawn.sun[i]).toBeCloseTo(2, 6));
+    expect(there.lights.sky).toEqual(drawn.lights.sky);
+    expect(court({ garden: false }).sun).toEqual(drawn.sun);
+  });
+
   it("does not make up for a colour the owner gives the lamps: the daylight beside them stays white", () => {
     const [red, blue] = tilt(camera({ mood: "daylight" }).white);
     const [pinkRed, pinkBlue] = tilt(camera({ mood: "daylight", spotsColour: "#ff2080", stripsColour: "#ff2080" }).white);

@@ -353,9 +353,9 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     /** How much of the sun the clouds let by, over the roof and out there alike. */
     share,
     light(mood: MoodKey, season: SeasonKey, photograph: OutsideKey) {
-      // A photograph has its evening in its own pane, and the camera nothing of it to hold back: so no light is said to flood it, and a hair less than none tells the shaders which of the two it is.
+      // A photograph has its evening in its own pane, and the camera nothing of it to hold back: so no light is said to flood it, and a hair less than none tells the shaders which of the two it is, and how light the frame of its sash is (`sashAt`).
       if (photograph === "drawn") lit.value.set(...gardenLit(mood, season));
-      else lit.value.set(...(mood === "daylight" ? PLACES[photograph].lit : LATE), -1e-6);
+      else lit.value.set(...(mood === "daylight" ? PLACES[photograph].lit : LATE), mood === "daylight" ? -16e-6 : -1.3e-6);
     },
     /** The room's windows have these panes now. */
     glaze(pieces: readonly Piece[], plan: HangingPlan) {
