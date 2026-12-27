@@ -31,15 +31,19 @@ const VEILED = 0.04;
  * How much of the sun comes through what drifts by before it, so many seconds after a visitor came in. Whoever comes in finds a cloud before it, and for more than a minute
  * it stays so. Then the sun comes out, in a quarter of a minute, and is out for one or less, and so on: two thirds of the time it is veiled. The light that floor and walls
  * throw about stays as it is (`THROWN` in photo-look.ts).
+ *
+ * `clear`: behind the glass is a photograph taken in the sun (`photographed/`). There it is the other way round: lawn and leaves shine with it from the first moment, and a floor without it was
+ * what gave the room away. It is out when they come in and for a minute and a half or more, and a cloud is small.
  */
-export function sunBy(since: number): number {
+export function sunBy(since: number, clear = false): number {
   // Cloud by cloud from when they came in, so never more of them than pass in a day: a clock that is wrong by years may not hold up a picture.
   let left = Math.max(0, since) % 86400;
   const eased = (t: number) => t * t * (3 - 2 * t);
   // No two clouds are of a length. The first one's times are fixed: a picture can be asked for with the sun out (services/light/page/draw.mjs).
   for (let k = 0; ; k += 1) {
     const own = (n: number) => (k === 0 ? 0.5 : Math.abs(Math.sin(43.7 * (4 * k + n))));
-    const [veiled, comes, out, goes] = [k === 0 ? 75 : 80 + 50 * own(0), 12 + 8 * own(1), 30 + 30 * own(2), 12 + 8 * own(3)];
+    const [veiled, comes] = k === 0 ? (clear ? [0, 0] : [75, 12 + 8 * own(1)]) : [clear ? 10 + 15 * own(0) : 80 + 50 * own(0), 12 + 8 * own(1)];
+    const [out, goes] = [(clear ? 100 : 30) + 30 * own(2), 12 + 8 * own(3)];
     const veil = VEILED * (1 + 0.4 * Math.sin(left / 9));
     if (left < veiled) return veil;
     if (left < veiled + comes) return veil + (1 - veil) * eased((left - veiled) / comes);
@@ -57,9 +61,9 @@ export function sunBy(since: number): number {
  */
 export const strays = (held: number, now: number, going: boolean): boolean => Math.abs(held - now) > (going ? 0.006 : 0.03);
 /** In how many seconds from `since` that is so again, for a room that is to be left alone until then: to half a second, and no further ahead than a minute. */
-export function straysIn(since: number, held: number): number {
+export function straysIn(since: number, held: number, clear = false): number {
   let ahead = 0;
-  while (ahead < 60 && !strays(held, sunBy(since + ahead), false)) ahead += 0.5;
+  while (ahead < 60 && !strays(held, sunBy(since + ahead, clear), false)) ahead += 0.5;
   return ahead;
 }
 
