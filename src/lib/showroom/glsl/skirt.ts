@@ -54,6 +54,10 @@ void skirtNear(inout Face s, vec3 p, vec3 n, vec3 to, float far, vec2 blur) {
 void wallMet(inout Face s, vec3 p, float wide) {
   vec2 on;
   float deep = atDoor(p, on), rim = min(${f(LEAF.wide / 2)} - abs(on.x), ${f(LEAF.high)} - on.y), under = SKIRT_HIGH - p.y;
+#ifdef GARDEN
+  // On the move no ray from a pane stops in the dark under the leaf (PHOTO_FRAGMENT): there the leaf has a line at its foot instead.
+  if (uRest < 0.5) rim = min(rim, on.y - ${f(LEAF.air - 0.0005)});
+#endif
   // The nearest line: how far off it is, how broad, and how much of the light it takes, or gives.
   vec3 edge_;
   if (rim > ${f(-LEAF.frame)} && deep > 0.0004 && deep < ${f(LEAF.proud + 0.001)}) edge_ = rim > 0.0002 ? vec3(rim, 0.0040, 0.94) : vec3(rim + ${f(LEAF.frame)}, 0.0022, 0.3);

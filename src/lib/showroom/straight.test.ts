@@ -607,9 +607,9 @@ describe("the service door", () => {
   });
 
   // The shader's own words, run here: what is left of a wall's colour where a ray meets it, and how far off the skirting a place on the floor is.
-  const told = (plan: ReturnType<typeof room>["plan"], FREE = true, slats = false) => {
+  const told = (plan: ReturnType<typeof room>["plan"], FREE = true, slats = false, uRest = 1) => {
     const part = (text: string, name: string) => new RegExp(`\\w+ ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n?\\}(?=\\n)`).exec(text)![0];
-    const words = [part(DOOR, "atDoor"), part(DOOR_NEAR, "line"), part(SKIRTING, "wallMet"), part(FLOOR, "toWall")].join("\n").replace(/#ifdef SLATS\n([\s\S]*?)#endif\n/g, slats ? "$1" : "")
+    const words = [part(DOOR, "atDoor"), part(DOOR_NEAR, "line"), part(SKIRTING, "wallMet"), part(FLOOR, "toWall")].join("\n").replace(/#ifdef SLATS\n([\s\S]*?)#endif\n/g, slats ? "$1" : "").replace(/#ifdef GARDEN\n([\s\S]*?)#endif\n/g, "$1")
       .replace(/^(?:float|void) (\w+)\(([^)]*)\)/gm, (_, name, given) => `function ${name}(${given.replace(/(?:inout |out )?\w+ (\w+)/g, "$1")})`)
       // What a function gives back by way of its own arguments is a thing with an x and a y.
       .replace("at = vec2(dot(off, uLeaf.zw), p.y);", "at.x = off.x * uLeaf.z + off.y * uLeaf.w; at.y = p.y;").replace("p.xz - uLeaf.xy", "vec2(p.x - uLeaf.x, p.z - uLeaf.y)")
@@ -618,7 +618,7 @@ describe("the service door", () => {
     const smoothstep = (a: number, b: number, x: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (x - a) / (b - a))));
     const given = {
       uLeaf: { x: x0, y: z0, z: dx, w: dz }, uWalls: [0, 1].map((i) => (([x, y, z, w]) => ({ x, y, z, w }))(plan.rooms[i] ? [plan.rooms[i].cx - plan.rooms[i].x / 2, plan.rooms[i].cx + plan.rooms[i].x / 2, plan.rooms[i].cz - plan.rooms[i].z / 2, plan.rooms[i].cz + plan.rooms[i].z / 2] : [0, 0, 0, 0])),
-      FREE, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, length: ({ x, y }: { x: number; y: number }) => Math.hypot(x, y), smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
+      FREE, uRest, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, length: ({ x, y }: { x: number; y: number }) => Math.hypot(x, y), smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
     };
     return new Function(...Object.keys(given), `${words}\nreturn { wallMet, toWall };`)(...Object.values(given)) as { wallMet: (s: { tone: number }, p: { x: number; y: number; z: number }, wide: number) => void; toWall: (q: { x: number; y: number }) => number };
   };
@@ -651,6 +651,12 @@ describe("the service door", () => {
     // Seen from across the room a dot holds more than the seal: it takes its share of that and is neither all of it nor nothing, or a walk would show a row of dashes.
     expect(left(half - 0.001, 1, -LEAF.back, 0.012)).toBeGreaterThan(0.3);
     expect(left(half - 0.001, 1, -LEAF.back, 0.012)).toBeLessThan(0.8);
+    // At rest the dark under the leaf is met by some of the looks. On the move no ray stops there, and the leaf has a line at its foot instead, which is a share of a dot from across the room.
+    const foot = (uRest: number, over: number, wide = 0.001) => ((s) => (told(plan, true, false, uRest).wallMet(s, place(0, LEAF.air + over, -LEAF.back), wide), s.tone))({ tone: 1 });
+    expect([foot(1, 0.001), foot(0, 0.1)].map((one) => +one.toFixed(6))).toEqual([0.96, 0.96]);
+    expect(foot(0, 0.001)).toBeLessThan(0.1);
+    expect(foot(0, 0.001, 0.02)).toBeGreaterThan(0.3);
+    expect(foot(0, 0.001, 0.02)).toBeLessThan(0.9);
   });
 
   it("has its handle's shadow where the handle is: under the bar, and from there back to the leaf along its neck and its bent end", () => {

@@ -100,7 +100,7 @@ designs come later.
   extinguisher stays out: one view fell from 79 to 62 with it. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
   usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and a crack at the floor that comes and goes. In the angle before it, where no machine gets, lie the mop's dirt and crumbs of paint (`inAngle()` in `glsl/floor.ts`). It ends against the door's
   frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
-  door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`). Before it the walls ended over a dark gap,
+  door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`); on a walk no ray stops on the board's thin upper side or in the dark under the door (`sliver`), or a pane showed them as rows of dots. Before it the walls ended over a dark gap,
   and people who looked but once named that black line first. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. A work that hangs alone has two as well, one of them from over a metre beside it, so that it throws two shadows. And where a wall is
   bare for a stretch one more lamp hangs before it, with the widest lens there is (`WASHED`): in photographs of galleries in the evening a wall that nothing hangs on has about a tenth of the light
@@ -204,7 +204,8 @@ designs come later.
   drawn once for each room, from the roof's bars and all that lies on its glass, as soft further down as the sun's disc makes it (`glsl/patch.ts`), and
   looked up wherever the sun can fall. Off the second room's roof a taller house next door keeps it: the same slanting patch in both was taken for a copy, and half of one
   for a stage. The ordinary look has it so only while it waits for this one; without Photoreal the sun falls into both rooms. A visitor comes in while a cloud leaves a trace of the sun, and it stays so for two thirds of the time: every minute or two it comes out for less than one
-  (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40).
+  (`sunBy()`), because judges took a room without a sun patch for a photograph more often (50 of 100 against 40). The courtyard is the other way round: its photograph was taken at noon in the sun, so
+  that is out in the room from the first moment and mostly stays (`clear` in `photo-look.ts`), twice as strong as in the room's own day (`NOON`), and falls on the floor with the posts' shadows.
   Floor and walls throw a fifth of the sun's light about on a veiled day and all of it in the sun (`thrownMore`). A picture at rest goes with the clouds: while the sun comes
   or goes, new pictures join the mean it is made of (`strays`), and then it rests again. Windows on the garden are traced like the rest of the room: panes, frames
   and every slat of the blinds (cloth that lets some light through) are pieces (`glass-pieces.ts`). A frame is a real one (`PROFILE`): posts of black tube 66 mm deep, rails between them with the
@@ -224,7 +225,9 @@ designs come later.
   round (`views.ts`): whoever walks from room to room does not meet the same oak twice. It has no hours of its own but the one it was taken at: evening and night are made in the pane (`pane.ts`, the
   numbers in `places.ts`): the sky's blue light is left, shades are opened, hues go, and the lamps of the room light what lies near the glass.
   In the court the houses, the far tree and the sky stand where the limes do (`quad.py`): 4 to 8 m too near, which nobody sees, while what was made up behind the limes showed as smears to whoever stood aside.
-  How much of each dot is sky is known beforehand (`sky.py`), so the evening's sky keeps the photograph's own fine edges. By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
+  How much of each dot is sky is known beforehand (`sky.py`), so the evening's sky keeps the photograph's own fine edges.
+  Its window has a pane that opens, the second from the far wall, with a sash, a handle and hinges, and a black gasket round every pane (`sashAt()` in `glsl/windows.ts`): drawn on the glass, as a piece of its own would be another room with a light of its own. A mirror would not show it, so a room with one goes without.
+  By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
   **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
   **What does not**: there are no birds, the water is still, and so are the wood and the clouds in the photograph itself. Who asked for less motion has all of it still.
   The tracer is told what stands there (`outsideOf`), as high and as bright as the photographs have it, so a room with a photograph has a light and a key of its own, and every other room keeps the one it has. Under the lawn's white sky no sun comes in, by the roof
