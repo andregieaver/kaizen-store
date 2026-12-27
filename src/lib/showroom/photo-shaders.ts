@@ -5,7 +5,7 @@
 //
 // The parts lie in `glsl/`: the rays, the straight light, what each surface is made of, the sky, the lamps, and the camera.
 
-import { FRAME_AT } from "./glass-pieces";
+import { FRAME_AT, PROFILE } from "./glass-pieces";
 import { benchFragment } from "./glsl/bench";
 import { oakFragment } from "./glsl/bench-oak";
 import { DICE } from "./glsl/dice";
@@ -21,12 +21,12 @@ import { RAYS } from "./glsl/rays";
 import { BLURS, ROUND_FRAGMENT as ROUNDED, ROUND_SEEN, SKYWARD } from "./glsl/round";
 import { ASKEW, SKY } from "./glsl/sky";
 import { STRAIGHT } from "./glsl/straight";
-import { CLOTH, FRAME, WINDOWS } from "./glsl/windows";
+import { CLOTH, FRAME, SASH, WINDOWS } from "./glsl/windows";
 import { OWN_FRAME } from "./glsl/frames";
 import { LID, WOOD } from "./glsl/wood";
 import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
-import { STICKER } from "./options";
+import { STICKER, WINDOW } from "./options";
 import { LAID } from "./photo-look";
 import { BACKING, BRIGHT, LEVER, SLAT, STUFFS } from "./solid";
 
@@ -1081,6 +1081,14 @@ void main() {
   vec3 all = even ? pressedAbout(calm, sum) : pressed(min(sum, vec3(200.0)));
   // The fourth number: how much of the dot looks out through glass, and below nothing how much of a lit strip is in it.
   outColor = vec4(all, pane ? 1.0 : -min(lines, 1.0));
+#if defined(GARDEN) && !defined(WORK) && !defined(WALLS) && !defined(MIRRORS)
+  if (window_ && uGardenLit.w < 0.0) {
+    // The second pane from the far wall is the one that opens. A mirror would show the window without it, so a room with one has none.
+    // How light its metal is the garden's fourth number tells, as many millionths (photo-garden.ts).
+    vec2 bar = sashAt(0.5 * vDisc * vSize, V.zy / -V.x, 0.5 * vSize - vec2(${f(WINDOW.wide / 2)}, ${f(PROFILE.foot + PROFILE.step)}), floor((vPlace.z - uWalls[0].z) / vSize.x) == 1.0 ? ${f(SASH.wide)} : 0.0, wide);
+    outColor = mix(outColor, vec4(pressed(vec3(-1e4 * uGardenLit.w * uUsual * bar.y)), 0.0), bar.x);
+  }
+#endif
 #endif
 }`;
 

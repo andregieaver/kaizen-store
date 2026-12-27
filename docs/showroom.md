@@ -225,7 +225,9 @@ designs come later.
   round (`views.ts`): whoever walks from room to room does not meet the same oak twice. It has no hours of its own but the one it was taken at: evening and night are made in the pane (`pane.ts`, the
   numbers in `places.ts`): the sky's blue light is left, shades are opened, hues go, and the lamps of the room light what lies near the glass.
   In the court the houses, the far tree and the sky stand where the limes do (`quad.py`): 4 to 8 m too near, which nobody sees, while what was made up behind the limes showed as smears to whoever stood aside.
-  How much of each dot is sky is known beforehand (`sky.py`), so the evening's sky keeps the photograph's own fine edges. By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
+  How much of each dot is sky is known beforehand (`sky.py`), so the evening's sky keeps the photograph's own fine edges.
+  Its window has a pane that opens, the second from the far wall, with a sash, a handle and hinges, and a black gasket round every pane (`sashAt()` in `glsl/windows.ts`): drawn on the glass, as a piece of its own would be another room with a light of its own. A mirror would not show it, so a room with one goes without.
+  By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
   **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
   **What does not**: there are no birds, the water is still, and so are the wood and the clouds in the photograph itself. Who asked for less motion has all of it still.
   The tracer is told what stands there (`outsideOf`), as high and as bright as the photographs have it, so a room with a photograph has a light and a key of its own, and every other room keeps the one it has. Under the lawn's white sky no sun comes in, by the roof

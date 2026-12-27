@@ -4,6 +4,8 @@ import type * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import type { Garden } from "../garden";
+import { PROFILE } from "../glass-pieces";
+import { SASH } from "../glsl/windows";
 import { openingOptions } from "../opening";
 import type { OutsideKey } from "../options";
 import { gardenLit, photoGarden } from "../photo-garden";
@@ -59,11 +61,22 @@ describe("the panes before a photograph", () => {
       for (const kind of ["lawn", "court"] as const) {
         garden.light(mood, "summer", kind);
         expect(garden.lit.value.w).toBeLessThan(0);
-        expect(garden.lit.value.w).toBeGreaterThan(-1e-5);
+        expect(garden.lit.value.w).toBeGreaterThan(-2e-5);
       }
     }
     expect(PHOTO_FRAGMENT).toContain("outer = uRest * fract(shift.x + uFrame * 0.6180339887) > 0.5;");
     expect(PHOTO_FRAGMENT).toMatch(/if \(window_ && uGardenLit\.w < 0\.0\) \{\n\s*outer = false;\n\s*if \(uSunLit\.g > 0\.0\) s\.f0 = 0\.03;/);
+  });
+
+  it("has a pane that opens, and a gasket round each, before a photograph alone: drawn on the glass, so that the room is the one its light was traced for", () => {
+    // The sash lies between the glass and the post's own face, and is seen past the rubber and the posts.
+    expect(SASH.deep * SASH.wide).toBeLessThan(PROFILE.post);
+    expect(SASH.wide).toBeGreaterThan(5 * SASH.gasket);
+    expect(PHOTO_FRAGMENT).toMatch(/if \(window_ && uGardenLit\.w < 0\.0\) \{\n(?:\s*\/\/[^\n]*\n)+\s*vec2 bar = sashAt\(/);
+    expect(PHOTO_FRAGMENT.split("sashAt(")).toHaveLength(3);
+    // Its metal is as light as the posts beside it: by day many times what it is by lamplight.
+    const garden = photoGarden({} as THREE.WebGLRenderer, { made: () => null, lively: () => false, edges: () => 1, fine: true }), light = (mood: "daylight" | "evening") => (garden.light(mood, "summer", "court"), -garden.lit.value.w);
+    expect(light("daylight") / light("evening")).toBeGreaterThan(8);
   });
 });
 

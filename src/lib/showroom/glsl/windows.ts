@@ -37,6 +37,8 @@ vec3 burntOut(vec3 c, float shows, float leaf, out float times) {
   return mix(c, vec3(c.g), ${f(BURNT.fade)} * min(b, 1.0)) * seen;
 }`;
 
+/** The pane that can be opened: how broad the sash round it is, how far its face stands before the glass as a share of that, and how broad the gasket round a pane is. */
+export const SASH = { wide: 0.062, deep: 0.8, gasket: 0.007 };
 export const WINDOWS = /* glsl */ `
 #ifdef GARDEN
 uniform vec4 uGlassAt[${SUNNY}], uGlassWay[${SUNNY}], uGlassBars[${SUNNY}], uGlassRow[${SUNNY}];  // the stretches the sun stands before (glass-light.ts)
@@ -98,6 +100,18 @@ float windowSun(vec3 p, float disc, float wide, out float up) {
 
 ${OUTDOORS}
 uniform samplerCube uGarden;         // the garden, taken six ways from just outside the glass
+// Before a photographed garden flat, spotless frames gave the room away. So one pane of the window can be opened: a sash stands before the glass there, with a handle on one side and hinges on the
+// other; and round every pane runs its gasket, a black line. They are drawn on the pane, where the look that comes to it goes by them: as pieces they would be another room, with a light of its own.
+// q: from the middle of the pane; to: how far the look goes aside for each metre out into the room; free: half of what the frame leaves open; broad: how broad the sash is, none before a pane
+// that does not open. How much of the dot they take, and how light they are.
+vec2 sashAt(vec2 q, vec2 to, vec2 free, float broad, float wide) {
+  vec2 on = q + ${f(SASH.deep)} * broad * to, far = free - abs(on), in_ = free - abs(q),
+    metal = abs(on.x > 0.0 ? on - vec2(free.x - 0.031, 1.08 - free.y) : vec2(on.x + free.x, abs(on.y) - free.y + 0.3)) - vec2(0.012, 0.07);
+  float face = min(far.x, far.y), glass_ = min(in_.x, in_.y);
+  // Its face, with the gap to the frame round it; its side towards the glass, which turns away from the room; along the glass the gasket; and of bare metal the handle and the hinges.
+  return vec2(clamp(0.5 - (min(glass_ - ${f(SASH.gasket)}, face) - broad) / wide, 0.0, 1.0),
+    (face < broad ? smoothstep(0.0, 0.008 + wide, face) : glass_ < broad ? 0.5 : 0.1) + 50.0 * broad * step(max(metal.x, metal.y), 0.0));
+}
 uniform vec4 uGardenAt;              // where, and how fine it is: 1 for 512 dots a side
 uniform vec4 uGardenLit;             // its light in this look's measure, as the glass lets it through, and the light that floods the camera; none while it is not here
 // The garden along a ray that leaves the room at p. blur: how far the mirror spreads it, for each metre.
