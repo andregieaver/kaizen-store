@@ -26,12 +26,15 @@ designs come later.
   through, each lamp's dimmer and colour, the glow, the camera's lens, and *Back to the room as it comes*. *Frames* has *None: a
   stretched canvas* (D1074) for paintings: every work hangs as a canvas on its stretcher, with no frame and no glass. *A canvas's
   sides show* (D1076) the picture carried round them, white or black, for every work that hangs without a frame.
+  *As it suits each work* (D1080) gives each work a frame of its own: a painting before 1900 a gilded or dark moulding, one before 1945 a
+  flat one in pale gold, walnut or oak, a new one a floating frame or none, a sheet of paper a narrow one behind glass. It goes by what the
+  product says and by the size, has three kinds of frame at most, and never two alike side by side but in a set. The ordinary look shows it
+  at once; a photoreal room is traced once more after the save, and has its old light back at once if the owner goes back to one frame.
 - **Windows and a garden** (D1069), under *Windows and garden* in *Customise*: the first room's right-hand wall as a window from
   floor to ceiling, a corner window by the door on the left and one on the right, each switched on by itself. Outside is a living
   garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider, and the corner windows blinds of their own (D1072). The roof's glass is clear, or
   tinted, in large panes or in narrow ones between rafters (*Roof window*, D1080: taken for a photograph about 5 points of 100 more often by day, 85 of 100 in the evening; other bars throw other shadows, so a saved room keeps its own). A second room has the same three of its own (D1070): its right-hand wall, and a corner window at its far end on each
-  side. One garden lies along the whole house. With *Photoreal* on, *Behind the glass* (D1080) puts a photograph of a real place there instead of the drawn garden: *Lawn in autumn* or
-  *Courtyard in the sun*, in all three lights. The choice of season is the drawn garden's, and is hidden (its value kept) while a photograph is chosen.
+  side. One garden lies along the whole house.
 - **Photoreal** (D1080), one switch under the light in *Customise* and in the builder, off as it comes. The room's light is worked out for
   that very room when it is saved (about three minutes; the room has its ordinary look until then and turns by itself), so shadows,
   reflections and colours are as in a photograph, and the works keep their own true colours. The line under the switch says how its light
@@ -163,7 +166,8 @@ designs come later.
   gone, and its lacquer is clearer, and worn dull where people walk (`walked()`). Boards under that lacquer were believed less than before: their images looked smeared.
   At rest the scan is looked at once a picture, as fine as a dot is wide (`seenAt()`), for the pictures lie a little beside each other and gather by themselves: the renderer of our test machines reckons
   a slanted filter from neighbouring dots, whatever it is told, and smeared the colours along every joint. No two
-  showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works (`ownNumber()`). Joints
+  showrooms have the same floor either: all of it goes by two numbers made of the room's measures and those of its works in the
+  room's one frame (`ownNumber()`, `measuresOf()`): frames that suit each work leave them alone, and the walls' tone with them. Joints
   and eased edges fade by the width of a dot, so none shimmers far away. Concrete is one poured floor: a scan laid twice at sizes that never line
   up, once read soft for its slow clouds and once for the breath of small marks a sealed slab has, the trowel's sweeps, a hue that wanders a little, a hairline
   crack in some panels, sawn cuts with worn edges, one of which runs straight through the opening, and a duller strip along the walls (how far off a wall is, `toWall()`, runs on across the opening in it: a step there drew a straight line over every floor; and on every floor the strip thins out without an edge, `dustBy()`: one that went in and out by a hand stood as a row of dark teeth in what a floor seen flat mirrors); close by the clouds fade and, while the visitor
@@ -192,7 +196,7 @@ designs come later.
 - **The photoreal look's sky, windows and garden** (D1080, `src/lib/showroom/photo-sky.ts`, `photo-garden.ts`). What is seen through the glass is a
   layer of its own, drawn live under the picture at rest, so clouds drift while the room stands still; it is drawn only while a pane is in
   view and something moves. By day and at dusk two layers of photographed cloud (`clouds.webp`, Poly Haven, CC0) pass at their own pace, wear away
-  and form again; at night the sky is still. By lamplight the glass in the roof mirrors the room twice, as two panes do (a window's mirrors it once: who walks has one ray for each dot, and what it showed turned double as they stopped), before a sky about a tenth as bright as
+  and form again; at night the sky is still. By lamplight the glass mirrors the room twice, as two panes do, before a sky about a tenth as bright as
   a lit wall. By day a camera open for the room would show the sky as one white, so it is held back, as a second, darker exposure laid into the roof
   does it (`daySeen()` in `glsl/sky.ts`); the layer's fourth number tells the lens's glow how bright it really is. On the glass lie a film of dust, the
   tracks of dried rain, silt along its lower edges and a leaf or two (`ON_GLASS`). Reflections show a smooth average sky. The sun's patch is
@@ -211,22 +215,6 @@ designs come later.
   whole, a drawn garden was what judges named first; each step brighter was taken for a photograph more often. The camera closes for a window by up to 1.3 stops (`COUNTS` in `glass-light.ts`), so the walls beside it are
   light grey and not white, and by day its light lies over the whole picture as a thin veil from the lens, less of it with every step from the glass, with no ring of glow round the posts (`veilOf` in `photo-look.ts`).
   Under a cloud the garden has the light the cloud spreads, not the sun's shadows. Its leaves are broken up into leaves of their true size, softer and paler the further off they stand.
-- **The photographed gardens** (D1080, `src/lib/showroom/photographed/`). A panorama is thrown back onto the ground, the walls and the trees it was taken of, from the place its camera stood
-  at, put about where one stands before the glass: near things move against far ones as one walks. What lies between the glass and the photograph (slabs, leaves, grass over their edge, the
-  roof's edge over a white sky) is built. `room-garden.ts` decides which garden a room has: the drawn one, unless a photograph is chosen **and** the photoreal look has the room or is on its way;
-  a device too weak for that look, or a room whose light is another's, gets the drawn garden. No file of a photograph is fetched otherwise. Until the look is there, the ordinary one shows the photograph's own coarse picture of itself.
-  A photograph is right only near the place it was taken from, so each room looks at it from its own window, as if it had been taken there, and the second room, and a corner window in the west, have it turned
-  round (`views.ts`): whoever walks from room to room does not meet the same oak twice. It has no hours of its own but the one it was taken at: evening and night are made in the pane (`pane.ts`, the
-  numbers in `places.ts`): the sky's blue light is left, shades are opened, hues go, and the lamps of the room light what lies near the glass.
-  How much of each dot is sky is known beforehand (`sky.py`), so the evening's sky keeps the photograph's own fine edges. By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
-  **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
-  **What does not**: there are no birds, the water is still, and so are the wood and the clouds in the photograph itself. Who asked for less motion has all of it still.
-  The tracer is told what stands there (`outsideOf`), so a room with a photograph has a light and a key of its own, and every other room keeps the one it has. Under the lawn's white sky no sun comes in, by the roof
-  either. The programs of the room hold nothing new for it: the garden comes in the same two pictures the drawn one has.
-- **Where the photographed gardens come from** (all CC0): the lawn is Poly Haven's `tiergarten` (Greg Zaal), the courtyard `quadrangle_sunny` (Savva Zakharov); the slabs are ambientCG's
-  `PavingStones112`, the leaves its `LeafSet030`, `012` and `015`, the grass Poly Haven's `grass_medium_01` (Rob Tuytel, Rico Cilliers). Addresses, checksums and how each file is made of them:
-  `services/light/outside/photographs.txt`. With the terrace, a phone fetches 1.1 MB for the
-  lawn and 0.8 MB for the courtyard, a tablet 2.1 and 1.6 MB, a computer 2.5 and 1.6 MB.
 - **The photoreal look's mirrors** (D1080, `src/lib/showroom/glsl/mirror.ts`). A mirror floor and a mirror ceiling are followed, not faked: a ray goes on from mirror to
   mirror, up to seven times, and only in rooms that have one. The ceiling is of cassettes of polished aluminium, 60 by 120 cm,
   laid so that none at a wall is a sliver (`platesLaid()`), each a hair out of true, buckled a little by the folding of its edges (`BUCKLED`) and a breath lighter or darker than the next, so that a work mirrored across a joint is broken there as in a lift. They are wiped, not clear, and end in a dark gap and a flat white
@@ -391,8 +379,8 @@ designs come later.
 | `services/light/`, `.github/workflows/light.yml` | The light tracer: Blender's Cycles in a function on Modal, installed by CI, which also traces three of the rooms of `looks.json` with it. Run by hand on a branch, the workflow installs nothing: it traces the rooms it is told with that branch's tracer (artifact `light-sample`) and draws the views it is given with that branch's code, a machine for each (`page/`, artifacts `drawn-*`): how the look is held against photographs |
 | `src/server/showroom-light.ts`, `showroom-light-jobs.ts` | Which light a page's room has, and having it worked out, followed and dropped |
 | `src/lib/showroom/room-finish.ts`, `room-timed.ts` | The owner's finishes on the room's materials (walls, ceiling, works, floor, frames); the smoothness reading's own timings |
+| `src/lib/showroom/made.ts`, `framing.ts`, `frame-rings.ts`, `glsl/frames.ts`, `src/lib/showroom-frames.ts` | *As it suits each work*: what a product says of its work, the frame that suits it, and that frame drawn in the ordinary look and in the photoreal one |
 | `src/lib/showroom/room-glass.ts` | What a room's glass asks of it (D1070): where the garden lies (`gardenSite()`), which of it is in view, and the blinds |
-| `src/lib/showroom/room-garden.ts`, `photographed/`, `public/showroom/photographed/`, `services/light/outside/` | Which garden a room has and how it comes; the photographed ones (D1080), a chunk of their own; their pictures; and how those are made |
 | `src/lib/showroom/garden.ts`, `garden-layout.ts`, `garden-plants.ts`, `garden-birds.ts`, `garden-shaders.ts`, `public/showroom/garden/` | The garden outside (D1069) and its pictures: a chunk of its own, fetched only by a room with glass |
 | `src/components/showroom-section.tsx` | The server's part: the works, the prices, the door and the list |
 | `src/components/showroom-door.tsx`, `showroom-still.tsx` | The door on the page and its still picture |

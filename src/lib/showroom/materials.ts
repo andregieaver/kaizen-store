@@ -12,7 +12,7 @@ import { BAR_LIT, FIXTURE_SHEEN, FRAME_JOINT, FRAME_PLACE, SLAT_BEGIN, SLAT_CLOT
  * strips' light on what is beside them: handed over as it is, so a dimmer or a colour wheel reaches the metal too. `sunlit` gives a
  * material the sun through the roof glass, on top of the light it has.
  */
-export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>, sunlit: (shader: Shader) => void, overhead: Record<string, THREE.IUniform>) {
+export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>, sunlit: (shader: Shader) => void, overhead: Record<string, THREE.IUniform>, grain: THREE.Texture) {
   // The lamp rails and the spots are black anodised metal, which shows a sheen: it mirrors the room, dimly.
   function fixtureMetal(name: string, more: (shader: Shader) => void = () => {}) {
     const made = new THREE.MeshStandardMaterial({ color: FIXTURE_COLOUR, roughness: 0.5, metalness: 0.85, envMapIntensity: 1.4 });
@@ -49,20 +49,24 @@ export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>, sunlit: (
       .replace("#include <common>", "#include <common>\nuniform vec3 uBarSky;\nuniform vec3 uRoofSun;\nuniform vec3 uRoofSunWay;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${BAR_LIT}`);
   });
-  const frameMat = new THREE.MeshStandardMaterial({ metalness: 0 });
-  const frameJoint = { value: 0.4 };
-  frameMat.onBeforeCompile = (shader) => {
-    shader.uniforms.uJoint = frameJoint;
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 aMitre;\nattribute float aLit;\nvarying vec2 vMitre;\nvarying float vFrameLit;")
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${FRAME_PLACE}`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec2 vMitre;\nvarying float vFrameLit;\nuniform float uJoint;")
-      .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAME_JOINT}`)
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vFrameLit;");
-    sunlit(shader);
+  // Every bar has its own colour on its corners, how rough it is and how dark its joints are (`aFinish`), so frames of any kind are drawn in one go; those with a wood's grain in another.
+  const frameBar = (map: THREE.Texture | null) => {
+    const made = new THREE.MeshStandardMaterial({ map, emissiveMap: map, metalness: 0, vertexColors: true });
+    made.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute vec2 aMitre;\nattribute float aLit;\nattribute vec2 aFinish;\nvarying vec2 vMitre;\nvarying float vFrameLit;\nvarying vec2 vFinish;")
+        .replace("#include <begin_vertex>", `#include <begin_vertex>\n${FRAME_PLACE}`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec2 vMitre;\nvarying float vFrameLit;\nvarying vec2 vFinish;")
+        .replace("#include <map_fragment>", `#include <map_fragment>\n${FRAME_JOINT}`)
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = vFinish.x;")
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vFrameLit * vColor.rgb;");
+      sunlit(shader);
+    };
+    made.customProgramCacheKey = () => "a frame cut on the mitre";
+    return made;
   };
-  frameMat.customProgramCacheKey = () => "a frame cut on the mitre";
+  const frameMats = { plain: frameBar(null), grained: frameBar(grain) };
   // A mount's own shading (the shade of the frame's lip along its edge) is painted on its corners; the glow
   // of the spot over the work is shaded by it too.
   const mountMat = new THREE.MeshLambertMaterial({ color: MOUNT_COLOUR, emissive: MOUNT_COLOUR, emissiveIntensity: 0, vertexColors: true });
@@ -71,7 +75,7 @@ export function fittingMaterials(strip: THREE.IUniform<THREE.Vector3>, sunlit: (
     sunlit(shader);
   };
   mountMat.customProgramCacheKey = () => "a mount";
-  return { trackMat, headGlow, headMat, barMat, frameMat, frameJoint, mountMat };
+  return { trackMat, headGlow, headMat, barMat, frameMats, mountMat };
 }
 
 /** What stands in a window on the garden, made once for a room. `win` is the room's own uniforms of the window wall (`WINDOW_PARS`). */

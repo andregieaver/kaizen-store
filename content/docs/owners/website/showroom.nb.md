@@ -52,6 +52,13 @@ gjør: to til fire naboer i listen din tett sammen, hvert med etiketten under, e
 Med få verk er rommet mindre. **Ett og ett** fordeler dem jevnt langs veggene igjen. Begge valgene henger alle verkene på nytt. Har du
 plassert noen selv, blir du spurt først: de plassene går tapt hvis du ikke bytter tilbake før du lagrer.
 
+**En ramme til hvert verk.** Under **Tilpass**, **Rammer**, velger du **Slik det passer hvert verk**. Da henger ikke verkene lenger i én og
+samme ramme. Et gammelt maleri får gull eller mørkt tre, et nytt en tynn ramme det står fritt i, eller ingen, og et trykk eller et fotografi
+en smal ramme, noen med passepartout. Rommet går etter størrelsen, produktets kategori og detaljer, og det tittelen og
+beskrivelsen sier, for eksempel *Olje på lerret, 1889*. Sier produktet hva rammen er laget av, henger det i en slik. Verk i samme serie får den
+samme, og et produkt som selges uten ramme, henger uten. Du ser valget i rommet med en gang. Med **Fotorealistisk** på regnes lyset ut
+på nytt når du har lagret, for rammene kaster andre skygger.
+
 **Listen under døren.** De samme produktene står i en liste under rommet. Fjern haken ved **Vis verkene i en liste under døren**
 for å vise bare døren: en liten lenke, *Se verkene som liste*, åpner listen for den som foretrekker det, og en nettleser som ikke
 kan vise rommet, får listen av seg selv.
@@ -99,15 +106,6 @@ hjørnevinduer, eller begge det samme. Hagen utenfor er én hage: den ligger lan
 
 Med ett av dem velger du **årstiden i hagen**. Verk som hang der glasset nå er, flyttes til veggene som er igjen. Under **Tak** er
 **glasset i taket** klart, eller tonet for å holde det meste av solen ute.
-
-Med **Fotorealistisk** på velger du også hva som er **utenfor glasset**:
-
-- **Tegnet hage**: den levende hagen, i årstiden du velger, med fugler og vannspeil.
-- **Plen om høsten**: et fotografi av en park med gamle eiker under en hvit himmel. Det kommer ikke sol inn i rommet.
-- **Gårdsrom i sol**: et fotografi av et gårdsrom med klipte trær og de første falne bladene.
-
-Et fotografi har sin egen årstid. Der beveger trærne nær glasset og gresset seg i vinden, og det er ingen fugler. Om kvelden og i
-spotlys ligger det i skumring eller mørke. Lagre rommet når du har valgt: lyset regnes ut på nytt for den nye hagen.
 
 Du kan stille inn det samme fra inne i rommet på ditt eget nettsted: logget inn i adminen åpner du rommet og trykker **Tilpass**.
 

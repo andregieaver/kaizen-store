@@ -7,18 +7,20 @@ import * as THREE from "three";
 import type { HangingPlan } from "./hanging";
 import { labelsCome, typeHere } from "./label-type";
 import { PHOTO_BASE } from "./options";
-import type { LightState, Pair, Picture, RoomOptions, RoomWork, Triple } from "./options";
+import type { LightState, Pair, Picture, RoomOptions, ShownWork, Triple } from "./options";
 import type { GardenSeen, Photo } from "./photo";
 import type { Felt } from "./photo-look";
-import { saysFlat, saysPainted } from "./pictures";
 import { hasCard } from "./room-timed";
+import { saysFlat, saysPainted } from "./said";
 import type { HungBox } from "./solid";
 import { lettering, plaques, printed } from "./textures";
 import type { Fonts } from "./textures";
 
 export interface PhotoParts {
   plan: HangingPlan;
-  shown: readonly RoomWork[];
+  /** What the showroom's own numbers come from (`measuresOf()`). */
+  measures: readonly number[];
+  shown: readonly ShownWork[];
   stickers: THREE.InstancedMesh | null;
   stickerMap: THREE.Texture | null;
   sign: THREE.Mesh | null;
@@ -162,7 +164,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
       held.photo.build(
         {
           plan: parts.plan,
-          works: parts.shown.map((work, i) => ({ key: work.key, bare: work.bare === true, flat: saysFlat([work.title, ...work.lines]), oil: saysPainted([work.title, ...work.lines]), cell: cells[i] })),
+          measures: parts.measures,
+          works: parts.shown.map((work, i) => ({ key: work.key, frame: work.frame, flat: saysFlat([work.title, ...work.lines]), oil: saysPainted([work.title, ...work.lines]), cell: cells[i] })),
           boxes,
           plaques: canvas,
           sticker: parts.stickers && parts.stickerMap ? { mesh: parts.stickers, map: parts.stickerMap } : null,
@@ -200,8 +203,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     const photo = code.createPhoto(renderer, { materials: new URL(PHOTO_BASE, document.baseURI).href, light: url, felt, options: room.options, sharp: room.sharp, phone, calm: room.calm, moves: room.moves, changed: room.changed, first, leads: leading, garden: look.glazed(room.options) ? room.garden : null, again: on });
     coming = photo;
     const fits = ({ plan, shown }: PhotoParts) => {
-      const works = shown.map(({ width, height, bare }) => ({ width, height, bare: bare === true }));
-      const things = solid.solidRoom(plan, works, room.options);
+      const things = solid.solidRoom(plan, shown, room.options);
       return photo.fits(map.litRoom(things)) ? things.works : null;
     };
     // Before its long programs are begun it is found out whether the light is this room's, and whether the look can be there soon: where not, the ordinary one goes first after all.

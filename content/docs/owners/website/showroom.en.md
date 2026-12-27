@@ -53,6 +53,13 @@ does: two to four neighbours in your list close together, each with its label be
 groups. With few works the room is smaller. **One by one** spreads them evenly along the walls again. Either choice hangs all works anew.
 If you placed any yourself, it asks first: those places are lost, unless you switch back before you save.
 
+**A frame for each work.** Under **Customise**, **Frames**, choose **As it suits each work**, and the works no longer hang in one and the
+same frame. An old painting gets gold or dark wood, a new one a thin frame it stands free in or none at all, and a print or a photograph a
+narrow frame, some with a mount. The room goes by the size, by the product's category and its details, and by what the title and the
+description say, such as *Oil on canvas, 1889*. If the product says what its frame is made of, it hangs in such a frame. Works of one series get the same,
+and a product sold without a frame hangs without one. You see the choice in the room at once. With **Photoreal** on, the light is worked
+out again after you save, as the frames throw other shadows.
+
 **The list under the door.** The same products are listed under the room. Untick **List the works under the door** to show the
 door alone: a small link, *See the works as a list*, opens the list for whoever prefers it, and a browser that cannot show the room
 gets the list by itself.
@@ -100,15 +107,6 @@ corner windows, or both the same. The garden outside is one garden: it lies alon
 
 With any of them you choose the **season in the garden**. Works that hung where the glass now is move to the walls that are left.
 Under **Ceiling**, the **glass in the roof** is clear, or tinted to keep most of the sun out.
-
-With **Photoreal** on you also choose what is **behind the glass**:
-
-- **Drawn garden**: the living garden, in the season you pick, with its birds and its pool.
-- **Lawn in autumn**: a photograph of a park with old oaks under a white sky. No sun comes into the room.
-- **Courtyard in the sun**: a photograph of a courtyard with clipped trees and the first fallen leaves.
-
-A photograph has its own season. In it the trees near the glass and the grass move in the wind; there are no birds. In the evening
-and under spotlights it lies in dusk or in the dark. Save the room after choosing: its light is worked out again for the new garden.
 
 You can set the same from inside the room on your own site: signed in to the admin, open the room and press **Customise**.
 
