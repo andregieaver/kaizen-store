@@ -217,6 +217,7 @@ designs come later.
   A photograph is right only near the place it was taken from, so each room looks at it from its own window, as if it had been taken there, and the second room, and a corner window in the west, have it turned
   round (`views.ts`): whoever walks from room to room does not meet the same oak twice. It has no hours of its own but the one it was taken at: evening and night are made in the pane (`pane.ts`, the
   numbers in `places.ts`): the sky's blue light is left, shades are opened, hues go, and the lamps of the room light what lies near the glass.
+  How much of each dot is sky is known beforehand (`sky.py`), so the evening's sky keeps the photograph's own fine edges. By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
   **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
   **What does not**: there are no birds, the water is still, and so are the wood and the clouds in the photograph itself. Who asked for less motion has all of it still.
   The tracer is told what stands there (`outsideOf`), so a room with a photograph has a light and a key of its own, and every other room keeps the one it has. Under the lawn's white sky no sun comes in, by the roof
