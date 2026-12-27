@@ -96,7 +96,7 @@ describe("a showroom's own numbers", () => {
     const former = ownNumber([...plan.rooms.flatMap(({ x, z, h }) => [x, z, h]), ...plan.placements.flatMap(({ w, h }) => [w, h])]);
     return { own: ownNumber(measuresOf(plan, works, options)), former, options };
   };
-  const wide = { bar: 0.09, depth: 0.05, mat: 0.06, make: "moulded", tone: [0.29, 0.22, 0.14], rough: 0.38 } as const;
+  const wide = { bar: 0.09, depth: 0.05, mat: 0.06, make: "moulded" as const, tone: [0.29, 0.22, 0.14] as [number, number, number], rough: 0.38 };
 
   it("are what they always were with one frame for all", () => {
     for (const frames of ["black", "oak", "white", "canvas"] as const) {

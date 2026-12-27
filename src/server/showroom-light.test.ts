@@ -17,7 +17,7 @@ import { SHOWROOM_GLASS } from "@/lib/showroom";
 import type { ShowroomWork } from "@/lib/showroom";
 import { SHOWROOM_CEILINGS, SHOWROOM_FLOORS, SHOWROOM_PASSAGES } from "@/lib/showroom-choices";
 import type { ShowroomLook } from "@/lib/showroom-choices";
-import { suitedFrames } from "@/lib/showroom-frames";
+import { suitedFrames, type FramedWork } from "@/lib/showroom-frames";
 
 import { lightAddress, roomLight, shapedWorks } from "./showroom-light";
 
@@ -69,7 +69,7 @@ describe("the light of a room", () => {
   });
 
   it("is another once each work has the frame that suits it, and the old one again with one frame for all", () => {
-    const suited = (look: ShowroomLook, all = works) => {
+    const suited = (look: ShowroomLook, all: (ShowroomWork & Pick<FramedWork, "made">)[] = works) => {
       const frames = suitedFrames(look, all);
       return key(look, all.map((one) => ({ ...one, ...(frames[one.id] ? { frame: frames[one.id] } : {}) })));
     };
