@@ -211,7 +211,7 @@ designs come later.
   whole, a drawn garden was what judges named first; each step brighter was taken for a photograph more often. The camera closes for a window by up to 1.3 stops (`COUNTS` in `glass-light.ts`), so the walls beside it are
   light grey and not white, and by day its light lies over the whole picture as a thin veil from the lens, less of it with every step from the glass, with no ring of glow round the posts (`veilOf` in `photo-look.ts`).
   Under a cloud the garden has the light the cloud spreads, not the sun's shadows. Its leaves are broken up into leaves of their true size, softer and paler the further off they stand.
-- **The photographed gardens** (D1080, `src/lib/showroom/photographed/`). A panorama is thrown back onto the ground, the walls and the trees it was taken of, from the place its camera stood
+- **The photographed gardens** (D1081, `src/lib/showroom/photographed/`). A panorama is thrown back onto the ground, the walls and the trees it was taken of, from the place its camera stood
   at, put about where one stands before the glass: near things move against far ones as one walks. What lies between the glass and the photograph (slabs, leaves, grass over their edge, the
   roof's edge over a white sky) is built. `room-garden.ts` decides which garden a room has: the drawn one, unless a photograph is chosen **and** the photoreal look has the room or is on its way;
   a device too weak for that look, or a room whose light is another's, gets the drawn garden. No file of a photograph is fetched otherwise. Until the look is there, the ordinary one shows the photograph's own coarse picture of itself.

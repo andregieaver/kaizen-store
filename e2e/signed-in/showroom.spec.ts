@@ -155,6 +155,21 @@ test.describe("in a store's builder", () => {
     await expect(windows.getByRole("checkbox", { checked: true })).toHaveCount(1);
     await expect(windows.getByRole("radio", { name: "Summer" })).toBeChecked();
     await windows.getByText("Autumn", { exact: true }).click();
+    // What lies behind the glass (D1081): with Photoreal on, a photographed garden can. It has the season it was taken in, and the drawn garden's is kept.
+    const outside = windows.locator("fieldset").filter({ has: page.locator("legend", { hasText: "Behind the glass" }) });
+    await expect(outside.getByRole("radio", { name: "Drawn garden" })).toBeChecked();
+    await photo.uncheck();
+    await expect(outside).toHaveCount(0);
+    await expect(windows).toContainText("With Photoreal on, you can have a photographed garden outside instead.");
+    await photo.check();
+    await outside.getByText("Lawn in autumn", { exact: true }).click();
+    await expect(outside.getByRole("radio", { name: "Lawn in autumn" })).toBeChecked();
+    await expect(windows.getByRole("radio", { name: "Autumn", exact: true })).toHaveCount(0);
+    await outside.getByText("Drawn garden", { exact: true }).click();
+    await expect(windows.getByRole("radio", { name: "Autumn", exact: true })).toBeChecked();
+    await outside.getByText("Lawn in autumn", { exact: true }).click();
+    await outside.scrollIntoViewIfNeeded();
+    await shot(page, "showroom-builder-outside");
     await expect(windows.getByRole("checkbox", { name: "Vertical blinds at the window wall" })).toHaveCount(0);
     // The corner windows have blinds of their own (D1072): offered with the first corner window, with their own turn and the cloth.
     await expect(windows.getByText("Corner blinds: how far shut")).toHaveCount(0);
@@ -190,7 +205,7 @@ test.describe("in a store's builder", () => {
       const kept = await sql`
         select 1 from commerce.pages p join commerce.stores s on s.id = p.store_id
          where s.slug = ${E2E_STORE} and p.slug = ${title.toLowerCase().replace(" ", "-")}
-           and jsonb_path_exists(p.published::jsonb, '$.** ? (@.type == "showroom" && @.stickerText == "Ervervet" && @.look.cornerWest == true && @.look.corner2East == true && !exists(@.look.garden2) && @.look.photo == true && @.look.season == "autumn" && @.look.cornerBlinds == "vertical" && !exists(@.look.blinds))')`;
+           and jsonb_path_exists(p.published::jsonb, '$.** ? (@.type == "showroom" && @.stickerText == "Ervervet" && @.look.cornerWest == true && @.look.corner2East == true && !exists(@.look.garden2) && @.look.photo == true && @.look.outside == "lawn" && @.look.season == "autumn" && @.look.cornerBlinds == "vertical" && !exists(@.look.blinds))')`;
       expect(kept).toHaveLength(1);
     } finally {
       await sql.end();

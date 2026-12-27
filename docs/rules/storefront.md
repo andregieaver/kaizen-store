@@ -1183,7 +1183,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
   itself keeps to these. The browser tests of the glass keep a small page and few steps (software draws by the dot), and
   the signed-in one is alone in its file: no room opens in a browser that has just drawn a garden.
 
-## Showroom: a photographed garden (D1080, `outside`, `src/lib/showroom/photographed/`, `room-garden.ts`, `services/light/outside`, `docs/showroom.md` S18)
+## Showroom: a photographed garden (D1081, `outside`, `src/lib/showroom/photographed/`, `room-garden.ts`, `services/light/outside`, `docs/showroom.md` S18)
 
 Behind the glass lies the drawn garden, or a photograph the owner chose, which only the photoreal look shows.
 
