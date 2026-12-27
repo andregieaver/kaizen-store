@@ -50,6 +50,8 @@ describe("the platform's targets and briefing (D513)", () => {
       const snapshot = await briefing.platformSnapshot(new Date("2026-11-15T10:00:00Z"));
       expect(snapshot.today).toBe("2026-11-15");
       expect(snapshot.paying).toBeGreaterThanOrEqual(0);
+      // On the last day of a long month too, when the month before had no such day.
+      for (const day of ["2026-12-31", "2027-03-29", "2027-03-31"]) expect((await briefing.platformSnapshot(new Date(`${day}T10:00:00Z`))).today).toBe(day);
 
       // The briefing: off until turned on, and its offer shown until then (or put away).
       await db().execute(sql`update commerce.platform_settings set briefing = 'off', briefing_last_period = null, briefing_offer_dismissed_at = null`);
