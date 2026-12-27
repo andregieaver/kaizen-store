@@ -11,17 +11,21 @@ import { f, id } from "./words";
 export const HEADS_FACE = /* glsl */ `
 // No more than so much of a light, in the colour it has: cut off each colour by itself, a warm lamp would come out blue.
 vec3 held(vec3 c, float most) { return c * min(1.0, most / max(max(c.r, max(c.g, c.b)), 1e-4)); }
-// Which lamp's head a piece of metal is part of, none being -1; and where on it: z along the way it points from its middle, and r out from that line.
-int headAt(vec3 p, vec2 at, out vec3 aim, out vec3 r, out float z, out float far) {
-  int lamp = int(floor((at.x - ${f(HEADS.from - 0.5)}) / ${f(HEADS.each)}));
-  if (lamp < 0 || lamp >= uMany.x) return -1;
+// Which lamp's head a piece of metal is part of, none being -1; and where on it: z along the way it points (aim) from its middle, and r out from that line, so far. metalFace tells it for good:
+// inTube asks right after it, of the same place, and looking it up twice would make every program longer.
+int lamp = -1;
+vec3 aim, r;
+float z, off_;
+void headAt(vec3 p, vec2 at) {
+  lamp = int(floor((at.x - ${f(HEADS.from - 0.5)}) / ${f(HEADS.each)}));
+  if (lamp < 0 || lamp >= uMany.x) { lamp = -1; return; }
   aim = texelFetch(uHung, ivec2(${9 + RINGS.all}, lamp), 0).xyz;
   r = p - texelFetch(uHung, ivec2(0, lamp), 0).xyz + ${f(HEAD.light)} * aim;
   z = dot(r, aim);
   r -= z * aim;
-  far = length(r);
-  r /= max(far, 1e-5);
-  return far > 0.05 || abs(z) > 0.09 ? -1 : lamp;
+  off_ = length(r);
+  r /= max(off_, 1e-5);
+  if (off_ > 0.05 || abs(z) > 0.09) lamp = -1;
 }
 // Lacquered metal, told from other metal by its pattern (solid.ts, buildRails and buildSpot). wide: how much of it one look covers.
 void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
@@ -48,15 +52,16 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
     s.f0 *= 1.0 - 0.9 * open;
     return;
   }
-  vec3 aim, r;
-  float z, far;
-  if (headAt(p, at, aim, r, z, far) < 0) return;
-  // The ring in front, which holds the lens and keeps its glare in, is black on a white lamp too: seen across the room that is what tells its mouth from its back.
-  if (z > 0.0475) s.tone = black;
+  headAt(p, at);
+  if (lamp < 0) return;
+  // They were bought in several years: on some white ones the ring in front, which holds the lens, is black, on the others it is as white as the rest; before it stands the edge of the pane. And white paint yellows by a lamp's warmth, on the oldest most.
+  float own = fract(float(lamp) * 0.618034);
+  s.tone *= 1.0 - own * vec3(0.05, 0.1, 0.2);
+  if (z > 0.0475 && own < 0.55) s.tone = mix(black, s.tone, smoothstep(0.062 - wide, 0.062 + wide, z));
   if (abs(dot(n, aim)) > 0.7) {
     // Its two ends: whatever is turned has its edge taken off.
     float bevel = max(0.0016, wide);
-    s.n = normalize(n + r * smoothstep(${f(HEAD_RADIUS)} - bevel, ${f(HEAD_RADIUS)}, far) * min(1.0, 0.002 / bevel));
+    s.n = normalize(n + r * smoothstep(${f(HEAD_RADIUS)} - bevel, ${f(HEAD_RADIUS)}, off_) * min(1.0, 0.002 / bevel));
     return;
   }
   // Round, whatever the sixteen sides are that it is built of.
@@ -69,15 +74,13 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
   s.tone *= 1.0 - 0.75 * cut;
   s.f0 *= 1.0 - 0.85 * cut;
 }
-// What a lamp's own lens throws on its head. From beside the lamp the inside of the tube is all one sees of its light, burnt out by the lens and softer towards the front. The lip there is
-// rounded, and a little gets past it: from behind, too, one sees by a thin line that the lamp is lit.
-vec3 inTube(vec3 p, vec3 n, vec2 at, float wide) {
-  vec3 aim, r;
-  float z, far;
-  int lamp = headAt(p, at, aim, r, z, far);
+// What a lamp's own lens throws on its head. From beside the lamp the inside of the tube is all one sees of its light, burnt out by the lens and softer towards the front. A pane lies
+// in the mouth, and its edge stands out before the ring by a few millimetres: light runs along inside the glass and comes out there. So from behind and from across the room, too, one sees by a thin bright line
+// that the lamp is lit. It is soon as bright as a camera can show, and goes down with a dimmer that is turned far down.
+vec3 inTube(vec3 n, float wide) {
   if (lamp < 0 || texelFetch(uHung, ivec2(0, lamp), 0).w <= 0.0) return vec3(0.0);
-  float line = max(0.003, wide), much = dot(n, aim) > 0.7 ? 2.0 * exp((${f(HEAD.bore)} - far) / 0.002) : dot(r, n) < -0.7 ? 600.0 * exp((${f(HEAD.lens)} - z) / 0.006) + 50.0 : 0.002 / line * exp((z - ${f(HEAD.front)}) / line);
-  return held(uLensLit, 1.5) * much;
+  float line = max(0.003, wide), much = dot(n, aim) > 0.7 ? 2.0 * exp((${f(HEAD.bore)} - off_) / 0.002) : dot(r, n) < -0.7 ? 600.0 * exp((${f(HEAD.lens)} - z) / 0.006) + 50.0 : 0.3 / line * exp((z - ${f(HEAD.front)}) / line);
+  return held(uLensLit, dot(r, n) > 0.7 ? 0.1 : 1.5) * much;
 }
 `;
 
