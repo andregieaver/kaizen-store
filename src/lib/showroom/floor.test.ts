@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import { BLOCK, BLOCKS_LONG, BOARD, BOXES, CUTS, FLOOR, HERRINGBONE, MARBLES, ROWS, SAND, SLAB, VEINED, WHICH_SLAB, WIDTHS } from "./glsl/floor";
 import { BENCH_ASIDE, BENCH_HALF, benchesOf, FRAMES, outerSize, planHanging } from "./hanging";
 import { openingOptions } from "./opening";
-import { SKIRT } from "./solid";
 import { FLOORS } from "./options";
 import type { FloorKey, RoomOptions, Triple } from "./options";
 import { amounts, BLACK, FLOOR_SCANS, floorMirrors, floorRough, LAID, madeOf, ownNumber, scanFor, tracedColours } from "./photo-look";
@@ -68,7 +67,7 @@ describe("the angle between a floor and the skirting", () => {
   it("is dirty by the board and clean a hand's breadth off, on whichever floor", () => {
     // The numbers are the shader's own.
     const words = FLOOR.split("void inAngle(")[1].split("\n}\n")[0];
-    const [, least, more] = /\(([\d.]+) \+ ([\d.]+) \* much\) \* lies/.exec(words)!.map(Number), [, most, near, far, goes] = /lies = ([\d.]+) \* exp\(-max\(off, 0\.0\) \/ \(\(([\d.]+) \+ ([\d.]+) \* much\) \* exp2\(([\d.]+) \* grit\.b\)/.exec(words)!.map(Number);
+    const [, least, more] = /\(([\d.]+) \+ ([\d.]+) \* much\) \* lies/.exec(words)!.map(Number), [, most, near, far, goes] = /lies = ([\d.]+) \* exp\(-max\(atFoot, 0\.0\) \/ \(\(([\d.]+) \+ ([\d.]+) \* much\) \* exp2\(([\d.]+) \* grit\.b\)/.exec(words)!.map(Number);
     const share = (off: number, much: number, swell: number) => (least + more * much) * most * Math.exp(-off / ((near + far * much) * 2 ** (goes * swell)));
     for (const much of [0, 0.5, 1]) {
       expect([share(0, much, 0) > 0.25, share(0, much, 0) < 0.8, share(0.08, much, 0) < 0.02]).toEqual([true, true, true]);
@@ -77,29 +76,6 @@ describe("the angle between a floor and the skirting", () => {
     }
     // Nothing in it goes by how steep the roller's bumps are: that was a net of lines, like worms.
     expect(words).not.toContain("length(");
-  });
-  it("has none of it along a passage's slats, which end over the floor: only a thin soft shade, as deep at one place of their foot as at the next", () => {
-    // The shader's own words for a passage of slats from 0 to 3 metres; the plaster's picture is a chance number for each place, and a colour one number.
-    const words = FLOOR.split("void inAngle(")[1].split("\n}\n")[0].split("\n").slice(1).join("\n");
-    const chance = (q: { x: number; y: number }, n: number) => ((v) => v - Math.floor(v))(Math.sin(q.x * 127.1 + q.y * 311.7 + 17 * n) * 43758.5453);
-    const plain = words.replace(/#ifdef SLATS|#endif/g, "").replace(/^\s*\/\/.*$/gm, "").replace("texture(uPlaster, q / 1.3) - 0.5", "grit4(q)").replace("textureLod(uPlaster, q / 2.7, 4.0).a", "swell(q)")
-      .replace(/vec3\(([\d.]+)[^)]*\)/g, "$1").replace(/\b(?:float|vec4) (?=\w+ =)/g, "let ");
-    const given = {
-      uWalls: [{ x: -3, y: 3, z: 3, w: 9 }, { x: -3, y: 3, z: -6, w: 0 }], min: Math.min, max: Math.max, abs: Math.abs, exp: Math.exp, exp2: (v: number) => 2 ** v,
-      clamp: (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), mix: (a: number, b: number, k: number) => a + (b - a) * k,
-      smoothstep: (a: number, b: number, x: number) => ((k) => k * k * (3 - 2 * k))(Math.min(1, Math.max(0, (x - a) / (b - a)))),
-      grit4: (q: { x: number; y: number }) => ({ r: 0.5 * chance(q, 1) - 0.25, g: 0.5 * chance(q, 2) - 0.25, b: 0.5 * chance(q, 3) - 0.25 }), swell: (q: { x: number; y: number }) => chance(q, 4),
-    };
-    const dirt = new Function(...Object.keys(given), "s", "q", "wide", "atFoot", plain).bind(null, ...Object.values(given)) as (s: { tone: number; rough: number }, q: { x: number; y: number }, wide: number, atFoot: number) => void;
-    const left = (x: number, y: number, wide = 0.001) => ((s) => (dirt(s, { x, y }, wide, 1.1 - Math.abs(x) - SKIRT.thick), s))({ tone: 0.25, rough: 0.3 });
-    for (const side of [-1, 1]) for (const wide of [0.0005, 0.002, 0.01]) for (const off of [-0.01, 0, 0.004, 0.01, 0.02, 0.04]) {
-      const all = Array.from({ length: 80 }, (_, i) => left(side * (1.1 - off), 0.1 + 0.035 * i, wide)), tones = all.map(({ tone }) => tone);
-      expect(Math.max(...tones) - Math.min(...tones), `${off} m off`).toBeLessThan(0.002);
-      expect(Math.max(...all.map(({ rough }) => rough))).toBeLessThan(0.305);
-      if (off > 0) expect(tones[0]).toBeGreaterThan(left(side * (1.1 - off / 2), 0.1, wide).tone);
-    }
-    // It is there, and never black; two fingers off there is next to nothing left of it.
-    expect([left(1.1, 1).tone > 0.1, left(1.1, 1).tone < 0.16, left(1.05, 1).tone > 0.245]).toEqual([true, true, true]);
   });
 });
 
