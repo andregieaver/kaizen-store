@@ -53,7 +53,7 @@ describe("the panes before a photograph", () => {
         expect(garden.lit.value.w).toBeGreaterThan(-1e-5);
       }
     }
-    expect(PHOTO_FRAGMENT).toContain("outer = uRest > 0.5 && fract(shift.x + uFrame * (window_ ? 0.5 : 0.6180339887)) > 0.5;");
+    expect(PHOTO_FRAGMENT).toContain("outer = uRest * fract(shift.x + uFrame * 0.6180339887) > 0.5;");
     expect(PHOTO_FRAGMENT).toMatch(/if \(window_ && uGardenLit\.w < 0\.0\) \{\n\s*outer = false;\n\s*if \(uSunLit\.g > 0\.0\) s\.f0 = 0\.02;/);
   });
 });

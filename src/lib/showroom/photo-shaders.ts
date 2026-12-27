@@ -539,7 +539,7 @@ void main() {
 #endif
   if (GLOSSY && pane) {
     // Seen from a lit room at night, the glass in the roof is a mirror, and shows all twice: two panes with air between them, each a little askew.
-    outer = uRest > 0.5 && fract(shift.x + uFrame * (window_ ? 0.5 : 0.6180339887)) > 0.5;
+    outer = uRest * fract(shift.x + uFrame * 0.6180339887) > 0.5;
     s.rough = 0.0;
     s.n = window_ ? N : askew(vPlace, N, outer);
     // Two panes give back far more aslant than what is reckoned below for one face (fresnel): this makes it come to as much (givesBack in sky.ts).
