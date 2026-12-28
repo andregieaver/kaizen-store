@@ -104,7 +104,7 @@ describe("the passage's oak slats", () => {
       const inner = slats.slice(1, -1);
       for (const { edges: [a, b], out, turn, lean, ends } of inner) {
         expect(Math.abs(b - a - SLAT.wide)).toBeLessThanOrEqual(OFF.broad);
-        expect(Math.abs(a + b) / 2).toBeLessThanOrEqual(OFF.panel + OFF.own);
+        expect(Math.abs(a + b) / 2).toBeLessThanOrEqual(OFF.panel + OFF.own + OFF.short / 2);
         expect(Math.abs(out)).toBeLessThanOrEqual(OFF.loose);
         expect(Math.abs(lean)).toBeLessThanOrEqual(OFF.lean);
         expect(Math.abs(turn)).toBeLessThanOrEqual(OFF.turn);
@@ -117,9 +117,13 @@ describe("the passage's oak slats", () => {
       expect(loose).toBeLessThan(COUNT / 3);
       const off = (k: number) => Math.abs(SLAT.wide + slats[k].edges[0] - slats[k - 1].edges[1]);
       const joints = slats.flatMap(({ inPanel }, k) => (inPanel === 0 && k > 0 ? [off(k)] : []));
+      // Where two panels meet the gap is wider on the whole, by a seventh of what the others have, and never closes.
+      const open = slats.flatMap(({ inPanel, edges }, k) => (inPanel === 0 && k > 1 && k < COUNT - 1 ? [SLAT.gap + SLAT.wide + edges[0] - slats[k - 1].edges[1]] : []));
+      expect(mean(open)).toBeGreaterThan(SLAT.gap * 1.08);
+      expect(Math.min(...open)).toBeGreaterThan(SLAT.gap * 0.9);
       const others = slats.flatMap(({ inPanel }, k) => (inPanel > 0 && k > 1 && k < COUNT - 1 ? [off(k)] : []));
       expect(Math.max(...joints)).toBeGreaterThan(0.0008);
-      expect(Math.max(...others)).toBeLessThanOrEqual(2 * OFF.own + OFF.broad);
+      expect(Math.max(...others)).toBeLessThanOrEqual(2 * OFF.own + OFF.broad + OFF.short / (PANEL - 1));
       // One sees where a panel ends by its slats' feet, and hardly where one of its slats does.
       const step = (k: number) => Math.abs(slats[k].ends[0] - slats[k - 1].ends[0]);
       const [between, within] = [true, false].map((first) => slats.flatMap(({ inPanel }, k) => (k > 1 && k < COUNT - 1 && (inPanel === 0) === first ? [step(k)] : [])));
