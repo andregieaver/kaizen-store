@@ -114,10 +114,10 @@ vec2 sashAt(vec2 q, vec2 to, vec2 free, float broad, float wide) {
 }
 uniform vec4 uGardenAt;              // where, and how fine it is: 1 for 512 dots a side
 uniform vec4 uGardenLit;             // its light in this look's measure, as the glass lets it through, and the light that floods the camera; none while it is not here
-uniform vec3 uGardenBy;              // how much a side counts of where a ray goes out: all of it for the drawn one, taken from one place; for a photographed one its height alone (photo-garden.ts)
+uniform vec3 uGardenBy;              // how far from there it still counts where a ray goes out, along each axis: beyond that a photographed one has a side taken nearer by (photo-garden.ts)
 // The garden along a ray that leaves the room at p. blur: how far the mirror spreads it, for each metre.
 vec3 gardenAt(vec3 p, vec3 d, float blur) {
-  vec3 to = p * uGardenBy + d * (d.y < -0.0005 ? min(p.y / -d.y, 45.0) : 45.0) - uGardenAt.xyz;
+  vec3 by = p - uGardenAt.xyz, to = by * step(abs(by), uGardenBy) + d * (d.y < -0.0005 ? min(p.y / -d.y, 45.0) : 45.0);
   return outdoors(textureLod(uGarden, to, log2(max(326.0 * uGardenAt.w * blur, 1.0106))).rgb, uGardenLit);
 }
 #else

@@ -82,15 +82,17 @@ describe("the panes before a photograph", () => {
     expect(PHOTO_FRAGMENT).toMatch(/if \(window_ && uGardenLit\.w < 0\.0\) \{\n\s*outer = false;\n\s*if \(uSunLit\.g > 0\.0\) s\.f0 = 0\.03;/);
   });
 
-  it("are mirrored as they are seen from where a look goes out, and the drawn one from the one place its picture was taken at", () => {
+  it("are mirrored as they are seen from where a look goes out, beside the middle of the first room's window too, and the drawn one from the one place its picture was taken at", () => {
     const { uGardenBy, uGardenAt } = garden.mirrored;
     garden.light("daylight", "summer", "court");
-    expect(uGardenBy.value.toArray()).toEqual([0, 1, 0]);
-    expect(uGardenAt.value.toArray()).toEqual([0, 1.5, 0, 1]);
+    garden.glaze([], { rooms: [{ index: 0, cx: 0, cz: 0, x: 6.5, z: 8.8, h: 3.6 }], windows: [{ room: 0 }], corners: [] } as never);
+    const [aside, high, along] = uGardenBy.value.toArray();
+    expect([aside, along]).toEqual([0, 5.4]);
+    expect(high).toBeGreaterThan(10);
     garden.light("daylight", "summer", "drawn");
-    expect(uGardenBy.value.toArray()).toEqual([1, 1, 1]);
+    expect(Math.min(...uGardenBy.value.toArray())).toBeGreaterThan(100);
     expect(uGardenAt.value).toBe(takenAt.value);
-    expect(PHOTO_FRAGMENT).toContain("vec3 to = p * uGardenBy + d * (d.y < -0.0005 ? min(p.y / -d.y, 45.0) : 45.0) - uGardenAt.xyz;");
+    expect(PHOTO_FRAGMENT).toContain("vec3 by = p - uGardenAt.xyz, to = by * step(abs(by), uGardenBy) + d * (d.y < -0.0005 ? min(p.y / -d.y, 45.0) : 45.0);");
   });
 
   it("has a pane that opens, and a gasket round each, before a photograph alone: drawn on the glass, so that the room is the one its light was traced for", () => {
