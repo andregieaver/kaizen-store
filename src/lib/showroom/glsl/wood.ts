@@ -34,10 +34,11 @@ bool jambAt(float k) { return k < 0.5 || k > uLining.w - 1.5; }
 int lining(vec3 p) { return p.y > uLining.z - ${f(JAMB.out + JAMB.open[1] / 2)} && jambAt(slatOf(p)) ? 2 : int(p.x > 0.0); }
 float upSlat(vec3 p, int lies) { return lies == 2 ? p.x + uLining.y : p.y; }
 // A slat's tone beside the others', and its chance number, so far up it. Each panel is a shade off the next, and each slat in it off the one beside it. Some were put together from two lengths:
-// how high these meet, in centimetres, stands before the point of the number, and the upper one is of another board.
+// how high these meet, in centimetres, stands before the point of the number, and the upper one is of another board. Nor is one as light at its foot as at its top: the oil went in deeper here than there.
 vec4 ownOak(float k, int lies, float along) {
-  vec4 own = texelFetch(uSlats, ivec2(clamp(k, 0.0, uLining.w - 1.0), 9 + lies), 0);
+  vec4 own = texelFetch(uSlats, ivec2(int(k), 9 + lies), 0);
   float luck = fract(own.a);
+  own.rgb *= 0.77 + 0.46 * textureLod(uPlaster, vec2(0.18 * along, luck), 3.0).b;
   return own.a > 1.0 && 100.0 * along > own.a ? vec4(own.rgb * (${f(1 - JOINT.off)} + ${f(2 * JOINT.off)} * fract(7.3 * luck)), fract(luck + 0.5)) : vec4(own.rgb, luck);
 }
 // The scan is of a quiet veneer: what it has beside its mean is told more strongly, as sawn boards have it.
@@ -47,7 +48,7 @@ vec2 sawn(vec2 at, float along, float luck) { return vec2(at.y + 0.07 * (luck - 
 // The same seen from so far that its breadth is one dot of the scan. along: how far up the slat.
 vec3 oakAfar(float k, int lies, float along) {
   vec4 own = ownOak(k, lies, along);
-  float place = ${f(SAWN.each)} * k + (lies == 1 ? ${f(SAWN.right)} : 0.0);
+  float place = ${f(SAWN.each)} * k + ${f(SAWN.right)} * float(lies);
   return own.rgb * grained(textureLod(uOak, sawn(vec2(place + along, ${f(SAWN.across)} * place + ${f(SLAT.wide / 2)}), along, own.a), 4.6).rgb);
 }
 void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
@@ -67,7 +68,7 @@ void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
 }
 // The light on a slat, so far along it: on its front (row 0, 3 and 6 for the three sides), or a little way down a flank that looks to the second room (the row after that) or to the first (the next).
 vec3 slatLit(float k, int row, float along) {
-  vec4 at = texelFetch(uSlats, ivec2(clamp(k, 0.0, uLining.w - 1.0), row), 0);
+  vec4 at = texelFetch(uSlats, ivec2(int(k), row), 0);
   return lightAt(at.xy + at.zw * along);
 }
 float alongSlat(vec3 p, int lies) { return clamp(lies == 2 ? 0.5 + 0.5 * p.x / (uLining.y + ${f(JAMB.wide - JAMB.out)}) : (p.y - ${f(SLAT.clear)}) / (uLining.z + ${f(SLOT.top - SLAT.clear)}), 0.0, 1.0); }

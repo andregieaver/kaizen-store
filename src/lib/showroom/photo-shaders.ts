@@ -292,7 +292,7 @@ float together(vec3 p, vec3 V, float wide, out vec3 sum, out vec3 L, out vec3 wa
   float much = uRest > 0.5 ? smoothstep(0.42, 0.8, slats) : smoothstep(0.34, 0.52, slats);
   // The jambs at both ends are one board each.
   if (much <= 0.0 || abs(at - 0.5 * uLining.w + 0.5) > 0.5 * uLining.w - 1.0) return 0.0;
-  float along = alongSlat(p, lies), k = slatOf(p);
+  float along = alongSlat(p, lies), k = floor(at + 0.5);
   L = slatLit(k, 3 * lies, along);
   // The further round it is seen, the more of the slats' flanks and the less of the cloth between them.
   vec3 beside = slatLit(k, 3 * lies + (V.z > 0.0 ? 2 : 1), along);
