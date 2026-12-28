@@ -34,7 +34,7 @@ describe("the passage's oak slats", () => {
       expect(off).toBeLessThan(0.14);
       expect(Math.min(...levels)).toBeGreaterThan(0.66);
       expect(Math.max(...levels)).toBeLessThan(1.5);
-      expect(mean(levels.slice(1).map((v, i) => Math.abs(v - levels[i])))).toBeGreaterThan(0.05);
+      expect(mean(levels.slice(1).map((v, i) => Math.abs(v - levels[i])))).toBeGreaterThan(0.08);
       expect(new Set(slats.map(({ luck }) => luck)).size).toBe(COUNT);
     }
   });
@@ -90,11 +90,20 @@ describe("the passage's oak slats", () => {
     }
   });
 
+  it("are told a little lighter and darker along their length too, by a pattern whose mean is a half, near by and from afar alike", () => {
+    const own = PHOTO_FRAGMENT.slice(PHOTO_FRAGMENT.indexOf("vec4 ownOak(")), [, least, more, stretch] = /own\.rgb \*= ([\d.]+) \+ ([\d.]+) \* textureLod\(uPlaster, vec2\(([\d.]+) \* along, luck\), 3\.0\)\.b;/.exec(own)!.map(Number);
+    expect(least + more / 2).toBeCloseTo(1, 9);
+    // Twice as strong it looked like dirt sprayed over the lining. Its swells come nine to the pattern: half an arm's length each, for shorter ones were blots.
+    expect(more).toBeLessThan(0.6);
+    expect(1 / 9 / stretch).toBeGreaterThan(0.5);
+    for (const from of ["vec3 oakAfar(", "void slatFace("]) expect(PHOTO_FRAGMENT.slice(PHOTO_FRAGMENT.indexOf(from)).split("\n}")[0]).toContain("ownOak(");
+  });
+
   it("hang as a fitter left them: none far off its place, two or three loose, and where two panels meet a gap of its own", () => {
     for (const slats of sides) {
       const inner = slats.slice(1, -1);
       for (const { edges: [a, b], out, turn, lean, ends } of inner) {
-        expect(b - a).toBeCloseTo(SLAT.wide, 9);
+        expect(Math.abs(b - a - SLAT.wide)).toBeLessThanOrEqual(OFF.broad);
         expect(Math.abs(a + b) / 2).toBeLessThanOrEqual(OFF.panel + OFF.own);
         expect(Math.abs(out)).toBeLessThanOrEqual(OFF.loose);
         expect(Math.abs(lean)).toBeLessThanOrEqual(OFF.lean);
@@ -110,7 +119,7 @@ describe("the passage's oak slats", () => {
       const joints = slats.flatMap(({ inPanel }, k) => (inPanel === 0 && k > 0 ? [off(k)] : []));
       const others = slats.flatMap(({ inPanel }, k) => (inPanel > 0 && k > 1 && k < COUNT - 1 ? [off(k)] : []));
       expect(Math.max(...joints)).toBeGreaterThan(0.0008);
-      expect(Math.max(...others)).toBeLessThanOrEqual(2 * OFF.own);
+      expect(Math.max(...others)).toBeLessThanOrEqual(2 * OFF.own + OFF.broad);
       // One sees where a panel ends by its slats' feet, and hardly where one of its slats does.
       const step = (k: number) => Math.abs(slats[k].ends[0] - slats[k - 1].ends[0]);
       const [between, within] = [true, false].map((first) => slats.flatMap(({ inPanel }, k) => (k > 1 && k < COUNT - 1 && (inPanel === 0) === first ? [step(k)] : [])));
