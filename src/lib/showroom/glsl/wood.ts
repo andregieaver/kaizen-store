@@ -145,12 +145,13 @@ vec3 feltNear(inout Face s, vec3 p, float wide) {
   open /= sqrt(open * open + ${f(SLAT.deep ** 2)});
   return 1.25 * (open.x * slatLit(k, 3 * lies + 2, along) + open.y * slatLit(k + 1.0, 3 * lies + 1, along));
 }
-// The wall beside a jamb of oak, which stands a finger's breadth before it: that takes its share of the light from what lies close by. The plaster ends short of it, in a groove: a dark line all round it, that
-// no plasterer keeps quite as wide all along, and that a painter has filled here and there.
+// The wall beside a jamb of oak, which stands a finger's breadth before it: that takes its share of the light from what lies close by. The plaster ends short of it on a metal bead, in a groove as broad as a finger's
+// nail: narrower, whoever came from the side saw the board hide it, and oak and paint met like two cuttings of paper. It is black where it goes in behind the board and paler towards the bead, all round it, and no
+// plasterer keeps it quite as wide all along.
 void beaded(inout Face s, vec3 p, float wide) {
   float off = max(max(abs(p.x) - uLining.y, p.y - uLining.z) - ${f(JAMB.wide - JAMB.out)}, 0.0);
   if (off > 0.1 || min(abs(p.z - uDoor.z), abs(p.z - uDoor.w)) > 0.002) return;
-  s.tone *= (0.58 + 0.42 * off / sqrt(off * off + ${f(JAMB.proud ** 2)})) * (1.0 - 0.9 * line(off, ${f(JAMB.groove)} * (0.55 + 0.9 * textureLod(uPlaster, vec2((p.x + p.y) / 2.9, 0.41 + 0.2 * sign(p.x)), 3.0).b), wide));
+  s.tone *= (0.58 + 0.42 * off / sqrt(off * off + ${f(JAMB.proud ** 2)})) * (1.0 - (0.92 - ${f(0.3 / JAMB.groove)} * min(off, ${f(JAMB.groove)})) * line(off, ${f(JAMB.groove)} * (0.85 + 0.3 * textureLod(uPlaster, vec2((p.x + p.y) / 2.9, 0.41 + 0.2 * sign(p.x)), 3.0).b), wide));
 }
 // Where a place is on the bench nearest to it: across the seat, over the floor and along the seat, from the bench's middle. which: the bench.
 vec3 onBench(vec3 p, out float which) {

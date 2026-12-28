@@ -316,14 +316,18 @@ describe("the passage's oak slats", () => {
 
   it("have jambs that throw a soft shade on the plaster beside them, which parts from them in a dark groove and is gone without an edge a hand's breadth further", () => {
     const wall = PHOTO_FRAGMENT.slice(PHOTO_FRAGMENT.indexOf("void beaded(")), [, reach] = /if \(off > ([\d.]+)/.exec(wall)!;
-    const [, words, dark, wide, least, more] = /s\.tone \*= (\(.+?\)\)) \* \(1\.0 - ([\d.]+) \* line\(off, ([\d.]+) \* \(([\d.]+) \+ ([\d.]+) \*/.exec(wall)!;
+    const [, words, dark, paler, , wide, least, more] = /s\.tone \*= (\(.+?\)\)) \* \(1\.0 - \(([\d.]+) - ([\d.]+) \* min\(off, ([\d.]+)\)\) \* line\(off, ([\d.]+) \* \(([\d.]+) \+ ([\d.]+) \*/.exec(wall)!;
     const shade = new Function("off", "sqrt", `return ${words};`), at = (off: number) => shade(off, Math.sqrt) as number;
     expect(at(0)).toBeLessThan(0.65);
     expect(at(Number(reach))).toBeGreaterThan(0.99);
     for (let off = 0; off < 0.1; off += 0.005) expect(at(off + 0.005)).toBeGreaterThan(at(off));
-    // Two to six millimetres broad, and never so broad that one looked past the end of the plaster behind the board.
-    expect([Number(wide) * Number(least), Number(wide) * (Number(least) + Number(more))]).toEqual([expect.closeTo(0.0022, 3), expect.closeTo(0.0058, 3)]);
-    expect(Number(dark)).toBeGreaterThan(0.8);
+    // As broad as the bead of a shadow gap leaves it, a millimetre more or less: from the first room's far corner the board hides seven millimetres of the wall behind it, and some of the groove is still seen.
+    const [narrow, broad] = [Number(wide) * Number(least), Number(wide) * (Number(least) + Number(more))];
+    expect([narrow, broad]).toEqual([expect.closeTo(0.0085, 4), expect.closeTo(0.0115, 4)]);
+    expect(narrow).toBeGreaterThan(JAMB.proud * 0.47);
+    // Black behind the board, and never lighter at the bead than a shade.
+    expect(Number(dark)).toBeGreaterThan(0.9);
+    expect(Number(dark) - Number(paler) * Number(wide)).toBeGreaterThan(0.55);
   });
 
   it("leave a room without them as it is", () => {
