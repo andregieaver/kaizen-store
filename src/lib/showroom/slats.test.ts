@@ -34,7 +34,7 @@ describe("the passage's oak slats", () => {
       expect(off).toBeLessThan(0.14);
       expect(Math.min(...levels)).toBeGreaterThan(0.66);
       expect(Math.max(...levels)).toBeLessThan(1.5);
-      expect(mean(levels.slice(1).map((v, i) => Math.abs(v - levels[i])))).toBeGreaterThan(0.05);
+      expect(mean(levels.slice(1).map((v, i) => Math.abs(v - levels[i])))).toBeGreaterThan(0.08);
       expect(new Set(slats.map(({ luck }) => luck)).size).toBe(COUNT);
     }
   });
@@ -90,12 +90,21 @@ describe("the passage's oak slats", () => {
     }
   });
 
+  it("are told a little lighter and darker along their length too, by a pattern whose mean is a half, near by and from afar alike", () => {
+    const own = PHOTO_FRAGMENT.slice(PHOTO_FRAGMENT.indexOf("vec4 ownOak(")), [, least, more, stretch] = /own\.rgb \*= ([\d.]+) \+ ([\d.]+) \* textureLod\(uPlaster, vec2\(([\d.]+) \* along, luck\), 3\.0\)\.b;/.exec(own)!.map(Number);
+    expect(least + more / 2).toBeCloseTo(1, 9);
+    // Twice as strong it looked like dirt sprayed over the lining. Its swells come nine to the pattern: half an arm's length each, for shorter ones were blots.
+    expect(more).toBeLessThan(0.6);
+    expect(1 / 9 / stretch).toBeGreaterThan(0.5);
+    for (const from of ["vec3 oakAfar(", "void slatFace("]) expect(PHOTO_FRAGMENT.slice(PHOTO_FRAGMENT.indexOf(from)).split("\n}")[0]).toContain("ownOak(");
+  });
+
   it("hang as a fitter left them: none far off its place, two or three loose, and where two panels meet a gap of its own", () => {
     for (const slats of sides) {
       const inner = slats.slice(1, -1);
       for (const { edges: [a, b], out, turn, lean, ends } of inner) {
-        expect(b - a).toBeCloseTo(SLAT.wide, 9);
-        expect(Math.abs(a + b) / 2).toBeLessThanOrEqual(OFF.panel + OFF.own);
+        expect(Math.abs(b - a - SLAT.wide)).toBeLessThanOrEqual(OFF.broad);
+        expect(Math.abs(a + b) / 2).toBeLessThanOrEqual(OFF.panel + OFF.own + OFF.short / 2);
         expect(Math.abs(out)).toBeLessThanOrEqual(OFF.loose);
         expect(Math.abs(lean)).toBeLessThanOrEqual(OFF.lean);
         expect(Math.abs(turn)).toBeLessThanOrEqual(OFF.turn);
@@ -108,9 +117,13 @@ describe("the passage's oak slats", () => {
       expect(loose).toBeLessThan(COUNT / 3);
       const off = (k: number) => Math.abs(SLAT.wide + slats[k].edges[0] - slats[k - 1].edges[1]);
       const joints = slats.flatMap(({ inPanel }, k) => (inPanel === 0 && k > 0 ? [off(k)] : []));
+      // Where two panels meet the gap is wider on the whole, by a seventh of what the others have, and never closes.
+      const open = slats.flatMap(({ inPanel, edges }, k) => (inPanel === 0 && k > 1 && k < COUNT - 1 ? [SLAT.gap + SLAT.wide + edges[0] - slats[k - 1].edges[1]] : []));
+      expect(mean(open)).toBeGreaterThan(SLAT.gap * 1.08);
+      expect(Math.min(...open)).toBeGreaterThan(SLAT.gap * 0.9);
       const others = slats.flatMap(({ inPanel }, k) => (inPanel > 0 && k > 1 && k < COUNT - 1 ? [off(k)] : []));
       expect(Math.max(...joints)).toBeGreaterThan(0.0008);
-      expect(Math.max(...others)).toBeLessThanOrEqual(2 * OFF.own);
+      expect(Math.max(...others)).toBeLessThanOrEqual(2 * OFF.own + OFF.broad + OFF.short / (PANEL - 1));
       // One sees where a panel ends by its slats' feet, and hardly where one of its slats does.
       const step = (k: number) => Math.abs(slats[k].ends[0] - slats[k - 1].ends[0]);
       const [between, within] = [true, false].map((first) => slats.flatMap(({ inPanel }, k) => (k > 1 && k < COUNT - 1 && (inPanel === 0) === first ? [step(k)] : [])));
@@ -316,14 +329,18 @@ describe("the passage's oak slats", () => {
 
   it("have jambs that throw a soft shade on the plaster beside them, which parts from them in a dark groove and is gone without an edge a hand's breadth further", () => {
     const wall = PHOTO_FRAGMENT.slice(PHOTO_FRAGMENT.indexOf("void beaded(")), [, reach] = /if \(off > ([\d.]+)/.exec(wall)!;
-    const [, words, dark, wide, least, more] = /s\.tone \*= (\(.+?\)\)) \* \(1\.0 - ([\d.]+) \* line\(off, ([\d.]+) \* \(([\d.]+) \+ ([\d.]+) \*/.exec(wall)!;
+    const [, words, dark, paler, , wide, least, more] = /s\.tone \*= (\(.+?\)\)) \* \(1\.0 - \(([\d.]+) - ([\d.]+) \* min\(off, ([\d.]+)\)\) \* line\(off, ([\d.]+) \* \(([\d.]+) \+ ([\d.]+) \*/.exec(wall)!;
     const shade = new Function("off", "sqrt", `return ${words};`), at = (off: number) => shade(off, Math.sqrt) as number;
     expect(at(0)).toBeLessThan(0.65);
     expect(at(Number(reach))).toBeGreaterThan(0.99);
     for (let off = 0; off < 0.1; off += 0.005) expect(at(off + 0.005)).toBeGreaterThan(at(off));
-    // Two to six millimetres broad, and never so broad that one looked past the end of the plaster behind the board.
-    expect([Number(wide) * Number(least), Number(wide) * (Number(least) + Number(more))]).toEqual([expect.closeTo(0.0022, 3), expect.closeTo(0.0058, 3)]);
-    expect(Number(dark)).toBeGreaterThan(0.8);
+    // As broad as the bead of a shadow gap leaves it, a millimetre more or less: from the first room's far corner the board hides seven millimetres of the wall behind it, and some of the groove is still seen.
+    const [narrow, broad] = [Number(wide) * Number(least), Number(wide) * (Number(least) + Number(more))];
+    expect([narrow, broad]).toEqual([expect.closeTo(0.0085, 4), expect.closeTo(0.0115, 4)]);
+    expect(narrow).toBeGreaterThan(JAMB.proud * 0.47);
+    // Black behind the board, and never lighter at the bead than a shade.
+    expect(Number(dark)).toBeGreaterThan(0.9);
+    expect(Number(dark) - Number(paler) * Number(wide)).toBeGreaterThan(0.55);
   });
 
   it("leave a room without them as it is", () => {
