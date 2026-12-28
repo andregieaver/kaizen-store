@@ -130,7 +130,9 @@ designs come later.
 - **The photoreal look's passage of oak slats** (D1080, `JAMB`, `SLAT` and `SLOT` in `solid.ts`, `slats.ts`, `glsl/wood.ts`). At each mouth stands a jamb of solid oak, two boards and one across,
   a little proud of the plaster; between the two the slats stand on dark felt, a finger's breadth over the floor. They come in panels of twelve, and no fitter gets two of those quite level: each panel, and each slat on it, is a
   little off its place, its height, its breadth and its tone; one in five is of two lengths, a few are new, and a crate once caught a few at the height of a knee (`ownSlats()`). The light is traced with every slat plumb and
-  in line, and the browser moves them after that (`asHung()`), so none of this needs new light. Nearer than the scan is fine the oak has its yearly lines, pores and here and there a pin knot (`grown()`, `slatNear()`), and in
+  in line, and the browser moves them after that (`asHung()`), so none of this needs new light. How much they differ is measured on battens on a wall in a photograph: in tone by
+  an eighth from one to the next, in breadth and place by a hair (`OFF`). Where two panels meet the gap stands open by two millimetres. The plaster ends beside a jamb in a shadow gap a centimetre broad (`beaded()`): narrower, the board hid it from whoever came from the side.
+  Nearer than the scan is fine the oak has its yearly lines, pores and here and there a pin knot (`grown()`, `slatNear()`), and in
   the gaps one sees felt, screws and fluff (`feltNear()`); far off, where several slats meet in one dot, their own numbers are gathered instead (`farSlats()`), or they would shimmer.
   The ceiling between is plaster with a smoke detector, and it ends 6 cm before the slats on each side. In that slot, painted as the ceiling is, lies the one lit strip of such a passage, behind the ceiling's edge where nobody sees it: it washes down
   over the wood and dies away long before the floor, by the dimmer and the colour of the strips. Its light is on the sheet of the lamps behind the frames, which do not reach into the passage (`beside`, `within()`), so it is
