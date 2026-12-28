@@ -64,7 +64,8 @@ describe("the light of a room whose garden is another than its owner chose", () 
 });
 
 describe("the panes before a photograph", () => {
-  const garden = photoGarden({} as THREE.WebGLRenderer, { made: () => null, lively: () => false, edges: () => 1, fine: true });
+  const takenAt = { value: { x: 3.65, y: 1.5, z: 0.2, w: 1 } };
+  const garden = photoGarden({} as THREE.WebGLRenderer, { at: takenAt as never, made: () => null, lively: () => false, edges: () => 1, fine: true });
 
   it("are told from those before the drawn garden, which keeps its light and both its reflections", () => {
     for (const mood of ["daylight", "evening", "spotlight"] as const) {
@@ -81,6 +82,17 @@ describe("the panes before a photograph", () => {
     expect(PHOTO_FRAGMENT).toMatch(/if \(window_ && uGardenLit\.w < 0\.0\) \{\n\s*outer = false;\n\s*if \(uSunLit\.g > 0\.0\) s\.f0 = 0\.03;/);
   });
 
+  it("are mirrored as they are seen from where a look goes out, and the drawn one from the one place its picture was taken at", () => {
+    const { uGardenBy, uGardenAt } = garden.mirrored;
+    garden.light("daylight", "summer", "court");
+    expect(uGardenBy.value.toArray()).toEqual([0, 1, 0]);
+    expect(uGardenAt.value.toArray()).toEqual([0, 1.5, 0, 1]);
+    garden.light("daylight", "summer", "drawn");
+    expect(uGardenBy.value.toArray()).toEqual([1, 1, 1]);
+    expect(uGardenAt.value).toBe(takenAt.value);
+    expect(PHOTO_FRAGMENT).toContain("vec3 to = p * uGardenBy + d * (d.y < -0.0005 ? min(p.y / -d.y, 45.0) : 45.0) - uGardenAt.xyz;");
+  });
+
   it("has a pane that opens, and a gasket round each, before a photograph alone: drawn on the glass, so that the room is the one its light was traced for", () => {
     // The sash lies between the glass and the post's own face, and is seen past the rubber and the posts.
     expect(SASH.deep * SASH.wide).toBeLessThan(PROFILE.post);
@@ -88,7 +100,7 @@ describe("the panes before a photograph", () => {
     expect(PHOTO_FRAGMENT).toMatch(/if \(window_ && uGardenLit\.w < 0\.0\) \{\n(?:\s*\/\/[^\n]*\n)+\s*vec2 bar = sashAt\(/);
     expect(PHOTO_FRAGMENT.split("sashAt(")).toHaveLength(3);
     // Its metal is as light as the posts beside it: by day many times what it is by lamplight.
-    const garden = photoGarden({} as THREE.WebGLRenderer, { made: () => null, lively: () => false, edges: () => 1, fine: true }), light = (mood: "daylight" | "evening") => (garden.light(mood, "summer", "court"), -garden.lit.value.w);
+    const garden = photoGarden({} as THREE.WebGLRenderer, { at: takenAt as never, made: () => null, lively: () => false, edges: () => 1, fine: true }), light = (mood: "daylight" | "evening") => (garden.light(mood, "summer", "court"), -garden.lit.value.w);
     expect(light("daylight") / light("evening")).toBeGreaterThan(8);
   });
 });
