@@ -12,9 +12,9 @@ import type { Sheet } from "./solid";
 export const PANEL = 12;
 /** How many of the first panel's were sawn off, on the left and on the right: a fitter begins where he likes. The third is of the boards across the two mouths, which are no panel. */
 const BEGINS = [2, 4, 0];
-/** How much shorter than its place a panel is made, for a fitter leaves a joint open rather than have two of them press; how far a panel is off its place at most, and a slat on it, to either side; how far a slat stands out or back, and one in six that was glued badly or has come loose; how much further out than the other one of
- * its edges is, for none was glued quite flat; how far its top is aside of its foot; how much broader or narrower one was planed; and how much too long or too short a panel was sawn, and half as much askew. In metres. */
-export const OFF = { short: 0.002, panel: 0.0007, own: 0.0008, out: 0.0004, loose: 0.0015, turn: 0.0009, lean: 0.0013, broad: 0.0007, sawn: 0.0028 };
+/** How far a panel is off its place at most, and a slat on it, to either side; how far a slat stands out or back, and one in six that was glued badly or has come loose; how much further out than the other one of
+ * its edges is, for none was glued quite flat; how far its top is aside of its foot; and how much too long or too short a panel was sawn, and half as much askew. In metres. */
+export const OFF = { panel: 0.0012, own: 0.0008, out: 0.0004, loose: 0.0015, turn: 0.0009, lean: 0.0009, sawn: 0.0028 };
 /** One slat in so many was put together from two lengths, which meet between these two heights; the upper one is of another board, and so much darker or lighter at most (`ownOak` in wood.ts). */
 export const JOINT = { one: 5, from: 0.45, to: 2.15, off: 0.16 };
 /** The boards of the two jambs, at the second room's mouth and at the first's: how much lighter each is than the lining, on the left, on the right and across, and how much redder. No two are from one tree. */
@@ -61,12 +61,12 @@ export function ownSlats(count: number, more: number): OwnSlat[][] {
       const [light, hue, moved] = [0, 1, 2].map((use) => 2 * luck(side, panel, use) - 1);
       const [own, other, aside, out, lean] = [0, 1, 7, 8, 9].map((use) => 2 * luck(side, k, use) - 1);
       const end = k === 0 ? -1 : k === count - 1 ? 1 : 0;
-      // The panels were oiled on different days, and each is of a tree of its own. In one, most slats differ by a little and one in ten by a lot: dark and brown as heartwood, or pale. (On a wall of battens in a photograph one was, on the mean, an
-      // eighth lighter or darker than the next.) A few had to be replaced, and are new: paler than the others and greyer, for no light has tanned them yet.
+      // The panels were oiled on different days. In one, most slats differ by a little and one in ten by a lot: dark and brown as heartwood, or pale. A few had to be replaced, and are new: paler than the others
+      // and greyer, for no light has tanned them yet.
       const fresh = luck(side, k, 13) < 0.05 ? 1 : 0, board = BOARDS[k === 0 ? 0 : 1][side];
-      const level = end ? board[0] : (1 + 0.13 * light) * (1 + own * (0.09 + 0.12 * own ** 4)) * (1 + 0.15 * fresh);
-      const warm = end ? board[1] : 0.04 * hue + 0.015 * other - 0.05 * own ** 3 - 0.06 * fresh;
-      const by = OFF.panel * moved + OFF.own * aside - OFF.short * (((k + off) % PANEL) / (PANEL - 1) - 0.5), wide = SLAT.wide / 2, planed = wide + (OFF.broad / 2) * (2 * luck(side, k, 19) - 1);
+      const level = end ? board[0] : (1 + 0.1 * light) * (1 + own * (0.05 + 0.15 * own ** 4)) * (1 + 0.15 * fresh);
+      const warm = end ? board[1] : 0.03 * hue + 0.015 * other - 0.05 * own ** 3 - 0.06 * fresh;
+      const by = OFF.panel * moved + OFF.own * aside, wide = SLAT.wide / 2;
       const two = !end && luck(side, k, 3) < 1 / JOINT.one, chance = luck(side, k, 2), inPanel = (k + off) % PANEL;
       const [foot, top] = [14, 15].map((use) => OFF.sawn * (2 * luck(side, panel, use) - 1 + (2 * luck(side, panel, use + 2) - 1) * (inPanel / (PANEL - 1) - 0.5)) + 0.6 * OFF.own * (2 * luck(side, k, use) - 1));
       return {
@@ -75,7 +75,7 @@ export function ownSlats(count: number, more: number): OwnSlat[][] {
         inPanel,
         sapwood: !end && !two && luck(side, k, 5) < 0.13 ? 0.006 + 0.008 * luck(side, k, 6) : -1,
         joint: two ? (Math.floor(100 * (JOINT.from + (JOINT.to - JOINT.from) * luck(side, k, 4))) + chance) / 100 : 0,
-        edges: end ? [-wide - (end < 0 ? more : 0), wide + (end > 0 ? more : 0)] : [by - planed, by + planed],
+        edges: end ? [-wide - (end < 0 ? more : 0), wide + (end > 0 ? more : 0)] : [by - wide, by + wide],
         out: end ? 0 : luck(side, k, 10) < 1 / 6 ? OFF.loose * (luck(side, k, 12) < 0.6 ? 1 : -1) : OFF.out * out,
         turn: end ? 0 : OFF.turn * (2 * luck(side, k, 18) - 1),
         lean: end ? 0 : OFF.lean * lean,

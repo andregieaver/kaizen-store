@@ -34,11 +34,10 @@ bool jambAt(float k) { return k < 0.5 || k > uLining.w - 1.5; }
 int lining(vec3 p) { return p.y > uLining.z - ${f(JAMB.out + JAMB.open[1] / 2)} && jambAt(slatOf(p)) ? 2 : int(p.x > 0.0); }
 float upSlat(vec3 p, int lies) { return lies == 2 ? p.x + uLining.y : p.y; }
 // A slat's tone beside the others', and its chance number, so far up it. Each panel is a shade off the next, and each slat in it off the one beside it. Some were put together from two lengths:
-// how high these meet, in centimetres, stands before the point of the number, and the upper one is of another board. Nor is one as light at its foot as at its top: the oil went in deeper here than there.
+// how high these meet, in centimetres, stands before the point of the number, and the upper one is of another board.
 vec4 ownOak(float k, int lies, float along) {
-  vec4 own = texelFetch(uSlats, ivec2(int(k), 9 + lies), 0);
+  vec4 own = texelFetch(uSlats, ivec2(clamp(k, 0.0, uLining.w - 1.0), 9 + lies), 0);
   float luck = fract(own.a);
-  own.rgb *= 0.77 + 0.46 * textureLod(uPlaster, vec2(0.18 * along, luck), 3.0).b;
   return own.a > 1.0 && 100.0 * along > own.a ? vec4(own.rgb * (${f(1 - JOINT.off)} + ${f(2 * JOINT.off)} * fract(7.3 * luck)), fract(luck + 0.5)) : vec4(own.rgb, luck);
 }
 // The scan is of a quiet veneer: what it has beside its mean is told more strongly, as sawn boards have it.
@@ -48,7 +47,7 @@ vec2 sawn(vec2 at, float along, float luck) { return vec2(at.y + 0.07 * (luck - 
 // The same seen from so far that its breadth is one dot of the scan. along: how far up the slat.
 vec3 oakAfar(float k, int lies, float along) {
   vec4 own = ownOak(k, lies, along);
-  float place = ${f(SAWN.each)} * k + ${f(SAWN.right)} * float(lies);
+  float place = ${f(SAWN.each)} * k + (lies == 1 ? ${f(SAWN.right)} : 0.0);
   return own.rgb * grained(textureLod(uOak, sawn(vec2(place + along, ${f(SAWN.across)} * place + ${f(SLAT.wide / 2)}), along, own.a), 4.6).rgb);
 }
 void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
@@ -68,7 +67,7 @@ void slatFace(inout Face s, vec3 p, vec2 at, float wide, bool near) {
 }
 // The light on a slat, so far along it: on its front (row 0, 3 and 6 for the three sides), or a little way down a flank that looks to the second room (the row after that) or to the first (the next).
 vec3 slatLit(float k, int row, float along) {
-  vec4 at = texelFetch(uSlats, ivec2(int(k), row), 0);
+  vec4 at = texelFetch(uSlats, ivec2(clamp(k, 0.0, uLining.w - 1.0), row), 0);
   return lightAt(at.xy + at.zw * along);
 }
 float alongSlat(vec3 p, int lies) { return clamp(lies == 2 ? 0.5 + 0.5 * p.x / (uLining.y + ${f(JAMB.wide - JAMB.out)}) : (p.y - ${f(SLAT.clear)}) / (uLining.z + ${f(SLOT.top - SLAT.clear)}), 0.0, 1.0); }
@@ -146,13 +145,12 @@ vec3 feltNear(inout Face s, vec3 p, float wide) {
   open /= sqrt(open * open + ${f(SLAT.deep ** 2)});
   return 1.25 * (open.x * slatLit(k, 3 * lies + 2, along) + open.y * slatLit(k + 1.0, 3 * lies + 1, along));
 }
-// The wall beside a jamb of oak, which stands a finger's breadth before it: that takes its share of the light from what lies close by. The plaster ends short of it on a metal bead, in a groove as broad as a finger's
-// nail: narrower, whoever came from the side saw the board hide it, and oak and paint met like two cuttings of paper. It is black where it goes in behind the board and paler towards the bead, all round it, and no
-// plasterer keeps it quite as wide all along.
+// The wall beside a jamb of oak, which stands a finger's breadth before it: that takes its share of the light from what lies close by. The plaster ends short of it, in a groove: a dark line all round it, that
+// no plasterer keeps quite as wide all along, and that a painter has filled here and there.
 void beaded(inout Face s, vec3 p, float wide) {
   float off = max(max(abs(p.x) - uLining.y, p.y - uLining.z) - ${f(JAMB.wide - JAMB.out)}, 0.0);
   if (off > 0.1 || min(abs(p.z - uDoor.z), abs(p.z - uDoor.w)) > 0.002) return;
-  s.tone *= (0.58 + 0.42 * off / sqrt(off * off + ${f(JAMB.proud ** 2)})) * (1.0 - (0.92 - ${f(0.3 / JAMB.groove)} * min(off, ${f(JAMB.groove)})) * line(off, ${f(JAMB.groove)} * (0.85 + 0.3 * textureLod(uPlaster, vec2((p.x + p.y) / 2.9, 0.41 + 0.2 * sign(p.x)), 3.0).b), wide));
+  s.tone *= (0.58 + 0.42 * off / sqrt(off * off + ${f(JAMB.proud ** 2)})) * (1.0 - 0.9 * line(off, ${f(JAMB.groove)} * (0.55 + 0.9 * textureLod(uPlaster, vec2((p.x + p.y) / 2.9, 0.41 + 0.2 * sign(p.x)), 3.0).b), wide));
 }
 // Where a place is on the bench nearest to it: across the seat, over the floor and along the seat, from the bench's middle. which: the bench.
 vec3 onBench(vec3 p, out float which) {

@@ -140,7 +140,7 @@ export const SLAT = { wide: 0.034, gap: 0.014, deep: 0.013, clear: 0.016 };
  * glsl/wood.ts): wood moves, and plaster that touched it would crack. The upright ones start so far over the floor, and end so far under the one across: that joint is tight on the right and stands a millimetre
  * open on the left. The ceiling between the two mouths is plaster, and lies so far over their undersides. All are cut from the scan where its grain runs straight, `from` so far across it.
  */
-export const JAMB = { out: 0.002, wide: 0.028, proud: 0.015, over: 0.014, groove: 0.01, foot: 0.002, open: [0.0013, 0.0004] as Pair, lid: 0.012, from: 0.885 };
+export const JAMB = { out: 0.002, wide: 0.028, proud: 0.015, over: 0.014, groove: 0.004, foot: 0.002, open: [0.0013, 0.0004] as Pair, lid: 0.012, from: 0.885 };
 /**
  * That ceiling ends so `wide` before the slats, and in the slot this leaves they run on up out of sight: to `top`, under a lid at `high`, both told from the passage's own height. In there, `up` over it, lies an LED
  * strip as broad as `lamp`. It is never seen, for it lies `back` behind the ceiling's edge, and the same edge keeps its light off the floor: with half as much there was a bright line along the slats' foot. A lens
