@@ -93,6 +93,10 @@ describe("stores on their own hosts (P7)", () => {
     expect(store("/api/fonts/css/lora")).toEqual({});
     expect(store("/demo/logo.svg")).toEqual({});
     expect(store("/kaizen/favicon.ico")).toEqual({});
+    expect(store("/flags/no.svg")).toEqual({});
+    // What a showroom's room is drawn with (every file: `public-folders.scan.test.ts`).
+    expect(store("/showroom/garden/sky-summer.webp")).toEqual({});
+    expect(store("/showroom")).toEqual({ rewrite: "/s/demo/showroom" });
     // A store's icon is its own (D62).
     expect(store("/favicon.ico")).toEqual({ rewrite: "/s/demo/favicon.ico" });
     // A path that only starts like a shared one is the store's.
