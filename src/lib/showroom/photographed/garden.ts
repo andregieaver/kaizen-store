@@ -242,6 +242,9 @@ void main() {
  */
 const SEEN = 512, SEEN_AT: Triple = [GLASS.x + 0.4, 1.5, 0], ROUND_AT: Triple = [GLASS.x - 0.8, 1.5, GLASS.z + 0.4];
 
+/** Which half of such a side, 0 the left and 1 the right, looks to the east: three's cameras for a cube see everything the wrong way round, so it is the one their own right does not point to. */
+export const eastHalf = (from: THREE.Camera): 0 | 1 => (from.matrixWorld.elements[0] < 0 ? 1 : 0);
+
 export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey, setup: Pick<GardenSetup, "base" | "mood" | "onChange" | "onPicture"> & { inside: Pick<GardenSetup["inside"], "seen" | "seenAt"> }): Photographed {
   const place = PLACES[key], day = OUTDOORS_OF[key], pane = paneOf(place);
   const held: { dispose(): void }[] = [pane.material];
@@ -419,9 +422,8 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
         pane.uniforms.uRaw.value = true;
         before(from, whole.matrix);
         whole.updateMatrixWorld(true);
-        // Which half of the picture looks to the east goes by which way that side is turned.
         seen.scissorTest = sides[face].length > 1;
-        seen.scissor.set((half === 1) === (from.matrixWorld.elements[0] > 0) ? SEEN / 2 : 0, 0, SEEN / 2, SEEN);
+        seen.scissor.set(half === eastHalf(from) ? SEEN / 2 : 0, 0, SEEN / 2, SEEN);
         renderer.setRenderTarget(seen, face);
         renderer.render(shown, from);
       });
