@@ -9,7 +9,7 @@ import { SASH } from "../glsl/windows";
 import { openingOptions } from "../opening";
 import type { OutsideKey } from "../options";
 import { gardenLit, photoGarden } from "../photo-garden";
-import { asSeen, photoLook } from "../photo-look";
+import { asSeen, cameraFor, photoLook } from "../photo-look";
 import { PHOTO_FRAGMENT } from "../photo-shaders";
 import { kindOf } from "../room-garden";
 
@@ -35,6 +35,19 @@ describe("the light of a room whose garden is another than its owner chose", () 
     expect(lit[2] / lit[0]).toBeGreaterThan(1.05);
     expect(lit[2] / lit[0]).toBeLessThan(1.15);
     expect(0.2126 * white[0] + 0.7152 * white[1] + 0.0722 * white[2]).toBeCloseTo(0.2126 * clear[0] + 0.7152 * clear[1] + 0.0722 * clear[2], 1);
+  });
+
+  it("is taken for white by the camera too, which would else take the blue's mending back and leave the walls cold", () => {
+    const white = (outside: OutsideKey) => {
+      const options = { ...room, outside };
+      return cameraFor(options, photoLook(options), {}).white;
+    };
+    const [clear, overcast] = [white("court"), white("lawn")];
+    // Neither is taken for more than a breath warmer or colder than the other.
+    overcast.forEach((c, i) => expect(Math.abs(c / clear[i] - 1)).toBeLessThan(0.05));
+    expect(overcast[2] / overcast[0]).toBeGreaterThan(0.98);
+    for (const mood of ["evening", "spotlight"] as const) expect(photoLook({ ...room, mood, outside: "lawn" }).overcast).toBe(false);
+    for (const outside of ["drawn", "court"] as const) expect(photoLook({ ...room, outside }).overcast).toBe(false);
   });
 
   it("tells a photograph from the drawn garden by its kind", () => {
