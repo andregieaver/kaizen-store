@@ -231,7 +231,8 @@ designs come later.
   **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
   **What does not**: there are no birds, the water is still, and so are the wood and the clouds in the photograph itself. Who asked for less motion has all of it still.
   The tracer is told what stands there (`outsideOf`), as high and as bright as the photographs have it, so a room with a photograph has a light and a key of its own, and every other room keeps the one it has. Under the lawn's white sky no sun comes in, by the roof
-  either. The programs of the room hold nothing new for it: the garden comes in the same two pictures the drawn one has.
+  either.
+  Its light was traced under a clear blue sky, so by day the sky's light is made white (`OVERCAST` in `photo-look.ts`), and the camera takes that for the white it is (`cameraFor()`): it took the mending for a warm light once, and the walls were cold and grey before a yellow park.
 - **Where the photographed gardens come from** (all CC0): the lawn is Poly Haven's `tiergarten` (Greg Zaal), the courtyard `quadrangle_sunny` (Savva Zakharov); the slabs are ambientCG's
   `PavingStones112`, the leaves its `LeafSet030`, `012` and `015`, the grass Poly Haven's `grass_medium_01` (Rob Tuytel, Rico Cilliers). Addresses, checksums and how each file is made of them:
   `services/light/outside/photographs.txt`. With the terrace, a phone fetches 1.1 MB for the
