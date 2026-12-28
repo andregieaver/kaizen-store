@@ -199,7 +199,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   const garden = setup.garden ? keep(photoGarden(renderer, { ...setup.garden, edges: (dots) => edges(dots, plan.garden), fine: plan.mirrored.fine })) : null;
   const four = () => Array.from({ length: SUNNY }, () => new THREE.Vector4());
   const uniforms = {
-    ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenAt: setup.garden.at, uGardenLit: garden.lit, ...garden.mirrored } : {}),
+    ...(garden && setup.garden ? { uGarden: setup.garden.picture, uGardenLit: garden.lit, ...garden.mirrored } : {}),
     uGlassAt: { value: four() },
     uGlassWay: { value: four() },
     uGlassBars: { value: four() },
