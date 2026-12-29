@@ -229,9 +229,6 @@ designs come later.
   In the court the houses, the far tree and the sky stand where the limes do (`quad.py`): 4 to 8 m too near, which nobody sees, while what was made up behind the limes showed as smears to whoever stood aside.
   How much of each dot is sky is known beforehand (`sky.py`), so the evening's sky keeps the photograph's own fine edges.
   Its window has a pane that opens, the second from the far wall, with a sash, a handle and hinges, and a black gasket round every pane (`sashAt()` in `glsl/windows.ts`): drawn on the glass, as a piece of its own would be another room with a light of its own. A mirror would not show it, so a room with one goes without.
-  What mirrors a garden dully or far off (black lacquer, floors, benches) has its picture of itself, six sides of it. Each side is taken from just outside its own glass, that past an end wall in halves, one for each corner window
-  there, and is looked at from where the ray goes out (`uGardenBy` in `photo-garden.ts`): looked at from one place for all, as the drawn one is, the slabs before a far corner window were looked for under the court's limes.
-  Along the first room's window wall how far a ray goes out beside its middle counts as well, or the floor by one end of the glass mirrors what stands before the middle.
   By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
   **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
   **What does not**: there are no birds, the water is still, and so are the wood and the clouds in the photograph itself. Who asked for less motion has all of it still.
