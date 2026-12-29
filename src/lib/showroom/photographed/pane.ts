@@ -40,7 +40,7 @@ export function over(material: THREE.Material, look: number): void {
 /** The lawn's own light, about which light and dark are told apart by more than in the photograph; and in the pictures' measure, about which the sun's shades are opened. */
 const LAWN = 1.15, GRASS = 0.2;
 /** Of a hue the room's own shader keeps so much in what its mirrors show of the garden (`outdoors` in `glsl/windows.ts`): that is made up for. */
-const KEEPS = 0.7;
+export const KEEPS = 0.7;
 
 export const PANE = /* glsl */ `
 precision highp float;
