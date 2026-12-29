@@ -47,15 +47,11 @@ vec3 dullSeen(vec3 around) { return around; }
 #else
 const bool APART = false;
 const int LOOKED_FOR = ${LOOKED_FOR[1]};
-#ifdef NOTES
-vec4 outColor;
-#else
 out vec4 outColor;
-#endif
-uniform sampler2D uDull;             // what the dull mirrors in the picture show, already as blurred as they are, and where there is one; at rest as the visitor saw it last
+uniform sampler2D uDull;             // what the dull mirrors in the picture show, already as blurred as they are, and where there is one
 uniform vec2 uDullDot;               // one dot of this picture, as a share of that one
 vec3 dullSeen(vec3 around) {
-  vec4 there = texture(uDull, AT_DOT * uDullDot);
+  vec4 there = texture(uDull, gl_FragCoord.xy * uDullDot);
   if (there.a < 0.02 || uRound) return around;
   there.rgb /= there.a;
   if (SILVERED) there.rgb /= max(1.0 - ${f(PRESSES)} * max(there.r, max(there.g, there.b)), 0.01);
@@ -74,13 +70,13 @@ float sends(float f0, float rough, float c) {
 // a surface shows is spread about the way straight back (GGX), up and down and aside, the less aside the flatter it is seen; and of that spread the sum along a line comes out whole. No line is finer
 // than a dot: wide is how wide one is there. q: the way to where the strip counts most.
 float inStrip(int i, vec3 p, vec3 back, vec3 n, float rough, float f0, float wide, out vec3 q) {
-  vec4 at = texelFetch(uPieces, ivec2(i, 0), 0);
-  vec3 run = texelFetch(uPieces, ivec2(i, 1), 0).xyz, w = p - at.xyz;
+  vec4 at = texelFetch(uHung, ivec2(0, i), 0);
+  vec3 run = texelFetch(uHung, ivec2(1, i), 0).xyz, w = p - at.xyz;
   float reach = length(run), c = clamp(dot(back, n), 0.03, 1.0);
   run /= reach;
   float t = nearest(run, reach, w, back);
   q = t * run - w;
-  float far = length(q), shines_ = -dot(texelFetch(uPieces, ivec2(i, 2), 0).xyz, q);
+  float far = length(q), shines_ = -dot(texelFetch(uHung, ivec2(2, i), 0).xyz, q);
   if (shines_ <= 0.0 || !openTo(p, q)) return 0.0;
   mat2x3 axes;
   axes[1] = normalize(cross(n, back + 1e-4));
@@ -211,7 +207,7 @@ void main() {
   vec4 lamps = vec4(0.0);
   int reach = beside > 0.5 ? int(exp2(beside - 1.0)) : 0;
   for (int i = reach > 0 ? 0 : 4; i < (reach > 0 ? 9 : 5); i++) {
-    uvec4 all = texelFetch(uPacked, clamp(ivec2(vUv * vec2(textureSize(uPacked, 0))) + reach * (ivec2(i % 3, i / 3) - 1), ivec2(0), textureSize(uPacked, 0) - 1), 0);
+    uvec4 all = texelFetch(uPacked, clamp(ivec2(gl_FragCoord.xy) + reach * (ivec2(i % 3, i / 3) - 1), ivec2(0), textureSize(uPacked, 0) - 1), 0);
     if (unpackHalf2x16(all.w).y > 0.0) lamps += vec4(unpackHalf2x16(all.y).y, unpackHalf2x16(all.z), 1.0);
   }
   outColor = sum.a > 0.0 ? vec4(sum.rgb / sum.a + lamps.rgb / max(lamps.a, 1.0), 1.0) : vec4(0.0);

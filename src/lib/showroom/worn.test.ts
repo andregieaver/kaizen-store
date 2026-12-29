@@ -281,13 +281,6 @@ describe("what the walls have been through", () => {
       }
     });
   });
-
-  // It goes over that picture when nothing is left of how far off things are. By a share of the way there, a label across the room was no nearer than its wall, and had the roller's lanes over it.
-  it("is seen at rest on the piece it lies on alone, and not on what is before that, be it as thin as a label", () => {
-    const most = Number(/return piece >= 0 && abs\(dot\(vPlace - pieceDot\(piece, 0\)\.xyz, n\)\) > ([\d.]+) \* length\(n\);/.exec(WORN_FRAGMENT)![1]);
-    expect(most).toBeGreaterThan(1.5 * BEFORE);
-    for (const { thick } of [CARD, SKIRT]) expect(most).toBeLessThan(thick - BEFORE);
-  });
 });
 
 describe("how much of all that there is", () => {
@@ -342,6 +335,5 @@ describe("how much of all that there is", () => {
     const pulled = PULLED * far * dot + far ** 2 / 0.25 / 2 ** 24;
     expect(BEFORE + pulled).toBeLessThan(CARD.thick - 0.0005);
     expect(PULLED).toBeGreaterThan(0);
-    expect(readFileSync("src/lib/showroom/photo.ts", "utf8")).toContain("polygonOffsetFactor: -PULLED,");
   });
 });

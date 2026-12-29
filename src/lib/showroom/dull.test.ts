@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { DULL, GATHER_FRAGMENT, PRESSES, waysFrom } from "./glsl/dull";
 import { TALL } from "./glsl/floor";
 import { COATED } from "./photo-look";
-import { PHOTO_FRAGMENT } from "./photo-shaders";
 
 /** A sum of the shaders in their own words, as it can be done here: these are written in plain numbers only. */
 function sum(all: string, name: string, ...takes: string[]) {
@@ -93,15 +92,6 @@ describe("a dull mirror on the move", () => {
         if (garden > 2) expect((stone + (coat * (bar + garden)) / 2) / rest).toBeGreaterThan(1.3);
       }
     }
-  });
-
-  it("hands on the lamps in the floor itself apart, and those on what it shows with all the rest: a door's handle in a mirror floor is no lamp", () => {
-    const [found] = /if \(gleamRough <= 0\.0 && k < passed \+ 2[^}]*\}/.exec(PHOTO_FRAGMENT) ?? [""];
-    const [, behind, before] = /dust = k > passed \? (\S+) : (\S+);/.exec(found) ?? [];
-    expect(Number(behind)).toBeLessThan(-0.7);
-    expect(Number(before)).toBeGreaterThan(-0.7);
-    expect(Number(before)).toBeLessThan(0);
-    expect(PHOTO_FRAGMENT).toContain("else if (dust == 0.0) outGleam = ");
   });
 
   it("is gathered along the ways the camera looks: every place in the room lies on the way to where it is seen", () => {

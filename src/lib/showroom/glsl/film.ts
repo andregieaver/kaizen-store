@@ -176,7 +176,7 @@ in vec2 vUv;
 out vec4 outColor;
 uniform sampler2D uNow, uBefore;
 uniform float uShare;
-void main() { outColor = mix(texelFetch(uBefore, ivec2(gl_FragCoord.xy), 0), clamp(texture(uNow, vUv), -1.0, 1.0), uShare); }`;
+void main() { outColor = mix(texture(uBefore, vUv), clamp(texture(uNow, vUv), -1.0, 1.0), uShare); }`;
 
 /**
  * By day a photograph opened for the room has a sky in its roof, or in a window, at ten to forty times what paper gives back. The picture shows it as white and no more,

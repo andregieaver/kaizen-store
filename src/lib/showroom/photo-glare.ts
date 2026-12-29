@@ -9,7 +9,7 @@ export const lampSquares = (lamps: number) =>
   new THREE.BufferAttribute(new Float32Array(Array.from({ length: lamps }, (_, i) => [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, i])).flat()), 3);
 
 /** Both are told the same of the lamps, the eye and the picture they shine into. `whole` is what is drawn until the room's lamps are known. */
-export function glareOf(whole: THREE.BufferGeometry, shared: Record<"uPieces" | "uLensLit" | "uEye" | "uFrom" | "uMoving" | "uMoves", THREE.IUniform>) {
+export function glareOf(whole: THREE.BufferGeometry, shared: Record<"uHung" | "uLensLit" | "uEye" | "uFrom" | "uMoving" | "uMoves", THREE.IUniform>) {
   const uSeen = { value: new THREE.Matrix4() };
   const made = (vertexShader: string, fragmentShader: string, uniforms: Record<string, THREE.IUniform>, side: THREE.Side) =>
     new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { ...shared, uSeen, uShare: { value: 1 }, ...uniforms }, side, depthTest: false, depthWrite: false });

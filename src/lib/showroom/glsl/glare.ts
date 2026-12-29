@@ -26,7 +26,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 in vec3 position;                    // the corner of its square, and which lamp it is of
-uniform sampler2D uPieces;${THERE}
+uniform sampler2D uHung;${THERE}
 uniform mat4 uSeen;
 uniform vec3 uEye, uLensLit;
 uniform vec2 uTall;                  // half the picture's width and height, a metre off
@@ -40,7 +40,7 @@ void main() {
   vLit = vec3(0.0);
   vSize = vec3(1.0);
   int i = int(position.z + 0.5);
-  vec4 at = texelFetch(uPieces, ivec2(i, 0), 0), aim = texelFetch(uPieces, ivec2(i, 1), 0), side = texelFetch(uPieces, ivec2(i, 2), 0);
+  vec4 at = texelFetch(uHung, ivec2(0, i), 0), aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
   vec3 lens = at.xyz - ${f(HEAD.light - HEAD.lens)} * aim.xyz, d = uEye - lens;
   float far = length(d);
   d /= far;
@@ -100,7 +100,7 @@ precision highp float;
 precision highp int;
 precision highp sampler2D;
 in vec3 position;                    // the corner of its square, and which lamp it is of
-uniform sampler2D uPieces;${THERE}
+uniform sampler2D uHung;${THERE}
 uniform mat4 uSeen;
 uniform vec3 uEye, uLensLit;
 uniform vec2 uDots;                  // half as many dots as the glow's first picture has each way
@@ -115,7 +115,7 @@ void main() {
   vLit = vec3(0.0);
   vSize = vec2(1.0);
   int i = int(position.z + 0.5);
-  vec4 at = texelFetch(uPieces, ivec2(i, 0), 0), aim = texelFetch(uPieces, ivec2(i, 1), 0), side = texelFetch(uPieces, ivec2(i, 2), 0);
+  vec4 at = texelFetch(uHung, ivec2(0, i), 0), aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
   vec3 middle = at.xyz - ${f(HEAD.light - HEAD.front)} * aim.xyz, d = normalize(uEye - middle);
   float z = dot(d, aim.xyz), slant = sqrt(max(1.0 - z * z, 0.0));
   // From nearly behind, its own head hides it; and from nearly before it the lens itself dazzles.

@@ -13,7 +13,7 @@ import type { Triple } from "./options";
 import { GARDEN_FRAGMENT, gardenLit } from "./photo-garden";
 import { cameraFor, photoLook, SUN_WAY } from "./photo-look";
 import type { Felt } from "./photo-look";
-import { FALLS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
+import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { cross, dot, STUFFS } from "./solid";
 
 /** The sun that comes through the photoreal room's windows (D1080): the shader's sum against the glass as it stands there. */
@@ -120,10 +120,7 @@ describe("the sun through the garden's glass", () => {
     expect(sunny).toBeGreaterThan(1000);
     expect(lost / sunny).toBeGreaterThan(0.7);
     expect(WINDOWS).toContain("bool near = inside < (row.z > 0.5 && uRest < 0.5 && !slatted ? ");
-    // Both where a slat is looked at itself, and on the sheet of what falls straight, where all that a ray meets is looked up.
-    const blind = STUFFS.indexOf("blind");
-    expect(PHOTO_FRAGMENT).toMatch(new RegExp(`slatted = \\(THING && OF == ${blind}\\);\\n#endif\\n.* \\* sunHere\\(vPlace, faces, `));
-    expect(FALLS_FRAGMENT).toMatch(new RegExp(`slatted = stuff == ${blind};\\n#endif\\n  vec3 sun = sunHere\\(`));
+    expect(PHOTO_FRAGMENT).toMatch(new RegExp(`slatted = stuff == ${STUFFS.indexOf("blind")};\\n#endif\\n.* \\* sunHere\\(q, `));
   });
 
   it("lays its patch on the floor as far in as a sum done by hand has it", () => {

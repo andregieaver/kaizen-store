@@ -9,7 +9,7 @@ import { hangingOf, hungWorks, openingOptions } from "./opening";
 import { jobOf, lightJob } from "./light-job";
 import { facing, litRoom, writeRoom } from "./light-map";
 import type { RoomChoices, Triple } from "./options";
-import { FOLLOWS, kindsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
+import { kindsOf, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import { COATED, mirrorsOf, SUN_WAY } from "./photo-look";
 import { planFor } from "./photo-plan";
 import { LETTERS_FRAGMENT, PHOTO_FRAGMENT } from "./photo-shaders";
@@ -209,9 +209,8 @@ describe("polished metal overhead", () => {
     const kind = { words: kindsOf(room(choices).lit.pieces, { floor: "concrete", mirrors: true, garden: false }), rays: raysIn(openingOptions({ works: WORKS, options: choices })) };
     const without = PHOTO_FRAGMENT.replace("looseMet(o, q, fn, d, cone);", ";");
     expect(without).not.toBe(PHOTO_FRAGMENT);
-    // Each program that follows the ceiling's rays is longer by it: the one at rest once lacked it, and the duct went out as soon as one stood still.
-    const { early, walked } = paintsOf("ceiling", kind);
-    for (const paint of [early, walked, FOLLOWS]) {
+    // Each program that draws the ceiling is longer by it: the one at rest once lacked it, and the duct went out as soon as one stood still.
+    for (const paint of Object.values(paintsOf("ceiling", kind))) {
       const [all, less] = [PHOTO_FRAGMENT, without].map((text) => wordsInPlace(text, wordsOf(kind, paint)));
       expect(all - less, paint.join(" ")).toBeGreaterThan(100);
     }

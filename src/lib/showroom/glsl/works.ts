@@ -331,7 +331,7 @@ void barSeen(inout Face s, vec3 N, vec3 X, vec2 in_, vec3 V, float wide) {
     } else {
       // White paint chips off one frame here and there, and there once: a millimetre or two, a finger's breadth from one of its lower corners. One sees the grey primer, and only in the middle of it a little of
       // the wood.
-      float room = fract(17.0 * dot(texelFetch(uPieces, ivec2(0, 3), 0), vec4(1.0)));
+      float room = fract(17.0 * dot(texelFetch(uHung, ivec2(3, 0), 0), vec4(1.0)));
       if (${CHIPPED} && painted && !lip && vAt.y < 0.0 && lying == (used > 0.5) && (vAt.x > 0.0) == (figure > 0.5)) {
         float off = length(vec2(arris / 0.0011, ((lying ? in_.x : in_.y) - 0.014 - 0.02 * figure) / 0.0019)) + 0.7 * (uneven(vec2(along, run) * 700.0, 3.0) - 0.5), soft = 0.25 + 0.5 * wide / 0.0011;
         s.tone = mix(mix(s.tone, vec3(0.4, 0.34, 0.27), 0.6 * fine * (1.0 - smoothstep(0.35 - soft, 0.35 + soft, off))), 0.82 * s.tone, fine * smoothstep(0.35 - soft, 0.35 + soft, off) * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, off)));
@@ -381,7 +381,7 @@ float besideWorks(vec3 p, int works) {
   for (int j = 0; j < 3; j++) {
     int work = ((works >> (8 * j)) & 255) - 1;
     if (work < 0) break;
-    vec4 at = texelFetch(uPieces, ivec2(work, 3), 0), x = texelFetch(uPieces, ivec2(work, 4), 0), own = texelFetch(uPieces, ivec2(work, 6), 0);
+    vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0), own = texelFetch(uHung, ivec2(6, work), 0);
     vec2 q = vec2(dot(p.xz - at.xz, x.xy), p.y - at.y);
     float far = length(max(abs(q) - vec2(at.w, x.z), 0.0));
     left *= 1.0 - much * (exp(-far / 0.016) + 0.4 * exp(-far / 0.06));
