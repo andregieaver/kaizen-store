@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 
 import { clientAddress } from "@/lib/client-address";
+import { readJson } from "@/lib/read-json";
 import { isRequestAddress, type StockRequestReply } from "@/lib/stock-request-check";
 import { sameSite } from "@/lib/same-site";
 import { getCustomer } from "@/server/customers";
@@ -17,14 +18,9 @@ const reply = (body: StockRequestReply, status = 200) => Response.json(body, { s
 export async function POST(request: Request) {
   await connection();
   if (!sameSite(request)) return reply({ ok: false, error: "failed" }, 403);
-  let body: Record<string, unknown>;
-  try {
-    const text = await request.text();
-    if (text.length > 2_000) return reply({ ok: false, error: "failed" }, 413);
-    body = JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    return reply({ ok: false, error: "failed" }, 400);
-  }
+  const read = await readJson(request, 2_000);
+  if (!read.ok) return reply({ ok: false, error: "failed" }, read.status);
+  const body = (read.value ?? {}) as Record<string, unknown>;
   const { store, market, variant, email } = body;
   if (typeof store !== "string" || typeof market !== "string" || typeof variant !== "string" || !uuid.test(variant) || typeof email !== "string") {
     return reply({ ok: false, error: "failed" }, 400);
@@ -56,14 +52,9 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   await connection();
   if (!sameSite(request)) return reply({ ok: false, error: "failed" }, 403);
-  let body: Record<string, unknown>;
-  try {
-    const text = await request.text();
-    if (text.length > 2_000) return reply({ ok: false, error: "failed" }, 413);
-    body = JSON.parse(text) as Record<string, unknown>;
-  } catch {
-    return reply({ ok: false, error: "failed" }, 400);
-  }
+  const read = await readJson(request, 2_000);
+  if (!read.ok) return reply({ ok: false, error: "failed" }, read.status);
+  const body = (read.value ?? {}) as Record<string, unknown>;
   const { store, market, variant } = body;
   if (typeof store !== "string" || typeof market !== "string" || typeof variant !== "string" || !uuid.test(variant)) {
     return reply({ ok: false, error: "failed" }, 400);

@@ -1,6 +1,7 @@
 import { after, connection } from "next/server";
 
 import { clientAddress } from "@/lib/client-address";
+import { readJson } from "@/lib/read-json";
 import { recommendEvents } from "@/lib/recommendations-schema";
 import { visitorKey } from "@/server/chat-turns";
 import { noteFirstRequest } from "@/server/instance-start";
@@ -18,15 +19,9 @@ export async function POST(request: Request) {
   await connection();
   noteFirstRequest("beacon", after);
   if (!sameSite(request)) return new Response(null, { status: 403 });
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (text.length > 4_000) return new Response(null, { status: 413 });
-    body = JSON.parse(text);
-  } catch {
-    return new Response(null, { status: 400 });
-  }
-  const parsed = recommendEvents.safeParse(body);
+  const read = await readJson(request, 4_000);
+  if (!read.ok) return new Response(null, { status: read.status });
+  const parsed = recommendEvents.safeParse(read.value);
   if (!parsed.success) return new Response(null, { status: 400 });
   const store = await visitStoreOf(parsed.data.store);
   // A website (D178 step 5: the online shop off) shows no recommendations, so none are counted.

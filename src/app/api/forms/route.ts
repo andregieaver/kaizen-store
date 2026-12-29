@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { clientAddress } from "@/lib/client-address";
 import { FORM_FILE_QUESTIONS_MAX, FORM_FILES_BYTES } from "@/lib/form-files";
 import { formRequest } from "@/lib/forms-schema";
+import { readJson } from "@/lib/read-json";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
 import { totalTooBig, type SentFile } from "@/server/form-files";
@@ -34,9 +35,9 @@ export async function POST(request: Request) {
       }
       if (totalTooBig(Object.values(files))) return fail(413, "The files are too big.");
     } else {
-      const text = await request.text();
-      if (text.length > 40_000) return fail(413, "That is too long.");
-      body = JSON.parse(text);
+      const read = await readJson(request, 40_000);
+      if (!read.ok) return read.status === 413 ? fail(413, "That is too long.") : fail(400, "The form could not be read.");
+      body = read.value;
     }
   } catch {
     return fail(400, "The form could not be read.");

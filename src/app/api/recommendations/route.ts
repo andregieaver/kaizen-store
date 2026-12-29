@@ -1,10 +1,12 @@
 import { connection } from "next/server";
 
 import { clientAddress } from "@/lib/client-address";
+import { readJson } from "@/lib/read-json";
 import { recommendRequest } from "@/lib/recommendations-schema";
 import { visitorKey } from "@/server/chat-turns";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
+import { log } from "@/server/log";
 import { lockedOut } from "@/server/private-mode";
 import { recommendFor } from "@/server/recommend";
 import { takeRecommendRequest } from "@/server/recommend-events";
@@ -19,15 +21,9 @@ import { resolveSellingShop } from "@/server/shop";
 export async function POST(request: Request) {
   await connection();
   if (!sameSite(request)) return fail(403, "Recommendations are for the site's own pages.");
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (text.length > 8_000) return fail(413, "That request is too long.");
-    body = JSON.parse(text);
-  } catch {
-    return fail(400, "That request could not be read.");
-  }
-  const parsed = recommendRequest.safeParse(body);
+  const read = await readJson(request, 8_000);
+  if (!read.ok) return read.status === 413 ? fail(413, "That request is too long.") : fail(400, "That request could not be read.");
+  const parsed = recommendRequest.safeParse(read.value);
   if (!parsed.success) return fail(400, "That request could not be read.");
   // A website (D178 step 5: the online shop off) recommends nothing: the store is not there for this.
   const shop = await resolveSellingShop(parsed.data.store, parsed.data.market);
@@ -39,7 +35,7 @@ export async function POST(request: Request) {
     const { items, arm, placement } = await recommendFor(shop.store, shop.market, parsed.data);
     return Response.json({ items, arm, placement }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.warn(`[recommend] ${shop.store.slug}: ${error instanceof Error ? error.message : String(error)}`);
+    log("warn", "recommend.failed", { storeId: shop.store.id }, error);
     return fail(503, "Recommendations are not available just now.");
   }
 }

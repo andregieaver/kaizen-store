@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { docsPageAt } from "@/lib/docs-content";
 import { readDocsFeedback } from "@/lib/docs-feedback";
+import { readJson } from "@/lib/read-json";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
 import { docsIndex } from "@/server/docs";
@@ -19,15 +20,9 @@ export async function POST(request: Request) {
   await connection();
   if (!sameSite(request)) return fail(403, "Feedback comes from the docs' own pages only.");
   if (!(await takeBudget(null, "docs_feedback", budgetVisitor(request.headers)))) return fail(429, "Too many answers. Try again later.");
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (text.length > 8_000) return fail(413, "That is too long.");
-    body = JSON.parse(text);
-  } catch {
-    return fail(400, "The answer could not be read.");
-  }
-  const asked = readDocsFeedback(body);
+  const read = await readJson(request, 8_000);
+  if (!read.ok) return read.status === 413 ? fail(413, "That is too long.") : fail(400, "The answer could not be read.");
+  const asked = readDocsFeedback(read.value);
   if (!asked) return fail(400, "The answer could not be read.");
   try {
     if (asked.kind === "vote") {

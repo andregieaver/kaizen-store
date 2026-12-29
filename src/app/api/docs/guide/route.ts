@@ -4,6 +4,7 @@ import { clientAddress } from "@/lib/client-address";
 import { guideTurnInput } from "@/lib/docs-guide-schema";
 import { isGuideLang } from "@/lib/docs-guide-shape";
 import { platformText } from "@/lib/platform-text";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { aiFor } from "@/server/ai";
 import { getAccount, listStores } from "@/server/auth";
@@ -35,15 +36,9 @@ export async function GET(request: Request): Promise<Response> {
 export async function POST(request: Request): Promise<Response> {
   await connection();
   if (!sameSite(request)) return fail(403, "The guide takes messages from the docs' own pages only.");
-  let raw: unknown;
-  try {
-    const text = await request.text();
-    if (text.length > BODY_MAX) return fail(413, "That message is too long.");
-    raw = JSON.parse(text);
-  } catch {
-    return fail(400, "The guide could not read that message.");
-  }
-  const input = guideTurnInput.safeParse(raw);
+  const read = await readJson(request, BODY_MAX);
+  if (!read.ok) return read.status === 413 ? fail(413, "That message is too long.") : fail(400, "The guide could not read that message.");
+  const input = guideTurnInput.safeParse(read.value);
   if (!input.success) return fail(400, "The guide could not read that message.");
   const words = platformText(input.data.lang).docs.guide;
   const visitor = budgetVisitor(request.headers);
