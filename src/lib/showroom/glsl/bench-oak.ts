@@ -2,7 +2,7 @@
 
 import { CORNERS, TIMBER } from "../bench-oak";
 import { OAK_BENCH } from "../solid";
-import { ABOUT, BEGUN, ENDED, TURNED } from "./bench";
+import { ABOUT, BEGUN, TURNED } from "./bench";
 import { f, id } from "./words";
 
 const three = (v: readonly number[]) => `vec3(${v.map(f).join(", ")})`;
@@ -142,10 +142,12 @@ void main() {${BEGUN}
   float w, most = 5.0 * uUsual;
   vec3 h = facet(V, faces, rough, r, w);
   d = reflect(-V, h);
-  if (dot(d, faces) > 0.0) sum += fresnel(f0, max(dot(V, h), 0.0)) * w * open * roomAlong(p, d, wide, rough, sheen(V, d, faces, rough * rough, 1.0), most);
+  if (dot(d, faces) > 0.0) sum += fresnel(f0, max(dot(V, h), 0.0)) * w * open * roomAlong(p, d, wide, rough, sheen(V, d, faces, rough * rough, 1.0), most, turn);
   sum += held(gleam(p, V, faces, clamp(rough, 0.05, 0.36), f0, fract(r.yx + 0.29)), most) * open;
   sum += roofGleam(p, V, faces, rough, f0, fract(turn + 0.41)) * open;
 #else
   sum += roundSeen(p, d + 0.14 * faces, 1.0, 0.62 * min(L, vec3(uUsual)), 0.0) * open * sends(f0, rough, clamp(dot(faces, V), 0.0, 1.0));
   sum += gleams(p, V, faces, clamp(rough, 0.1, 0.36), f0, wide) * open;
-#endif${ENDED}`;
+#endif
+  outColor = vec4(pressed(clamp(sum, vec3(0.0), vec3(200.0))), 0.0);
+}`;

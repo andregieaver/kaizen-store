@@ -138,7 +138,7 @@ float insideOf(Met met, int stuff, int work, vec3 q, vec3 d, float one, out vec3
   // The cut edge of a work's card, or the lip of its frame, may be thinner than a dot. Those few rays that met it made a white dot each along the picture's edge, or a dark one. So its dot
   // is shared with what lies further in, as the dots beside it are, and stands in the light of that.
   thin = w < 1.0 && work >= 0;
-  if (thin) side = dot(way, texelFetch(uPieces, ivec2(work, 3), 0).xyz - q);
+  if (thin) side = dot(way, texelFetch(uHung, ivec2(3, work), 0).xyz - q);
 #endif
   float off = (side < 0.0 ? at : 1.0 - at) * w;
   way *= sign(side) * one / (up ? slant.y : slant.x);
@@ -248,7 +248,7 @@ vec3 wornAt(vec2 p, float off) {
 // pictures side by side, like the strokes of a brush; did each throw its own dice, it would be grain.
 Plate mirrorAt(int mirror, vec3 p, vec3 v, vec3 n, vec2 foot, vec2 r) {
   bool rest = uRest > 0.5;
-  r = fract(alike(uFrame) + 0.25 * mod(floor(AT_DOT), 4.0) + 0.04 * r);
+  r = fract(alike(uFrame) + 0.25 * mod(floor(gl_FragCoord.xy), 4.0) + 0.04 * r);
   float c = clamp(dot(v, n), 0.03, 1.0), clear = clearIn(foot);
   vec2 lean = slopeOf(mirror, p.xz, clear);
   Plate made = Plate(n, vec3(1.0), vec3(0.0), 0.0, ROUGH_CEILING);

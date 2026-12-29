@@ -8,8 +8,7 @@ import * as THREE from "three";
 interface Program { program: WebGLProgram | undefined; isReady(): boolean; getUniforms(): unknown; getAttributes(): unknown }
 /** What is needed of three.js's renderer. */
 export type Maker = Pick<THREE.WebGLRenderer, "compile" | "extensions" | "getContext"> & { properties: { get(material: THREE.Material): unknown } };
-/** Whether the browser can say when a program is done. */
-export const tells = (renderer: Pick<Maker, "extensions">) => renderer.extensions.has("KHR_parallel_shader_compile");
+const tells = (renderer: Maker) => renderer.extensions.has("KHR_parallel_shader_compile");
 
 /** Milliseconds between two looks at what is in the making. */
 const LOOK = 20;
@@ -168,12 +167,8 @@ export function kitsOf<Kind extends object>(programs: Pick<Programs, "make">, pa
       const name = `${nameOf(kind)} ${lot}`;
       const there = held.get(name);
       if (there) return there;
-      const all = parts(kind, lot), wants = () => wanted === nameOf(kind);
-      // To use a program for the first time takes one of the browser's makers too. With all of them at the long ones by then, the look had to wait for those: for fourteen seconds, in a passage lined with
-      // lacquer. So until its first lot is used one of the walk's is made beside it, the last, which is mostly the longest, and no more.
-      const before = lot === 1 || lot === 2 ? held.get(`${nameOf(kind)} 0`) : undefined, beside = lot === 1 ? all.length - 1 : all.length;
-      const parted = before && [programs.make(all.slice(beside), wants), before.then(() => programs.make(all.slice(0, beside), wants))];
-      const coming = (parted ? Promise.all(parted).then((made) => made.every(Boolean)) : programs.make(all, wants)).then(async (made) => {
+      const all = parts(kind, lot);
+      const coming = programs.make(all, () => wanted === nameOf(kind)).then(async (made) => {
         for (const one of made ? all : []) await use(one, lot);
         return made;
       });

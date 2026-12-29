@@ -63,7 +63,7 @@ float offWall(float right, int work) { return ${f(STANDS.off)} * exp(${f(STANDS.
 
 // How much of a lamp at a is seen from p past a work: past its frame and its plaque, or, from inside its frame (own), past the edge of that.
 float past(vec3 p, vec3 a, int work, bool own, float wide) {
-  vec4 at = texelFetch(uPieces, ivec2(work, 3), 0), x = texelFetch(uPieces, ivec2(work, 4), 0), z = texelFetch(uPieces, ivec2(work, 5), 0);
+  vec4 at = texelFetch(uHung, ivec2(3, work), 0), x = texelFetch(uHung, ivec2(4, work), 0), z = texelFetch(uHung, ivec2(5, work), 0);
   vec3 X = vec3(x.x, 0.0, x.y), Z = vec3(-x.y, 0.0, x.x);
   p -= at.xyz;
   a -= at.xyz;
@@ -90,7 +90,7 @@ float past(vec3 p, vec3 a, int work, bool own, float wide) {
   }
   if (p.z < ${f(BOARD / 2)}) {
     // A label is so thin that its outline, moved as far aside as light goes on its way past its face, is as good as its whole shadow: what the slant at two corners lacks is a millimetre or two.
-    vec4 card = texelFetch(uPieces, ivec2(work, 6), 0);
+    vec4 card = texelFetch(uHung, ivec2(6, work), 0);
     float up = offWall(p.x - card.x, work);
     seen *= 1.0 - edge(within(p.xy - card.xy + way * up, card.zw), lamp * up + least);
   }
@@ -108,12 +108,12 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
   for (int k = 0; k < 9; k++) {
     int i = ((list[k / 3] >> (8 * (k % 3))) & 255) - 1;
     if (i < 0) break;
-    vec4 at = texelFetch(uPieces, ivec2(i, 0), 0);
+    vec4 at = texelFetch(uHung, ivec2(0, i), 0);
     vec3 d = at.xyz - p;
     float far2 = dot(d, d), far = sqrt(far2), facing = dot(n, d);
     if (facing <= 0.0) continue;
     d /= far;
-    vec4 aim = texelFetch(uPieces, ivec2(i, 1), 0), side = texelFetch(uPieces, ivec2(i, 2), 0);
+    vec4 aim = texelFetch(uHung, ivec2(1, i), 0), side = texelFetch(uHung, ivec2(2, i), 0);
     float z = -dot(d, aim.xyz);
     if (z < 0.1) continue;
     vec2 q = vec2(dot(d, side.xyz) / aim.w, dot(d, cross(side.xyz, aim.xyz)) / side.w) / z;
@@ -122,9 +122,9 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     much *= pastDoor(p, n, d, wide);
     // Hardly ever does one lamp alone light a work: a fifth comes from the next one on the rail, whose shadow lies over the first, fainter and further to one side.
     // And no shadow is black: a little light comes from the glass's own dust and the lit inside of the tube.
-    vec4 apart = texelFetch(uPieces, ivec2(i, ${7 + RINGS.all}), 0), glass = texelFetch(uPieces, ivec2(i, ${8 + RINGS.all}), 0);
+    vec4 apart = texelFetch(uHung, ivec2(${7 + RINGS.all}, i), 0), glass = texelFetch(uHung, ivec2(${8 + RINGS.all}, i), 0);
     // Past a beam under the ceiling its light comes down at a slant: what lies over that is in the beam's shade (breaks.ts, shadeOf).
-    much *= 1.0 - smoothstep(0.0, 0.1, dot(d, texelFetch(uPieces, ivec2(i, ${10 + RINGS.all}), 0).xyz));
+    much *= 1.0 - smoothstep(0.0, 0.1, dot(d, texelFetch(uHung, ivec2(${10 + RINGS.all}, i), 0).xyz));
     float seen = 0.0;
     for (int j = 0; j < 6; j++) {
       int work = ((list.w >> (8 * (j >> 1))) & 255) - 1;
@@ -137,7 +137,7 @@ vec3 spotsAt(vec3 p, vec3 n, vec4 near, int own, float wide, vec3 v, float rough
     // What its lens makes of the beam (straight.ts, lensOf): its hottest place lies a little beside the middle, on each lamp another way, and its rings with it.
     vec2 o = q - glass.xy;
     float out_ = ${f(RINGS.each)} * length(o), k_ = min(floor(out_), ${f(RINGS.all - 1)}), turn = atan(o.y, o.x);
-    vec4 lens = texelFetch(uPieces, ivec2(i, 7 + int(k_)), 0);
+    vec4 lens = texelFetch(uHung, ivec2(7 + int(k_), i), 0);
     out_ = min(out_ - k_, 1.0);
     // And streaks lie over it where one facet of its reflector throws more than the next: none in the middle, and wider further out.
     much *= (((lens.x * out_ + lens.y) * out_ + lens.z) * out_ + lens.w) * (1.0 + glass.z * (sin(5.0 * turn + odd) + sin(8.0 * turn + 2.0 * odd)) * ring / (0.6 + ring + 0.1 * ring * ring));

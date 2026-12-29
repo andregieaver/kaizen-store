@@ -10,8 +10,6 @@ interface Look {
   leads: () => boolean;
   first: Promise<unknown>;
   state: { mirrored: number };
-  /** Whether programs of it are still being made. */
-  making: boolean;
   /** Whether the graphics card has the store's name back, which was cut for this look. */
   freed: boolean;
   /** Its light has come, then its programs are made, and then all is there that it is drawn with. */
@@ -30,10 +28,10 @@ vi.mock("./photo", () => ({
     const state = { mirrored: 0 };
     let [known, linked, ready] = [() => {}, () => {}, () => {}];
     const look = { known: new Promise<void>((yes) => (known = yes)), quick: Promise.resolve(device.quick), linked: new Promise<void>((yes) => (linked = yes)), ready: new Promise<void>((yes) => (ready = yes)), fits: () => device.fits, waits: () => device.waits, state: () => state };
-    const made: Look = { leads, first, state, making: false, freed: false, known, linked, ready };
+    const made: Look = { leads, first, state, freed: false, known, linked, ready };
     device.looks.push(made);
     const build = ({ decals }: { decals: { map: THREE.Texture }[] }) => decals.forEach(({ map }) => map.addEventListener("dispose", () => (made.freed = true)));
-    return { ...look, ...Object.fromEntries(["wear", "paint", "dispose", "picture", "tried"].map((name) => [name, () => undefined])), build, making: () => made.making };
+    return { ...look, ...Object.fromEntries(["wear", "paint", "dispose", "picture", "tried"].map((name) => [name, () => undefined])), build };
   },
 }));
 
@@ -329,11 +327,7 @@ describe("how long a device takes over the photoreal look", () => {
     expect(photo.untimed()).toBe(false);
     one.state.mirrored = 0.6;
     expect(photo.untimed()).toBe(false);
-    // The programs of the pictures at rest are made by the processors that draw the room, too: beside them it would seem slower than it is, for the whole visit.
     one.state.mirrored = 1;
-    one.making = true;
-    expect(photo.untimed()).toBe(false);
-    one.making = false;
     expect(photo.untimed()).toBe(true);
     photo.timed(false);
     expect(photo.untimed()).toBe(false);
