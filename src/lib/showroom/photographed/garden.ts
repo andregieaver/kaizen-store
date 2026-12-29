@@ -11,7 +11,7 @@ import type { HangingPlan } from "../hanging";
 import type { MoodKey, Triple } from "../options";
 import { createEaves } from "./eaves";
 import { DRIFTS, EDGE, FALLEN, GLASS, HOUSE, OUTDOORS_OF } from "./outdoors";
-import { HELD, KEEPS, paneOf } from "./pane";
+import { HELD, paneOf } from "./pane";
 import { type PhotographedKey, PLACES } from "./places";
 import { createTerrace } from "./terrace";
 import { type GardenView, outOfGarden, viewsOf } from "./views";
@@ -231,9 +231,7 @@ const AFAR = /* glsl */ `
 uniform samplerCube uSeen;
 varying vec3 vWay;
 void main() {
-  // Its colours are made stronger for mirrors, which take that off again (pane.ts); behind the glass itself the lawn would be a poisonous green.
-  vec3 c = textureCube(uSeen, vWay).rgb;
-  gl_FragColor = vec4(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, ${KEEPS.toFixed(2)}), 1.0);
+  gl_FragColor = vec4(textureCube(uSeen, vWay).rgb, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;

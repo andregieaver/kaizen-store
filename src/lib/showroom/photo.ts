@@ -45,7 +45,6 @@ import type { Group, Kind, Words } from "./photo-kinds";
 import { asSeen, amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SCANNED, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
-import { softly } from "./softly";
 import { ample, thisDevice } from "./sharpness";
 import * as S from "./photo-shaders";
 import { roofSky, strays, straysIn, sunBy } from "./photo-sky";
@@ -122,6 +121,16 @@ const PACKED = { format: THREE.RGBAIntegerFormat, type: THREE.UnsignedIntType, m
 /** What the room mirrors comes into its picture within so many milliseconds, and the look itself over the ordinary one. */
 const COMES = 330;
 const TURNS = 500;
+/** What comes in softly: a share that goes from nothing to one over so many milliseconds as it is asked for, once a picture. No picture takes more than 50 of them, for the first drawn with new programs may take long. */
+const softly = (time: number) => {
+  let [share, at] = [0, Infinity];
+  return () => {
+    const now = performance.now();
+    share = Math.min(1, share + Math.min(50, Math.max(0, now - at)) / time);
+    at = now;
+    return share * share * (3 - 2 * share);
+  };
+};
 
 /** Where on the sheet of labels one of them lies: its left and its foot, and how much of it is its. */
 const labelAt = ({ u0, u1, v0, v1 }: PlaqueCell): [number, number, number, number] => [u0, v0, u1 - u0, v1 - v0];
