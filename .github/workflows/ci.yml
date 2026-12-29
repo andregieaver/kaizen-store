@@ -46,7 +46,9 @@ jobs:
   static:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A changed lockfile empties lint's cache: lint 4 min 16 s (4 s warm), the type check 4.5 and the whole suite 8.5 to 11 passed 20 minutes
+    # with no test failing (run 52437574463, 29 December 2026).
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
