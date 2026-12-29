@@ -244,6 +244,9 @@ void main() {
  */
 const SEEN = 512, SEEN_AT: Triple = [GLASS.x + 0.4, 1.5, 0], ROUND_AT: Triple = [GLASS.x - 0.8, 1.5, GLASS.z + 0.4];
 
+/** An eye this high, in metres, is none in the room but the one behind a mirror ceiling. */
+const ABOVE = 3;
+
 /** Which half of such a side, 0 the left and 1 the right, looks to the east: three's cameras for a cube see everything the wrong way round, so it is the one their own right does not point to. */
 export const eastHalf = (from: THREE.Camera): 0 | 1 => (from.matrixWorld.elements[0] < 0 ? 1 : 0);
 
@@ -309,6 +312,8 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
   const eye = new THREE.PerspectiveCamera(), into = new THREE.Matrix4();
   eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false;
   let there = false, gone = false;
+  /** The lawn for whoever looks at it from above, once a mirror ceiling has asked for it: the camera stood on the lawn, and what it saw at a flat slant is drawn out fourfold from up there. */
+  let lawnAbove: THREE.Mesh | null = null, askAbove: (() => Promise<void>) | null = null;
   const ready = (async () => {
     // The small one of the photograph first: it is there soonest, and by the time the room has opened the fine one is as well.
     const [colour, behind, mattes, shape] = await Promise.all([picture(`${base}small/colour.webp`), picture("behind.webp"), picture("mattes.webp", false, false), fetch(`${base}shape.bin`).then((answer) => answer.arrayBuffer())]);
@@ -338,7 +343,17 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     }
     add(goesOn(U.uEye.value), 0);
     // It belongs to the house, and lies where the glass is: it is not turned with the garden.
-    for (const mesh of await createTerrace(day, base, U, keep, picture)) scene.add(mesh);
+    const terrace = await createTerrace(day, base, U, keep, picture);
+    for (const mesh of terrace.things) scene.add(mesh);
+    askAbove = async () => {
+      const mesh = await terrace.above();
+      mesh.visible = false;
+      await renderer.compileAsync(new THREE.Scene().add(mesh), eye);
+      if (gone) return;
+      scene.add((lawnAbove = mesh));
+      setup.onPicture?.();
+      setup.onChange();
+    };
     for (const mesh of createEaves(day, place.eaves, { uUp: U.uUp_ }, keep)) scene.add(mesh);
     // Its programs are made before anybody waits for them.
     await Promise.all([renderer.compileAsync(scene, eye), renderer.compileAsync(new THREE.Scene().add(new THREE.Mesh(keep(new THREE.PlaneGeometry(2, 2)), pane.material)), eye)]);
@@ -385,6 +400,12 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     renderer.clear();
     renderer.setClearColor(was, alpha);
     renderer.autoClear = false;
+    const above = eye.matrixWorld.elements[13] > ABOVE;
+    if (above && askAbove) {
+      void askAbove().catch(() => undefined); // it goes on with the photograph
+      askAbove = null;
+    }
+    if (lawnAbove) lawnAbove.visible = above;
     renderer.render(scene, eye);
     renderer.autoClear = clears;
   }
