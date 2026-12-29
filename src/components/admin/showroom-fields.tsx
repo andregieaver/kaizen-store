@@ -42,7 +42,6 @@ import {
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
   SHOWROOM_ROOFS,
-  SHOWROOM_OUTSIDE_USUAL,
   SHOWROOM_OUTSIDES,
   SHOWROOM_SEASONS,
   SHOWROOM_SIDE_CM,
@@ -648,7 +647,7 @@ function Fields({ block, grid, w, onChange }: { block: ShowroomBlock; grid: Grid
             {SHOWROOM_GLASS.some((glass) => look[glass]) && (
               <div className="flex flex-col gap-2">
                 {look.photo && (
-                  <Choices legend={w.outside} options={SHOWROOM_OUTSIDES.map((value) => ({ value, label: w.outsides[value] }))} value={look.outside ?? SHOWROOM_OUTSIDE_USUAL} onChange={(value) => setLook({ outside: value === SHOWROOM_OUTSIDE_USUAL ? undefined : value })} />
+                  <Choices legend={w.outside} options={SHOWROOM_OUTSIDES.map((value) => ({ value, label: w.outsides[value] }))} value={look.outside ?? "drawn"} onChange={(value) => setLook({ outside: value === "drawn" ? undefined : value })} />
                 )}
                 <p className="text-xs text-muted">{look.photo ? w.outsideHint : w.outsideOff}</p>
               </div>
