@@ -93,16 +93,14 @@ export function covedOf(pieces: readonly DrawnPiece[]): DrawnPiece[] {
 
 /**
  * What a visitor sees the room in while they walk: in a mirror, or in what is only so smooth that it shows more than the light around it. From
- * each dot of it goes a ray, and the programs that follow one take Direct3D's compiler ten times as long as the others. "day": matt paint has them
- * by day alone, and in the pictures at rest alone (`sought` in `photo-shaders.ts`).
+ * each dot of it goes a ray, and the programs that follow one take Direct3D's compiler ten times as long as the others.
  */
-export type Rays = Partial<Record<Group, "mirror" | "shine" | "day">>;
+export type Rays = Partial<Record<Group, "mirror" | "shine">>;
 /** Paint that is smoother than this can shine as if it were wet somewhere: it is nowhere quite as rough as it is on the whole (`glsl/paint.ts`). */
 const SHINES = 0.47;
 export function raysIn(options: RoomOptions): Rays {
   const { wall, ceiling, floor } = madeOf(options);
-  const day = photoLook(options).sun[1] > 0;
-  const rays: Rays = { shiny: "mirror", ...(day ? { walls: "day", ceiling: "day" } : {}) };
+  const rays: Rays = { shiny: "mirror" };
   // The ledge under the ceiling and the sides of the roof's wells are drawn with the walls, and painted as the ceiling is.
   if (Math.min(wall.rough, ceiling.rough) < SHINES) rays.walls = "shine";
   if (options.ceiling === "mirror") rays.ceiling = "mirror";
@@ -110,7 +108,7 @@ export function raysIn(options: RoomOptions): Rays {
   if (FLOORS[options.floor].mirror) rays.floor = "mirror";
   else if (floor.rough < DULL_FROM) rays.floor = "shine";
   // By day the glass in the roof is brighter than all it could mirror.
-  if (!day) rays.pane = "mirror";
+  if (photoLook(options).sun[1] <= 0) rays.pane = "mirror";
   if (options.surface !== "canvas" && (FRAMES[options.frames].bar > 0 || options.workFrames.some((_, i) => frameFor(options, i).bar > 0))) rays.glazed = "mirror";
   return rays;
 }
@@ -124,7 +122,8 @@ type Paint = readonly string[];
  * What a group is drawn with: `walked` on a walk, `early` until that is made, `still` at rest. With all that is `early` the look comes on, so it
  * is another only where a much shorter program can show the group without what is mirrored in it. A mirror ceiling has none: it is half the
  * room, and the look waits for it. A mirror floor blurs what it shows by how far off that is, so on a walk it has it from the small picture
- * that a dull floor has its own from, and follows no rays itself (`DULL`).
+ * that a dull floor has its own from, and follows no rays itself (`DULL`). At rest each group only writes down what is
+ * seen, and one more program follows the rays for all of them (`glsl/noted.ts`).
  */
 export function paintsOf(group: Group, { words, rays }: Kind): Record<"early" | "walked" | "still", Paint> {
   const own = OWN[group];
@@ -133,10 +132,14 @@ export function paintsOf(group: Group, { words, rays }: Kind): Record<"early" | 
   const [matt, sent] = [[own, ...part, "MATT"], rays[group] === "mirror" && own !== "WORK" ? ["GLOSS"] : [own, ...part]];
   return {
     early: rays[group] === "mirror" && group === "ceiling" ? sent : matt,
-    walked: rays[group] && rays[group] !== "day" && !(rays[group] === "mirror" && group === "floor") ? sent : matt,
-    still: own === "WORK" ? [own, ...part, "STILL"] : own === "WALLS" && rays[group] !== "mirror" ? [own, "STILL", ...(rays[group] ? [] : ["MATT"])] : ["STILL"],
+    walked: rays[group] && !(rays[group] === "mirror" && group === "floor") ? sent : matt,
+    still: [...(rays[group] === "mirror" && group === "ceiling" ? ["GLOSS"] : [own, ...part]), ...NOTES],
   };
 }
+/** At rest: a program that writes down what is seen. */
+export const NOTES: Paint = ["STILL", "NOTES"];
+/** And the one that follows the rays of such a picture, whatever they start from. */
+export const FOLLOWS: Paint = ["STILL", "FOLLOWS"];
 /** The word that says what of a room a program draws (`photo-shaders.ts`). */
 const OWN: Record<Group, "WALLS" | "GROUND" | "THINGS" | "WORK"> = { walls: "WALLS", ceiling: "WALLS", floor: "GROUND", things: "THINGS", pane: "THINGS", shiny: "THINGS", glazed: "WORK", rest: "WORK" };
 export const wordsOf = ({ words }: Kind, paint: readonly string[]): Words => ({ ...words, ...Object.fromEntries(paint.map((word) => [word, 1])) });
@@ -150,5 +153,6 @@ export function lotsOf(kind: Kind, groups: readonly Group[]): Words[][] {
   const dull = kind.rays.floor === "shine" ? [] : [["DULL"]];
   const made = new Set<string>();
   const fresh = (paint: Paint) => !made.has(paint.join()) && Boolean(made.add(paint.join()));
-  return [paints.map(({ early }) => early), [...dull, ...paints.map(({ walked }) => walked)], paints.map(({ still }) => still)].map((lot) => lot.filter(fresh).map((paint) => wordsOf(kind, paint)));
+  // Of each lot the longest first: so whichever maker is done first has the short ones left, and all are there the sooner.
+  return [paints.map(({ early }) => early), [...paints.map(({ walked }) => walked), ...dull], [FOLLOWS, ...paints.map(({ still }) => still)]].map((lot) => lot.filter(fresh).map((paint) => wordsOf(kind, paint)));
 }

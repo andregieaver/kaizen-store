@@ -1,15 +1,15 @@
-// The room as a graphics card can ask it "what lies that way?" (D1080): its pieces sorted into boxes within boxes, written into two small
-// pictures of numbers that the photoreal look's shader reads (`photo-shaders.ts`). A ray opens only the boxes it goes through, so a
+// The room as a graphics card can ask it "what lies that way?" (D1080): its pieces sorted into boxes within boxes, written into a small
+// picture of numbers that the photoreal look's shader reads (`photo-shaders.ts`). A ray opens only the boxes it goes through, so a
 // reflection asks after a dozen of the room's two thousand pieces. Pure arithmetic, no three.js.
 
 import { cross, dot, long, SLAT, SLOT, STUFFS, times } from "./solid";
 import type { LitRoom, Piece } from "./light-map";
 import type { Triple } from "./options";
 import { PARTS, slatsAmong, slatsIn } from "./slats";
-import { lightPlace } from "./straight";
+import { HUNG_DOTS, lightPlace } from "./straight";
 import type { DrawnPiece } from "./straight";
 
-/** How wide both pictures are, in dots. */
+/** How wide the picture is, in dots. */
 export const RAY_WIDTH = 1024;
 /** Dots a box takes, and a piece. */
 export const BOX_DOTS = 2;
@@ -24,6 +24,8 @@ export interface Rays {
   pieces: Float32Array<ArrayBuffer>;
   boxRows: number;
   pieceRows: number;
+  /** Where each of the pieces lies among them, for they are sorted. */
+  places: Int32Array;
   /** How deep the boxes lie in one another. */
   deep: number;
 }
@@ -36,7 +38,7 @@ export function measuring(piece: Pick<Piece, "u" | "v">): [Triple, Triple] {
   return [times(cross(piece.v, n), 1 / nn), times(cross(n, piece.u), 1 / nn)];
 }
 
-interface Held { piece: DrawnPiece; low: Triple; high: Triple; middle: Triple }
+interface Held { piece: DrawnPiece; i: number; low: Triple; high: Triple; middle: Triple }
 const empty = (): [Triple, Triple] => [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]];
 function widen(box: [Triple, Triple], low: Triple, high: Triple) {
   for (let i = 0; i < 3; i += 1) {
@@ -49,15 +51,20 @@ function outside([low, high]: [Triple, Triple]) {
   return x < 0 ? 0 : x * y + y * z + z * x;
 }
 
+/** Of a tint one is so many steps. */
+export const TINTS = 511;
+/** The colour that gold or metal mirrors in, in the number that tells whether a piece is a rectangle: how much of the red and of the blue there is beside the green, ten bits each above that one. */
+export const tinted = ([r, g, b]: Triple): number => 2 * Math.round(Math.min(2, r / g) * TINTS) + 2048 * Math.round(Math.min(2, b / g) * TINTS);
+
 /** The pieces a ray can meet, sorted. */
 export function raysOf(pieces: readonly DrawnPiece[]): Rays {
-  const held = pieces.map((piece): Held => {
+  const held = pieces.map((piece, i): Held => {
     const box = empty();
     for (const [s, t] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
       const at = [0, 1, 2].map((i) => piece.o[i] + piece.u[i] * s + piece.v[i] * t) as Triple;
       widen(box, at, at);
     }
-    return { piece, low: box[0], high: box[1], middle: [0, 1, 2].map((i) => (box[0][i] + box[1][i]) / 2) as Triple };
+    return { piece, i, low: box[0], high: box[1], middle: [0, 1, 2].map((i) => (box[0][i] + box[1][i]) / 2) as Triple };
   });
   const boxes: number[][] = [[]];
   const order: Held[] = [];
@@ -123,11 +130,12 @@ export function raysOf(pieces: readonly DrawnPiece[]): Rays {
   // A piece's dots lie in one row.
   const across = Math.floor(RAY_WIDTH / PIECE_DOTS);
   const pieceRows = Math.max(1, Math.ceil(order.length / across));
-  const made: Rays = { boxes: new Float32Array(boxRows * RAY_WIDTH * 4), pieces: new Float32Array(pieceRows * RAY_WIDTH * 4), boxRows, pieceRows, deep };
+  const made: Rays = { boxes: new Float32Array(boxRows * RAY_WIDTH * 4), pieces: new Float32Array(pieceRows * RAY_WIDTH * 4), boxRows, pieceRows, places: new Int32Array(order.length), deep };
   made.boxes.set(boxes.flat());
-  order.forEach(({ piece }, i) => {
+  order.forEach(({ piece, i: first }, i) => {
     const [s, t] = measuring(piece);
-    made.pieces.set([...piece.o, STUFFS.indexOf(piece.stuff) + 64 * (piece.work + 1), ...s, piece.hole, ...t, piece.rect ? 1 : 0, ...piece.at, ...piece.lit, ...piece.near], (Math.floor(i / across) * RAY_WIDTH + (i % across) * PIECE_DOTS) * 4);
+    made.places[first] = i;
+    made.pieces.set([...piece.o, STUFFS.indexOf(piece.stuff) + 64 * (piece.work + 1), ...s, piece.hole, ...t, (piece.rect ? 1 : 0) + (piece.tint ?? 0), ...piece.at, ...piece.lit, ...piece.near], (Math.floor(i / across) * RAY_WIDTH + (i % across) * PIECE_DOTS) * 4);
   });
   return made;
 }
@@ -174,4 +182,20 @@ export function farSlats(room: Pick<LitRoom, "pieces" | "size">): FarSlats | nul
   // The first of all is a jamb, broader than the slats, and stands before them: so what these have in common is told by the second.
   const { o, u, v } = oak[PARTS];
   return { values, count, first: o[2] + (u[2] + v[2]) / 2 - SLAT.wide - SLAT.gap, half: -o[0], high: Math.max(o[1], o[1] + u[1] + v[1]) - SLOT.top };
+}
+
+/** The rows of the picture of numbers: first those with a column for each lamp and the work it lights (`hungNumbers`), then those with one for each slat of the passage, the boxes, and the pieces. */
+export const SLAT_ROW = HUNG_DOTS;
+export const BOX_ROW = SLAT_ROW + FAR_ROWS;
+/**
+ * All that is told in numbers is one picture. A graphics card has places for sixteen in a program, and a room with a garden, a mirror and slats in its passage has use for each of them:
+ * with three pictures of numbers the program that follows the rays at rest asked for seventeen, and no phone and no Mac makes such a one.
+ */
+export function numbersOf(hung: Float32Array, slats: FarSlats | null, rays: Rays): Float32Array<ArrayBuffer> {
+  const values = new Float32Array((BOX_ROW + rays.boxRows + rays.pieceRows) * RAY_WIDTH * 4);
+  for (let i = 0; i < hung.length; i += 4) values.set(hung.subarray(i, i + 4), ((i / 4) % HUNG_DOTS) * RAY_WIDTH * 4 + Math.floor(i / 4 / HUNG_DOTS) * 4);
+  if (slats) for (let row = 0; row < FAR_ROWS; row += 1) values.set(slats.values.subarray(row * slats.count * 4, (row + 1) * slats.count * 4), (SLAT_ROW + row) * RAY_WIDTH * 4);
+  values.set(rays.boxes, BOX_ROW * RAY_WIDTH * 4);
+  values.set(rays.pieces, (BOX_ROW + rays.boxRows) * RAY_WIDTH * 4);
+  return values;
 }
