@@ -8,10 +8,11 @@ import * as THREE from "three";
 import type { Garden, GardenSetup } from "../garden";
 import { before } from "../mirrored-eye";
 import type { HangingPlan } from "../hanging";
-import type { MoodKey, Triple } from "../options";
+import type { MoodKey } from "../options";
+import { afar, ROUND_AT, SEEN, SEEN_AT } from "./afar";
 import { createEaves } from "./eaves";
 import { DRIFTS, EDGE, FALLEN, GLASS, HOUSE, OUTDOORS_OF } from "./outdoors";
-import { HELD, KEEPS, paneOf } from "./pane";
+import { HELD, paneOf } from "./pane";
 import { type PhotographedKey, PLACES } from "./places";
 import { createTerrace } from "./terrace";
 import { type GardenView, outOfGarden, viewsOf } from "./views";
@@ -224,30 +225,10 @@ export interface Photographed extends Garden {
 }
 export const isPhotographed = (garden: Garden): garden is Photographed => "behind" in garden;
 
-const AFAR_VERTEX = /* glsl */ `
-varying vec3 vWay;
-void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-const AFAR = /* glsl */ `
-uniform samplerCube uSeen;
-varying vec3 vWay;
-void main() {
-  // Its colours are made stronger for mirrors, which take that off again (pane.ts); behind the glass itself the lawn would be a poisonous green.
-  vec3 c = textureCube(uSeen, vWay).rgb;
-  gl_FragColor = vec4(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, ${KEEPS.toFixed(2)}), 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-}`;
-
-/**
- * How long a side of its picture of itself is, in dots, and where that is taken: so far outside the glass, so high. The side past an end wall is taken from before the corner's own pane there: from
- * the middle of the window wall one looks along the house, into the shade under the court's limes, and black lacquer showed the blinds of a bright corner window with black gaps.
- */
-const SEEN = 512, SEEN_AT: Triple = [GLASS.x + 0.4, 1.5, 0], ROUND_AT: Triple = [GLASS.x - 0.8, 1.5, GLASS.z + 0.4];
-
 /** An eye this high, in metres, is none in the room but the one behind a mirror ceiling. */
 const ABOVE = 3;
 
-/** Which half of such a side, 0 the left and 1 the right, looks to the east: three's cameras for a cube see everything the wrong way round, so it is the one their own right does not point to. */
+/** Which half of a side past an end wall, 0 the left and 1 the right, looks to the east: three's cameras for a cube see everything the wrong way round, so it is the one their own right does not point to. */
 export const eastHalf = (from: THREE.Camera): 0 | 1 => (from.matrixWorld.elements[0] < 0 ? 1 : 0);
 
 export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey, setup: Pick<GardenSetup, "base" | "mood" | "onChange" | "onPicture"> & { inside: Pick<GardenSetup["inside"], "seen" | "seenAt"> }): Photographed {
@@ -424,7 +405,6 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     whole.frustumCulled = false;
     round.position.set(...outOfGarden(views[0], SEEN_AT));
     round.updateMatrixWorld(true);
-    hung.position.copy(round.position);
     round.coordinateSystem = renderer.coordinateSystem;
     round.updateCoordinateSystem();
     const best = (...asked: ((view: GardenView) => boolean)[]) => asked.map((one) => views.find(one)).find(Boolean) ?? views[0];
@@ -463,17 +443,13 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
   }
 
   // While the photoreal look is still on its way the ordinary one draws the room: it has that same picture for a garden, hung round the house, which is coarse and there at once.
-  const afar = new THREE.Group();
-  const hung = new THREE.Mesh(keep(new THREE.SphereGeometry(200, 24, 16)), keep(new THREE.ShaderMaterial({ vertexShader: AFAR_VERTEX, fragmentShader: AFAR, uniforms: { uSeen: { value: seen.texture } }, side: THREE.BackSide, depthWrite: false })));
-  hung.frustumCulled = false;
-  hung.renderOrder = -10;
-  afar.add(hung);
+  const hung = keep(afar(place, seen.texture, () => views));
 
   let paused = false;
   let last = 0;
   const nothing = () => {};
   return {
-    group: afar,
+    group: new THREE.Group().add(hung.mesh),
     kind: key,
     pane,
     sunny: day.sun !== null,
@@ -503,6 +479,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     setSeason: nothing,
     setMood(name: MoodKey) {
       pane.mood(name);
+      hung.mood(name);
       stale = true;
       setup.onChange();
     },
