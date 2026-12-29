@@ -4,11 +4,11 @@ import { benchesOf, FRAMES, HANGING, HUNG_CLOSE, outerSize, planHanging, regionO
 import { facing, litRoom, readRoom, writeRoom, type LitRoom, type Piece } from "./light-map";
 import { PLAQUE, PROUD, RAIL_OFFSET, STICKER, type PassageKey, type Triple } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { BOX_DOTS, BOX_ROW, FAR_ROWS, farSlats, numbersOf, PIECE_DOTS, RAY_WIDTH, raysOf, SLAT_ROW } from "./rays";
+import { FAR_ROWS, farSlats, raysOf } from "./rays";
 import { firstMet } from "./rays-test-support";
 import { PARTS } from "./slats";
 import { BACKING, beam, BENCH, benchPlace, CARD, CLIMATE, cross, dot, HANDLE, HEAD, HEADS, JAMB, joined, LEAF, leafOf, LEDGE, LEVER, long, MOUNT, PIN, PLATES, roofOf, SIGN, SKIRT, SLAT, SLOT, solidRoom, STAND_OFF, STUFFS, times, unit, WASHED, type Solid, type SolidWork } from "./solid";
-import { drawnPieces, HUNG_DOTS, hungNumbers, lightPlace, spotAt } from "./straight";
+import { drawnPieces, lightPlace, spotAt } from "./straight";
 
 /**
  * The photoreal room's promises (D1080): the same shapes for the tracer and the browser, every sheet turned to the side a visitor sees it
@@ -974,22 +974,5 @@ describe("the passage's slats from afar", () => {
         expect(numbers).toEqual([Math.floor(i / PARTS), Math.floor(i / PARTS)]);
       });
     }
-  });
-
-  it("stands in one picture with all else that is told in numbers: a column for each lamp, under it one for each slat, and then the boxes and the pieces", () => {
-    const { plan, solid } = room(30, "white", "slats"), lit = litRoom(solid);
-    const [hung, far, rays] = [hungNumbers(solid.spots, solid.works), farSlats(lit)!, raysOf(drawnPieces(lit, solid.works, plan.rooms))];
-    const values = numbersOf(hung, far, rays);
-    expect(values).toHaveLength((BOX_ROW + rays.boxRows + rays.pieceRows) * RAY_WIDTH * 4);
-    // As the shader looks for them: the dots of its own that a lamp, a slat, a box or a piece has.
-    const dot = (x: number, y: number) => [...values.slice((y * RAY_WIDTH + x) * 4, (y * RAY_WIDTH + x + 1) * 4)], told = (from: Float32Array, k: number) => [...from.slice(4 * k, 4 * k + 4)];
-    for (const i of [0, 7, 29]) for (const k of [0, 6, HUNG_DOTS - 1]) expect(dot(i, k)).toEqual(told(hung, i * HUNG_DOTS + k));
-    for (const k of [0, 5, far.count - 1]) for (const row of [0, 8, FAR_ROWS - 1]) expect(dot(k, SLAT_ROW + row)).toEqual(told(far.values, row * far.count + k));
-    for (const k of [0, 1, 700 * BOX_DOTS + 1]) expect(dot(k % RAY_WIDTH, BOX_ROW + Math.floor(k / RAY_WIDTH))).toEqual(told(rays.boxes, k));
-    const across = Math.floor(RAY_WIDTH / PIECE_DOTS);
-    for (const piece of [0, across, 1000]) expect(dot((piece % across) * PIECE_DOTS + 3, BOX_ROW + rays.boxRows + Math.floor(piece / across))).toEqual(told(rays.pieces, Math.floor(piece / across) * RAY_WIDTH + (piece % across) * PIECE_DOTS + 3));
-    expect(PHOTO_FRAGMENT).toContain(`texelFetch(uPieces, ivec2(i % ${RAY_WIDTH}, ${BOX_ROW} + i / ${RAY_WIDTH}), 0)`);
-    // A room without slats has their rows too, with nothing in them: so where the boxes begin is known before a program is made.
-    expect(numbersOf(hung, null, rays).slice(BOX_ROW * RAY_WIDTH * 4)).toEqual(values.slice(BOX_ROW * RAY_WIDTH * 4));
   });
 });

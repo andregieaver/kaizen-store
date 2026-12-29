@@ -137,7 +137,7 @@ describe("the roller's grain, for whoever stands right before a wall", () => {
 
   it("is told so to the lamps, for the wall itself and not for what it mirrors, and to nothing else", () => {
     const code = PHOTO_FRAGMENT.replace(/\/\/.*/g, "");
-    expect(code.match(/spots = spotsAt\(vPlace, faces \+ rise, /g)).toHaveLength(1);
+    expect(code.match(/spots = spotsAt\(q, first \? fn \+ rise : fn, /g)).toHaveLength(1);
     expect(code.match(/(?<!float [^;]*)\brise\b/g)).toHaveLength(3);
   });
 });
