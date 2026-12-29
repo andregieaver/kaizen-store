@@ -41,10 +41,6 @@ export function over(material: THREE.Material, look: number): void {
 const LAWN = 1.15, GRASS = 0.2;
 /** Of a hue the room's own shader keeps so much in what its mirrors show of the garden (`outdoors` in `glsl/windows.ts`): that is made up for. */
 export const KEEPS = 0.7;
-/** And of its light by day: so many times as bright as its own share says, and less the brighter it is, about `from`. */
-export const DULL = { by: 1.9, from: 0.75 };
-/** Light and dark told apart by more than in the photograph, about the lawn's own light. */
-export const LAWNLY = /* glsl */ `vec3 lawnly(vec3 c, float much) { return c * pow(max(dot(c, vec3(0.25, 0.65, 0.1)), 1e-3) / ${LAWN.toFixed(2)}, much - 1.0); }`;
 
 export const PANE = /* glsl */ `
 precision highp float;
@@ -103,7 +99,7 @@ void main() {
   }
   if (uRaw) {
     // What is bright is held back once more: a dull floor blurs sky and crowns together, and would have one pale sheen on it.
-    if (!uLate) c *= uRays * ${DULL.by.toFixed(2)} / (1.0 + max(c.r, max(c.g, c.b)) / ${DULL.from.toFixed(2)});
+    if (!uLate) c *= uRays * 1.9 / (1.0 + max(c.r, max(c.g, c.b)) / 0.75);
     float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
     outColor = vec4(max(grey + (c - grey) / ${KEEPS.toFixed(2)}, 0.0), 1.0);
     return;

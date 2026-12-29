@@ -223,8 +223,6 @@ designs come later.
   at, put about where one stands before the glass: near things move against far ones as one walks. What lies between the glass and the photograph (slabs, leaves, grass over their edge, the
   roof's edge over a white sky) is built. `room-garden.ts` decides which garden a room has: the drawn one, unless a photograph is chosen **and** the photoreal look has the room or is on its way;
   a device too weak for that look, or a room whose light is another's, gets the drawn garden. No file of a photograph is fetched otherwise. Until the look is there, the ordinary one shows the photograph's own coarse picture of itself.
-  That picture is made for mirrors, so `photographed/afar.ts` takes back what was done to it for them: the stronger colours, and by day the light it was held back by (it came in as a dusk). It is read where things lie: what is
-  below the eye is looked for on the ground, all else 20 m off, for the room one stands in. Along the second room's glass only its slabs are right, and by a corner a strip of lawn no side of it saw is a mirrored piece of the next.
   A photograph is right only near the place it was taken from, so each room looks at it from its own window, as if it had been taken there, and the second room, and a corner window in the west, have it turned
   round (`views.ts`): whoever walks from room to room does not meet the same oak twice. It has no hours of its own but the one it was taken at: evening and night are made in the pane (`pane.ts`, the
   numbers in `places.ts`): the sky's blue light is left, shades are opened, hues go, and the lamps of the room light what lies near the glass.
