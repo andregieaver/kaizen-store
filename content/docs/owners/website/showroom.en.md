@@ -110,9 +110,10 @@ Under **Ceiling**, the **glass in the roof** is clear, or tinted to keep most of
 
 With **Photoreal** on you also choose what is **behind the glass**:
 
-- **Drawn garden**: the living garden, in the season you pick, with its birds and its pool.
+- **Courtyard in the sun**: a photograph of a courtyard with clipped trees and the first fallen leaves. You have this one unless you
+  choose another.
 - **Lawn in autumn**: a photograph of a park with old oaks under a white sky. No sun comes into the room.
-- **Courtyard in the sun**: a photograph of a courtyard with clipped trees and the first fallen leaves.
+- **Drawn garden**: the living garden, in the season you pick, with its birds and its pool.
 
 A photograph has its own season. In it the trees near the glass and the grass move in the wind; there are no birds. In the evening
 and under spotlights it lies in dusk or in the dark. Save the room after choosing: its light is worked out again for the new garden.

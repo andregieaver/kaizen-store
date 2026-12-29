@@ -52,6 +52,8 @@ test.describe("a Norwegian visitor to a store's own host", () => {
     // Nothing of Kaizen's but shared files answers on a store's host: not the admin.
     expect((await page.goto(storeUrl("demo", "/admin/sign-in")))?.status()).toBe(404);
     expect((await page.goto(storeUrl("demo", "/demo/logo.svg")))?.status()).toBe(200);
+    // And what a showroom's room is drawn with.
+    expect((await page.goto(storeUrl("demo", "/showroom/garden/sky-summer.webp")))?.status()).toBe(200);
   });
 });
 
