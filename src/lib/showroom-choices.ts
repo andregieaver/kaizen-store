@@ -57,10 +57,12 @@ export const SHOWROOM_BENCHES = ["none", "leather", "oak"] as const;
 /** The season in the garden outside (D1069): summer as it comes. */
 export const SHOWROOM_SEASONS = ["spring", "summer", "autumn", "winter"] as const;
 /**
- * What lies behind the glass (D1080): the drawn garden as it comes, or a photograph of a real place. Only the photoreal look can show those: any other shows the
+ * What lies behind the glass (D1080): the drawn garden, or a photograph of a real place. Only the photoreal look can show those: any other shows the
  * drawn garden, whatever is kept here.
  */
 export const SHOWROOM_OUTSIDES = ["drawn", "lawn", "court"] as const;
+/** The one the photoreal look comes with (D1081). */
+export const SHOWROOM_OUTSIDE_USUAL = "court" as const;
 /** What hangs before a window wall (D1069): nothing as it comes. */
 export const SHOWROOM_BLINDS = ["none", "vertical"] as const;
 

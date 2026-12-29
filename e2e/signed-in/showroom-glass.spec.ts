@@ -99,19 +99,20 @@ test.describe("the store's owner", () => {
     await season.getByRole("radio", { name: "Autumn" }).check();
     await shot(page, "windows-2-wall");
 
-    // A photographed garden instead (D1081) is offered with Photoreal alone, which only then is told of. It has a season of its own; the drawn garden's is there again after it, and
+    // A photographed garden (D1081) comes with Photoreal, the courtyard first; without it one line tells of it. It has a season of its own; the drawn garden's is there again after it, and
     // no photograph is fetched before the room has the light for it.
     const outside = panel.locator('[data-setting="outside"]'), photo = panel.getByRole("checkbox", { name: "Photoreal" });
     await expect(outside).toHaveCount(0);
     await expect(panel.getByText("With Photoreal on, you can have a photographed garden outside instead.")).toBeVisible();
     await photo.check();
-    await expect(outside.getByRole("radio", { name: "Drawn garden" })).toBeChecked();
-    await outside.getByRole("radio", { name: "Courtyard in the sun" }).check();
+    await expect(outside.getByRole("radio", { name: "Courtyard in the sun" })).toBeChecked();
     await expect(season).toHaveCount(0);
     await expect(panel.locator("[data-photo]")).toHaveAttribute("data-photo", "save");
     await outside.scrollIntoViewIfNeeded();
     await shot(page, "windows-3-photographed");
     await outside.getByRole("radio", { name: "Drawn garden" }).check();
+    await expect(season.getByRole("radio", { name: "Autumn" })).toBeChecked();
+    await outside.getByRole("radio", { name: "Courtyard in the sun" }).check();
     await photo.uncheck();
     await expect(season.getByRole("radio", { name: "Autumn" })).toBeChecked();
     expect(photographs).toEqual([]);

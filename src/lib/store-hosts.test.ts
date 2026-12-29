@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+
 // @ts-expect-error Next bundles path-to-regexp, the router's own matcher, without types.
 import { match } from "next/dist/compiled/path-to-regexp";
 import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
@@ -93,6 +95,11 @@ describe("stores on their own hosts (P7)", () => {
     expect(store("/api/fonts/css/lora")).toEqual({});
     expect(store("/demo/logo.svg")).toEqual({});
     expect(store("/kaizen/favicon.ico")).toEqual({});
+    // All a showroom's room is drawn with: without them its garden is black and Photoreal never comes.
+    const files = readdirSync("public/showroom", { recursive: true, withFileTypes: true }).filter((file) => file.isFile());
+    expect(files.length).toBeGreaterThan(50);
+    for (const file of files) expect(store(`/${file.parentPath.replace(/^public\//, "")}/${file.name}`), file.name).toEqual({});
+    expect(store("/showroom")).toEqual({ rewrite: "/s/demo/showroom" });
     // A store's icon is its own (D62).
     expect(store("/favicon.ico")).toEqual({ rewrite: "/s/demo/favicon.ico" });
     // A path that only starts like a shared one is the store's.

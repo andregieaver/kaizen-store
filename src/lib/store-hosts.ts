@@ -23,10 +23,10 @@ const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Served from the platform on every host: Next.js's files, the API, and
- * `public` (its folders `demo` and `kaizen`, with Kaizen's own icon). A
- * store's `/favicon.ico` is its own (D62).
+ * `public` (its folders `demo`, `kaizen`, with Kaizen's own icon, and `showroom`,
+ * which a showroom's room is drawn with: D1047). A store's `/favicon.ico` is its own (D62).
  */
-const SHARED = "_next/|api/|demo/|kaizen/";
+const SHARED = "_next/|api/|demo/|kaizen/|showroom/";
 
 export function storeHostRoutes(
   domain: string | null,
