@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { COMMENT_BODY_MAX, COMMENT_EMAIL_MAX, COMMENT_NAME_MAX } from "@/lib/blog-comments";
 import { clientAddress } from "@/lib/client-address";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { postComment } from "@/server/blog-comments";
 
@@ -30,15 +31,9 @@ const answer = (status: number, body: unknown) => Response.json(body, { status, 
 export async function POST(request: Request) {
   await connection();
   if (!sameSite(request)) return answer(403, { ok: false, error: "failed" });
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (text.length > 20_000) return answer(413, { ok: false, error: "invalid" });
-    body = JSON.parse(text);
-  } catch {
-    return answer(400, { ok: false, error: "invalid" });
-  }
-  const parsed = commentRequest.safeParse(body);
+  const read = await readJson(request, 20_000);
+  if (!read.ok) return answer(read.status, { ok: false, error: "invalid" });
+  const parsed = commentRequest.safeParse(read.value);
   if (!parsed.success) return answer(400, { ok: false, error: "invalid" });
   const address = clientAddress(request.headers) || "unknown";
   const { status, body: result } = await postComment(parsed.data, address);

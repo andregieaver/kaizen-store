@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 
 import { clientAddress } from "@/lib/client-address";
+import { readJson } from "@/lib/read-json";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
 import { formVisitor } from "@/server/forms";
@@ -13,15 +14,9 @@ import { askProductQuestion, productQuestionRequest } from "@/server/product-que
 export async function POST(request: Request) {
   await connection();
   if (!sameSite(request)) return fail(403, "Questions come from the store's own pages only.");
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (text.length > 40_000) return fail(413, "That is too long.");
-    body = JSON.parse(text);
-  } catch {
-    return fail(400, "The question could not be read.");
-  }
-  const parsed = productQuestionRequest.safeParse(body);
+  const read = await readJson(request, 40_000);
+  if (!read.ok) return read.status === 413 ? fail(413, "That is too long.") : fail(400, "The question could not be read.");
+  const parsed = productQuestionRequest.safeParse(read.value);
   if (!parsed.success) return fail(400, "The question could not be read.");
   const address = clientAddress(request.headers) || "unknown";
   const { status, body: answer } = await askProductQuestion(parsed.data, formVisitor(address));
