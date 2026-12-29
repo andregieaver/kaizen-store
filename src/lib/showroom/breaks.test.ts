@@ -210,7 +210,7 @@ describe("what breaks the box of a room", () => {
 
   it("throws the shade that the shader reckons for each lamp, and none in a room without a beam or in the second one", () => {
     const place = 10 + RINGS.all;
-    expect(STRAIGHT.includes(`much *= 1.0 - smoothstep(0.0, 0.1, dot(d, texelFetch(uHung, ivec2(${place}, i), 0).xyz));`)).toBe(true);
+    expect(STRAIGHT.includes(`much *= 1.0 - smoothstep(0.0, 0.1, dot(d, texelFetch(uPieces, ivec2(i, ${place}), 0).xyz));`)).toBe(true);
     expect(pipesOf([])).toEqual([[0, 1e5, 0], [0, 1e5, 0]]);
     let shaded = 0;
     for (const look of [{ count: 7, rooms: 1 }, { count: 12, rooms: 2 }, { count: 20, rooms: 1 }, { count: 2, rooms: 2 }] as const) {

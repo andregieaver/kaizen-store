@@ -93,7 +93,7 @@ describe("the graphics card's programs, made beside the page", () => {
     expect(told).toEqual(["walked"]);
     await finish("room at rest 0", "work at rest 0");
     expect(told).toEqual(["walked", "still"]);
-    expect(started).toEqual(["room 0", "work 0", "dull 0", "room at rest 0", "work at rest 0"]);
+    expect(started).toEqual(["room 0", "work 0", "dull 0", "work at rest 0", "room at rest 0"]);
     // Once made they are not made again.
     expect(await kits.made({ LAID: 0 }, 0)).toBe(true);
     expect(started).toHaveLength(5);
@@ -134,6 +134,21 @@ describe("the graphics card's programs, made beside the page", () => {
     expect([used, made]).toEqual([["room 0"], false]);
     await vi.advanceTimersByTimeAsync(1000);
     expect([used, made]).toEqual([["room 0", "work 0"], true]);
+  });
+
+  it("leave the first lot a maker for its first uses: of the next lot one alone is begun beside them, and of the one after it none", async () => {
+    const { renderer, started, finish } = card();
+    const use = async () => void (await new Promise((go) => setTimeout(go, 1000)));
+    const kits = kitsOf(programsOf(renderer, 4), (_: object, lot) => named(`room ${lot}`, `work ${lot}`, `dull ${lot}`), use);
+    kits.want({});
+    for (const lot of [0, 1, 2]) void kits.made({}, lot);
+    await finish("room 0", "work 0", "dull 0");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(started.slice(3)).toEqual(["dull 1"]);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(started.slice(3)).toEqual(["dull 1", "room 1"]);
+    await finish("dull 1", "room 1");
+    expect(started.slice(5)).toEqual(["work 1", "room 2"]);
   });
 
   it("are made for the last of several wishes alone", async () => {

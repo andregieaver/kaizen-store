@@ -376,8 +376,8 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     timed(quick: boolean) {
       if (held && (quick || held.photo.state().mirrored === 1)) timed = held.photo;
     },
-    /** Whether all that the room mirrors is in the look, which takes longer to draw with it, and it is still to be timed so. */
-    untimed: () => on && held!.photo !== timed && held!.photo.state().mirrored === 1,
+    /** Whether all that the room mirrors is in the look, which takes longer to draw with it, and it is still to be timed so. Not beside its longest programs: they are made by the same processors, and a picture that took longer for that would have the room less sharp at rest for the whole visit. */
+    untimed: () => on && held!.photo !== timed && held!.photo.state().mirrored === 1 && !held!.photo.making(),
     dirty: () => held?.photo.dirty(),
     state: () => (on && held ? held.photo.state() : null),
     dispose() {
