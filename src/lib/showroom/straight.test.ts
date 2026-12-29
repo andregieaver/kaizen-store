@@ -10,9 +10,10 @@ import { benchesOf, FRAMES, HUNG_CLOSE, outerSize, planHanging, type FrameKey } 
 import { facing, LIGHT_SIZE, litRoom, type Piece } from "./light-map";
 import type { BenchKey, RoofKey, Triple } from "./options";
 import { SUN_WAY } from "./photo-look";
-import { MIX_FRAGMENT, OVER } from "./photo-shaders";
+import { OVER } from "./glsl/noted";
+import { MIX_FRAGMENT } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
-import { raysOf } from "./rays";
+import { PIECE_DOTS, RAY_WIDTH, raysOf } from "./rays";
 import { beam, BENCH, BRIGHT, dot, HANDLE, HEADS, LEAF, leafOf, LEVER, long, OAK_BENCH, SKIRT, SLAT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
 import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, roundOf, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, widensFor, within, type View } from "./straight";
 
@@ -401,6 +402,20 @@ describe("a large work among many lamps", () => {
     });
     // The side of a canvas is told how deep it is, which is never cut.
     for (const side of drawn.filter((piece) => piece.stuff === "side")) expect(Math.min(...sizeTold(side))).toBeCloseTo(solid.works[side.work].deep[1] - solid.works[side.work].deep[0], 3);
+  });
+});
+
+describe("the pieces a ray is asked against", () => {
+  it("are found again once they are sorted, by numbers that fit into what a picture at rest writes down of each dot (`glsl/noted.ts`)", () => {
+    const { drawn } = room(40, "black", "slats");
+    const { places, pieces } = raysOf(drawn);
+    const across = Math.floor(RAY_WIDTH / PIECE_DOTS);
+    expect([...places].sort((a, b) => a - b)).toEqual(drawn.map((_, i) => i));
+    drawn.forEach((piece, i) => {
+      const at = (Math.floor(places[i] / across) * RAY_WIDTH + (places[i] % across) * PIECE_DOTS) * 4;
+      expect(Array.from(pieces.subarray(at, at + 3))).toEqual(piece.o.map(Math.fround));
+    });
+    expect(drawn.length).toBeLessThan(2 ** 14 - 1);
   });
 });
 

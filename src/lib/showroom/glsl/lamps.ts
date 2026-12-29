@@ -19,8 +19,8 @@ float z, off_;
 void headAt(vec3 p, vec2 at) {
   lamp = int(floor((at.x - ${f(HEADS.from - 0.5)}) / ${f(HEADS.each)}));
   if (lamp < 0 || lamp >= uMany.x) { lamp = -1; return; }
-  aim = texelFetch(uHung, ivec2(${9 + RINGS.all}, lamp), 0).xyz;
-  r = p - texelFetch(uHung, ivec2(0, lamp), 0).xyz + ${f(HEAD.light)} * aim;
+  aim = texelFetch(uPieces, ivec2(lamp, ${9 + RINGS.all}), 0).xyz;
+  r = p - texelFetch(uPieces, ivec2(lamp, 0), 0).xyz + ${f(HEAD.light)} * aim;
   z = dot(r, aim);
   r -= z * aim;
   off_ = length(r);
@@ -78,7 +78,7 @@ void metalFace(inout Face s, vec3 p, vec3 n, vec2 at, float wide) {
 // in the mouth, and its edge stands out before the ring by a few millimetres: light runs along inside the glass and comes out there. So from behind and from across the room, too, one sees by a thin bright line
 // that the lamp is lit. It is soon as bright as a camera can show, and goes down with a dimmer that is turned far down.
 vec3 inTube(vec3 n, float wide) {
-  if (lamp < 0 || texelFetch(uHung, ivec2(0, lamp), 0).w <= 0.0) return vec3(0.0);
+  if (lamp < 0 || texelFetch(uPieces, ivec2(lamp, 0), 0).w <= 0.0) return vec3(0.0);
   float line = max(0.003, wide), much = dot(n, aim) > 0.7 ? 2.0 * exp((${f(HEAD.bore)} - off_) / 0.002) : dot(r, n) < -0.7 ? 600.0 * exp((${f(HEAD.lens)} - z) / 0.006) + 50.0 : 0.3 / line * exp((z - ${f(HEAD.front)}) / line);
   return held(uLensLit, dot(r, n) > 0.7 ? 0.1 : 1.5) * much;
 }
@@ -125,7 +125,7 @@ float nearest(vec3 run, float reach, vec3 w, vec3 back) {
 // (spread) or its middle, on a strip most often where the surface mirrors it most. d: from p to that place; lit: how bright it is there.
 float asked(int i, vec3 p, vec3 v, vec3 n, vec3 back, float rough, float f0, vec2 r, bool spread, out vec3 d, out vec3 lit) {
   float a = rough * rough, much, far;
-  vec4 at = texelFetch(uHung, ivec2(0, i), 0), one = texelFetch(uHung, ivec2(1, i), 0), two = texelFetch(uHung, ivec2(2, i), 0);
+  vec4 at = texelFetch(uPieces, ivec2(i, 0), 0), one = texelFetch(uPieces, ivec2(i, 1), 0), two = texelFetch(uPieces, ivec2(i, 2), 0);
   if (i < uMany.x) {
     vec3 up = cross(two.xyz, one.xyz);
     float turned = 6.2831853 * r.y;
@@ -184,7 +184,7 @@ vec3 lampSeen(int stuff, vec3 d, vec3 n) {
 vec3 overLamps(vec3 p) {
   float sum = 0.0;
   for (int i = 0; i < uMany.x; i++) {
-    vec4 at = texelFetch(uHung, ivec2(0, i), 0);
+    vec4 at = texelFetch(uPieces, ivec2(i, 0), 0);
     vec3 d = p - at.xyz;
     float far2 = dot(d, d) + 0.01;
     if (at.w > 0.0) sum += max(d.y, 0.0) / (far2 * sqrt(far2));

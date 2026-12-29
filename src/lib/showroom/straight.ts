@@ -29,6 +29,10 @@ export interface DrawnPiece extends Piece {
   lit: Four;
   /** The lamps that reach it, strongest first, and the works that can stand between: each by its place in the plan and one more, in eight bits, three to a number. */
   near: Four;
+  /** Its number among the pieces a ray is asked against, once they are sorted (`raysOf`). */
+  is?: number;
+  /** The colour it mirrors in, of a frame that is gilded or of metal (`tinted` in rays.ts). */
+  tint?: number;
 }
 
 /** Where a piece's light lies, as shares of the sheet: its first sample's middle, and how far it is to its last. */
