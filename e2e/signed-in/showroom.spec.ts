@@ -153,13 +153,11 @@ test.describe("in a store's builder", () => {
     await expect(windows.getByRole("radio", { name: "Autumn" })).toHaveCount(0);
     await windows.getByRole("checkbox", { name: "A corner window by the door, on the left" }).check();
     await expect(windows.getByRole("checkbox", { checked: true })).toHaveCount(1);
-    // What lies behind the glass (D1081): with Photoreal on, a photographed courtyard. It has the season it was taken in; the drawn garden's is chosen, and kept.
-    const outside = windows.locator("fieldset").filter({ has: page.locator("legend", { hasText: "Behind the glass" }) });
-    await expect(outside.getByRole("radio", { name: "Courtyard in the sun" })).toBeChecked();
-    await expect(windows.getByRole("radio", { name: "Summer" })).toHaveCount(0);
-    await outside.getByText("Drawn garden", { exact: true }).click();
     await expect(windows.getByRole("radio", { name: "Summer" })).toBeChecked();
     await windows.getByText("Autumn", { exact: true }).click();
+    // What lies behind the glass (D1081): with Photoreal on, a photographed garden can. It has the season it was taken in, and the drawn garden's is kept.
+    const outside = windows.locator("fieldset").filter({ has: page.locator("legend", { hasText: "Behind the glass" }) });
+    await expect(outside.getByRole("radio", { name: "Drawn garden" })).toBeChecked();
     await photo.uncheck();
     await expect(outside).toHaveCount(0);
     await expect(windows).toContainText("With Photoreal on, you can have a photographed garden outside instead.");

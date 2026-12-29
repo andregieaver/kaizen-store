@@ -34,8 +34,8 @@ designs come later.
   floor to ceiling, a corner window by the door on the left and one on the right, each switched on by itself. Outside is a living
   garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider, and the corner windows blinds of their own (D1072). The roof's glass is clear, or
   tinted, in large panes or in narrow ones between rafters (*Roof window*, D1080: taken for a photograph about 5 points of 100 more often by day, 85 of 100 in the evening; other bars throw other shadows, so a saved room keeps its own). A second room has the same three of its own (D1070): its right-hand wall, and a corner window at its far end on each
-  side. One garden lies along the whole house. With *Photoreal* on, *Behind the glass* (D1080) puts a photograph of a real place there: *Courtyard in the sun* as it comes, or
-  *Lawn in autumn*, in all three lights; *Drawn garden* stays a choice. The choice of season is the drawn garden's, and is hidden (its value kept) while a photograph is chosen.
+  side. One garden lies along the whole house. With *Photoreal* on, *Behind the glass* (D1080) puts a photograph of a real place there instead of the drawn garden: *Lawn in autumn* or
+  *Courtyard in the sun*, in all three lights. The choice of season is the drawn garden's, and is hidden (its value kept) while a photograph is chosen.
 - **Photoreal** (D1080), one switch under the light in *Customise* and in the builder, off as it comes. The room's light is worked out for
   that very room when it is saved (about three minutes; the room has its ordinary look until then and turns by itself), so shadows,
   reflections and colours are as in a photograph, and the works keep their own true colours. The line under the switch says how its light
