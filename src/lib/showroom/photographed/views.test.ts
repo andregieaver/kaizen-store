@@ -16,6 +16,8 @@ describe("how a photographed garden lies round the house", () => {
 
   it("has a view for each room's window, and one of its own for a corner window in the west", () => {
     expect(views.map(({ room, west }) => [room, west])).toEqual([[0, false], [0, true], [1, false], [1, true]]);
+    expect(views.every(({ round }) => round)).toBe(true);
+    expect(viewsOf(planHanging(works(10), { rooms: 2, garden: true, corners: { west: true } })).map(({ west, round }) => [west, round])).toEqual([[false, false], [true, true]]);
     expect(viewsOf(planHanging(works(10), { rooms: 2 }))).toEqual([]);
     expect(viewsOf(planHanging(works(10), { rooms: 2, second: { garden: true } })).map(({ room }) => room)).toEqual([1]);
   });

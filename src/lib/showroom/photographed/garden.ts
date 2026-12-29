@@ -236,8 +236,14 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** How long a side of its picture of itself is, in dots, and where that is taken: so far outside the glass, so high. */
-const SEEN = 512, SEEN_AT: Triple = [GLASS.x + 0.4, 1.5, 0];
+/**
+ * How long a side of its picture of itself is, in dots, and where that is taken: so far outside the glass, so high. The side past an end wall is taken from before the corner's own pane there: from
+ * the middle of the window wall one looks along the house, into the shade under the court's limes, and black lacquer showed the blinds of a bright corner window with black gaps.
+ */
+const SEEN = 512, SEEN_AT: Triple = [GLASS.x + 0.4, 1.5, 0], ROUND_AT: Triple = [GLASS.x - 0.8, 1.5, GLASS.z + 0.4];
+
+/** Which half of such a side, 0 the left and 1 the right, looks to the east: three's cameras for a cube see everything the wrong way round, so it is the one their own right does not point to. */
+export const eastHalf = (from: THREE.Camera): 0 | 1 => (from.matrixWorld.elements[0] < 0 ? 1 : 0);
 
 export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey, setup: Pick<GardenSetup, "base" | "mood" | "onChange" | "onPicture"> & { inside: Pick<GardenSetup["inside"], "seen" | "seenAt"> }): Photographed {
   const place = PLACES[key], day = OUTDOORS_OF[key], pane = paneOf(place);
@@ -399,24 +405,30 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     round.coordinateSystem = renderer.coordinateSystem;
     round.updateCoordinateSystem();
     const best = (...asked: ((view: GardenView) => boolean)[]) => asked.map((one) => views.find(one)).find(Boolean) ?? views[0];
-    // East, west, up, down, south and north.
-    const sides = [best((one) => !one.west), best((one) => one.west), views[0], views[0], best((one) => one.sz > 0), best((one) => one.sz < 0)];
+    // East, west, up, down, south and north. Past an end wall a look to the east goes out by the corner window there, and one to the west by the other: each has half of that side.
+    const past = (sz: number) => [...new Set([true, false].map((west) => best((one) => one.sz === sz && one.round && one.west === west, (one) => one.sz === sz && one.round, (one) => one.sz === sz)))];
+    const sides = [[best((one) => !one.west)], [best((one) => one.west)], [views[0]], [views[0]], past(1), past(-1)];
     seen.texture.generateMipmaps = false;
     (round.children as THREE.PerspectiveCamera[]).forEach((from, face) => {
       from.updateMatrixWorld(true);
-      // Each from before its own window: from before the first one, another window's garden would be seen from metres behind the place it was taken at, and there the court's limes stand.
-      from.matrixWorld.setPosition(...outOfGarden(sides[face], SEEN_AT));
-      from.matrixWorldInverse.copy(from.matrixWorld).invert();
-      renderer.setRenderTarget(side);
-      behind(from, sides[face]);
-      pane.reads(side, from, { width: SEEN, height: SEEN });
-      pane.uniforms.uRaw.value = true;
-      before(from, whole.matrix);
-      whole.updateMatrixWorld(true);
       if (face === 5) seen.texture.generateMipmaps = true;
-      renderer.setRenderTarget(seen, face);
-      renderer.render(shown, from);
+      sides[face].forEach((view, half) => {
+        // Each from before its own window: from before the first one, another window's garden would be seen from metres behind the place it was taken at, and there the court's limes stand.
+        from.matrixWorld.setPosition(...outOfGarden(view, face > 3 && view.round ? ROUND_AT : SEEN_AT));
+        from.matrixWorldInverse.copy(from.matrixWorld).invert();
+        renderer.setRenderTarget(side);
+        behind(from, view);
+        pane.reads(side, from, { width: SEEN, height: SEEN });
+        pane.uniforms.uRaw.value = true;
+        before(from, whole.matrix);
+        whole.updateMatrixWorld(true);
+        seen.scissorTest = sides[face].length > 1;
+        seen.scissor.set(half === eastHalf(from) ? SEEN / 2 : 0, 0, SEEN / 2, SEEN);
+        renderer.setRenderTarget(seen, face);
+        renderer.render(shown, from);
+      });
     });
+    seen.scissorTest = false;
     pane.uniforms.uRaw.value = false;
     renderer.setRenderTarget(target);
     whole.geometry.dispose();
