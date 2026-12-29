@@ -1,8 +1,9 @@
 // The single traces of a wall's years (D1080): `worn.ts` says where each is. Each is a flat piece right before its wall and takes, or gives, a share of whatever light the wall sends out there
 // (`Zero, SrcColor`). So one short program does for every colour of paint, by day and in the evening, and the room's long programs know nothing of it.
 
-import { TRACES } from "../worn";
+import { BEFORE, TRACES } from "../worn";
 import type { TraceKind } from "../worn";
+import { PIECE_DOT } from "./rays";
 import { f } from "./words";
 
 const kindIs = (kind: TraceKind) => `kind == ${TRACES.indexOf(kind)}`;
@@ -12,10 +13,11 @@ in vec3 position, on;
 in vec4 what;
 uniform mat4 projectionMatrix, viewMatrix;
 uniform vec3 uPaint;
-out vec3 vOn;
+out vec3 vOn, vPlace;
 flat out vec4 vWhat;
 void main() {
   vOn = on;
+  vPlace = position;
   vWhat = what;
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
   // The last two kinds are for dark paint. On any other nothing of them would be seen: so they are not drawn.
@@ -26,9 +28,13 @@ void main() {
 export const WORN_FRAGMENT = /* glsl */ `
 precision highp float;
 precision highp int;
+precision highp sampler2D;
+uniform sampler2D uPieces;
+uniform highp usampler2D uNoted;
+${PIECE_DOT}
 uniform vec3 uPaint;                 // the walls' own colour
 uniform float uWorn;                 // how much of all of them there is: 1 as it comes, 0 as if painted this morning
-in vec3 vOn;                         // where on it, from its middle, in metres: along it and across; and how much light comes along the wall, from the right
+in vec3 vPlace, vOn;                 // where in the room; and where on it, from its middle, in metres: along it and across; and how much light comes along the wall, from the right
 flat in vec4 vWhat;                  // which it is, its own chance number, and half of its length and width
 out vec4 outColor;
 uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >> 28u) + 4u)) ^ s) * 277803737u; return (w >> 22u) ^ w; }
@@ -41,6 +47,13 @@ float clouds(vec2 x, uint seed) { float i = floor(x.y), f = x.y - i; return mix(
 float hump(float x) { return exp(-x * x); }
 // How much of a dot is filled by a line that is so far off. broad: half of its width; dot_: how much of the wall the dot covers.
 float line(float off, float broad, float dot_) { float w = max(broad, 0.5 * dot_); return (1.0 - smoothstep(w - 0.5 * dot_, w + 0.5 * dot_, abs(off))) * min(1.0, 2.0 * broad / dot_); }
+// It goes over a picture at rest once its rays are followed, and how far off everything is is forgotten by then. But which piece is seen at a dot is written down (noted.ts), and a trace is seen on the one
+// it lies on alone: a label hides it, though it is no thicker than a coin and stands across the room. On a walk nothing is written there.
+bool hidden() {
+  int piece = int(texelFetch(uNoted, ivec2(gl_FragCoord.xy), 0).w & 16383u) - 1;
+  vec3 n = cross(pieceDot(piece, 1).xyz, pieceDot(piece, 2).xyz);
+  return piece >= 0 && abs(dot(vPlace - pieceDot(piece, 0).xyz, n)) > ${f(2 * BEFORE)} * length(n);
+}
 void main() {
   int kind = int(vWhat.x + 0.5);
   uint own = uint(vWhat.y * 60000.0) * 16u;
@@ -135,5 +148,6 @@ void main() {
   // Whatever paint a room has, what is rubbed on is the same grey, and what newer paint mirrors more is as much: on white next to nothing, on dark paint what one sees first. And it is cooler than the old.
   vec3 much = 0.01 * (full * soft * vec3(0.95, 1.0, 1.12) + (0.25 + 0.15 * dark) * shine / light);
   much += full * grey * (vec3(0.21, 0.2, 0.185) / max(uPaint, vec3(0.02)) - 1.0) + chalk * (vec3(0.62, 0.61, 0.58) / max(uPaint, vec3(0.02)) - 1.0);
+  if (hidden()) discard;
   outColor = vec4((1.0 + uWorn * much) * (1.0 - uWorn * min(full * gap, 0.8)), 1.0);
 }`;

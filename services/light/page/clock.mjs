@@ -75,19 +75,26 @@ export async function said(page, session) {
 /**
  * How long each program of the page takes to be made by itself: one at a time on a page with nothing else, in a browser that keeps none of them
  * (`FRESH`), so what is slow is known by its name. The page itself is closed for that: its drawing would have a share in it. `only`: a word that has to
- * be in the program's text.
+ * be in the program's text. Each is told as it is there: once a browser came to a stand here, and an hour later nobody could say over what.
  */
 export async function alone(browser, page, only) {
-  const programs = await page.evaluate(() => window.clock.programs.map(({ texts, name, length, began, done }) => ({ texts, name, length, began, done })));
-  await page.close();
-  const empty = await browser.newPage();
-  const lines = ["  each program by itself, ms (begun in the page, and ready there after):"];
+  const within = async (work, what) => {
+    let late;
+    const over = new Promise((_, fail) => (late = setTimeout(() => fail(new Error(`${what}: no answer within two minutes`)), 120_000)));
+    return Promise.race([work, over]).finally(() => clearTimeout(late));
+  };
+  const programs = await within(page.evaluate(() => window.clock.programs.map(({ texts, name, length, began, done }) => ({ texts, name, length, began, done }))), "the page's programs");
+  await within(page.close(), "closing the page");
+  const empty = await within(browser.newPage(), "an empty page");
+  console.log("  each program by itself, ms (begun in the page, and ready there after):");
   const told = new Set();
   for (const { texts, name, length, began: from, done } of programs.sort((a, b) => b.length - a.length)) {
     const key = JSON.stringify(texts);
     if (told.has(key) || (only && !key.includes(only))) continue;
     told.add(key);
-    const [ms, passed] = await empty.evaluate((given) => {
+    const heart = texts.map(([, text]) => text).sort((a, b) => b.length - a.length)[0];
+    const says = name || [...heart.matchAll(/^#define (\w+)/gm)].map((found) => found[1]).slice(0, 6).join(" ") || /uniform \w+ (\w+)/.exec(heart)?.[1] || "";
+    const [ms, passed] = await within(empty.evaluate((given) => {
       window.gl ??= document.createElement("canvas").getContext("webgl2");
       for (const word of window.gl.getSupportedExtensions()) window.gl.getExtension(word);
       const began = performance.now();
@@ -104,10 +111,8 @@ export async function alone(browser, page, only) {
       // What the browser hands on to the system's own compiler: on Windows HLSL, on a Mac Metal's language.
       const tells = window.gl.getExtension("WEBGL_debug_shaders");
       return [took, window.gl.getAttachedShaders(program).map((shader) => tells?.getTranslatedShaderSource(shader) ?? "").sort((a, b) => b.length - a.length)[0]];
-    }, texts);
-    const heart = texts.map(([, text]) => text).sort((a, b) => b.length - a.length)[0];
-    const says = name || [...heart.matchAll(/^#define (\w+)/gm)].map((found) => found[1]).slice(0, 6).join(" ") || /uniform \w+ (\w+)/.exec(heart)?.[1] || "";
-    lines.push(`    ${ms}  (${from} +${done - from}, ${length} letters) ${says}`);
+    }, texts), says);
+    console.log(`    ${ms}  (${from} +${done - from}, ${length} letters) ${says}`);
     if (length > 60_000) {
       const file = `${told.size}-${says.replaceAll(/\W+/g, "-").slice(0, 90)}`;
       mkdirSync("drawn/programs", { recursive: true });
@@ -115,7 +120,5 @@ export async function alone(browser, page, only) {
       writeFileSync(`drawn/programs/${file}.glsl`, heart);
     }
   }
-  await empty.close();
-  return lines.join("\n");
 }
 export const FRESH = ["--disable-gpu-program-cache", "--disable-gpu-shader-disk-cache"];
