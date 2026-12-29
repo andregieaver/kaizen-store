@@ -16,6 +16,10 @@ in vec3 normal;
 in vec3 on;
 uniform mat4 projectionMatrix, viewMatrix;
 uniform vec4 uStands[4];
+#ifdef NOTES
+uniform highp ivec4 uTops;           // the flat piece that stands for the top of each of them
+flat out highp int vPiece;
+#endif
 centroid out vec3 vPlace;
 out vec3 vFaces;                     // the way it faces: across the bench, up, and along it
 flat out int vPart;
@@ -23,6 +27,9 @@ flat out int vBench;
 invariant gl_Position;`,
   /* glsl */ `
   vec4 stand = uStands[gl_InstanceID];
+#ifdef NOTES
+  vPiece = uTops[gl_InstanceID];
+#endif
   vec2 to = stand.zw / ${REACH};
   vPlace = vec3(stand.x + p.x * to.y + p.z * to.x, p.y, stand.y - p.x * to.x + p.z * to.y);
   vFaces = normal;
@@ -86,7 +93,7 @@ vec3 roofGleam(vec3 p, vec3 v, vec3 n, float rough, float f0, vec2 r) {
   return much < 1e-5 || meets(p + n * 0.0008, d, far - 0.03, true, met) ? vec3(0.0) : much * skyIn(d);
 }
 // What of the room is seen along d. The lamps are left to be reckoned (gleam). often: how often leather sends a look along d, or none for steel.
-vec3 roomAlong(vec3 o, vec3 d, float wide, float rough, float often, float most, vec2 r) {
+vec3 roomAlong(vec3 o, vec3 d, float wide, float rough, float often, float most) {
   Met met;
   if (!meets(o, d, 60.0, false, met)) return vec3(0.0);
   int stuff = int(mod(met.info, 64.0) + 0.5), work = int(floor(met.info / 64.0)) - 1;
@@ -101,9 +108,10 @@ vec3 roomAlong(vec3 o, vec3 d, float wide, float rough, float often, float most,
   vec3 light = lightAt(lit.xy + lit.zw * met.st);
   // A mirror sends the look on: what it finds there is told as a walk tells it.
   if (mirrorOf(stuff, q, n) >= 0) return min(roundSeen(q, reflect(d, n), 0.0, 0.62 * light, 0.0), vec3(most));
-  float straight, cone = wide + met.far * rough * rough * 1.6;
-  light += uSunLit * sunHere(q, n, cone, r, true, straight);
-  if (live(stuff)) light += spotsAt(q, n, pieceDot(met.piece, 5), work, cone);
+  float cone = wide + met.far * rough * rough * 1.6;
+  // What falls straight on it lies ready, as for every ray (falls.ts).
+  vec4 falling = textureLod(uFalls, lit.xy + lit.zw * met.st, 0.0);
+  light += sunFell(falling, false) + lampsFell(falling);
   vec2 on = at.xy + at.zw * met.st;
   Face s = surface(stuff, q, n, on, cone, false);
   if (stuff == ${id("work")} || stuff == ${id("side")} && uFine[${id("side")}].y > 0.5) s.tone = textureLod(uSmall, vec3(on, float(work)), max(log2(max(cone / 0.9 * float(textureSize(uSmall, 0).x), 1e-4)), 0.0)).rgb;
@@ -118,11 +126,21 @@ export const BEGUN = /* glsl */ `
   vec2 to = uStands[vBench].zw / ${REACH};
   mat3 own = mat3(to.y, 0.0, -to.x, 0.0, 1.0, 0.0, to.x, 0.0, to.y);  // from the bench's own ways to the room's
 #ifdef STILL
-  vec2 shift = chance(uvec2(gl_FragCoord.xy)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
+  vec2 shift = chance(uvec2(AT_DOT)), turn = fract(shift.yx + mod(uFrame + 1.0, 4096.0) * vec2(0.7548776662, 0.5698402910));
   vec2 r = fract(shift + mod(uFrame + 1.0, 4096.0) * vec2(0.6287067210, 0.5385972572));
 #else
   const vec2 turn = vec2(0.5);  // a walk leaves nothing to chance
 #endif`;
+/** And how it ends. */
+export const ENDED = /* glsl */ `
+  sum = clamp(sum, vec3(0.0), vec3(200.0));
+#ifdef NOTES
+  // It has followed its rays itself: there is nothing left to do but to take it over.
+  note(sum);
+#else
+  outColor = vec4(pressed(sum), 0.0);
+#endif
+}`;
 
 /** `common`: what every program of the look knows (PHOTO_COMMON); `out_`: where its picture goes, and what shines in it on a walk (glsl/dull.ts). */
 export const benchFragment = (common: string, out_: string) => /* glsl */ `
@@ -261,7 +279,7 @@ void main() {${BEGUN}
   if (dot(d, faces) > 0.0) {
     float clear = top ? clearOf(vOn, high, d * own, fract(r.x * 7.0 + r.y)) : leather ? min(1.0, 1.4 * open) : 1.0;
     // The flat thing that stands in for a leg is square: from its round side a look starts past the corners of that.
-    vec3 got = clear > 0.0 ? roomAlong(p + faces * (leather ? 0.0008 : 0.0035), d, wide, rough, leather ? sheen(V, d, faces, rough * rough, 1.0) : 0.0, most, turn) : vec3(0.0);
+    vec3 got = clear > 0.0 ? roomAlong(p + faces * (leather ? 0.0008 : 0.0035), d, wide, rough, leather ? sheen(V, d, faces, rough * rough, 1.0) : 0.0, most) : vec3(0.0);
     sum += tint * fresnel(f0, max(dot(V, h), 0.0)) * w * mix(2.5 * tone * L, got, clear) * shown;
   }
   sum += tint * held(gleam(p, V, faces, clamp(rough, 0.05, 0.36), f0, fract(r.yx + 0.29)), most) * way * shown;
@@ -280,6 +298,4 @@ void main() {${BEGUN}
   sum += tint * mix(2.5 * tone * L, about, shut) * sends(f0, rough, clamp(dot(faces, V), 0.0, 1.0));
   sum += tint * gleams(p, V, faces, clamp(rough, 0.1, 0.36), f0, wide) * shut;
 #endif
-  if (leather) sum *= uBlack;
-  outColor = vec4(pressed(clamp(sum, vec3(0.0), vec3(200.0))), 0.0);
-}`;
+  if (leather) sum *= uBlack;${ENDED}`;

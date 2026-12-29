@@ -1,12 +1,14 @@
 // The room as rays go through it (D1080): the boxes and pieces of `rays.ts`, looked through for what a ray meets first. Part of `photo-shaders.ts`.
 
-import { BOX_DOTS, PIECE_DOTS, RAY_WIDTH } from "../rays";
+import { BOX_DOTS, BOX_ROW, PIECE_DOTS, RAY_WIDTH } from "../rays";
 
 const across = Math.floor(RAY_WIDTH / PIECE_DOTS);
 
+/** The pieces come after the last row of boxes (rays.ts, numbersOf). uPieceRow: their first. */
+export const PIECE_DOT = /* glsl */ `uniform int uPieceRow; vec4 pieceDot(int piece, int dot) { return texelFetch(uPieces, ivec2((piece % ${across}) * ${PIECE_DOTS} + dot, uPieceRow + piece / ${across}), 0); }`;
 export const RAYS = /* glsl */ `
-vec4 boxDot(int i) { return texelFetch(uBoxes, ivec2(i % ${RAY_WIDTH}, i / ${RAY_WIDTH}), 0); }
-vec4 pieceDot(int piece, int dot) { return texelFetch(uPieces, ivec2((piece % ${across}) * ${PIECE_DOTS} + dot, piece / ${across}), 0); }
+vec4 boxDot(int i) { return texelFetch(uPieces, ivec2(i % ${RAY_WIDTH}, ${BOX_ROW} + i / ${RAY_WIDTH}), 0); }
+${PIECE_DOT}
 
 struct Met { float far; int piece; float info; vec2 st; vec3 n; };
 
