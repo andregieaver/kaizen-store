@@ -12,6 +12,7 @@ import type { PriceView } from "./pricing";
 import type { TileFact } from "./shop-tiles";
 import type { GivenFrame } from "./showroom/options";
 import {
+  SHOWROOM_OUTSIDE_USUAL,
   SHOWROOM_SIDE_CM,
   type SHOWROOM_CEILINGS,
   type SHOWROOM_FLOORS,
@@ -91,7 +92,8 @@ export const showroomPassage = (look: ShowroomLook | undefined, works: number): 
  */
 export function roomChoices(look: ShowroomLook | undefined, works: number) {
   const own = Object.fromEntries(Object.entries(look ?? {}).filter(([key, value]) => key !== "photo" && value !== undefined && value !== "suited")) as Omit<ShowroomLook, "photo" | "lens" | "glow" | "passage" | "frames"> & { frames?: Exclude<ShowroomLook["frames"], "suited"> };
-  return { ...own, glow: look?.glow !== false, lens: look?.lens !== false, passage: showroomPassage(look, works), count: works, stats: false };
+  const outside = photographedOutside(look);
+  return { ...own, ...(outside && { outside }), glow: look?.glow !== false, lens: look?.lens !== false, passage: showroomPassage(look, works), count: works, stats: false };
 }
 
 /**
@@ -109,9 +111,11 @@ export type ShowroomGlass = (typeof SHOWROOM_GLASS)[number];
 export const hasWindowWall = (look: ShowroomLook | undefined): boolean => Boolean(look?.garden || look?.garden2);
 /** Whether a look has a corner window, in either room: those have blinds of their own (D1072). */
 export const hasCornerWindow = (look: ShowroomLook | undefined): boolean => Boolean(look?.cornerWest || look?.cornerEast || look?.corner2West || look?.corner2East);
-/** Which photographed garden lies behind a look's glass (D1080), or null: it has none, or draws its garden. The photoreal look alone shows one. */
+/**
+ * Which photographed garden lies behind a look's glass (D1080), or null: it has none, or its owner chose the drawn one. The photoreal
+ * look alone shows one, and has the courtyard unless another is chosen (D1081). */
 export const photographedOutside = (look: ShowroomLook | undefined): "lawn" | "court" | null =>
-  look?.photo && look.outside && look.outside !== "drawn" && SHOWROOM_GLASS.some((one) => look[one]) ? look.outside : null;
+  look?.photo && look.outside !== "drawn" && SHOWROOM_GLASS.some((one) => look[one]) ? (look.outside ?? SHOWROOM_OUTSIDE_USUAL) : null;
 /** Whether any blinds hang in a look: their cloth (colour, light through it) is one setting for both kinds. */
 export const blindsHang = (look: ShowroomLook | undefined): boolean =>
   (hasWindowWall(look) && look?.blinds === "vertical") || (hasCornerWindow(look) && look?.cornerBlinds === "vertical");

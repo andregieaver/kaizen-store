@@ -126,7 +126,9 @@ describe("the light of a room", () => {
       // What comes in by the windows: which there are, the season outside them, and the blinds, their turn and their cloth.
       key({ garden: true }),
       key({ cornerWest: true }),
-      key({ garden: true, season: "winter" }),
+      key({ garden: true, outside: "lawn" }),
+      key({ garden: true, outside: "drawn" }),
+      key({ garden: true, outside: "drawn", season: "winter" }),
       key({ garden: true, blinds: "vertical" }),
       key({ garden: true, blinds: "vertical", blindTurn: 0.3 }),
       key({ garden: true, blinds: "vertical", blindColour: "#223344" }),
