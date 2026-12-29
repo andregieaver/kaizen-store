@@ -294,13 +294,13 @@ const geometryOf = (part: ReturnType<typeof scatter>["net"]) => {
  * The terrace, to be drawn after the garden and in the same scene. `picture` reads one of its pictures, `keep` holds what has to be let go of, `base` is the garden's own folder, `garden` are the
  * uniforms the garden's own pictures lie in. Its measure is the room's: it belongs to the house, and is not moved with the garden.
  */
-export async function createTerrace(day: Outdoors, base: string, garden: Record<string, THREE.IUniform>, keep: <T extends { dispose(): void }>(thing: T) => T, picture: (file: string, again?: boolean, light?: boolean) => Promise<THREE.Texture>): Promise<{ things: THREE.Mesh[]; above: () => Promise<THREE.Mesh> }> {
+export async function createTerrace(day: Outdoors, base: string, garden: Record<string, THREE.IUniform>, keep: <T extends { dispose(): void }>(thing: T) => T, picture: (file: string, again?: boolean, light?: boolean) => Promise<THREE.Texture>): Promise<THREE.Mesh[]> {
   const from = (file: string) => new URL(`../terrace/${file}`, base).href;
   const [slabs, high, leaves, shades, grass, lawn] = await Promise.all([picture(from("slabs.webp"), true), picture(from("slabs-h.webp"), true, false), picture(from("leaves.webp")), picture(from("shades.webp"), false, false), picture(from("grass.webp")), day.lawn ? picture(from(day.lawn), true) : null]);
   const lit = (light: Triple) => new THREE.Vector3(...light.map((v, k) => (v * day.out) / PANE[k]));
   const uniforms: Record<string, THREE.IUniform> = {
     ...garden,
-    uSlabs: { value: slabs }, uHigh: { value: high }, uLeaves: { value: leaves }, uShades: { value: shades }, uGrass: { value: grass }, uLawn: { value: lawn }, uAbove: { value: false }, uSwept_: { value: !day.sun },
+    uSlabs: { value: slabs }, uHigh: { value: high }, uLeaves: { value: leaves }, uShades: { value: shades }, uGrass: { value: grass }, uLawn: { value: lawn },
     uSky: { value: lit(day.sky) }, uSunny: { value: lit(day.sun ?? [0, 0, 0]) }, uEaves: { value: day.sun ? 0 : EAVES }, uDamp: { value: day.damp }, uWet: { value: day.wet }, uStone: { value: new THREE.Vector3(...day.stone) }, uBench: { value: new THREE.Vector3(...day.bench) }, uTint: { value: new THREE.Vector3(...day.leaves.tint) }, uFallen: { value: new THREE.Vector3(...day.fallen.tint) },
   };
   const { net, flat } = scatter(day);
@@ -316,28 +316,19 @@ export async function createTerrace(day: Outdoors, base: string, garden: Record<
   block.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 1, 2, 3, 4, 5, 6, 7].flatMap((k) => [k & 1 ? up[0] : low[0], k & 2 ? up[1] : low[1], k & 4 ? up[2] : low[2]])), 3));
   block.setIndex([2, 6, 3, 3, 6, 7, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5, 0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6]);
   const over = { blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor } as const;
-  const made = (order: number, geometry: THREE.BufferGeometry, material: THREE.Material) => {
-    const mesh = new THREE.Mesh(keep(geometry), material);
-    mesh.frustumCulled = false;
-    mesh.matrixAutoUpdate = false;
-    mesh.renderOrder = order;
-    return mesh;
-  };
-  const drawnBy = (vertexShader: string, fragmentShader: string, how: THREE.ShaderMaterialParameters, own: Record<string, THREE.IUniform> = {}) =>
-    keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { ...uniforms, ...own }, side: THREE.DoubleSide, transparent: true, ...how }));
-  // After the photograph, and before what stands near in it.
-  const lawns = (wide: number, first: number, own?: Record<string, THREE.IUniform>) =>
-    made(0.5, flat_(LAWN, [EDGE.x - 0.03, EDGE.x + wide, first, EDGE.z + wide], [-6, EDGE.x - 0.03, EDGE.z - 0.03, EDGE.z + wide]), drawnBy(vertex(0.985), LAWNS, { ...over, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false }, own));
-  const things = ([
+  return ([
+    // After the photograph, and before what stands near in it.
+    [lawn ? 0.5 : -1, flat_(LAWN, [EDGE.x - 0.03, EDGE.x + 4.6, -8, EDGE.z + 4.6], [-6, EDGE.x - 0.03, EDGE.z - 0.03, EDGE.z + 4.6]), vertex(0.985), LAWNS, { ...over, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false }],
     [3, ground, vertex(0.91), SLABS, { blending: THREE.NoBlending }],
     [4, block, vertex(0.91), BENCHES, { blending: THREE.NoBlending }],
     [5, geometryOf(flat), LEAF_VERTEX, SHADES, { ...over, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, depthWrite: false }],
     [6, tufts(day), GRASS_VERTEX, GRASS, { ...over, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }],
     [7, geometryOf(net), LEAF_VERTEX, LEAVES, { ...over, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false }],
-  ] as const).map(([order, geometry, vertexShader, fragmentShader, how]) => made(order, geometry, drawnBy(vertexShader, fragmentShader, how)));
-  return {
-    things: lawn ? [lawns(4.6, -8), ...things] : things,
-    /** The same lawn as far as a mirror ceiling shows it, for the eye behind that mirror alone. A garden whose own first metres need no such picture reads it now. */
-    above: async () => lawns(28, -32, { uAbove: { value: true }, uLawn: { value: lawn ?? (await picture(from("lawn.webp"), true)) } }),
-  };
+  ] as const).filter(([order]) => order > 0).map(([order, geometry, vertexShader, fragmentShader, how]) => {
+    const mesh = new THREE.Mesh(keep(geometry), keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms, side: THREE.DoubleSide, transparent: true, ...how })));
+    mesh.frustumCulled = false;
+    mesh.matrixAutoUpdate = false;
+    mesh.renderOrder = order;
+    return mesh;
+  });
 }

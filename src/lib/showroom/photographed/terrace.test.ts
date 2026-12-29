@@ -1,9 +1,8 @@
-import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import { BENCH, EDGE, LAWN, OUTDOORS_OF, TOP } from "./outdoors";
 import { tufts } from "./seam";
-import { between_, createTerrace, scatter, SHEET } from "./terrace";
+import { between_, scatter, SHEET } from "./terrace";
 
 const PARK = OUTDOORS_OF.lawn;
 
@@ -68,29 +67,5 @@ describe("the terrace before the photographed garden", () => {
       }
       expect(over).toBeGreaterThan(200);
     }
-  });
-});
-
-describe("the lawn as a mirror ceiling shows it", () => {
-  const read: string[] = [];
-  const terrace = (key: "lawn" | "court") => {
-    read.length = 0;
-    return createTerrace(OUTDOORS_OF[key], "https://x/photographed/court/", {}, (thing) => thing, async (file) => (read.push(file.split("/").at(-1)!), new THREE.Texture()));
-  };
-  const far = (mesh: THREE.Mesh) => Math.max(...(mesh.geometry.getAttribute("position").array as Float32Array));
-
-  it("is a piece of its own that goes on past the first metres, seen from above alone", async () => {
-    const { things, above } = await terrace("lawn"), near = things[0], wide = await above();
-    const told = (mesh: THREE.Mesh) => (mesh.material as THREE.RawShaderMaterial).uniforms.uAbove.value;
-    expect([told(near), told(wide)]).toEqual([false, true]);
-    expect(far(wide)).toBeGreaterThan(far(near) + 20);
-    expect(near.renderOrder).toBe(wide.renderOrder);
-  });
-
-  it("costs the court nothing before a mirror ceiling asks for it", async () => {
-    const { above } = await terrace("court");
-    expect(read).not.toContain("lawn.webp");
-    await above();
-    expect(read).toContain("lawn.webp");
   });
 });
