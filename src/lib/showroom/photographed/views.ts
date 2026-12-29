@@ -8,9 +8,9 @@ import { GLASS } from "./outdoors";
 
 /**
  * One such window: the corner of the house it is laid out from, which way each of the garden's axes runs there, how much higher than usual the room is, and how
- * far the photograph is turned round (`turn`, in radians: what is seen straight out stood so much further to the right). Its room, whether it is the glass on that room's west, whether that goes on round the corner (`round`), and how long the room is (`deep`).
+ * far the photograph is turned round (`turn`, in radians: what is seen straight out stood so much further to the right). Its room, whether it is the glass on that room's west, and how long the room is (`deep`).
  */
-export interface GardenView { room: number; west: boolean; round: boolean; x: number; z: number; sx: 1 | -1; sz: 1 | -1; up: number; turn: number; deep: number }
+export interface GardenView { room: number; west: boolean; x: number; z: number; sx: 1 | -1; sz: 1 | -1; up: number; turn: number; deep: number }
 
 /** The height of the room the eaves were measured for. */
 const HIGH = 3.6;
@@ -26,7 +26,6 @@ export function viewsOf({ rooms, windows, corners }: Pick<HangingPlan, "rooms" |
     const view = (west: boolean): GardenView => ({
       room: room.index,
       west,
-      round: own.some(({ side }) => side === (west ? "west" : "east")),
       x: room.cx + ((west ? -1 : 1) * room.x) / 2,
       z: room.cz + (sz * room.z) / 2,
       sx: west ? -1 : 1,

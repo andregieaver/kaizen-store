@@ -42,7 +42,6 @@ import {
   SHOWROOM_PASSAGES,
   SHOWROOM_PLAQUES,
   SHOWROOM_ROOFS,
-  SHOWROOM_OUTSIDE_USUAL,
   SHOWROOM_OUTSIDES,
   SHOWROOM_SEASONS,
   SHOWROOM_SKYLIGHTS,
@@ -716,7 +715,7 @@ export function ShowroomCustomise({ at, staff, open, onOpen, chips, onLook, ligh
                   {/* The photoreal look alone shows a photograph (D1080), and that has a season of its own: the one chosen for the drawn garden is kept meanwhile. */}
                   {SHOWROOM_GLASS.some((glass) => look[glass]) && (
                     <>
-                      {look.photo && <Choices legend={w.outside} name="outside" options={SHOWROOM_OUTSIDES.map((value) => ({ value, label: w.outsides[value] }))} {...named("outside", SHOWROOM_OUTSIDE_USUAL)} />}
+                      {look.photo && <Choices legend={w.outside} name="outside" options={SHOWROOM_OUTSIDES.map((value) => ({ value, label: w.outsides[value] }))} {...named("outside", "drawn")} />}
                       <p>{look.photo ? w.outsideHint : w.outsideOff}</p>
                     </>
                   )}

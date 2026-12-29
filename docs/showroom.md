@@ -34,8 +34,8 @@ designs come later.
   floor to ceiling, a corner window by the door on the left and one on the right, each switched on by itself. Outside is a living
   garden in the season the owner picks; the window wall can have vertical blinds, turned by a slider, and the corner windows blinds of their own (D1072). The roof's glass is clear, or
   tinted, in large panes or in narrow ones between rafters (*Roof window*, D1080: taken for a photograph about 5 points of 100 more often by day, 85 of 100 in the evening; other bars throw other shadows, so a saved room keeps its own). A second room has the same three of its own (D1070): its right-hand wall, and a corner window at its far end on each
-  side. One garden lies along the whole house. With *Photoreal* on, *Behind the glass* (D1080) puts a photograph of a real place there: *Courtyard in the sun* as it comes, or
-  *Lawn in autumn*, in all three lights; *Drawn garden* stays a choice. The choice of season is the drawn garden's, and is hidden (its value kept) while a photograph is chosen.
+  side. One garden lies along the whole house. With *Photoreal* on, *Behind the glass* (D1080) puts a photograph of a real place there instead of the drawn garden: *Lawn in autumn* or
+  *Courtyard in the sun*, in all three lights. The choice of season is the drawn garden's, and is hidden (its value kept) while a photograph is chosen.
 - **Photoreal** (D1080), one switch under the light in *Customise* and in the builder, off as it comes. The room's light is worked out for
   that very room when it is saved (about three minutes; the room has its ordinary look until then and turns by itself), so shadows,
   reflections and colours are as in a photograph, and the works keep their own true colours. The line under the switch says how its light
@@ -229,9 +229,6 @@ designs come later.
   In the court the houses, the far tree and the sky stand where the limes do (`quad.py`): 4 to 8 m too near, which nobody sees, while what was made up behind the limes showed as smears to whoever stood aside.
   How much of each dot is sky is known beforehand (`sky.py`), so the evening's sky keeps the photograph's own fine edges.
   Its window has a pane that opens, the second from the far wall, with a sash, a handle and hinges, and a black gasket round every pane (`sashAt()` in `glsl/windows.ts`): drawn on the glass, as a piece of its own would be another room with a light of its own. A mirror would not show it, so a room with one goes without.
-  What mirrors a garden dully or far off (black lacquer, floors, benches) has its picture of itself, six sides of it. Each side is taken from just outside its own glass, that past an end wall in halves, one for each corner window
-  there, and is looked at from where the ray goes out (`uGardenBy` in `photo-garden.ts`): looked at from one place for all, as the drawn one is, the slabs before a far corner window were looked for under the court's limes.
-  Along the first room's window wall how far a ray goes out beside its middle counts as well, or the floor by one end of the glass mirrors what stands before the middle.
   By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
   **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
   **What does not**: there are no birds, the water is still, and so are the wood and the clouds in the photograph itself. Who asked for less motion has all of it still.

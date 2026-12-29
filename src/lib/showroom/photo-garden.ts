@@ -124,7 +124,7 @@ interface Pane { mesh: THREE.Mesh; box: THREE.Box3; n: THREE.Vector3; at: THREE.
 interface Dots { width: number; height: number }
 
 /** `edges`: with how many looks at each dot the garden is drawn, for a picture of so many dots; `fine`: how its picture for a mirror is kept (`photo-plan.ts`). */
-export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, at: takenAt, edges, fine }: Pick<GardenSeen, "made" | "lively" | "at"> & { edges: (dots: number) => number; fine: boolean }) {
+export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, lively, edges, fine }: Pick<GardenSeen, "made" | "lively"> & { edges: (dots: number) => number; fine: boolean }) {
   const lit = { value: new THREE.Vector4() };
   const share = { value: 1 };
   const shows = { value: 1 };
@@ -248,13 +248,7 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
 
   // The garden as the mirror floor shows it, and in the other part of the same picture as the mirror ceiling does: what the floor shows lies over
   // the horizon for the eye behind it, and what the ceiling shows under it. Upside down, as those eyes see it.
-  const near = new THREE.Vector3();
-  let isPhoto = false;
-  const mirrored = { uGardenIn: { value: null as THREE.Texture | null }, uGardenSees: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uGardenEnd: { value: new THREE.Vector2() }, uGardenAt: takenAt,
-    // Each side of a photographed garden's picture of itself was taken from just outside its own glass, wherever in the house that is, and is looked at from where a ray goes out: from one place for all, as
-    // the drawn one is, the slabs before a far window were looked for in the shade behind them. Along the first room's window wall there is the one place, before its middle: how far beside it a ray goes
-    // out counts there, or the floor by one end of the glass would mirror what stands before the middle, a white sky for a yellow maple.
-    uGardenBy: { get value() { return isPhoto ? near.set(0, 99, (views[0]?.deep ?? 0) / 2 + 1) : near.setScalar(999); } } };
+  const mirrored = { uGardenIn: { value: null as THREE.Texture | null }, uGardenSees: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uGardenEnd: { value: new THREE.Vector2() } };
   const behind = new THREE.PerspectiveCamera();
   const placed = new THREE.Matrix4();
   let held: THREE.WebGLRenderTarget | null = null;
@@ -360,7 +354,6 @@ export function photoGarden(renderer: THREE.WebGLRenderer, { made: garden, livel
     share,
     light(mood: MoodKey, season: SeasonKey, photograph: OutsideKey) {
       // A photograph has its evening in its own pane, and the camera nothing of it to hold back: so no light is said to flood it, and a hair less than none tells the shaders which of the two it is, and how light the frame of its sash is (`sashAt`).
-      isPhoto = photograph !== "drawn";
       if (photograph === "drawn") lit.value.set(...gardenLit(mood, season));
       else lit.value.set(...(mood === "daylight" ? PLACES[photograph].lit : LATE), mood === "daylight" ? -16e-6 : -1.3e-6);
     },

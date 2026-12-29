@@ -222,12 +222,7 @@ describe("which garden lies behind the glass (D1080)", () => {
     const look: ShowroomLook = { photo: true, garden: true, outside: "court", season: "winter" };
     expect(photographedOutside(look)).toBe("court");
     expect(photographedOutside({ ...look, outside: "drawn" })).toBeNull();
-    // The courtyard comes with it, for the light that is worked out as for the open room (D1081); the drawn garden is kept once chosen.
-    const unsaid: ShowroomLook = { photo: true, garden: true, season: "winter" };
-    expect(photographedOutside(unsaid)).toBe("court");
-    expect([roomChoices(unsaid, 3).outside, roomSettings(unsaid, 3).outside]).toEqual(["court", "court"]);
-    expect([roomChoices({ ...look, outside: "drawn" }, 3).outside, roomSettings({ ...look, photo: undefined, outside: undefined }, 3).outside]).toEqual(["drawn", "drawn"]);
-    expect(roomChoices({ photo: true }, 3)).not.toHaveProperty("outside");
+    expect(photographedOutside({ ...look, outside: undefined })).toBeNull();
     expect(photographedOutside({ ...look, photo: undefined })).toBeNull();
     expect(photographedOutside({ ...look, garden: undefined })).toBeNull();
     expect(photographedOutside({ ...look, garden: undefined, corner2West: true })).toBe("court");

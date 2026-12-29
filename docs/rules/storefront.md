@@ -1185,8 +1185,7 @@ A store's products hung as works in a 3D gallery room on a page (block `showroom
 
 ## Showroom: a photographed garden (D1081, `outside`, `src/lib/showroom/photographed/`, `room-garden.ts`, `services/light/outside`, `docs/showroom.md` S18)
 
-Behind the glass lies the drawn garden, or a photograph, which only the photoreal look shows: the courtyard unless the owner chose another
-(`photographedOutside()`; a saved `drawn` stays drawn).
+Behind the glass lies the drawn garden, or a photograph the owner chose, which only the photoreal look shows.
 
 - **One place decides.** `room-garden.ts` fetches: no file of a photograph unless it is chosen and that look is on or may come
   (`photo.comes()`), and the drawn garden when it fails or the look does not come (`room-garden.test.ts`, `photo-room.test.ts`).
