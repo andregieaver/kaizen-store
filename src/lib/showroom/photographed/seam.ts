@@ -10,12 +10,14 @@ import { dice, DRIFTS, EDGE, FALLEN, GARDEN, HEAD, LAWN, type Outdoors, startOf,
 /**
  * The lawn's first metres. The photograph has them from afar and slantwise, too coarse for whoever stands at the glass and looks down. So here lies what the same camera saw at its own foot, from straight
  * above: four metres that go on without a seam (`services/light/outside/foot.py`), in the light the photograph has at that place, and with as many leaves. It gives way to the photograph leaf by leaf.
+ * A mirror ceiling shows the lawn from some five metres up, where all of the photograph's lawn is drawn out fourfold: for the eye behind that mirror this goes on over all of it (`uAbove`), in the court too.
  */
 export const LAWNS = /* glsl */ `${HEAD}
 ${GARDEN}
 ${FALLEN}
 ${DRIFTS}
 uniform sampler2D uLawn;
+uniform bool uAbove, uSwept_;         // seen from above, by the mirror ceiling; and whether the wind has swept this garden
 const mat2 TURN = mat2(-0.737, 0.676, -0.676, -0.737);
 // Leaves are yellow to brown, and grass never is.
 float leafy(vec3 c) { return smoothstep(0.96, 1.12, c.r / max(c.g, 0.001)); }
@@ -25,14 +27,31 @@ void main() {
   float past = max(p.x - ${EDGE.x.toFixed(3)}, p.y - ${EDGE.z.toFixed(3)}), off = from_glass(p);
   vec3 to = vec3(p.x, ${LAWN.toFixed(3)}, p.y) - uStand.xyz;
   vec2 ways = degrees(vec2(atan(to.z, to.x), atan(to.y, length(to.xz))));
-  vec3 there = garden(ways, 5.0) * open_(off) / bare_(off);
+  vec3 there = garden(ways, 5.0);
+  // From above, the photograph's own spots would be four times as long as they are wide: they are read finer along the look, and spread as far across it, until they are round.
+  float far = length(to.xz);
+  if (uAbove) {
+    // A mirror draws it with a single look while one walks: read as fine as a dot, small leaves would glitter there.
+    right *= 1.5;
+    down *= 1.5;
+    there *= 0.0;
+    for (int k = -2; k < 3; k++) there += 0.2 * garden(ways + vec2(0.07 * far * float(k), 0.0), 4.5);
+  }
+  there *= open_(off) / bare_(off);
   // How many leaves lie here goes by the photograph, but not to a hand's breadth: a carpet of them that ends there in a line toward the camera would end here as if cut with a knife.
   vec2 stray = vec2(even(p * 1.3 + 31.0), even(p * 1.3 + vec2(7.0, 43.0))) + 0.5 * vec2(even(p * 4.1 + 3.0), even(p * 4.1 + vec2(23.0, 5.0))) - 0.75;
   // Where it ends: sooner where the photograph has a carpet of leaves, for those stand up from the ground, and these are flat.
-  float share = strewn(garden(ways + stray * vec2(8.0, 2.0), 5.5)), left = min(3.4 + 2.2 * (even(p * 0.6 + 21.0) - 0.5) - 0.8 * smoothstep(0.5, 0.8, strewn(garden(ways, 7.5))) - past, p.y + 7.4 + 1.5 * even(p * 0.9));
+  if (uAbove) stray *= min(3.0 / far, 1.0);
+  // (In the sun dry grass is redder than wet grass is, and no leaf.)
+  float share = strewn(garden(ways + stray * vec2(8.0, 2.0), 5.5) * vec3(uSunny.g > 0.0 ? 0.84 : 1.0, 1.0, 1.0)), left = min(3.4 + 2.2 * (even(p * 0.6 + 21.0) - 0.5) - 0.8 * smoothstep(0.5, 0.8, strewn(garden(ways, 7.5))) - past, p.y + 7.4 + 1.5 * even(p * 0.9));
+  if (uAbove) {
+    // It goes on until a leaf is as small as a dot, and only where the photograph has a lawn: paving, gravel and what the trees leave dark stay what they are.
+    left = min(24.0 + 8.0 * (even(p * 0.3 + 21.0) - 0.5) - past, 3.0 * smoothstep(1.35, 1.9, max(there.r, there.g) / max(there.b, 1e-3)));
+    if (uSunny.g > 0.0) left = min(left, 8.0 * past);
+  }
   if (left < 0.2) discard;
   // Some of it the wind has swept, and beside that they lie the thicker.
-  float bare = swept(p), heap = smoothstep(0.6, 1.0, drifts(p.x, p.y));
+  float bare = uSwept_ ? (uAbove ? 0.6 * smoothstep(0.75, 0.45, share) : 1.0) * swept(p) : 0.0, heap = smoothstep(0.6, 1.0, drifts(p.x, p.y)) * float(uSwept_);
   share = mix(share, min(share + 0.3, 0.8), heap) * (1.0 - bare);
   // Laid twice, the second time turned round and moved on, in patches of some two metres: nobody shall find a leaf again.
   vec3 c = mix(textureGrad(uLawn, q, right, down).rgb, textureGrad(uLawn, vec2(q.y, -q.x) + vec2(0.37, 0.61), vec2(right.y, -right.x), vec2(down.y, -down.x)).rgb, smoothstep(0.47, 0.53, 0.65 * even(p * 0.55 + 3.0) + 0.35 * even(p * 2.1 + 9.0)));
@@ -62,6 +81,8 @@ void main() {
     float on = smoothstep(-0.08, 0.08, want - float(k) - even(p * 1.9 + 17.0 * float(k)));
     vec3 more = textureGrad(uLawn, q, right, down).rgb;
     float it = on * leafy(more);
+    // What lies undermost in a carpet is darkest, which only from above is seen between the others.
+    if (uAbove) more *= 0.6 + 0.16 * float(k);
     c = mix(c * (1.0 - 0.5 * on * leafy(textureGrad(uLawn, q, 5.7 * right, 5.7 * down).rgb)), more, it);
     leaf = max(leaf, it);
   }
@@ -71,7 +92,9 @@ void main() {
   // From aslant grass is paler, and less dark between its blades, than from above.
   vec3 mean = mix(BLADES, FALLEN, max(share, 0.17 * (1.0 - bare))) * (1.0 - 0.24 * thick);
   float bright = dot(there, SEEN) * 1.1, light = dot(c, SEEN) / dot(mean, SEEN);
-  c = pow(c / mean, vec3(0.82)) * mix(mean * bright / dot(mean, SEEN), there * 1.1, 0.8);
+  c = pow(c / mean, vec3(uAbove ? 1.0 : 0.82)) * mix(mean * bright / dot(mean, SEEN), there * 1.1, uAbove ? 0.95 : 0.8);
+  // (A lawn in the sun gives back more of the sky's blue than a wet one does, and a leaf does not: lit as that lawn is, it would be pink.)
+  if (uAbove && uSunny.g > 0.0) c *= mix(vec3(1.07, 1.0, 1.1), vec3(0.8, 0.8, 0.45), leaf);
   // At the kerb it has gone in places, and the earth is bare.
   float earth = 0.012 + 0.10 * pow(even(p * 3.7 + 2.0), 2.5) + 0.03 * (even(p * 23.0) - 0.5);
   c = mix(bright * vec3(0.62, 0.45, 0.3) * (0.55 + 0.6 * even(p * 70.0) * even(p * 29.0 + 5.0)) * (0.7 + 0.3 * light), c, smoothstep(-0.012, 0.012, past - earth));

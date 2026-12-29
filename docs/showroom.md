@@ -232,6 +232,8 @@ designs come later.
   What mirrors a garden dully or far off (black lacquer, floors, benches) has its picture of itself, six sides of it. Each side is taken from just outside its own glass, that past an end wall in halves, one for each corner window
   there, and is looked at from where the ray goes out (`uGardenBy` in `photo-garden.ts`): looked at from one place for all, as the drawn one is, the slabs before a far corner window were looked for under the court's limes.
   Along the first room's window wall how far a ray goes out beside its middle counts as well, or the floor by one end of the glass mirrors what stands before the middle.
+  A mirror ceiling looks down on the lawn from some five metres up, and the camera stood on it: every leaf there was four times as long as it is wide. So behind that mirror alone the lawn is the scan from straight above (`lawn.webp`, `uAbove` in
+  `photographed/seam.ts`), with the photograph's light, hue and share of leaves at each place, and gives way to it where that has no lawn. The court reads that scan only once a mirror ceiling asks for it.
   By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
   **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
   **What does not**: there are no birds, the water is still, and so are the wood and the clouds in the photograph itself. Who asked for less motion has all of it still.
