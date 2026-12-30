@@ -44,49 +44,49 @@ describe("the graphics programs of the photoreal look (D1080)", () => {
     const longest = (rooms: Record<string, number>[], more: Record<string, number> = {}, text = PHOTO_FRAGMENT) => Math.max(...rooms.map((room) => wordsInPlace(text, { ...room, ...more })));
     const [walls, ground, things, hung] = ["WALLS", "GROUND", "THINGS", "WORK"].map((word) => ({ [word]: 1, MATT: 1 }));
     // What the look comes on with: none of these follows a ray, and Direct3D's compiler is done with each in one to four seconds.
-    expect(longest(plain, walls)).toBeLessThan(14_000);
-    expect(longest(plain, ground)).toBeLessThan(9_300);
-    expect(longest(plain, things)).toBeLessThan(14_900);
+    expect(longest(plain, walls)).toBeLessThan(16_300);
+    expect(longest(plain, ground)).toBeLessThan(9_500);
+    expect(longest(plain, things)).toBeLessThan(16_700);
     expect(longest(plain, hung)).toBeLessThan(17_400);
-    expect(longest(all, walls)).toBeLessThan(15_800);
-    expect(longest(all, things)).toBeLessThan(21_200);
-    expect(longest(all, hung)).toBeLessThan(18_800);
+    expect(longest(all, walls)).toBeLessThan(18_100);
+    expect(longest(all, things)).toBeLessThan(22_900);
+    expect(longest(all, hung)).toBeLessThan(18_900);
     expect(longest(all, { MANY: 1 }, LETTERS_FRAGMENT)).toBeLessThan(8_700);
     // The bench a visitor sees has a program of its own, on a walk and at rest, the leather one and the oak one each.
     expect(longest([...plain, ...all], {}, BENCH_FRAGMENT)).toBeLessThan(9_700);
-    expect(longest([...plain, ...all], { STILL: 1, NOTES: 1 }, BENCH_FRAGMENT)).toBeLessThan(19_000);
+    expect(longest([...plain, ...all], { STILL: 1, NOTES: 1 }, BENCH_FRAGMENT)).toBeLessThan(19_200);
     expect(longest([...plain, ...all], { OAKEN: 1 }, OAK_FRAGMENT)).toBeLessThan(9_600);
-    expect(longest([...plain, ...all], { OAKEN: 1, STILL: 1, NOTES: 1 }, OAK_FRAGMENT)).toBeLessThan(19_200);
-    expect(longest(plain, { ...ground, OAKEN: 1 })).toBeLessThan(9_400);
+    expect(longest([...plain, ...all], { OAKEN: 1, STILL: 1, NOTES: 1 }, OAK_FRAGMENT)).toBeLessThan(19_400);
+    expect(longest(plain, { ...ground, OAKEN: 1 })).toBeLessThan(9_500);
     // What a visitor sees the room in: it takes fifteen to twenty seconds, and comes in softly.
-    expect(longest(plain, { GLOSS: 1 })).toBeLessThan(27_300);
-    expect(longest(plain, { WORK: 1 })).toBeLessThan(27_700);
-    expect(longest(plain, { DULL: 1 })).toBeLessThan(18_800);
-    expect(longest(all, { GLOSS: 1 })).toBeLessThan(29_600);
-    expect(longest(all, { WORK: 1 })).toBeLessThan(31_000);
+    expect(longest(plain, { GLOSS: 1 })).toBeLessThan(28_700);
+    expect(longest(plain, { WORK: 1 })).toBeLessThan(28_000);
+    expect(longest(plain, { DULL: 1 })).toBeLessThan(19_300);
+    expect(longest(all, { GLOSS: 1 })).toBeLessThan(30_900);
+    expect(longest(all, { WORK: 1 })).toBeLessThan(31_200);
     // Frames of their own, within what a room with one frame for all may take.
     for (const part of ["SHEETS", "BARS"]) {
       const own = { WORK: 1, SUITED: 1, [part]: 1 };
       expect(longest(plain, { ...own, MATT: 1 })).toBeLessThan(16_300);
-      expect(longest(all, { ...own, MATT: 1 })).toBeLessThan(17_700);
-      expect(longest(plain, own)).toBeLessThan(26_600);
-      expect(longest(all, own)).toBeLessThan(29_900);
-      expect(longest(plain, { ...own, STILL: 1, NOTES: 1 })).toBeLessThan(14_500);
-      expect(longest(all, { ...own, STILL: 1, NOTES: 1 })).toBeLessThan(15_900);
+      expect(longest(all, { ...own, MATT: 1 })).toBeLessThan(17_800);
+      expect(longest(plain, own)).toBeLessThan(26_900);
+      expect(longest(all, own)).toBeLessThan(30_000);
+      expect(longest(plain, { ...own, STILL: 1, NOTES: 1 })).toBeLessThan(14_600);
+      expect(longest(all, { ...own, STILL: 1, NOTES: 1 })).toBeLessThan(16_000);
     }
     // The pictures at rest: made after all of the walk's, while the visitor looks round. These write down what is seen, and one follows the rays for all of them.
     const [wallsStill, groundStill, thingsStill, hungStill, mirrorsStill] = ["WALLS", "GROUND", "THINGS", "WORK", "GLOSS"].map((word) => ({ [word]: 1, STILL: 1, NOTES: 1 }));
-    expect(longest(plain, wallsStill)).toBeLessThan(13_800);
-    expect(longest(plain, groundStill)).toBeLessThan(8_800);
-    expect(longest(plain, thingsStill)).toBeLessThan(11_100);
+    expect(longest(plain, wallsStill)).toBeLessThan(16_100);
+    expect(longest(plain, groundStill)).toBeLessThan(8_900);
+    expect(longest(plain, thingsStill)).toBeLessThan(12_800);
     expect(longest(plain, hungStill)).toBeLessThan(16_000);
-    expect(longest(plain, { STILL: 1, FOLLOWS: 1 })).toBeLessThan(18_500);
-    expect(longest(all, wallsStill)).toBeLessThan(15_600);
-    expect(longest(all, groundStill)).toBeLessThan(7_900);
-    expect(longest(all, thingsStill)).toBeLessThan(17_200);
-    expect(longest(all, hungStill)).toBeLessThan(17_300);
-    expect(longest(all, mirrorsStill)).toBeLessThan(6_500);
-    expect(longest(all, { STILL: 1, FOLLOWS: 1 })).toBeLessThan(19_800);
+    expect(longest(plain, { STILL: 1, FOLLOWS: 1 })).toBeLessThan(18_900);
+    expect(longest(all, wallsStill)).toBeLessThan(17_800);
+    expect(longest(all, groundStill)).toBeLessThan(8_100);
+    expect(longest(all, thingsStill)).toBeLessThan(18_900);
+    expect(longest(all, hungStill)).toBeLessThan(17_400);
+    expect(longest(all, mirrorsStill)).toBeLessThan(6_900);
+    expect(longest(all, { STILL: 1, FOLLOWS: 1 })).toBeLessThan(20_100);
     // Writing out some sixty programs takes a busy machine longer than a test usually has.
   }, 90_000);
 

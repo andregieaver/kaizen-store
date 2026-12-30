@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { roomHanging } from "../showroom";
 import { hangingOf } from "../showroom-arrange";
-import { arrival, lookFrom } from "./arrival";
+import { arrival, leafOf, lookFrom } from "./arrival";
 import { ordinaryArrival } from "./arrival-ordinary";
 import { HANGING, lensFor } from "./hanging";
 import type { Room, SafeArea } from "./options";
@@ -71,7 +71,7 @@ function seen(room: Room) {
 function best(room: Room, width: number, corner?: boolean, photoreal = false) {
   const { height } = page;
   const on = { width, height, focal: height / (2 * Math.tan((lensFor(page.width, height) * Math.PI) / 360)), corner };
-  const { x, z, yaw, pitch } = photoreal ? arrival(room.plan()!, on) : ordinaryArrival(room.plan()!, on, (spot) => spot, "beside");
+  const { x, z, yaw, pitch } = photoreal ? arrival(room.plan()!, on, undefined, leafOf(room.plan()!, "beside")) : ordinaryArrival(room.plan()!, on, (spot) => spot, "beside");
   return { x: expect.closeTo(x, 6), z: expect.closeTo(z, 6), yaw: expect.closeTo(yaw, 6), pitch: expect.closeTo(pitch, 6) };
 }
 

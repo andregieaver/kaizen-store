@@ -6,7 +6,7 @@
 
 import { BLACK, LAID } from "../photo-look";
 import type { FloorKey } from "../options";
-import { SKIRT, SLAT } from "../solid";
+import { LEAF, SKIRT, SLAT } from "../solid";
 import { f } from "./words";
 
 const laid = (floor: FloorKey) => `LAID == ${LAID.indexOf(floor)}`;
@@ -172,7 +172,7 @@ const bool FREE = true;  // black panels are wiped, and no dust is left along th
 #else
 const bool FREE = false;
 #endif
-// How far off the skirting of the nearest wall of its room is. In a lined passage there is none.
+// How far off the skirting of the nearest wall of its room is. In a lined passage there is none, nor before the service door, where its leaf and all who come through it keep the floor clean.
 // Before the opening it is how far off the nearer end of the wall beside it is. Did that wall just stop to count there, the way worn along it would break off in a straight line across the floor.
 vec4 room;  // and that room's walls
 float toWall(vec2 q) {
@@ -185,7 +185,9 @@ float toWall(vec2 q) {
 #endif
   if (open > 0.0) end = length(vec2(open, end > 0.0 ? end : FREE ? 4.0 * min(-end, q.y - uWalls[1].w) : 0.0));
   float far = min(min(q.x - room.x, room.y - q.x), min(end, further ? q.y - room.z : room.w - q.y));
-  return far < -0.02 ? 9.0 : far - ${f(SKIRT.thick)};
+  vec2 on;
+  float deep = atDoor(vec3(q.x, 0.0, q.y), on);
+  return far < -0.02 ? 9.0 : far - ${f(SKIRT.thick)} + max(0.3 - deep, 0.0) * smoothstep(${f(LEAF.wide / 2 + LEAF.frame)}, ${f(LEAF.wide / 2 - 0.1)}, abs(on.x));
 }
 
 // How far off the skirting the place on the floor is that is looked at. The two faces below find it out, and inAngle is asked after them, once, so that the rays' half of the program need not

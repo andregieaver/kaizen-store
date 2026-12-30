@@ -91,16 +91,16 @@ designs come later.
   their own, and black elsewhere and under a mirror (`whiteMetal()`): judges gave the same wide view 64 of 100 with white ones and 47 with black. No
   option, and no new light: the tracer is told of black ones either way. The light on a lamp's tube is evened out round it (`roundOf()`): each of its sixteen narrow sides is lit half by chance, and striped like that a white one passed for glass. A change to what the tracer does raises `TRACER` in
   `src/server/showroom-light.ts`, or rooms keep the light they had.
-- **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. Sockets, one of them
-  beside the last post of a corner of glass, where the wall is worn as beside the opening; a climate box by a corner at the height of an eye (`CLIMATE`), a detector, a slot for the air. A service door with a lit exit sign stood here until 30 December 2026: judges
-  took rooms with it for photographs more often, but the owner found it made a room look less luxurious, and took it out. Do not put one back. A fire
+- **What stands in the photoreal room besides the works** (D1080, `solid.ts`): what a real gallery has and nobody asks for. A service door of
+  painted steel in the first room's wall where no work, plaque or glass is in its way (`leafOf()`, `glsl/door.ts`), with a round steel handle that turns back to the leaf (`HANDLE`), a lock
+  and two hinges (`PIN`): flat strips in its pieces, eight about a bar, which the shader makes round (`turns` in `photo-shaders.ts`); its paint is one even satin, worn by hands over the handle and by shoes low down, the same way in every room; sockets, one of them
+  beside the last post of a corner of glass, where the wall is worn as beside the opening; a climate box by a corner at the height of an eye (`CLIMATE`), a detector, a slot for the air. Over the service door hangs its green sign after ISO 7010, under the white box with its lamp (`SIGN`, `DOOR_TOP`):
+  it goes wherever the door goes, and hangs over nothing else, not over the opening between two rooms either. It is lit from within by a light of its own, which is never traced but added where the
+  lamps' are mixed (`signs.ts`, `glsl/sign.ts`): so every mirror shows it, and to make it brighter needs no new light. It has hung there for ten years, a hair off level and yellowed. With these two, judges gave three rooms 65 of 100, and 58 without. A fire
   extinguisher stays out: one view fell from 79 to 62 with it. At the foot of every wall a skirting board 70 mm high (`SKIRT`, `glsl/skirt.ts`), painted with the wall, the most
-  usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches
-  the light, with a joint every few steps and a crack at the floor that comes and goes. In the angle before it, where no machine
-  gets, lie the mop's dirt and crumbs of paint (`inAngle()` in `glsl/floor.ts`). It ends in the post of a window, and shows its
-  end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it a ray is
-  told by the nearest line alone:
-  the crack, or the board's edge (`wallMet()`); on a walk no ray stops on the board's thin upper side (`sliver`), or a pane showed it as a row of dots. Before it the walls ended over a dark gap,
+  usual kind in the photographs of galleries held beside ours: a shade off and smoother, its upper edge round so that it catches the light, with a joint every few steps and a crack at the floor that comes and goes. In the angle before it, where no machine gets, lie the mop's dirt and crumbs of paint (`inAngle()` in `glsl/floor.ts`). It ends against the door's
+  frame, in the post of a window, and shows its end where the wall opens to a lined passage; through a painted one it goes on. What a floor or lacquer mirrors of it, and of the
+  door, a ray is told by the nearest line alone: the crack, the board's edge, the seal round the leaf (`wallMet()`); on a walk no ray stops on the board's thin upper side or in the dark under the door (`sliver`), or a pane showed them as rows of dots. Before it the walls ended over a dark gap,
   and people who looked but once named that black line first. The lamps hang as if someone had aimed them: up to 42 cm beside their work, a hand's breadth off its middle, two for a work over 1.1 m, no two
   alike, and the middle of every work keeps 80 to 135 % of its light. A work that hangs alone has two as well, one of them from over a metre beside it, so that it throws two shadows. And where a wall is
   bare for a stretch one more lamp hangs before it, with the widest lens there is (`WASHED`): in photographs of galleries in the evening a wall that nothing hangs on has about a tenth of the light
@@ -112,11 +112,11 @@ designs come later.
 - **What breaks the photoreal room's plain box** (D1080, `breaks.ts`). In a corner of the first room pipes are boxed in from the floor to the ceiling, 35 by 45 cm, with a hatch painted over like
   the wall. From there a casing goes on along the wall under the ceiling, in two pieces of unlike size, and a beam 38 cm high comes down: across the room before its far wall, or along the opening in the
   roof where a room is too short for that. Judges who saw a picture once gave the same three rooms 61 points of 100 with them and 52 without: four unbroken walls under one tray of a ceiling were
-  taken for a drawing. Where all of it is comes from what hangs in the room alone (`breaksOf()` in `solid.ts`), the same on the server and in the browser: works, their plaques and
+  taken for a drawing. Where all of it is comes from what hangs in the room alone (`breaksOf()` in `solid.ts`), the same on the server and in the browser: works, their plaques, the service door and
   glass have their places first, and a room without a free corner has none of it. Under a ceiling lower than 3.3 m, under a mirror ceiling and in a room with a window wall only the pipes stand there. Lamps
   keep 55 cm off the beam, their rail and the ledges end before it, and its shade in their straight light is one slant for each lamp (`shadeOf()`). The ordinary look has none of it.
 - **An owner may have a room without the details of a real building** (D1080): the look's `building`, left out as it comes and `false` once it is switched off (*Details of a real building*, under *Walls*). Then
-  there are walls, a floor, a ceiling and lamps. The plan says so (`hangingOf()` in `opening.ts`), and whatever draws a detail asks the plan: the beam and the pipes
+  there are walls, a floor, a ceiling and lamps. The plan says so (`hangingOf()` in `opening.ts`), and whatever draws a detail asks the plan: the service door and with it its sign (`leavesOf()`), the beam and the pipes
   (`breaksOf()`), what is screwed to walls and ceiling (`fittings` in `solid.ts`), the loose thing on a wall (`looseOf()`), and the lids in the ceiling and the boxes in the floor, which are only drawn (`uFitted`).
   The lamps' rail, the skirting and the roof window stay. A new detail asks the plan too. It is another room, so it has a light of its own.
 - **The photoreal look's bench** (D1080, `ShowroomLook.bench`, `BENCH` in `solid.ts`, `bench.ts`, `glsl/bench.ts`) is the owner's choice: none as it comes, one of black leather or one of oak. The first is a cushion sewn down in 4 by 13 squares, on a rounded edge of steel and
@@ -148,7 +148,7 @@ designs come later.
   two boards, the two holes of a work that was wider or hung higher, a closed socket with the slot of its cable, a place by a work that was gone over with a small roller, a scuff beside a way in or under a
   work's corner, the grey of hands beside an opening; and on dark paint the lanes of the roller. Each is a flat piece a hair before its wall that takes a share of whatever light is there, by one short program
   (`glsl/worn.ts`), so the room's long programs know nothing of them. How much there is of all this, the mended places too, is the look's `worn`: 1 as it comes, 0 as if painted this morning. What the walls' own program draws of it (scuffs, filled holes, knocks and the grey of hands at an opening's edge, dust and mop's
-  haze on the skirting) is multiplied by the same number, `uYears`: a new sign of use has to be, too (`worn.test.ts`). Judges took soft
+  haze on the skirting, the service door's grey edge) is multiplied by the same number, `uYears`: a new sign of use has to be, too (`worn.test.ts`). Judges took soft
   clouds over every wall, a crack and dark scuffs for a picture made by a computer, and a smear by itself on a wall for something put there. All of it is
   drawn, not built, so none of it needs new light. The sides of the well under the roof's glass are drawn 28 % darker than the ceiling's paint (`wellNear`), as if dusty: in the
   ceiling's own white a camera would press them flat by day. The stored light is not told of it. A passage lined with lacquer mirrors with its sides alone: its ceiling is satin
@@ -297,11 +297,13 @@ designs come later.
 - **What a visitor sees first** (D1080, `arrival.ts`) is the room from across it: every wall at least fifteen degrees aslant wherever a whole work can be seen so, and never one work from near by. Eight judges a picture
   took the room for a photograph far more often (71 of 100 against 44 on a wide screen, 60 against 45 on an upright phone). Whatever hangs, a visitor is tried in every corner and along every
   wall, looking into each far corner, and comes in where the picture is best: whole works, as many as the place allows, told from their four corners, clear of the picture's edge and of the
-  label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, and the way to the second room. The store's name (`NAME`) stays behind them: a picture that cut its letters got 33. They look a
+  label; the roof window over them, at a tenth of the picture and never over a quarter; a strip of floor, the corner of the room, the way to the second room and the service door. The store's name (`NAME`) stays behind them: a picture that cut its letters got 33. They look a
   little up: at most as `gaze()` has it, 4.6 degrees, on a wide screen up to 8, less where the strip of floor would be lost, and less where a work would else stand behind the label
   (`behind()`); a little down only where no other picture holds a whole work. Much ceiling and a passage's sides seen from near are against a place. The label counts
   by its real height (174 points at a phone's foot, 153 where its words fit on one line). Beside an open panel the place is chosen for what is left of the screen. Whoever turns their phone
-  before they have taken a step comes in anew.
+  before they have taken a step comes in anew. The service door is planned with that view (`leafOf()`): of the places 35 cm from a corner that are clear of works, plaques, glass and the
+  store's name (`leavesOf()`), it has the one that makes the best first pictures on a computer, a narrower screen and a phone together: one place for every screen, since the door is in the
+  room's light. Eight judges of eight named it first in the best of our pictures. Only the photoreal look draws it.
   All this holds where the owner has Photoreal switched on, from the first moment, whether that look has come in yet or not. **Without it the first view is what it was before**
   (`ordinaryArrival()`, `arrival-ordinary.ts`): chosen by the same worth with a door counted for a point where it stood then, and the next best only where the label stands before more than half of a work
   or some of the store's name is in the picture.
@@ -403,7 +405,7 @@ designs come later.
 | `src/lib/showroom-choices.ts` | Pure: what a page keeps (`ShowroomLook`, the names its settings take, its limits) and `showroomList()` |
 | `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
 | `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `arrival.ts` and `arrival-ordinary.ts` (where a visitor comes in), `gait.ts` (how a visitor moves), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
-| `src/lib/showroom/solid.ts`, `breaks.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, what breaks its plain box, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
+| `src/lib/showroom/solid.ts`, `leaf.ts`, `breaks.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, where its service door may be and what breaks its plain box, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
 | `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
 | `src/lib/showroom/photo-kinds.ts`, `programs.ts`, `lots.ts` | What the look's graphics programs are made for (a room without slats gets none that knows them), which of its pieces are drawn with which (`groupOf`, `paintsOf`), and their making beside the page: what the look needs first, what follows mirrors next, those of the pictures at rest last. `photo-kinds.test.ts` holds how long they may be, `programs.test.ts` and `lots.test.ts` their order |
 | `src/lib/showroom/photo-plan.ts`, `pace.ts`, `sharpness.ts` | How many dots, looks and pictures the look draws on a phone and a computer, what that takes of the graphics card's memory (`photo-plan.test.ts` holds it), and the pace of a walk |

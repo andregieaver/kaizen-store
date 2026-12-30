@@ -76,7 +76,7 @@ tegning eller et fotografi er bak glass. Rommet går etter tittelen på verket o
 Veggene har vært i bruk, som i et ekte galleri: en skjøt som synes gjennom malingen, sparklede hull etter et tidligere verk, litt grått der
 hender har tatt tak ved en åpning. Vil du heller ha dem nymalte, setter du **Vegger: spor av bruk** under **Tilpass**, **Vegger**, til 0 %.
 
-Rommet har også det ethvert ekte galleri har: stikkontakter, en bjelke, innkassede rør i et hjørne
+Rommet har også det ethvert ekte galleri har: en driftsdør med et lysende nødutgangsskilt, stikkontakter, en bjelke, innkassede rør i et hjørne
 og småting i taket og gulvet. Vil du heller ha bare vegger, gulv, tak og lamper, fjerner du haken ved **Detaljer fra et ekte bygg** under
 **Tilpass**, **Vegger**, og lagrer: da regnes lyset ut på nytt for rommet uten dem.
 

@@ -7,11 +7,11 @@
 
 import { allGlass } from "./glass-pieces";
 import { wallsOf } from "./hanging";
-import type { HangingPlan, Wall } from "./hanging";
+import type { HangingPlan, PlanRoom, Wall } from "./hanging";
 import { MARK_KINDS, seenStretch, taken } from "./marks";
 import type { Mark } from "./marks";
 import type { Pair, PlaqueKey, Triple } from "./options";
-import { LEDGE, SKIRT } from "./solid";
+import { LEAF, leafOf, LEDGE, SKIRT } from "./solid";
 
 /**
  * Each kind by its number in the shader. `joint`: two boards stand beside each other there. `lap`: so far up the roller went under the ledge, lane by lane. `filled`: the two holes a work hung from before.
@@ -26,7 +26,7 @@ export interface Trace { wall: Wall; kind: TraceKind; s: number; y: number; half
 
 /** Skirting comes in this length. */
 export const LENGTH = 2.4;
-/** So far a trace keeps from an opening, what hung there before no further than that did, and what was carried through it hardly at all; from the ends of its wall; from sockets, switches and ducts; from what hangs there; from what is mended there; and from the next one. */
+/** So far a trace keeps from an opening and from the service door, what hung there before no further than that did, and what was carried through them hardly at all; from the ends of its wall; from sockets, switches and ducts; from what hangs there; from what is mended there; and from the next one. */
 export const CLEAR = { door: 0.6, before: 0.4, carried: 0.1, corner: 0.35, fixed: 0.25, work: 0.05, mended: 0.1, next: 0.25 } as const;
 /** Two hooks of one wire were so far apart. */
 export const HOOKS: Pair = [0.6, 1.1];
@@ -51,10 +51,12 @@ function chances(seed: number): () => number {
   };
 }
 
-/** The way through to the other room, where a wall has it. */
-function wayIn({ passage }: HangingPlan, wall: Wall): Box | null {
-  const middle = wall.length / 2;
-  return passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(wall.oz - z) < 1e-6) ? [middle - passage.x / 2, middle + passage.x / 2, 0, passage.h] : null;
+/** The way through to the other room, or the service door with its frame, where a wall has one. */
+function wayIn(plan: HangingPlan, room: PlanRoom, wall: Wall, leaf: ReturnType<typeof leafOf>): { kind: "passage" | "door"; box: Box } | null {
+  const { passage } = plan, middle = wall.length / 2;
+  if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(wall.oz - z) < 1e-6)) return { kind: "passage", box: [middle - passage.x / 2, middle + passage.x / 2, 0, passage.h] };
+  if (room.index > 0 || leaf?.wall.name !== wall.name) return null;
+  return { kind: "door", box: [leaf.at - LEAF.wide / 2 - LEAF.frame, leaf.at + LEAF.wide / 2 + LEAF.frame, 0, LEAF.high + LEAF.frame] };
 }
 
 /**
@@ -65,6 +67,7 @@ export function tracesOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [n
   const chance = chances(Math.imul(3 + own[0] + 256 * own[1], 104729));
   const between = (low: number, high: number) => low + (high - low) * chance();
   const lot = () => 0.02 + 0.96 * chance();
+  const leaf = leafOf(plan, plaques), { passage } = plan;
   // What is on the wall that the passage goes through: through that one sees the far wall of the second room with it.
   const before = new Set<TraceKind>();
   return plan.rooms.flatMap((room) => {
@@ -72,13 +75,13 @@ export function tracesOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [n
     const works = plan.placements.filter((p) => p.room === room.index);
     const parts = wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).flatMap((wall) => {
       const alongOf = (x: number, z: number) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz, run = loose[room.index];
-      const way = wayIn(plan, wall);
+      const way = wayIn(plan, room, wall, leaf), opened = way?.kind === "passage", door = way?.kind === "door" ? leaf : null, doors = way ? [way.box] : [];
       const fixed: Box[] = [
         ...plates.filter(([x, , z]) => Math.abs((x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz) < 0.05).map(([x, y, z]): Box => [alongOf(x, z), alongOf(x, z), y, y]),
         ...(run?.wall.name === wall.name ? [[run.s, run.s, run.y, room.h] as const] : []),
       ];
-      // The way through is asked for by itself: how near to it something may be is not the same for all.
-      const covers = taken(plan, room, wall, plaques).filter(([from, to]) => !(way && from < way[0] + 1e-6 && to > way[1] - 1e-6));
+      // The way through and the door are asked for by themselves: how near to them something may be is not the same for all.
+      const covers = taken(plan, room, wall, plaques).filter(([from, to]) => !doors.some(([left, right]) => from < left + 1e-6 && to > right - 1e-6));
       const mended = marks.filter((one) => one.wall.name === wall.name && Math.hypot(one.wall.ox - wall.ox, one.wall.oz - wall.oz) < 1e-6).map(({ s, y, kind }): Box => {
         const [a, b] = MARK_KINDS[kind].half;
         return [s - a, s + a, y - b, y + b];
@@ -86,19 +89,19 @@ export function tracesOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [n
       const hung = works.filter((p) => p.nx === wall.nx && p.nz === wall.nz).map((p) => ({ s: alongOf(p.x, p.z), y: p.y, w: p.w, h: p.h }));
       const stretch = seenStretch(plan, room, wall, plaques), [from, to] = stretch;
       // An opening parts its wall in two, and a long wall has a thing for every three metres.
-      const many = way ? 2 : Math.max(1, Math.round((to - from) / EACH));
-      return Array.from({ length: many }, (_, k) => ({ wall, stretch, way, fixed, covers, mended, hung, part: [from + ((to - from) * k) / many, from + ((to - from) * (k + 1)) / many] as Pair }));
+      const many = opened ? 2 : Math.max(1, Math.round((to - from) / EACH));
+      return Array.from({ length: many }, (_, k) => ({ wall, stretch, opened, door, doors, fixed, covers, mended, hung, part: [from + ((to - from) * k) / many, from + ((to - from) * (k + 1)) / many] as Pair }));
     });
     type One = (typeof parts)[number];
     const made: { wall: Wall; box: Box }[] = [];
     const spot = (wall: Wall, s: number) => [wall.ox + s * wall.dx, wall.oz + s * wall.dz] as const;
     const apart = (boxes: readonly Box[], [left, right, low, high]: Box, far: number) => boxes.every(([l, r, under, over]) => right < l - far || left > r + far || high < under - far || low > over + far);
-    /** Whether a place is on the wall, clear of its ends and the way through, and has no other trace beside it. What hangs may cover a joint, and what is mended lie over it, but over nothing else. */
-    const clear = ({ wall, stretch: [from, to], way, covers, mended, fixed }: One, box: Box, { covered = false, door = CLEAR.door as number, plate = CLEAR.fixed as number, patch = CLEAR.mended as number } = {}) => {
+    /** Whether a place is on the wall, clear of its ends and its doors, and has no other trace beside it. What hangs may cover a joint, and what is mended lie over it, but over nothing else. */
+    const clear = ({ wall, stretch: [from, to], doors, covers, mended, fixed }: One, box: Box, { covered = false, door = CLEAR.door as number, plate = CLEAR.fixed as number, patch = CLEAR.mended as number } = {}) => {
       const [x, z] = spot(wall, (box[0] + box[1]) / 2);
       const beside = (other: (typeof made)[number]) => { const [ox, oz] = spot(other.wall, (other.box[0] + other.box[1]) / 2); return Math.hypot(x - ox, z - oz) < 2 * CLEAR.next; };
       return (
-        box[0] > from + CLEAR.corner && box[1] < to - CLEAR.corner && box[2] >= SKIRT.high && box[3] <= ledge && apart(way ? [way] : [], box, door) && apart(fixed, box, plate) && (covered || (apart(covers, box, CLEAR.work) && apart(mended, box, patch))) &&
+        box[0] > from + CLEAR.corner && box[1] < to - CLEAR.corner && box[2] >= SKIRT.high && box[3] <= ledge && apart(doors, box, door) && apart(fixed, box, plate) && (covered || (apart(covers, box, CLEAR.work) && apart(mended, box, patch))) &&
         made.every((other) => (other.wall === wall ? apart([other.box], box, CLEAR.next) : !beside(other)))
       );
     };
@@ -149,12 +152,13 @@ export function tracesOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [n
       }),
       hands: (one) => best(one, () => {
         const half: Pair = [0.12, 0.08], hold = between(...HOLD), y = between(1.24, 1.42), side = chance() < 0.5 ? 1 : -1;
-        const s = one.way ? one.way[side > 0 ? 1 : 0] + side * hold : NaN;
+        // At the service door they are on the side it opens at.
+        const s = one.opened ? one.wall.length / 2 + side * (passage!.x / 2 + hold) : one.door ? one.door.at - one.door.hinge * (LEAF.wide / 2 + LEAF.frame + hold) : NaN;
         return clear(one, [s - half[1], s + half[1], y - half[0], y + half[0]], { door: 0.06, plate: 0.05 }) ? { wall: one.wall, kind: "hands", s, y, half, lot: lot(), up: true } : null;
       }),
       // Beside a way in, no higher than a trolley is; and where there is none, under a corner of a work, which went along the wall there as it was hung.
       rubbed: (one) => best(one, () => {
-        const work = anyOf(one), side = chance() < 0.5 ? 1 : -1, { way } = one;
+        const work = anyOf(one), side = chance() < 0.5 ? 1 : -1, [way] = one.doors;
         if (way) {
           const half: Pair = [between(0.16, 0.3), 0.04], s = way[side > 0 ? 1 : 0] + side * (half[0] + between(CLEAR.carried, 0.6)), y = between(0.5, 0.9);
           return clear(one, [s - half[0], s + half[0], y - half[1], y + half[1]], { door: CLEAR.carried - 0.001 }) ? { wall: one.wall, kind: "rubbed", s, y, half, lot: lot() } : null;
@@ -173,7 +177,7 @@ export function tracesOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [n
       return true;
     };
     // First the edge people turn round. Then the walls, the far ones first: a visitor comes in from the south and sees those before the others.
-    const edge = parts.find(({ way }) => way), first = Math.floor(chance() * TURNS.length);
+    const edge = parts.find(({ opened }) => opened) ?? parts.find(({ door }) => door), first = Math.floor(chance() * TURNS.length);
     if (edge) add(put.hands(edge));
     const far = ({ wall, part }: One) => spot(wall, (part[0] + part[1]) / 2)[1];
     /** One picture can show both, but for two that stand across the room from each other, corner to corner. */
@@ -187,18 +191,18 @@ export function tracesOf(plan: HangingPlan, plaques: PlaqueKey, own: readonly [n
       });
       if (found) next = [...next.filter((kind) => kind !== found), found];
     }
-    for (const { wall, kind } of all) if (wall === edge?.wall && room.index === 0) before.add(kind);
+    for (const { wall, kind } of all) if (wall === edge?.wall && edge.opened && room.index === 0) before.add(kind);
     return all;
   });
 }
 
 /** What every wall of a showroom has, all along it: the roller's lanes, dust on the skirting, and the places where two lengths of that meet. */
 export function allAlong(plan: HangingPlan, plaques: PlaqueKey, own: readonly [number, number]): Trace[] {
-  const chance = chances(Math.imul(5 + own[0] + 256 * own[1], 15485863));
+  const chance = chances(Math.imul(5 + own[0] + 256 * own[1], 15485863)), leaf = leafOf(plan, plaques);
   return plan.rooms.flatMap((room) =>
     wallsOf(room).filter((wall) => !allGlass(plan, room, wall.name)).flatMap((wall) => {
-      const [from, to] = seenStretch(plan, room, wall, plaques), way = wayIn(plan, wall);
-      const runs: Pair[] = way ? [[from, way[0]], [way[1], to]] : [[from, to]];
+      const [from, to] = seenStretch(plan, room, wall, plaques), way = wayIn(plan, room, wall, leaf);
+      const runs: Pair[] = way ? [[from, way.box[0]], [way.box[1], to]] : [[from, to]];
       return runs.filter(([a, b]) => b - a > 0.3).flatMap(([a, b]): Trace[] => {
         const half: Pair = [(b - a) / 2 - SKIRT.thick, SKIRT.thick / 2], first = chance() < 0.5;
         // Whoever laid it began at one end with a whole length, and what is left at the other was cut off the last.
