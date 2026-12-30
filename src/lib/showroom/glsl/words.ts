@@ -10,7 +10,7 @@ export const f = (value: number) => value.toFixed(5);
 
 /** Which word of the table in `photo-shaders.ts` says whether a program draws such a stuff at all: the rest are THINGs. */
 const DRAWN_BY: Partial<Record<Stuff, string>> = {
-  wall: "PAINTED", ceiling: "PAINTED", floor: "UNDER", gap: "HOLLOW", lacquer: "GLOSSY", window: "GLOSSY", pane: "GLOSSY",
+  wall: "PAINTED", ceiling: "PAINTED", floor: "UNDER", lacquer: "GLOSSY", window: "GLOSSY", pane: "GLOSSY",
   frame: "HUNG", mount: "HUNG", work: "HUNG", side: "HUNG", card: "HUNG", lens: "HUNG", back: "HUNG",
 };
 /** Whether what is looked at is of one of these stuffs. A program that draws none of them is made without the question, and without what hangs on it. */

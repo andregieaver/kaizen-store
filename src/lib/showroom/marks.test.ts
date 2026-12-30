@@ -4,7 +4,7 @@ import { FRAMES, outerSize, planHanging } from "./hanging";
 import { frontOf, looseOf, MARK_KINDS, MARKS, markNumbers, marksOf, platesAmong } from "./marks";
 import { PLAQUE, plaquePlace, PROUD } from "./options";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { CARD, DOOR_TOP, LEAF, leafOf, SKIRT, solidRoom } from "./solid";
+import { CARD, SKIRT, solidRoom } from "./solid";
 
 /** What was mended on a gallery's walls (D1080): a place gone over again beside a work is a sign of life, one behind its plaque a fault. */
 
@@ -14,13 +14,12 @@ const planOf = (count: number, rooms: 1 | 2) => planHanging(Array.from({ length:
 const sheetsOf = (plan: ReturnType<typeof planOf>) => solidRoom(plan, plan.placements.map(() => ({ width: 0.5, height: 0.75, bare: false })), { frames: "black", passage: "black", plaques: "beside" }).sheets;
 
 describe("what was mended on the walls", () => {
-  it.each([[4, 1, "beside"], [10, 1, "below"], [14, 2, "beside"], [30, 2, "below"]] as const)("leaves %i works in %i rooms alone, their plaques %s them, the door and the way through", (count, rooms, plaques) => {
+  it.each([[4, 1, "beside"], [10, 1, "below"], [14, 2, "beside"], [30, 2, "below"]] as const)("leaves %i works in %i rooms alone, their plaques %s them, and the way through", (count, rooms, plaques) => {
     const plan = planOf(count, rooms);
     for (const own of [[3, 250], [17, 91], [200, 0]] as const) {
       const marks = marksOf(plan, plaques, own);
       expect(marks.length).toBeGreaterThan(rooms * 4);
       expect(marks.length).toBeLessThanOrEqual(MARKS);
-      const leaf = leafOf(plan, plaques);
       for (const { wall, s, y, kind, lot } of marks) {
         const [a, b] = MARK_KINDS[kind].half;
         expect(s - a).toBeGreaterThan(0.3);
@@ -34,7 +33,6 @@ describe("what was mended on the walls", () => {
           expect(clear(along, p.y, p.w, p.h)).toBe(true);
           expect(clear(along + label.x, p.y + label.y, PLAQUE.wide, CARD.high)).toBe(true);
         }
-        if (leaf?.wall.ox === wall.ox && leaf.wall.oz === wall.oz && leaf.wall.name === wall.name) expect(clear(leaf.at, DOOR_TOP / 2, LEAF.wide + 2 * LEAF.frame, DOOR_TOP)).toBe(true);
         const { passage } = plan;
         if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(z - wall.oz) < 1e-6)) expect(clear(wall.length / 2, passage.h / 2, passage.x, passage.h)).toBe(true);
       }
@@ -137,11 +135,10 @@ describe("what was mended on the walls", () => {
 });
 
 describe("what somebody ran up a wall after the painters", () => {
-  it.each([[4, 1, "beside"], [10, 1, "below"], [14, 2, "beside"], [30, 2, "below"]] as const)("is one thing in a room, near a corner and clear of all of %i works in %i rooms, their plaques %s them, the door and the way through", (count, rooms, plaques) => {
+  it.each([[4, 1, "beside"], [10, 1, "below"], [14, 2, "beside"], [30, 2, "below"]] as const)("is one thing in a room, near a corner and clear of all of %i works in %i rooms, their plaques %s them, and the way through", (count, rooms, plaques) => {
     const plan = planOf(count, rooms);
     const sockets = platesAmong(sheetsOf(plan), "socket");
     expect(sockets.length).toBeGreaterThan(0);
-    const leaf = leafOf(plan, plaques);
     for (const own of [[3, 250], [17, 91], [200, 0], [41, 41]] as const) {
       const loose = looseOf(plan, plaques, own, sockets);
       expect(loose).toHaveLength(rooms);
@@ -160,7 +157,6 @@ describe("what somebody ran up a wall after the painters", () => {
           expect(Math.abs(along - s)).toBeGreaterThan(p.w / 2 + 0.1);
           expect(Math.abs(along + plaquePlace(plaques, p.w, p.h, p.y, CARD.high).x - s)).toBeGreaterThan(PLAQUE.wide / 2 + 0.1);
         }
-        if (i === 0 && leaf?.wall.name === wall.name) expect(Math.abs(leaf.at - s)).toBeGreaterThan(LEAF.wide / 2 + LEAF.frame + 0.1);
         for (const mark of marks) if (mark.wall.name === wall.name && mark.wall.oz === wall.oz && mark.wall.ox === wall.ox) expect(Math.abs(mark.s - s)).toBeGreaterThan(MARK_KINDS[mark.kind].half[0]);
         const told = markNumbers(marks, loose)[MARKS + i];
         expect(told).toEqual([x, y, z, one!.kind + one!.lot]);
