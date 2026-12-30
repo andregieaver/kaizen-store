@@ -3,7 +3,7 @@
 // and tells the page which work the visitor stands before.
 
 import * as THREE from "three";
-import { arrival, leafOf, lookFrom } from "./arrival";
+import { arrival, lookFrom } from "./arrival";
 import { ordinaryArrival } from "./arrival-ordinary";
 import { aroundBenches, benchesOf, besideBenches, HANGING, inRoom, lensFor, lookingOut, onFloor, regionOf, roundedPath, route, standpoint } from "./hanging";
 import type { Garden } from "./garden";
@@ -679,7 +679,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   function viewOfArrival(): Eye {
     const clear = (spot: Point) => awayFromBenches(spot.x, spot.z);
     // By the look its owner chose, and not by the one that is here yet: nobody is moved when the photoreal look comes in.
-    const { x, z, yaw, pitch } = seats === "none" ? arrival(plan!, pageLeft(), clear, leafOf(plan!, options.plaques)) : ordinaryArrival(plan!, pageLeft(), clear, options.plaques);
+    const { x, z, yaw, pitch } = seats === "none" ? arrival(plan!, pageLeft(), clear) : ordinaryArrival(plan!, pageLeft(), clear, options.plaques);
     return (came = { x, y: HANGING.eyeHeight, z, yaw, pitch, zoom: 1, ...centred() });
   }
 

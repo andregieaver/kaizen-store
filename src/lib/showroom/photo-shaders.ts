@@ -9,7 +9,6 @@ import { FRAME_AT, PROFILE } from "./glass-pieces";
 import { benchFragment } from "./glsl/bench";
 import { oakFragment } from "./glsl/bench-oak";
 import { DICE } from "./glsl/dice";
-import { DOOR } from "./glsl/door";
 import { DULL } from "./glsl/dull";
 import { FALLS_FRAGMENT as FALLING, FELL } from "./glsl/falls";
 import { FLOOR } from "./glsl/floor";
@@ -30,7 +29,7 @@ import { f, id, is } from "./glsl/words";
 import { AT_BACK, BESIDE, DULLED, GLAZED, WORKS } from "./glsl/works";
 import { STICKER, WINDOW } from "./options";
 import { LAID } from "./photo-look";
-import { BACKING, BRIGHT, LEVER, SLAT, STUFFS } from "./solid";
+import { BACKING, BRIGHT, SLAT, STUFFS } from "./solid";
 
 export { BENCH_VERTEX } from "./glsl/bench";
 export { OAK_VERTEX } from "./glsl/bench-oak";
@@ -40,7 +39,6 @@ export { AVERAGE_FRAGMENT, FILM_FRAGMENT, FLAT_VERTEX, HALF_FRAGMENT, MIX_FRAGME
 export { FLANK_FRAGMENT, FLANK_VERTEX } from "./glsl/flanks";
 export { EDGE_FRAGMENT, EDGE_VERTEX, GLARE_FRAGMENT, GLARE_VERTEX } from "./glsl/glare";
 export { PLASTER_FRAGMENT } from "./glsl/plaster";
-export { SIGN_FRAGMENT } from "./glsl/sign";
 export { LETS_FRAGMENT, LETS_SIDE, PATCH, PATCH_FRAGMENT } from "./glsl/patch";
 export { CLOUD_RIM, CLOUDS_FRAGMENT, SKY_SIDE } from "./glsl/sky";
 export { WORN_FRAGMENT, WORN_VERTEX } from "./glsl/worn";
@@ -131,7 +129,7 @@ uint pcg(uint v) { uint s = v * 747796405u + 2891336453u; uint w = ((s >> ((s >>
 // Two numbers from 0 to 1 for the rays: each dot its own.
 vec2 chance(uvec2 p) { uint a = pcg(p.x + pcg(p.y)); uint b = pcg(a); return vec2(a, b) / 4294967296.0; }
 ${DICE}float remap(float v, float a, float b, float c, float d) { return mix(c, d, clamp((v - a) / (b - a), 0.0, 1.0)); }
-${RAYS}${WINDOWS}${DOOR}${STRAIGHT}${FELL}
+${RAYS}${WINDOWS}${STRAIGHT}${FELL}
 struct Face { vec3 tone; float rough; float f0; vec3 n; };
 // How much more a wall throws back of the sun than its colour says: so much light bleaches a strong colour in any camera, and dark green in the sun is a pale green, not a bright one.
 vec3 bleach(vec3 tone) { return 0.4 * (dot(tone, vec3(1.0 / 3.0)) - tone); }
@@ -178,7 +176,6 @@ float upright = 1.0;
 // Only a floor does, and what draws none and sends no ray that could find one leaves it out.
 const bool STRAYS = WAVY && !HUNG && (UNDER || SENDS);
 // The little mirror a ray meets on a rough surface: chosen as often as it is seen (GGX, visible normals).
-float throws = 1.0;  // how much of its rays a surface throws at all: 1 is all, and less leaves out those that go far aside, and holds what the others bring
 vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   weight = 1.0;
   if (rough < 0.002) return n;
@@ -189,7 +186,7 @@ vec3 facet(vec3 v, vec3 n, float rough, vec2 r, out float weight) {
   t = l > 1e-3 ? t / l : normalize(cross(abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0), n));
   vec3 b = cross(n, t), w = vec3(dot(v, t), 0.0, max(dot(v, n), 1e-4)), h = normalize(vec3(a.x * w.x, 0.0, w.z)), T1 = vec3(0, 1, 0), T2 = vec3(-h.z, 0.0, h.x);
   // Lacquer and glass throw one ray in a thousand far aside. Where it finds a burnt-out strip it would stay as a white dot, so they throw none.
-  float q = sqrt(r.x * min(throws, mix(0.93, 1.0, smoothstep(0.05, 0.1, rough)))), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
+  float q = sqrt(r.x * mix(0.93, 1.0, smoothstep(0.05, 0.1, rough))), f = 2.0 * PI * r.y, t1 = q * cos(f), t2 = q * sin(f), s = 0.5 * (1.0 + h.z);
   t2 = (1.0 - s) * sqrt(1.0 - t1 * t1) + s * t2;
   vec3 nh = t1 * T1 + t2 * T2 + sqrt(max(0.0, 1.0 - t1 * t1 - t2 * t2)) * h;
   nh = normalize(vec3(a * nh.xy, max(0.0, nh.z)));
@@ -499,20 +496,6 @@ ${READS}
     vec3 a = normalize(dFdx(vSpan) * dFdy(vDisc.y) - dFdy(vSpan) * dFdx(vDisc.y)), b = cross(N, a);
     vec2 off = (1.0 - smoothstep(vec2(0.0), reach, in_)) * step(vec2(0.02), vSize) * min(vec2(1.0), 1.2 * round_ / reach);
     vec2 turns = sign(vDisc) * off;
-    if (${is("plate")} && vAt.x > ${f(10 * LEVER - 5)}) {
-      // A door's handle and hinges are round, whatever the flat strips are that they are built of: eight about a bar, and sixteen about a plate, with its edge turned round. Where the bar bends its strips
-      // are short, and the shorter the further inside of the bend they lie: so they tell how they lean from end to end. Hands have polished it where it is long.
-      // The middle of a dot that shows a sliver of a strip can lie far beside it: it leans no further than the strip's own edge.
-      vec2 on = clamp(vDisc, -1.0, 1.0);
-      turns = vAt.y > 1.5 ? vec2(0.2 * on.x, 0.8 * max(on.y, 0.0)) : vec2(0.41 * on.x, vSize.y < 0.0115 ? on.y * (50.0 * vSize.y - 0.4) : 0.0);
-      float worn = vSize.y > 0.05 && vAt.x < ${f(10 * LEVER + 5)} ? smoothstep(1.0, 0.5, abs(vDisc.y)) : 0.0;
-      s.rough -= 0.04 * worn;
-      s.f0 += 0.08 * worn;
-      // A bar a few dots thick shows half a room in each of them. Rays far aside would find a pane of the roof here and none beside it, and stand on the steel as sparkle. And on the move,
-      // when each dot has one look, a lamp's gleam is as broad as what a dot shows of the round: narrower, it would be a row of dots.
-      throws = 0.6;
-      if (uRest < 0.5) s.rough = min(sqrt(sqrt(pow(s.rough, 4.0) + 5000.0 * wide * wide)), 0.5);
-    }
     s.n = normalize(s.n + a * turns.x + b * turns.y);
     // Seen past its brow, what is round still mirrors what lies beyond it: it never turns quite away.
     s.n += V * max(0.05 - dot(V, s.n), 0.0);
@@ -621,7 +604,7 @@ ${READS}
   // there is, and what those few found lay on it as grain for as long as anyone looked. So at rest, too, it shows how light it is where they would go (opposite). By day the sky in the roof is
   // brighter than all else, and as blurred as that has it, it would lie on the top of a dark wall as a haze: there rays find how little of it is seen from so high up.
   bool sought = uRest > 0.5 && uSunLit.g > 0.0;
-  bool shiny = afar || glass || silver >= 0 || OF != ${id("gap")} && OF != ${id("felt")} && OF != ${id("card")} && OF != ${id("back")} && OF != ${id("mount")} && OF != ${id("slot")} && OF != ${id("blind")} && (!plaster || sought || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
+  bool shiny = afar || glass || silver >= 0 || OF != ${id("felt")} && OF != ${id("card")} && OF != ${id("back")} && OF != ${id("mount")} && OF != ${id("slot")} && OF != ${id("blind")} && (!plaster || sought || s.rough < 0.35) && (!pane || window_ && !uThrift || uSunLit.g <= 0.0);
   // Paint has all of what it mirrors already where no ray goes on from it.
 #ifdef MATT
   bool rays = !PAINTED && shiny && dot(V, s.n) > 0.0;
@@ -672,7 +655,7 @@ ${READS}
 #if defined(BLINDS) && defined(THINGS)
     slatted = ${is("blind")};
 #endif
-    vec3 bright = back * pastDoor(vPlace, faces, uSunWay, wide) * sunHere(vPlace, faces, wide, turn, true, straight), spots = vec3(0.0);
+    vec3 bright = back * sunHere(vPlace, faces, wide, turn, true, straight), spots = vec3(0.0);
     if ((PAINTED || THING || HUNG || SENDS) && live(OF)) {
       vec3 mirrored_;
       spots = spotsAt(vPlace, faces + rise, vNear, own, wide, V, broad, film > 0.0 ? s.f0 : 0.0, mirrored_);
@@ -864,7 +847,7 @@ ${WRITES}
     reach += met.far;
     // What is very bright in a dull mirror is a haze: each ray that finds it is held back, or it would stay as sparkle. So is a lamp seen in a mirror seen in a mirror.
     // In a pane before a work a lit wall is seen, and a window, but no lamp much brighter than those: a strip of light opposite would lie across the picture like a scratch.
-    float most = uUsual * (paned ? 1.6 : mix(k == 1 || mirrored ? 60.0 * throws : 6.0, brightest, smoothstep(0.02, 0.3, soft)));
+    float most = uUsual * (paned ? 1.6 : mix(k == 1 || mirrored ? 60.0 : 6.0, brightest, smoothstep(0.02, 0.3, soft)));
     // Hardly any light lies on dark matt paint, and a strip that one ray finds would stand out of it: no ray brings more than a few times what lies there.
     if (dark > 0.0) most = mix(most, min(most, 0.01 * uUsual + 4.0 * max(around_.r, max(around_.g, around_.b))), dark);
     most = min(most, finds);
@@ -884,9 +867,9 @@ ${WRITES}
     if (dot(fn, d) > 0.0) fn = -fn;
     int next = mirrorOf(stuff, q, fn);
 #if defined(GARDEN) && !defined(STILL)
-    // The skirting's upper side and the dark under the service door are thinner than a dot all along a wall: the few rays from a pane that met them lay there as a row of dots. What stands
+    // The skirting's upper side is thinner than a dot all along a wall: the few rays from a pane that met them lay there as a row of dots. What stands
     // beside them takes their part, and knows of both (wallMet).
-    bool sliver = uRest < 0.5 && (stuff == ${id("gap")} || stuff == ${id("wall")} && fn.y > 0.5 && abs(q.y - SKIRT_HIGH) < 0.001) && 0.008 < 1.5 * (wide + reach * uDot);
+    bool sliver = uRest < 0.5 && stuff == ${id("wall")} && fn.y > 0.5 && abs(q.y - SKIRT_HIGH) < 0.001 && 0.008 < 1.5 * (wide + reach * uDot);
     if (sliver && again && takes > 0.0) { sum += nearer * (1.0 - takes); break; }
 #endif
     float beyond_ = met.far - shares.z, hair = 3.0 * (wide + reach * uDot);

@@ -57,10 +57,9 @@ import { BOX_ROW, farSlats, numbersOf, RAY_WIDTH, raysOf, tinted } from "./rays"
 import { cardName } from "./room-timed";
 import { flanksOf } from "./slats";
 import { outerCorners, trianglesOf } from "./seams";
-import { SHINES, signOf } from "./signs";
-import { breaksOf, BRIGHT, cross, leafOf, LEDGE, LEVER, STUFFS, unit } from "./solid";
+import { breaksOf, BRIGHT, cross, LEDGE, STUFFS, unit } from "./solid";
 import type { HungBox } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, hungNumbers, leafNumbers, roofNumbers, roomsRound, roundOf, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
+import { closesFor, doorNumbers, drawnPieces, hungNumbers, roofNumbers, roomsRound, roundOf, shaded, sizeTold, squaresOf, standNumbers, widensFor, within } from "./straight";
 import type { DrawnPiece, RoofNumbers, View } from "./straight";
 import type { PlaqueCell } from "./textures";
 import { usesOf } from "./uses";
@@ -232,7 +231,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uLaid: { value: new THREE.Vector2() },
     uDoor: { value: new THREE.Vector4() },
     uStands: { value: standNumbers([]).map((one) => new THREE.Vector4(...one)) },
-    uLeaf: { value: new THREE.Vector4(...leafNumbers(null)) },
     uPipes: { value: pipesOf([]).map((one) => new THREE.Vector3(...one)) },
     uYears: { value: 1 },
     uMarks: { value: markNumbers([]).map((one) => new THREE.Vector4(...one)) },
@@ -352,8 +350,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       S.MIX_VERTEX,
     ),
   );
-  /** The sign over the service door is lit from within: what it has of that, and the wall close round it, is added to the sheet as well. */
-  const sign = adding(pass(S.SIGN_FRAGMENT, { uShines: { value: 0 }, uSign: { value: new THREE.Vector3() }, uAlong: { value: new THREE.Vector3() } }, S.MIX_VERTEX));
   /** The flanks of a passage's slats, whose light was traced with a step at half their height. */
   const flanks = adding(pass(S.FLANK_FRAGMENT, { uLow: mix.uniforms.uLow, uFull: mix.uniforms.uFull, uWeight: { value: new THREE.Vector3() }, uSuns: mix.uniforms.uSuns }, S.FLANK_VERTEX));
   let flanked: THREE.BufferGeometry | null = null;
@@ -368,9 +364,9 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     flanks.uniforms.uWeight.value.set(...weight);
     run(flanks, mixed, false, flanked);
   }
-  const corrections = new Map<LightName | "round" | "round in the sun" | "sign", THREE.BufferGeometry>();
+  const corrections = new Map<LightName | "round" | "round in the sun", THREE.BufferGeometry>();
   /** What of the room is drawn on a light's sheet once more, by itself: some of the light is taken back there, or other light put in its place. */
-  function correct(name: LightName | "round" | "round in the sun" | "sign", drawing: () => ReturnType<typeof squaresOf>, by = mix) {
+  function correct(name: LightName | "round" | "round in the sun", drawing: () => ReturnType<typeof squaresOf>) {
     let drawn = corrections.get(name);
     if (!drawn) {
       const { position, place } = drawing();
@@ -379,7 +375,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       drawn.setAttribute("place", new THREE.BufferAttribute(place, 3));
       corrections.set(name, drawn);
     }
-    if (drawn.attributes.position.count) run(by, mixed, false, drawn);
+    if (drawn.attributes.position.count) run(mix, mixed, false, drawn);
   }
 
   const lightPicture = async (name: string) => {
@@ -447,12 +443,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
       evenFlanks(onSheet(name, name === beside ? passage : lights[name], setup.felt[name]));
       if (!keepSheets) for (const map of pairs[i]) map.dispose();
     });
-    const shone = signOf(traced!.pieces);
-    if (shone) {
-      sign.uniforms.uSign.value.set(...shone.middle);
-      sign.uniforms.uAlong.value.set(...shone.along);
-      correct("sign", () => squaresOf(shone.cells, side), sign);
-    }
     renderer.setRenderTarget(null);
     renderer.setClearColor(before, alpha);
     renderer.autoClear = clears;
@@ -564,9 +554,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     uniforms.uDoor.value.set(...door);
     // The way people take round a bench is worn into the floor; where there is none, they walk straight through.
     standNumbers(traced.pieces.some(({ stuff }) => stuff === "seat") ? benchesOf(room.plan) : []).forEach((one, i) => uniforms.uStands.value[i].set(...one));
-    // The light may have been made before a room had a service door: there is none without its lever.
-    const lever = traced.pieces.some(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
-    uniforms.uLeaf.value.set(...leafNumbers(lever ? leafOf(room.plan, options.plaques) : null));
     pipesOf(broken).forEach((one, i) => uniforms.uPipes.value[i].set(...one));
     uniforms.uFitted.value = room.plan.building !== false;
     const lots = [uniforms.uOwn.value.x, uniforms.uOwn.value.y] as const, loose = looseOf(room.plan, options.plaques, lots, platesAmong(traced.pieces, "socket"), options.floor === "mirror");
@@ -878,7 +865,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     // A camera opened for dark walls would show the sky at night as bright as a screen: it is held back as the works are, and the garden with it.
     if (look.sun[1] <= 0) for (const lit of [uniforms.uSkyLit, uniforms.uAfter, ...(garden ? [garden.lit] : [])]) lit.value.multiplyScalar(works);
     uniforms.uUsual.value = usual;
-    sign.uniforms.uShines.value = usual * SHINES[look.sun[1] > 0 ? "day" : "evening"];
     balance(options);
     film.uniforms.uGlow.value = look.glow;
     half.uniforms.uBeyond.value = look.beyond;
@@ -1501,7 +1487,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     ));
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
   const begun = setup.leads() ? Promise.resolve() : setup.first;
-  const passes = begun.then(() => programs.make([mix, sign, flanks, worn.material, plaster, cloudy, nearMaterial, laidOut, ...quarters.passes, film, half, wider, glare, edge, average, sky.material, ...(garden ? [garden.material] : [])]));
+  const passes = begun.then(() => programs.make([mix, flanks, worn.material, plaster, cloudy, nearMaterial, laidOut, ...quarters.passes, film, half, wider, glare, edge, average, sky.material, ...(garden ? [garden.material] : [])]));
   /** Whether they were there at once, as they are where the browser's makers are quick: then the long ones will not be long either. */
   const quick = begun.then(() => {
     const since = performance.now();

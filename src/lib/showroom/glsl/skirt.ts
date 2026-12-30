@@ -1,6 +1,6 @@
 // The skirting at the foot of every wall, and how what stands on the floor meets it (D1080). Part of `glsl/paint.ts`.
 
-import { LEAF, SKIRT } from "../solid";
+import { SKIRT } from "../solid";
 import { f } from "./words";
 
 /** Boards come so long, and their upper edge is rounded by so much. */
@@ -49,20 +49,12 @@ void skirtNear(inout Face s, vec3 p, vec3 n, vec3 to, float far, vec2 blur) {
   }
   s.n = normalize(s.n);
 }
-// What a ray needs to know of a wall beside its pieces, so that both stand in a floor that mirrors: the black seal round the service door's leaf and the edge of its frame, and of the
-// skirting the crack under it and the light on its upper edge.
+// What a ray needs to know of a wall beside its pieces, so that both stand in a floor that mirrors: of the skirting the crack under it and the light on its upper edge.
 void wallMet(inout Face s, vec3 p, float wide) {
-  vec2 on;
-  float deep = atDoor(p, on), rim = min(${f(LEAF.wide / 2)} - abs(on.x), ${f(LEAF.high)} - on.y), under = SKIRT_HIGH - p.y;
-#ifdef GARDEN
-  // On the move no ray from a pane stops in the dark under the leaf (PHOTO_FRAGMENT): there the leaf has a line at its foot instead.
-  if (uRest < 0.5) rim = min(rim, on.y - ${f(LEAF.air - 0.0005)});
-#endif
+  float under = SKIRT_HIGH - p.y;
+  if (under <= -0.0005) return;
   // The nearest line: how far off it is, how broad, and how much of the light it takes, or gives.
-  vec3 edge_;
-  if (rim > ${f(-LEAF.frame)} && deep > 0.0004 && deep < ${f(LEAF.proud + 0.001)}) edge_ = rim > 0.0002 ? vec3(rim, 0.0040, 0.94) : vec3(rim + ${f(LEAF.frame)}, 0.0022, 0.3);
-  else if (under > -0.0005) edge_ = p.y < under ? vec3(p.y, 0.0022, 0.8) : vec3(under, ${f(BOARD.round)}, -0.3);
-  else return;
+  vec3 edge_ = p.y < under ? vec3(p.y, 0.0022, 0.8) : vec3(under, ${f(BOARD.round)}, -0.3);
   s.tone *= 0.96 * (1.0 - edge_.z * line(edge_.x, edge_.y, wide));
 }
 `;

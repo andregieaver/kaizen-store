@@ -237,12 +237,12 @@ describe("the job of a room", () => {
       const made = job(choices);
       // Between oak slats a smoke detector hangs where no lamp of a room is reckoned with (`light-job.test.ts`).
       expect(Object.keys(made).sort()).toEqual([...(choices.passage === "slats" ? ["baked"] : []), "colours", "room"]);
-      expect(made.room.stuffs).toEqual(STUFFS.slice(0, 22));
+      expect(made.room.stuffs).toEqual(STUFFS.slice(0, 21));
       expect(Object.keys(made.colours)).not.toContain("blind");
     }
     // Narrow panes in the roof are other pieces of the same stuffs, and so another light; a room that never heard of them keeps its own.
     const narrow = job({ passage: "none", roof: "narrow" });
-    expect(narrow.room.stuffs).toEqual(STUFFS.slice(0, 22));
+    expect(narrow.room.stuffs).toEqual(STUFFS.slice(0, 21));
     expect(narrow.room.pieces.length).not.toBe(job({ passage: "none" }).room.pieces.length);
     expect(job({ passage: "none", roof: "large" })).toEqual(job({ passage: "none" }));
     // The second room's glass counts only while there is a second room.
