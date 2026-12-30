@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { readJson } from "@/lib/read-json";
 import { recordConsent } from "@/server/consents";
 import { budgetVisitor, takeBudget } from "@/server/request-budget";
 
@@ -10,14 +11,9 @@ import { budgetVisitor, takeBudget } from "@/server/request-budget";
  */
 export async function POST(request: Request) {
   await connection();
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (text.length > 2000) return new Response(null, { status: 413 });
-    body = JSON.parse(text);
-  } catch {
-    return new Response(null, { status: 400 });
-  }
+  const read = await readJson(request, 2000);
+  if (!read.ok) return new Response(null, { status: read.status });
+  const body = read.value;
   // Budgeted per visitor and for the site (D389, SEC-10): a flood of records is refused before anything is written.
   const storeId = body && typeof body === "object" && typeof (body as { storeId?: unknown }).storeId === "string" ? (body as { storeId: string }).storeId : null;
   const site = storeId && /^[0-9a-f-]{36}$/i.test(storeId) ? storeId : null;

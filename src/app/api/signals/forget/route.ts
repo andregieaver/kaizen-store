@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { answer } from "@/lib/beacon-answer";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { getOpenStore } from "@/server/stores";
 import { log } from "@/server/log";
@@ -20,9 +21,9 @@ export async function POST(request: Request) {
   await connection();
   try {
     if (!sameSite(request)) return answer(403);
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > MAX_BYTES) return answer(413);
-    const parsed = body.safeParse(JSON.parse(text));
+    const read = await readJson(request, MAX_BYTES, "bytes");
+    if (!read.ok) return answer(read.status === 413 ? 413 : 204);
+    const parsed = body.safeParse(read.value);
     if (!parsed.success) return answer(204);
     const store = await getOpenStore(parsed.data.store);
     if (!store || !(await takeBudget(store.id, "forget", budgetVisitor(request.headers)))) return answer(204);

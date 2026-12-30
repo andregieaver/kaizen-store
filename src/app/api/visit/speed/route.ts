@@ -1,6 +1,7 @@
 import { after, connection } from "next/server";
 
 import { answer } from "@/lib/beacon-answer";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { recordSpeed } from "@/server/analytics-speed";
 import { log } from "@/server/log";
@@ -19,17 +20,9 @@ export async function POST(request: Request) {
   noteFirstRequest("beacon", after);
   try {
     if (!sameSite(request)) return answer(403);
-    const declared = Number(request.headers.get("content-length") ?? 0);
-    if (Number.isFinite(declared) && declared > MAX_BYTES) return answer(413);
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > MAX_BYTES) return answer(413);
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      return answer(400);
-    }
-    await recordSpeed({ headers: request.headers, body });
+    const read = await readJson(request, MAX_BYTES, "bytes");
+    if (!read.ok) return answer(read.status);
+    await recordSpeed({ headers: request.headers, body: read.value });
   } catch (error) {
     // Measuring is never worth an error in a visitor's browser.
     log("warn", "speed.record_failed", {}, error);

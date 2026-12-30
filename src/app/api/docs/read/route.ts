@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { DOC_LANGS, DOCS_CHANGELOG_PATH, docsPageAt } from "@/lib/docs-content";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { docsIndex } from "@/server/docs";
 import { countDocsRead } from "@/server/docs-search";
@@ -23,16 +24,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!sameSite(request)) return empty(403);
   const visitor = budgetVisitor(request.headers);
   if (!(await takeBudget(null, "docs_read", visitor))) return empty(429);
-  let read: z.infer<typeof body>;
-  try {
-    const text = await request.text();
-    if (text.length > 1_000) return empty(413);
-    const parsed = body.safeParse(JSON.parse(text));
-    if (!parsed.success) return empty(400);
-    read = parsed.data;
-  } catch {
-    return empty(400);
-  }
+  const sent = await readJson(request, 1_000);
+  if (!sent.ok) return empty(sent.status);
+  const parsed = body.safeParse(sent.value);
+  if (!parsed.success) return empty(400);
+  const read = parsed.data;
   const index = docsIndex();
   const known = read.path === DOCS_CHANGELOG_PATH ? read.lang === "en" && index.changelog !== null : docsPageAt(index, read.path, read.lang) !== null;
   if (!known) return empty(204);

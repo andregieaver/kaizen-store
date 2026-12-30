@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { answer } from "@/lib/beacon-answer";
 import { MAX_HEAT_BYTES } from "@/lib/page-heat";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { recordAdminHeat } from "@/server/admin-heat";
 import { getAccount } from "@/server/auth";
@@ -17,19 +18,12 @@ export async function POST(request: Request) {
   await connection();
   try {
     if (!sameSite(request)) return answer(403);
-    const declared = Number(request.headers.get("content-length") ?? 0);
-    if (Number.isFinite(declared) && declared > MAX_HEAT_BYTES) return answer(413);
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > MAX_HEAT_BYTES) return answer(413);
+    const read = await readJson(request, MAX_HEAT_BYTES, "bytes");
+    if (!read.ok && read.status === 413) return answer(413);
     const account = await getAccount();
     if (!account) return answer(204);
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      return answer(400);
-    }
-    await recordAdminHeat({ accountId: account.id, body });
+    if (!read.ok) return answer(400);
+    await recordAdminHeat({ accountId: account.id, body: read.value });
   } catch (error) {
     // Measuring is never worth an error in an owner's browser.
     log("warn", "admin_heat.record_failed", {}, error);

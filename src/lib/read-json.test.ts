@@ -12,6 +12,13 @@ describe("readJson", () => {
     expect(await readJson(post(text), text.length - 1)).toEqual({ ok: false, status: 413 });
   });
 
+  it("counts the limit in bytes for a route that asks for it", async () => {
+    const text = JSON.stringify("æøå€");
+    const bytes = new TextEncoder().encode(text).length;
+    expect(await readJson(post(text), bytes, "bytes")).toEqual({ ok: true, value: "æøå€" });
+    expect(await readJson(post(text), bytes - 1, "bytes")).toEqual({ ok: false, status: 413 });
+  });
+
   it("joins a letter split between two chunks", async () => {
     const bytes = new TextEncoder().encode('"€"');
     const chunks = [bytes.slice(0, 2), bytes.slice(2)];
@@ -47,8 +54,10 @@ describe("readJson", () => {
     expect(sent).toBeLessThan(20);
   });
 
-  it("is how the shopper's forms, the recommendations and the docs' routes read a body", () => {
-    const routes = ["blog/comments", "forms", "product-question", "quotes", "stock-requests", "recommendations", "recommendations/events", "docs/feedback", "docs/guide"];
+  it("is how the shopper's forms, the recommendations, the beacons, consent and the docs' routes read a body", () => {
+    const forms = ["blog/comments", "forms", "product-question", "quotes", "stock-requests", "recommendations", "recommendations/events", "docs/feedback", "docs/guide"];
+    const beacons = ["visit", "visit/touch", "visit/error", "visit/speed", "visit/speed/own", "signals/heat", "signals/forget", "admin-use/heat", "shop/viewed"];
+    const routes = [...forms, ...beacons, "consent", "csp-report", "ads/signals", "docs/read", "docs/search/miss"];
     const byHand = routes.filter((route) => /request\.(?:text|json)\(\)/.test(readFileSync(`src/app/api/${route}/route.ts`, "utf8")));
     expect(byHand, "Read it with readJson() (src/lib/read-json.ts).").toEqual([]);
   });

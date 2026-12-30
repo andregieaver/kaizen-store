@@ -1,8 +1,10 @@
 import { after, connection } from "next/server";
 
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { recordVisit } from "@/server/analytics-visits";
 import { noteFirstRequest } from "@/server/instance-start";
+import { log } from "@/server/log";
 
 /**
  * A page view from a store's own pages (D152, docs/analytics.md, "Visit counting"), sent by `VisitBeacon` while the store
@@ -23,17 +25,9 @@ export async function POST(request: Request) {
   noteFirstRequest("beacon", after);
   try {
     if (!sameSite(request)) return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
-    const declared = Number(request.headers.get("content-length") ?? 0);
-    if (Number.isFinite(declared) && declared > MAX_BYTES) return new Response(null, { status: 413, headers: { "Cache-Control": "no-store" } });
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > MAX_BYTES) return new Response(null, { status: 413, headers: { "Cache-Control": "no-store" } });
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      return new Response(null, { status: 400, headers: { "Cache-Control": "no-store" } });
-    }
-    const outcome = await recordVisit({ headers: request.headers, body });
+    const read = await readJson(request, MAX_BYTES, "bytes");
+    if (!read.ok) return new Response(null, { status: read.status, headers: { "Cache-Control": "no-store" } });
+    const outcome = await recordVisit({ headers: request.headers, body: read.value });
     // Which companies visited (D890): looked up after the answer, so the visitor's browser never waits on it. Loaded only for a store that
     // recognises companies, so the beacon stays light for every other.
     if (outcome.recorded && outcome.company) {
@@ -45,7 +39,7 @@ export async function POST(request: Request) {
     }
   } catch (error) {
     // Counting is never worth an error in a visitor's browser.
-    console.warn(`[visits] ${error instanceof Error ? error.message : String(error)}`);
+    log("warn", "visits.record_failed", {}, error);
   }
   return quiet();
 }

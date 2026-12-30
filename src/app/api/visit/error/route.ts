@@ -1,7 +1,9 @@
 import { connection } from "next/server";
 
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { recordPageError } from "@/server/analytics-visits";
+import { log } from "@/server/log";
 
 /**
  * A store page that failed to render (`docs/100-day-challenge.md` F4, D663), sent by the store's error page where the visit beacon runs. POST
@@ -16,19 +18,11 @@ export async function POST(request: Request) {
   await connection();
   try {
     if (!sameSite(request)) return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
-    const declared = Number(request.headers.get("content-length") ?? 0);
-    if (Number.isFinite(declared) && declared > MAX_BYTES) return new Response(null, { status: 413, headers: { "Cache-Control": "no-store" } });
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > MAX_BYTES) return new Response(null, { status: 413, headers: { "Cache-Control": "no-store" } });
-    let body: unknown;
-    try {
-      body = JSON.parse(text);
-    } catch {
-      return new Response(null, { status: 400, headers: { "Cache-Control": "no-store" } });
-    }
-    await recordPageError({ headers: request.headers, body });
+    const read = await readJson(request, MAX_BYTES, "bytes");
+    if (!read.ok) return new Response(null, { status: read.status, headers: { "Cache-Control": "no-store" } });
+    await recordPageError({ headers: request.headers, body: read.value });
   } catch (error) {
-    console.warn(`[visits] ${error instanceof Error ? error.message : String(error)}`);
+    log("warn", "visits.error_failed", {}, error);
   }
   return quiet();
 }
