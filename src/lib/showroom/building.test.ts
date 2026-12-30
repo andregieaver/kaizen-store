@@ -2,14 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import { roomChoices } from "../showroom";
 import type { ShowroomLook } from "../showroom-choices";
-import { arrival, leafOf } from "./arrival";
-import type { Screen } from "./arrival";
-import { litRoom } from "./light-map";
 import { jobOf } from "./light-job";
 import { looseOf, MARK_KINDS, marksOf, platesAmong } from "./marks";
 import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import { PHOTO_FRAGMENT } from "./photo-shaders";
-import { signOf } from "./signs";
 import { breaksOf, solidRoom, type Stuff } from "./solid";
 import { tracesOf } from "./worn";
 
@@ -29,45 +25,34 @@ const LOOKS: [string, number, ShowroomLook][] = [
   ["a mirror over it", 7, { ceiling: "mirror", passage: "none" }],
   ["windows and blinds", 9, { garden: true, cornerWest: true, blinds: "vertical", passage: "none" }],
 ];
-const WIDE: Screen = { width: 1440, height: 810, focal: 405 / Math.tan((21 * Math.PI) / 180) };
 const OWN = [17, 91] as const;
 
 describe("the details of a real building", () => {
   it.each(LOOKS)("are there as a room comes, and none of them once they are switched off: %s", (_, count, look) => {
     const [as, without] = [opened(count, look), opened(count, { ...look, building: false })];
     const many = ({ solid }: typeof as, stuff: Stuff) => solid.sheets.filter((sheet) => sheet.stuff === stuff).length;
-    // As it comes: what is screwed on, the dark under the service door, and the pipes at least.
+    // As it comes: what is screwed on, and the pipes at least.
     expect(platesAmong(as.solid.sheets, "socket").length).toBeGreaterThan(0);
-    expect(leafOf(as.plan, as.options.plaques) !== null).toBe(many(as, "gap") > 0);
     expect(breaksOf(as.plan, as.options).length).toBeGreaterThan(0);
 
-    expect(leafOf(without.plan, without.options.plaques)).toBeNull();
     expect(breaksOf(without.plan, without.options)).toEqual([]);
-    for (const stuff of ["gap", "slot"] as const) expect(many(without, stuff), stuff).toBe(0);
+    expect(many(without, "slot")).toBe(0);
     // Blinds hang from a rail of the same white plastic, and a lamp that is switched off has a dark lens: what is left of both is theirs alone.
     const blinds = without.solid.sheets.some(({ stuff }) => stuff === "blind");
     expect(many(without, "plate") > 0).toBe(blinds);
     expect(platesAmong(without.solid.sheets, "socket")).toEqual([]);
     expect(without.solid.sheets.filter(({ stuff, o, fine }) => stuff === "rubber" && fine > 0 && o[1] > without.plan.rooms[0].h - 0.05 && o[1] < without.plan.rooms[0].h)).toEqual([]);
-    expect(signOf(litRoom(without.solid).pieces)).toBeNull();
     // The works hang where they hung, with a lamp each, and the skirting and the rail stay.
     expect(without.solid.works).toEqual(as.solid.works);
     expect(without.solid.spots.filter(({ power }) => power > 0)).toHaveLength(as.solid.spots.filter(({ power }) => power > 0).length);
     for (const stuff of ["seat", "work", "card", "pane", "strip", "metal", "wall"] as const) expect(many(without, stuff) > 0, stuff).toBe(many(as, stuff) > 0);
-    // Nothing runs up a wall, nobody's hands were at a switch, and the wall is closed where the door was.
+    // Nothing runs up a wall, nobody's hands were at a switch, and no wall has a hole in it.
     const loose = looseOf(without.plan, without.options.plaques, OWN, platesAmong(without.solid.sheets, "socket"));
     expect(loose).toEqual(without.plan.rooms.map(() => null));
     const marks = marksOf(without.plan, without.options.plaques, OWN, platesAmong(without.solid.sheets, "switch"), false, loose);
     expect(marks.every(({ kind }) => MARK_KINDS[kind].name !== "touched")).toBe(true);
-    if (!without.plan.passage) expect(tracesOf(without.plan, without.options.plaques, OWN).every(({ kind }) => kind !== "hands")).toBe(true);
+    if (!without.plan.passage) for (const { plan, options } of [as, without]) expect(tracesOf(plan, options.plaques, OWN).every(({ kind }) => kind !== "hands")).toBe(true);
     if (!without.plan.passage) expect(without.solid.sheets.filter(({ stuff, cut }) => stuff === "wall" && cut)).toEqual([]);
-  });
-
-  it("leaves whoever comes in to the works: nothing is looked for that is not there", () => {
-    for (const [, count, look] of LOOKS) {
-      const { plan, options } = opened(count, { ...look, building: false });
-      expect(arrival(plan, WIDE, undefined, leafOf(plan, options.plaques))).toEqual(arrival(plan, WIDE));
-    }
   });
 
   it("is another room to the tracer, and the same one again when they are back", () => {

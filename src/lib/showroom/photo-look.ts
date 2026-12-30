@@ -436,7 +436,6 @@ export function madeOf(options: RoomOptions): Record<Stuff, Made> {
     wall: plain(wall, matt(options.wallShine), 0.04, 2 * options.wallGrain),
     ceiling: plain(amounts(options.ceiling === "mirror" ? CEILING_COLOUR : options.ceilingColour), matt(options.ceilingShine), 0.04, 2 * options.ceilingGrain),
     floor: plain(floorTone(options), floorRough(options.floorShine), floorMirrors(options.floorShine), 2 * options.floorGrain),
-    gap: plain([0.01, 0.01, 0.01], 0.9, 0),
     lacquer: plain([0.004, 0.004, 0.004], 0.02, 0.0465),
     slat: plain(OILED.map((v, i) => v / SCANNED[i]) as Triple, 0.5),
     felt: plain([0.115, 0.112, 0.108], 1, 0),

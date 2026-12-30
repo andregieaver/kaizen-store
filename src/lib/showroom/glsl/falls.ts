@@ -57,12 +57,12 @@ void main() {
   vec3 p = corner.xyz + (on.x * cross(t.xyz, n) + on.y * cross(n, s.xyz)) / dot(n, n);
   n = normalize(n);
   int stuff = int(mod(corner.w, 64.0) + 0.5), work = int(floor(corner.w / 64.0)) - 1;
-  float wide = min(max(apart.x, apart.y), 0.02), straight, lets = pastDoor(p, n, uSunWay, wide), noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
+  float wide = min(max(apart.x, apart.y), 0.02), straight, noise = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5;
 #ifdef GARDEN
   slatted = stuff == ${id("blind")};
 #endif
   vec3 sun = sunHere(p, n, wide, vec2(0.0), true, straight), spots = spotsAt(p, n, pieceDot(vPiece, 5), stuff == ${id("card")} || stuff == ${id("plate")} ? -1 : work, wide);
-  vec3 fell = vec3(spots.g / ${MOST}, straight * lets, max(sun.g - straight, 0.0) * lets);
+  vec3 fell = vec3(spots.g / ${MOST}, straight, max(sun.g - straight, 0.0));
 #if defined(GARDEN) && !defined(MIRRORS)
   if (roofLets(p, (uHigh.x - p.y) / uSunWay.y, wide) < 0.002) fell = fell.xzy;
 #endif

@@ -61,11 +61,11 @@ describe("the light of a room", () => {
   });
 
   // Light that is already worked out is found by these names. A change that moves one has every room traced again: hours of it, and for what an owner did not ask for.
-  it("has the name it was saved under before frames could suit each work", () => {
+  it("has the name it was saved under when the service door had gone (30 December 2026)", () => {
     expect(
       [{}, { frames: "oak" }, { frames: "white", surface: "glass" }, { frames: "canvas" }, { hanging: "groups", plaques: "below" }].map((look) => key(look as ShowroomLook)),
-    ).toEqual(["6b0b06a14a4c50bf3555c0b359336794", "eb380320d35b4b4abf96f48d26efbb97", "65150b5cc0b5165452503f9168a2ca9e", "09361ed77b4251a3af82d5a3c88611e6", "c03fbd7a642afb880a040302b579b9d0"]);
-    expect(key({ frames: "oak" }, [work(1, { bare: true }), ...works.slice(1)])).toBe("d7e49f08532da83047a5be789c1a6521");
+    ).toEqual(["e37a33a6e02d97374e6cee1c51306e59", "669a702332876f2e91d434d3e6bd8222", "5857859f690ce21e2ab22dd85eab55ab", "c5ae61182fa5a81f736014edd9af5c6d", "710934116417a88960eea7e9435c4530"]);
+    expect(key({ frames: "oak" }, [work(1, { bare: true }), ...works.slice(1)])).toBe("29e2f32206ecd2b490b99d9a22e282c4");
   });
 
   it("is another once each work has the frame that suits it, and the old one again with one frame for all", () => {

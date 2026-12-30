@@ -4,7 +4,6 @@
 // All of it goes into one picture of four whole numbers: Direct3D makes a program for the first picture it draws into, and for one with several it does so a second time (dull.ts).
 
 import { TINTS } from "../rays";
-import { LEVER } from "../solid";
 import { waysFrom } from "./dull";
 import { f, id } from "./words";
 
@@ -113,8 +112,6 @@ export const READS = /* glsl */ `
     // The pane before a work, and one of the two panes of the roof's glass; and the lining's face, for its slats seen from afar.
     if (glass) { ${PANED} }
     outer = pane && fract(shift.x + uFrame * 0.6180339887) > 0.5;
-    // What is told round, of a door's handle and its hinges, throws few rays far aside.
-    if (OF == ${id("plate")} && pieceDot(piece, 3).x > ${f(10 * LEVER - 5)}) throws = 0.6;
 #ifdef SLATS
     if (moved) outward = max(way_.y < -0.5 ? vPlace.y - uLining.z : abs(vPlace.x) - uLining.y, 0.0);
 #endif
