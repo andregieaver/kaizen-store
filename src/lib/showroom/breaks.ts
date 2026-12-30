@@ -29,9 +29,9 @@ export const BEAM = { high: 0.38, broad: 0.24, clear: 0.12, off: 0.05, beside: 0
 const OPENS = { from: 0.19, half: 0.18 };
 /** Under a lower ceiling than this nothing comes down from it. */
 export const LOWEST = 3.3;
-/** So far all of it keeps from works, from their plaques and from the service door; from glass, and one piece of it from the next, so that no stub of a ledge is left between the two; and so far over all that hangs. */
-export const CLEAR = { work: 0.3, plaque: 0.12, door: 0.2, glass: 0.5, over: 0.15 };
-/** The hatch: half its size, how thick its lid is, and how high its middle is. The shader knows it by this number (`plateNear` in `glsl/paint.ts`): it counts down from the plain plates, for a door's fittings count up. */
+/** So far all of it keeps from works, from their plaques; from glass, and one piece of it from the next, so that no stub of a ledge is left between the two; and so far over all that hangs. */
+export const CLEAR = { work: 0.3, plaque: 0.12, glass: 0.5, over: 0.15 };
+/** The hatch: half its size, how thick its lid is, and how high its middle is. The shader knows it by this number (`plateNear` in `glsl/paint.ts`): it counts down from the plain plates. */
 export const HATCH = { half: [0.105, 0.15] as Pair, thick: 0.005, high: 1.24, kind: -1 };
 /** Where the pattern of all its plaster starts: that tells it from the walls and the ceiling, whose paint it has (`paintNear`). */
 export const BOXED = 100;
@@ -55,10 +55,8 @@ function onWall(wall: Wall, [from, to]: Pair, [low, high]: Pair, deep: number): 
   return { low: [Math.min(a[0], b[0]), low, Math.min(a[1], b[1])], high: [Math.max(a[0], b[0]), high, Math.max(a[1], b[1])] };
 }
 
-/** Where the service door is: its wall, how far along that its middle is, and half its breadth and its height with its frame. */
-export interface DoorPlace { wall: Wall; at: number; half: number; high: number }
-/** All at the first room's walls that has its place before the pipes, each with how far they keep from it: works, their plaques, the service door and glass. */
-function taken(plan: HangingPlan, plaques: PlaqueKey, door: DoorPlace | null): { block: Block; off: number }[] {
+/** All at the first room's walls that has its place before the pipes, each with how far they keep from it: works, their plaques and glass. */
+function taken(plan: HangingPlan, plaques: PlaqueKey): { block: Block; off: number }[] {
   const [room] = plan.rooms, walls = wallsOf(room);
   const works = plan.placements.filter((work) => work.room === room.index).flatMap((work) => {
     const wall = walls.find(({ nx, nz }) => nx === work.nx && nz === work.nz)!;
@@ -72,16 +70,15 @@ function taken(plan: HangingPlan, plaques: PlaqueKey, door: DoorPlace | null): {
     ...plan.corners.filter((one) => one.room === room.index).flatMap(({ x, z, sign, end, wide, h }) =>
       [[wide, 0.1], [0.1, wide]].map(([a, b]): Block => ({ low: [Math.min(x, x + sign * a), 0, Math.min(z, z - end * b)], high: [Math.max(x, x + sign * a), h, Math.max(z, z - end * b)] }))),
   ];
-  return [...works, ...glass.map((block) => ({ block, off: CLEAR.glass })), ...(door ? [{ block: onWall(door.wall, [door.at - door.half, door.at + door.half], [0, door.high], 0.1), off: CLEAR.door }] : [])];
+  return [...works, ...glass.map((block) => ({ block, off: CLEAR.glass }))];
 }
 
 /**
  * All of it that a room has: the beam and what runs under the ceiling first, and last the pipes' box, which stands in the first corner of these that nothing else has. In a single room it stands behind whoever looks
  * at the far wall; where a passage leads on, beside that. None comes down from a low ceiling or from one that is a mirror, where metal would hang in metal, nor where a wall is a window.
- * `door`: where the service door is.
  */
-export function boxesOf(plan: HangingPlan, { plaques, mirrored, door }: { plaques: PlaqueKey; mirrored: boolean; door: DoorPlace | null }): Boxed[] {
-  const [room] = plan.rooms, { h } = room, stand = taken(plan, plaques, door);
+export function boxesOf(plan: HangingPlan, { plaques, mirrored }: { plaques: PlaqueKey; mirrored: boolean }): Boxed[] {
+  const [room] = plan.rooms, { h } = room, stand = taken(plan, plaques);
   const [x0, x1, z0, z1] = [room.cx - room.x / 2, room.cx + room.x / 2, room.cz - room.z / 2, room.cz + room.z / 2];
   const free = (block: Block) => stand.every(({ block: other, off }) => apart(block, other, off));
   /** Something on the wall to the left (-1) or the right, from so far to so far from the near end (1) or the far one, and so far out. */

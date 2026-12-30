@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { asDrawn } from "./by-hand";
-import { DOOR, DOOR_NEAR, LEFT } from "./glsl/door";
 import { FLOOR } from "./glsl/floor";
 import { PAINT } from "./glsl/paint";
 import { SKIRTING } from "./glsl/skirt";
@@ -14,8 +13,8 @@ import { OVER } from "./glsl/noted";
 import { MIX_FRAGMENT } from "./photo-shaders";
 import { firstMet } from "./rays-test-support";
 import { PIECE_DOTS, RAY_WIDTH, raysOf } from "./rays";
-import { beam, BENCH, BRIGHT, dot, HANDLE, HEADS, LEAF, leafOf, LEVER, long, OAK_BENCH, SKIRT, SLAT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
-import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, leafNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, roundOf, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, widensFor, within, type View } from "./straight";
+import { beam, BENCH, BRIGHT, dot, HEADS, long, OAK_BENCH, SKIRT, SLAT, solidRoom, STUFFS, type Solid, type SolidWork } from "./solid";
+import { closesFor, doorNumbers, drawnPieces, HUNG_DOTS, hungNumbers, LEAST, lensOf, LIVE, RINGS, ringsOf, roofNumbers, roundOf, shaded, shareOf, sizeTold, spotAt, squaresOf, standNumbers, widensFor, within, type View } from "./straight";
 
 /**
  * What the browser reckons by itself (D1080): a spot's light and the sun's, straight. The shader does it for every dot, from what is made here:
@@ -600,172 +599,27 @@ describe("the paint", () => {
   });
 });
 
-describe("the service door", () => {
-  it("is drawn on its wall where its lever is, and nowhere in a room that has none", () => {
-    const { plan, lit } = room(6);
-    const [x, z, dx, dz] = leafNumbers(leafOf(plan, "beside"));
-    const lever = lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER);
-    expect(lever).toHaveLength(123);
-    expect(Math.hypot(dx, dz)).toBeCloseTo(1, 6);
-    for (const piece of lever) {
-      const [px, py, pz] = on(piece, 0.5, 0.5);
-      // As `atDoor` in `glsl/door.ts` has it: from the leaf's middle towards the lever, which stands out of the wall.
-      const along = (px - x) * dx + (pz - z) * dz;
-      expect(along).toBeGreaterThan(LEAF.wide / 4);
-      expect(along).toBeLessThan(LEAF.wide / 2);
-      expect(Math.abs((px - x) * dz - (pz - z) * dx)).toBeLessThan(0.06);
-      expect(Math.abs(py - LEAF.lever)).toBeLessThan(0.12);
-    }
-    const [one] = plan.rooms;
-    expect(Math.min(Math.abs(Math.abs(x - one.cx) - one.x / 2), Math.abs(Math.abs(z - one.cz) - one.z / 2))).toBeLessThan(1e-6);
-    expect(Math.hypot(...leafNumbers(null).slice(0, 2))).toBeGreaterThan(1000);
-  });
-
+describe("the foot of a wall, in a floor that mirrors it and on the floor before it", () => {
   // The shader's own words, run here: what is left of a wall's colour where a ray meets it, and how far off the skirting a place on the floor is.
-  const told = (plan: ReturnType<typeof room>["plan"], FREE = true, slats = false, uRest = 1) => {
+  const told = (plan: ReturnType<typeof room>["plan"], FREE = true, slats = false) => {
     const part = (text: string, name: string) => new RegExp(`\\w+ ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n?\\}(?=\\n)`).exec(text)![0];
-    const words = [part(DOOR, "atDoor"), part(DOOR_NEAR, "line"), part(SKIRTING, "wallMet"), part(FLOOR, "toWall")].join("\n").replace(/#ifdef SLATS\n([\s\S]*?)#endif\n/g, slats ? "$1" : "").replace(/#ifdef GARDEN\n([\s\S]*?)#endif\n/g, "$1")
+    const words = [part(PAINT, "line"), part(SKIRTING, "wallMet"), part(FLOOR, "toWall")].join("\n").replace(/#ifdef SLATS\n([\s\S]*?)#endif\n/g, slats ? "$1" : "").replace(/#ifdef GARDEN\n([\s\S]*?)#endif\n/g, "$1")
       .replace(/^(?:float|void) (\w+)\(([^)]*)\)/gm, (_, name, given) => `function ${name}(${given.replace(/(?:inout |out )?\w+ (\w+)/g, "$1")})`)
-      // What a function gives back by way of its own arguments is a thing with an x and a y.
-      .replace("at = vec2(dot(off, uLeaf.zw), p.y);", "at.x = off.x * uLeaf.z + off.y * uLeaf.w; at.y = p.y;").replace("p.xz - uLeaf.xy", "vec2(p.x - uLeaf.x, p.z - uLeaf.y)")
-      .replace(/vec2 on;/g, "const on = {};").replace(/vec3 edge_;/, "let edge_;").replace(/\b(?:float|bool|vec2|vec4) (?=\w+ =)/g, "let ");
-    const [x0, z0, dx, dz] = leafNumbers(leafOf(plan, "beside"));
+      .replace(/\b(?:float|bool|vec2|vec3|vec4) (?=\w+ =)/g, "let ");
     const smoothstep = (a: number, b: number, x: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (x - a) / (b - a))));
     const given = {
-      uLeaf: { x: x0, y: z0, z: dx, w: dz }, uWalls: [0, 1].map((i) => (([x, y, z, w]) => ({ x, y, z, w }))(plan.rooms[i] ? [plan.rooms[i].cx - plan.rooms[i].x / 2, plan.rooms[i].cx + plan.rooms[i].x / 2, plan.rooms[i].cz - plan.rooms[i].z / 2, plan.rooms[i].cz + plan.rooms[i].z / 2] : [0, 0, 0, 0])),
-      FREE, uRest, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, length: ({ x, y }: { x: number; y: number }) => Math.hypot(x, y), smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
+      uWalls: [0, 1].map((i) => (([x, y, z, w]) => ({ x, y, z, w }))(plan.rooms[i] ? [plan.rooms[i].cx - plan.rooms[i].x / 2, plan.rooms[i].cx + plan.rooms[i].x / 2, plan.rooms[i].cz - plan.rooms[i].z / 2, plan.rooms[i].cz + plan.rooms[i].z / 2] : [0, 0, 0, 0])),
+      FREE, SKIRT_HIGH: SKIRT.high, min: Math.min, max: Math.max, abs: Math.abs, length: ({ x, y }: { x: number; y: number }) => Math.hypot(x, y), smoothstep, vec2: (x: number, y: number) => ({ x, y }), vec3: (x: number, y: number, z: number) => ({ x, y, z }),
     };
     return new Function(...Object.keys(given), `${words}\nreturn { wallMet, toWall };`)(...Object.values(given)) as { wallMet: (s: { tone: number }, p: { x: number; y: number; z: number }, wide: number) => void; toWall: (q: { x: number; y: number }) => number };
   };
 
-  it("stands in a floor that mirrors as its pieces lie, and so does the skirting", () => {
-    const { plan, lit } = room(6), { wallMet } = told(plan), leaf = leafOf(plan, "beside")!, { wall, at } = leaf;
-    // From the leaf's middle along the wall, over the floor and out of the wall: what is left of the wall's colour there, for a look a millimetre wide.
-    const place = (along: number, y: number, out: number) => ({ x: wall.ox + (at + along) * wall.dx + out * wall.nx, y, z: wall.oz + (at + along) * wall.dz + out * wall.nz });
-    const left = (along: number, y: number, out: number, wide = 0.001) => ((s) => (wallMet(s, place(along, y, out), wide), s.tone))({ tone: 1 });
-    const [half, broad] = [LEAF.wide / 2, LEAF.wide / 2 + LEAF.frame];
-    // The places are the pieces' own: a leaf that hangs a little behind the wall, a frame before it, and the board.
-    const lies = (along: number, y: number, out: number) => lit.pieces.some(({ stuff, o, u, v }) => stuff === "wall" && (([px, py, pz]) => {
-      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], off = [px - o[0], py - o[1], pz - o[2]], over = (a: Triple) => dot(off as Triple, a) / dot(a, a);
-      return Math.abs(dot(off as Triple, n as Triple)) / Math.hypot(...n) < 1e-6 && [u, v].every((a) => over(a) > -1e-6 && over(a) < 1 + 1e-6);
-    })(Object.values(place(along, y, out))));
-    for (const side of [-1, 1]) {
-      expect([lies(side * (half - 0.001), 1, -LEAF.back), lies(side * (half + 0.03), 1, LEAF.proud), lies(side * (broad + 0.05), SKIRT.high / 2, SKIRT.thick), lies(side * (broad + 0.05), 1, 0)]).toEqual([true, true, true, true]);
-      expect(left(side * (half - 0.001), 1, -LEAF.back)).toBeLessThan(0.1);
-      expect(left(side * (half - 0.1), 1, -LEAF.back)).toBeCloseTo(0.96, 9);
-      // The side of the frame towards the leaf lies right on the leaf's edge, give or take what a graphics card loses: it is paint, and no broad black strip.
-      for (const lost of [-2e-5, 0, 2e-5]) expect(left(side * (half + lost), 1, LEAF.proud / 2)).toBeCloseTo(0.96, 9);
-      expect(left(side * (half + 0.03), 1, LEAF.proud)).toBeCloseTo(0.96, 9);
-      expect(left(side * (broad - 0.001), 1, LEAF.proud)).toBeCloseTo(0.96 * 0.7, 9);
-      expect(left(side * (broad + 0.05), 0.001, SKIRT.thick)).toBeLessThan(0.25);
-      expect(left(side * (broad + 0.05), SKIRT.high / 2, SKIRT.thick)).toBeCloseTo(0.96, 9);
-      expect(left(side * (broad + 0.05), SKIRT.high - 0.001, SKIRT.thick)).toBeGreaterThan(1.2);
-      expect([left(side * (broad + 0.05), SKIRT.high + 0.002, 0), left(side * (broad + 0.05), 1, 0)]).toEqual([1, 1]);
-    }
-    expect(left(0, LEAF.high - 0.001, -LEAF.back)).toBeLessThan(0.1);
-    // Seen from across the room a dot holds more than the seal: it takes its share of that and is neither all of it nor nothing, or a walk would show a row of dashes.
-    expect(left(half - 0.001, 1, -LEAF.back, 0.012)).toBeGreaterThan(0.3);
-    expect(left(half - 0.001, 1, -LEAF.back, 0.012)).toBeLessThan(0.8);
-    // At rest the dark under the leaf is met by some of the looks. On the move no ray stops there, and the leaf has a line at its foot instead, which is a share of a dot from across the room.
-    const foot = (uRest: number, over: number, wide = 0.001) => ((s) => (told(plan, true, false, uRest).wallMet(s, place(0, LEAF.air + over, -LEAF.back), wide), s.tone))({ tone: 1 });
-    expect([foot(1, 0.001), foot(0, 0.1)].map((one) => +one.toFixed(6))).toEqual([0.96, 0.96]);
-    expect(foot(0, 0.001)).toBeLessThan(0.1);
-    expect(foot(0, 0.001, 0.02)).toBeGreaterThan(0.3);
-    expect(foot(0, 0.001, 0.02)).toBeLessThan(0.9);
-  });
-
-  it("has its handle's shadow where the handle is: under the bar, and from there back to the leaf along its neck and its bent end", () => {
-    const { plan, lit } = room(6), [x, z, dx, dz] = leafNumbers(leafOf(plan, "beside")), { wall } = leafOf(plan, "beside")!;
-    type Way = { x: number; y: number; z?: number };
-    const pairs = /\b(on|slant|to|far|bar|leg)\b(?!\.)/g;
-    // The shader's own words, run here: a pair of numbers is reckoned as two, each by itself.
-    const parted = (text: string) => {
-      const parts = [""];
-      let deep = 0;
-      for (const c of text) {
-        deep += c === "(" ? 1 : c === ")" ? -1 : 0;
-        if (c === "," && deep === 0) parts.push("");
-        else parts[parts.length - 1] += c;
-      }
-      return parts;
-    };
-    const inner = (text: string, at: number) => {
-      let [end, deep] = [at, 1];
-      for (; deep > 0; end += 1) deep += text[end] === "(" ? 1 : text[end] === ")" ? -1 : 0;
-      return text.slice(at, end - 1);
-    };
-    const number = (text: string, k: 0 | 1): string => {
-      const at = text.indexOf("vec2(");
-      if (at < 0) return text.replace(pairs, `$1.${"xy"[k]}`);
-      const held = inner(text, at + 5);
-      return `${number(text.slice(0, at), k)}(${parted(held)[k]})${number(text.slice(at + 6 + held.length), k)}`;
-    };
-    const lengths = (text: string): string => {
-      const at = text.indexOf("length(");
-      if (at < 0) return text;
-      const held = inner(text, at + 7);
-      return `${text.slice(0, at)}hypot(${number(held, 0)}, ${number(held, 1)})${lengths(text.slice(at + 8 + held.length))}`;
-    };
-    const body = DOOR.split("#else")[1].split("float pastDoor")[1].split("\n").slice(1, -3).filter((row) => !/^\s*(\/\/|vec2 on;)/.test(row)).join("\n")
-      .replace(/^\s*vec2 (.+);$/gm, (_, all: string) => parted(all).map((one) => one.split(/ = ([^]*)/)).map(([name, what]) => `const ${name.trim()} = { x: ${number(what, 0)}, y: ${number(what, 1)} };`).join("\n"))
-      .replace(/^\s*float (.+);$/gm, (_, all: string) => parted(all).map((one) => `const ${lengths(one.trim())};`).join("\n"));
-    const given = {
-      uLeaf: { zw: { x: dx, y: dz } }, sign: Math.sign, inversesqrt: (v: number) => 1 / Math.sqrt(v), abs: Math.abs, min: Math.min, max: Math.max, hypot: Math.hypot, dot: (a: Way, b: Way) => a.x * b.x + a.y * b.y + (a.z ?? 0) * (b.z ?? 0),
-      clamp: (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), smoothstep: (a: number, b: number, v: number) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (v - a) / (b - a)))),
-      atDoor: (p: { along: number; y: number }, out: { x: number; y: number }) => ((out.x = p.along), (out.y = p.y), LEAF.back),
-    };
-    const past = new Function(...Object.keys(given), "p", "n", "d", "wide", `const on = {};\n${body}`).bind(null, ...Object.values(given)) as (p: object, n: object, d: object, wide: number) => number;
-    // What stands in the way is told by the pieces themselves: the handle's strips, but for its two plates.
-    const strips = lit.pieces.filter(({ stuff, at }) => stuff === "plate" && Math.round(at[0] / 10) === LEVER && at[1] === 1);
-    expect(strips.length).toBeGreaterThan(80);
-    const hits = (from: Triple, way: Triple) => strips.some(({ o, u, v }) => {
-      const n: Triple = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], t = dot([o[0] - from[0], o[1] - from[1], o[2] - from[2]], n) / dot(way, n), at = [0, 1, 2].map((i) => from[i] + way[i] * t - o[i]) as Triple;
-      return t > 0 && [u, v].every((edge) => dot(at, edge) >= 0 && dot(at, edge) <= dot(edge, edge));
-    });
-    const whole = ([a, b, c]: Triple) => ({ x: a, y: b, z: c, xz: { x: a, y: c } });
-    let [dark, lit_, bright, shaded] = [0, 0, 0, 0];
-    for (const [aside, up, out] of [[0.2, 1.6, 1], [-0.7, 1.1, 1], [0, 0.5, 1]]) {
-      const d: Triple = [aside * dx + out * wall.nx, up, aside * dz + out * wall.nz];
-      for (let along = 0.2; along < 0.44; along += 0.004)
-        for (let y = LEAF.lever - 0.12; y < LEAF.lever + 0.03; y += 0.004) {
-          const at = (a: number, b: number): Triple => [x + (along + a) * dx - LEAF.back * wall.nx, y + b, z + (along + a) * dz - LEAF.back * wall.nz];
-          // Nobody sees the leaf under the plate the handle turns in. And only where all the light round a place agrees: at the shadow's soft edge both may be right.
-          if (Math.hypot(along - LEAF.wide / 2 + LEAF.in, y - LEAF.lever) < HANDLE.plate) continue;
-          const round = [[0, 0], [0.006, 0], [-0.006, 0], [0, 0.006], [0, -0.006]].map(([a, b]) => hits(at(a, b), d));
-          if (new Set(round).size > 1) continue;
-          const left = past({ along, y }, whole([wall.nx, 0, wall.nz]), whole(d), 0.001);
-          if (round[0]) [dark, lit_] = [dark + 1, lit_ + Number(left > 0.45)];
-          else [bright, shaded] = [bright + 1, shaded + Number(left < 0.85)];
-        }
-    }
-    // The shader's bar has no round bends, so that a few places beside those are shaded for nothing.
-    expect(dark).toBeGreaterThan(400);
-    expect(bright).toBeGreaterThan(4000);
-    expect(lit_ / dark).toBeLessThan(0.02);
-    expect(shaded / bright).toBeLessThan(0.01);
-  });
-
-  it("shows low on its leaf that it is used, the same way in every room: one broad faint mark and a few small ones, no two alike and none at even distances", () => {
-    const marks = LEFT.map(([x, y, half, dx, dy, much]) => ({ x: x + dx / 2, y: y + dy / 2, half, long: Math.hypot(dx, dy), much, ends: [[x, y], [x + dx, y + dy]] }));
-    for (const { ends, half } of marks) for (const [x, y] of ends) expect([Math.abs(x) + half < LEAF.wide / 2, y - half > LEAF.air, y < 0.7]).toEqual([true, true, true]);
-    const [broad, ...small] = [...marks].sort((a, b) => b.long - a.long);
-    expect([broad.long > 0.3, broad.much < 0.2]).toEqual([true, true]);
-    small.forEach((one, i) => expect(one.long, String(i)).toBeLessThan((i ? small[i - 1].long : broad.long) / 1.2));
-    // Most of the small ones lie where a foot holds the door open, close together, and one lies far off.
-    expect(small.filter(({ x, y }) => x > 0.28 && y < 0.11)).toHaveLength(small.length - 1);
-    // Its shader goes through all of them, and only there.
-    expect(PAINT).toContain(`for (int i = 0; i < ${LEFT.length} && on.y < 0.7; i++)`);
-  });
-
-  it("has a clean floor before it: there is no skirting to count from", () => {
-    for (const count of [6, 20]) {
-      const { plan } = room(count), { toWall } = told(plan), { wall, at } = leafOf(plan, "beside")!;
-      const off = (s: number, out: number) => toWall({ x: wall.ox + s * wall.dx + out * wall.nx, y: wall.oz + s * wall.dz + out * wall.nz });
-      // From its leaf, a finger's breadth behind the wall, and a step into the room.
-      for (const along of [-0.3, 0, 0.3]) for (const out of [-LEAF.back, 0, SKIRT.thick, 0.1]) expect(off(at + along, out)).toBeGreaterThan(0.2);
-      // Beside its frame, and along the rest of the wall, it is what is left to the board.
-      for (const s of [at - LEAF.wide / 2 - LEAF.frame - 0.001, at + LEAF.wide / 2 + LEAF.frame + 0.001]) for (const out of [SKIRT.thick, 0.05]) expect(off(s, out)).toBeCloseTo(out - SKIRT.thick, 9);
-    }
+  it("stands in a floor that mirrors as its skirting lies: the crack under it dark, its upper edge bright, and the wall over it as it is", () => {
+    const { wallMet } = told(room(6).plan), left = (y: number) => ((s) => (wallMet(s, { x: 0, y, z: 0 }, 0.001), s.tone))({ tone: 1 });
+    expect(left(0.001)).toBeLessThan(0.25);
+    expect(left(SKIRT.high / 2)).toBeCloseTo(0.96, 9);
+    expect(left(SKIRT.high - 0.001)).toBeGreaterThan(1.2);
+    expect([left(SKIRT.high + 0.002), left(1)]).toEqual([1, 1]);
   });
 
   it("tells the floor of a painted passage of the board there, and that of one lined with lacquer of none", () => {

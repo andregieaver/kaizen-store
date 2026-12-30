@@ -8,7 +8,7 @@ import type { HangingPlan, Wall } from "./hanging";
 import { looseOf, MARK_KINDS, marksOf, seenStretch } from "./marks";
 import { PLAQUE, plaquePlace } from "./options";
 import { PHOTO_FRAGMENT, WORN_FRAGMENT } from "./photo-shaders";
-import { CARD, LEAF, leafOf, LEDGE, SKIRT } from "./solid";
+import { CARD, LEDGE, SKIRT } from "./solid";
 import { ACROSS, allAlong, BEFORE, CLEAR, HOLD, HOOKS, LENGTH, PULLED, tracePieces, TRACES, tracesOf } from "./worn";
 import type { Trace } from "./worn";
 
@@ -33,17 +33,15 @@ function shownOf(plan: HangingPlan, trace: Trace): [at: number, wide: number][] 
   const side = Math.sign(s - over.s), [from, to] = [over.s + side * (over.w / 2 + CLEAR.work), s + side * a];
   return [[(from + to) / 2, Math.abs(to - from) / 2]];
 }
-/** The way through or the door in a wall, where it has one: its two sides. */
-function wayIn(plan: HangingPlan, leaf: ReturnType<typeof leafOf>, wall: Wall): [number, number] | null {
-  const { passage } = plan;
-  if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(z - wall.oz) < 1e-6)) return [(wall.length - passage.x) / 2, (wall.length + passage.x) / 2];
-  return leaf && same(leaf.wall, wall) ? [leaf.at - LEAF.wide / 2 - LEAF.frame, leaf.at + LEAF.wide / 2 + LEAF.frame] : null;
+/** The way through in a wall, where it has one: its two sides. */
+function wayIn({ passage }: HangingPlan, wall: Wall): [number, number] | null {
+  return passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(z - wall.oz) < 1e-6) ? [(wall.length - passage.x) / 2, (wall.length + passage.x) / 2] : null;
 }
 const OWN = [[3, 250], [17, 91], [200, 0], [119, 124], [217, 213]] as const;
 
 describe("what the walls have been through", () => {
   it.each([[4, 1, "beside"], [10, 1, "below"], [14, 2, "beside"], [30, 2, "below"]] as const)("is where it can be: with %i works in %i rooms, their plaques %s them", (count, rooms, plaques) => {
-    const plan = planOf(count, rooms), leaf = leafOf(plan, plaques), { passage } = plan;
+    const plan = planOf(count, rooms), { passage } = plan;
     for (const own of OWN) {
       for (const trace of tracesOf(plan, plaques, own)) {
         const { wall, kind, y, lot, half } = trace, [, b] = reach(trace);
@@ -62,7 +60,6 @@ describe("what the walls have been through", () => {
             expect(clear(p.s + label.x, p.y + label.y, PLAQUE.wide, CARD.high, CLEAR.work)).toBe(true);
           }
           const far = kind === "hands" ? HOLD[0] - half[1] - 0.01 : kind === "filled" ? CLEAR.before : kind === "rubbed" ? CLEAR.carried - 0.01 : CLEAR.door;
-          if (leaf && same(leaf.wall, wall)) expect(clear(leaf.at, LEAF.high / 2, LEAF.wide, LEAF.high, far)).toBe(true);
           if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(z - wall.oz) < 1e-6)) expect(clear(wall.length / 2, passage.h / 2, passage.x, passage.h, far)).toBe(true);
         }
       }
@@ -72,10 +69,10 @@ describe("what the walls have been through", () => {
   it("is beside whatever left it there: a work, or a way in", () => {
     const found = new Set<string>();
     for (const [count, rooms] of [[4, 1], [10, 1], [14, 2], [30, 2]] as const) {
-      const plan = planOf(count, rooms), leaf = leafOf(plan, "beside");
+      const plan = planOf(count, rooms);
       for (let own = 0; own < 40; own += 1) {
         for (const trace of tracesOf(plan, "beside", [own, 91]).filter(({ kind }) => kind === "filled" || kind === "touched" || kind === "rubbed")) {
-          const { wall, kind, s, y } = trace, [a, b] = reach(trace), way = wayIn(plan, leaf, wall);
+          const { wall, kind, s, y } = trace, [a, b] = reach(trace), way = wayIn(plan, wall);
           const beside = hungOn(plan, wall).some((p) => {
             const [left, right, under, over] = [p.s - p.w / 2, p.s + p.w / 2, p.y - p.h / 2, p.y + p.h / 2];
             // Under one of its lower corners; over it, or at both its sides; and so near to one of its sides that it hides a part, or all but does.
@@ -151,15 +148,16 @@ describe("what the walls have been through", () => {
     }
   });
 
-  it("has hands once in a room, beside its opening, or at the side its door opens at", () => {
+  it("has hands once in a room, beside its opening, and none in a room without one", () => {
     for (const [count, rooms] of [[6, 1], [14, 2]] as const) {
-      const plan = planOf(count, rooms), leaf = leafOf(plan, "beside")!;
+      const plan = planOf(count, rooms);
       for (const own of OWN) {
         const traces = tracesOf(plan, "beside", own);
         for (const room of plan.rooms) {
           const hands = inRoom(traces, room).filter(({ kind }) => kind === "hands");
-          expect(hands.length).toBe(1);
-          const [{ wall, s, y }] = hands, edge = plan.passage ? Math.abs(s - wall.length / 2) - plan.passage.x / 2 : -leaf.hinge * (s - leaf.at) - LEAF.wide / 2 - LEAF.frame;
+          expect(hands.length).toBe(rooms - 1);
+          if (!hands.length) continue;
+          const [{ wall, s, y }] = hands, edge = Math.abs(s - wall.length / 2) - plan.passage!.x / 2;
           expect(edge).toBeGreaterThanOrEqual(HOLD[0] - 1e-9);
           expect(edge).toBeLessThanOrEqual(HOLD[1] + 1e-9);
           expect(y > 1.2 && y < 1.45).toBe(true);
@@ -211,13 +209,13 @@ describe("what the walls have been through", () => {
 
   it("has the roller's lanes up every wall and dust on every skirting, but for where one walks through, and the skirting's lengths begin at one of its ends", () => {
     for (const [count, rooms] of [[6, 1], [14, 2]] as const) {
-      const plan = planOf(count, rooms), leaf = leafOf(plan, "beside")!, own = [17, 91] as const, foot = allAlong(plan, "beside", own);
+      const plan = planOf(count, rooms), own = [17, 91] as const, foot = allAlong(plan, "beside", own);
       expect(allAlong(plan, "beside", own)).toEqual(foot);
       expect(allAlong(plan, "beside", [18, 91])).not.toEqual(foot);
       for (const room of plan.rooms) {
         for (const wall of wallsOf(room)) {
           const here = foot.filter((one) => same(one.wall, wall)), dust = here.filter(({ kind }) => kind === "dust").sort((a, b) => a.s - b.s), [from, to] = seenStretch(plan, room, wall, "beside");
-          const gap = wayIn(plan, leaf, wall);
+          const gap = wayIn(plan, wall);
           const runs = (gap ? [[from, gap[0]], [gap[1], to]] : [[from, to]]).filter(([a, b]) => b - a > 0.3);
           expect(dust.map(({ s, half }) => [s - half[0], s + half[0]].map((x) => +x.toFixed(6)))).toEqual(runs.map(([a, b]) => [a + SKIRT.thick, b - SKIRT.thick].map((x) => +x.toFixed(6))));
           // The lanes go up all of the same runs, from the skirting to the ledge, and over the way in there are none.
@@ -295,35 +293,29 @@ describe("how much of all that there is", () => {
   const half = () => 0.5, all = { r: 0.5, g: 0.5, b: 0.5, a: 0.5 };
   const given = {
     exp: half, smoothstep: half, step: half, max: Math.max, min: Math.min, worn: all, abs: Math.abs, length: half, sin: half, vec2: () => 0, texture: () => all, textureLod: () => all, uPlaster: 0,
-    p: { y: 0.1 }, on: { x: 0.1, y: 0.1 }, cloud: { x: 0.1, y: 0.1 }, knock: { x: 0, y: 0 }, rubbed: all, door: 0.1, beside_: 0.1, above: 0.1, side: 1, rim: 0.1, inner: 0.5, near_: 0.5, eased: 0.5, full: 0.5, dirt: 0.5,
+    p: { y: 0.1 }, on: { x: 0.1, y: 0.1 }, cloud: { x: 0.1, y: 0.1 }, knock: { x: 0, y: 0 }, rubbed: all, door: 0.1, above: 0.1, side: 1, rim: 0.1, inner: 0.5, near_: 0.5, eased: 0.5, full: 0.5, dirt: 0.5,
   };
   const signs: [string, RegExp][] = [
-    ["scuffs on wall, skirting and service door", /float often = ([^;]+);/],
+    ["scuffs on wall and skirting", /float often = ([^;]+);/],
     ["filled holes", /specked\(s, q, side, ([^,;]+), wide\);/],
     ["knocks in an opening's edge", /min\(vec3\(0\.4\), 1\.5 \* s\.tone\), ([^;]+)\);/],
     ["the grey of hands beside it", /hands = ([^;]+);/],
     ["the grey at a wall's foot", /s\.tone \*= 1\.0 - (uYears[^;]+);/],
-    ["the grey of hands on the service door", /rubs = ([^;]+);/],
-    ["the chips in its frame", /rubOff\(s\.tone\), (0\.6[^;]+)\);/],
     ["dust on the skirting", /1\.5 \* s\.tone \+ 0\.012\), ([^;]+?)\) \* \(1\.0 - 0\.4 \* line/],
     ["the mop's haze over the floor", /1\.3 \* s\.tone\), ([^;]+)\);/],
   ];
 
   it.each(signs)("is the owner's to say: at nothing there are none of the walls' own marks either, and as it comes all of them (%s)", (_, words) => {
     const told = words.exec(PHOTO_FRAGMENT)![1];
-    const much = (uYears: number) => ["leaf", "board", ""].map((where) => {
-      const names = { ...given, uYears, leaf: where === "leaf", board: where === "board" };
+    const much = (uYears: number) => ["board", ""].map((where) => {
+      const names = { ...given, uYears, board: where === "board" };
       return Number(new Function(...Object.keys(names), `return ${told};`)(...Object.values(names)));
     });
-    expect(much(0).map(Math.abs)).toEqual([0, 0, 0]);
+    expect(much(0).map(Math.abs)).toEqual([0, 0]);
     much(1).forEach((one, i) => {
       expect(one).toBeGreaterThan(0);
       expect(much(0.5)[i]).toBeCloseTo(one / 2, 9);
     });
-  });
-
-  it("leaves nothing low on the service door's leaf where it is nothing", () => {
-    expect(PHOTO_FRAGMENT).toContain("rubOff(s.tone), min(uYears * LEFT[i][1].z, 1.0) *");
   });
 
   it("leaves no scuff where it is nothing, and takes nothing of the light with a trace either", () => {

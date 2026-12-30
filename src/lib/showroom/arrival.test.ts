@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import looks from "../../../services/light/looks.json";
-import { arrival, CEILING_EDGE, filled, gaze, leafOf, lookFrom, type Rooms, type Screen } from "./arrival";
-import { builtStretch, FRAMES, HANGING, lensFor, onFloor, outerSize, planHanging, sees, wallsOf, workAt, type HangingPlan, type HungWork, type LookOut, type PlanRoom, type Work } from "./hanging";
-import { LEAF, leavesOf } from "./leaf";
+import { arrival, CEILING_EDGE, filled, gaze, lookFrom, type Rooms, type Screen } from "./arrival";
+import { FRAMES, HANGING, lensFor, onFloor, outerSize, planHanging, sees, workAt, type HangingPlan, type HungWork, type LookOut, type PlanRoom, type Work } from "./hanging";
 import { glazingOf, hangingOf, hungWorks, openingOptions } from "./opening";
 import { NAME } from "./options";
 import { LEDGE } from "./solid";
@@ -69,10 +68,9 @@ function hiddenOf(work: HungWork, look: LookOut, on: Screen, plan: HangingPlan, 
 }
 
 /** A visitor's first view: where they stand, the work before them, what fills the picture and, in words, what is wrong with it. */
-function first(plan: HangingPlan, on: Screen, plaques: "beside" | "below" = "beside") {
+function first(plan: HangingPlan, on: Screen) {
   const out: string[] = [];
-  const door = leafOf(plan, plaques);
-  const look = arrival(plan, on, undefined, door);
+  const look = arrival(plan, on);
   const work = plan.placements.find((p) => p.index === look.lead)!;
   const room = plan.rooms[work.room];
   if (work.room !== Math.min(...plan.placements.map((p) => p.room))) out.push("a room with works is passed by");
@@ -99,7 +97,7 @@ function first(plan: HangingPlan, on: Screen, plaques: "beside" | "below" = "bes
   if (seen.roof > 0.25) out.push(`the roof window takes ${seen.roof.toFixed(3)}`);
   if (seen.ceiling > 0.48) out.push(`the ceiling takes ${seen.ceiling.toFixed(3)}`);
   if (seen.glass > 1 / 3) out.push(`the garden takes ${seen.glass.toFixed(3)}`);
-  return { ...seen, look, lead: look.lead, off: Math.hypot(work.x - look.x, work.z - look.z), door, faults: out };
+  return { ...seen, look, lead: look.lead, off: Math.hypot(work.x - look.x, work.z - look.z), faults: out };
 }
 
 /** Whether something is in the picture, clear of the label: `up` metres over the floor above `x`, `z`. */
@@ -156,7 +154,7 @@ describe("how far up a visitor looks as they come in", () => {
 describe("what a visitor sees first (D1080)", () => {
   it.each(Object.entries(ROOMS))("is the room from across it, with its works, its roof window and a strip of floor, on a computer and on a phone: %s", (name, plan) => {
     for (const on of [WIDE, PHONE]) {
-      const seen = first(plan, on, name === "below" ? "below" : "beside");
+      const seen = first(plan, on);
       expect(seen.faults).toEqual([]);
       expect(seen).toMatchObject({ corner: true });
       expect(seen.near).toBeGreaterThan(3); // a room, and not a wall
@@ -248,7 +246,7 @@ describe("what a visitor sees first (D1080)", () => {
       if (plan.placements.some((p) => p.room === 0 && p.run === "south")) continue;
       bare += 1;
       for (const on of [WIDE, screen(1200, 800), PHONE, screen(1280, 577), screen(1366, 600), ...LAPTOPS, ...OTHERS]) {
-        const { look } = first(plan, on, name === "below" ? "below" : "beside");
+        const { look } = first(plan, on);
         // The words of a label that fit in one line leave it 21 points lower.
         const lower = labelled(on).high === 153 ? 0 : 21;
         const seen = Array.from({ length: 12 }, (_, i) => 1.5 + i * 0.05).some((up) => Array.from({ length: 21 }, (_, i) => i / 20 - 0.5).some((end) => visible(look, on, room.cx + end * NAME.wide(room), up, room.cz + room.z / 2, lower)));
@@ -258,57 +256,9 @@ describe("what a visitor sees first (D1080)", () => {
     expect(bare).toBeGreaterThan(5);
   });
 
-  it("goes by the service door only where the visitor is in the same room", () => {
-    const pinned = [-1.6, 0, 1.6].map((s) => ({ ...outerSize(0.5, 0.7, FRAMES.black), pin: { room: 1 as const, wall: "west" as const, s, y: 1.5 } }));
-    const plan = planHanging(pinned, { rooms: 2, garden: true });
-    for (const on of [WIDE, PHONE]) expect(arrival(plan, on, undefined, leafOf(plan, "beside"))).toEqual(arrival(plan, on));
-  });
-
   it("is the far wall from the near one in a room without works", () => {
     const plan = planHanging([]);
     expect(arrival(plan, WIDE)).toEqual({ x: 0, z: plan.rooms[0].z / 2 - 1.1, yaw: 0, pitch: 0, lead: null });
-  });
-});
-
-describe("where the service door is (D1080)", () => {
-  it("is beside a corner of the first room, clear of works, labels, glass and the store's name, and never beside the way to the second", () => {
-    let places = 0;
-    // A very large work is whole in no first picture on a phone: its room has a door all the same.
-    const large = Object.fromEntries(([[3, 1.2, 1, 2], [2.4, 1.6, 2, 2], [3, 2, 2, 1]] as const).map(([w, h, count, rooms]) => [`${count} of ${w} by ${h}`, planHanging(Array(count).fill(outerSize(w, h, FRAMES.canvas)), { rooms })]));
-    for (const [name, plan] of Object.entries({ ...ROOMS, ...large })) {
-      const [room] = plan.rooms;
-      const door = leafOf(plan, "beside"), all = leavesOf(plan, "beside");
-      expect(door === null, name).toBe(all.length === 0);
-      if (door) expect(all).toContainEqual(door);
-      expect(leafOf(plan, "beside")).toBe(door); // asked for by every wall of the room: reckoned once
-      for (const { wall, at, hinge } of all) {
-        places += 1;
-        const [from, to] = [at - LEAF.wide / 2, at + LEAF.wide / 2], [a, b] = builtStretch(plan, room, wall);
-        expect(hinge < 0 ? from : wall.length - to, name).toBeCloseTo(0.35, 9);
-        expect([from - a, b - to].every((left) => left > 0.2), name).toBe(true);
-        expect(wall.name === "north" && plan.passage, name).toBeFalsy();
-        expect(wall.name === "east" && plan.windows.some((one) => one.room === 0), name).toBe(false);
-        const here = plan.placements.filter((p) => p.room === 0 && p.nx === wall.nx && p.nz === wall.nz);
-        for (const p of here) {
-          const middle = (p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz;
-          expect(middle + p.w / 2 < from - 0.3 || middle - p.w / 2 > to + 0.3, `${name}: work ${p.index}`).toBe(true);
-        }
-        if (wall.name === "south" && !here.length) expect(Math.abs(at - wall.length / 2) - LEAF.wide / 2).toBeGreaterThan(NAME.wide(room) / 2 + 0.3);
-      }
-    }
-    expect(places).toBeGreaterThan(20);
-    expect(wallsOf(ROOMS.tiles.rooms[0]).map((wall) => wall.name)).toEqual(["west", "north", "east", "south"]);
-  });
-
-  it("is where a visitor sees all of it as they come in: on a phone in every room, on a computer in most", () => {
-    for (const on of [WIDE, screen(1200, 800), PHONE]) {
-      // There no work may stand behind the label, and the roof window goes before the door.
-      const lost = Object.entries(ROOMS).filter(([, plan]) => {
-        const door = leafOf(plan, "beside")!, { wall, at } = door, look = arrival(plan, on, undefined, door);
-        return ![-LEAF.wide / 2, LEAF.wide / 2].every((end) => visible(look, on, wall.ox + wall.dx * (at + end), LEAF.lever, wall.oz + wall.dz * (at + end)));
-      });
-      expect(lost.length, `${on.width}: ${lost.map(([name]) => name).join(", ")}`).toBeLessThan(on === PHONE ? 1 : 7);
-    }
   });
 });
 
@@ -316,7 +266,7 @@ describe("a walk over the floor (D1080)", () => {
   it("never leaves a visitor before bare walls: they keep their look where it ends at something, and else turn to a work as they go", () => {
     const count = { kept: 0, turned: 0, whole: 0 };
     for (const [name, plan] of Object.entries(ROOMS)) for (const on of [WIDE, PHONE]) {
-      const { look } = first(plan, on, name === "below" ? "below" : "beside");
+      const { look } = first(plan, on);
       for (const room of plan.rooms) for (const across of [-0.4, -0.2, 0, 0.2, 0.4]) for (const along of [-0.4, -0.2, 0, 0.2, 0.4]) {
         const at = { ...onFloor(room.cx + across * room.x, room.cz + along * room.z, plan), yaw: look.yaw, pitch: look.pitch * 0.3 };
         const to = lookFrom(plan, room, at, on), before = filled(plan, room, at, on);
