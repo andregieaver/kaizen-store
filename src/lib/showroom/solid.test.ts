@@ -7,7 +7,7 @@ import { PHOTO_FRAGMENT } from "./photo-shaders";
 import { BOX_DOTS, BOX_ROW, FAR_ROWS, farSlats, numbersOf, PIECE_DOTS, RAY_WIDTH, raysOf, SLAT_ROW } from "./rays";
 import { firstMet } from "./rays-test-support";
 import { PARTS } from "./slats";
-import { BACKING, beam, BENCH, benchPlace, CARD, CLIMATE, cross, dot, HEAD, HEADS, JAMB, joined, long, MOUNT, PLATES, roofOf, SKIRT, SLAT, SLOT, solidRoom, STAND_OFF, STUFFS, unit, WASHED, type Solid, type SolidWork } from "./solid";
+import { BACKING, beam, BENCH, benchPlace, CARD, CLIMATE, cross, dot, HANDLE, HEAD, HEADS, JAMB, joined, LEAF, leafOf, LEDGE, LEVER, long, MOUNT, PIN, PLATES, roofOf, SIGN, SKIRT, SLAT, SLOT, solidRoom, STAND_OFF, STUFFS, times, unit, WASHED, type Solid, type SolidWork } from "./solid";
 import { drawnPieces, HUNG_DOTS, hungNumbers, lightPlace, spotAt } from "./straight";
 
 /**
@@ -61,7 +61,7 @@ const skirting = <T extends Pick<Piece, "stuff" | "o" | "u" | "v">>(pieces: read
 describe("the skirting at the foot of every wall", () => {
   it.each([[6, "none"], [20, "black"], [30, "slats"], [14, "painted"]] as const)("runs round every room with %i works, shut in its corners and at its ends (%s)", (count, passage) => {
     const { plan, solid } = room(count, "black", passage, "beside", false);
-    const lit = litRoom(solid);
+    const lit = litRoom(solid), leaf = leafOf(plan, "beside");
     const boards = new Set<Piece>(skirting(lit.pieces));
     plan.rooms.forEach((one) => {
       const from: Triple = [one.cx + 0.2, 1.5, one.cz - 0.3];
@@ -73,8 +73,9 @@ describe("the skirting at the foot of every wall", () => {
       let seen = 0;
       for (const [x, z] of [...round(0.11), ...corners]) {
         const p: Triple = [one.cx + x, 0, one.cz + z];
-        // Not where a wall is open: the way through to the other room.
+        // Not where a wall is open: the way through to the other room, and the service door.
         if (plan.passage && Math.abs(p[0]) < plan.passage.x / 2 + 0.03 && [plan.passage.south, plan.passage.north].some((at) => Math.abs(p[2] - at) < 0.01)) continue;
+        if (leaf && Math.hypot(p[0] - leaf.wall.ox - leaf.wall.dx * leaf.at, p[2] - leaf.wall.oz - leaf.wall.dz * leaf.at) < LEAF.wide / 2 + LEAF.frame + 0.03) continue;
         // A little over the floor, on the board's face, and on its upper side.
         for (const y of [0.004, SKIRT.high / 2, SKIRT.high - 0.0005]) {
           const to = met(lit, from, [p[0] - from[0], y - from[1], p[2] - from[2]])!;
@@ -472,7 +473,33 @@ describe("the room as solid things", () => {
   /** The fronts of one kind of plate, which the shader knows by a pattern told from their middle, ten metres off for each kind. */
   const fronts = <T extends Pick<Piece, "stuff" | "at" | "u">>(sheets: readonly T[], kind: keyof typeof PLATES) => sheets.filter(({ stuff, at: [x], u }) => stuff === "plate" && Math.abs(x + long(u) / 2 - 10 * PLATES[kind]) < 0.01);
 
-  it("gives a single room a climate box, at the height of an eye by a corner", () => {
+  it("hangs a sign over the service door, wherever that is, and over nothing else", () => {
+    const walls = new Set<string>();
+    for (const [count, passage, plaques] of [[2, "none", "beside"], [4, "none", "beside"], [6, "none", "below"], [9, "none", "beside"], [14, "black", "beside"], [20, "painted", "below"], [30, "slats", "beside"]] as const) {
+      const { plan, solid } = room(count, "black", passage, plaques), leaf = leafOf(plan, plaques), signs = fronts(solid.sheets, "wayOut");
+      expect(signs, `${count} works`).toHaveLength(leaf ? 1 : 0);
+      if (!leaf) continue;
+      const { wall, at: middle } = leaf, [{ o, u, v }] = signs;
+      walls.add(wall.name);
+      const along = ([x, , z]: Triple) => (x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz, off = ([x, , z]: Triple) => (x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz;
+      expect(along(at({ o, u, v }, 0.5, 0.5))).toBeCloseTo(middle, 6);
+      // It was hung by eye, a hair off level, but its middle is where it belongs.
+      const [, high] = at({ o, u, v }, 0.5, 0.5), edge = at({ o, u, v }, 0.5, 1), [, top] = edge;
+      expect(high).toBeCloseTo(LEAF.high + LEAF.frame + SIGN.over + SIGN.half[1], 6);
+      expect(off(o)).toBeCloseTo(SIGN.off + SIGN.thick, 6);
+      // Its box begins where the pane ends and stands out further than that, and over it there is room under the ledge.
+      const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
+      const [box] = solid.sheets.filter((one) => one.stuff === "plate" && near(long(one.v), SIGN.box.high) && near(off(one.o), SIGN.box.deep) && near(along(at(one, 0.5, 0)), along(edge)) && near(at(one, 0.5, 0)[1], top));
+      expect(long(box.u)).toBeCloseTo(2 * (SIGN.half[0] + SIGN.box.out), 6);
+      expect(top + SIGN.box.high).toBeLessThan(plan.rooms[0].h - LEDGE.under - LEDGE.thick);
+      // Whoever looks up at it from the middle of the room sees it.
+      const [one] = plan.rooms, eye: Triple = [one.cx, 1.6, one.cz], seen = at({ o, u, v }, 0.5, 0.5);
+      expect(fronts([met(litRoom(solid), eye, [seen[0] - eye[0], seen[1] - eye[1], seen[2] - eye[2]])!.piece], "wayOut"), `${count} works`).toHaveLength(1);
+    }
+    expect(walls.size).toBeGreaterThan(1);
+  });
+
+  it("gives a single room a climate box, at the height of an eye by a corner and clear of the door", () => {
     for (const count of [4, 6]) {
       const { plan, solid } = room(count), [only] = plan.rooms, boxes = fronts(solid.sheets, "climate");
       expect(plan.rooms).toHaveLength(1);
@@ -481,6 +508,8 @@ describe("the room as solid things", () => {
       expect(y).toBeCloseTo(CLIMATE.high, 3);
       expect(Math.min(...sides)).toBeLessThan(0.05);
       expect(Math.max(...sides)).toBeLessThan(0.45);
+      const { wall, at: middle } = leafOf(plan, "beside")!;
+      if ((x - wall.ox) * wall.nx + (z - wall.oz) * wall.nz < 0.1) expect(Math.abs((x - wall.ox) * wall.dx + (z - wall.oz) * wall.dz - middle)).toBeGreaterThan(LEAF.wide / 2 + LEAF.frame + CLIMATE.half[0]);
     }
   });
 
@@ -578,15 +607,141 @@ describe("the room as solid things", () => {
     }
   });
 
-  it("screws no socket or switch on quite straight", () => {
-    const { solid } = room(6);
+  it("gives the first room a service door clear of works, plaques and corners, and a work that is hung there has its way", () => {
+    const levers = (solid: ReturnType<typeof room>["solid"]) => solid.sheets.filter((sheet) => sheet.stuff === "plate" && Math.floor(sheet.at[0] / 10 + 0.5) === LEVER);
+    for (const [count, plaques] of [[4, "beside"], [6, "below"], [14, "beside"], [20, "beside"]] as const) {
+      const { plan, hung, solid } = room(count, "black", undefined, plaques);
+      const [one] = plan.rooms;
+      const leaf = leafOf(plan, plaques);
+      expect(levers(solid)).toHaveLength(leaf ? 123 : 0);
+      if (!leaf) continue;
+      const { wall, at, hinge } = leaf;
+      const near = Math.min(at, wall.length - at) - LEAF.wide / 2;
+      expect(near).toBeGreaterThan(0.2);
+      expect(near).toBeLessThan(0.8);
+      for (const p of plan.placements.filter((q) => q.room === one.index && q.nx === wall.nx && q.nz === wall.nz)) {
+        const beside = Math.abs((p.x - wall.ox) * wall.dx + (p.z - wall.oz) * wall.dz - at) - (p.w + LEAF.wide) / 2;
+        expect(beside).toBeGreaterThan(0.3);
+      }
+      // Its lever is on the side away from the hinges, within the leaf, and stands out of the wall by a hand's breadth at most.
+      for (const { o, u, v } of levers(solid)) {
+        for (const p of [o, [o[0] + u[0] + v[0], o[1] + u[1] + v[1], o[2] + u[2] + v[2]]]) {
+          const along = (p[0] - wall.ox) * wall.dx + (p[2] - wall.oz) * wall.dz - at;
+          expect(-along * hinge).toBeGreaterThan(0.2);
+          expect(Math.abs(along)).toBeLessThan(LEAF.wide / 2 - 0.02);
+          expect((p[0] - wall.ox) * wall.nx + (p[2] - wall.oz) * wall.nz).toBeLessThan(0.08);
+        }
+      }
+      const moved = { ...plan, placements: plan.placements.map((p, i) => (i > 0 ? p : { ...p, room: one.index, nx: wall.nx, nz: wall.nz, x: wall.ox + at * wall.dx, z: wall.oz + at * wall.dz })) };
+      const next = leafOf(moved, plaques);
+      expect(next && next.wall.name === wall.name && Math.abs(next.at - at) < LEAF.wide).toBeFalsy();
+      expect(levers(solidRoom(moved, hung, { frames: "black", passage: "none", plaques }))).toHaveLength(next ? 123 : 0);
+    }
+    expect([4, 6, 14, 20].some((count) => leafOf(room(count).plan, "beside") !== null)).toBe(true);
+  });
+
+  it("gives the door a handle of round steel, from its neck round a bend, along the bar and back towards the leaf: closed all round, and as thick everywhere", () => {
+    const { round, off, long: reach, bend, ends, thick } = HANDLE, low = off - bend;
+    for (const count of [6, 20]) {
+      const { plan, solid } = room(count), lit = litRoom(solid), { wall, at, hinge } = leafOf(plan, "beside")!;
+      const steel = { ...lit, pieces: lit.pieces.filter((piece) => piece.stuff === "plate" && Math.floor(piece.at[0] / 10 + 0.5) === LEVER) };
+      // Its middle line: how far from the neck towards the hinges, how far out from the leaf, and which way it runs there.
+      const line: [number, number, number, number][] = [];
+      for (let k = 0; k <= 10; k += 1) {
+        const [c, d, t] = [Math.cos((k * Math.PI) / 20), Math.sin((k * Math.PI) / 20), (k + 0.5) / 11];
+        line.push([0, thick + (low - thick) * t, 0, 1], [bend * (1 - c), low + bend * d, d, c], [bend + (reach - 2 * bend) * t, off, 1, 0], [reach - bend * (1 - d), low + bend * c, c, -d], [reach, ends + (low - ends) * t, 0, -1]);
+      }
+      const first = at - hinge * (LEAF.wide / 2 - LEAF.in);
+      const turned = (along: number, up: number, out: number): Triple => [along * hinge * wall.dx + out * wall.nx, up, along * hinge * wall.dz + out * wall.nz];
+      for (const [along, out, tx, tz] of line) {
+        const [mx, my, mz] = turned(along, LEAF.lever, out - LEAF.back), middle: Triple = [wall.ox + first * wall.dx + mx, my, wall.oz + first * wall.dz + mz];
+        for (let k = 0; k < 24; k += 1) {
+          const [c, d] = [Math.cos(((k + 0.3) * Math.PI) / 12), Math.sin(((k + 0.3) * Math.PI) / 12)], away = turned(-tz * c, d, tx * c), far = 1.4 * round;
+          const hit = met(steel, middle.map((v, i) => v + away[i] * far) as Triple, times(away, -1));
+          expect(hit, `${along.toFixed(3)} along, ${out.toFixed(3)} out`).not.toBeNull();
+          expect(dot(hit!.n, away)).toBeGreaterThan(0);
+          expect((far - hit!.far) / round).toBeGreaterThan(0.88);
+          expect((far - hit!.far) / round).toBeLessThan(1.06);
+        }
+      }
+      // And two hinges on the seam at the other side, which stand out before the frame.
+      const pins = lit.pieces.filter((piece) => piece.stuff === "plate" && Math.floor(piece.at[0] / 10 + 0.5) === LEVER + 1);
+      expect(pins).toHaveLength(20);
+      for (const { o, u, v } of pins) {
+        const p = [0, 1, 2].map((i) => o[i] + (u[i] + v[i]) / 2), along = ((p[0] - wall.ox) * wall.dx + (p[2] - wall.oz) * wall.dz - at) * hinge, out = (p[0] - wall.ox) * wall.nx + (p[2] - wall.oz) * wall.nz;
+        expect(Math.abs(along - LEAF.wide / 2 - PIN.out)).toBeLessThan(PIN.round);
+        expect(Math.abs(out - LEAF.proud - PIN.before)).toBeLessThan(PIN.round);
+        expect(Math.min(Math.abs(p[1] - PIN.from), Math.abs(LEAF.high - PIN.from - p[1]))).toBeLessThan(PIN.half + 1e-9);
+      }
+    }
+  });
+
+  it("hangs the door in a frame that closes round it: every look at it ends on its own pieces, and the wall is open behind them alone", () => {
+    for (const count of [4, 6, 20]) {
+      const { plan, solid } = room(count);
+      const leaf = leafOf(plan, "beside");
+      if (!leaf) continue;
+      const { wall, at } = leaf;
+      const of = (p: readonly number[]) => [(p[0] - wall.ox) * wall.dx + (p[2] - wall.oz) * wall.dz - at, p[1], (p[0] - wall.ox) * wall.nx + (p[2] - wall.oz) * wall.nz];
+      const [broad, over, close] = [LEAF.wide / 2 + LEAF.frame, LEAF.high + LEAF.frame, 1e-9];
+      const reach = ({ o, u, v }: (typeof solid.sheets)[number]) => [o, o.map((c, k) => c + u[k]), o.map((c, k) => c + v[k]), o.map((c, k) => c + u[k] + v[k])].map(of);
+      const parts = solid.sheets.filter((sheet) => reach(sheet).every(([s, y, z]) => Math.abs(s) < broad + close && y < over + close && y > -close && z > -0.0201 && z < LEAF.proud + close) && sheet.stuff !== "plate");
+      expect(parts.filter(({ stuff }) => stuff === "wall")).toHaveLength(10);
+      expect(parts.filter(({ stuff }) => stuff === "floor")).toHaveLength(1);
+      expect(parts.filter(({ stuff }) => stuff === "gap")).toHaveLength(2);
+      // From before the door, from the left, the right, above and below: what a straight look meets first is one of its pieces, seen from its front.
+      for (const eye of [[-1.2, 1.6, 2], [1.4, 1.6, 1.1], [0.1, 0.4, 0.8], [0, 2.4, 1.5]])
+        for (let i = 0; i < 40; i += 1)
+          for (let j = 0; j < 60; j += 1) {
+            const to = [(-0.98 + (1.96 * (i + 0.31)) / 40) * broad, ((j + 0.43) / 60) * (over - 0.002), 0];
+            const way = to.map((c, k) => c - eye[k]);
+            const met = parts
+              .map((sheet) => {
+                const [o, u, , ] = reach(sheet), v = reach(sheet)[2];
+                const [a, b] = [u.map((c, k) => c - o[k]), v.map((c, k) => c - o[k])] as [[number, number, number], [number, number, number]];
+                const n = cross(a, b), facing = dot(n, way as [number, number, number]);
+                if (facing > -1e-12) return Infinity;
+                const far = dot(n, o.map((c, k) => c - eye[k]) as [number, number, number]) / facing;
+                const p = eye.map((c, k) => c + way[k] * far - o[k]) as [number, number, number];
+                const [s, t] = [dot(p, a) / dot(a, a), dot(p, b) / dot(b, b)];
+                return far > 0 && s > -1e-6 && s < 1 + 1e-6 && t > -1e-6 && t < 1 + 1e-6 ? far : Infinity;
+              })
+              .reduce((least, far) => Math.min(least, far), Infinity);
+            expect(met).toBeLessThan(1.2);
+          }
+      // The hole in the wall lies behind the frame's face all round, and the skirting ends at the frame.
+      const holed = solid.sheets.filter(({ stuff, cut }) => stuff === "wall" && cut?.kind === "hole" && Math.abs(of([0, 0, 0])[2]) >= 0).filter((sheet) => reach(sheet).every(([, , z]) => Math.abs(z) < close));
+      expect(holed).toHaveLength(1);
+      const [sheet] = holed;
+      if (sheet.cut?.kind !== "hole") throw new Error("no hole");
+      const { from, to } = sheet.cut;
+      const corner = (s: number, t: number) => of(sheet.o.map((c, k) => c + sheet.u[k] * s + sheet.v[k] * t));
+      for (const [s, y] of [corner(from[0], to[1]), corner(to[0], to[1])]) {
+        expect(Math.abs(s)).toBeGreaterThan(LEAF.wide / 2 + 0.005);
+        expect(Math.abs(s)).toBeLessThan(broad - 0.005);
+        expect(y).toBeGreaterThan(LEAF.high + 0.005);
+        expect(y).toBeLessThan(over - 0.005);
+      }
+      const boards = skirting(solid.sheets).map(reach).filter((points) => points.every(([, , z]) => z > -close && z < SKIRT.thick + close));
+      const ends = boards.flatMap((points) => [Math.min(...points.map(([s]) => s)), Math.max(...points.map(([s]) => s))]).map(Math.abs);
+      expect(ends.filter((s) => Math.abs(s - broad) < close)).toHaveLength(4);
+      expect(Math.min(...ends)).toBeGreaterThan(broad - close);
+      expect(SKIRT.thick).toBeLessThan(LEAF.proud);
+    }
+  });
+
+  it("screws no socket or switch on quite straight, and none on the service door", () => {
+    const { plan, solid } = room(6);
+    const { wall, at } = leafOf(plan, "beside")!;
     const faces = solid.sheets.filter((sheet) => sheet.stuff === "plate" && [1, 2, 3].includes(Math.floor(sheet.at[0] / 10 + 0.5)));
     expect(faces.length).toBeGreaterThan(1);
-    for (const { u, v } of faces) {
+    for (const { o, u, v } of faces) {
       const tilt = Math.abs(u[1]) / long(u);
       expect(tilt).toBeGreaterThan(0);
       expect(tilt).toBeLessThan(0.0095);
       expect(dot(u, v)).toBeCloseTo(0, 9);
+      const middle = o.map((c, k) => c + (u[k] + v[k]) / 2);
+      if (Math.abs((middle[0] - wall.ox) * wall.nx + (middle[2] - wall.oz) * wall.nz) < 0.1) expect(Math.abs((middle[0] - wall.ox) * wall.dx + (middle[2] - wall.oz) * wall.dz - at)).toBeGreaterThan(LEAF.wide / 2 + LEAF.frame + 0.05);
     }
   });
 

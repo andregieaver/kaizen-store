@@ -115,7 +115,7 @@ describe("a room with glass on the garden", () => {
                 const s = Math.min(Math.max(end + off, 0.0005), wall.length - 0.0005);
                 const [hit] = through(lit.pieces, eye, [wall.ox + wall.dx * s - eye[0], y - eye[1], wall.oz + wall.dz * s - eye[2]]);
                 expect(hit.from, `${hit.piece.stuff} at ${s.toFixed(3)} of the ${wall.name} wall is seen from behind`).toBeLessThan(1e-9);
-                expect(hit.piece.stuff).not.toBe("back");
+                expect(["gap", "back"]).not.toContain(hit.piece.stuff);
                 boards += Number(hit.piece.stuff === "wall" && hit.piece.o[1] + hit.piece.v[1] < SKIRT.high + 1e-9);
               }
         }
@@ -237,12 +237,12 @@ describe("the job of a room", () => {
       const made = job(choices);
       // Between oak slats a smoke detector hangs where no lamp of a room is reckoned with (`light-job.test.ts`).
       expect(Object.keys(made).sort()).toEqual([...(choices.passage === "slats" ? ["baked"] : []), "colours", "room"]);
-      expect(made.room.stuffs).toEqual(STUFFS.slice(0, 21));
+      expect(made.room.stuffs).toEqual(STUFFS.slice(0, 22));
       expect(Object.keys(made.colours)).not.toContain("blind");
     }
     // Narrow panes in the roof are other pieces of the same stuffs, and so another light; a room that never heard of them keeps its own.
     const narrow = job({ passage: "none", roof: "narrow" });
-    expect(narrow.room.stuffs).toEqual(STUFFS.slice(0, 21));
+    expect(narrow.room.stuffs).toEqual(STUFFS.slice(0, 22));
     expect(narrow.room.pieces.length).not.toBe(job({ passage: "none" }).room.pieces.length);
     expect(job({ passage: "none", roof: "large" })).toEqual(job({ passage: "none" }));
     // The second room's glass counts only while there is a second room.

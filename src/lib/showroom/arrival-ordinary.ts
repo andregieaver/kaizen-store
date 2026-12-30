@@ -3,27 +3,15 @@
 // Owners were promised that this look stays as it is until they say otherwise. So whatever `arrival.ts` learns for the photoreal look, here the place is chosen as it was before: by the
 // same worth, with its wish for a service door where that stood then, though this look draws none. Only a picture with a fault in it that anybody sees makes way for the next best.
 
-import { ACROSS, arrival, bare, cameInto, covered, filled, full, labelOn, looksIn, named, placeOf, shown, whole, worth } from "./arrival";
+import { ACROSS, arrival, bare, cameInto, covered, doorway, filled, full, looksIn, named, whole, worth } from "./arrival";
 import type { Rooms, Screen } from "./arrival";
 import { builtStretch, wallsOf } from "./hanging";
 import type { HangingPlan, LookOut, Point, Wall } from "./hanging";
+import { LEAF } from "./leaf";
+import type { Leaf } from "./leaf";
 import { NAME, PLAQUE, plaquePlace } from "./options";
 import type { PlaqueKey } from "./options";
 
-/** That door: its leaf so wide, its lever so high over the floor. */
-const LEAF = { wide: 0.9, lever: 1.05 };
-/** Its wall, how far along that the middle of its leaf was, and to which side its hinges were. */
-interface Leaf { wall: Wall; at: number; hinge: 1 | -1 }
-/** How much of the picture's width it would take: nothing where it is not all in it, or where the label hides its lever. */
-function doorway(at: LookOut, screen: Screen, { wall, at: along }: Leaf): number {
-  if ((at.x - wall.ox) * wall.nx + (at.z - wall.oz) * wall.nz <= 0) return 0;
-  const label = labelOn(screen);
-  const across = [-0.5, 0.5].map((end) => {
-    const place = placeOf(at, screen, label.down, wall.ox + wall.dx * (along + end * LEAF.wide), LEAF.lever, wall.oz + wall.dz * (along + end * LEAF.wide));
-    return place && shown(place, screen, label, 0) ? place[0] : null;
-  });
-  return across[0] === null || across[1] === null ? 0 : Math.abs(across[1] - across[0]) / screen.width;
-}
 /** Where the door stood that a first view was chosen by: the corners a visitor sees on coming in went first, those behind them last. */
 function doorOf(plan: HangingPlan, plaques: PlaqueKey): Leaf | null {
   const [room] = plan.rooms, [west, north, east, south] = wallsOf(room), far = plan.passage ? 0.7 : 0.35;

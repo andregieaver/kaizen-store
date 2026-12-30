@@ -1,5 +1,5 @@
 // What a gallery's walls have been through since they were painted (D1080): places gone over again with a small roller or a brush, holes filled where works hung before, a rub where a
-// frame was carried past; and the one thing in each room that somebody put there afterwards, a duct or a cable up the wall. Rare and quiet, and never where a work, its plaque or a way through is.
+// frame was carried past; and the one thing in each room that somebody put there afterwards, a duct or a cable up the wall. Rare and quiet, and never where a work, its plaque or a door is.
 // Worked out from the plan by the room's own numbers. Pure arithmetic, no three.js.
 
 import { arrival } from "./arrival";
@@ -9,7 +9,7 @@ import { builtStretch, wallsOf } from "./hanging";
 import type { HangingPlan, PlanRoom, Wall } from "./hanging";
 import { PLAQUE, plaquePlace, PROUD } from "./options";
 import type { Pair, PlaqueKey, Triple } from "./options";
-import { breaksOf, CARD, SKIRT } from "./solid";
+import { breaksOf, CARD, DOOR_TOP, LEAF, leafOf, SKIRT } from "./solid";
 import type { Sheet } from "./solid";
 
 /** So many a showroom has at most: the shader asks each of them for every dot of a wall. */
@@ -32,7 +32,7 @@ const CLEAR = { work: 0.07, next: 0.9, corner: 0.35 };
 /** Most of what is gone over is gone over when works are hung anew: so many of all marks lie beside a work, no further from it than this. */
 const BESIDE = { share: 0.6, far: 0.45 };
 
-/** What runs up a wall keeps so far from works and plaques beside it, lies so near a corner, and is this by its number in the shader (`loose` in `glsl/paint.ts`). */
+/** What runs up a wall keeps so far from works, plaques and the door beside it, lies so near a corner, and is this by its number in the shader (`loose` in `glsl/paint.ts`). */
 const RUNS = { clear: 0.12, near: 1, kinds: ["duct", "cable"] } as const;
 /** The plates by the number `fittings` in `solid.ts` gives them, and half the height of a socket's. */
 const PLATE = { socket: 1, switch: 2, half: 0.0405 } as const;
@@ -53,6 +53,8 @@ export function taken(plan: HangingPlan, room: PlanRoom, wall: Wall, plaques: Pl
     });
   const { passage } = plan;
   if (passage && wall.dz === 0 && [passage.south, passage.north].some((z) => Math.abs(wall.oz - z) < 1e-6)) boxes.push([(wall.length - passage.x) / 2 - 0.1, (wall.length + passage.x) / 2 + 0.1, 0, passage.h + 0.3]);
+  const leaf = room.index === 0 ? leafOf(plan, plaques) : null;
+  if (leaf?.wall.name === wall.name) boxes.push([leaf.at - LEAF.wide / 2 - LEAF.frame, leaf.at + LEAF.wide / 2 + LEAF.frame, 0, DOOR_TOP]);
   return boxes;
 }
 

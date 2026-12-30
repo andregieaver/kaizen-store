@@ -88,7 +88,7 @@ export const showroomSettingsEn = {
   grain: "{part}: grain",
   worn: "Walls: traces of use",
   building: "Details of a real building",
-  buildingHint: "A beam, boxed-in pipes and sockets, as every real gallery has them. Without them: walls, floor, ceiling and lamps only.",
+  buildingHint: "A service door, an exit sign, a beam and sockets, as every real gallery has them. Without them: walls, floor, ceiling and lamps only.",
   frames: "Frames",
   frameKinds: { black: "Black", oak: "Oak", white: "White with a mount", canvas: "None: a stretched canvas", suited: "As it suits each work" },
   framesHint: "Each work gets its own frame, by its size and what the product says of it: a painting in gold or dark wood, a print or a photograph in a narrow one.",
