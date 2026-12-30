@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { DOC_LANGS } from "@/lib/docs-content";
 import { DOCS_QUERY_MAX } from "@/lib/docs-search";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { countDocsMiss } from "@/server/docs-search";
 import { log } from "@/server/log";
@@ -23,16 +24,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!sameSite(request)) return empty(403);
   const visitor = budgetVisitor(request.headers);
   if (!(await takeBudget(null, "docs_miss", visitor))) return empty(429);
-  let parsed: z.infer<typeof body>;
-  try {
-    const text = await request.text();
-    if (text.length > 2_000) return empty(413);
-    const read = body.safeParse(JSON.parse(text));
-    if (!read.success) return empty(400);
-    parsed = read.data;
-  } catch {
-    return empty(400);
-  }
+  const sent = await readJson(request, 2_000);
+  if (!sent.ok) return empty(sent.status);
+  const read = body.safeParse(sent.value);
+  if (!read.success) return empty(400);
+  const parsed = read.data;
   try {
     await countDocsMiss(parsed.q, parsed.lang, visitor);
   } catch (error) {

@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 
 import { cspViolations } from "@/lib/csp-report";
+import { readJson } from "@/lib/read-json";
 import { log } from "@/server/log";
 import { budgetVisitor, takeBudget } from "@/server/request-budget";
 
@@ -13,14 +14,8 @@ export async function POST(request: Request) {
   await connection();
   const done = new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   if (!(await takeBudget(null, "csp", budgetVisitor(request.headers)))) return done;
-  let body: unknown;
-  try {
-    const text = await request.text();
-    if (text.length > 64_000) return done;
-    body = JSON.parse(text);
-  } catch {
-    return done;
-  }
-  for (const violation of cspViolations(body)) log("warn", "csp.violation", violation);
+  const read = await readJson(request, 64_000);
+  if (!read.ok) return done;
+  for (const violation of cspViolations(read.value)) log("warn", "csp.violation", violation);
   return done;
 }

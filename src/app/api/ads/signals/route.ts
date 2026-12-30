@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { recordAdSignals } from "@/server/ad-conversions";
 
@@ -14,14 +15,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function POST(request: Request) {
   await connection();
   if (!sameSite(request)) return new Response(null, { status: 403 });
-  let body: { store?: unknown; consent?: unknown; signals?: unknown };
-  try {
-    const text = await request.text();
-    if (text.length > 4000) return new Response(null, { status: 413 });
-    body = JSON.parse(text);
-  } catch {
-    return new Response(null, { status: 400 });
-  }
+  const read = await readJson(request, 4000);
+  if (!read.ok) return new Response(null, { status: read.status });
+  const body = (read.value ?? {}) as { store?: unknown; consent?: unknown; signals?: unknown };
   if (typeof body.store !== "string" || !UUID.test(body.store)) return new Response(null, { status: 400 });
   const prefix = `cart_${body.store.toLowerCase()}_`;
   const cartIds = (await cookies())

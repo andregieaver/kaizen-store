@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { recordProductView } from "@/server/product-views";
 import { resolveSellingShop } from "@/server/shop";
@@ -16,16 +17,10 @@ const quiet = () => new Response(null, { status: 204, headers: { "Cache-Control"
 export async function POST(request: Request) {
   await connection();
   if (!sameSite(request)) return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BYTES) return new Response(null, { status: 413, headers: { "Cache-Control": "no-store" } });
-  let body: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (!parsed || typeof parsed !== "object") return quiet();
-    body = parsed as Record<string, unknown>;
-  } catch {
-    return new Response(null, { status: 400, headers: { "Cache-Control": "no-store" } });
-  }
+  const read = await readJson(request, MAX_BYTES, "bytes");
+  if (!read.ok) return new Response(null, { status: read.status, headers: { "Cache-Control": "no-store" } });
+  if (!read.value || typeof read.value !== "object") return quiet();
+  const body = read.value as Record<string, unknown>;
   if (typeof body.store !== "string" || typeof body.market !== "string") return quiet();
   const shop = await resolveSellingShop(body.store, body.market);
   if (shop) await recordProductView(shop.store.id, body.product, request.headers);
