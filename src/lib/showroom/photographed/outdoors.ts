@@ -71,12 +71,14 @@ export interface Outdoors {
   fallen: { many: number; tint: Triple };
   /** The lawn's first metres from straight above, as the photograph's own camera has them at its foot, if it stood on it. */
   lawn: string | null;
+  /** The same for one the sun shines on, in the garden's own folder (`ground.ts`): it comes when the room has opened. */
+  ground: string | null;
 }
 export const OUTDOORS_OF: Record<Exclude<OutsideKey, "drawn">, Outdoors> = {
   // Under tall trees. Its own leaves and its grass have a third of what the open sky over them would give: so have the slabs.
-  lawn: { sky: [0.55, 0.578, 0.692], sun: null, way: [0, 1, 0], out: 8.6, stone: [0.63, 0.6, 0.535], bench: [0.31, 0.283, 0.222], damp: 0.5, wet: true, long: 17, leaves: { many: 230, from: 0, to: 24, tint: [1, 1, 0.92] }, fallen: { many: 460, tint: [1, 0.88, 0.66] }, lawn: "lawn.webp" },
+  lawn: { sky: [0.55, 0.578, 0.692], sun: null, way: [0, 1, 0], out: 8.6, stone: [0.63, 0.6, 0.535], bench: [0.31, 0.283, 0.222], damp: 0.5, wet: true, long: 17, leaves: { many: 230, from: 0, to: 24, tint: [1, 1, 0.92] }, fallen: { many: 460, tint: [1, 0.88, 0.66] }, lawn: "lawn.webp", ground: null },
   // In the sun, in summer: the limes have dropped a few. The slabs give back what the paving does that lies in this very photograph.
-  court: { sky: [0.41, 0.449, 0.508], sun: [1.527, 1.499, 1.318], way: [0.365, 0.8545, 0.37], out: 5.4, stone: [0.46, 0.42, 0.37], bench: [0.23, 0.21, 0.178], damp: 0, wet: false, long: 9, leaves: { many: 60, from: 24, to: 27, tint: [1.65, 1.75, 1.2] }, fallen: { many: 70, tint: [1.65, 1.75, 1.2] }, lawn: null },
+  court: { sky: [0.41, 0.449, 0.508], sun: [1.527, 1.499, 1.318], way: [0.365, 0.8545, 0.37], out: 5.4, stone: [0.46, 0.42, 0.37], bench: [0.23, 0.21, 0.178], damp: 0, wet: false, long: 9, leaves: { many: 60, from: 24, to: 27, tint: [1.65, 1.75, 1.2] }, fallen: { many: 70, tint: [1.65, 1.75, 1.2] }, lawn: null, ground: "ground.webp" },
 };
 /** The pane's own factor by day, which the pictures are kept without (`pane.ts`). */
 export const PANE: Triple = [3.2, 2.98, 2.54];
