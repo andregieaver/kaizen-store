@@ -48,7 +48,7 @@ async function opened({ fresh = true, answers = true, walks = true, tells = true
   vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal("document", { baseURI: "https://shop.example/" });
   // The look's own code comes beside the light's note. Asked for twice at once, a module would not be stood in for.
-  vi.stubGlobal("fetch", async () => (await vi.dynamicImportSettled(), { ok: answers, json: async () => ({}) }));
+  vi.stubGlobal("fetch", async () => (await vi.dynamicImportSettled(), new Response("{}", { status: answers ? 200 : 404 })));
   const { photoRoom } = await import("./photo-room");
   const told: LightState[] = [];
   const settled = vi.fn();

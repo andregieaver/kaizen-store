@@ -32,10 +32,37 @@ export function ahead(url: string): Promise<boolean> {
 /** Whether it was asked for at the door: it is here, or will be before anything asked for now. */
 export const isAhead = (url: string): boolean => held.has(marked(url));
 
+/** How long is waited before a file that did not come is asked for again, in milliseconds: a phone loses its net for a moment as it goes from one to another. */
+const PAUSES = [500, 2000, 6000];
+/** Fetches a file to its end, and again where the net or the server failed. What is not there (404) is not asked for twice. */
+async function fetched(at: string): Promise<Response> {
+  for (const pause of [...PAUSES, null]) {
+    try {
+      const answer = await fetch(at);
+      if (answer.ok) return new Response(await answer.blob(), { status: answer.status });
+      if (pause === null || (answer.status < 500 && answer.status !== 408 && answer.status !== 429)) return answer;
+    } catch (error) {
+      if (pause === null) throw error;
+    }
+    await new Promise((go) => setTimeout(go, pause));
+  }
+  throw new Error(`${at} did not come`);
+}
+
 /** The file, as `fetch` answers. Whoever asks a second time gets it from the browser. */
 export async function fileOf(url: string): Promise<Response> {
   const at = marked(url), early = held.get(at);
   held.delete(at);
   asked.add(at);
-  return (await early) ?? fetch(at);
+  return (await early) ?? fetched(at);
+}
+
+/** Does what may fail, and does it once: whoever calls this again and again has it tried anew, `rest` milliseconds after it failed last, until it is done. Answers when this try is over, however it went. */
+export function untilDone(work: () => Promise<unknown>, rest = 10_000): () => Promise<unknown> {
+  let next = 0, now: Promise<unknown> = Promise.resolve();
+  return () => {
+    if (performance.now() < next) return now;
+    next = Infinity;
+    return (now = work().catch(() => (next = performance.now() + rest)));
+  };
 }
