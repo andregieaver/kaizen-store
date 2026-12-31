@@ -11,12 +11,11 @@ import type { HangingPlan } from "../hanging";
 import type { MoodKey } from "../options";
 import { afar, ROUND_AT, SEEN, SEEN_AT } from "./afar";
 import { createEaves } from "./eaves";
-import { DRIFTS, EDGE, FALLEN, GLASS, HOUSE, OUTDOORS_OF, startOf } from "./outdoors";
+import { DRIFTS, EDGE, FALLEN, GLASS, HOUSE, OUTDOORS_OF } from "./outdoors";
 import { HELD, paneOf } from "./pane";
-import { HORIZON, type PhotographedKey, picturesOf, PLACES } from "./places";
+import { type PhotographedKey, picturesOf, PLACES } from "./places";
 import { ahead, fileOf, isAhead, untilDone } from "../files";
 import { ample, thisDevice } from "../sharpness";
-import { REACH } from "./ground";
 import { createTerrace } from "./terrace";
 import { type GardenView, outOfGarden, viewsOf } from "./views";
 
@@ -74,16 +73,6 @@ float within(float way) { return way > 129.5 ? 259.0 - way : way < -94.5 ? -189.
 // From what lies there in the room to where it lies in the photograph, and back.
 vec2 turnedBy(vec2 p, float by) { return vec2(p.x * cos(by) - p.y * sin(by), p.x * sin(by) + p.y * cos(by)); }
 vec2 of(vec2 ways) { return vec2(bent(within(ways.x), uAcross), 1.0 - bent(ways.y, uUp)); }
-// What the photograph has there; along the horizon out of a finer picture, where the device has room for that.
-uniform sampler2D uHorizon;
-uniform bool uBand;
-vec3 photo_(vec2 at, vec2 right, vec2 down) {
-  const vec2 ROWS = vec2(${(HORIZON[0] / 2304).toFixed(6)}, ${(2304 / (HORIZON[1] - HORIZON[0])).toFixed(6)});
-  float row = (at.y - ROWS.x) * ROWS.y, in_ = uBand ? smoothstep(0.01, 0.09, min(row, 1.0 - row)) : 0.0;
-  if (in_ == 0.0) return textureGrad(uColour, at, right, down).rgb;
-  vec3 fine = textureGrad(uHorizon, vec2(at.x, row), right * vec2(1.0, ROWS.y), down * vec2(1.0, ROWS.y)).rgb;
-  return in_ < 1.0 ? mix(textureGrad(uColour, at, right, down).rgb, fine, in_) : fine;
-}
 vec3 behind_(vec2 at, vec2 right, vec2 down) { return textureGrad(uBehind, (at - uPart.xy) * uPart.zw, right * uPart.zw, down * uPart.zw).rgb; }
 float chance(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // An even noise from -1 to 1.
@@ -97,7 +86,7 @@ ${part === 0 ? /* glsl */ `
 // from there like combed hair. So its picture lies there in patches, two degrees wide and half a step long as the camera had them, and each is turned round its own middle until what leaned away from the
 // camera leans away from whoever looks, which is upright. And whoever stands nearer to it than the camera did would see it too tall: it is drawn in by half of that, for some of it does lie flat, and by
 // a quarter at most, or a leaf would be seen in two patches. A patch moves nothing by more than a leaf's width, and stays where it is on the lawn.
-uniform bool uTurned, uLaid;          // whether a lawn lies over it (ground.ts, seam.ts)
+uniform bool uTurned;
 uniform float uSwept, uFine;         // how much of its leaves the wind has taken where it has swept; how many times twice as wide the picture is as one of 4096 dots
 ${FALLEN}
 ${DRIFTS}
@@ -113,7 +102,7 @@ vec2 seen_(vec2 p, float down) { return of(degrees(vec2(atan(p.y, p.x), atan(dow
 // What the photograph has there. A little wider than the masks: no leaf may stay behind on what lies behind it. That stands still, whatever the leaves before it do.
 vec3 there_(vec2 at, vec2 still, vec2 right, vec2 down) {
   vec2 round_ = textureLod(uMattes, still, 3.0).rg;
-  return mix(photo_(at, right, down), textureGrad(uBehind, (still - uPart.xy) * uPart.zw, right * uPart.zw, down * uPart.zw).rgb, smoothstep(0.02, 0.14, max(round_.r, uWhite ? round_.g : 0.0)));
+  return mix(textureGrad(uColour, at, right, down).rgb, textureGrad(uBehind, (still - uPart.xy) * uPart.zw, right * uPart.zw, down * uPart.zw).rgb, smoothstep(0.02, 0.14, max(round_.r, uWhite ? round_.g : 0.0)));
 }` : ""}
 void main() {
   vec3 d = vPlace - uEye;
@@ -136,29 +125,14 @@ ${part === 0 ? /* glsl */ `
   // It is put together of many looks, each a part of a dot aside (pane.ts), so each may be sharper than one alone.
   vec2 right = 0.66 * dFdx(at), down = 0.66 * dFdy(at), other = at;
   float half_ = 0.0;
-  bool under = false;
-  // The terrace's slabs lie over the ground here, whoever stands in the room: nothing of it is seen, and it need not be read.
-  vec2 here = uStand.xz + turnedBy(d.xz, -uTurn);
-  if (vPlace.y < 0.05 && cameraPosition.y > 0.0 && here.x > ${(GLASS.x + 0.1).toFixed(3)} && here.x < ${(EDGE.x - 0.06).toFixed(3)} && here.y > ${(startOf({ long: 8 })).toFixed(3)} && here.y < ${(EDGE.z - 0.06).toFixed(3)}) {
-    outColor = vec4(0.0, 0.0, 0.0, 1.0);
-    return;
-  }
-  vec3 lies = vec3(0.0);
-  bool ground = vPlace.y < 0.05 && length(d.xz) < 58.0;
-  if (ground && uLaid) {
-    // Under a lawn of blades nobody sees it either: one blurred look will do there, for what may shine through.
-    lies = textureLod(uColour, at, 4.0 + uFine).rgb;
-    float past = max(here.x - ${EDGE.x.toFixed(3)}, here.y - ${EDGE.z.toFixed(3)});
-    under = length(d.xz) < 13.0 && past < ${(REACH - 3).toFixed(1)} && here.y > -7.0 && max(lies.r, lies.g) > 2.1 * lies.b && (uSwept == 0.0 || strewn(textureLod(uColour, at, 5.5 + uFine).rgb) < 0.1);
-  }
   if (uTurned) {
     // Which patch it is (every other row of them moved on by half of one, their borders a little crooked), and across the nearest border the next one: over a dot's width one goes over into the other.
     // How wide a dot is there is asked for the trees' dots as well: a graphics card can tell it only where a dot's neighbours have gone the same way.
     vec2 net = vec2(ways.x, log(length(d.xz))) / PATCH;
-    if (!under) net += 0.3 * vec2(noise(net * 1.3 + 3.0), noise(net * 1.3 + vec2(11.0, 5.0)));
+    net += 0.3 * vec2(noise(net * 1.3 + 3.0), noise(net * 1.3 + vec2(11.0, 5.0)));
     vec2 dot_ = max(fwidth(net), 1e-4);
     // (What goes on past its ends stands upright far off, and is no ground.)
-    if (ground && !under) {
+    if (vPlace.y < 0.05 && length(d.xz) < 58.0) {
       float row = floor(net.y), column = floor(net.x + 0.5 * mod(row, 2.0));
       vec2 within = vec2(net.x + 0.5 * mod(row, 2.0) - column, net.y - row), far = min(within, 1.0 - within) / dot_, next = vec2(column, row);
       if (far.x < far.y) next.x += within.x < 0.5 ? -1.0 : 1.0;
@@ -175,9 +149,9 @@ ${part === 0 ? /* glsl */ `
       if (half_ > 0.0) other = seen_(patch_(d.xz, next), d.y);
     }
   }
-  vec3 c = under ? lies : there_(at, still, right, down);
+  vec3 c = there_(at, still, right, down);
   if (half_ > 0.0) c = mix(c, there_(other, other, right, down), half_);
-  if (uSwept > 0.0 && !under && vPlace.y < 0.05 && length(d.xz) < 58.0) {
+  if (uSwept > 0.0 && vPlace.y < 0.05 && length(d.xz) < 58.0) {
     // The camera stood where leaves lay evenly all round it. Where the wind has swept, each dot of a leaf or of its shadow is given to the grass beside it: to the greenest place within a leaf's
     // reach that is no darker than grass is there. Where they lie as a carpet there is none, and they stay.
     vec3 all_ = textureLod(uColour, still, 5.0 + uFine).rgb;
@@ -193,7 +167,7 @@ ${part === 0 ? /* glsl */ `
       c = mix(c, best, bare);
     }
   }` : /* glsl */ `
-  vec3 c = photo_(at, 0.66 * toRight, 0.66 * toFoot);`}
+  vec3 c = texture(uColour, at, -0.6).rgb;`}
   // The panorama's own lens threw a little of the white sky over its darkest places, and the room's lens does so once more: the first is taken off, or the wood would have no depth.
   c = max(c - vec3(0.010, 0.010, 0.012), 0.3 * c);
 ${part === 0 ? /* glsl */ `
@@ -201,7 +175,7 @@ ${part === 0 ? /* glsl */ `
   // As light, and not pressed together. The pictures have the house's shade on the lawn already, but not that of its eaves.
   c /= max(1.0 - max(c.r, max(c.g, c.b)), 0.01);
   vec3 room = uStand + d;
-  room.xz = here;
+  room.xz = uStand.xz + turnedBy(d.xz, -uTurn);
   float off = max(max(room.x - ${GLASS.x.toFixed(2)}, room.z - ${GLASS.z.toFixed(2)}), 0.0);
   c *= mix(1.0, open_(off - uEaves) / open_(off), smoothstep(2.4, 0.4, room.y));
   // The terrace's step keeps some of the sky from the grass at its foot.
@@ -275,14 +249,11 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
   const held: { dispose(): void }[] = [pane.material];
   const keep = <T extends { dispose(): void }>(thing: T): T => (held.push(thing), thing);
   const base = new URL(`${key}/`, setup.base).href;
-  const { hand, folder, fine: best, horizon } = picturesOf(key, renderer.capabilities.maxTextureSize), pictures = base + folder;
+  const { hand, folder, fine: best } = picturesOf(key, renderer.capabilities.maxTextureSize), pictures = base + folder;
   const wind = new THREE.Vector4(-0.8, 0.6, 1, 0);
   const U = {
     uColour: { value: null as THREE.Texture | null },
     uBehind: { value: null as THREE.Texture | null },
-    uHorizon: { value: null as THREE.Texture | null },
-    uBand: { value: false },
-    uLaid: { value: false },
     uMattes: { value: null as THREE.Texture | null },
     uEye: { value: new THREE.Vector3(0, 1.6, 0) },
     uStand: { value: new THREE.Vector3(...place.stand) },
@@ -337,8 +308,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
   let early: Promise<THREE.Texture> | null = null; // the fine photograph, where the door has seen to it
   let layNear = async () => {}; // the first metres of the ground
   // Both are tried again whenever somebody looks out and has to do without: a phone's net fails for a moment, or its browser has no room for one more large picture.
-  const fining = untilDone(finer), nearing = untilDone(() => layNear()), banding = untilDone(band);
-  const rest = () => void fining().then(nearing).then(banding);
+  const fining = untilDone(finer), nearing = untilDone(() => layNear());
   /** The lawn for whoever looks at it from above, once a mirror ceiling has asked for it: the camera stood on the lawn, and what it saw at a flat slant is drawn out fourfold from up there. */
   let lawnAbove: THREE.Mesh | null = null, lawnNear: THREE.Mesh | null = null, askAbove: (() => Promise<void>) | null = null;
   const ready = (async () => {
@@ -391,7 +361,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     if (early) await intime(nearing(), async () => undefined);
     there = true;
     // Else the fine photograph goes first: two such pictures at once are much for a phone.
-    rest();
+    void fining().then(nearing);
   })();
   /** Puts one more piece of lawn into the garden, once its picture and its program are there. */
   async function joins(asked: () => Promise<THREE.Mesh>, visible = true) {
@@ -426,16 +396,6 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     setup.onChange();
   }
 
-  /** The strip along the horizon, finer still, where there is one for this device: last, for it is the least missed. */
-  async function band() {
-    if (!horizon) return;
-    const strip = await picture(base + horizon);
-    if (gone) return strip.dispose();
-    [U.uHorizon.value, U.uBand.value] = [strip, true];
-    setup.onPicture?.();
-    setup.onChange();
-  }
-
   const [over, was] = [new THREE.Color(...place.over), new THREE.Color()];
   function behind(from: THREE.PerspectiveCamera, view: GardenView) {
     // The garden stays where it is, and the eye is put before it as it stands before this window.
@@ -457,14 +417,13 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     renderer.setClearColor(was, alpha);
     renderer.autoClear = false;
     const above = eye.matrixWorld.elements[13] > ABOVE;
-    if (there) rest();
+    if (there) void fining().then(nearing);
     if (above && askAbove) {
       void askAbove().catch(() => undefined); // it goes on with the photograph
       askAbove = null;
     }
     if (lawnAbove) lawnAbove.visible = above;
     if (lawnNear) lawnNear.visible = !above;
-    U.uLaid.value = !above && (lawnNear !== null || day.lawn !== null);
     renderer.render(scene, eye);
     renderer.autoClear = clears;
   }

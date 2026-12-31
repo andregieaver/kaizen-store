@@ -26,7 +26,6 @@ grass_medium_01  the same scan: what is blade        https://dl.polyhaven.org/fi
 #   python3 -I ground.py <quadrangle_sunny's .hdr> 1.6 4.2 512 above.npy above.jpg 3.2
 #   python3 -I foot.py above.npy 512 0 0 ground.png look.jpg 0 95 3 1536 1.3 2.95 -2.9 2.9        then webp.mjs at 66
 # The court's large.webp: cut.py at 8192 3072, quad.py, its colour made 6144 across, webp.mjs at 80
-# horizon.webp of both: rows 1364 to 1748 of the picture large.webp is made of (the lawn's: of large.webp itself), webp.mjs at 82
 # The terrace (slabs.avif, slabs-h.webp, leaves.webp, shades.webp) and the tufts (grass.webp):
 #   python3 -I terrace.py <folder with the four ambientCG folders> <out>
 #   python3 -I grass.py <folder with the scan's textures> grass.webp look.png

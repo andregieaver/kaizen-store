@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { dice, DRIFTS, EDGE, FALLEN, GARDEN, HEAD, LAWN, type Outdoors, startOf, TOP } from "./outdoors";
 
 /**
- * The lawn, from the terrace to where the photograph is as fine as the screen or has a carpet of leaves. The photograph has them from afar and slantwise, too coarse for whoever stands at the glass and looks down. So here lies what the same camera saw at its own foot, from straight
+ * The lawn's first metres. The photograph has them from afar and slantwise, too coarse for whoever stands at the glass and looks down. So here lies what the same camera saw at its own foot, from straight
  * above: four metres that go on without a seam (`services/light/outside/foot.py`), in the light the photograph has at that place, and with as many leaves. It gives way to the photograph leaf by leaf.
  * A mirror ceiling shows the lawn from some five metres up, where all of the photograph's lawn is drawn out fourfold: for the eye behind that mirror this goes on over all of it (`uAbove`), in the court too.
  */
@@ -17,7 +17,6 @@ ${GARDEN}
 ${FALLEN}
 ${DRIFTS}
 uniform sampler2D uLawn;
-uniform vec3 cameraPosition;
 uniform bool uAbove, uSwept_;         // seen from above, by the mirror ceiling; and whether the wind has swept this garden
 const mat2 TURN = mat2(-0.737, 0.676, -0.676, -0.737);
 // Leaves are yellow to brown, and grass never is.
@@ -28,9 +27,9 @@ void main() {
   float past = max(p.x - ${EDGE.x.toFixed(3)}, p.y - ${EDGE.z.toFixed(3)}), off = from_glass(p);
   vec3 to = vec3(p.x, ${LAWN.toFixed(3)}, p.y) - uStand.xyz;
   vec2 ways = degrees(vec2(atan(to.z, to.x), atan(to.y, length(to.xz))));
-  float far = length(to.xz), near = uAbove ? 1.0 : smoothstep(24.0, 6.0, far);
-  vec3 there = garden(ways, mix(2.4, 5.0, near));
+  vec3 there = garden(ways, 5.0);
   // From above, the photograph's own spots would be four times as long as they are wide: they are read finer along the look, and spread as far across it, until they are round.
+  float far = length(to.xz);
   if (uAbove) {
     // A mirror draws it with a single look while one walks: read as fine as a dot, small leaves would glitter there.
     right *= 1.5;
@@ -44,11 +43,7 @@ void main() {
   // Where it ends: sooner where the photograph has a carpet of leaves, for those stand up from the ground, and these are flat.
   if (uAbove) stray *= min(3.0 / far, 1.0);
   // (In the sun dry grass is redder than wet grass is, and no leaf.)
-  float share = strewn(garden(ways + stray * mix(0.3, 1.0, near) * vec2(8.0, 2.0), mix(3.0, 5.5, near)) * vec3(uSunny.g > 0.0 ? 0.84 : 1.0, 1.0, 1.0)), left = min(28.0 + 2.2 * (even(p * 0.6 + 21.0) - 0.5) - past, 3.0 * smoothstep(1.35, 1.9, max(there.r, there.g) / max(there.b, 1e-3)));
-  // For the eye behind a mirror ceiling another lies there, and this one is its first metres alone.
-  if (!uAbove && cameraPosition.y > 3.0) left = min(left, 3.4 - past);
-  // Farther off a carpet of leaves stays the photograph's own: they stand in heaps there, which no flat picture has.
-  if (!uAbove) left = min(left, 3.0 * max(smoothstep(11.0, 6.0, far), smoothstep(0.55, 0.32, strewn(garden(ways, mix(3.0, 5.5, near))) + 0.3 * (even(p * 1.7 + 5.0) - 0.5) + 0.2 * (even(p * 5.3) - 0.5))));
+  float share = strewn(garden(ways + stray * vec2(8.0, 2.0), 5.5) * vec3(uSunny.g > 0.0 ? 0.84 : 1.0, 1.0, 1.0)), left = min(3.4 + 2.2 * (even(p * 0.6 + 21.0) - 0.5) - 0.8 * smoothstep(0.5, 0.8, strewn(garden(ways, 7.5))) - past, p.y + 7.4 + 1.5 * even(p * 0.9));
   if (uAbove) {
     // It goes on until a leaf is as small as a dot, and only where the photograph has a lawn: paving, gravel and what the trees leave dark stay what they are.
     left = min(24.0 + 8.0 * (even(p * 0.3 + 21.0) - 0.5) - past, 3.0 * smoothstep(1.35, 1.9, max(there.r, there.g) / max(there.b, 1e-3)));
@@ -84,7 +79,6 @@ void main() {
     right = turned * right;
     down = turned * down;
     float on = smoothstep(-0.08, 0.08, want - float(k) - even(p * 1.9 + 17.0 * float(k)));
-    if (on == 0.0) continue;
     vec3 more = textureGrad(uLawn, q, right, down).rgb;
     float it = on * leafy(more);
     // What lies undermost in a carpet is darkest, which only from above is seen between the others.
