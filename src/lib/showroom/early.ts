@@ -23,8 +23,8 @@ export function filesOf(options: RoomOptions, light: string, most: number): stri
   if (mood !== "spotlight") materials.push("clouds.webp");
   const files = [`${light}/room.json`, ...litSheets(look).flatMap((name) => [`${light}/${name}-low.webp`, `${light}/${name}.webp`]), ...new Set(materials.map((file) => PHOTO_BASE + file))];
   if (options.outside === "drawn" || !glazed(options)) return files;
-  const own = `${PHOTOGRAPHED_BASE}${options.outside}/`, { folder, fine } = picturesOf(options.outside, most), { ground, lawn } = OUTDOORS_OF[options.outside];
-  const garden = [fine, `${folder}behind.webp`, `${folder}mattes.webp`, "shape.bin", ...(ground ? [ground] : [])].map((file) => own + file);
+  const own = `${PHOTOGRAPHED_BASE}${options.outside}/`, { folder, fine, horizon } = picturesOf(options.outside, most), { ground, lawn } = OUTDOORS_OF[options.outside];
+  const garden = [fine, `${folder}behind.webp`, `${folder}mattes.webp`, "shape.bin", ...(ground ? [ground] : []), ...(horizon ? [horizon] : [])].map((file) => own + file);
   return [...files, ...garden, ...[...TERRACE, ...(lawn ? [lawn] : [])].map((file) => `${PHOTOGRAPHED_BASE}terrace/${file}`)];
 }
 

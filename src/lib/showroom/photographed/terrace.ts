@@ -298,6 +298,8 @@ const geometryOf = (part: ReturnType<typeof scatter>["net"]) => {
 export async function createTerrace(day: Outdoors, base: string, garden: Record<string, THREE.IUniform>, keep: <T extends { dispose(): void }>(thing: T) => T, picture: (file: string, again?: boolean, light?: boolean, side?: number) => Promise<THREE.Texture>): Promise<{ things: THREE.Mesh[]; near: ((side?: number) => Promise<THREE.Mesh>) | null; above: () => Promise<THREE.Mesh> }> {
   const from = (file: string) => new URL(`../terrace/${file}`, base).href;
   const [slabs, high, leaves, shades, grass, lawn] = await Promise.all([picture(from("slabs.webp"), true), picture(from("slabs-h.webp"), true, false), picture(from("leaves.webp")), picture(from("shades.webp"), false, false), picture(from("grass.webp")), day.lawn ? picture(from(day.lawn), true) : null]);
+  // How high the slabs are is one number and a leaf's shade two: the graphics card need not hold four.
+  [high.format, shades.format] = [THREE.RedFormat, THREE.RGFormat];
   const lit = (light: Triple) => new THREE.Vector3(...light.map((v, k) => (v * day.out) / PANE[k]));
   const uniforms: Record<string, THREE.IUniform> = {
     ...garden,
@@ -337,9 +339,9 @@ export async function createTerrace(day: Outdoors, base: string, garden: Record<
     [7, geometryOf(net), LEAF_VERTEX, LEAVES, { ...over, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false }],
   ] as const).map(([order, geometry, vertexShader, fragmentShader, how]) => made(order, geometry, drawnBy(vertexShader, fragmentShader, how)));
   return {
-    things: lawn ? [lawns(4.6, -8), ...things] : things,
-    /** The first metres of a lawn whose picture is asked for once the room has opened (`day.ground`). */
-    near: day.ground ? async (side) => lawns(REACH, -9, { uGround: { value: await picture(new URL(day.ground!, base).href, true, true, side) } }, groundOf(SHEET)) : null,
+    things: lawn ? [lawns(30, -32), ...things] : things,
+    /** A lawn whose picture is asked for once the room has opened (`day.ground`). */
+    near: day.ground ? async (side) => lawns(REACH, -12, { uGround: { value: await picture(new URL(day.ground!, base).href, true, true, side) } }, groundOf(SHEET)) : null,
     /** The same lawn as far as a mirror ceiling shows it, for the eye behind that mirror alone. A garden whose own first metres need no such picture reads it now. */
     above: async () => lawns(28, -32, { uAbove: { value: true }, uLawn: { value: lawn ?? (await picture(from("lawn.webp"), true)) } }),
   };
