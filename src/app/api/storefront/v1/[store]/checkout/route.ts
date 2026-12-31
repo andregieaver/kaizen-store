@@ -1,11 +1,13 @@
-import { cartBody } from "@/lib/storefront-api";
+import { readJson } from "@/lib/read-json";
+import { STOREFRONT_BODY_MAX, cartBody } from "@/lib/storefront-api";
 import { storefrontCheckout } from "@/server/storefront-api";
 import { asStorefront, sfJson, sfOptions, sfProblem } from "@/server/storefront-route";
 
 /** Makes the cart in the store with its own checks and answers the one-time address of its checkout (D362); nothing is ordered here. */
 export async function POST(request: Request, { params }: RouteContext<"/api/storefront/v1/[store]/checkout">) {
   const { store } = await params;
-  const body = cartBody.safeParse(await request.json().catch(() => null));
+  const read = await readJson(request, STOREFRONT_BODY_MAX);
+  const body = cartBody.safeParse(read.ok ? read.value : null);
   if (!body.success) return sfProblem(400, "invalid_cart", "Send { lines: [{ variantId, quantity }] }.");
   return asStorefront(request, store, async (caller) => {
     const made = await storefrontCheckout(caller, body.data);

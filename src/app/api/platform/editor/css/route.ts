@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { CSS_MAX } from "@/lib/custom-css";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { invalid, reply } from "@/server/editor-replies";
 import { readPageCss, readSiteOnlyCss, savePageCss, saveSiteOnlyCss } from "@/server/page-css-edit";
@@ -41,15 +42,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!sameSite(request)) return reply({ ok: false, code: "forbidden", message: "You cannot edit this page." }, 403);
   await connection();
-  const raw = await request.text();
-  if (raw.length > 4 * CSS_MAX) return invalid("That CSS is too long to save here.");
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    return invalid();
-  }
-  const parsed = saveInput.safeParse(json);
+  const read = await readJson(request, 4 * CSS_MAX);
+  if (!read.ok) return read.status === 413 ? invalid("That CSS is too long to save here.") : invalid();
+  const parsed = saveInput.safeParse(read.value);
   if (!parsed.success) return invalid("That CSS is too long, or could not be read.");
   const { page, ...rest } = parsed.data;
   const result = page ? await savePageCss({ ...rest, page }) : await saveSiteOnlyCss(rest);

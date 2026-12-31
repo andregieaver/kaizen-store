@@ -2,6 +2,7 @@ import { revalidateTag } from "next/cache";
 import { connection } from "next/server";
 
 import { bearerChallenge, insufficientScopeChallenge, resourceMetadataUrl, type OAuthScope } from "@/lib/oauth";
+import { readJson } from "@/lib/read-json";
 import { siteUrl } from "@/lib/site";
 import { takeMcpBudget } from "@/server/request-budget";
 import { auditCall, callMcpTool, mcpCaller, mcpToolsFor, scopeNeeded, scopesMissing, storeOfCall, type McpCaller } from "@/server/store-mcp";
@@ -52,14 +53,9 @@ export async function POST(request: Request) {
     });
   }
   if (Number(request.headers.get("content-length") ?? 0) > BODY_MAX) return json(failure(null, -32600, "Too large."), 413);
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (Buffer.byteLength(raw) > BODY_MAX) return json(failure(null, -32600, "Too large."), 413);
-    body = JSON.parse(raw);
-  } catch {
-    return json(failure(null, -32700, "Parse error."), 400);
-  }
+  const read = await readJson(request, BODY_MAX, "bytes");
+  if (!read.ok) return read.status === 413 ? json(failure(null, -32600, "Too large."), 413) : json(failure(null, -32700, "Parse error."), 400);
+  const body = read.value;
   if (Array.isArray(body) && (body.length === 0 || body.length > BATCH_MAX)) return json(failure(null, -32600, `A batch holds 1 to ${BATCH_MAX} calls.`), 400);
   const requests = (Array.isArray(body) ? body : [body]).filter((r): r is RpcRequest => typeof r === "object" && r !== null);
   if (requests.length === 0) return json(failure(null, -32600, "Invalid request."), 400);

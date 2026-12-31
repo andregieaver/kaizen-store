@@ -2,6 +2,7 @@ import { after, connection } from "next/server";
 import { z } from "zod";
 
 import { ADMIN_LANG_FACTS, adminLangOf } from "@/lib/admin-lang";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { invalid, reply } from "@/server/editor-replies";
 import { showroomLiveWords } from "@/lib/showroom-live-words";
@@ -56,15 +57,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!sameSite(request)) return reply({ ok: false, code: "forbidden", message: "You cannot edit this page." }, 403);
   await connection();
-  const raw = await request.text();
-  if (raw.length > BODY_MAX) return invalid();
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    return invalid();
-  }
-  const parsed = saveInput.safeParse(json);
+  const read = await readJson(request, BODY_MAX);
+  if (!read.ok) return invalid();
+  const parsed = saveInput.safeParse(read.value);
   if (!parsed.success) return invalid();
   const result = await saveShowroomLook(parsed.data);
   // A photoreal room's light (D1080) is asked for once the answer has gone back: whoever saved it stands in the room and waits for it.
