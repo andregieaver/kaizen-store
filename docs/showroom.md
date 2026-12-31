@@ -55,7 +55,13 @@ designs come later.
   for the door and 9 kB of styles, and only on a page that has a showroom: any other store page carries the door's name alone, in its
   list of lazy parts (123 bytes). The room (`ShowroomRoom`, 31 kB) is fetched as a pointer, a touch or the keyboard reaches *Enter*,
   and Three.js with the engine (730 kB, 194 kB compressed) on the press, behind a dark veil. Three.js comes from the platform's own
-  build, never from another host. `e2e/showroom.spec.ts` holds a page to no 3D before the press.
+  build, never from another host. `e2e/showroom.spec.ts` holds a page to no 3D before the press. Only a photoreal room is fetched ahead of it (below).
+- **A photoreal room is fetched while its visitor is at the door** (D1080, `useRoomAhead()`, `early.ts`, `files.ts`). Once the door is within 240 px of the screen, the page has loaded and has nothing left to do,
+  the engine's code and the files this very room needs on this device come at low priority: its light, its floor, the sky, and of a photographed garden the fine photograph, the ground and the terrace. About 3.1 MB for a
+  phone and a room with the courtyard, also for a visitor who never enters. Not for whoever saves data or is on a slow net, not without a graphics card, not before the room's light is there, and never on the builder's
+  canvas. `files.ts` holds what has come until the room asks, so nothing is fetched twice; a file added to the look or a garden is added to `filesOf()` (`early.test.ts` says so). Browsers keep `/showroom/` for a day and
+  show it for a week more while they ask anew (`PUBLIC_FILE_HEADERS`). A file the net fails to bring is asked for three times more (`fileOf()`), and the garden's fine photograph, its ground and the clouds again whenever
+  somebody looks out without them (`untilDone()`). Each folder's files have a mark of its contents in their address (`MARKS`, `files.scan.test.ts`), so a photograph never lies on the shape of another release.
 - **Customise inside the room** (D1067). Staff who may change the page's website get a chip *Customise* beside *Leave*: three rooms
   and the light in front, the walls, the ceiling, the floor, the frames, the lamps and a second room one press away, each choice
   seen in the room at once and nothing changed for visitors until *Save*, which writes the look to that showroom of the published
@@ -73,7 +79,8 @@ designs come later.
   page is published, for works that come, go or change their size, and again for one that failed; at most 25 a day for a store and 100 for
   all, about 5 US cents each. Mood, dimmers, lamp colours, shine and grain change on the light that is there, at once. A visitor
   downloads about 1.8 MB for the room's own light, 0.4 MB for the materials all such rooms share and up to 0.4 MB for its floor. With a graphics
-  card the door waits 4 s for this look alone, and mostly the ordinary one is never drawn (`PHOTO_WAIT`); otherwise the ordinary one comes first
+  card the door waits 4 s for this look alone, and as long again once its programs are made, and mostly the ordinary one is never drawn (`PHOTO_WAIT`). So it is in a room with a photographed garden as well, whose
+  programs are made beside the look's (`planting()`); one with the drawn garden, which takes long itself, has the ordinary look first. Otherwise the ordinary one comes first
   and this one is laid over it; without a card, or where it proves too slow, the ordinary one stays.
   What comes straight from the sun, and straight from a spot onto a wall or a work, is not in the files: the browser works it out for every
   dot (`straight.ts`: `LIVE`, `spotAt()`, `roofNumbers()`), since no file could be fine enough for the shadow under a frame; the tracer
@@ -238,8 +245,8 @@ designs come later.
   `photographed/seam.ts`), with the photograph's light, hue and share of leaves at each place, and gives way to it where that has no lawn. The court reads that scan only once a mirror ceiling asks for it.
   **The court's first metres of lawn** (`photographed/ground.ts`): its camera saw them aslant from metres away, so close to the glass a dot of the photograph was as long as a finger, and its patches had borders.
   There lies what the same camera saw at its own foot (`ground.webp`), as light and as green as the photograph is at each place, a shadow's edge included, and on it leaves where the photograph has them, brown where those are.
-  It goes over into the photograph blade by blade, sooner where that is finer (`uFine`). It comes once the room has opened, and half as large where a phone has little memory (`ample`).
-  **How fine the photograph is**: every device opens on the small one (2048 dots across), and takes a finer one once the room is open: 6144 a computer, 4096 whatever is held in the hand. A phone kept the small one
+  It goes over into the photograph blade by blade, sooner where that is finer (`uFine`). It is there from the first look where the door has seen to it (`early.ts`), or else comes once the room has opened, and half as large where a phone has little memory (`ample`).
+  **How fine the photograph is**: 6144 dots across on a computer, 4096 on whatever is held in the hand. Where the door has fetched it every device opens on that; otherwise on the small one (2048), and takes the finer one once the room is open. A phone kept the small one
   until its owner saw the squares its file is packed in.
   By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
   **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
@@ -409,6 +416,7 @@ designs come later.
 | `src/lib/showroom.ts` | Pure: the three rooms, the work the room is handed, the still's colours |
 | `src/lib/showroom/` | The engine: `hanging.ts` (the plan), `arrival.ts` and `arrival-ordinary.ts` (where a visitor comes in), `gait.ts` (how a visitor moves), `room.ts` (`createRoom()`, Three.js) with `room-base.ts` (what a room is made of) and `room-build.ts` (its walls and its hanging), `textures.ts`, `shaders.ts`, `pictures.ts` |
 | `src/lib/showroom/solid.ts`, `breaks.ts`, `light-map.ts`, `light-job.ts`, `opening.ts` | The photoreal look's room as solid pieces, what breaks its plain box, their places on the sheets of light, what the tracer is told, and how a room is opened, the same on the server and in the browser (D1080) |
+| `src/components/showroom-ahead.ts`, `src/lib/showroom/early.ts`, `files.ts` | What a photoreal room needs, fetched at its door, and held until the room asks for it |
 | `src/lib/showroom/photo-room.ts`, `photo.ts`, `photo-look.ts`, `photo-shaders.ts` with its parts in `glsl/`, `rays.ts`, `straight.ts`, `public/showroom/photo/` | The photoreal look in the browser: whether the room may have it, its drawing, and the light it works out itself, fetched only with a light |
 | `src/lib/showroom/photo-kinds.ts`, `programs.ts`, `lots.ts` | What the look's graphics programs are made for (a room without slats gets none that knows them), which of its pieces are drawn with which (`groupOf`, `paintsOf`), and their making beside the page: what the look needs first, what follows mirrors next, those of the pictures at rest last. `photo-kinds.test.ts` holds how long they may be, `programs.test.ts` and `lots.test.ts` their order |
 | `src/lib/showroom/photo-plan.ts`, `pace.ts`, `sharpness.ts` | How many dots, looks and pictures the look draws on a phone and a computer, what that takes of the graphics card's memory (`photo-plan.test.ts` holds it), and the pace of a walk |

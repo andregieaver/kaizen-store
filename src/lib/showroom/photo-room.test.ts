@@ -43,19 +43,19 @@ vi.mock("./photographed/garden", () => ({ createGarden: (_: unknown, kind: strin
 
 const open: { dispose(): void }[] = [];
 /** A page that opens a room with a light: what it was told, and what is asked of it. `answers`: whether the light's note is there. */
-async function opened({ fresh = true, answers = true, walks = true, tells = true, shown = [] as object[], outside = "" } = {}) {
+async function opened({ fresh = true, answers = true, walks = true, tells = true, shown = [] as object[], outside = "", planting = null as Promise<unknown> | null } = {}) {
   vi.resetModules(); // what a page finds out about its device it keeps
   vi.stubGlobal("window", { matchMedia: () => ({ matches: false }) });
   vi.stubGlobal("document", { baseURI: "https://shop.example/" });
   // The look's own code comes beside the light's note. Asked for twice at once, a module would not be stood in for.
-  vi.stubGlobal("fetch", async () => (await vi.dynamicImportSettled(), { ok: answers, json: async () => ({}) }));
+  vi.stubGlobal("fetch", async () => (await vi.dynamicImportSettled(), new Response("{}", { status: answers ? 200 : 404 })));
   const { photoRoom } = await import("./photo-room");
   const told: LightState[] = [];
   const settled = vi.fn();
   const walked = vi.fn<PhotoHost["walks"]>(() => walks);
   const labelled = vi.fn<PhotoHost["labelled"]>();
   const room = {
-    ring: {}, options: { quality: "auto" }, first: new Promise(() => undefined), fresh: () => fresh, parts: () => ({ shown, ink: {}, sign: { updateMatrixWorld: () => undefined } }), pictures: new Map(),
+    ring: {}, options: { quality: "auto" }, first: new Promise(() => undefined), fresh: () => fresh, planting: () => planting, parts: () => ({ shown, ink: {}, sign: { updateMatrixWorld: () => undefined } }), pictures: new Map(),
     fonts: { body: '"Fraunces", serif', display: "serif" }, labelled, changed: () => undefined, turning: () => undefined, turned: () => undefined, settled, walks: walked, told: (state: LightState) => told.push(state),
   } as unknown as PhotoHost;
   // A room with a window has a garden behind it, which it asks for as `room.ts` does; until that is there the window is a wall.
@@ -186,6 +186,25 @@ describe("which look a visitor sees first", () => {
     const none = await opened({ answers: false });
     await vi.waitFor(() => expect(none.told).toEqual(["waiting"]));
     expect(none.photo.leads()).toBe(false);
+  });
+
+  it("is the photoreal one in a room with windows too: its programs are begun beside the garden, and it is on only once that is there", async () => {
+    for (const after of [true, false]) {
+      let plant = () => {};
+      const planting = new Promise<void>((yes) => (plant = yes));
+      Object.assign(device, { fits: false, looks: [] });
+      const { photo, told } = await opened({ planting });
+      const look = await begun(1);
+      look.known();
+      expect(await over(look.first)).toBe(true);
+      look.ready();
+      await over(Promise.resolve());
+      expect([photo.leads(), told]).toEqual([true, ["coming"]]);
+      device.fits = after; // with its windows open the room is the one the light was traced for, or is not
+      plant();
+      await vi.waitFor(() => expect(told).toEqual(["coming", after ? "on" : "other"]));
+      expect(photo.leads()).toBe(false);
+    }
   });
 
   it("is the ordinary one where that is on show already, where a program cannot be asked after, and where the trial does not tell", async () => {
