@@ -28,6 +28,7 @@ import { CUTS } from "./glsl/frames";
 import { platesLaid } from "./glsl/mirror";
 import { ROUND, ROUND_BOX } from "./glsl/round";
 import { fallenSheet } from "./fallen";
+import { fileOf } from "./files";
 import { benchesOf } from "./hanging";
 import { glareOf, lampSquares } from "./photo-glare";
 import type { HangingPlan } from "./hanging";
@@ -44,7 +45,7 @@ import { pipesOf, shadeOf } from "./breaks";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, FOLLOWS, groupOf, kindsOf, lotsOf, NOTES, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { asSeen, amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SCANNED, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
+import { asSeen, amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, litSheets, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SCANNED, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import { softly } from "./softly";
@@ -134,11 +135,10 @@ function whiteBalance(white: Triple): THREE.Matrix3 {
 }
 
 async function pictureAt(url: string): Promise<HTMLImageElement> {
-  const image = new Image();
+  const image = new Image(), from = URL.createObjectURL(await (await fileOf(url)).blob());
   image.decoding = "async";
-  image.crossOrigin = "anonymous";
-  image.src = url;
-  await image.decode();
+  image.src = from;
+  await image.decode().finally(() => URL.revokeObjectURL(from));
   return image;
 }
 
@@ -394,14 +394,13 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (keepSheets) sheets.set(name, pair);
     return pair;
   }
-  const shows = (weight: Triple) => Math.max(...weight) > 1e-5;
   let mixing = 0;
   /** Adds the kinds of light up as strong as the look has them. Those that are off are never fetched. */
   async function mixLights(): Promise<void> {
     const asked = (mixing += 1);
     if (!look) return;
     const { lights, passage, beside } = look;
-    const on = LIGHTS.filter((name) => shows(lights[name]) || (name === beside && shows(passage)));
+    const on = litSheets(look);
     // The sheets set out along with all the rest: only adding them up waits for the room's numbers.
     const [pairs] = await Promise.all([Promise.all(on.map(sheetsOf)), sized]);
     if (gone || asked !== mixing) return;
@@ -1424,7 +1423,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let dawning: Promise<void> | null = null;
   const dawns = () => {
     const disc = async () => {
-      const answer = await fetch(`${setup.materials}sky-disc.bin`);
+      const answer = await fileOf(`${setup.materials}sky-disc.bin`);
       if (!answer.ok) throw new Error("The sky did not come");
       return new Uint16Array(await answer.arrayBuffer());
     };
@@ -1495,7 +1494,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   });
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {
-    const answer = await fetch(`${setup.light}/room.json`);
+    const answer = await fileOf(`${setup.light}/room.json`);
     if (!answer.ok) throw new Error("The room's light did not come");
     traced = readRoom((await answer.json()) as WrittenRoom);
     const high = ceilingOf(traced.pieces);

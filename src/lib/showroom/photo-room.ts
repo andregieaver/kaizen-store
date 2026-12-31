@@ -5,6 +5,7 @@
 import * as THREE from "three";
 
 import type { HangingPlan } from "./hanging";
+import { fileOf } from "./files";
 import { labelsCome, typeHere } from "./label-type";
 import { PHOTO_BASE } from "./options";
 import type { LightState, Pair, Picture, RoomOptions, ShownWork, Triple } from "./options";
@@ -44,8 +45,10 @@ export interface PhotoHost {
   changed: () => void;
   /** Until the ordinary look has all it is drawn with: this look's programs keep the browser's makers busy for long. */
   first: Promise<unknown>;
-  /** Whether this look may go first: nothing is made for the ordinary one yet, and no garden has to come for either. */
+  /** Whether this look may go first: nothing is made for the ordinary one yet, and no garden has to come that takes as long as this look does. */
   fresh: () => boolean;
+  /** Done once the room has its garden, or will have none; null where nothing is waited for. */
+  planting: () => Promise<unknown> | null;
   /** The garden before the room's windows (`GardenSeen` in `photo.ts`). */
   garden: GardenSeen;
   /** The photoreal look is about to take the room over. */
@@ -208,9 +211,14 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     if (leading()) {
       const told = ([, quick]: [unknown, boolean]) => {
         if (late() || !leading()) return;
-        const parts = room.parts();
-        if (quick && parts && !photo.waits() && fits(parts)) go();
-        else leads = 0;
+        const parts = room.parts(), planting = room.planting();
+        if (!quick || !parts || photo.waits()) leads = 0;
+        else if (!planting) void (fits(parts) ? go() : (leads = 0));
+        else {
+          // Until its garden is there a window is a wall, and nothing can be said of the light yet. It is hardly ever another room's, and the programs are what takes long.
+          go();
+          void planting.then(() => told([null, true]));
+        }
       };
       Promise.all([photo.known, photo.quick]).then(told).catch(() => void (leads = 0));
       void photo.linked.then(() => leading() && !late() && (leads = performance.now() + PHOTO_WAIT));
@@ -224,7 +232,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     photo.quick.then(quickly, () => undefined);
     try {
       let seen = changes;
-      await Promise.all([photo.ready, photo.wear(room.options, customising), labelsCome(room.fonts.body, said())]);
+      await Promise.all([photo.ready, photo.wear(room.options, customising), labelsCome(room.fonts.body, said()), room.planting()]);
       // The owner may be at the dimmers while it comes, or lay another floor.
       while (!late() && seen !== changes) {
         seen = changes;
@@ -267,7 +275,7 @@ export function photoRoom(renderer: THREE.WebGLRenderer, room: PhotoHost) {
     void (async () => {
       // It comes beside the light's own note, not after it: a visitor waits at the door until both are here.
       void drawing().catch(() => null);
-      const there = await fetch(`${url}/done.json`)
+      const there = await fileOf(`${url}/done.json`)
         .then((answer) => (answer.ok ? (answer.json() as Promise<{ felt?: Felt }>) : null))
         .catch(() => null);
       if (late()) return;

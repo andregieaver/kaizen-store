@@ -71,7 +71,7 @@ export interface Outdoors {
   fallen: { many: number; tint: Triple };
   /** The lawn's first metres from straight above, as the photograph's own camera has them at its foot, if it stood on it. */
   lawn: string | null;
-  /** The same for one the sun shines on, in the garden's own folder (`ground.ts`): it comes when the room has opened. */
+  /** The same for one the sun shines on, in the garden's own folder (`ground.ts`). */
   ground: string | null;
 }
 export const OUTDOORS_OF: Record<Exclude<OutsideKey, "drawn">, Outdoors> = {
