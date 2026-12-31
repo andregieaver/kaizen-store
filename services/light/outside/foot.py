@@ -1,29 +1,22 @@
-# foot.py <ground.npy> <dots per m> <nearest m> <farthest m> <out image> <look jpg> [turns: 1 the light has no way, 0 it has] [quality] [side m] [dots] [x0 x1 y0 y1: a strip of it alone, in metres] : some metres of the lawn at the camera's foot that go on without a seam at each side.
-# Where the camera stood on a path, only the strip beside that is a lawn.
+# foot.py <ground.npy> <dots per m> <nearest m> <farthest m> <out image> <look jpg> [turns: 1 the light has no way, 0 it has] : four metres of the lawn at the camera's foot that go on without a seam at each side.
 # What `ground.py` saw from straight above lies in a ring (its middle hides the stand, farther out the leaves lean away). Round pieces of it are laid over each other, every one cut along the line on which
 # it differs least from what lies there already, so that no leaf is cut where another way round it was to be had. Its slow change is taken out: the shader gives it that of the photograph behind it.
 import sys, time, numpy as np
 from scipy.ndimage import map_coordinates, gaussian_filter
 from PIL import Image
 src,per,near,far,out,look,turns=np.load(sys.argv[1]).astype(np.float32),float(sys.argv[2]),float(sys.argv[3]),float(sys.argv[4]),sys.argv[5],sys.argv[6],(sys.argv[7:] or ['1'])[0]=='1'
-opt=[float(v) for v in sys.argv[9:]]; side=opt[0] if opt else 4.; N=int(opt[1]) if opt else 1024; strip=opt[2:6]; one=N/side; rng=np.random.default_rng(5); T0=time.time(); half=src.shape[0]/per/2; R0,R1=.26,.46; TH=360
+N=1024; side=4.; one=N/side; rng=np.random.default_rng(5); T0=time.time(); half=src.shape[0]/per/2; R0,R1=.26,.46; TH=360
 lum=lambda c: c@np.array([.25,.65,.1],np.float32)
 # the source as the eye has it, for judging cuts; its slow change gone
-at=(np.arange(src.shape[0])+.5)/per-half
-if strip: kx,ky=(at>strip[0])&(at<strip[1]),(at>strip[2])&(at<strip[3]); src=src[ky][:,kx]; shift=(strip[0]+half)*per,(strip[2]+half)*per; strip=[strip[0]+R1,strip[1]-R1,strip[2]+R1,strip[3]-R1]
-else: shift=(0.,0.)
-low=np.stack([gaussian_filter(np.nan_to_num(src[...,k]),per*.45,mode='nearest') for k in range(3)],-1); mean=low.mean((0,1)) if strip else low[(np.abs(np.hypot(*np.meshgrid(*(((np.arange(src.shape[0])+.5)/per-half,)*2)))-(near+far)/2)<(far-near)/2)].mean(0); src=src*(lum(mean)/np.maximum(lum(low),1e-4))[...,None]*((mean/lum(mean))/(low/np.maximum(lum(low),1e-4)[...,None]))**.6
+low=np.stack([gaussian_filter(np.nan_to_num(src[...,k]),per*.45,mode='nearest') for k in range(3)],-1); mean=low[(np.abs(np.hypot(*np.meshgrid(*(((np.arange(src.shape[0])+.5)/per-half,)*2)))-(near+far)/2)<(far-near)/2)].mean(0); src=src*(lum(mean)/np.maximum(lum(low),1e-4))[...,None]*((mean/lum(mean))/(low/np.maximum(lum(low),1e-4)[...,None]))**.6
 src=np.clip(src/lum(mean)*.25,0,1.2); print('mean',mean.round(4),'size',src.shape,'%.1f'%(time.time()-T0),flush=True)
 def piece(cx,cy,turn,flip,X,Y):
     """The source at places X, Y (metres) round one of its own places."""
-    c,s=np.cos(turn),np.sin(turn); X=X*flip; x,y=cx+X*c-Y*s,cy+X*s+Y*c; v,u=(y+half)*per-.5-shift[1],(x+half)*per-.5-shift[0]; return np.stack([map_coordinates(src[...,k],[v,u],order=1,mode='nearest') for k in range(3)],-1)
+    c,s=np.cos(turn),np.sin(turn); X=X*flip; x,y=cx+X*c-Y*s,cy+X*s+Y*c; v,u=(y+half)*per-.5,(x+half)*per-.5; return np.stack([map_coordinates(src[...,k],[v,u],order=1,mode='nearest') for k in range(3)],-1)
 def where():
-    while strip:            # a leaf as pale as paper would be found again in every one of its copies
-        x,y=rng.uniform(*strip[:2]),rng.uniform(*strip[2:]); u,v=int((x+half)*per-shift[0]),int((y+half)*per-shift[1]); k=int(R1*per)
-        if (src[v-k:v+k,u-k:u+k].min(-1)>.55).sum()<300: return x,y,0.,1
     r,a=np.sqrt(rng.uniform((near+R1)**2,(far-R1)**2)),rng.uniform(0,2*np.pi); return r*np.cos(a),r*np.sin(a),(rng.uniform(0,2*np.pi) if turns else 0.),(-1 if turns and rng.random()<.5 else 1)
 canvas=np.zeros((N,N,3),np.float32); there=np.zeros((N,N),bool); th=np.arange(TH)/TH*2*np.pi; rr=np.linspace(R0,R1,int((R1-R0)*one)); PX,PY=rr[:,None]*np.cos(th)[None],rr[:,None]*np.sin(th)[None]
-rows,many=round(9*side/4),round(2*side); step=side/rows; places=[((k+.5*(j%2)+rng.uniform(-.14,.14))*side/many,(j+.5+rng.uniform(-.14,.14))*step) for j in range(rows) for k in range(many)]; rng.shuffle(places); again=[(rng.uniform(0,side),rng.uniform(0,side)) for _ in range(0)]
+rows=9; step=side/rows; places=[((k+.5*(j%2)+rng.uniform(-.14,.14))*side/8,(j+.5+rng.uniform(-.14,.14))*step) for j in range(rows) for k in range(8)]; rng.shuffle(places); again=[(rng.uniform(0,side),rng.uniform(0,side)) for _ in range(0)]
 m=int(R1*one)+2
 def lay(x,y,tries):
     ix,iy=int(round(x*one)),int(round(y*one)); vv,uu=(iy+PY*one),(ix+PX*one); at=[vv,uu]; old=np.stack([map_coordinates(canvas[...,k],at,order=1,mode='grid-wrap') for k in range(3)],-1); known=map_coordinates(there.astype(np.float32),at,order=0,mode='grid-wrap')>.5; best=None

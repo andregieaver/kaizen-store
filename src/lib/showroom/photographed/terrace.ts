@@ -7,7 +7,6 @@ import * as THREE from "three";
 
 import type { Triple } from "../options";
 import { BENCH, CORNER, dice, drifts, EAVES, EDGE, END, GARDEN, GLASS, GRATING, HEAD, LAWN, type Outdoors, PANE, POOLS, SLAB, startOf, TOP } from "./outdoors";
-import { ground as groundOf, REACH } from "./ground";
 import { GRASS, GRASS_VERTEX, LAWNS, tufts } from "./seam";
 
 /** `nearer`: for the depth alone, or the photographed lawn would flicker through. */
@@ -295,7 +294,7 @@ const geometryOf = (part: ReturnType<typeof scatter>["net"]) => {
  * The terrace, to be drawn after the garden and in the same scene. `picture` reads one of its pictures, `keep` holds what has to be let go of, `base` is the garden's own folder, `garden` are the
  * uniforms the garden's own pictures lie in. Its measure is the room's: it belongs to the house, and is not moved with the garden.
  */
-export async function createTerrace(day: Outdoors, base: string, garden: Record<string, THREE.IUniform>, keep: <T extends { dispose(): void }>(thing: T) => T, picture: (file: string, again?: boolean, light?: boolean, side?: number) => Promise<THREE.Texture>): Promise<{ things: THREE.Mesh[]; near: ((side?: number) => Promise<THREE.Mesh>) | null; above: () => Promise<THREE.Mesh> }> {
+export async function createTerrace(day: Outdoors, base: string, garden: Record<string, THREE.IUniform>, keep: <T extends { dispose(): void }>(thing: T) => T, picture: (file: string, again?: boolean, light?: boolean) => Promise<THREE.Texture>): Promise<{ things: THREE.Mesh[]; above: () => Promise<THREE.Mesh> }> {
   const from = (file: string) => new URL(`../terrace/${file}`, base).href;
   const [slabs, high, leaves, shades, grass, lawn] = await Promise.all([picture(from("slabs.webp"), true), picture(from("slabs-h.webp"), true, false), picture(from("leaves.webp")), picture(from("shades.webp"), false, false), picture(from("grass.webp")), day.lawn ? picture(from(day.lawn), true) : null]);
   const lit = (light: Triple) => new THREE.Vector3(...light.map((v, k) => (v * day.out) / PANE[k]));
@@ -327,8 +326,8 @@ export async function createTerrace(day: Outdoors, base: string, garden: Record<
   const drawnBy = (vertexShader: string, fragmentShader: string, how: THREE.ShaderMaterialParameters, own: Record<string, THREE.IUniform> = {}) =>
     keep(new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader, fragmentShader, uniforms: { ...uniforms, ...own }, side: THREE.DoubleSide, transparent: true, ...how }));
   // After the photograph, and before what stands near in it.
-  const lawns = (wide: number, first: number, own?: Record<string, THREE.IUniform>, shader = LAWNS) =>
-    made(0.5, flat_(LAWN, [EDGE.x - 0.03, EDGE.x + wide, first, EDGE.z + wide], [-6, EDGE.x - 0.03, EDGE.z - 0.03, EDGE.z + wide]), drawnBy(vertex(0.985), shader, { ...over, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false }, own));
+  const lawns = (wide: number, first: number, own?: Record<string, THREE.IUniform>) =>
+    made(0.5, flat_(LAWN, [EDGE.x - 0.03, EDGE.x + wide, first, EDGE.z + wide], [-6, EDGE.x - 0.03, EDGE.z - 0.03, EDGE.z + wide]), drawnBy(vertex(0.985), LAWNS, { ...over, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, depthWrite: false }, own));
   const things = ([
     [3, ground, vertex(0.91), SLABS, { blending: THREE.NoBlending }],
     [4, block, vertex(0.91), BENCHES, { blending: THREE.NoBlending }],
@@ -338,8 +337,6 @@ export async function createTerrace(day: Outdoors, base: string, garden: Record<
   ] as const).map(([order, geometry, vertexShader, fragmentShader, how]) => made(order, geometry, drawnBy(vertexShader, fragmentShader, how)));
   return {
     things: lawn ? [lawns(4.6, -8), ...things] : things,
-    /** The first metres of a lawn whose picture is asked for once the room has opened (`day.ground`). */
-    near: day.ground ? async (side) => lawns(REACH, -9, { uGround: { value: await picture(new URL(day.ground!, base).href, true, true, side) } }, groundOf(SHEET)) : null,
     /** The same lawn as far as a mirror ceiling shows it, for the eye behind that mirror alone. A garden whose own first metres need no such picture reads it now. */
     above: async () => lawns(28, -32, { uAbove: { value: true }, uLawn: { value: lawn ?? (await picture(from("lawn.webp"), true)) } }),
   };

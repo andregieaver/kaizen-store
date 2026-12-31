@@ -1,9 +1,7 @@
-import sharp from "sharp";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import { BENCH, EDGE, LAWN, OUTDOORS_OF, TOP } from "./outdoors";
-import { REACH } from "./ground";
 import { tufts } from "./seam";
 import { between_, createTerrace, scatter, SHEET } from "./terrace";
 
@@ -94,47 +92,5 @@ describe("the lawn as a mirror ceiling shows it", () => {
     expect(read).not.toContain("lawn.webp");
     await above();
     expect(read).toContain("lawn.webp");
-  });
-});
-
-describe("the lawn at the foot of the terrace", () => {
-  const terrace = async (key: "lawn" | "court") => {
-    const read: [string, number | undefined][] = [];
-    const made = await createTerrace(OUTDOORS_OF[key], `https://x/photographed/${key}/`, {}, (thing) => thing, async (file, _again, _light, side) => (read.push([new URL(file, "https://x/").pathname, side]), new THREE.Texture()));
-    return { ...made, read };
-  };
-
-  it("comes to the court only once the room has opened, and as small as it is asked for", async () => {
-    const { near, things, read } = await terrace("court"), own = "/photographed/court/ground.webp";
-    expect(read.map(([file]) => file)).not.toContain(own);
-    const mesh = await near!(1024);
-    expect(read.at(-1)).toEqual([own, 1024]);
-    // Over the photograph, and under all that lies on the lawn.
-    expect(things.every((thing) => thing.renderOrder > mesh.renderOrder)).toBe(true);
-    const place = mesh.geometry.getAttribute("position");
-    for (let i = 0; i < place.count; i++) expect([place.getY(i), Math.max(place.getX(i) - EDGE.x, place.getZ(i) - EDGE.z)]).toEqual([expect.closeTo(LAWN, 5), expect.closeTo(place.getX(i) > EDGE.x || place.getZ(i) > EDGE.z ? REACH : -0.03, 5)]);
-  });
-
-  it("is there from the first in the autumn lawn, whose photograph was taken on it", async () => {
-    const { near, read } = await terrace("lawn");
-    expect(near).toBeNull();
-    expect(read.map(([file]) => file)).toContain("/photographed/terrace/lawn.webp");
-  });
-});
-
-describe("the finer pictures that come once the room is open", () => {
-  const dots = async (file: string) => sharp(`public/showroom/photographed/${file}`).metadata().then(({ width, height }) => width * height);
-  const held = (many: number) => (many * 4 * 4) / 3 / 2 ** 20;
-
-  it("take less than forty megabytes more of a phone, and of one with little memory less than thirty-two", async () => {
-    for (const key of ["court", "lawn"] as const) {
-      const finer = held(await dots(`${key}/colour.webp`)) - held(await dots(`${key}/small/colour.webp`)), near = key === "court";
-      expect(finer + (near ? held(await dots("court/ground.webp")) : 0)).toBeLessThan(40);
-      expect(finer + (near ? held(1024 ** 2) : 0)).toBeLessThan(32);
-    }
-  });
-
-  it("are as large as the shaders take them to be", async () => {
-    for (const key of ["court", "lawn"]) expect([await dots(`${key}/small/colour.webp`), await dots(`${key}/colour.webp`), await dots(`${key}/large.webp`)]).toEqual([2048 * 768, 4096 * 1536, 6144 * 2304]);
   });
 });
