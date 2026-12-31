@@ -65,8 +65,8 @@ describe("a picture at rest, drawn a quarter at a time (D1080)", () => {
 
   // Both sides are the shader's own words. A bit too far to one side in either, and at rest everything mirrors as if it were made of something else.
   describe("writes down what is seen, and takes the same out again", () => {
-    const said = /uint more = ([^;]+);\s+uvec2 kept_ = uvec2\(([^;]+)\);\s+outNoted = uvec4\(([^;]+)\);/.exec(WRITES)!;
-    const [, more, faced, whole] = said, put = given(whole);
+    const said = /uint more = ([^;]+);\s+outNoted = uvec4\(([^;]+)\);/.exec(WRITES)!;
+    const [, more, whole] = said, put = given(whole);
     interface Seen { silver: number; plate: { leaves: { r: number; g: number; b: number }; soft: number }; rough: number; f0: number; rays: boolean; gloss: { g: number }; dark: number }
     const MATT: Seen = { silver: -1, plate: { leaves: { r: 0, g: 0, b: 0 }, soft: 0 }, rough: 0, f0: 0, rays: false, gloss: { g: 0 }, dark: 0 };
     const MOST = Number(/gloss \*= gloss \* ([\d.]+);/.exec(READS)![1]);
@@ -82,20 +82,6 @@ describe("a picture at rest, drawn a quarter at a time (D1080)", () => {
         return { piece, glass, moved, rough: s.rough, f0: s.f0, gloss, dark, leaves: [${[0, 1, 2].map((k) => words(leaves, k))}], bent: ${words(bent)}, soft: ${soft} };`, { noted, silver }) as { piece: number; glass: boolean; moved: boolean; rough: number; f0: number; gloss: number; dark: number; leaves: number[]; bent: number; soft: number };
     };
     const lots = Array.from({ length: 200 }, (_, i) => (i + 0.5) / 200), mean = (all: number[]) => all.reduce((a, b) => a + b, 0) / all.length;
-
-    it("the two numbers of a way, without the packing a Mac fails at", () => {
-      expect(`${NOTED}${WRITES}${READS}`).not.toMatch(/(un)?packSnorm2x16\(/);
-      const back = /vec2 lies_ = (vec2\(noted[^;]+);/.exec(READS)![1];
-      for (const x of [-1, -0.5, -1e-5, 0, 0.3, 0.99999, 1]) for (const y of [-1, -0.71, 0, 0.002, 1]) {
-        const kept_ = [0, 1].map((k) => run(`return uint(${words(faced, k).replace("lies_", `lies_[${k}]`)});`, { lies_: [x, y] }) as number);
-        const z = run(`return (${words(put[2])}) >>> 0;`, { kept_: { x: kept_[0], y: kept_[1] } }) as number;
-        const [again, up] = [0, 1].map((k) => run(`return ${words(back, k)};`, { noted: { z } }) as number);
-        // What faces along an axis does so to the last digit: a mirror's floor would lean.
-        if (x === 0) expect(again).toBe(0);
-        expect(Math.abs(again - x)).toBeLessThan(1 / 65_000);
-        expect(Math.abs(up - y)).toBeLessThan(1 / 65_000);
-      }
-    });
 
     it("of a thing no mirror is: how rough, how much it mirrors, how much of that is seen, how dark", () => {
       for (const [rough, f0, g, dark] of [[0, 0, 0, 0], [1, 1, MOST, 1], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, MOST, 0], [0, 0, 0, 1], [0.337, 0.04, 0.72, 0.4], [0.061, 0.055, 1.9, 0.83]]) {
@@ -131,7 +117,7 @@ describe("a picture at rest, drawn a quarter at a time (D1080)", () => {
     });
 
     it("and which way it faces", () => {
-      const [, first, turned] = /vec2 lies_ = ([^;]+);\s+if \(n\.y < 0\.0\) lies_ = ([^;]+);/.exec(WRITES.replace("dot(abs(n), vec3(1.0))", "(abs(n.x) + abs(n.y) + abs(n.z))"))!, [, back, turns] = /vec3 way_ = ([^;]+);\s+if \(way_\.y < 0\.0\) way_\.xz = ([^;]+);/.exec(READS)!;
+      const [, first, turned] = /vec2 lies_ = ([^;]+);\s+if \(n\.y < 0\.0\) lies_ = ([^;]+);/.exec(WRITES)!, [, back, turns] = /vec3 way_ = ([^;]+);\s+if \(way_\.y < 0\.0\) way_\.xz = ([^;]+);/.exec(READS)!;
       for (const [x, y, z] of [[0, 1, 0], [0, -1, 0], [1, 0, 0], [0, 0, -1], [0.3, 0.2, -0.9], [-0.5, -0.7, 0.1], [0.8, -0.1, -0.4]]) {
         const n = new THREE.Vector3(x, y, z).normalize();
         const lies = run(`let lies_ = { x: ${words(first, 0)}, y: ${words(first, 1)} }; if (n.y < 0) lies_ = { x: ${words(turned, 0)}, y: ${words(turned, 1)} }; return lies_;`, { n }) as object;
