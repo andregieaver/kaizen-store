@@ -14,7 +14,7 @@ import { createEaves } from "./eaves";
 import { DRIFTS, EDGE, FALLEN, GLASS, HOUSE, OUTDOORS_OF } from "./outdoors";
 import { HELD, paneOf } from "./pane";
 import { type PhotographedKey, picturesOf, PLACES } from "./places";
-import { fileOf, isAhead } from "../files";
+import { ahead, fileOf, isAhead, untilDone } from "../files";
 import { ample, thisDevice } from "../sharpness";
 import { createTerrace } from "./terrace";
 import { type GardenView, outOfGarden, viewsOf } from "./views";
@@ -306,6 +306,9 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
   eye.matrixAutoUpdate = eye.matrixWorldAutoUpdate = false;
   let there = false, gone = false;
   let early: Promise<THREE.Texture> | null = null; // the fine photograph, where the door has seen to it
+  let layNear = async () => {}; // the first metres of the ground
+  // Both are tried again whenever somebody looks out and has to do without: a phone's net fails for a moment, or its browser has no room for one more large picture.
+  const fining = untilDone(finer), nearing = untilDone(() => layNear());
   /** The lawn for whoever looks at it from above, once a mirror ceiling has asked for it: the camera stood on the lawn, and what it saw at a flat slant is drawn out fourfold from up there. */
   let lawnAbove: THREE.Mesh | null = null, lawnNear: THREE.Mesh | null = null, askAbove: (() => Promise<void>) | null = null;
   const ready = (async () => {
@@ -314,6 +317,8 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     const small = () => picture(`${base}small/colour.webp`);
     if (isAhead(base + best)) early = picture(base + best);
     const first = early ? intime(early, small) : small();
+    // It takes longest to come, so it sets out now all the same.
+    if (!early) void ahead(base + best);
     const [colour, behind, mattes, shape] = await Promise.all([first, picture("behind.webp"), picture("mattes.webp", false, false), fileOf(`${base}shape.bin`).then((answer) => answer.arrayBuffer())]);
     shows(colour);
     U.uBehind.value = behind;
@@ -350,11 +355,13 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     for (const mesh of createEaves(day, place.eaves, { uUp: U.uUp_ }, keep)) scene.add(mesh);
     // Its programs are made before anybody waits for them.
     await Promise.all([renderer.compileAsync(scene, eye), renderer.compileAsync(new THREE.Scene().add(new THREE.Mesh(keep(new THREE.PlaneGeometry(2, 2)), pane.material)), eye)]);
-    // The first metres of the ground are there from the first look as well, where they can be in a moment. They lie some metres off: where a phone has little memory half as many of their dots will do.
-    const near = terrace.near && joins(() => terrace.near!(hand && !ample(thisDevice()) ? HALF : undefined)).then((mesh) => void (lawnNear = mesh)).catch(() => undefined);
-    if (early && near) await intime(near, async () => undefined);
+    // It lies some metres off: where a phone has little memory half as many of its dots will do.
+    if (terrace.near) layNear = async () => void (lawnNear = await joins(() => terrace.near!(hand && !ample(thisDevice()) ? HALF : undefined)));
+    // It is there from the first look as well, where that can be in a moment.
+    if (early) await intime(nearing(), async () => undefined);
     there = true;
-    void finer().catch(() => undefined); // it goes on with the one it has
+    // Else the fine photograph goes first: two such pictures at once are much for a phone.
+    void fining().then(nearing);
   })();
   /** Puts one more piece of lawn into the garden, once its picture and its program are there. */
   async function joins(asked: () => Promise<THREE.Mesh>, visible = true) {
@@ -378,7 +385,9 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
    * less sharp than the frames on the wall beside it looks like a cloth hung behind the glass, and whoever steps up to it with a phone saw the squares its file is packed in.
    */
   async function finer() {
-    const fine = await (early ?? picture(base + best));
+    const coming = early ?? picture(base + best);
+    early = null;
+    const fine = await coming;
     if (gone) return fine.dispose();
     if (U.uColour.value === fine) return;
     shows(fine);
@@ -408,6 +417,7 @@ export function createGarden(renderer: THREE.WebGLRenderer, key: PhotographedKey
     renderer.setClearColor(was, alpha);
     renderer.autoClear = false;
     const above = eye.matrixWorld.elements[13] > ABOVE;
+    if (there) void fining().then(nearing);
     if (above && askAbove) {
       void askAbove().catch(() => undefined); // it goes on with the photograph
       askAbove = null;
