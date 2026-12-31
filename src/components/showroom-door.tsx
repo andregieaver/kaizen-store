@@ -10,6 +10,7 @@ import type { ShowroomHanging, ShowroomLook } from "@/lib/showroom-choices";
 
 import { useBuyingState } from "./buying-state";
 import type { ShowroomClosed, ShowroomRoomProps, ShowroomShop, ShowroomWords } from "./showroom-room";
+import { useRoomAhead } from "./showroom-ahead";
 import { ShowroomStill } from "./showroom-still";
 
 /**
@@ -103,6 +104,7 @@ export function ShowroomDoor({ works, sets, prices, look, sideCm, hang, light = 
   useEffect(() => {
     if (open) ask();
   }, [open, state]);
+  useRoomAhead(root, look, works.length, light, loadRoom);
   // For the still picture's stickers, once, when it is first seen: a showroom far down a page asks nothing until then.
   const stickers = sticker !== null && stockAt !== null;
   useEffect(() => {
