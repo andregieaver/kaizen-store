@@ -236,6 +236,11 @@ designs come later.
   Along the first room's window wall how far a ray goes out beside its middle counts as well, or the floor by one end of the glass mirrors what stands before the middle.
   A mirror ceiling looks down on the lawn from some five metres up, and the camera stood on it: every leaf there was four times as long as it is wide. So behind that mirror alone the lawn is the scan from straight above (`lawn.webp`, `uAbove` in
   `photographed/seam.ts`), with the photograph's light, hue and share of leaves at each place, and gives way to it where that has no lawn. The court reads that scan only once a mirror ceiling asks for it.
+  **The court's first metres of lawn** (`photographed/ground.ts`): its camera saw them aslant from metres away, so close to the glass a dot of the photograph was as long as a finger, and its patches had borders.
+  There lies what the same camera saw at its own foot (`ground.webp`), as light and as green as the photograph is at each place, a shadow's edge included, and on it leaves where the photograph has them, brown where those are.
+  It goes over into the photograph blade by blade, sooner where that is finer (`uFine`). It comes once the room has opened, and half as large where a phone has little memory (`ample`).
+  **How fine the photograph is**: every device opens on the small one (2048 dots across), and takes a finer one once the room is open: 6144 a computer, 4096 whatever is held in the hand. A phone kept the small one
+  until its owner saw the squares its file is packed in.
   By day the pane gives back less of the room than glass would, since the garden behind it is held back too.
   **What moves**: the leaves and boughs of the trees that stand near, the grass at the terrace's edge and, over the lawn, slow patches of thicker cloud; with the sun out, its light goes with the look's own clouds.
   **What does not**: there are no birds, the water is still, and so are the wood and the clouds in the photograph itself. Who asked for less motion has all of it still.
