@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { COMMENT_MAX, GUEST_NAME_MAX, cleanCommentText, commentBlockId } from "@/lib/page-comments";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { addPageComment, listPageComments } from "@/server/page-comments";
 import { previewLinkOf } from "@/server/preview-links";
@@ -30,15 +31,9 @@ const input = z.discriminatedUnion("op", [
 export async function POST(request: Request) {
   if (!sameSite(request)) return refuse(403, "Comments come from the review page only.");
   await connection();
-  const raw = await request.text();
-  if (raw.length > BODY_MAX) return refuse(413, `Write a comment of up to ${COMMENT_MAX} characters.`);
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    return refuse(400, UNREAD);
-  }
-  const parsed = input.safeParse(json);
+  const read = await readJson(request, BODY_MAX);
+  if (!read.ok) return read.status === 413 ? refuse(413, `Write a comment of up to ${COMMENT_MAX} characters.`) : refuse(400, UNREAD);
+  const parsed = input.safeParse(read.value);
   if (!parsed.success) return refuse(400, UNREAD);
   const open = await previewLinkOf(parsed.data.token);
   if (!open || open.kind !== "page") return refuse(404, CLOSED);

@@ -54,10 +54,13 @@ describe("readJson", () => {
     expect(sent).toBeLessThan(20);
   });
 
-  it("is how the shopper's forms, the recommendations, the beacons, consent and the docs' routes read a body", () => {
+  it("is how the shopper's forms, the recommendations, the beacons, consent, the docs', the live editor's, the assistants' and the cart APIs' routes read a body", () => {
     const forms = ["blog/comments", "forms", "product-question", "quotes", "stock-requests", "recommendations", "recommendations/events", "docs/feedback", "docs/guide"];
     const beacons = ["visit", "visit/touch", "visit/error", "visit/speed", "visit/speed/own", "signals/heat", "signals/forget", "admin-use/heat", "shop/viewed"];
-    const routes = [...forms, ...beacons, "consent", "csp-report", "ads/signals", "docs/read", "docs/search/miss"];
+    const editor = ["page-comments", "page-comments/review", "platform/editor/css", "platform/editor/showroom", "platform/editor/text"];
+    const storefront = ["cart", "carts", "carts/[cart]/lines", "carts/[cart]/lines/[variant]", "checkout"].map((path) => `storefront/v1/[store]/${path}`);
+    const apis = [...storefront, "mcp", "ucp/[store]/mcp", "wordpress/v1/stores/[slug]/cart/handoff", "wordpress/v1/stores/[slug]/cart/quote"];
+    const routes = [...forms, ...beacons, ...editor, ...apis, "consent", "csp-report", "ads/signals", "docs/read", "docs/search/miss"];
     const byHand = routes.filter((route) => /request\.(?:text|json)\(\)/.test(readFileSync(`src/app/api/${route}/route.ts`, "utf8")));
     expect(byHand, "Read it with readJson() (src/lib/read-json.ts).").toEqual([]);
   });

@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { cleanHeadingText } from "@/lib/inline-edit";
 import { cleanRichText } from "@/lib/page-content";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { invalid, reply } from "@/server/editor-replies";
 import { readPageText, savePageText } from "@/server/page-text-edit";
@@ -45,15 +46,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!sameSite(request)) return reply({ ok: false, code: "forbidden", message: "You cannot edit this page." }, 403);
   await connection();
-  const raw = await request.text();
-  if (raw.length > BODY_MAX) return invalid("That text is too long to save here.");
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    return invalid();
-  }
-  const parsed = saveInput.safeParse(json);
+  const read = await readJson(request, BODY_MAX);
+  if (!read.ok) return read.status === 413 ? invalid("That text is too long to save here.") : invalid();
+  const parsed = saveInput.safeParse(read.value);
   if (!parsed.success) return invalid();
   const { store, page, block, rev, edit } = parsed.data;
   let words: Parameters<typeof savePageText>[0]["edit"];

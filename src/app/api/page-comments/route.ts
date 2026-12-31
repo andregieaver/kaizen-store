@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { z } from "zod";
 
 import { COMMENT_MAX, cleanCommentText, commentBlockId } from "@/lib/page-comments";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { addPageComment, commentAccess, deletePageComment, listPageComments, resolvePageComment } from "@/server/page-comments";
 
@@ -29,14 +30,10 @@ const addInput = z.object({ ...where, block: z.string().nullable().optional(), b
 const resolveInput = z.object({ ...where, id: z.uuid(), resolved: z.boolean() });
 const deleteInput = z.object({ ...where, id: z.uuid() });
 
-async function readJson(request: Request): Promise<unknown> {
-  const raw = await request.text();
-  if (raw.length > BODY_MAX) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
+/** The body, or nothing when it is too long or not JSON: the shape check then refuses it. */
+async function sentBody(request: Request): Promise<unknown> {
+  const read = await readJson(request, BODY_MAX);
+  return read.ok ? read.value : null;
 }
 
 export async function GET(request: Request) {
@@ -54,7 +51,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!sameSite(request)) return refuse(403, FORBIDDEN);
   await connection();
-  const parsed = addInput.safeParse(await readJson(request));
+  const parsed = addInput.safeParse(await sentBody(request));
   if (!parsed.success) return refuse(400, UNREAD);
   const body = cleanCommentText(parsed.data.body, COMMENT_MAX);
   if (!body) return refuse(422, `Write a comment of up to ${COMMENT_MAX} characters.`);
@@ -68,7 +65,7 @@ export async function POST(request: Request) {
 export async function PATCH(request: Request) {
   if (!sameSite(request)) return refuse(403, FORBIDDEN);
   await connection();
-  const parsed = resolveInput.safeParse(await readJson(request));
+  const parsed = resolveInput.safeParse(await sentBody(request));
   if (!parsed.success) return refuse(400, UNREAD);
   const access = await commentAccess(parsed.data.store, parsed.data.page);
   if (!access) return refuse(403, FORBIDDEN);
@@ -81,7 +78,7 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
   if (!sameSite(request)) return refuse(403, FORBIDDEN);
   await connection();
-  const parsed = deleteInput.safeParse(await readJson(request));
+  const parsed = deleteInput.safeParse(await sentBody(request));
   if (!parsed.success) return refuse(400, UNREAD);
   const access = await commentAccess(parsed.data.store, parsed.data.page);
   if (!access) return refuse(403, FORBIDDEN);

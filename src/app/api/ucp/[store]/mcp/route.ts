@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { connection } from "next/server";
 
 import { clientAddress } from "@/lib/client-address";
+import { readJson } from "@/lib/read-json";
 import { UCP_TOOLS } from "@/lib/ucp-catalogue";
 import { UCP_VERSION } from "@/lib/shopping-agents";
 import { takeBudget } from "@/server/request-budget";
@@ -45,14 +46,9 @@ export async function POST(request: Request, { params }: RouteContext<"/api/ucp/
   }
   const tooLarge = () => Response.json(failure(null, -32600, "Too large."), { status: 413, headers: HEADERS });
   if (Number(request.headers.get("content-length") ?? 0) > BODY_MAX) return tooLarge();
-  let body: unknown;
-  try {
-    const raw = await request.text();
-    if (Buffer.byteLength(raw) > BODY_MAX) return tooLarge();
-    body = JSON.parse(raw);
-  } catch {
-    return Response.json(failure(null, -32700, "Parse error."), { status: 400, headers: HEADERS });
-  }
+  const read = await readJson(request, BODY_MAX, "bytes");
+  if (!read.ok) return read.status === 413 ? tooLarge() : Response.json(failure(null, -32700, "Parse error."), { status: 400, headers: HEADERS });
+  const body = read.value;
   if (Array.isArray(body) && (body.length === 0 || body.length > BATCH_MAX)) {
     return Response.json(failure(null, -32600, `A batch holds 1 to ${BATCH_MAX} calls.`), { status: 400, headers: HEADERS });
   }

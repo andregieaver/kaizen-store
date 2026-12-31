@@ -1,4 +1,5 @@
-import { cartBody } from "@/lib/storefront-api";
+import { readJson } from "@/lib/read-json";
+import { STOREFRONT_BODY_MAX, cartBody } from "@/lib/storefront-api";
 import { storefrontCart } from "@/server/storefront-api";
 import { asStorefront, sfJson, sfOptions, sfProblem } from "@/server/storefront-route";
 
@@ -8,7 +9,8 @@ import { asStorefront, sfJson, sfOptions, sfProblem } from "@/server/storefront-
  */
 export async function POST(request: Request, { params }: RouteContext<"/api/storefront/v1/[store]/cart">) {
   const { store } = await params;
-  const body = cartBody.safeParse(await request.json().catch(() => null));
+  const read = await readJson(request, STOREFRONT_BODY_MAX);
+  const body = cartBody.safeParse(read.ok ? read.value : null);
   if (!body.success) return sfProblem(400, "invalid_cart", "Send { lines: [{ variantId, quantity }] }.");
   return asStorefront(request, store, async (caller) => {
     const quote = await storefrontCart(caller, body.data);

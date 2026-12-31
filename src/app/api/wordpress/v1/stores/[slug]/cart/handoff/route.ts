@@ -1,3 +1,4 @@
+import { readJson } from "@/lib/read-json";
 import { handoffBody, toLines } from "@/lib/wordpress-cart";
 import { takeHandoff } from "@/server/wordpress";
 import { handoffCart } from "@/server/wordpress-shop";
@@ -9,14 +10,8 @@ import { asPluginForStore, json, problem } from "@/server/wordpress-route";
  */
 export async function POST(request: Request, { params }: RouteContext<"/api/wordpress/v1/stores/[slug]/cart/handoff">) {
   const { slug } = await params;
-  let raw: unknown = null;
-  try {
-    const text = await request.text();
-    raw = text.length > 6_000 ? null : JSON.parse(text);
-  } catch {
-    raw = null;
-  }
-  const body = handoffBody.safeParse(raw);
+  const read = await readJson(request, 6_000);
+  const body = handoffBody.safeParse(read.ok ? read.value : null);
   if (!body.success) return problem(400, "invalid_cart", "That cart could not be read.");
   return asPluginForStore(request, slug, async (caller, store) => {
     if (!(await takeHandoff(caller.connectionId))) return problem(429, "rate_limited", "Too many carts from this connection. Try again in a few minutes.");

@@ -23,6 +23,9 @@ export const looksLikeApiCartKey = (value: string): boolean => /^kfc_[A-Za-z0-9_
 /** The version of the contract (`/developers/storefront-api`); a change that breaks a caller raises it. */
 export const STOREFRONT_API_VERSION = "v1";
 
+/** A sent body is read no further than this many characters: fifty lines take about 4,500. */
+export const STOREFRONT_BODY_MAX = 50_000;
+
 /** A line added to a kept cart, and a line's quantity set. */
 export const cartLineBody = z.object({ variantId: z.string().uuid(), quantity: z.number().int().min(1).max(999) });
 export const cartQuantityBody = z.object({ quantity: z.number().int().min(0).max(999) });
