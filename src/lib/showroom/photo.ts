@@ -28,7 +28,6 @@ import { CUTS } from "./glsl/frames";
 import { platesLaid } from "./glsl/mirror";
 import { ROUND, ROUND_BOX } from "./glsl/round";
 import { fallenSheet } from "./fallen";
-import { fileOf, untilDone } from "./files";
 import { benchesOf } from "./hanging";
 import { glareOf, lampSquares } from "./photo-glare";
 import type { HangingPlan } from "./hanging";
@@ -45,7 +44,7 @@ import { pipesOf, shadeOf } from "./breaks";
 import { looseOf, markNumbers, marksOf, platesAmong } from "./marks";
 import { ceilingOf, covedOf, FOLLOWS, groupOf, kindsOf, lotsOf, NOTES, paintsOf, raysIn, wordsOf } from "./photo-kinds";
 import type { Group, Kind, Words } from "./photo-kinds";
-import { asSeen, amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, litSheets, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SCANNED, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
+import { asSeen, amounts, barsOf, cameraFor, FLOOR_SCANS, glowOf, hasMirror, labelTone, LIGHTS, madeOf, mirrorsOf, MOODS, onSheet, ownNumber, photoLook, railsOf, scanFor, SCANNED, SUN_WAY, thrownMore, veilOf, WIDE } from "./photo-look";
 import type { Felt, LightName, Made, Mirrors, PhotoLook } from "./photo-look";
 import { planFor } from "./photo-plan";
 import { softly } from "./softly";
@@ -116,8 +115,6 @@ const GLOW_GAP = 800;
 const ROUND_GAP = 250;
 /** Whoever has the short programs of the look within so many milliseconds has its first long ones soon as well. A Mac that was a second over them took nine to use the long ones for the first time. */
 const QUICK = 500;
-/** How many milliseconds the look waits for its clouds: a clear sky is a sky too, and they come in when they are there. */
-const CLOUDED = 3000;
 /** What the room mirrors comes into its picture within so many milliseconds, and the look itself over the ordinary one. */
 const COMES = 330;
 const TURNS = 500;
@@ -137,10 +134,11 @@ function whiteBalance(white: Triple): THREE.Matrix3 {
 }
 
 async function pictureAt(url: string): Promise<HTMLImageElement> {
-  const image = new Image(), from = URL.createObjectURL(await (await fileOf(url)).blob());
+  const image = new Image();
   image.decoding = "async";
-  image.src = from;
-  await image.decode().finally(() => URL.revokeObjectURL(from));
+  image.crossOrigin = "anonymous";
+  image.src = url;
+  await image.decode();
   return image;
 }
 
@@ -396,13 +394,14 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     if (keepSheets) sheets.set(name, pair);
     return pair;
   }
+  const shows = (weight: Triple) => Math.max(...weight) > 1e-5;
   let mixing = 0;
   /** Adds the kinds of light up as strong as the look has them. Those that are off are never fetched. */
   async function mixLights(): Promise<void> {
     const asked = (mixing += 1);
     if (!look) return;
     const { lights, passage, beside } = look;
-    const on = litSheets(look);
+    const on = LIGHTS.filter((name) => shows(lights[name]) || (name === beside && shows(passage)));
     // The sheets set out along with all the rest: only adding them up waits for the room's numbers.
     const [pairs] = await Promise.all([Promise.all(on.map(sheetsOf)), sized]);
     if (gone || asked !== mixing) return;
@@ -870,7 +869,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     film.uniforms.uGlow.value = look.glow;
     half.uniforms.uBeyond.value = look.beyond;
     film.uniforms.uCorners.value = look.corners;
-    return Promise.all([mixLights(), options.mood === "spotlight" ? null : Promise.race([clouds(), new Promise((go) => setTimeout(go, CLOUDED))]), look.sun[1] > 0 ? dawns() : null]).then(() => undefined);
+    return Promise.all([mixLights(), options.mood === "spotlight" ? null : clouds(), look.sun[1] > 0 ? dawns() : null]).then(() => undefined);
   }
 
   /** A work's picture as the room holds it just now, sharper or duller as the visitor comes and goes. */
@@ -1087,7 +1086,6 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     const now = performance.now();
     if (atRest && !again && now - layered < OUTSIDE_GAP) return;
     camera.updateMatrixWorld();
-    if (clear) void clouded();
     const seen = outside.filter((one) => one.seen(camera));
     // A garden that stands still, on a device it is too much for, is drawn once for each place it is seen from.
     // A photographed one is drawn so many times, each a part of a dot aside, and they are put together. While the wind blows each look is of another moment, and only the last few count.
@@ -1426,7 +1424,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   let dawning: Promise<void> | null = null;
   const dawns = () => {
     const disc = async () => {
-      const answer = await fileOf(`${setup.materials}sky-disc.bin`);
+      const answer = await fetch(`${setup.materials}sky-disc.bin`);
       if (!answer.ok) throw new Error("The sky did not come");
       return new Uint16Array(await answer.arrayBuffer());
     };
@@ -1465,7 +1463,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
     stale = true;
   }
   /** The clouds, asked for by day and at dusk, for at night nobody would see them: their three pictures, put into one that goes on where it ends. Where they do not come the sky is clear. */
-  let coming: Promise<void> | null = null, clear = false;
+  let coming: Promise<void> | null = null;
   const clouds = () =>
     (coming ??= Promise.all([pictureAt(`${setup.materials}clouds.webp`), passes]).then(
       ([picture]) => {
@@ -1483,16 +1481,10 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
         renderer.setRenderTarget(null);
         from.dispose();
         sky.uniforms.uClouds.value = inMirror.uClouds.value = made.texture;
-        clear = false;
         setup.changed();
       },
-      () => void ([coming, clear] = [null, true]),
+      () => void (coming = null),
     ));
-  /** Those that did not come are asked for again while somebody looks at the sky without them. */
-  const clouded = untilDone(async () => {
-    await clouds();
-    if (clear) throw new Error("No clouds yet");
-  });
   // What goes over a whole picture, and what lies behind the glass: short programs, made before the room's own.
   const begun = setup.leads() ? Promise.resolve() : setup.first;
   const passes = begun.then(() => programs.make([mix, flanks, worn.material, plaster, cloudy, nearMaterial, laidOut, ...quarters.passes, film, half, wider, glare, edge, average, sky.material, ...(garden ? [garden.material] : [])]));
@@ -1503,7 +1495,7 @@ export function createPhoto(renderer: THREE.WebGLRenderer, setup: { materials: s
   });
   /** The room's numbers. Its pieces say what it is made of, and so which programs it needs. */
   async function read() {
-    const answer = await fileOf(`${setup.light}/room.json`);
+    const answer = await fetch(`${setup.light}/room.json`);
     if (!answer.ok) throw new Error("The room's light did not come");
     traced = readRoom((await answer.json()) as WrittenRoom);
     const high = ceilingOf(traced.pieces);

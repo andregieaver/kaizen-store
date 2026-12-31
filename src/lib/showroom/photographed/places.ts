@@ -39,13 +39,6 @@ export interface Place {
 /** And how many times brighter the pane has it than that, once the day is over: the look's evening is told in numbers this small. */
 export const LATE: Triple = [3, 3, 3];
 
-/** Where a photographed garden's pictures lie for this device, in the garden's own folder: those that come first, and the photograph as fine as it is to have it at last. A computer's screen shows it as fine as the
- * panorama is; whatever is held in the hand some twenty dots a degree, and a phone has the first ones at half the size: they come sooner, and take a quarter of the room. */
-export function picturesOf(key: PhotographedKey, most: number): { hand: boolean; folder: string; fine: string } {
-  const hand = matchMedia("(pointer: coarse)").matches;
-  return { hand, folder: hand && Math.min(innerWidth, innerHeight) < 500 ? "small/" : "", fine: PLACES[key].large && !hand && most >= 8192 ? "large.webp" : "colour.webp" };
-}
-
 export const PLACES: Record<PhotographedKey, Place> = {
   /** A wide lawn in autumn before a wood, under an even white sky. */
   lawn: {
