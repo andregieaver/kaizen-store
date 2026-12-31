@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { BENCH, EDGE, LAWN, OUTDOORS_OF, TOP } from "./outdoors";
 import { REACH } from "./ground";
+import { HORIZON } from "./places";
 import { tufts } from "./seam";
 import { between_, createTerrace, scatter, SHEET } from "./terrace";
 
@@ -81,11 +82,12 @@ describe("the lawn as a mirror ceiling shows it", () => {
   };
   const far = (mesh: THREE.Mesh) => Math.max(...(mesh.geometry.getAttribute("position").array as Float32Array));
 
-  it("is a piece of its own that goes on past the first metres, seen from above alone", async () => {
+  it("is a piece of its own, seen from above alone", async () => {
     const { things, above } = await terrace("lawn"), near = things[0], wide = await above();
     const told = (mesh: THREE.Mesh) => (mesh.material as THREE.RawShaderMaterial).uniforms.uAbove.value;
     expect([told(near), told(wide)]).toEqual([false, true]);
-    expect(far(wide)).toBeGreaterThan(far(near) + 20);
+    // Both go on to where the photograph is as fine as the screen: under the trees.
+    for (const mesh of [near, wide]) expect(far(mesh)).toBeGreaterThan(EDGE.x + 20);
     expect(near.renderOrder).toBe(wide.renderOrder);
   });
 
@@ -131,6 +133,14 @@ describe("the finer pictures that come once the room is open", () => {
       const finer = held(await dots(`${key}/colour.webp`)) - held(await dots(`${key}/small/colour.webp`)), near = key === "court";
       expect(finer + (near ? held(await dots("court/ground.webp")) : 0)).toBeLessThan(40);
       expect(finer + (near ? held(1024 ** 2) : 0)).toBeLessThan(32);
+    }
+  });
+
+  it("and the strip along the horizon, which only a phone with memory to spare has, twelve more at most", async () => {
+    for (const key of ["court", "lawn"]) {
+      const { width, height } = await sharp(`public/showroom/photographed/${key}/horizon.webp`).metadata();
+      expect([width, height]).toEqual([6144, HORIZON[1] - HORIZON[0]]);
+      expect(held(width * height)).toBeLessThanOrEqual(12);
     }
   });
 

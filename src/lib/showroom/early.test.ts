@@ -7,7 +7,9 @@ import type { ShowroomLook } from "../showroom-choices";
 import { filesOf } from "./early";
 import { openingOptions } from "./opening";
 
-const device = (hand: boolean, side = 390) => {
+const device = (hand: boolean, side = 390, memory = 4) => {
+  vi.stubGlobal("window", { devicePixelRatio: 3 });
+  vi.stubGlobal("navigator", { deviceMemory: memory });
   vi.stubGlobal("matchMedia", () => ({ matches: hand }));
   Object.assign(globalThis, { innerWidth: side, innerHeight: 844 });
 };
@@ -18,7 +20,7 @@ const source = (file: string) => readFileSync(join(process.cwd(), "src/lib/showr
 describe("what is fetched while a visitor is at the door of a photoreal room", () => {
   it("is there, every file of it, and each is named once", () => {
     for (const hand of [true, false]) {
-      device(hand);
+      device(hand, 390, 8);
       for (const look of [{ garden: true }, { garden: true, outside: "lawn" }, { floor: "oak", bench: "oak" }, { mood: "evening", bench: "leather" }] satisfies ShowroomLook[]) {
         const all = files(look), own = all.filter((file) => file.startsWith("/"));
         expect(new Set(all).size).toBe(all.length);
@@ -33,6 +35,14 @@ describe("what is fetched while a visitor is at the door of a photoreal room", (
     expect(court.filter((file) => /colour|large/.test(file))).toEqual(["/showroom/photographed/court/colour.webp"]);
     expect(court).toContain("/showroom/photographed/court/small/behind.webp");
     expect(court).toContain("/showroom/photographed/court/ground.webp");
+    // The strip along the horizon is for a phone with memory to spare; a computer's photograph is as fine as it.
+    const strip = "/showroom/photographed/court/horizon.webp";
+    expect(court).not.toContain(strip);
+    device(true, 390, 8);
+    expect(files({ garden: true })).toContain(strip);
+    device(false, 1440, 8);
+    expect(files({ garden: true })).not.toContain(strip);
+    device(true);
     expect(files({ mood: "evening" }).join()).not.toMatch(/sky-disc|photographed|bench|sun/);
     expect(files({ mood: "evening" }).join()).toContain("clouds");
     expect(files({ mood: "spotlight" }).join()).not.toMatch(/clouds|sky-disc/);

@@ -1,6 +1,7 @@
 // What is known of each photographed garden (D1080) beside its pictures: how the look's camera has it by day, and what is left of its light later on. The measures of
 // the terrace before it, and the day it was taken on, are in `outdoors.ts`. No three.js.
 
+import { ample, thisDevice } from "../sharpness";
 import type { MoodKey, OutsideKey, Triple } from "../options";
 
 export type PhotographedKey = Exclude<OutsideKey, "drawn">;
@@ -41,10 +42,17 @@ export const LATE: Triple = [3, 3, 3];
 
 /** Where a photographed garden's pictures lie for this device, in the garden's own folder: those that come first, and the photograph as fine as it is to have it at last. A computer's screen shows it as fine as the
  * panorama is; whatever is held in the hand some twenty dots a degree, and a phone has the first ones at half the size: they come sooner, and take a quarter of the room. */
-export function picturesOf(key: PhotographedKey, most: number): { hand: boolean; folder: string; fine: string } {
+export function picturesOf(key: PhotographedKey, most: number): { hand: boolean; folder: string; fine: string; horizon: string | null } {
   const hand = matchMedia("(pointer: coarse)").matches;
-  return { hand, folder: hand && Math.min(innerWidth, innerHeight) < 500 ? "small/" : "", fine: PLACES[key].large && !hand && most >= 8192 ? "large.webp" : "colour.webp" };
+  const large = PLACES[key].large && !hand && most >= 8192;
+  return { hand, folder: hand && Math.min(innerWidth, innerHeight) < 500 ? "small/" : "", fine: large ? "large.webp" : "colour.webp", horizon: PLACES[key].large && !large && most >= 6144 && ample(thisDevice()) ? "horizon.webp" : null };
 }
+
+/**
+ * What stands at the lawn's far end, the feet of the trees and the stairs behind them, is what whoever closes in with two fingers looks at, and a phone's photograph is too coarse for it. The whole of it
+ * as fine as the panorama is would take more memory than a phone has, so one that has some to spare has this strip of it: from which row to which of a picture of 2304.
+ */
+export const HORIZON = [1364, 1748] as const;
 
 export const PLACES: Record<PhotographedKey, Place> = {
   /** A wide lawn in autumn before a wood, under an even white sky. */
