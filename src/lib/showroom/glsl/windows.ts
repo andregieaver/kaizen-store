@@ -20,21 +20,21 @@ vec3 outdoors(vec3 c, vec4 lit) {
 }`;
 
 /**
- * By day a camera set for the works has all that is outside burnt out: a room gets a few hundredths of the light out there, so lawn and leaves are some three stops brighter than its walls, and the sky five
- * and more. The garden's own numbers are a screen's, and nearer to the room's: it is `stop` times as bright as they say, runs out softly from `knee` on, which is counted as the finished picture has it,
- * and of leaves, which are lighter than bark, no more than `leaves` of that is needed for white. What is left to see is what stands dark before them, and all under `dark` is told apart by half as much again as
- * it is: the trunks, their branches, and where the lawn ends. Held back until one could look at it, as who photographs houses does with a second picture, a drawn garden is known for one at once.
+ * By day a room gets a few hundredths of the light out there: lawn and leaves are some three stops brighter than its walls, and the sky five and more. A camera set for the works would have all of it white,
+ * and for a while the drawn garden was, in every room: nobody could tell what stood outside. So it is held back, as who photographs houses does with a second picture, and as the photographed gardens are: `stop`
+ * times as bright as its own numbers say, running out softly from `knee` on, which is counted as the finished picture has it. Sky and stone are white or nearly, the lawn is as bright as a lit wall, and leaves are
+ * darker than either, with their shade.
  * Nothing out there is as dark as it was drawn: `haze` lies over it, light of the sky, or the shade in a crown would be a lace of hard dark patches. And what is far too bright has little hue left, on the
- * film and in the lens (`fade`), or black posts would stand green before the lawn. Of the light it throws about in the lens (film.ts) so much is reckoned with, `lens`, and no more than `most`.
+ * film and in the lens: up to `fade` of it is gone, from twice `knee` on. The light it throws about in the lens (film.ts) is that of the garden as it is: `lens` times its own, and no more than `most`.
  */
-export const BURNT = { stop: 8, leaves: 0.7, haze: 0.12, fade: 0.7, knee: 2, dark: 4, lens: 0.2, most: 14 };
+export const BURNT = { stop: 0.42, haze: 0.12, fade: 0.6, knee: 3.5, lens: 1.6, most: 14 };
 export const BURNT_OUT = /* glsl */ `
-// shows: how bright light of one comes out in the picture; leaf: how much of it is leaves. times: how many times as bright as it is shown the lens has it.
-vec3 burntOut(vec3 c, float shows, float leaf, out float times) {
+// shows: how bright light of one comes out in the picture. times: how many times as bright as it is shown the lens has it.
+vec3 burntOut(vec3 c, float shows, out float times) {
   c += ${f(BURNT.haze)} / shows;
-  float b = max(shows * c.g, 1e-4), over = b / ${f(BURNT.knee)}, seen = ${f(BURNT.stop)} * mix(sqrt(min(b / ${f(BURNT.dark)}, 1.0)), ${f(BURNT.leaves)}, leaf) * pow(1.0 + over * over, -0.3);
-  times = max(min(${f(BURNT.stop * BURNT.lens)} * b, ${f(BURNT.most)}) / (b * seen), 1.0);
-  return mix(c, vec3(c.g), ${f(BURNT.fade)} * min(b, 1.0)) * seen;
+  float b = max(shows * c.g, 1e-4), over = b / ${f(BURNT.knee)}, seen = ${f(BURNT.stop)} * pow(1.0 + over * over, -0.3);
+  times = max(min(${f(BURNT.lens)} * b, ${f(BURNT.most)}) / (b * seen), 1.0);
+  return mix(c, vec3(c.g), ${f(BURNT.fade)} * min(0.5 * over, 1.0)) * seen;
 }`;
 
 /** The pane that can be opened: how broad the sash round it is, how far its face stands before the glass as a share of that, and how broad the gasket round a pane is. */
