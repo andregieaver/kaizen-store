@@ -61,7 +61,7 @@ designs come later.
   phone and a room with the courtyard, also for a visitor who never enters. Not for whoever saves data or is on a slow net, not without a graphics card, not before the room's light is there, and never on the builder's
   canvas. `files.ts` holds what has come until the room asks, so nothing is fetched twice; a file added to the look or a garden is added to `filesOf()` (`early.test.ts` says so). Browsers keep `/showroom/` for a day and
   show it for a week more while they ask anew (`PUBLIC_FILE_HEADERS`). A file the net fails to bring is asked for three times more (`fileOf()`), and the garden's fine photograph, its ground and the clouds again whenever
-  somebody looks out without them (`untilDone()`). Each folder's files have a mark of its contents in their address (`MARKS`, `files.test.ts`), so a photograph never lies on the shape of another release.
+  somebody looks out without them (`untilDone()`). Each folder's files have a mark of its contents in their address (`MARKS`, `files.scan.test.ts`), so a photograph never lies on the shape of another release.
 - **Customise inside the room** (D1067). Staff who may change the page's website get a chip *Customise* beside *Leave*: three rooms
   and the light in front, the walls, the ceiling, the floor, the frames, the lamps and a second room one press away, each choice
   seen in the room at once and nothing changed for visitors until *Save*, which writes the look to that showroom of the published

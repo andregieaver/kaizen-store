@@ -2,7 +2,7 @@
 
 /**
  * What lies in these two folders of `public/showroom`, as a mark in each file's address. Browsers keep the files for a day and longer (`PUBLIC_FILE_HEADERS` in `csp.ts`) while their names stay the same,
- * and a garden's photograph laid on the shape of the one before it would be nonsense: so whatever changes in a folder gives all of it new addresses. `files.test.ts` says which mark is due.
+ * and a garden's photograph laid on the shape of the one before it would be nonsense: so whatever changes in a folder gives all of it new addresses. `files.scan.test.ts` says which mark is due.
  */
 export const MARKS = { photo: "764c693f", photographed: "a0802838" };
 
