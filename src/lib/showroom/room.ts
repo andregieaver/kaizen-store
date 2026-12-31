@@ -495,8 +495,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     parts: () => (plan && labels ? { plan, measures: measuresOf(plan, setup.works, options), shown, stickers, stickerMap, sign: labels.sign, ink: lookOf(options).ink } : null),
     changed: () => invalidate(),
     first,
-    fresh: () => madeFrom === 0 && (!glassAsked() || options.outside !== "drawn"),
-    planting: () => (gardenDue ? planted : null),
+    fresh: () => madeFrom === 0 && !glassAsked(),
     garden: { made: () => (gardenShown ? garden : null), outside: () => (garden ? kindOf(garden) : options.outside), lively: () => costs.whole <= LIVE_MOST, picture: seen.uSeenGarden, at: seen.uSeenGardenAt },
     turning: () => {
       // What is on show is kept, for the other look to come in softly over it. Who does not see the room yet, is on the move or asked for less motion has that at once.
@@ -590,7 +589,7 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
     },
     changed: () => invalidate(),
     here: (made) => {
-      const before = garden, other = kindOf(made) !== (before ? kindOf(before) : options.outside);
+      const before = garden;
       if (before) {
         scene.remove(before.group);
         before.dispose();
@@ -600,13 +599,12 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
       made.setDetail(level, canvas.width * canvas.height);
       scene.add(made.group);
       if (!glassAsked()) return;
-      if (other) photo.changed(true, false); // it has its light and its sky from the garden that is there
+      photo.changed(true, false); // it has its light and its sky from the garden that is there
       if (!before) return rebuilt();
       placeGarden();
     },
     settled: () => {
       gardenDue = false;
-      plantedNow();
       invalidate();
     },
   });
@@ -916,8 +914,6 @@ export function createRoom(canvas: HTMLCanvasElement, setup: RoomSetup): Room {
   // The room is ready once every work's first picture is drawn and, where it opens with glass on a garden, once the garden has come or is known not to: the walls are glass from the first look, never
   // a wall that turns to glass a moment later. The same for its light (D1080): a photoreal room is so from the first look, where that takes no longer than `PHOTO_WAIT`.
   let gardenDue = false;
-  let plantedNow = () => {};
-  const planted = new Promise<void>((yes) => (plantedNow = yes));
   let whole = false; // the room has been drawn with everything that is in it
   let waited = 0; // the timer of `PHOTO_WAIT`
   let drawn = false; // the room has been drawn at all

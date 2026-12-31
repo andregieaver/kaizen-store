@@ -11,9 +11,6 @@ import type { Stuff } from "./solid";
 export const LIGHTS = ["sky", "sun", "spots", "strips", "halo"] as const;
 export type LightName = (typeof LIGHTS)[number];
 
-/** The sheets a look adds up. What is off is never fetched. */
-export const litSheets = ({ lights, passage, beside }: PhotoLook): LightName[] => LIGHTS.filter((name) => [...lights[name], ...(name === beside ? passage : [])].some((v) => v > 1e-5));
-
 /** Whether a room has glass on the garden: then the look has the garden's part of its shader, and draws the garden (`photo-garden.ts`). */
 export const glazed = ({ garden, cornerWest, cornerEast, garden2, corner2West, corner2East, passage }: RoomOptions): boolean =>
   garden || cornerWest || cornerEast || (PASSAGES[passage].rooms > 1 && (garden2 || corner2West || corner2East));
