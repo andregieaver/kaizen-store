@@ -40,11 +40,13 @@ function cardHere(): number | null {
   return adds && !/swiftshader|llvmpipe|basic render/i.test(card) ? most : null;
 }
 
-/** Fetches it all, behind whatever the page itself still fetches; and the engine's code last, for reading that takes the processor a moment. */
-export async function early(look: ShowroomLook, works: number, light: string): Promise<void> {
+/** Fetches it all, behind whatever the page itself still fetches; and the engine's code last, for reading that takes the processor a moment. `code`: the room's own script, which the door asks for. */
+export async function early(look: ShowroomLook, works: number, light: string, code: () => Promise<unknown>): Promise<void> {
   const most = cardHere();
+  if (most === null) return;
+  code().catch(() => undefined); // the press asks again
   // Until its light is worked out a room has the ordinary look, however long that takes.
-  if (most === null || !(await ahead(`${light}/done.json`))) return;
+  if (!(await ahead(`${light}/done.json`))) return;
   const options = openingOptions({ works: Array(works).fill(null), options: roomChoices(look, works) });
   const files = filesOf(options, light, most).map((file) => ahead(new URL(file, document.baseURI).href));
   await Promise.all([files[0], import("./room"), import("./photo"), import("./solid"), import("./light-map")]);
