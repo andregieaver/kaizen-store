@@ -52,15 +52,17 @@ uniform mat3 uLook;                  // from a dot of the picture to the way it 
  * What the second step has to know: 14 bits say which piece, 48 what it sends itself and 32 which way it faces. Then how rough it is (11), how much it mirrors straight on (8), how much of
  * that is seen (10; nothing where no ray goes on) and whether it is dark (3); or of a mirror what it leaves of each colour (24), how rough (6), and whether something lies on it there or it is bent. Where it lies and what it is made
  * of its piece says, and how light it is around there the sheets of light do.
+ * Which way it faces is packed by hand: with the language's own packSnorm2x16 a Mac wrote nothing down of that nor of the piece for the walls, the ceiling and the floor, and those were black at rest.
  */
 export const WRITES = /* glsl */ `
   float lot = fract(61.0 * turn.x + 7.0 * turn.y);
-  vec2 lies_ = n.xz / (abs(n.x) + abs(n.y) + abs(n.z));
+  vec2 lies_ = n.xz / dot(abs(n), vec3(1.0));
   if (n.y < 0.0) lies_ = (1.0 - abs(lies_.yx)) * vec2(lies_.x < 0.0 ? -1.0 : 1.0, lies_.y < 0.0 ? -1.0 : 1.0);
   uint more = silver >= 0
     ? inSteps(plate.leaves.r, 255.0, lot) | inSteps(plate.leaves.g, 255.0, lot) << 8 | inSteps(plate.leaves.b, 255.0, lot) << 16 | inSteps(rough / 0.1, 63.0, lot) << 24 | (plate.soft > 0.01 ? 1u << 30 : 0u)
     : inSteps(rough, 2047.0, lot) | inSteps(sqrt(f0), 255.0, lot) << 11 | inSteps(rays ? sqrt(gloss.g / ${MOST}) : 0.0, 1023.0, lot) << 19 | inSteps(dark, 7.0, lot) << 29;
-  outNoted = uvec4(packHalf2x16(min(itself.rg, 6e4)), packHalf2x16(vec2(min(itself.b, 6e4), 0.0)) | more << 16, packSnorm2x16(lies_), uint(vPiece) + 1u | (glass ? 1u << 14 : 0u) | (swapped ? 1u << 15 : 0u) | (more >> 16) << 16);
+  uvec2 kept_ = uvec2(32767.0 * lies_ + 32767.5);
+  outNoted = uvec4(packHalf2x16(min(itself.rg, 6e4)), packHalf2x16(vec2(min(itself.b, 6e4), 0.0)) | more << 16, kept_.x | kept_.y << 16, uint(vPiece) + 1u | uint(glass) << 14 | uint(swapped) << 15 | more & 0xffff0000u);
 `;
 
 /** The first look as it was written down, under the names it has in the programs that do all in one step. */
@@ -81,7 +83,7 @@ export const READS = /* glsl */ `
   vec2 shift = chance(uvec2(AT_DOT));
   bool window_ = OF == ${id("window")}, pane = window_ || OF == ${id("pane")}, glass = (noted.w & (1u << 14)) != 0u, moved = (noted.w & (1u << 15)) != 0u, swapped = false, outer = false;
   uint more = noted.y >> 16 | noted.w & 0xffff0000u;
-  vec2 lies_ = unpackSnorm2x16(noted.z);
+  vec2 lies_ = vec2(noted.z & 65535u, noted.z >> 16) / 32767.0 - 1.0;
   vec3 way_ = vec3(lies_.x, 1.0 - abs(lies_.x) - abs(lies_.y), lies_.y);
   if (way_.y < 0.0) way_.xz = (1.0 - abs(way_.zx)) * vec2(lies_.x < 0.0 ? -1.0 : 1.0, lies_.y < 0.0 ? -1.0 : 1.0);
   way_ = normalize(way_);
