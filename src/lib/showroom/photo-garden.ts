@@ -1,6 +1,6 @@
 // The garden behind the photoreal room's windows (D1080). It is the same living garden the ordinary look has (`garden.ts`), drawn through the
-// windows' panes into the layer that lies under the room's own picture (`Outside` in `photo.ts`), in the look's measure of light: by day far
-// brighter than the room, and held back so that one can tell what stands there (`BURNT` in `glsl/windows.ts`), and in the evening the dusk with its lamps. Where the owner chose a photograph
+// windows' panes into the layer that lies under the room's own picture (`Outside` in `photo.ts`), in the look's measure of light: by day so much
+// brighter than the room that a camera set for the works has little more of it than white, and in the evening the dusk with its lamps. Where the owner chose a photograph
 // of a garden (`photographed/`), it is drawn into the same layer, through panes of its own.
 
 import * as THREE from "three";
@@ -116,7 +116,7 @@ void main() {
   c *= lit / 13.0;
   float times = 1.0;
   if (!uRaw) c = outdoors(c, uLit);
-  if (!uRaw && uLit.w > 0.0) c = burntOut(c, uShows, times);
+  if (!uRaw && uLit.w > 0.0) c = burntOut(c, uShows, leaf, times);
   outColor = vec4(c, times);
 }`;
 
