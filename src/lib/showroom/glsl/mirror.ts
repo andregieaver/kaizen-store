@@ -166,7 +166,7 @@ vec3 skySeen(vec3 d) {
 #ifdef GARDEN
 ${BURNT_OUT}
 // By day as the window itself has it.
-vec3 gardenShown(vec3 c) { float times; return uGardenLit.w > 0.0 ? burntOut(c, uShows, 1.0, times) : c; }
+vec3 gardenShown(vec3 c) { float times; return uGardenLit.w > 0.0 ? burntOut(c, uShows, times) : c; }
 #if defined(WORK) || defined(DULL) && LAID != ${LAID.indexOf("mirror")}
 vec3 gardenSeen(vec3 p, vec3 d, int by) { return gardenShown(gardenAt(p, d, uDot)); }
 #else

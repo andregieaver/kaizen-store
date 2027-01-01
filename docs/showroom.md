@@ -222,8 +222,10 @@ designs come later.
   `glsl/windows.ts`). Outside stand terrace, lawn, hedge and trees as
   plain sheets in the season's colours (`outside-pieces.ts`), so the floor by the glass is lit green, or white when snow lies. The sun through the
   panes is worked out live, with the shadows of bars and slats (`glsl/windows.ts`, numbers from `glass-light.ts`). Behind the panes lives the ordinary
-  look's garden: by day it is burnt out, as a camera set for the works has it (`BURNT` in `glsl/windows.ts`): white, with a trace of trunks, crowns and the lawn's edge. Shown pale but
-  whole, a drawn garden was what judges named first; each step brighter was taken for a photograph more often. The camera closes for a window by up to 1.3 stops (`COUNTS` in `glass-light.ts`), so the walls beside it are
+  look's garden: by day it is held back, as a second picture of the window would be, darker (`BURNT` in
+  `glsl/windows.ts`): sky and stone nearly white, lawn, leaves and their shade each told apart, in rooms of any colour and in what mirrors it. A camera set for
+  the works has all of it white, and the garden was drawn so from 24 to 31 December 2026: more photograph than drawing to judges, but nobody saw a garden.
+  The camera closes for a window by up to 1.3 stops (`COUNTS` in `glass-light.ts`), so the walls beside it are
   light grey and not white, and by day its light lies over the whole picture as a thin veil from the lens, less of it with every step from the glass, with no ring of glow round the posts (`veilOf` in `photo-look.ts`).
   Under a cloud the garden has the light the cloud spreads, not the sun's shadows. Its leaves are broken up into leaves of their true size, softer and paler the further off they stand.
 - **The photographed gardens** (D1081, `src/lib/showroom/photographed/`). A panorama is thrown back onto the ground, the walls and the trees it was taken of, from the place its camera stood
