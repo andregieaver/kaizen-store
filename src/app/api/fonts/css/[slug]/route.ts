@@ -2,6 +2,7 @@ import { connection } from "next/server";
 
 import { FONT_SLUG } from "@/lib/fonts";
 import { fontCss } from "@/server/fonts";
+import { log } from "@/server/log";
 
 /** What a family Kaizen has no stylesheet for is answered with. */
 const NONE = "/* Not installed: the fallback font shows. */\n";
@@ -33,7 +34,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/api/font
   try {
     css = await fontCss(slug);
   } catch (error) {
-    console.error(`[fonts] reading the stylesheet of ${slug} failed:`, error instanceof Error ? error.message : error);
+    log("error", "fonts.stylesheet_failed", { slug }, error);
     return stylesheet(NONE, "no-store");
   }
   if (!css) return stylesheet(NONE, "public, max-age=60, s-maxage=60");

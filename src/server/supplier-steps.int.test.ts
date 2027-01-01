@@ -88,6 +88,12 @@ describe("a connected supplier and its key (D553, step 3)", () => {
     expect((await call("POST", ["stock"], { items: [{ sku: "DEMO-MUG-WHITE", quantity: -1 }] })).status).toBe(422);
   });
 
+  it("refuses a body past its limit, and one that is not JSON", async () => {
+    const long = await call("POST", ["stock"], { items: [{ sku: "x".repeat(300_000), quantity: 1 }] });
+    expect(long.status).toBe(413);
+    expect((await call("POST", ["stock"])).status).toBe(400);
+  });
+
   it("tells the shopper the supplier's days while the store has none of its own", async () => {
     const mug = await variantId(store.storeId, "DEMO-MUG-WHITE");
     expect((await variantStockOf(db(), store.storeId, [mug])).get(mug)).toMatchObject({ inStock: 25, supplierDays: 2 });

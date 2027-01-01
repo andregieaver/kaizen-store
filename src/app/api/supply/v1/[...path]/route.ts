@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 
+import { readJson } from "@/lib/read-json";
 import { takeBudget } from "@/server/request-budget";
 import { openOrdersForSupplier, postParcelByKey, setSupplierStock, supplierByKey, supplierOrdersCsv } from "@/server/supplier-orders";
 
@@ -13,6 +14,9 @@ import { openOrdersForSupplier, postParcelByKey, setSupplierStock, supplierByKey
  * - `POST /api/supply/v1/orders/{id}/parcel`: `{ carrier, trackingNumber, trackingUrl? }`; the customer gets the shop's shipped email.
  * - `POST /api/supply/v1/stock`: `{ items: [{ sku, quantity }] }`, what it has of the variants it sends.
  */
+
+/** The longest body read, in characters: 2,000 stock items take well under it. */
+const BODY_MAX = 300_000;
 
 const HEADERS = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: HEADERS });
@@ -59,13 +63,9 @@ export async function POST(request: Request, { params }: RouteContext<"/api/supp
   const found = await caller(request);
   if ("error" in found) return found.error;
   const { storeId, supplierId } = found.supplier;
-  let body: Record<string, unknown>;
-  try {
-    const parsed: unknown = await request.json();
-    body = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return json({ error: "The body must be JSON." }, 400);
-  }
+  const read = await readJson(request, BODY_MAX);
+  if (!read.ok) return read.status === 413 ? json({ error: "The body is at most 300,000 characters." }, 413) : json({ error: "The body must be JSON." }, 400);
+  const body = read.value && typeof read.value === "object" && !Array.isArray(read.value) ? (read.value as Record<string, unknown>) : {};
   if (path.length === 3 && path[0] === "orders" && path[2] === "parcel") {
     const result = await postParcelByKey(storeId, supplierId, path[1], body);
     if (result.ok) return json({ ok: true });

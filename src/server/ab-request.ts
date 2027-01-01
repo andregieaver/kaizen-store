@@ -3,6 +3,7 @@ import "server-only";
 import { headers } from "next/headers";
 
 import { deviceOf, isBot, type Device } from "@/lib/experiments";
+import { readJson } from "@/lib/read-json";
 
 import { storeIdOfSlug } from "./experiments";
 
@@ -24,16 +25,10 @@ export async function abRequest(request: Request): Promise<AbRequest | Response>
       return new Response(null, { status: 400 });
     }
   }
-  let body: Record<string, unknown>;
-  try {
-    const text = await request.text();
-    if (text.length > 1000) return new Response(null, { status: 413 });
-    const parsed: unknown = JSON.parse(text);
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return new Response(null, { status: 400 });
-    body = parsed as Record<string, unknown>;
-  } catch {
-    return new Response(null, { status: 400 });
-  }
+  const read = await readJson(request, 1000);
+  if (!read.ok) return new Response(null, { status: read.status });
+  if (typeof read.value !== "object" || read.value === null || Array.isArray(read.value)) return new Response(null, { status: 400 });
+  const body = read.value as Record<string, unknown>;
   const userAgent = (await headers()).get("user-agent");
   if (isBot(userAgent)) return quiet();
   const storeSlug = typeof body.store === "string" ? body.store : "";
