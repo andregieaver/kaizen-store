@@ -108,7 +108,9 @@ describe("erasing a person with one of every kind of data (G6)", () => {
     // Six sales are kept (signed in, guest, another email, euro, the host's, the renewal); the unpaid one and the copied one go at once.
     expect(restricted.count).toBe(6);
     expect(anonymised.count).toBe(2);
-    expect(restricted.keptUntil!.first).toMatch(/^20(31|32)-01-01$/);
+    // Norway's five years from the end of the sale's year: the first sale is this year's or, early in a year, last year's.
+    const year = new Date().getUTCFullYear();
+    expect([`${year + 5}-01-01`, `${year + 6}-01-01`]).toContain(restricted.keptUntil!.first);
     expect(plan.plan.alsoHappens).toMatchObject({ subscriptionsCancelled: 1, emailOptOutKept: true });
     // Two saved cards: the subscription box's, and the one they keep to bid with (D1058).
     expect(plan.plan.alsoHappens.savedCardsDetached).toBe(2);
