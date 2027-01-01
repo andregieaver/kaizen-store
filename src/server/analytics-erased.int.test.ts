@@ -22,7 +22,8 @@ type Row = Record<string, unknown>;
 const run = Date.now().toString(36);
 const NOW = new Date();
 const SETTINGS: AnalyticsSettings = { paymentFeeBps: 0, paymentFeeFixedMinor: 0, shippingCostMinor: 0, fixedCostsMonthlyMinor: 0, ltvLifespanYears: 3 };
-const ALL = customPeriod("2019-01-01", "2026-12-31");
+/** From before the first sale to past today, so the refund dated today is always in it. */
+const ALL = customPeriod("2019-01-01", `${NOW.getUTCFullYear() + 1}-12-31`);
 const SEPTEMBER = customPeriod("2026-09-01", "2026-09-30");
 
 let store: Store;

@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FormState } from "@/components/admin/action-form";
 import { AdminTextProvider } from "@/components/admin/admin-text";
@@ -109,6 +109,10 @@ beforeEach(() => {
   signInAs(ownerSub);
 });
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 afterAll(async () => {
   await closeDb();
 });
@@ -130,6 +134,8 @@ describe("the page", () => {
   });
 
   it("opens on the last completed quarter and filing mode when the address says nothing but the view", async () => {
+    // On a day in October 2026, when the third quarter is the last completed one.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-20T10:00:00Z") });
     const out = await open(own.slug, { view: "oss" });
     expect(out).toContain("OSS return for Q3 2026");
     expect(out).toContain("Filing mode shows what a return for the period holds");

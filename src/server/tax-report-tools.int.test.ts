@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { closeDb } from "@/db/client";
 import { formatMoney } from "@/lib/money";
@@ -25,6 +25,10 @@ const { controlCenter } = await import("./control-center");
  */
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 afterAll(async () => {
   await closeDb();
@@ -145,6 +149,8 @@ describe("vat_report", () => {
   });
 
   it("names a named period in the store's days, and refuses half a range or a backwards one in words", async () => {
+    // On a day in October 2026, when the third quarter is the last completed one.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-20T10:00:00Z") });
     const answer = await run(own, "vat_report", { period: "last_quarter" });
     expect(answer.period).toMatchObject({ from: "2026-07-01", to: "2026-09-30" });
     expect(answer.made_from.invoices).toBe(2);
@@ -186,6 +192,8 @@ describe("oss_return_data", () => {
   });
 
   it("defaults to the last completed quarter in filing mode and gives books mode in its own words", async () => {
+    // On a day in October 2026, when the third quarter is the last completed one.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-20T10:00:00Z") });
     const answer = await run(own, "oss_return_data");
     expect(answer.period.key).toBe("2026-Q3");
     expect(answer.mode).toBe("filing");

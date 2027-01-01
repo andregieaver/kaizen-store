@@ -50,12 +50,14 @@ const exists = async (query: ReturnType<typeof sql>) => (await db().execute(quer
 
 describe("the seller's country's period decides when a sale's personal data goes (orders and documents)", () => {
   // A sale of year Y goes on 1 January of Y + years + 1: NO and DK five years, SE seven, DE eight, any other country ten.
+  // The days are counted from this year, so the test holds when the year turns.
+  const edge = (years: number) => ({ outside: `${NOW.getUTCFullYear() - years - 1}-12-31`, inside: `${NOW.getUTCFullYear() - years}-01-01` });
   const cases: { country: string | null; years: number; outside: string; inside: string }[] = [
-    { country: "NO", years: 5, outside: "2020-12-31", inside: "2021-01-01" },
-    { country: "DK", years: 5, outside: "2020-12-31", inside: "2021-01-01" },
-    { country: "SE", years: 7, outside: "2018-12-31", inside: "2019-01-01" },
-    { country: "DE", years: 8, outside: "2017-12-31", inside: "2018-01-01" },
-    { country: "FR", years: 10, outside: "2015-12-31", inside: "2016-01-01" },
+    { country: "NO", years: 5, ...edge(5) },
+    { country: "DK", years: 5, ...edge(5) },
+    { country: "SE", years: 7, ...edge(7) },
+    { country: "DE", years: 8, ...edge(8) },
+    { country: "FR", years: 10, ...edge(10) },
   ];
   const made: { country: string | null; outside: string; inside: string; invoice: string; store: Awaited<ReturnType<typeof fx.makeStore>> }[] = [];
 
@@ -105,8 +107,8 @@ describe("the seller's country's period decides when a sale's personal data goes
     const hostYoung = await fx.paidOrder(store, [["DEMO-MUG-WHITE", 1]]);
     for (const o of [hostOld, hostYoung]) await db().execute(sql`update commerce.orders set host_id = ${String(host.id)}::uuid where id = ${o.orderId}::uuid`);
     // Norway's five years would let both go; a host's order is kept ten (DAC7).
-    await ageOrder(hostOld.orderId, "2015-12-31");
-    await ageOrder(hostYoung.orderId, "2016-01-01");
+    await ageOrder(hostOld.orderId, edge(10).outside);
+    await ageOrder(hostYoung.orderId, edge(10).inside);
     const unpaidOld = await fx.paidOrder(store, [["DEMO-MUG-WHITE", 1]], { pay: false });
     const unpaidYoung = await fx.paidOrder(store, [["DEMO-MUG-WHITE", 1]], { pay: false });
     await db().execute(sql`update commerce.orders set placed_at = ${ago(31)}::timestamptz where id = ${unpaidOld.orderId}::uuid`);
