@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 
 import { incidentRouteOf } from "@/lib/incident-api";
+import { readJson } from "@/lib/read-json";
 import { runIncidentApiRoute } from "@/server/incident-api";
 import { log } from "@/server/log";
 import { platformApiCaller } from "@/server/platform-api-tokens";
@@ -28,13 +29,9 @@ async function answer(request: Request, { params }: RouteContext<"/api/platform/
   if (!(await takeBudget(null, "api", caller.token.id))) return error(429, "rate_limited", "Too many requests. Try again in a minute.", { "Retry-After": "60" });
   let body: unknown;
   if (request.method === "POST") {
-    const text = await request.text();
-    if (text.length > 64_000) return error(413, "too_large", "The body is at most 64 KB.");
-    try {
-      body = text ? JSON.parse(text) : {};
-    } catch {
-      return error(400, "invalid", "The body is not JSON.");
-    }
+    const read = await readJson(request, 64_000);
+    if (!read.ok) return read.status === 413 ? error(413, "too_large", "The body is at most 64 KB.") : error(400, "invalid", "The body is not JSON.");
+    body = read.value;
   }
   try {
     const result = await runIncidentApiRoute(route, body);

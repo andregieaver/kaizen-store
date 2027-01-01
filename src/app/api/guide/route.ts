@@ -4,6 +4,7 @@ import { adminLangOf } from "@/lib/admin-lang";
 import { GUIDE_WORDS } from "@/lib/admin-words/guide";
 import { guideEventOf, guideSettingsOf, placeAt, type GuidePlace } from "@/lib/guide";
 import { platformRoleOf } from "@/lib/platform-access";
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { getAccount, type Account } from "@/server/auth";
 import { readGuide, recordGuide, saveGuideSettings, type GuideScope } from "@/server/guide";
@@ -49,7 +50,8 @@ export async function POST(request: NextRequest) {
   if (!sameSite(request)) return new Response("Forbidden", { status: 403 });
   const account = await getAccount();
   if (!account) return NextResponse.json(null, { status: 401, headers: NO_STORE });
-  const body = (await request.json().catch(() => null)) as { place?: unknown; event?: unknown; settings?: { level?: unknown; off?: unknown } } | null;
+  const read = await readJson(request, 4_000);
+  const body = (read.ok ? read.value : null) as { place?: unknown; event?: unknown; settings?: { level?: unknown; off?: unknown } } | null;
   if (body?.settings) {
     await saveGuideSettings(account.id, guideSettingsOf(body.settings.level, body.settings.off));
     return NextResponse.json({ saved: true }, { headers: NO_STORE });

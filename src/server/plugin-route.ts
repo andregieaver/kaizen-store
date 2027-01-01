@@ -1,5 +1,7 @@
 import "server-only";
 
+import { readJson } from "@/lib/read-json";
+
 import { budgetVisitor, takeBudget, type BudgetEndpoint } from "./request-budget";
 import { pollPluginSignIn, startPluginSignIn } from "./plugin-sign-in";
 
@@ -27,13 +29,8 @@ async function counted(request: Request, endpoint: BudgetEndpoint): Promise<Resp
 
 /** The body as JSON when it is small, or null. */
 async function small(request: Request): Promise<unknown> {
-  const text = await request.text().catch(() => "");
-  if (text.length > 2048) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
+  const read = await readJson(request, 2048);
+  return read.ok ? read.value : null;
 }
 
 /** `POST /api/plugin/sign-in` with `{ "tool": "figma" }`: the secret to ask with, the code to show and the address to open. */

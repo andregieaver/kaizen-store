@@ -2,6 +2,7 @@ import { actionAdminLang } from "@/server/admin-request-lang";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { readJson } from "@/lib/read-json";
 import { sameSite } from "@/lib/same-site";
 import { MESSAGE_MAX } from "@/lib/support-rules";
 import { SUPPORT_WORDS } from "@/lib/admin-words/support";
@@ -35,22 +36,13 @@ export async function POST(request: Request) {
       { error: w.signInAgain },
       { status: 401, headers: NO_STORE },
     );
-  const raw = await request.text();
-  if (raw.length > 8000)
+  const read = await readJson(request, 8000);
+  if (!read.ok)
     return NextResponse.json(
-      { error: w.tooLong },
-      { status: 413, headers: NO_STORE },
+      { error: read.status === 413 ? w.tooLong : w.unreadable },
+      { status: read.status, headers: NO_STORE },
     );
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return NextResponse.json(
-      { error: w.unreadable },
-      { status: 400, headers: NO_STORE },
-    );
-  }
-  const input = turnInput.safeParse(body);
+  const input = turnInput.safeParse(read.value);
   if (!input.success)
     return NextResponse.json(
       { error: w.unreadable },

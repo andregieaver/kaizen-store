@@ -8,6 +8,7 @@ import { AiError, canSpeak, speakText, transcribeAudio } from "@/server/ai";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
 import { chatContext, chatPlace, takeTurn } from "@/server/chat-route";
+import { log } from "@/server/log";
 import { NO_STORE, visitorTurn } from "@/server/support-route";
 
 /** A spoken message: at most this many bytes of audio (about a minute). */
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
     const extension = type.includes("mp4") ? "mp4" : type.includes("ogg") ? "ogg" : type.includes("wav") ? "wav" : "webm";
     transcript = (await transcribeAudio(voice, audio, `message.${extension}`, context.lang.split("-")[0])).trim().slice(0, MESSAGE_MAX.customer);
   } catch (error) {
-    console.warn(`[chat] transcription: ${error instanceof Error ? error.message : String(error)}`);
+    log("warn", "chat.transcription_failed", {}, error);
     return fail(503, m.chat.sorry);
   }
   if (!transcript) return fail(422, m.chat.didntHear);
@@ -74,7 +75,7 @@ export async function POST(request: Request) {
     } catch (error) {
       // The answer still shows as text.
       if (!(error instanceof AiError)) throw error;
-      console.warn(`[chat] speech: ${error.message}`);
+      log("warn", "chat.speech_failed", {}, error);
     }
   }
   return Response.json({ ...answer, transcript, audio: spoken }, { headers: NO_STORE });
