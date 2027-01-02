@@ -54,14 +54,14 @@ describe("readJson", () => {
     expect(sent).toBeLessThan(20);
   });
 
-  it("is how the shopper's forms, the recommendations, the beacons, consent, the docs', the live editor's, the assistants', the cart APIs', the supplier's, the incident log's and the A/B tests' routes read a body", () => {
+  it("is how the shopper's forms, the recommendations, the beacons, consent, the docs', the live editor's, the assistants', the cart APIs', the supplier's, the incident log's, the A/B tests', the chat's and the AI manager's routes read a body", () => {
     const forms = ["blog/comments", "forms", "product-question", "quotes", "stock-requests", "recommendations", "recommendations/events", "docs/feedback", "docs/guide"];
     const beacons = ["visit", "visit/touch", "visit/error", "visit/speed", "visit/speed/own", "signals/heat", "signals/forget", "admin-use/heat", "shop/viewed"];
     const editor = ["page-comments", "page-comments/review", "platform/editor/css", "platform/editor/showroom", "platform/editor/text"];
     const storefront = ["cart", "carts", "carts/[cart]/lines", "carts/[cart]/lines/[variant]", "checkout"].map((path) => `storefront/v1/[store]/${path}`);
     const apis = [...storefront, "mcp", "ucp/[store]/mcp", "wordpress/v1/stores/[slug]/cart/handoff", "wordpress/v1/stores/[slug]/cart/quote"];
     const routes = [...forms, ...beacons, ...editor, ...apis, "consent", "csp-report", "ads/signals", "docs/read", "docs/search/miss", "supply/v1/[...path]", "guide", "platform/v1/incidents/[[...path]]"];
-    const shared = ["src/server/ab-request.ts", "src/server/plugin-route.ts", "src/app/admin/(gated)/(owner)/account/kaizen-support/turn/route.ts"];
+    const shared = ["src/server/chat-body.ts", "src/server/assistant-route.ts", "src/server/ab-request.ts", "src/server/plugin-route.ts", "src/app/admin/(gated)/(owner)/account/kaizen-support/turn/route.ts"];
     const files = [...routes.map((route) => `src/app/api/${route}/route.ts`), ...shared];
     const byHand = files.filter((file) => /request\.(?:text|json)\(\)/.test(readFileSync(file, "utf8")));
     expect(byHand, "Read it with readJson() (src/lib/read-json.ts).").toEqual([]);

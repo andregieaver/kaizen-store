@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { changeInput } from "@/lib/support-visitor-schema";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
-import { readBody, reply, visitorAssistant } from "@/server/support-route";
+import { readBody } from "@/server/chat-body";
+import { reply, visitorAssistant } from "@/server/support-route";
 
 /** *Continue with the assistant* (D216, 2.3): a visitor waiting for a person goes back to the AI. */
 export async function POST(request: Request) {

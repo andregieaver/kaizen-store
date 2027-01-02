@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { emailInput } from "@/lib/support-visitor-schema";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
-import { readBody, reply, visitorEmail } from "@/server/support-route";
+import { readBody } from "@/server/chat-body";
+import { reply, visitorEmail } from "@/server/support-route";
 
 /**
  * The email card (D216, 2.3): the email (and name) a visitor leaves so the desk's answers reach them. Typed, never proof: it is used

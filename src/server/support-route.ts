@@ -5,7 +5,7 @@ import { after as afterResponse } from "next/server";
 import { t } from "@/lib/i18n";
 import { CONVERSATION_MESSAGES_MAX, REOPEN_HOURS, type EscalationCategory } from "@/lib/support-rules";
 import type { VisitorMessage, VisitorReply, VisitorState } from "@/lib/support-visitor";
-import { BODY_MAX, type TurnInput } from "@/lib/support-visitor-schema";
+import type { TurnInput } from "@/lib/support-visitor-schema";
 
 import type { ChatSite } from "./chat-agent";
 import { fail } from "@/lib/route-fail";
@@ -42,7 +42,7 @@ import { scoreTone, scoresTone } from "./support-tone";
 import { runSupportTurn } from "./support-turn";
 
 /**
- * What the chat's visitor routes share (D216, `docs/support.md` 5.3): the body (JSON, at most `BODY_MAX` characters), the site,
+ * What the chat's visitor routes share (D216, `docs/support.md` 5.3): the site,
  * the desk, the conversation's token, and the answer every route gives (`VisitorReply`). The request's site check (`sameSite()`) is
  * each route's first line.
  */
@@ -50,17 +50,6 @@ import { runSupportTurn } from "./support-turn";
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 export const reply = (body: VisitorReply) => Response.json(body, { headers: NO_STORE });
-
-/** The request's JSON body, or the response to give. */
-export async function readBody(request: Request): Promise<unknown | Response> {
-  try {
-    const text = await request.text();
-    if (text.length > BODY_MAX) return fail(413, "That message is too long.");
-    return JSON.parse(text) as unknown;
-  } catch {
-    return fail(400, "The chat could not read that message.");
-  }
-}
 
 /** The signed-in customer of a store's desk (their id and their own email), or null (Kaizen's desk has no customers). */
 async function sessionCustomer(place: ChatPlace): Promise<SupportCustomer> {

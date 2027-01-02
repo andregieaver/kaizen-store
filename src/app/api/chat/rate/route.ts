@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { rateInput } from "@/lib/support-visitor-schema";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
-import { readBody, reply, visitorRate } from "@/server/support-route";
+import { readBody } from "@/server/chat-body";
+import { reply, visitorRate } from "@/server/support-route";
 
 /** The rating card (D216, 2.1): "Did we help?" for an ended conversation, with an optional comment. */
 export async function POST(request: Request) {

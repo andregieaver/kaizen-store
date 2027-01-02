@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { adminLangOf } from "@/lib/admin-lang";
 import { ASSISTANT_WORDS } from "@/lib/admin-words/assistant";
+import { readJson } from "@/lib/read-json";
 
 import { actionAdminLang } from "./admin-request-lang";
 import { AiError, aiFor, speakText } from "./ai";
@@ -14,6 +15,16 @@ import { delegateLive, endLiveCall, LiveVoiceError, saveLiveTurns, startLiveSess
 import { requestStop, STOP_POLL_MS, stopRequestedSince } from "./assistant-stop";
 import { log } from "./log";
 import { runTurn, type AssistantEvent, type Principal } from "./owner-assistant";
+
+/** The longest body of a message, a stop, a spoken piece or a call's offer, and of a call's turns (the whole call may come at once), in characters. */
+const BODY_MAX = 50_000;
+const TURNS_MAX = 500_000;
+
+/** The request's JSON, or null for one too long or not JSON: each route's own check then refuses it in its own words. */
+async function bodyOf(request: Request, max = BODY_MAX): Promise<unknown> {
+  const read = await readJson(request, max);
+  return read.ok ? read.value : null;
+}
 
 const turnInput = z.object({
   conversationId: z.uuid().nullable(),
@@ -41,7 +52,7 @@ export async function assistantTurn(request: Request, principal: Principal): Pro
   const w = refusals(principal);
   // The assistant works through the owner's tools, which sell and publish: it is off while the store is not open (D171).
   if (principal.store && principal.store.status !== "active") return Response.json({ error: w.storeClosed }, { status: 403 });
-  const input = turnInput.safeParse(await request.json().catch(() => null));
+  const input = turnInput.safeParse(await bodyOf(request));
   if (!input.success) return Response.json({ error: w.unreadable }, { status: 400 });
 
   // Learning runs after the answer: registered now, while the request is in scope.
@@ -124,7 +135,7 @@ const stopInput = z.object({ conversationId: z.uuid() });
 /** Stop, pressed on purpose (PSI AGT-03): the person's running turn in this conversation stops at its next check. */
 export async function assistantStop(request: Request, principal: Principal): Promise<Response> {
   if (!sameSite(request)) return new Response("Forbidden", { status: 403 });
-  const input = stopInput.safeParse(await request.json().catch(() => null));
+  const input = stopInput.safeParse(await bodyOf(request));
   if (!input.success) return Response.json({ error: refusals(principal).unreadable }, { status: 400 });
   const marked = await requestStop(principal, input.data.conversationId);
   return marked ? new Response(null, { status: 204 }) : new Response("Not found", { status: 404 });
@@ -141,7 +152,7 @@ const speechInput = z.object({ text: z.string().trim().min(1).max(600) });
 export async function assistantSpeech(request: Request, storeId: string | null, accountId: string): Promise<Response> {
   if (!sameSite(request)) return new Response("Forbidden", { status: 403 });
   const w = ASSISTANT_WORDS[await actionAdminLang()].errors;
-  const input = speechInput.safeParse(await request.json().catch(() => null));
+  const input = speechInput.safeParse(await bodyOf(request));
   if (!input.success) return Response.json({ error: w.nothingToSay }, { status: 400 });
   const connection = await aiFor(storeId, { feature: "ai_manager", accountId });
   if (!connection?.speechModel || !connection.speechVoice) return Response.json({ error: w.noVoice }, { status: 409 });
@@ -161,7 +172,7 @@ const liveStart = z.object({ sdp: z.string().min(10).max(20_000).startsWith("v="
 /** Starts a live voice call for the person the route admitted: the page's WebRTC offer in, the provider's answer out. */
 export async function liveSessionResponse(request: Request, principal: Principal): Promise<Response> {
   if (!sameSite(request)) return new Response("Forbidden", { status: 403 });
-  const input = liveStart.safeParse(await request.json().catch(() => null));
+  const input = liveStart.safeParse(await bodyOf(request));
   if (!input.success) return Response.json({ error: refusals(principal).callUnreadable }, { status: 400 });
   try {
     return Response.json(await startLiveSession(principal, { sdp: input.data.sdp, conversationId: input.data.conversationId ?? null }), {
@@ -176,7 +187,7 @@ export async function liveSessionResponse(request: Request, principal: Principal
 /** Runs what the call handed over as a turn of the AI manager; always something to say, since silence on a live call is worse. */
 export async function liveDelegateResponse(request: Request, principal: Principal): Promise<Response> {
   if (!sameSite(request)) return new Response("Forbidden", { status: 403 });
-  const body = (await request.json().catch(() => null)) as { conversationId?: unknown; turns?: unknown; path?: unknown } | null;
+  const body = (await bodyOf(request, TURNS_MAX)) as { conversationId?: unknown; turns?: unknown; path?: unknown } | null;
   const tasks: (() => Promise<unknown>)[] = [];
   after(async () => {
     for (const task of tasks) await task();
@@ -196,15 +207,12 @@ export async function liveDelegateResponse(request: Request, principal: Principa
   }
 }
 
-/** Keeps finished turns of a call; also sent as a beacon when the page closes, so the body is read as text. */
+/** Keeps finished turns of a call; also sent as a beacon when the page closes, so no content type is asked for. */
 export async function liveTranscriptResponse(request: Request, principal: Principal): Promise<Response> {
   if (!sameSite(request)) return new Response("Forbidden", { status: 403 });
-  let body: { conversationId?: unknown; turns?: unknown } | null = null;
-  try {
-    body = JSON.parse(await request.text());
-  } catch {
-    return Response.json({ error: "Bad request." }, { status: 400 });
-  }
+  const read = await readJson(request, TURNS_MAX);
+  if (!read.ok) return Response.json({ error: "Bad request." }, { status: 400 });
+  const body = read.value as { conversationId?: unknown; turns?: unknown } | null;
   const saved = await saveLiveTurns(principal, body?.conversationId, body?.turns);
   if (saved === null) return Response.json({ error: "Unknown conversation." }, { status: 404 });
   // The page's last message also says how long the call was (usage, D106).

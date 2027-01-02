@@ -871,7 +871,7 @@ fails for `as Desk` outside that module.
 - `support.ts` — conversations: `ensureDesk()`, `openConversation()`, `visitorConversation()` (token check), `addMessage()` and
   `transition()` (call the SQL functions, map their codes), `visitorFeed()` (never notes or partner messages), `staffList()`,
   `staffConversation()`, read positions, presence, the agent's partner switch and the heartbeat.
-- `support-route.ts` — the visitor routes' shared steps (parse, `sameSite()`, site and desk through `chatContext()`, the
+- `support-route.ts` — the visitor routes' shared steps (the body is `chat-body.ts`; `sameSite()`, site and desk through `chatContext()`, the
   conversation's token, rate limits), as `chat-route.ts` does for the chat.
 - `support-turn.ts` — `runSupportTurn()` (mode `ai_first`): the AI's history from the database (customer → user; AI and agents
   → assistant, agents' text prefixed "(A person from the store wrote:)"; system lines, notes and partner messages left out),

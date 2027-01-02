@@ -3,9 +3,10 @@ import { connection } from "next/server";
 import { turnInput } from "@/lib/support-visitor-schema";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
+import { readBody } from "@/server/chat-body";
 import { chatContext, chatPlace, takeTurn } from "@/server/chat-route";
 import { log } from "@/server/log";
-import { NO_STORE, readBody, reply, visitorTurn } from "@/server/support-route";
+import { NO_STORE, reply, visitorTurn } from "@/server/support-route";
 
 /** What a chat that streams asks for (PSI PERF-08): lines of JSON, `{"text"}` as the answer grows and then `{"status","body"}`. */
 const STREAM_TYPE = "application/x-ndjson";

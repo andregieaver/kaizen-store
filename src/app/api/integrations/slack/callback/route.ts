@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { platformCan, requireAccount } from "@/server/auth";
 import { checkOwnerRole } from "@/server/permissions";
 import { connectSlackWebhook } from "@/server/integrations";
+import { log } from "@/server/log";
 import { connectPlatformSlack } from "@/server/platform-integrations";
 import { PLATFORM_SLACK, SLACK_COOKIE, SLACK_COOKIE_PATH, SlackConnectError, slackStarted, slackWebhookFor } from "@/server/slack";
 
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
     const saved = await connectSlackWebhook(member, webhook);
     if (!saved.ok) return back("failed");
   } catch (error) {
-    if (!(error instanceof SlackConnectError)) console.error("[slack]", error);
+    if (!(error instanceof SlackConnectError)) log("error", "slack.connect_failed", {}, error);
     return back(error instanceof SlackConnectError && error.reason === "cancelled" ? "cancelled" : "failed");
   }
   return back("connected");

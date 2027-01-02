@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { changeInput } from "@/lib/support-visitor-schema";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
-import { readBody, reply, visitorHandoff } from "@/server/support-route";
+import { readBody } from "@/server/chat-body";
+import { reply, visitorHandoff } from "@/server/support-route";
 
 /** *Talk to a person* (D216, 2.3): with the AI first, the visitor's conversation goes from the assistant to the queue. */
 export async function POST(request: Request) {

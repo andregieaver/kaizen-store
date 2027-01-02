@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { endInput } from "@/lib/support-visitor-schema";
 import { fail } from "@/lib/route-fail";
 import { sameSite } from "@/lib/same-site";
-import { readBody, reply, visitorEnd } from "@/server/support-route";
+import { readBody } from "@/server/chat-body";
+import { reply, visitorEnd } from "@/server/support-route";
 
 /** The visitor ends their conversation (D216); a message from the same tab within a day reopens it. */
 export async function POST(request: Request) {

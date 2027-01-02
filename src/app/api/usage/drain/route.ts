@@ -4,6 +4,7 @@ import { usageDrainEnv } from "@/lib/env";
 import { drainErrors, storePath } from "@/lib/drain-errors";
 import { objectsOf, parseDrainBody, trafficHours, trafficTotals } from "@/lib/usage-drain";
 import { logDrainErrors } from "@/server/drain-incidents";
+import { log } from "@/server/log";
 import { addTraffic, addTrafficHours, storeResolver } from "@/server/usage-traffic";
 
 /** The signature Vercel sends: the body's HMAC-SHA1 with the drain's secret, in hex (vercel.com/docs/drains/security). */
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
     const incidents = await logDrainErrors(drainErrors(objectsOf(body)), (host, path) => storeOf(host, storePath(path)));
     return Response.json({ written, unknownHosts, incidents }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    console.error("[usage] drain", error instanceof Error ? error.message : "failed");
+    log("error", "usage.drain_failed", {}, error);
     return Response.json({ code: "failed" }, { status: 500 });
   }
 }
